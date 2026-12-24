@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { View, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { redesignTokens } from '../styles/theme';
@@ -15,11 +16,17 @@ import { GOAL_LABELS, PHASE_LABELS } from '../lib/coachingGoals';
 import { phaseDisplayName } from '../lib/coachGoalLabel';
 import { PROTEIN_APPROACHES } from '../lib/nutritionEngine';
 import useSafetyState from '../hooks/useSafetyState';
+import useDeficitHold from '../hooks/useDeficitHold';
+import { goalNamed } from '../lib/deficitHold';
 // F-16 REVISED (parity, 2026-09-11): the ONE line shown when a kit answer
 // installed a library plan, shared with first run and Adjust training.
 import { libraryKitInstalledLine } from '../lib/startWithPlan';
 import useAppStore from '../store/useAppStore';
 import { formatEnergy, energyUnitLabel } from '../lib/format';
+import { formatWeightRatePerWeek } from '../lib/bodyMetricsDisplay';
+import { commitGoalReview } from '../lib/goalReview';
+import { logError } from '../lib/errorLog';
+import { useToast } from '../components/Toast';
 
 // ─── Reasoning helpers ────────────────────────────────────────────────────────
 
@@ -103,9 +110,9 @@ function ChangeCard({ icon, title, prev, next, reason, first = true }) {
         <Icon name={icon} role="row" color={t.colors.textMuted} />
         <Type role="label" style={styles.cardTitle}>{title}</Type>
       </View>
-      <View style={styles.diffRow} accessible accessibilityLabel={`${title}, was ${prev}, now ${next}`}>
-        <Type role="sub" tone="muted" style={styles.struck}>{prev}</Type>
-        <Type role="detail" tone="muted">to</Type>
+      <View style={styles.diffRow} accessible accessibilityLabel={prev ? `${title}, was ${prev}, now ${next}` : `${title}, now ${next}`}>
+        {prev ? <Type role="sub" tone="muted" style={styles.struck}>{prev}</Type> : null}
+        {prev ? <Type role="detail" tone="muted">to</Type> : null}
         <Type role="valueSmall">{next}</Type>
       </View>
       {!!reason && <Type role="detail" tone="muted">{reason}</Type>}
@@ -171,6 +178,9 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
     // plan. The receipt shows the one shared installed line and never claims
     // a plan was built for them.
     planInstalledKit = null, planInstalledName = null,
+    // The change is still only worked out: `review` holds the choices, and the Save button here
+    // writes them (src/lib/goalReview.js). Without it the screen is the receipt of a saved change.
+    review = null,
   } = route.params || {};
   const planKeptOnPurpose = planKeptReason === 'style_lock';
   // Item 10: a goal or phase save never touches the plan; training is set on Train.
@@ -188,6 +198,10 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
   // framing and the eight-week diet-break notice give way to the neutral
   // register; the goal-change receipt itself stays honest. Tier-blind.
   const edFlagOpen = useSafetyState().suppressed;
+  const toast = useToast();
+  const weightUnit = useAppStore((s) => s.userProfile?.bodyWeightUnits || s.bodyWeightUnits || 'st');
+  const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
 
   const goalChanged = previous.goal && next.goal && previous.goal !== next.goal;
   const phaseChanged = previous.phase && next.phase && previous.phase !== next.phase;
@@ -210,7 +224,9 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
 
   const anyChanged = goalChanged || phaseChanged || approachChanged || kcalChanged || macrosChanged;
 
-  const phaseReason = edFlagOpen
+  // Under 18 or a low BMI a deficit goal being left is not named, nor said to end: the target was already raised.
+  const phaseBefore = goalNamed(previous.phase, useDeficitHold(navigation));
+  const phaseReason = edFlagOpen || (previous.phase && !phaseBefore)
     ? (previous.phase && next.phase && previous.phase !== next.phase
       ? 'Your nutrition targets adjust to match the new phase.'
       : null)
@@ -220,6 +236,45 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
     ? (kcalChanged ? 'Your daily calories adjust to match your goal.' : null)
     : buildKcalReason(prevKcal, nextKcal, next.phase, energyUnit);
   const approachReason = buildProteinApproachReason(previous.approach, next.approach);
+
+  // The pace the new calories are set for, before it is saved. Withheld with the rest of the framing.
+  const pace = Number(next.ratePerWeekKg);
+  const paceLine = review && !edFlagOpen && Math.abs(pace) >= 0.05
+    ? `Planned pace: about ${formatWeightRatePerWeek(pace, weightUnit)} ${pace < 0 ? 'down' : 'up'}.`
+    : null;
+
+  async function handleSave() {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    const { user, userProfile, saveLocalProfile } = useAppStore.getState();
+    try {
+      const undo = await commitGoalReview({
+        user, userProfile, review, saveLocalProfile,
+        notify: (message, opts) => toast.show(message, opts),
+      });
+      toast.show('Goal and targets saved.', {
+        variant: 'undo',
+        action: {
+          label: 'Undo',
+          onPress: () => {
+            undo()
+              .then((ok) => { if (ok) toast.show('Put back as it was.', { variant: 'success' }); })
+              .catch((e) => {
+                logError('GoalChangeSummaryScreen.undo', e, { userId: user?.id });
+                toast.show('That could not be put back. Please change your goal again.', { variant: 'warning' });
+              });
+          },
+        },
+      });
+      handleDone();
+    } catch (e) {
+      logError('GoalChangeSummaryScreen.save', e, { userId: user?.id });
+      toast.show('Your goal could not be saved. Please try again.', { variant: 'warning' });
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
 
   function handleDone() {
     // Pop summary off the stack and go back to You (the stack root)
@@ -239,15 +294,23 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
           BlockReflectionScreen) via BackHeader, not a ModalHeader X-close.
           F-433: the header is the one title, "What changed"; the panel under it does not
           print a second "Goals updated" heading. */}
-      <PageHeader><BackHeader title="What changed" onBack={handleDone} /></PageHeader>
+      <PageHeader>
+        {review
+          ? <BackHeader title="Review your changes" />
+          : <BackHeader title="What changed" onBack={handleDone} />}
+      </PageHeader>
 
       <ScrollView contentContainerStyle={[styles.scroll, { paddingHorizontal: side }]} showsVerticalScrollIndicator={false}>
         {/* F-433: the borderless grey panel with ink text. No green card and no success tint:
             the approved design has no success colour, the words carry it. */}
         <Card style={styles.heroCard}>
-          <Icon name="check" role="row" />
+          <Icon name={review ? 'information-circle-outline' : 'check'} role="row" />
           <Type role="sub" style={styles.heroBody}>
-            {anyChanged
+            {review
+              ? (anyChanged
+                ? 'Nothing is saved yet. Check what will change, then save.'
+                : 'Nothing is saved yet. Your goal and targets stay about where they are.')
+              : anyChanged
               ? (planOnTrain
                 ? `Goals updated. Your nutrition targets have been updated to match. Here's a breakdown of what shifted and why.`
                 : `Goals updated. Your plan and nutrition targets have been updated to match. Here's a breakdown of what shifted and why.`)
@@ -272,7 +335,7 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
               <ChangeCard
                 icon="coach"
                 title="Training phase"
-                prev={phaseDisplayName(previous.phase, PHASE_LABELS)}
+                prev={phaseBefore ? phaseDisplayName(phaseBefore, PHASE_LABELS) : null}
                 next={phaseDisplayName(next.phase, PHASE_LABELS)}
                 reason={phaseReason}
                 first={!goalChanged}
@@ -328,6 +391,10 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
 
         <SectionLabel variant="title" heading style={styles.sectionLabelSpacing}>What happens next</SectionLabel>
         <Card style={styles.nextCard}>
+          {paceLine ? <NextLine>{paceLine}</NextLine> : null}
+          {review?.showDateChanged ? (
+            <NextLine>{review.showDate ? 'Your show date is saved too.' : 'Your show date is cleared.'}</NextLine>
+          ) : null}
           <NextLine>
             {planOnTrain
               ? 'Your training plan stays as it is. Your goal and phase do not change it. To change your training, use Adjust training on the Train tab.'
@@ -340,7 +407,13 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
                 : 'Your goal is saved, but the training plan didn\'t rebuild this time. Open Train, tap Choose plan, then Plan built from your answers to retry.'}
           </NextLine>
           <NextLine>
-            Nutrition targets in the Coach tab now reflect the updated numbers. Open Nutrition Targets to see the full breakdown.
+            {!review
+              ? 'Nutrition targets in the Coach tab now reflect the updated numbers. Open Nutrition Targets to see the full breakdown.'
+              : review.heldReason === 'biology'
+                ? 'Your calorie targets stay as they are for now. Add your sex, age and height to your profile to update them.'
+                : review.heldReason
+                  ? 'Your new calorie targets could not be worked out just now, so the ones you have stay. You can still save your goal.'
+                  : 'Your diary uses the new targets as soon as you save.'}
           </NextLine>
           {next.phase === 'cut' && !edFlagOpen && (
             <NextLine>
@@ -349,10 +422,19 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
           )}
         </Card>
 
-        <View style={styles.cta}>
-          <Button title="Got it" onPress={handleDone} />
-        </View>
+        {review ? null : (
+          <View style={styles.cta}>
+            <Button title="Got it" onPress={handleDone} />
+          </View>
+        )}
       </ScrollView>
+      {/* Always in view, so an unsaved review never looks finished. */}
+      {review ? (
+        <View style={[styles.dock, { paddingHorizontal: side }]}>
+          {/* sweep-allow competing-primary: a review shows only this one, the finished summary only "Got it" */}
+          <Button title="Save changes" onPress={handleSave} loading={saving} disabled={saving} />
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -386,6 +468,7 @@ const styles = StyleSheet.create({
   nextText: { flex: 1, minWidth: 0 },
 
   cta: { marginTop: S.md },
+  dock: { paddingVertical: S.md },
 });
 
 // CP-10: the one light palette follows the live theme, so the safe-area background is read from

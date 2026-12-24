@@ -148,6 +148,21 @@ export function recordWasText(record) {
   }
 }
 
+/**
+ * What the record beat as a bare figure for the row's narrow cell ("8 reps", "60 kg"), or '' when there is none. A figure
+ * the person really lifted comes first; an estimated max is only used alone, and says it is one ("max 31.4"): "31.4 kg"
+ * beside a 27.5 kg set would read as a lift that never happened.
+ */
+export function recordBeatsText(record) {
+  const all = recordsOf(record).map((r) => ({
+    estimate: r.type === '1rm_estimate',
+    text: recordWasText({ displayUnits: record.displayUnits, units: record.units, ...r }).replace(/^was /, ''),
+  })).filter((r) => r.text);
+  const lifted = all.find((r) => !r.estimate);
+  if (lifted) return lifted.text;
+  return all.length ? `max ${all[0].text.replace(/\s*(kg|lbs?)$/, '')}` : '';
+}
+
 /** Every record the set broke with what it beat, one line each, for the Records tab's own banner. */
 export function recordLinesWithBefore(record) {
   return recordsOf(record).map((r) => {

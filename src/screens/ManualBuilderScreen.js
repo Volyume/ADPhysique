@@ -6,6 +6,7 @@ import KeyboardAvoid from '../components/KeyboardAvoid';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
+import ExerciseThumb from '../components/ExerciseThumb';
 import Type from '../components/Type';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
@@ -46,6 +47,7 @@ import { classifySupersetPair, estimateWorkoutMinutes } from '../lib/planEngine'
 import { confirmPlanSwitchMidBlock } from '../lib/planSwitch';
 import { BLOCK_START_SENTENCE } from '../lib/blockExplain';
 import { logError } from '../lib/errorLog';
+import { plural } from '../lib/displayFormat';
 import { GLOSSARY } from '../lib/coachGlossary';
 import { swapAdjacentBlocks } from '../lib/reorder';
 import { appAlert } from '../components/AppAlert';
@@ -270,7 +272,7 @@ function PlanBalanceCard({ days }) {
             <View key={`${muscle}-${dayName}`} style={balanceStyles.warningRow}>
               <Icon name="information-circle-outline" role="inline" color={t.colors.textMuted} />
               <Type role="detail" tone="muted" style={balanceStyles.warningText}>
-                {`${MUSCLE_DISPLAY_NAMES[muscle]}: ${direct} sets in ${dayName}. ${line}`}
+                {`${MUSCLE_DISPLAY_NAMES[muscle]}: ${direct} ${plural(direct, 'set')} in ${dayName}. ${line}`}
               </Type>
             </View>
           ))}
@@ -399,6 +401,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
               localId: routineExercise.id,
               id: exercise.id,
               name: exercise.name,
+              isCustom: exercise.isCustom ?? exercise.is_custom ?? null,
               primaryMuscle: (exercise.primaryMuscle || '').toLowerCase() || null,
               // Plan-D builder nudge: carried so handleGroupSuperset can reuse
               // the engine's own pairing classifier (classifySupersetPair).
@@ -536,6 +539,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
             localId:      `${Date.now()}-${Math.random()}`,
             id:           exercise.id,
             name:         exercise.name,
+            isCustom: exercise.isCustom ?? exercise.is_custom ?? null,
             primaryMuscle: (exercise.primaryMuscle || exercise.primary_muscle || '').toLowerCase() || null,
             // Plan-D builder nudge: carried so handleGroupSuperset can reuse
             // the engine's own pairing classifier (classifySupersetPair).
@@ -1374,18 +1378,21 @@ export default function ManualBuilderScreen({ navigation, route }) {
                         // changed as a group, not paired row by row.
                         label={isCircuit
                           ? `${ex.name}, ${ex.sets} round${ex.sets === 1 ? '' : 's'}`
-                          : `${ex.name}, ${ex.sets} sets`}
+                          : `${ex.name}, ${ex.sets} ${plural(ex.sets, 'set')}`}
                         accessibilityHint={isCircuit
                           ? 'Hold to remove'
                           : 'Tap to select for a superset, hold to remove'}
                         accessibilityState={{ selected: isSelected }}
                       >
                         <View style={styles.exHead}>
-                          <Icon
-                            name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
-                            role="row"
-                            color={isSelected ? t.colors.primary : t.colors.textMuted}
-                          />
+                          <View style={styles.selectColumn}>
+                            <Icon
+                              name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
+                              role="row"
+                              color={isSelected ? t.colors.primary : t.colors.textMuted}
+                            />
+                            <ExerciseThumb exercise={ex} size="small" />
+                          </View>
                           <View style={styles.exRowLeft}>
                             <View style={styles.exNameRow}>
                               <Type role="label">{ex.name}</Type>
@@ -1488,7 +1495,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
                               label="Sets"
                               value={ex.sets}
                               displayValue={ex.sets}
-                              valueLabel={`${ex.sets} sets`}
+                              valueLabel={`${ex.sets} ${plural(ex.sets, 'set')}`}
                               decreaseLabel={`Decrease sets for ${ex.name}`}
                               increaseLabel={`Increase sets for ${ex.name}`}
                               min={1}
@@ -1828,6 +1835,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: spacing.sm,
   },
+  // The still sits under the row's own mark, as it sits under the number on a workout's rows (RoutineDetailScreen).
+  selectColumn: { alignItems: 'center', rowGap: spacing.xs },
   exRowSelected: {
     backgroundColor: colors.primaryBg,
     borderRadius: radius.sm,

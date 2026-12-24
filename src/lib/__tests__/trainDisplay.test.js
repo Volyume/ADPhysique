@@ -53,7 +53,8 @@ describe('recentSessionDetail', () => {
     const at = new Date(2026, 11, 1, 10).getTime();
     expect(recentSessionDetail({ startedAt: at, durationMinutes: 52 }, 18)).toBe('Tue 1 Dec · 52 min · 18 sets');
     expect(recentSessionDetail({ startedAt: at }, 1)).toBe('Tue 1 Dec · 1 set');
-    expect(recentSessionDetail({ startedAt: at, durationMinutes: 0 }, 0)).toBe('Tue 1 Dec');
+    expect(recentSessionDetail({ startedAt: at, durationMinutes: 0 }, 0)).toBe('Tue 1 Dec · Under 1 min');
+    expect(recentSessionDetail({ startedAt: at, durationMinutes: null }, 0)).toBe('Tue 1 Dec');
     expect(recentSessionDetail({}, 3)).toBe('3 sets');
   });
 });

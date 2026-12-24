@@ -199,7 +199,7 @@ export function deriveForce(movementPattern, primaryMuscle) {
 // ── Laterality ──────────────────────────────────────────────────────────
 // bilateral / unilateral, for correct volume accounting (a unilateral set
 // is per side) and balance. Detected from the name.
-const UNILATERAL_RE = /single-arm|single-leg|one-arm|one-leg|bulgarian|split squat|\blunge\b|pistol|b-stance|concentration|kickback|step-up|curtsy|single arm|single leg|cossack|skater|shrimp/i;
+const UNILATERAL_RE = /single-arm|single-leg|one-arm|one-leg|bulgarian|split squat|\blunge\b|pistol|b-stance|concentration|kickback|step-up|curtsy|single arm|single leg|cossack|skater|shrimp|\bone (arm|leg)\b|\bunilateral\b/i;
 // EL-21: "Alternating" (e.g. "Alternating Dumbbell Curl") is its own
 // laterality value — one side works at a time like a unilateral movement,
 // but both sides load across the set, which a plain 'unilateral' tag would

@@ -1042,3 +1042,35 @@ describe('F-212: the volume list folds behind "Show all N" and opens and closes 
     expect(byLabel(tree, 'Show fewer muscles')).toHaveLength(0);
   });
 });
+
+describe('"Ask for feedback": its own action under Share workout, absent whenever the text may not be built', () => {
+  const freshParams = () => pastParams({ readOnly: false, exerciseData: [{ exerciseId: 'bench', name: 'Bench Press', exerciseType: 'weight_reps', loggedSets: [SETS[2]] }] });
+  const ASK = 'Ask for feedback on this workout';
+
+  test.each([['a past workout', () => pastParams()], ['a fresh finish', freshParams]])('%s offers it, and sharing the picture is still one tap', async (_name, params) => {
+    const { tree, navigation } = await renderScreen(params());
+    expect(byLabel(tree, ASK)).toHaveLength(1);
+    await act(async () => { byLabel(tree, 'Share workout')[0].props.onPress(); });
+    expect(navigation.navigate).toHaveBeenCalledWith('ShareCard', expect.anything());
+  });
+
+  test.each([
+    ['calm mode', { wellbeing: 'calm' }],
+    ['an open wellbeing flag', { edFlag: { id: 'f1' } }],
+    ['a safety read that failed', { wellbeingFails: true }],
+  ])('%s: absent, with Share workout still there', async (_name, state) => {
+    for (const params of [pastParams(), freshParams()]) {
+      setUp(state);
+      const { tree } = await renderScreen(params);
+      expect(byLabel(tree, ASK)).toHaveLength(0);
+      expect(text(tree)).not.toContain('Ask for feedback');
+      expect(byLabel(tree, 'Share workout').length).toBeGreaterThan(0);
+    }
+  });
+
+  test('a workout with only warm-ups has nothing to ask about', async () => {
+    setUp({ sets: SETS.slice(0, 2) });
+    const { tree } = await renderScreen(pastParams({ workingSetCount: 0 }));
+    expect(byLabel(tree, ASK)).toHaveLength(0);
+  });
+});

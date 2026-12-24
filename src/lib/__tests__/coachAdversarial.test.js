@@ -1,3 +1,4 @@
+// RE-POINTED (lead ruling 2026-12-24): coach text says "workout", not "session"; the wording pins below follow.
 /**
  * coachAdversarial.test.js — Campaign 18 job 20.
  *
@@ -120,7 +121,7 @@ describe('ATTACK: poor training execution + plateau-looking data', () => {
   });
 
   test('the story says the programme stays, and why', () => {
-    expect(text(out)).toMatch(/not enough sessions this block to judge the programme/i);
+    expect(text(out)).toMatch(/not enough workouts this block to judge the programme/i);
   });
 });
 

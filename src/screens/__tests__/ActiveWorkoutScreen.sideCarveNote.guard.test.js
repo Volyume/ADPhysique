@@ -339,43 +339,20 @@ describe('R10: slot-keyed record wiring and the swap correction', () => {
     expect(SRC).toContain('if (seq === intentLoadSeqRef.current) setIntentState(state);');
   });
 
-  test('R17-1: the both-sides ask WAITS for its inputs - readiness guards precede the gate and the self-tag', () => {
-    // On an exercise change this effect ran in the same commit that
-    // cleared resolvedExercise, so judgedExercise was null, the R8-1
-    // gate answered false, and the ask fired for exactly the movement
-    // class it is most forbidden on - then self-tagged, so the
-    // corrected gate could never re-open it. The ask is an ACTION, so
-    // pending inputs must hold it (R2-6's silence posture is for
-    // rendered notices only).
-    const effectSite = SRC.indexOf("if (!unilateralPrefsLoaded || !exercise?.id) return;");
-    expect(effectSite).toBeGreaterThan(-1);
-    const gateSite = SRC.indexOf('if (sidedRuleBearsOnThis) return;', effectSite);
-    const tagSite = SRC.indexOf('acknowledgedUnilateralRef.current.add(exercise.id);', effectSite);
-    const readyA = SRC.indexOf('if (!resolvedExercise || resolvedExercise.id !== exercise.id) return;', effectSite);
-    const readyB = SRC.indexOf('if (!intentState) return;', effectSite);
-    expect(readyA).toBeGreaterThan(effectSite);
-    expect(readyB).toBeGreaterThan(effectSite);
-    expect(readyA).toBeLessThan(gateSite);
-    expect(readyB).toBeLessThan(gateSite);
-    expect(gateSite).toBeLessThan(tagSite);
-    // Round 18 (R18-1): presence was not knowledge - an unknown-empty
-    // capability state (a cold-start read failure) and a judgement row
-    // the resolve could not fetch both PASSED the round-17 terms, the
-    // gate answered its permissive false off them, and the ask fired
-    // then durably self-tagged. The two knowledge terms sit between
-    // the presence terms and the gate. The fail DIRECTION of
-    // capabilityKnown itself is driven below, not source-pinned - an
-    // ordering pin cannot see which way a gate answers (I6, round 18).
-    const readyC = SRC.indexOf('if (!capabilityKnown(intentState.capability)) return;', effectSite);
-    const readyD = SRC.indexOf('if (!resolvedExercise.row) return;', effectSite);
-    expect(readyC).toBeGreaterThan(readyB);
-    expect(readyC).toBeLessThan(gateSite);
-    expect(readyD).toBeGreaterThan(readyB);
-    expect(readyD).toBeLessThan(gateSite);
-    // And both readiness reads are deps, so the effect re-runs when
-    // they settle.
-    const deps = SRC.slice(tagSite, tagSite + 1400);
-    expect(deps).toContain('sidedRuleBearsOnThis, resolvedExercise, intentState]);');
+  test('R17-1 / R18-1: per side by default waits for knowledge, exactly as the old question did', () => {
+    // RE-PINNED (owner's ruling, 24 Dec 2026: per side by default, no question). The default is an ACTION as
+    // the question was, so the same four terms hold it: the choices are read, the exercise row is the one on screen, the
+    // capability read is known, and no one-sided limit bears on the movement. Each term's direction is driven in
+    // unilateral.test.js (perSideByDefault); this pins that the screen feeds it the real ones and re-reads them.
+    const at = SRC.indexOf('const unilateralExercises = useMemo(');
+    expect(at).toBeGreaterThan(-1);
+    const memo = SRC.slice(at, SRC.indexOf(']);', SRC.indexOf('}, [', at)) + 3);
+    expect(memo).toContain('const row = resolvedExercise?.id === id ? resolvedExercise.row : null;');
+    expect(memo).toContain('.capabilityKnown(intentState.capability)');
+    expect(memo).toContain('sidedRule: sidedRuleBearsOnThis');
+    expect(memo).toContain('chosen: !unilateralPrefsLoaded || unilateralAsked.has(id)');
+    expect(memo).toMatch(/unilateralPrefsLoaded, resolvedExercise, intentState, sidedRuleBearsOnThis\]\);$/);
+    expect(SRC).not.toContain('Log this one side at a time?');
   });
 
   test('R18-1 driven: capabilityKnown answers false for exactly the shapes the resolver cannot vouch for', () => {

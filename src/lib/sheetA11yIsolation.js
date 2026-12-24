@@ -93,11 +93,18 @@ export function useAnySheetOpen() {
 // Explicit 'auto' / false (React Native's own no-op defaults) when no sheet
 // is open, rather than omitting the props entirely, so "no sheet open" is
 // provably inert rather than merely unset.
+// `collapsable={false}` is load-bearing: a plain View with those defaults is
+// flattened out of the native tree and comes back when a sheet flips them, so
+// every open and close destroyed or made this view and moved the whole app
+// between parents, while the sheet's own animation was committing frames to it.
+// Caught between the two, Android threw "Unable to find viewState for tag 18"
+// (this view) on Back from a sheet, 2026-12-24. It now always exists.
 export function SheetIsolationBoundary({ children, style }) {
   const anySheetOpen = useAnySheetOpen();
   return (
     <View
       style={style}
+      collapsable={false}
       importantForAccessibility={anySheetOpen ? 'no-hide-descendants' : 'auto'}
       accessibilityElementsHidden={anySheetOpen}
     >

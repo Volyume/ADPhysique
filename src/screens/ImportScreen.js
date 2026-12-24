@@ -25,15 +25,22 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { colors, fontSize, fontWeight, spacing, type, circle, letterSpacing, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { formatNumber } from '../lib/format';
-import { plural } from '../lib/displayFormat';
+import { formatDate, formatDateRange, plural } from '../lib/displayFormat';
 import useAppStore from '../store/useAppStore';
 import { useToast } from '../components/Toast';
 import Button from '../components/Button';
 import Card from '../components/Card';
+import SectionHeader from '../components/SectionHeader';
+import SectionLabel from '../components/SectionLabel';
+import { TextRow } from '../components/coachOutput/CoachOutputCards';
+import useSafetyState from '../hooks/useSafetyState';
+import { withholdsWeightFigures } from '../lib/safetyState';
 import {
   parseCSV, detectFormat, parseHevy, parseStrong, MAX_CSV_CHARS,
   analyzeImport, runImport,
 } from '../lib/importExternal';
+import { lastImport, rememberImport, undoImport } from '../lib/importUndo';
+import { handoverGroups, loadImportHandover } from '../lib/importHandover';
 import { logError, logInfo } from '../lib/errorLog';
 
 const SOURCES = [
@@ -53,6 +60,9 @@ const SOURCES = [
 
 export default function ImportScreen({ navigation }) {
   const user = useAppStore(s => s.user);
+  const units = useAppStore(s => s.units);
+  const storeSex = useAppStore(s => s.userProfile?.sex ?? null);
+  const safety = useSafetyState(user?.id);
   const toast = useToast();
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
@@ -70,6 +80,14 @@ export default function ImportScreen({ navigation }) {
   const [format, setFormat] = useState(null);     // 'hevy' | 'strong'
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);     // counts from runImport
+  const [handover, setHandover] = useState(null); // what the history says (importHandover.js)
+  const [previous, setPrevious] = useState(null); // the newest import that can be taken back (importUndo.js)
+
+  useEffect(() => {
+    let live = true;
+    lastImport(user?.id).then((r) => { if (live) setPrevious(r); }).catch(() => {});
+    return () => { live = false; };
+  }, [user?.id]);
 
   // AX-08 (launch accessibility audit): the dynamic error below was plain
   // Text with no alert/live-region role, so a screen-reader user who tapped
@@ -154,6 +172,13 @@ export default function ImportScreen({ navigation }) {
     try {
       const res = await runImport(user.id, parsed, analysis);
       logInfo('Import.complete', `${format}: ${res.workouts}w/${res.sets}s/${res.exercisesCreated}new`);
+      setPrevious(await rememberImport(user.id, { source: format, result: res }) ?? previous);
+      // Read before the last screen opens, so nothing moves under the Done button. The import has
+      // already landed: if this fails, the screen simply does not have the section.
+      setHandover(await loadImportHandover(user.id, { storeSex, units }).catch((e) => {
+        logError('ImportScreen.loadImportHandover', e);
+        return null;
+      }));
       setResult(res);
       setStage('done');
       toast.show(`Imported ${res.workouts} ${plural(res.workouts, 'workout')}`, { variant: 'success' });
@@ -178,6 +203,34 @@ export default function ImportScreen({ navigation }) {
     }
   }
 
+  async function runUndo() {
+    setStage('undoing');
+    try {
+      const { workouts } = await undoImport(user.id, previous);
+      setPrevious(await lastImport(user.id));
+      toast.show(`Removed ${workouts} imported ${plural(workouts, 'workout')}`, { variant: 'success' });
+    } catch (e) {
+      logError('ImportScreen.undoImport', e);
+      toast.show('Could not remove all of that import. Please try again.', { variant: 'error' });
+    }
+    reset();
+  }
+
+  function confirmUndo() {
+    const n = previous.workoutIds.length;
+    appAlert(
+      'Undo this import?',
+      `This removes the ${n} ${plural(n, 'workout')} it added, and any exercises it created that you have not used since. Workouts you logged in Volyume stay.`,
+      [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove them', style: 'destructive', onPress: runUndo }],
+    );
+  }
+
+  // Workouts already here are skipped, so the button promises only the new ones.
+  const newWorkouts = analysis ? analysis.workoutCount - analysis.alreadyImported : 0;
+
+  // The strength level is read against body weight, so it is withheld where the Lifts screen withholds those figures.
+  const groups = handoverGroups(handover, { withholdStrength: withholdsWeightFigures(safety) || safety.scoffPositive === true });
+
   function reset() {
     setStage('idle');
     setParsed(null);
@@ -185,6 +238,7 @@ export default function ImportScreen({ navigation }) {
     setFormat(null);
     setError(null);
     setResult(null);
+    setHandover(null);
   }
 
   return (
@@ -193,10 +247,12 @@ export default function ImportScreen({ navigation }) {
       <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]}>
         {/* The BackHeader title already reads "Import history"; the body copy
             below explains the flow rather than repeating a second heading. */}
-        <Text style={[styles.body, live.body]}>
-          Import a workout-history CSV from Hevy or Strong. Workouts, sets, weights and reps all
-          come across. An exercise Volyume does not recognise is added to your exercise list, so nothing is lost.
-        </Text>
+        {stage === 'done' ? null : (
+          <Text style={[styles.body, live.body]}>
+            Import a workout-history CSV from Hevy or Strong. Workouts, sets, weights and reps all
+            come across. An exercise Volyume does not recognise is added to your exercise list, so nothing is lost.
+          </Text>
+        )}
 
         {stage === 'idle' && (
           <>
@@ -218,6 +274,16 @@ export default function ImportScreen({ navigation }) {
               onPress={handlePickFile}
               style={styles.primaryButton}
             />
+
+            {previous ? (
+              <Card style={styles.lastImport}>
+                <Text style={[styles.sourceName, live.sourceName]}>Last import</Text>
+                <Text style={[styles.sourceText, live.sourceText]}>
+                  {`${previous.workoutIds.length} ${plural(previous.workoutIds.length, 'workout')} from ${previous.source === 'hevy' ? 'Hevy' : 'Strong'}, ${formatDate(new Date(previous.at), 'short-year')}.`}
+                </Text>
+                <Button title="Undo this import" variant="secondary" onPress={confirmUndo} style={styles.secondaryButton} />
+              </Card>
+            ) : null}
 
             {error ? (
               <Text
@@ -249,17 +315,23 @@ export default function ImportScreen({ navigation }) {
                 <Stat label="Exercises" value={analysis.mappedCount + analysis.unmappedCount} />
               </View>
 
+              {analysis.firstAt ? (
+                <Text style={[styles.breakdownText, live.breakdownText, styles.dateRange]}>
+                  {formatDateRange(formatDate(new Date(analysis.firstAt), 'short-year'), formatDate(new Date(analysis.lastAt), 'short-year'))}
+                </Text>
+              ) : null}
+
               <View style={styles.breakdownRow}>
                 <BreakdownDot tone="success" />
                 <Text style={[styles.breakdownText, live.breakdownText]}>
-                  {analysis.mappedCount} already in your exercise list
+                  {`${analysis.mappedCount} ${plural(analysis.mappedCount, 'exercise')} already in your list`}
                 </Text>
               </View>
               {analysis.unmappedCount > 0 && (
                 <View style={styles.breakdownRow}>
                   <BreakdownDot tone="warning" />
                   <Text style={[styles.breakdownText, live.breakdownText]}>
-                    {analysis.unmappedCount} will be added as new exercises
+                    {`${analysis.unmappedCount} ${plural(analysis.unmappedCount, 'exercise')} will be added to your list`}
                   </Text>
                 </View>
               )}
@@ -267,7 +339,24 @@ export default function ImportScreen({ navigation }) {
                 <View style={styles.breakdownRow}>
                   <BreakdownDot tone="muted" />
                   <Text style={[styles.breakdownText, live.breakdownText]}>
-                    {analysis.alreadyImported} already in Volyume, will skip
+                    {`${analysis.alreadyImported} ${plural(analysis.alreadyImported, 'workout')} already in Volyume, will skip`}
+                  </Text>
+                </View>
+              )}
+
+              {analysis.skippedRows > 0 && (
+                <View style={styles.breakdownRow}>
+                  <BreakdownDot tone="warning" />
+                  <Text style={[styles.breakdownText, live.breakdownText]}>
+                    {`${analysis.skippedRows} ${plural(analysis.skippedRows, 'row')} with no date or exercise name, will skip`}
+                  </Text>
+                </View>
+              )}
+              {analysis.unlikelySets > 0 && (
+                <View style={styles.breakdownRow}>
+                  <BreakdownDot tone="warning" />
+                  <Text style={[styles.breakdownText, live.breakdownText]}>
+                    {`${analysis.unlikelySets} ${plural(analysis.unlikelySets, 'set')} over 500 kg or 100 reps. Check your file if that looks wrong.`}
                   </Text>
                 </View>
               )}
@@ -286,7 +375,8 @@ export default function ImportScreen({ navigation }) {
             </Card>
 
             <Button variant="emphatic"
-              title={`Import ${analysis.workoutCount} ${plural(analysis.workoutCount, 'workout')}`}
+              title={newWorkouts > 0 ? `Import ${newWorkouts} ${plural(newWorkouts, 'workout')}` : 'Nothing new to import'}
+              disabled={newWorkouts === 0}
               icon="checkmark"
               onPress={handleConfirmImport}
               style={styles.primaryButton}
@@ -299,6 +389,13 @@ export default function ImportScreen({ navigation }) {
               style={styles.secondaryButton}
             />
           </>
+        )}
+
+        {stage === 'undoing' && (
+          <View style={styles.workingBlock}>
+            <ActivityIndicator color={t.colors.primary} />
+            <Text style={[styles.workingText, live.workingText]}>Removing the imported workouts…</Text>
+          </View>
         )}
 
         {stage === 'importing' && (
@@ -315,26 +412,48 @@ export default function ImportScreen({ navigation }) {
               <Ionicons name="checkmark-circle" size={32} color={t.colors.success} />
               <Text style={[styles.doneTitle, live.doneTitle]}>Import complete</Text>
               <Text style={[styles.doneBody, live.doneBody]}>
-                {`${result.workouts} ${plural(result.workouts, 'workout')}, ${result.sets} ${plural(result.sets, 'set')} and ${result.exercisesCreated} new ${plural(result.exercisesCreated, 'exercise')} `}
+                {result.exercisesCreated > 0
+                  ? `${result.workouts} ${plural(result.workouts, 'workout')}, ${result.sets} ${plural(result.sets, 'set')} and ${result.exercisesCreated} new ${plural(result.exercisesCreated, 'exercise')} `
+                  : `${result.workouts} ${plural(result.workouts, 'workout')} and ${result.sets} ${plural(result.sets, 'set')} `}
                 are now in your history.{result.skipped > 0
                   ? ` Skipped ${result.skipped} that were already imported.`
                   : ''}
               </Text>
             </Card>
-            <Button
-              title="Done"
-              onPress={() => navigation.goBack()}
-              style={styles.primaryButton}
-            />
+            {groups.length > 0 ? (
+              <View style={styles.handover}>
+                <SectionHeader title="What your history says" />
+                {groups.map((group) => (
+                  <View key={group.title} style={styles.handoverGroup}>
+                    <SectionLabel heading>{group.title}</SectionLabel>
+                    <Card padding="none">
+                      {group.lines.map((line, i) => (
+                        <TextRow key={line.key} first={i === 0} title={line.title} sub={line.sub} />
+                      ))}
+                    </Card>
+                  </View>
+                ))}
+                <Text style={[styles.sourceText, live.sourceText]}>{handover.plan}</Text>
+              </View>
+            ) : null}
             <Button
               title="Import another file"
               variant="secondary"
               onPress={reset}
-              style={styles.secondaryButton}
+              style={styles.primaryButton}
             />
+            {result.workouts > 0 ? (
+              <Button title="Undo this import" variant="tertiary" onPress={confirmUndo} style={styles.secondaryButton} />
+            ) : null}
           </>
         )}
       </ScrollView>
+      {/* What the history says can fill the page, so Done is docked under it, always in reach (as on the workout summary). */}
+      {stage === 'done' && result ? (
+        <View style={[styles.footer, live.footer, { paddingHorizontal: t.screenPadding }]}>
+          <Button title="Done" onPress={() => navigation.goBack()} />
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -431,6 +550,7 @@ const styles = StyleSheet.create({
   previewCard: {
     marginBottom: spacing.md,
   },
+  lastImport: { marginTop: spacing.xl },
   // B-5 uppercase consolidation: this eyebrow caption already matched
   // type.overline's fontSize/letterSpacing/textTransform token-for-token
   // and carried no fontWeight override, so folding it into the shared
@@ -464,9 +584,10 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   breakdownText: {
-    fontSize: fontSize.sm,
+    ...type.bodySm,
     color: colors.textSecondary,
   },
+  dateRange: { marginBottom: spacing.sm },
   dot: { width: 8, height: 8, borderRadius: circle(8) },
 
   unmappedBlock: {
@@ -497,6 +618,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm, paddingBottom: spacing.sm },
+  handover: { marginTop: spacing.xl, gap: spacing.lg },
+  handoverGroup: { gap: spacing.sm },
   doneTitle: {
     ...type.title,
     color: colors.textPrimary,
@@ -528,7 +652,8 @@ function buildLiveStyles(t) {
     previewSource: { ...t.type.overline, color: t.colors.textMuted },
     statValue: { ...t.type.num('h2'), color: t.colors.textPrimary },
     statLabel: { ...t.type.caption, color: t.colors.textMuted },
-    breakdownText: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
+    breakdownText: { ...t.type.bodySm, color: t.colors.textSecondary },
+    footer: { borderTopColor: t.colors.borderSubtle, backgroundColor: t.colors.background },
     unmappedBlock: { borderTopColor: t.colors.borderSubtle },
     unmappedHead: { fontSize: t.fontSize.xs, color: t.colors.textPrimary },
     unmappedText: { ...t.type.bodySm, color: t.colors.textSecondary },

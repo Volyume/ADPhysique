@@ -21,7 +21,7 @@
 import fs from 'fs';
 import path from 'path';
 import {
-  warmupRamp, advanceWarmupQueue, loadWarmupRamp, restoreWarmupQueue,
+  warmupRamp, advanceWarmupQueue, loadWarmupRamp, restoreWarmupQueue, rampResume,
 } from '../warmupRamp';
 import {
   validateSetEntryValue, suggestionNeedsConfirmation, entryIsLifterInput, slotAllSets, swapExerciseInSlot,
@@ -36,6 +36,16 @@ const SCREEN = read('screens', 'ActiveWorkoutScreen.js');
 const SHEETS = read('components', 'workout', 'session', 'SessionSheets.js');
 
 describe('warm-ups: the ramp stays lined up whichever way it is started', () => {
+  // 24 Dec 2026, on the emulator: "Smart warm-up" tapped before the boxes were filled handed back an empty set 1.
+  test('a ramp started before the boxes were filled hands back the suggestion it was built towards, never a blank set', () => {
+    const coach = { weight: 30, repsTarget: 11 };
+    expect(rampResume({ weight: '', reps: 10 }, coach)).toEqual({ weight: 30, reps: 11, isGhost: true });
+    expect(rampResume({ weight: 27.5, reps: 9, isGhost: false }, coach)).toEqual({ weight: 27.5, reps: 9, isGhost: false });
+    expect(rampResume({ weight: 0, reps: 9 }, coach)).toEqual({ weight: 0, reps: 9, isGhost: false });
+    expect(rampResume({ weight: '', reps: 10 }, null)).toEqual({ weight: '', reps: 10, isGhost: false });
+    expect(SCREEN).toMatch(/return rampResume\(currentSet, setTableKind === 'weight_reps' \? prescriptions\[0\] : null\)/);
+  });
+
   const resume = { weight: 112.5, reps: 8, isGhost: true };
   const ramp = warmupRamp(112.5, { isBarbell: false });
 
@@ -328,7 +338,7 @@ describe('F-179: a swap keeps what was already logged', () => {
   });
 
   test('source: the carried weight is dropped once a set is logged, and when another exercise loads', () => {
-    expect(SCREEN).toMatch(/setPersisted = true;\s*\/\/ The swap's carried weight has done its job once a set is logged, and\s*\/\/ so has the confirmation of the numbers that were just logged\.\s*swapCarryRef\.current = null;\s*confirmedSuggestionRef\.current = null;/);
+    expect(SCREEN).toMatch(/setPersisted = true;\s*loggedTouchRef\.current = tickTouchRef\.current;\s*tickTouchRef\.current = null;\s*\/\/ The swap's carried weight has done its job once a set is logged, and\s*\/\/ so has the confirmation of the numbers that were just logged\.\s*swapCarryRef\.current = null;\s*confirmedSuggestionRef\.current = null;/);
     expect(SCREEN).toMatch(/swapCarryRef\.current\.exerciseId !== exercise\.id\) swapCarryRef\.current = null;/);
   });
 

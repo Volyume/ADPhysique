@@ -30,7 +30,10 @@ import Icon from '../components/Icon';
 import ArchetypePicker from '../components/ArchetypePicker';
 import { trackNow, trackFeatureSeen } from '../lib/telemetry/growth';
 import { TRAINING_PHASES } from '../lib/coachingGoals';
-import { saveGoalPhase, currentProteinApproach, goalChangeSummaryParams } from '../lib/goalPhaseSave';
+import { saveGoalPhase, currentProteinApproach, goalChangeSummaryParams, previewGoalPhase } from '../lib/goalPhaseSave';
+import { goalsOffered } from '../lib/deficitHold';
+import useDeficitHold from '../hooks/useDeficitHold';
+import { setGoalReviewSaved } from '../lib/goalReview';
 import { archetypeApplies, normaliseArchetype, ARCHETYPE_OPTIONS } from '../lib/trainingArchetypes';
 import BottomSheet from '../components/BottomSheet';
 import FieldLabel from '../components/FieldLabel';
@@ -126,6 +129,8 @@ export default function PlanUpdateScreen({ navigation, route }) {
     saveLocalProfile: s.saveLocalProfile,
   })));
 
+  // Founder ruling 24 Dec 2026: under 18, or under a BMI of 18.5, losing fat is not offered as a goal.
+  const phases = goalsOffered(TRAINING_PHASES, useDeficitHold(navigation));
   const [selectedGoal, setSelectedGoal] = useState(userProfile?.trainingGoal ?? null);
   // Telemetry: the training-style cards were shown (first sighting only).
   // The cards now live in the picker sheet, so they are "shown" when it opens.
@@ -197,7 +202,7 @@ export default function PlanUpdateScreen({ navigation, route }) {
   // A person whose coaching is not set up has no goal field here: goal and phase write nutrition
   // targets, which stay closed until coaching is set up (the same gate ProGoalSetupScreen holds).
   const coachingSetUp = useCoachingSetUp();
-  const phaseChanged = coachingSetUp && selectedPhase != null && selectedPhase !== (userProfile?.trainingPhase ?? null);
+  const phaseChanged = coachingSetUp && phases.some((ph) => ph.value === selectedPhase) && selectedPhase !== (userProfile?.trainingPhase ?? null);
   // F-141: true when anything the plan is built from differs from what is saved. When only the
   // goal changed there is nothing to rebuild: the goal saves on its own and the Coach tab's
   // "what changed" summary shows it.
@@ -341,7 +346,7 @@ export default function PlanUpdateScreen({ navigation, route }) {
   }
 
   function phaseLabel(value) {
-    return TRAINING_PHASES.find((ph) => ph.value === value)?.label ?? null;
+    return phases.find((ph) => ph.value === value)?.label ?? null;
   }
   function goalChangeLine() {
     const from = phaseLabel(userProfile?.trainingPhase);
@@ -349,32 +354,27 @@ export default function PlanUpdateScreen({ navigation, route }) {
     return `${from ? `From ${from} to ${to}` : `To ${to}`}. Your calorie and protein targets are recalculated when you confirm.`;
   }
 
-  // F-141: only the goal changed, so there is no plan to rebuild or preview. It saves through the
-  // Coach tab's own producer and opens the same "what changed" summary the Coach tab shows.
+  // F-141: only the goal changed, so there is no plan to rebuild. It opens the same review the Coach
+  // tab shows, in this stack, so Back returns here; the review's Save writes it, nothing before.
   async function handleGoalOnlySave() {
     if (previewing || saving || !phaseChanged || !user?.id) return;
     setSaving(true);
     try {
-      const saved = await saveGoalPhase({
-        user,
-        userProfile,
-        selectedPhase,
-        proteinApproach: await currentProteinApproach(user.id, userProfile),
-        saveLocalProfile,
-        notify: (message, opts) => toast.show(message, opts),
+      const proteinApproach = await currentProteinApproach(user.id, userProfile);
+      const { previousProfile, previousTargets, nextTargets, heldReason } = await previewGoalPhase({
+        user, userProfile, selectedPhase, proteinApproach,
       });
-      seededSigRef.current = setupFormSignature(saved.updatedProfile, TRAIN_FORM_FIELDS);
-      setSetupReloaded(false);
-      navigateCrossTab(navigation, 'ProfileTab', 'GoalChangeSummary', goalChangeSummaryParams({
-        previousProfile: saved.previousProfile,
-        previousTargets: saved.previousTargets,
-        nextTargets: saved.nextTargets,
-        selectedPhase,
-        proteinApproach: saved.updatedProfile.proteinApproach,
-      }));
+      setGoalReviewSaved((updatedProfile) => {
+        seededSigRef.current = setupFormSignature(updatedProfile, TRAIN_FORM_FIELDS);
+        setSetupReloaded(false);
+      });
+      navigation.navigate('GoalChangeSummary', {
+        ...goalChangeSummaryParams({ previousProfile, previousTargets, nextTargets, selectedPhase, proteinApproach }),
+        review: { selectedPhase, proteinApproach, heldReason },
+      });
     } catch (e) {
-      logError('PlanUpdateScreen.saveGoalOnly', e, { userId: user?.id });
-      toast.show('Your goal could not be updated. Please try again, or set it on the Coach tab.', { variant: 'warning', duration: 6000 });
+      logError('PlanUpdateScreen.reviewGoalOnly', e, { userId: user?.id });
+      toast.show('Your new targets could not be worked out. Please try again, or set your goal on the Coach tab.', { variant: 'warning', duration: 6000 });
     } finally {
       setSaving(false);
     }
@@ -702,7 +702,7 @@ export default function PlanUpdateScreen({ navigation, route }) {
   // The primary action names what it does. F-061 (ruled 17 Dec): every tick, a kettlebell-only or
   // band-only one included, reviews a rebuild from what is ticked; the engine's own refusal says
   // so when the kit cannot carry a week. The library kit plan is an extra, separate action.
-  const primaryLabel = goalOnly ? 'Update my goal' : 'Review my plan changes';
+  const primaryLabel = goalOnly ? 'Review my goal change' : 'Review my plan changes';
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
@@ -766,7 +766,7 @@ export default function PlanUpdateScreen({ navigation, route }) {
             <ValueRow
               first
               label="Goal"
-              value={TRAINING_PHASES.find((ph) => ph.value === selectedPhase)?.label ?? 'Choose your goal'}
+              value={phaseLabel(selectedPhase) ?? 'Choose your goal'}
               onPress={() => setChoiceOpen('goal')}
               accessibilityLabel="Goal. Opens the goal choices."
             />
@@ -922,7 +922,7 @@ export default function PlanUpdateScreen({ navigation, route }) {
         visible={choiceOpen === 'goal'}
         onClose={() => setChoiceOpen(null)}
         title="Goal"
-        options={TRAINING_PHASES.map((ph) => ({ key: ph.value, label: ph.label, sub: ph.detail }))}
+        options={phases.map((ph) => ({ key: ph.value, label: ph.label, sub: ph.detail }))}
         selectedKey={selectedPhase}
         onSelect={(k) => { setSelectedPhase(k); setChoiceOpen(null); }}
       />

@@ -34,7 +34,8 @@ describe('ActiveWorkoutScreen superset/unilateral sheet bottom inset (D36a)', ()
       /contentContainerStyle=\{\[styles\.supSheetContent,\s*\{\s*paddingBottom:\s*Math\.max\(pv\.space\.xl,\s*insets\.bottom\s*\+\s*pv\.space\.lg\)\s*\}\]\}/g,
     ) ?? [];
     expect(occurrences.length).toBe(1);
-    expect(SHEETS.match(/<InfoSheet\s+insets=\{insets\}/g)?.length).toBe(3);
+    // RE-PINNED (owner, 24 Dec 2026): two prompts are left; one-sided lifts log per side from the start, with no question.
+    expect(SHEETS.match(/<InfoSheet\s+insets=\{insets\}/g)?.length).toBe(2);
   });
 
   test('the superset heads-up modal uses the inset-aware contentContainerStyle', () => {
@@ -42,9 +43,9 @@ describe('ActiveWorkoutScreen superset/unilateral sheet bottom inset (D36a)', ()
     expect(supersetWindow).toBeTruthy();
   });
 
-  test('the unilateral-suggest modal uses the inset-aware contentContainerStyle', () => {
-    const unilateralWindow = SHEETS.match(/<InfoSheet\s+insets=\{insets\}[\s\S]{0,300}visible=\{!!unilateralSuggest\}/)?.[0] ?? '';
-    expect(unilateralWindow).toBeTruthy();
+  test('the per-side question is gone, not left behind without its inset', () => {
+    expect(SHEETS).not.toContain('unilateralSuggest');
+    expect(ACTIVE_WORKOUT).not.toContain('unilateralSuggest');
   });
 
   test('these two modals stay raw Modals, not BottomSheet, by ruling', () => {

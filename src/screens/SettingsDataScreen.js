@@ -689,7 +689,7 @@ export default function SettingsDataScreen({ navigation, route }) {
         <SettingRow
           icon="document-text-outline"
           label={buildingReport ? 'Preparing the report...' : 'Coach handover report'}
-          sub="Your training, trends, targets and coaching decisions in one document, for a coach or GP"
+          sub="Your training, trends, targets, coaching decisions and recorded injuries in one document, for a coach or GP"
           onPress={buildingReport ? null : exportCoachReport}
           showArrow={!buildingReport}
         />

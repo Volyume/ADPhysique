@@ -1,3 +1,4 @@
+// RE-POINTED (lead ruling 2026-12-24): coach text says "workout", not "session"; the wording pins below follow.
 /**
  * coachResponse.test.js
  * The five-part coach response layer (deep audit Theme A: OPP-C01 +
@@ -78,12 +79,12 @@ function build(overrides = {}) {
 describe('part 1: specific data-referenced acknowledgement', () => {
   test('full sessions name the count', () => {
     const r = build({ weighInsThisWeek: 4 });
-    expect(r.acknowledgement).toBe("All 4 sessions in this week.");
+    expect(r.acknowledgement).toBe("All 4 workouts in this week.");
   });
 
   test('full sessions plus PRs name both', () => {
     const r = build({ output: fakeOutput({ prsThisWeek: 2 }), weighInsThisWeek: 4 });
-    expect(r.acknowledgement).toBe("All 4 sessions in this week, with 2 new PRs.");
+    expect(r.acknowledgement).toBe("All 4 workouts in this week, with 2 new PRs.");
   });
 
   test('a single PR stays singular', () => {
@@ -96,7 +97,7 @@ describe('part 1: specific data-referenced acknowledgement', () => {
       output: fakeOutput({ sessionsCompleted: 1, sessionsPlanned: 1 }),
       weighInsThisWeek: 4,
     });
-    expect(r.acknowledgement).toBe("Your session for the week is in.");
+    expect(r.acknowledgement).toBe("Your workout for the week is in.");
   });
 
   test('partial sessions are mirrored without judgement', () => {
@@ -104,7 +105,7 @@ describe('part 1: specific data-referenced acknowledgement', () => {
       output: fakeOutput({ sessionsCompleted: 2, sessionsPlanned: 4 }),
       weighInsThisWeek: 4,
     });
-    expect(r.acknowledgement).toBe("2 of your 4 sessions in this week.");
+    expect(r.acknowledgement).toBe("2 of your 4 workouts in this week.");
   });
 
   test('unplanned training still gets named', () => {
@@ -112,13 +113,13 @@ describe('part 1: specific data-referenced acknowledgement', () => {
       output: fakeOutput({ sessionsCompleted: 2, sessionsPlanned: 0 }),
       weighInsThisWeek: 4,
     });
-    expect(r.acknowledgement).toBe("2 sessions in the log this week.");
+    expect(r.acknowledgement).toBe("2 workouts in the log this week.");
   });
 
   test('a strong logging week rides along (5+ weigh-ins)', () => {
     const r = build({ weighInsThisWeek: 6 });
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-    expect(r.acknowledgement).toBe("All 4 sessions in this week. And 6 weigh-ins, which is plenty to see how your weight is moving.");
+    expect(r.acknowledgement).toBe("All 4 workouts in this week. And 6 weigh-ins, which is plenty to see how your weight is moving.");
   });
 
   test('weigh-in counts are never surfaced under an open ED flag', () => {
@@ -378,7 +379,7 @@ describe('part 4: one cue for the week ahead', () => {
       weighInsThisWeek: 7,
     });
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-    expect(r.cue).toBe('Get all 4 sessions in this week. Doing your sessions week after week makes more difference than any single change to the plan.');
+    expect(r.cue).toBe('Get all 4 workouts in this week. Doing your workouts week after week makes more difference than any single change to the plan.');
   });
 
   test('priority 4: joint pain, once sessions are in', () => {
@@ -493,7 +494,7 @@ describe('part 5: forward pull', () => {
       weighInsThisWeek: 7,
     });
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-    expect(r.forward).toBe('See you Sunday. Get your sessions in, and the check-in will show how they went.');
+    expect(r.forward).toBe('See you Sunday. Get your workouts in, and the check-in will show how they went.');
   });
 
   test('thin data anchors the weigh-in habit', () => {
@@ -538,7 +539,7 @@ describe('missing-data fallbacks', () => {
     });
     expect(r.interpretation).toBeNull();
     expect(r.decision).toBeNull();
-    expect(r.acknowledgement).toBe("2 of your 3 sessions in this week.");
+    expect(r.acknowledgement).toBe("2 of your 3 workouts in this week.");
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
     expect(r.cue).toBe('Log your morning weight each day this week. Every weigh-in makes the next check-in more accurate.');
     expect(r.forward).toBeTruthy();
@@ -557,18 +558,18 @@ describe('missing-data fallbacks', () => {
 describe('buildFreeCoachLine', () => {
   test('weight direction plus sessions, no rate, no figure, no unit', () => {
     const line = buildFreeCoachLine({ sessionsThisWeek: 3, morningWeights: weights(-0.5) });
-    expect(line).toBe('Weight trend is down this week. 3 sessions trained.');
+    expect(line).toBe('Weight trend is down this week. 3 workouts done.');
     expect(line).not.toMatch(/\d+(\.\d+)?\s?(kg|lbs?|st)/i);
   });
 
   test('rising trend reads up', () => {
     const line = buildFreeCoachLine({ sessionsThisWeek: 1, morningWeights: weights(0.5) });
-    expect(line).toBe('Weight trend is up this week. 1 session trained.');
+    expect(line).toBe('Weight trend is up this week. 1 workout done.');
   });
 
   test('flat trend reads steady', () => {
     const line = buildFreeCoachLine({ sessionsThisWeek: 2, morningWeights: weights(0) });
-    expect(line).toBe('Weight trend is steady this week. 2 sessions trained.');
+    expect(line).toBe('Weight trend is steady this week. 2 workouts done.');
   });
 
   test('weight only when no sessions trained', () => {
@@ -578,7 +579,7 @@ describe('buildFreeCoachLine', () => {
 
   test('training-only line when weight data is too thin', () => {
     const line = buildFreeCoachLine({ sessionsThisWeek: 3, morningWeights: weights(-0.5, 3) });
-    expect(line).toBe("3 sessions in the log this week.");
+    expect(line).toBe("3 workouts in the log this week.");
   });
 
   test('nothing logged: null, no card', () => {
@@ -587,12 +588,12 @@ describe('buildFreeCoachLine', () => {
 
   test('open ED flag: training-only, weight never mentioned', () => {
     const line = buildFreeCoachLine({ sessionsThisWeek: 2, morningWeights: weights(-0.8), edFlagOpen: true });
-    expect(line).toBe("2 sessions in the log this week.");
+    expect(line).toBe("2 workouts in the log this week.");
   });
 
   test('calm mode: training-only, weight never mentioned', () => {
     const line = buildFreeCoachLine({ sessionsThisWeek: 2, morningWeights: weights(-0.8), calmMode: true });
-    expect(line).toBe("2 sessions in the log this week.");
+    expect(line).toBe("2 workouts in the log this week.");
   });
 
   test('open ED flag with no training: null rather than a weight line', () => {

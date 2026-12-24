@@ -10,12 +10,22 @@
  * logged exercise. A duration is "55 min" everywhere, the estimated-max tooltip
  * is written once beside "What got stronger", and dates are the app's one date
  * format.
+ *
+ * Competitor audit D2, section 4 (2026-12-24), same sections and look: "What got
+ * stronger" reads each lift's change across the block and names the lifts that
+ * did not move; "What your coach changed, and why" lists the decisions that were
+ * applied; one line says workouts done against planned; and "Your next block"
+ * says what continuing with adjustments would do, before "Choose next block". The
+ * facts and their rules are in lib/blockReviewSections.js. Each is best effort: a
+ * part that cannot be read is left out and the rest stands as it was.
  */
 import { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
+import useSafetyState from '../hooks/useSafetyState';
+import useReturnToTab from '../hooks/useReturnToTab';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import EmptyState from '../components/EmptyState';
@@ -25,7 +35,7 @@ import { NavRow, NavGroup } from '../components/NavRow';
 import ScreenHeader from '../components/ScreenHeader';
 import SectionLabel from '../components/SectionLabel';
 import Type from '../components/Type';
-import LabelValueRow from '../components/LabelValueRow';
+import LabelValueRow, { LabelValuePair } from '../components/LabelValueRow';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { getBlockReflectionData } from '../lib/database';
@@ -35,8 +45,10 @@ import { selection as hapticSelection } from '../lib/haptics';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import InfoTooltip from '../components/InfoTooltip';
 import { GLOSSARY } from '../lib/coachGlossary';
+import { withholdsFiguresWiderChain } from '../lib/safetyState';
 import { kg, loadTotal, minutes } from '../lib/format';
-import { formatDate, formatDateRange, formatCount, joinSep } from '../lib/displayFormat';
+import { coachChanges, strengthSection, loadBlockReviewFacts, loadNextBlock } from '../lib/blockReviewSections';
+import { formatDate, formatDateRange, formatCount, joinSep, plural } from '../lib/displayFormat';
 import { redesignTokens } from '../styles/theme';
 
 const S = redesignTokens.space;
@@ -65,7 +77,7 @@ export function buildNarrative(data) {
     if (tonnageDelta > 5) {
       lines.push(`The weight you lifted each week climbed ${tonnageDelta}% from your first week to your last training week.`);
     } else if (tonnageDelta < -5) {
-      lines.push('Your last training week was lighter than your first, which can happen after a hard stretch.');
+      lines.push('You lifted less in total in your last training week than in your first, which can happen after a hard stretch.');
     } else {
       lines.push('Total lifted stayed consistent across the block.');
     }
@@ -130,14 +142,22 @@ export default function BlockReflectionScreen({ navigation, route }) {
     ruled: { borderTopColor: redesignTokens.color.lineInPanel },
   };
   const { mesocycleId } = route.params ?? {};
+  // Opened from Train, this screen sits in Coach's stack: Back returns to where the person was.
+  useReturnToTab(navigation, route);
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
-  const { user, units } = useAppStore(useShallow(s => ({
+  const { user, units, energyUnit } = useAppStore(useShallow(s => ({
     user: s.user,
     units: s.units,
+    energyUnit: s.energyUnit,
 })));
+  // Starts withheld and reads again on focus: it decides only whether a calorie change is listed below.
+  const safety = useSafetyState(user?.id);
   const [data, setData] = useState(null);
   // Stage 8: the stored Block Ledger's per-muscle story.
   const [ledgerRows, setLedgerRows] = useState([]);
+  // lib/blockReviewSections.js: undefined while it is read (the lifts wait for it, so they never swap), null when it cannot be.
+  const [facts, setFacts] = useState(undefined);
+  const [nextBlock, setNextBlock] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const loadRequestRef = useRef(0);
@@ -164,6 +184,10 @@ export default function BlockReflectionScreen({ navigation, route }) {
       const d = await getBlockReflectionData(user.id, mesocycleId);
       if (!isCurrentRequest()) return;
       setData(d);
+      setFacts(undefined);
+      setNextBlock(null);
+      loadFacts(isCurrentRequest);
+      let storedLedger = null;
       // Stage 8 (§3.6): the block's stored ledger, muscle by muscle, in
       // the coach's own delta-composed words. Best-effort: the summary
       // renders without it.
@@ -196,7 +220,9 @@ export default function BlockReflectionScreen({ navigation, route }) {
         // training facts; the coach's per-muscle story is Pro's.
         // Fully free product (D137): the ledger rows show for everyone.
         if (isCurrentRequest()) setLedgerRows(buildLedgerReflectionRows(ledger));
+        storedLedger = ledger;
       } catch (_e) { if (isCurrentRequest()) setLedgerRows([]); }
+      loadNextBlockSection(storedLedger, isCurrentRequest);
     } catch (_) {
       if (!isCurrentRequest()) return;
       setData(null);
@@ -206,7 +232,32 @@ export default function BlockReflectionScreen({ navigation, route }) {
     }
   }
 
+  // Neither is waited for: the page stands without them.
+  async function loadFacts(isCurrentRequest) {
+    let next = null;
+    try {
+      next = await loadBlockReviewFacts(user.id, mesocycleId);
+    } catch (_) { next = null; }
+    if (isCurrentRequest()) setFacts(next);
+  }
+
+  async function loadNextBlockSection(ledger, isCurrentRequest) {
+    try {
+      // eslint-disable-next-line global-require
+      const st = require('../store/useAppStore').default.getState();
+      const next = await loadNextBlock(user.id, mesocycleId, {
+        userProfile: st.userProfile ?? null, tier: st.tier ?? 'free', ledger,
+      });
+      if (isCurrentRequest()) setNextBlock(next);
+    } catch (_) { /* the choice itself is still one tap away */ }
+  }
+
   const narrative = data ? buildNarrative(data) : [];
+  if (facts?.workouts) narrative.unshift(facts.workouts);
+  const strength = facts ? strengthSection(facts.lifts, units) : null;
+  const coach = facts ? coachChanges({
+    ...facts.coach, energyUnit, figuresWithheld: withholdsFiguresWiderChain(safety) || facts.deficitHeld,
+  }) : null;
   const weeks = data?.meso?.plannedWeeks ?? data?.meso?.planned_weeks;
   const dateLine = data?.startDate
     ? joinSep(
@@ -305,7 +356,36 @@ export default function BlockReflectionScreen({ navigation, route }) {
                 refuses to call a record ("logged as your starting point",
                 Wave A A1). The note says what the rows are; no PR maths
                 touched. The estimated-max gloss is written once, here. */}
-            {data.prs?.length > 0 && (
+            {strength ? (
+              <Section title="What got stronger" tooltip={GLOSSARY.estMax} note="First week to last training week: your estimated max, or your best reps where there is no weight">
+                <View style={[styles.panel, live.panel]}>
+                  {strength.rows.map((row, i) => (
+                    <View key={`${row.name}-${i}`} style={i > 0 ? [styles.ruled, live.ruled] : null}>
+                      {/* The range has its own line, so a long lift name never pushes the change onto a line of its own. */}
+                      <LabelValuePair
+                        spoken={`${row.name}, ${row.range}, ${row.change}`}
+                        label={(
+                          <View style={styles.liftCopy}>
+                            <Type role="label">{row.name}</Type>
+                            <Type role="detail" tone="muted">{row.range}</Type>
+                          </View>
+                        )}
+                        value={<Numeral compact>{row.change}</Numeral>}
+                      />
+                    </View>
+                  ))}
+                  {strength.lines.map((line, i) => (
+                    <View key={line} style={i > 0 || strength.rows.length > 0 ? [styles.ruled, live.ruled] : null}>
+                      <Type role="body" tone="muted" style={styles.ledgerLine}>{line}</Type>
+                    </View>
+                  ))}
+                </View>
+              </Section>
+            ) : null}
+
+            {/* No lift was trained often enough in the block to show a change (or the records could not be read):
+                the best figures, as before, and never called a change. */}
+            {facts !== undefined && !strength && data.prs?.length > 0 && (
               <Section title="What got stronger" tooltip={GLOSSARY.estMax} note="Your best estimated max per lift in this block">
                 <View style={[styles.panel, live.panel]}>
                 {data.prs.map((pr, i) => {
@@ -322,6 +402,29 @@ export default function BlockReflectionScreen({ navigation, route }) {
                     </View>
                   );
                 })}
+                </View>
+              </Section>
+            )}
+
+            {coach?.rows.length > 0 && (
+              <Section title="What your coach changed, and why">
+                <View style={[styles.panel, live.panel]}>
+                  {coach.rows.map((row, i) => (
+                    <View key={row.key} style={[styles.coachRow, i > 0 && styles.ruled, i > 0 && live.ruled]}>
+                      <View style={styles.coachCopy}>
+                        <Type role="label">{row.label}</Type>
+                        {row.detail ? <Type role="detail" tone="muted">{row.detail}</Type> : null}
+                      </View>
+                      <Type role="detail" tone="muted">{safeDate(row.at) ? formatDate(safeDate(row.at), 'short').replace(/ /g, NBSP) : ''}</Type>
+                    </View>
+                  ))}
+                  {coach.more > 0 ? (
+                    <View style={[styles.ruled, live.ruled]}>
+                      <Type role="detail" tone="muted" style={styles.ledgerLine}>
+                        {`Plus ${coach.more} more ${plural(coach.more, 'change')} in this block.`}
+                      </Type>
+                    </View>
+                  ) : null}
                 </View>
               </Section>
             )}
@@ -349,12 +452,27 @@ export default function BlockReflectionScreen({ navigation, route }) {
               </View>
             )}
 
+            {/* The same proposal Train's "See why" shows, before the choice it is about. */}
+            {nextBlock ? (
+              <Section title="Your next block" note="What continuing with adjustments would do. Running the plan again keeps the same targets as last time.">
+                <View style={[styles.panel, live.panel]}>
+                  {nextBlock.title ? <Type role="label" style={styles.ledgerLine}>{nextBlock.title}</Type> : null}
+                  {nextBlock.lines.map((line, i) => (
+                    <View key={line} style={i > 0 || nextBlock.title ? [styles.ruled, live.ruled] : null}>
+                      <Type role="body" tone="muted" style={styles.ledgerLine}>{line}</Type>
+                    </View>
+                  ))}
+                </View>
+              </Section>
+            ) : null}
+
             {/* FB-18 (D96): the old copy told the user to "take a few days of
                 lighter activity to recover" on the day they finished a
                 recovery week as the block's final week. MesocycleBuilder is
                 read-only and has no create action, so the decision lives on
                 the Train tab's block card, where the Home block sheet already
                 sends it. F-245: this is the screen's ONE solid primary. */}
+            {facts?.current === false ? null : (
             <View style={styles.next}>
               <Card>
                 <Type role="body" tone="muted">
@@ -370,6 +488,7 @@ export default function BlockReflectionScreen({ navigation, route }) {
                 accessibilityLabel="Choose next block"
               />
             </View>
+            )}
           </>
         )}
       </Page>
@@ -398,6 +517,10 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: 'row', alignItems: 'center', columnGap: S.xs },
   sectionTitle: { flexShrink: 1 },
   ledgerLine: { paddingVertical: S.sm },
+  // The coaching log's row (components/EngineLog.js): what changed, its reason under it, the day at the right.
+  coachRow: { flexDirection: 'row', alignItems: 'flex-start', columnGap: S.sm, paddingVertical: S.sm },
+  coachCopy: { flex: 1, minWidth: 0, gap: S.xs },
+  liftCopy: { gap: S.xs },
   bestSession: { marginTop: S.sectionGap },
   storyDoor: { marginTop: S.sectionGap },
   next: { marginTop: S.sectionGap, gap: S.lg },

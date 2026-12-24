@@ -99,7 +99,7 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
   // The pressable card is one stop for a screen reader, so its name carries the figures it draws.
   const spoken = [
     headerText, sessionsText, finishedText,
-    ...visibleRows.map((p) => `${p.label}: ${p.actual} of ${p.planned} sets so far`),
+    ...visibleRows.map((p) => `${p.label}: ${p.actual} of ${p.planned} ${plural(p.planned, 'set')} so far`),
   ].filter(Boolean).map((part) => String(part).replace(/[.\s]+$/, '')).join('. ');
 
   const cardContent = (
@@ -113,7 +113,7 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
             key={p.muscle}
             style={[styles.row, stack && styles.rowStacked]}
             accessibilityRole="text"
-            accessibilityLabel={`${p.label}: ${p.actual} of ${p.planned} sets so far`}
+            accessibilityLabel={`${p.label}: ${p.actual} of ${p.planned} ${plural(p.planned, 'set')} so far`}
           >
             {stack ? (
               // Round 2 (M-015): at large text the muscle and its count share a line above the bar, both at the reading

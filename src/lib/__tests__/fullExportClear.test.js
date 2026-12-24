@@ -43,6 +43,22 @@ test('also deletes the food diary export and the before/after progress image', a
   ]);
 });
 
+test('also deletes the coach report and what the printer left behind, and nothing else', async () => {
+  mockRead.mockImplementation(async (dir) => (dir === 'file:///cache/Print/'
+    ? ['3f2a.pdf', 'notes.txt'] : ['volyume_coach_report_2026-12-24.pdf', 'someone_elses.pdf', 'Print']));
+  await clearExportedFiles();
+  expect(mockDelete.mock.calls.map(c => c[0]).sort()).toEqual([
+    'file:///cache/Print/3f2a.pdf',
+    'file:///cache/volyume_coach_report_2026-12-24.pdf',
+  ]);
+});
+
+test('an unreadable cache folder does not stop the printed files being cleared', async () => {
+  mockRead.mockImplementation(async (dir) => { if (dir === 'file:///cache/Print/') return ['a.pdf']; throw new Error('no dir'); });
+  await clearExportedFiles();
+  expect(mockDelete.mock.calls.map(c => c[0])).toEqual(['file:///cache/Print/a.pdf']);
+});
+
 test('never throws when listing or deleting fails', async () => {
   mockRead.mockRejectedValue(new Error('no dir'));
   await expect(clearExportedFiles()).resolves.toBeUndefined();

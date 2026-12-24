@@ -46,6 +46,7 @@ import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import * as haptics from '../lib/haptics';
 import { DOT_JOIN, unitLabel } from '../lib/format';
+import { plural } from '../lib/displayFormat';
 import { gymUnitFor, lbToKg } from '../lib/gymLoad';
 
 const DEFAULT_SETS = 3;
@@ -83,7 +84,8 @@ export default function BuildWorkoutScreen({ navigation, route }) {
   // longer depends on noticing "Save this workout to reuse" at the foot of the summary.
   const [saveSheetOpen, setSaveSheetOpen] = useState(false);
   const [saveName, setSaveName] = useState('');
-  const [showTravelModal, setShowTravelModal] = useState(false);
+  // Train's "This week is different" lands here with the quick workout sheet already open (openTravel).
+  const [showTravelModal, setShowTravelModal] = useState(route?.params?.openTravel === true);
   // D156: an equipment INVENTORY (which kinds the person has to hand
   // today), not a single-select profile - replaces travelEquipment.
   const [quickKit, setQuickKit] = useState([]);
@@ -473,7 +475,7 @@ export default function BuildWorkoutScreen({ navigation, route }) {
                   size="compact"
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   label="sets"
-                  valueLabel={`${item.sets} sets`}
+                  valueLabel={`${item.sets} ${plural(item.sets, 'set')}`}
                   decreaseLabel="Decrease sets"
                   increaseLabel="Increase sets"
                 />

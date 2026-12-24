@@ -244,7 +244,28 @@ describe('explainRecommendation', () => {
     const rx = resolveSetPrescription(p, 1);
     const ex = explainRecommendation(p, 1);
     expect(ex.title).toBe(`Ease to ${rx.weight} kg`);
-    expect(text(ex)).toContain('Your readiness answer today reduced the weight by about 10%');
+    expect(text(ex)).toContain('Your readiness answer today eased this to 35 kg.');
+  });
+
+  // Seen on a phone, 24 Dec 2026: 100 kg topped, a step up decided, a below-par answer, and the sheet read
+  // "supported a step up of -5 kg". The step is the decision's, and the readiness line says what came off.
+  test('a step up on a below-par day names the step that was decided, never a negative one', () => {
+    const hist = [7, 14].map((d) => hSession(d, sets3(100, 12, 12, 12), 2));
+    const plain = packet({ rawHistory: hist });
+    const decided = resolveSetPrescription(plain, 1);
+    expect(decided.provenance).toBe(PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED);
+    expect(decided.weight).toBeGreaterThan(100);
+    const p = packet({ rawHistory: hist, senior: { readinessTweak: { reduces: true, loadFactor: 0.95, because: 'low_readiness' } } });
+    const rx = resolveSetPrescription(p, 1);
+    expect(rx.weight).toBeLessThan(100);
+    const ex = explainRecommendation(p, 1);
+    const said = text(ex);
+    expect(ex.title).toBe(`Ease to ${rx.weight} kg`);
+    expect(said).toContain(`supported a step up of ${decided.weight - 100} kg.`);
+    expect(said).toContain(`Your readiness answer today eased this to ${rx.weight} kg.`);
+    expect(said).not.toMatch(/step up of [-\u2212]/);
+    // With no cut the sentence is the one it always was.
+    expect(text(explainRecommendation(plain, 1))).toContain(`supported a step up of ${decided.weight - 100} kg.`);
   });
 
   test('authored plan phases are named from the packet', () => {
@@ -266,7 +287,7 @@ describe('explainRecommendation', () => {
   });
 
   test('every branch the engine can produce yields copy, never an empty explanation', () => {
-    // The provenance of each fixture above, collected: all 13 codes appear.
+    // The provenance of each fixture above, collected: all 14 codes appear.
     const seen = new Set();
     const cases = [
       packet({ rawHistory: [7, 14].map((d) => hSession(d, sets3(40, 11, 10, 9))) }),
@@ -282,6 +303,7 @@ describe('explainRecommendation', () => {
       packet({ rawHistory: [hSession(7, sets3(40, 10, 9, 8))], overrideLoad: 45 }),
       packet({ prescription: { repsMin: 6, repsMax: 10, startingWeight: 30 } }),
       packet({ rawHistory: [hSession(90, sets3(80, 10, 9, 8))] }),
+      packet({ rawHistory: [hSession(4, sets3(70, 12, 12, 12), 3), hSession(30, sets3(80, 10, 9, 8))] }),
     ];
     cases.forEach((p, i) => {
       const pos = i === 6 || i === 7 ? 2 : (i === 8 ? 2 : 1);

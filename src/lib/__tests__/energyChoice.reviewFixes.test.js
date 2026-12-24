@@ -175,7 +175,7 @@ describe('D3: suppression puts the engine target back, and the record holds numb
       expect(mockDb.saved).toHaveLength(1);
       const nav = fs.readFileSync(path.join(__dirname, '..', '..', 'navigation', 'RootNavigator.js'), 'utf8');
       // In the start-up hydration, straight after the profile is in the store, and nowhere that renders.
-      expect(nav).toMatch(/userProfile: profile,[\s\S]{0,400}?\}\);[\s\S]{0,600}?enforceEnergyChoice\(session\.user\.id\)/);
+      expect(nav).toMatch(/userProfile: profile,[\s\S]{0,400}?\}\);[\s\S]{0,600}?enforceEnergyChoice\(userId\)/);
       expect(nav.match(/enforceEnergyChoice\(/g)).toHaveLength(1);
     });
     test('it runs as the Wellbeing check is saved', () => {

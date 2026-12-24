@@ -78,7 +78,11 @@ describe('WorkoutSummaryScreen Share is reachable from a read-only (history) ses
     expect(SOURCE).toMatch(/setHistoryPRs\(pastWorkoutPRs\(\{/);
     expect(SOURCE).toMatch(/\.filter\(\(r\) => Number\(r\.createdAt \?\? r\.created_at\) < cutoff\)/);
     // The comparison: only sessions that started before this one.
-    expect(SOURCE).toMatch(/const prior = readOnly \? rows\.filter\(\(r\) => Number\(r\.startedAt\) < refMs\) : rows;/);
+    // RE-POINTED (24 Dec 2026): the filter moved into compareWithRoutineHistory (sessionShareData.js), which also stops a
+    // workout done before, but not in the four weeks, being called a first time. Its behaviour is driven in
+    // sessionShareData.test.js ("a past workout is never compared with the ones since"); this pins that a history
+    // share hands it the workout's own start.
+    expect(SOURCE).toMatch(/compareWithRoutineHistory\(rows, tonnage \|\| 0, \{ sinceMs: since, beforeMs: readOnly \? refMs : null \}\)/);
     expect(SOURCE).toMatch(/const store = readOnly \? setShareComparison : setComparison;/);
   });
 

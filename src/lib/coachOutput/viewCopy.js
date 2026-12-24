@@ -68,7 +68,7 @@ export function buildOffItems(output, checkin) {
   if (!output) return items;
   const { sessionsCompleted, sessionsPlanned } = output;
   if (sessionsPlanned > 0 && sessionsCompleted < sessionsPlanned * 0.75) {
-    items.push(`You hit ${sessionsCompleted} of ${sessionsPlanned} sessions.`);
+    items.push(`You hit ${sessionsCompleted} of ${sessionsPlanned} workouts.`);
   }
   if (checkin?.sleepHours != null && checkin.sleepHours < 6.5) {
     items.push(`Your sleep averaged ${checkin.sleepHours.toFixed(1)} hours.`);
@@ -110,7 +110,7 @@ export function buildFocus(output, checkin) {
     return 'Sleep is the priority this week. Aim for 7 hours or more. Nothing else will improve until your sleep does.';
   }
   if (sessionsPlanned > 0 && sessionsCompleted < sessionsPlanned) {
-    return `Get all ${sessionsPlanned} sessions done. Sticking to the plan matters more than anything else.`;
+    return `Get all ${sessionsPlanned} workouts done. Sticking to the plan matters more than anything else.`;
   }
   if (checkin?.jointPain) {
     return 'Reduce load on the painful joint. Substitute exercises if needed.';

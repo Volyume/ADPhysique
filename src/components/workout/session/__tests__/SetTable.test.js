@@ -635,3 +635,96 @@ describe('SetTable render count (B5)', () => {
     expect(second).toHaveBeenCalledTimes(1);
   });
 });
+
+// Tick speed, 24 Dec 2026: the next set reads as live the moment the one before it is ticked, so it has to be live. The
+// screen is still saving then; the tap is kept and handed on when that save has ended.
+describe('SetTable keeps a tap made while the set before it is saving', () => {
+  const wells = (weight, reps, state) => ({ weight, reps, state });
+  // The table over a stand-in screen: a tick saves until `land` (or `fail`) is called.
+  function logger({ after = { weight: '80', reps: 8 }, refuseCheck } = {}) {
+    const calls = [];
+    let settle;
+    let logged = 0;
+    const onCheck = () => { calls.push(`log ${logged + 1}`); return new Promise((ok, no) => { settle = { ok, no }; }); };
+    const rows = () => [
+      ...Array.from({ length: logged }, (_, i) => row(`set-${i + 1}`, i + 1, 'logged', { wells: wells('80', 8, 'logged') })),
+      row('next', logged + 1, 'next', {
+        tickAhead: true, onCheck, onPressWell: (field) => calls.push(`open ${field} of ${logged + 1}`),
+        wells: logged ? wells(after.weight, after.reps, 'next') : wells('80', 8, 'next'),
+      }),
+      ...Array.from({ length: 2 - logged }, (_, i) => row(`pending-${logged + 2 + i}`, logged + 2 + i, 'pending', { onCheck: undefined, wells: wells(80, '8-12', 'pending') })),
+    ];
+    const element = () => <SetTable rows={rows()} refuseCheck={refuseCheck} columnsLabel={{ weight: 'kg' }} />;
+    const tree = render({ rows: rows(), refuseCheck });
+    const settled = (fn) => withWindow(390, 1, () => act(async () => { fn(); }));
+    return {
+      calls,
+      shown: (i) => rowsShown(tree)[i].props,
+      tick: (i, touch) => settled(() => { const p = rowsShown(tree)[i].props; if (!p.refuseCheck?.(touch)) p.onCheck(); }),
+      tapWell: (i, field) => settled(() => { rowsShown(tree)[i].props.onPressWell(field); }),
+      land: () => settled(() => { logged += 1; tree.update(element()); settle.ok(); }),
+      fail: () => settled(() => { settle.no(new Error('disk')); }),
+    };
+  }
+
+  test('the next row takes a tick at once and it logs, once, when the first set is stored', async () => {
+    const l = logger();
+    await l.tick(0);
+    expect(l.shown(0).check).toBe('logged');
+    expect(l.shown(1).check).toBe('next');
+    await l.tick(1);
+    await l.tick(1);
+    expect(l.calls).toEqual(['log 1']);
+    await l.land();
+    expect(l.calls).toEqual(['log 1', 'log 2']);
+    await l.land();
+    expect(l.calls).toEqual(['log 1', 'log 2']);
+  });
+
+  test('a tap on one of its boxes opens that box on the same set', async () => {
+    const l = logger();
+    await l.tick(0);
+    await l.tapWell(1, 'reps');
+    expect(l.calls).toEqual(['log 1']);
+    await l.land();
+    expect(l.calls).toEqual(['log 1', 'open reps of 2']);
+  });
+
+  test('numbers the save changed are never logged by a tap on the old ones', async () => {
+    const l = logger({ after: { weight: '77.5', reps: 8 } });
+    await l.tick(0);
+    await l.tick(1);
+    await l.land();
+    expect(l.calls).toEqual(['log 1']);
+    expect(l.shown(1).check).toBe('next');
+  });
+
+  test('a failed save drops the kept tap', async () => {
+    const l = logger();
+    await l.tick(0);
+    await l.tick(1);
+    await l.fail();
+    expect(l.calls).toEqual(['log 1']);
+    expect(l.shown(0).check).toBe('next');
+  });
+
+  test('the repeat-touch guard still judges a kept tap, by its own touch', async () => {
+    const refuseCheck = jest.fn(() => false);
+    const l = logger({ refuseCheck });
+    await l.tick(0, 'first');
+    refuseCheck.mockReturnValue(true);
+    await l.tick(1, 'second');
+    await l.land();
+    expect(refuseCheck).toHaveBeenLastCalledWith('second');
+    expect(l.calls).toEqual(['log 1']);
+  });
+
+  test('saysTheSame: equal figures, or a rep count inside the drawn range', () => {
+    const { saysTheSame } = require('../SetTable');
+    expect(saysTheSame({ weight: 80, reps: '8\u201312' }, { weight: '80', reps: 12 })).toBe(true);
+    expect(saysTheSame({ weight: '', reps: 10 }, { weight: '', reps: '10' })).toBe(true);
+    expect(saysTheSame({ weight: 80, reps: '8-12' }, { weight: '80', reps: 13 })).toBe(false);
+    expect(saysTheSame({ weight: 80, reps: '8-12' }, { weight: '80', reps: '' })).toBe(false);
+    expect(saysTheSame({ weight: '', reps: 8 }, { weight: '0', reps: 8 })).toBe(false);
+  });
+});

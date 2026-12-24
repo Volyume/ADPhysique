@@ -37,7 +37,7 @@
  * reference value rather than a manufactured number (Founder Ruling 1,
  * B-plus; §16).
  *
- * PROVENANCE: exactly the 13 §17 codes, exported frozen below. Every
+ * PROVENANCE: the 13 §17 codes plus LOAD_ADVANCE_AFTER_BREAK, exported frozen below. Every
  * prescription carries exactly one.
  *
  * BODYWEIGHT / REPS-ONLY LAW (CALC-5 / FR-C4-4, migrated here): an exercise
@@ -47,14 +47,16 @@
  */
 
 import { defaultIncrement, calculate1RM, MISTYPED_LOAD_FACTOR } from './algorithms';
-import { kg as formatKg } from './format';
+import { kg as formatKg, KG_PER_LB } from './format';
 import { withoutHeavySingle, loadForHigherRange } from './bestCoach/trainingEvidence';
 
-// ── Provenance vocabulary (§17) — exactly 13 codes, one per prescription ──
+// ── Provenance vocabulary (§17) — 14 codes, one per prescription ──
 export const PROVENANCE = Object.freeze({
   FIRST_TIME_BAND: 'FIRST_TIME_BAND',
   MATCH_LOAD_ADD_REP: 'MATCH_LOAD_ADD_REP',
   LOAD_ADVANCE_RANGE_TOPPED: 'LOAD_ADVANCE_RANGE_TOPPED',
+  // The same earned step, taken while building back to the load from before a break.
+  LOAD_ADVANCE_AFTER_BREAK: 'LOAD_ADVANCE_AFTER_BREAK',
   HOLD_BUILDING_RANGE: 'HOLD_BUILDING_RANGE',
   HOLD_EFFORT_UNKNOWN: 'HOLD_EFFORT_UNKNOWN',
   HOLD_EFFORT_VERY_HARD: 'HOLD_EFFORT_VERY_HARD',
@@ -220,6 +222,12 @@ function loadDropStep(weight, opts) {
   return resolveLoadIncrement(weight, opts);
 }
 
+// From 10 kg up a dumbbell rack steps by 2.5 kg, or by 2 kg when the load is on that grid only.
+function dumbbellRackStep(base) {
+  const on = (step) => Math.abs(base / step - Math.round(base / step)) < 1e-9;
+  return !on(2.5) && on(2) ? 2 : 2.5;
+}
+
 // Engine review 2026-12-24 (3.10): a trimmed bell load lands on the heaviest real
 // bell at or under it. `base` is the load before the trim and says which rack the
 // person is on (nextDumbbellLoadKg's rule). With no lighter bell, the base stays.
@@ -232,8 +240,7 @@ function snapTrimToBell(trimmed, base, { units, equipmentCategory }, oneBellAtMo
   }
   if (isDumbbell(equipmentCategory)) {
     if (trimmed < 10) return Math.floor(trimmed) || base;
-    const on = (step) => Math.abs(base / step - Math.round(base / step)) < 1e-9;
-    const step = !on(2.5) && on(2) ? 2 : 2.5;
+    const step = dumbbellRackStep(base);
     return Math.floor(trimmed / step + 1e-9) * step;
   }
   return trimmed;
@@ -267,6 +274,70 @@ export function resolveBarLoadStep(baseWeight, opts = {}, direction = 'up') {
   }
   const floor = units === 'lbs' ? LOADABLE_STEP_LBS : LOADABLE_STEP_KG;
   return Math.max(resolveLoadIncrement(w, opts), floor);
+}
+
+// Whether this lift is loaded in pounds. Stored loads are kilograms for everyone
+// (gymLoad.js), so either the caller says so (`exercise.loadUnits`), or the load
+// itself does: 102.058 kg is 225 lb and no kilogram plate makes it.
+function loadsInPounds(kg, exercise) {
+  if (exercise?.units === 'lbs') return false; // the numbers are pounds already
+  if (exercise?.loadUnits) return exercise.loadUnits === 'lbs';
+  if (exercise?.poundLoaded) return true; // normalizePacket read it off the last or pre-break weight
+  if (!(kg > 0) || Math.abs(kg * 4 - Math.round(kg * 4)) < 1e-6) return false;
+  const steps = kg / KG_PER_LB / (LOADABLE_STEP_LBS / 2);
+  return Math.abs(steps - Math.round(steps)) * (LOADABLE_STEP_LBS / 2) < 0.012; // an import rounds to 10 g
+}
+const poundsToKg = (lb) => Math.round(lb * KG_PER_LB * 1000) / 1000; // three decimals, as gymLoad stores them
+
+// The step a kilogram bar or stack is loaded by: a pair of the smallest plates, or
+// the lift's own increment where that is finer (1.25 kg on most isolation lifts).
+const loadableStepKg = (incrementKg) => (incrementKg > 0 ? Math.min(incrementKg, LOADABLE_STEP_KG) : LOADABLE_STEP_KG);
+
+// The next bell up from `bell` on the rack `base` is on (snapTrimToBell's rule).
+function bellAbove(bell, base, equipmentCategory) {
+  if (isKettlebell(equipmentCategory)) return nextKettlebellLoadKg(bell);
+  return bell < 10 ? bell + 1 : bell + dumbbellRackStep(base);
+}
+
+// An eased load is one the bar, the stack or the rack can make. It rounds to the
+// easier side, unless that passes `floor` (the least the easing may ask for); then
+// it takes the next loadable weight the other way, never past `limit` (the most a
+// return may ask for) and never as far as the base. If neither fits, as on a very
+// light lift, half the step is tried, then the limit gives way, and failing that the
+// load stays as computed.
+// Bells have no half step: with none between the floor and the base (16 kg on a
+// kettlebell rack), the one below the base is the only easier bell there is.
+// On an assistance machine every direction is mirrored.
+function snapEaseToLoadable(eased, base, exercise, { assisted = false, oneBellAtMost = false, floor = null, limit = null } = {}) {
+  if (!(eased > 0) || (assisted ? eased <= base : eased >= base)) return eased;
+  const pounds = loadsInPounds(base, exercise);
+  const inPounds = pounds || exercise?.units === 'lbs';
+  const category = exercise?.equipmentCategory;
+  if (!inPounds && !assisted && (isKettlebell(category) || isDumbbell(category))) {
+    const bell = snapTrimToBell(eased, base, exercise, oneBellAtMost);
+    if (floor == null || bell >= floor - 1e-6) return bell;
+    const above = bellAbove(bell, base, category);
+    return above < base ? above : bell;
+  }
+  const unit = pounds ? KG_PER_LB : 1;
+  const value = eased / unit;
+  const holdsFloor = (w) => floor == null || (assisted ? w * unit <= floor + 2e-3 : w * unit >= floor - 2e-3);
+  const withinLimit = (w) => (assisted
+    ? w * unit > base + 2e-3 && (limit == null || w * unit >= limit - 2e-3)
+    : w * unit < base - 2e-3 && (limit == null || w * unit <= limit + 2e-3));
+  const whole = inPounds ? LOADABLE_STEP_LBS : loadableStepKg(exercise?.incrementKg);
+  for (const step of !inPounds && whole >= LOADABLE_STEP_KG ? [whole, whole / 2] : [whole]) {
+    const easier = (assisted ? Math.ceil(value / step - 1e-4) : Math.floor(value / step + 1e-4)) * step;
+    const harder = assisted ? easier - step : easier + step;
+    const on = holdsFloor(easier) && easier > 0 ? easier : (holdsFloor(harder) && withinLimit(harder) ? harder : null);
+    if (on != null) return pounds ? poundsToKg(on) : on;
+  }
+  // Nothing loadable between the floor and the limit: the first loadable weight above
+  // the floor, so the easing is a little smaller rather than a weight no one can load.
+  const step = inPounds || whole < LOADABLE_STEP_KG ? whole : whole / 2;
+  const nearest = floor == null ? null : (assisted ? Math.floor(floor / unit / step + 1e-3) : Math.ceil(floor / unit / step - 1e-3)) * step;
+  if (nearest != null && (assisted ? nearest * unit > base + 2e-3 : nearest * unit < base - 2e-3)) return pounds ? poundsToKg(nearest) : nearest;
+  return eased;
 }
 
 // The one place the packet's exercise row is read for its equipment, so a
@@ -465,6 +536,15 @@ function sessionTopE1rm(session) {
 // as history (the caller's `history` array, unaffected by this filter,
 // still contains it for the reference row). A single session can never be
 // its own outlier (nothing to compare it to).
+//
+// Nor is the first session back after a break (`afterBreak`, stamped by
+// assembleEvidencePacket from the dates). It is light because the coach asked
+// for that (layoffTier), so it is a planned easy day, not a bad one. Dropping
+// it sent the next session to the weight from before the break plus a step:
+// 100 kg, 30 days off, 85 kg as asked, then 102.5 kg four days later. Kept, it
+// is the latest evidence and the ordinary rules step on from it, as they
+// already did after breaks past the 45-day window. A poor session after it is
+// still judged against the median and still dropped.
 export function discountOutliers(comparableHistory) {
   const list = Array.isArray(comparableHistory) ? comparableHistory : [];
   if (list.length <= 1) return list;
@@ -474,7 +554,7 @@ export function discountOutliers(comparableHistory) {
   if (positive.length === 0) return list;
   const med = median(positive);
   if (!(med > 0)) return list;
-  return list.filter((s, i) => tops[i] === 0 || tops[i] >= med * 0.9);
+  return list.filter((s, i) => s?.afterBreak || tops[i] === 0 || tops[i] >= med * 0.9);
 }
 
 // ── Register D227 (spec E1, H4): the AUTHORED plan's double progression ────
@@ -876,6 +956,32 @@ function normalizeWorkingRows(rowsRaw, exerciseId) {
   };
 }
 
+// Returns from a break, read from the dates: more than LAYOFF_DAYS between one
+// session and the next, the same day count isLayoff reads, over every session
+// given (a recovery week or another rep range is training, so it fills a gap).
+//
+// The return belongs to the first session the coach can learn from (`teaches`:
+// this rep range, not a recovery week), which is marked `afterBreak`. A session
+// after the break that does not teach is marked `sinceBreak` and does not use the
+// return up. If none has taught yet, today is the return: `waitingDays`.
+function markReturnsFromBreak(sessions, now) {
+  const marked = sessions.map((s) => ({ ...s }));
+  let prev = null;
+  let taught = false;
+  let waitingDays = 0;
+  for (const s of marked.filter((x) => x.at > 0 && x.at <= now).sort((a, b) => a.at - b.at)) {
+    const days = prev == null ? 0 : Math.floor((s.at - prev) / (24 * 60 * 60 * 1000));
+    if (days > LAYOFF_DAYS && taught) waitingDays = Math.max(waitingDays, days);
+    prev = s.at;
+    if (s.teaches) {
+      if (waitingDays) s.afterBreak = true;
+      waitingDays = 0;
+      taught = true;
+    } else if (waitingDays) s.sinceBreak = true;
+  }
+  return { marked, waitingDays };
+}
+
 /**
  * PURE assembler (design §9.1). Takes already-fetched raw rows and returns
  * the evidence packet. Applies §8 comparability: eligibility (row-level,
@@ -963,11 +1069,9 @@ export function assembleEvidencePacket(input) {
         const weekRirRaw = meta.weekRir ?? meta.week_rir;
         const weekRir = Number.isFinite(Number(weekRirRaw)) && weekRirRaw != null && weekRirRaw !== '' ? Number(weekRirRaw) : null;
         return { at: at || 0, difficulty: diff, weekRir, isDeload, capabilityConstrained, ...(jointFlag ? { jointFlag } : {}), band: band ?? todayBand, working };
-      })
-      .filter((s) => !s.isDeload); // §8.5: deload sessions never enter history at all
+      });
 
-    const historySessions = normalizedSessions
-      .map((s) => {
+    const { marked, waitingDays } = markReturnsFromBreak(normalizedSessions.map((s) => {
         const overlapWidth = Math.max(0, Math.min(s.band.max, todayBand.max) - Math.max(s.band.min, todayBand.min));
         const todayWidth = todayBand.max - todayBand.min;
         const bandOk = todayWidth > 0
@@ -977,15 +1081,31 @@ export function assembleEvidencePacket(input) {
         // FUTURE-dated sessions too - a clock-skewed row would otherwise
         // produce a negative gap that trivially passes the recent check.
         const recentOk = s.at > 0 && s.at <= now && (now - s.at) <= FORTY_FIVE_DAYS_MS;
-        return { ...s, comparable: bandOk && recentOk && s.working.length > 0 && !s.capabilityConstrained };
-      })
-      .sort((a, b) => b.at - a.at)
-      .slice(0, 3);
+        const teaches = bandOk && s.working.length > 0 && !s.capabilityConstrained && !s.isDeload;
+        return { ...s, teaches, comparable: teaches && recentOk };
+    }), now);
+    const readSessions = marked
+      .filter((s) => !s.isDeload) // §8.5: deload sessions never enter history at all
+      // `pastWindow`: left out for its age alone. It never teaches, but it still says
+      // what was lifted before a break (preBreakLoad).
+      .map(({ teaches, ...s }) => ({ ...s, ...(teaches && !s.comparable && s.at > 0 && s.at <= now ? { pastWindow: true } : {}) }))
+      .sort((a, b) => b.at - a.at);
+    // The coach learns from the latest three. Any the caller read beyond them only say
+    // what was lifted before a break (preBreakLoad).
+    const historySessions = readSessions.slice(0, 3);
+    const older = readSessions.slice(3);
 
     const { working: todayWorking } = normalizeWorkingRows(
       Array.isArray(rawToday) ? rawToday : [],
       exerciseId,
     );
+
+    // Nothing since the break has taught the coach, so today is still the return
+    // and is eased by the length of that break. The load it eases must be one from
+    // before the break, or the easing would be taken off twice.
+    const daysSinceLast = num(senior?.layoffDays);
+    const firstBack = waitingDays > (daysSinceLast ?? 0)
+      && (historySessions.some((s) => s.comparable) || !!(historySessions[0] && !historySessions[0].sinceBreak));
 
     const readinessTweak = senior?.readinessTweak ?? null;
     const derivedReEntry = !!(readinessTweak && readinessTweak.reduces
@@ -1006,6 +1126,8 @@ export function assembleEvidencePacket(input) {
         // 3.8: what the logged weight means ('assisted' inverts the direction).
         loadSemantics: exercise?.loadSemantics ?? exercise?.load_semantics ?? null,
         units: exercise?.units === 'lbs' ? 'lbs' : 'kg',
+        // Optional: the unit the plates are in ('kg' | 'lbs'); stored loads stay kilograms.
+        ...(exercise?.loadUnits ? { loadUnits: exercise.loadUnits === 'lbs' ? 'lbs' : 'kg' } : {}),
       },
       prescription: {
         repsMin, repsMax,
@@ -1018,12 +1140,14 @@ export function assembleEvidencePacket(input) {
         deloadTargets: Array.isArray(senior?.deloadTargets) ? senior.deloadTargets : null,
         blockFinished: !!senior?.blockFinished,
         readinessTweak,
-        layoffDays: num(senior?.layoffDays),
+        layoffDays: firstBack ? waitingDays : daysSinceLast,
+        ...(firstBack ? { firstBack: true } : {}),
         reEntryEaseActive: senior?.reEntryEaseActive != null ? !!senior.reEntryEaseActive : derivedReEntry,
         readinessReductionActive: senior?.readinessReductionActive != null
           ? !!senior.readinessReductionActive : derivedReadinessCut,
       },
       history: historySessions,
+      ...(older.length ? { older } : {}),
       // Register D227 (spec E1): the authored plan's progression context
       // ({ phase, kind, repsFirst, increment }), or null for every other plan.
       authored: normalizeAuthored(input?.authored),
@@ -1213,9 +1337,12 @@ function normalizePacket(packet) {
   const repsMaxRaw = Number.isFinite(p.prescription?.repsMax) ? p.prescription.repsMax : Math.max(12, repsMin);
   const repsMax = Math.max(repsMaxRaw, repsMin);
   const assisted = p.exercise?.loadSemantics === 'assisted';
-  const history = withoutMistypedEvidence((Array.isArray(p.history) ? p.history : []).map((s) => ({
+  const clean = (sessions) => (Array.isArray(sessions) ? sessions : []).map((s) => ({
     ...(assisted ? { assisted } : {}),
     ...(s?.jointFlag ? { jointFlag: true } : {}),
+    ...(s?.afterBreak ? { afterBreak: true } : {}),
+    ...(s?.sinceBreak ? { sinceBreak: true } : {}),
+    ...(s?.pastWindow ? { pastWindow: true } : {}),
     ...(Array.isArray(s?.logged) ? { logged: s.logged } : {}),
     at: Number.isFinite(s?.at) ? s.at : 0,
     difficulty: Number.isFinite(s?.difficulty) ? s.difficulty : null,
@@ -1227,10 +1354,17 @@ function normalizePacket(packet) {
       .filter((w) => w && Number.isFinite(w.pos) && Number.isFinite(w.weight) && Number.isFinite(w.reps))
       .map((w) => ({ pos: w.pos, weight: w.weight, reps: w.reps, setType: w.setType ?? 'straight' }))
       .sort((a, b) => a.pos - b.pos),
-  })));
+  }));
+  const history = withoutMistypedEvidence(clean(p.history));
+  const older = Array.isArray(p.older) && p.older.length
+    ? withoutMistypedEvidence([...clean(p.history), ...clean(p.older)]).slice(history.length) : null;
   // The heaviest load on record: a load over MISTYPED_LOAD_FACTOR times it today is a slip too.
   const bestLogged = assisted ? 0 : history.reduce((m, s) => s.working.reduce((x, w) => Math.max(x, w.weight), m), 0);
   const believable = (kg) => !(bestLogged > 0 && kg > bestLogged * MISTYPED_LOAD_FACTOR);
+  // Which plates a climb and an easing round to: a weight logged in pounds says so for the
+  // whole session, however a later one was rounded. The caller's own `loadUnits` wins.
+  const unitless = p.exercise?.units !== 'lbs' && !p.exercise?.loadUnits;
+  const poundLoaded = unitless && [topLoadAndReps(history[0])?.W, preBreakLoad({ history, older })].some((kg) => loadsInPounds(kg, null));
   return {
     exercise: {
       id: p.exercise?.id ?? null,
@@ -1240,6 +1374,8 @@ function normalizePacket(packet) {
       incrementKg: Number.isFinite(p.exercise?.incrementKg) ? p.exercise.incrementKg : null,
       ...(assisted ? { loadSemantics: 'assisted' } : {}),
       units: p.exercise?.units === 'lbs' ? 'lbs' : 'kg',
+      ...(p.exercise?.loadUnits ? { loadUnits: p.exercise.loadUnits } : {}),
+      ...(poundLoaded ? { poundLoaded } : {}),
     },
     prescription: {
       repsMin, repsMax,
@@ -1251,10 +1387,12 @@ function normalizePacket(packet) {
       blockFinished: !!p.senior?.blockFinished,
       readinessTweak: p.senior?.readinessTweak ?? null,
       layoffDays: Number.isFinite(p.senior?.layoffDays) ? p.senior.layoffDays : null,
+      ...(p.senior?.firstBack ? { firstBack: true } : {}),
       reEntryEaseActive: !!p.senior?.reEntryEaseActive,
       readinessReductionActive: !!p.senior?.readinessReductionActive,
     },
     history,
+    ...(older ? { older } : {}),
     authored: normalizeAuthored(p.authored),
     today: {
       ...(assisted ? { assisted } : {}),
@@ -1315,7 +1453,7 @@ function isLayoff(senior) {
 // logger only knows days per exercise, so a per-session set trim would tell
 // people who train every week that they have been away. (reEntryCheck.js stays a pure
 // question-asker: its law forbids computing a load or a set count.)
-export const LAYOFF_LOAD_FLOOR = 0.8; // the combined load trim never goes below this
+export const LAYOFF_LOAD_FLOOR = 0.8; // no easing asks for less than this share of the load, rounding to a loadable weight included. Two exceptions: a bell with no other between it and the floor steps to the one below, and the longest breaks (layoffTier past 90 days) have a lower share of their own
 export function layoffTier(days) {
   if (days === null || days === undefined || days === '') return { tier: 0, loadFactor: 1, setDelta: 0 };
   const d = Number(days);
@@ -1333,11 +1471,69 @@ export function layoffTier(days) {
 // today-evidence event fired (weaker/stronger/layoff/blockFinished/user
 // override) — structure (§13) is skipped in that case because current-
 // session evidence (§7 hierarchy tier 3) outranks stable structure (tier 4).
+
+/**
+ * The load last lifted in this rep range before the latest break, while a session
+ * from before it is still among those read (one past the 45-day window counts: it
+ * is still what was lifted, and so does one in `older`, read but too far back to
+ * learn from). Null when there was no break, when that session has left, or when the
+ * load has been matched in range since.
+ */
+export function preBreakLoad(packet) {
+  const read = [...(packet?.history ?? []), ...(packet?.older ?? [])].filter((s) => s.comparable || s.pastWindow);
+  const back = read.findIndex((s) => s.afterBreak);
+  if (back < 0) return null;
+  const before = read.slice(back + 1);
+  const earlier = before.findIndex((s) => s.afterBreak); // an earlier break ends the stretch
+  const top = topLoadAndReps(discountOutliers(earlier < 0 ? before : before.slice(0, earlier + 1))[0]);
+  if (!top || !(top.W > 0)) return null;
+  const matched = read.slice(0, back + 1).some((s) => {
+    const done = topLoadAndReps(s);
+    return done && (s.assisted ? done.W <= top.W : done.W >= top.W) && done.R_top >= s.band.min;
+  });
+  return matched ? null : top.W;
+}
+
+// Building back after a break. Strength returns quickly, so a step the ordinary
+// rule has earned covers HALF the gap still left to the load from before the
+// break, but never more than a tenth of that load. It is always a weight the lift
+// can be loaded with, at least one loadable step up, and never past the old load.
+// Holds and drops are untouched. Once that load is matched, or its session is no
+// longer among those read, ordinary steps carry on.
+const CLIMB_STEP_CAP = 0.1;
+function climbAfterBreak(opening, packet, comparableHistory, opts) {
+  if (opening.provenance !== PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED) return opening;
+  const old = preBreakLoad(packet);
+  const from = topLoadAndReps(discountOutliers(comparableHistory)[0])?.W;
+  const { assisted } = opts;
+  if (old == null || !(from > 0) || !(assisted ? from > old : from < old)) return opening;
+  const pounds = loadsInPounds(from, packet.exercise);
+  const grid = pounds || opts.units === 'lbs' ? LOADABLE_STEP_LBS : loadableStepKg(opts.incrementKg);
+  const next = (w) => {
+    if (!pounds && opts.units !== 'lbs' && !assisted) {
+      const bell = isKettlebell(opts.equipmentCategory) ? nextKettlebellLoadKg(w)
+        : (isDumbbell(opts.equipmentCategory) ? nextDumbbellLoadKg(w) : null);
+      if (bell != null) return bell;
+    }
+    const steps = (pounds ? w / KG_PER_LB : w) / grid;
+    const up = Math.max(0, (assisted ? Math.ceil(steps - 1e-3) - 1 : Math.floor(steps + 1e-3) + 1) * grid);
+    return pounds ? poundsToKg(up) : up;
+  };
+  const most = Math.min(Math.abs(old - from) / 2, old * CLIMB_STEP_CAP);
+  // The larger of that and the ordinary step, whichever loadable weight is at or under it.
+  const reach = Math.max(most, Math.abs(opening.weight - from)) + 1e-6;
+  let L = next(from);
+  for (let w = next(L); w > 0 && Math.abs(w - from) <= reach; w = next(w)) L = w;
+  return { ...opening, weight: (assisted ? Math.max : Math.min)(L, old), provenance: PROVENANCE.LOAD_ADVANCE_AFTER_BREAK };
+}
+
+const ADVANCES = new Set([PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED, PROVENANCE.LOAD_ADVANCE_AFTER_BREAK]);
+
 // Engine review 2026-12-24 (4.7): joint pain reported the last time this exercise
 // was done holds its load. Only an increase is stopped; a hold or a drop stands.
 function openingLoadFor(packet, comparableHistory, band, opts) {
-  const opening = nextSessionOpeningLoad(comparableHistory, band, opts);
-  if (!packet.history[0]?.jointFlag || opening.provenance !== PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED) return opening;
+  const opening = climbAfterBreak(nextSessionOpeningLoad(comparableHistory, band, opts), packet, comparableHistory, opts);
+  if (!packet.history[0]?.jointFlag || !ADVANCES.has(opening.provenance)) return opening;
   const top = topLoadAndReps(discountOutliers(comparableHistory)[0]);
   return { weight: top.W, provenance: PROVENANCE.HOLD_BUILDING_RANGE, sourceAt: opening.sourceAt, jointHeld: true };
 }
@@ -1351,6 +1547,13 @@ function higherRangeLoad(packet, posIndex, band) {
   if (lighter == null) return null;
   const weight = snapTrimToBell(applyDownwardLoadTrim(from.weight, lighter / from.weight), from.weight, packet.exercise);
   return weight > 0 && weight < from.weight ? { weight, from } : null;
+}
+
+// The return is still to come in this range (`firstBack`) and the sessions since the
+// break were in a lower one: the weight they support at today's range, or null.
+function firstBackCeiling(packet, posIndex, band) {
+  const lighter = higherRangeLoad(packet, posIndex, band);
+  return lighter ? snapEaseToLoadable(lighter.weight, lighter.from.weight, packet.exercise) : null;
 }
 
 function loadOptions(packet) {
@@ -1390,7 +1593,11 @@ function determineWorkingLoad({ packet, comparableHistory, band, pos }) {
 
     const stronger = adjustStronger({ today, band, senior });
     if (stronger.changed && !packet.history[0]?.jointFlag) {
-      const L = harderLoad(L0, resolveLoadIncrement(L0, opts), assisted);
+      const step = harderLoad(L0, resolveLoadIncrement(L0, opts), assisted);
+      // Building back after a break: a step within the session stops at the old load too.
+      const old = preBreakLoad(packet);
+      const passes = old != null && (assisted ? L0 > old && step < old : L0 < old && step > old);
+      const L = passes ? old : step;
       return { L, provenance: stronger.provenance, repsOverride: stronger.repsTargetOverride, sessionDriven: true };
     }
 
@@ -1475,12 +1682,13 @@ export function explainPrescription(packet) {
   const comparable = p.history.filter((s) => s.comparable);
   // On an assistance machine an easing raises the number; the copy says so.
   const help = p.exercise.loadSemantics === 'assisted' ? { assisted: true } : {};
+  const back = p.senior.firstBack ? { firstBack: true } : {};
   if (!comparable.length) {
     // Past the 45-day evidence window the eased load starts from the last actual set (3.9).
     const rx0 = resolveSetPrescription(p, 1);
     const from = p.history.map((s) => s.working.find((w) => w.pos === 1)).find(Boolean)?.weight;
     if (!isLayoff(p.senior) || !(help.assisted ? from < rx0.weight : from > rx0.weight)) return none;
-    return { layoff: { days: p.senior.layoffDays, fromWeight: from, toWeight: rx0.weight, ...help }, consecutiveMiss: null };
+    return { layoff: { days: p.senior.layoffDays, fromWeight: from, toWeight: rx0.weight, ...help, ...back }, consecutiveMiss: null };
   }
   const usable = discountOutliers(comparable);
   const top = usable.length ? topLoadAndReps(usable[0]) : null;
@@ -1488,7 +1696,7 @@ export function explainPrescription(packet) {
   const rx = resolveSetPrescription(p, 1);
   if (!Number.isFinite(rx.weight)) return none;
   if (isLayoff(p.senior)) {
-    return { layoff: { days: p.senior.layoffDays, fromWeight: top.W, toWeight: rx.weight, ...help }, consecutiveMiss: null };
+    return { layoff: { days: p.senior.layoffDays, fromWeight: top.W, toWeight: rx.weight, ...help, ...back }, consecutiveMiss: null };
   }
   if (rx.provenance === PROVENANCE.LOAD_DROP_CONSECUTIVE_MISS) {
     return { layoff: null, consecutiveMiss: { fromWeight: top.W, toWeight: rx.weight, ...help } };
@@ -1503,13 +1711,21 @@ export function explainPrescription(packet) {
  * ('kg' | 'lbs') is the unit the person reads them in (F-174).
  * @returns {({title:string, reason:string, signal:string}|null)}
  */
+// Why a load is eased after a break. `firstBack`: something was logged since the
+// break (a recovery week, another rep range), so "since you last did it" is untrue.
+function breakLine(days, firstBack, noun) {
+  return firstBack
+    ? `You had a ${days}-day break from this ${noun}, and this is your first normal session back in this rep range`
+    : `It has been ${days} days since you last did this ${noun}`;
+}
+
 export function prescriptionReasonCopy(reasons, units = 'kg') {
   const kg = (n) => (units === 'lbs' ? formatKg(n, { units: 'lbs' }) : `${Number(Number(n).toFixed(2))} kg`);
   if (reasons?.layoff?.assisted) {
-    const { days, fromWeight, toWeight } = reasons.layoff;
+    const { days, fromWeight, toWeight, firstBack } = reasons.layoff;
     return {
       title: 'Eased after a break',
-      reason: `It has been ${days} days since you last did this lift, so today's suggestion gives you a little more help while you ease back in.`,
+      reason: `${breakLine(days, firstBack, 'lift')}, so today's suggestion gives you a little more help while you ease back in.`,
       signal: assistanceLine(fromWeight, toWeight, kg),
     };
   }
@@ -1522,11 +1738,11 @@ export function prescriptionReasonCopy(reasons, units = 'kg') {
     };
   }
   if (reasons?.layoff) {
-    const { days, fromWeight, toWeight } = reasons.layoff;
+    const { days, fromWeight, toWeight, firstBack } = reasons.layoff;
     return {
       title: 'Eased after a break',
-      reason: `It has been ${days} days since you last did this lift, so today's suggestion starts a little lighter while you ease back in.`,
-      signal: `Last time you used ${kg(fromWeight)}. Today's suggestion is ${kg(toWeight)}.`,
+      reason: `${breakLine(days, firstBack, 'lift')}, so today's suggestion starts a little lighter while you ease back in.`,
+      signal: `${firstBack ? 'Before the break' : 'Last time'} you used ${kg(fromWeight)}. Today's suggestion is ${kg(toWeight)}.`,
     };
   }
   if (reasons?.consecutiveMiss) {
@@ -1568,7 +1784,7 @@ function speaksOfLoadDirection(p, prov, comparable) {
     return !!adjustWeaker({ today: p.today, band, comparableHistory: comparable, category: p.exercise.category }).drop;
   }
   if (prov === PROVENANCE.USER_CHOICE_RESPECTED) return false;
-  return prov === PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED || prov === PROVENANCE.LOAD_DROP_CONSECUTIVE_MISS
+  return ADVANCES.has(prov) || prov === PROVENANCE.LOAD_DROP_CONSECUTIVE_MISS
     || prov === PROVENANCE.STABLE_BACKOFF_PATTERN || prov === PROVENANCE.SENIOR_RECOVERY_HOLD
     || (p.senior.readinessTweak?.reduces && p.senior.readinessTweak.loadFactor < 1);
 }
@@ -1592,11 +1808,12 @@ function explainAssistance({ p, pos, rx, prov, last, top, comparable, range, wt,
   if (!Number.isFinite(from)) return whyNone('There is no target for this set to explain.');
   const why = [assistanceLine(from, W, wt)];
   if (prov === PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED) why.push(`You reached the top of your ${range} range last time.`);
+  else if (prov === PROVENANCE.LOAD_ADVANCE_AFTER_BREAK) why.push(climbLine(W, preBreakLoad(p), wt, true));
   else if (prov === PROVENANCE.LOAD_DROP_CONSECUTIVE_MISS) why.push(`Your best set fell below the bottom of your ${range} range in your last two sessions. The extra help lets you build your reps back up.`);
   else if (prov === PROVENANCE.CURRENT_SESSION_STRONGER) why.push(`Your last set today was ${reps(lastToday.reps)}, at least two above the top of your ${range} range.`);
   else if (prov === PROVENANCE.CURRENT_SESSION_FATIGUE_ADJUST) why.push(`Your last set today was ${reps(lastToday.reps)}, below the bottom of your ${range} range.`);
   else if (prov === PROVENANCE.STABLE_BACKOFF_PATTERN) why.push(`In ${stableBackoffRatio(comparable, pos.index)?.support ?? 2} of your recent sessions, set ${pos.index} used more assistance than your hardest set. Your coach follows that pattern.`);
-  else if (isLayoff(p.senior)) why.push(`It has been ${p.senior.layoffDays} days since you last did this exercise, so the extra help lets you ease back in.`);
+  else if (isLayoff(p.senior)) why.push(`${breakLine(p.senior.layoffDays, p.senior.firstBack, 'exercise')}, so the extra help lets you ease back in.`);
   else if (prov === PROVENANCE.SENIOR_RECOVERY_HOLD) why.push('Your training block has finished, so your next set never asks for more than last time.');
   const tweak = p.senior.readinessTweak;
   if (tweak?.reduces && tweak.loadFactor < 1) {
@@ -1619,6 +1836,19 @@ function explainAssistance({ p, pos, rx, prov, last, top, comparable, range, wt,
   return { available: true, title: `${word} assistance: ${wt(W)}`, sections };
 }
 
+// The step of a climb back after a break, in words.
+function climbLine(to, old, wt, assisted = false) {
+  const what = assisted ? `${wt(to)} of assistance` : wt(to);
+  const before = assisted ? `the ${wt(old)} you used before` : `the ${wt(old)} you lifted before`;
+  return Math.abs(to - old) < 0.001
+    ? `Stepping back up after your break: ${what} today, the same as before it.`
+    : `Stepping back up after your break: ${what} today, towards ${before}.`;
+}
+
+// Whether rounding to a loadable weight moved an easing by more than a point from
+// the share the rule asked for. Then the weight is said instead of a percentage.
+const roundingMoved = (askedPct, from, to) => from > 0 && Math.abs((1 - to / from) * 100 - askedPct) > 1;
+
 /**
  * Best coach 2.5, a plateau forming: the last two workouts on this exercise had the
  * same best set, one short of the plateau rule. Said in the "Why" sheet, where the
@@ -1638,7 +1868,8 @@ export function explainRecommendation(packet, position = 1) {
   const pos = normalizePosition(position);
   const u = p.exercise.units;
   const num = (n) => `${Number(Number(n).toFixed(2))}`;
-  const wt = (n) => `${num(n)} ${u}`;
+  // Stored kilograms, said in pounds to a person who loads in them.
+  const wt = (n) => (p.exercise.loadUnits === 'lbs' && u === 'kg' ? formatKg(n, { units: 'lbs' }) : `${num(n)} ${u}`);
   const reps = (n) => `${num(n)} ${Number(n) === 1 ? 'rep' : 'reps'}`;
   const band = p.prescription;
   const range = band.repsMin === band.repsMax ? `${band.repsMin}` : `${band.repsMin}–${band.repsMax}`;
@@ -1683,6 +1914,11 @@ export function explainRecommendation(packet, position = 1) {
   const deloadNow = p.senior.isDeload && Array.isArray(p.senior.deloadTargets) && p.senior.deloadTargets.length > 0;
   const trimPct = tweak && tweak.reduces && Number.isFinite(tweak.loadFactor) && tweak.loadFactor < 1 && !deloadNow
     ? Math.round((1 - tweak.loadFactor) * 100) : null;
+  // The size of a step up is told at the weight the decision was made at. Taken from today's weight after a readiness
+  // cut, the same sentence read "a step up of -5 kg" (100 kg topped, 102.5 kg decided, eased to 95 kg). The readiness
+  // line further down then says what today's answer took off. No size is named when there is none to name.
+  const decidedW = trimPct != null ? resolveSetPrescription({ ...p, senior: { ...p.senior, readinessTweak: null } }, pos).weight : W;
+  const stepUp = top && Number.isFinite(decidedW) && decidedW > top.W ? ` of ${wt(decidedW - top.W)}` : '';
   const todaySets = p.today.working;
   const lastToday = todaySets.length ? todaySets[todaySets.length - 1] : null;
   const authored = p.authored;
@@ -1721,11 +1957,20 @@ export function explainRecommendation(packet, position = 1) {
       title = `Increase to ${wt(W)}`;
       if (top && last.difficulty == null) {
         // The unrated fallback: no effort rating, so two topped sessions in a row carried the increase.
-        why.push(`You reached the top of your rep range at ${wt(top.W)} on every set in your last two sessions. No effort rating was recorded, so the reps alone supported a step up of ${wt(W - top.W)}. Your reps restart from ${band.repsMin} at the new weight.`);
+        why.push(`You reached the top of your rep range at ${wt(top.W)} on every set in your last two sessions. No effort rating was recorded, so the reps alone supported a step up${stepUp}. Your reps restart from ${band.repsMin} at the new weight.`);
       } else if (top) {
-        why.push(`You reached the top of your rep range at ${wt(top.W)} last time, and the effort you recorded supported a step up of ${wt(W - top.W)}. Your reps restart from ${band.repsMin} at the new weight.`);
+        why.push(`You reached the top of your rep range at ${wt(top.W)} last time, and the effort you recorded supported a step up${stepUp}. Your reps restart from ${band.repsMin} at the new weight.`);
       }
       break;
+    case PROVENANCE.LOAD_ADVANCE_AFTER_BREAK: {
+      const old = preBreakLoad(p);
+      title = `Increase to ${wt(W)}`;
+      if (top && old != null) {
+        why.push(climbLine(W, old, wt));
+        why.push(`You reached the top of your rep range at ${wt(top.W)} last time, so you are ready for it. Your reps restart from ${band.repsMin} at the new weight.`);
+      }
+      break;
+    }
     case PROVENANCE.HOLD_EFFORT_UNKNOWN:
       title = `Keep ${wt(W)}`;
       if (top) {
@@ -1783,13 +2028,20 @@ export function explainRecommendation(packet, position = 1) {
         why.push(`This is your recovery week, so this set comes from your recovery week plan: ${wt(W)} for ${reps(rx.repsTarget)}.`);
       } else if (isLayoff(p.senior)) {
         title = `Ease to ${wt(W)}`;
-        why.push(`It has been ${p.senior.layoffDays} days since you last did this exercise. The weight is capped at what you used last time${baseW ? ` (${wt(baseW)})` : ''} and reduced by about ${Math.round((1 - layoffTier(p.senior.layoffDays).loadFactor) * 100)}% to ${wt(W)}. Your reps ask for what you did last time, no more.`);
+        const tierPct = Math.round((1 - layoffTier(p.senior.layoffDays).loadFactor) * 100);
+        const moved = roundingMoved(tierPct, baseW, W);
+        why.push(`${breakLine(p.senior.layoffDays, p.senior.firstBack, 'exercise')}. The weight is capped at what you used ${p.senior.firstBack ? 'before the break' : 'last time'}${baseW ? ` (${wt(baseW)})` : ''} and ${moved ? 'eased' : `reduced by about ${tierPct}%`} to ${wt(W)}. ${p.senior.firstBack ? 'Your reps ask for no more than you did before.' : 'Your reps ask for what you did last time, no more.'}`);
       } else {
         title = `Hold at ${wt(W)}`;
         why.push(`Your training block has finished, so the weight is held at no more than last time${baseW ? ` (${wt(baseW)})` : ''} and your reps restart from ${band.repsMin}.`);
       }
       break;
     case PROVENANCE.USER_CHOICE_RESPECTED:
+      if (Math.abs(p.today.overrideLoad - W) > 0.13) {
+        title = `Ease to ${wt(W)}`;
+        why.push(`You changed the weight to ${wt(p.today.overrideLoad)} today. ${tweak?.because === 'athlete_reentry_choice' ? 'You chose to ease back in' : 'Your readiness answer today asks for an easier session'}, so the next set is eased to ${wt(W)}.`);
+        break;
+      }
       title = `Your weight: ${wt(W)}`;
       why.push(`You changed the weight to ${wt(W)} today, so your coach keeps your choice for the rest of this exercise.`);
       break;
@@ -1802,10 +2054,21 @@ export function explainRecommendation(packet, position = 1) {
     return whyNone('There is no target for this set to explain.');
   }
   if (trimPct != null && prov !== PROVENANCE.USER_CHOICE_RESPECTED) {
-    why.push(tweak.because === 'athlete_reentry_choice'
-      ? `You chose to ease back in, so the weight is reduced by about ${trimPct}%.`
-      : `Your readiness answer today reduced the weight by about ${trimPct}%.`);
-    if (prov !== PROVENANCE.SENIOR_RECOVERY_HOLD) title = `Ease to ${wt(W)}`;
+    // Against the same set without the answer, so the words match what was taken off.
+    const plain = { ...p, senior: { ...p.senior, readinessTweak: null } };
+    const untrimmed = resolveSetPrescription(plain, pos).weight;
+    const fresh = { working: [], overrideLoad: null, overrideReps: null };
+    const opensAt = (packetNow) => resolveSetPrescription({ ...packetNow, today: { ...p.today, ...fresh } }, 1).weight;
+    const lowered = untrimmed !== W || opensAt(plain) !== opensAt(p);
+    const moved = roundingMoved(trimPct, untrimmed, W);
+    if (!lowered) {
+      // The answer took nothing off this lift, so nothing is claimed.
+    } else if (tweak.because === 'athlete_reentry_choice') {
+      why.push(moved ? `You chose to ease back in, so this is eased to ${wt(W)}.` : `You chose to ease back in, so the weight is reduced by about ${trimPct}%.`);
+    } else {
+      why.push(moved ? `Your readiness answer today eased this to ${wt(W)}.` : `Your readiness answer today reduced the weight by about ${trimPct}%.`);
+    }
+    if (lowered && prov !== PROVENANCE.SENIOR_RECOVERY_HOLD) title = `Ease to ${wt(W)}`;
   }
 
   const targetLines = [`Your prescribed range is ${range} reps.`];
@@ -1824,27 +2087,26 @@ export function explainRecommendation(packet, position = 1) {
   return { available: true, title, sections };
 }
 
+// The least an easing may ask for of `load` (on an assistance machine: the most help).
+const leastEased = (load, assisted) => (assisted ? applyAssistanceEase : applyDownwardLoadTrim)(load, LAYOFF_LOAD_FLOOR);
+
 // Step 7 of the pipeline: the readiness or re-entry easing, then the layoff tier,
 // on one load. Downward only (on an assistance machine: more help only).
 function applySeniorTrims(load, { tweak, layoffFactor, assisted, exercise }) {
   if (load == null || !Number.isFinite(load)) return load;
   const trim = assisted ? applyAssistanceEase : applyDownwardLoadTrim;
   const tweakActive = !!(tweak && tweak.reduces && Number.isFinite(tweak.loadFactor) && tweak.loadFactor < 1);
-  let L = tweakActive ? trim(load, tweak.loadFactor) : load;
-  if (Number.isFinite(layoffFactor) && layoffFactor < 1) {
-    L = trim(L, layoffFactor);
-    // T5: the graded return and an easing answer compose, but never below 0.80
-    // of the load they started from (and never above the old stacked result).
-    const floorL = trim(load, Math.min(LAYOFF_LOAD_FLOOR, layoffFactor));
-    if (assisted) {
-      L = Math.min(L, floorL);
-    } else if (L < floorL) {
-      // Never above what the flat 0.90 prescribed before T5 (small loads sit on the 0.25 grid).
-      const flat = trim(tweakActive ? trim(load, tweak.loadFactor) : load, 0.9);
-      L = Math.min(floorL, flat);
-    }
-  }
-  return assisted ? L : snapTrimToBell(L, load, exercise, !(Number.isFinite(layoffFactor) && layoffFactor < 1));
+  const layoff = Number.isFinite(layoffFactor) && layoffFactor < 1;
+  const tweaked = tweakActive ? trim(load, tweak.loadFactor) : load;
+  // The floor of every easing, and the flat 0.90 a return never asks for more than (T5).
+  const floor = trim(load, layoff ? Math.min(LAYOFF_LOAD_FLOOR, layoffFactor) : LAYOFF_LOAD_FLOOR);
+  const flat = layoff ? trim(tweaked, 0.9) : null;
+  let L = layoff ? trim(tweaked, layoffFactor) : tweaked;
+  // T5: the graded return and an easing answer compose, but never below the floor
+  // (and never above the old stacked result: small loads sit on the 0.25 grid).
+  if (layoff && assisted) L = Math.min(L, floor);
+  else if (layoff && L < floor) L = Math.min(floor, flat);
+  return snapEaseToLoadable(L, load, exercise, { assisted, oneBellAtMost: !layoff, floor, limit: flat });
 }
 
 /**
@@ -1859,12 +2121,13 @@ function applySeniorTrims(load, { tweak, layoffFactor, assisted, exercise }) {
  * @param {number|{index:number,setType:string}} position  1-based set
  *                           position; a bare number defaults setType to
  *                           'straight'
+ * @param {boolean} [weightOnly]  internal: the caller reads the weight and not the reps
  * @returns {{weight:(number|null), repsTarget:(number|null),
  *   repsBand:{min:number,max:number}, provenance:string,
  *   confidence:('high'|'medium'|'low'), prefill:boolean,
  *   reference:({weight:number,reps:number}|null)}}
  */
-export function resolveSetPrescription(packet, position) {
+export function resolveSetPrescription(packet, position, weightOnly = false) {
   const p = normalizePacket(packet);
   const pos = normalizePosition(position);
   const band = { min: p.prescription.repsMin, max: p.prescription.repsMax };
@@ -1933,8 +2196,9 @@ export function resolveSetPrescription(packet, position) {
   // 5. STRUCTURE (Law E, §13): skipped when an explicit today-evidence event
   // already decided the load (§7: current-session evidence outranks
   // structure) or when the user's override is in force (Law G outranks both).
+  let backoff = null;
   if (p.today.overrideLoad == null && !working.sessionDriven && L != null) {
-    const backoff = stableBackoffRatio(comparableHistory, pos.index);
+    backoff = stableBackoffRatio(comparableHistory, pos.index);
     if (backoff) {
       L = roundQuarter(L * backoff.ratio);
       provenance = PROVENANCE.STABLE_BACKOFF_PATTERN;
@@ -1945,7 +2209,7 @@ export function resolveSetPrescription(packet, position) {
   let repsTarget;
   if (working.repsOverride != null) {
     repsTarget = working.repsOverride;
-  } else if (provenance === PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED || provenance === PROVENANCE.LOAD_DROP_CONSECUTIVE_MISS) {
+  } else if (ADVANCES.has(provenance) || provenance === PROVENANCE.LOAD_DROP_CONSECUTIVE_MISS) {
     repsTarget = band.min; // fresh range at the new load
   } else if (provenance === PROVENANCE.INSUFFICIENT_EVIDENCE) {
     repsTarget = band.min;
@@ -1960,7 +2224,7 @@ export function resolveSetPrescription(packet, position) {
     const E = expectedReps({ pos: pos.index, comparableHistory, today: p.today, band, category: p.exercise.category });
     const last = referenceRow && Number.isFinite(referenceRow.reps) ? referenceRow.reps : E;
     repsTarget = clamp(last, band.min, band.max);
-    const baselineReps = resolveSetPrescription({ ...p, senior: { ...p.senior, layoffDays: null } }, position).repsTarget;
+    const baselineReps = weightOnly ? null : resolveSetPrescription({ ...p, senior: { ...p.senior, layoffDays: null } }, position).repsTarget;
     if (Number.isFinite(baselineReps)) repsTarget = Math.min(repsTarget, baselineReps);
   } else {
     const E = expectedReps({ pos: pos.index, comparableHistory, today: p.today, band, category: p.exercise.category });
@@ -1991,7 +2255,44 @@ export function resolveSetPrescription(packet, position) {
   const tweak = p.senior.readinessTweak;
   const assisted = p.exercise.loadSemantics === 'assisted';
   const seniorTrim = (load, layoffFactor) => applySeniorTrims(load, { tweak, layoffFactor, assisted, exercise: p.exercise });
-  L = seniorTrim(L, working.seniorMultiplier);
+  const trimmed = !!tweak?.reduces && tweak.loadFactor < 1;
+  const buildingBack = preBreakLoad(p) != null;
+  const [harder, easier] = assisted ? [Math.min, Math.max] : [Math.max, Math.min];
+  const backoffFrom = (top) => {
+    const eased = top * backoff.ratio;
+    return snapEaseToLoadable(eased, top, p.exercise, { assisted, floor: leastEased(eased, assisted), limit: eased });
+  };
+  if (noTodayEvidence && p.today.overrideLoad == null) {
+    if (backoff && buildingBack && !trimmed && !working.seniorMultiplier) L = backoffFrom(working.L);
+    L = seniorTrim(L, working.seniorMultiplier);
+  } else if (L != null && (trimmed || (backoff && (buildingBack || isLayoff(p.senior))))) {
+    // A set already logged today was opened at the eased weight, so the easing is not
+    // taken off it again, whatever the set number: only a load still harder than the
+    // session's eased opening comes down, and no further than that opening. With no
+    // opening to compare with, today's own weight stands.
+    const start = { ...p, today: { ...p.today, working: [], overrideLoad: null, overrideReps: null } };
+    const opensAt = (index) => resolveSetPrescription(start, { ...pos, index }, true).weight;
+    const setsLogged = p.history.reduce((m, h) => Math.max(m, ...h.working.map((w) => w.pos)), 1);
+    const own = opensAt(pos.index);
+    const openings = [own, ...Array.from({ length: Math.min(pos.index - 1, setsLogged) }, (_, i) => opensAt(i + 1))];
+    const known = openings.filter((w) => w != null);
+    const opened = known.length ? harder(...known) : null;
+    const isHarder = (w) => (assisted ? w < opened - 2e-3 : w > opened + 2e-3);
+    let top = backoff ? working.L : L;
+    if (trimmed && opened != null && isHarder(top)) top = harder(seniorTrim(top, null), opened);
+    L = top;
+    if (backoff) {
+      // The back-off set planned at the start stands when the session is going to plan.
+      L = backoffFrom(top);
+      if (own != null) L = Math.abs(top - opened) <= 2e-3 ? own : (isHarder(top) ? harder : easier)(L, own);
+    }
+  }
+  // The first session back was in a lower rep range: never more than it supports here.
+  const supported = p.senior.firstBack && working.seniorMultiplier ? firstBackCeiling(p, pos.index, band) : null;
+  if (supported != null && L != null) L = Math.min(L, supported);
+  // A pound load in an eased session or on the way back is kept to the gram, carried
+  // over or not: on the kilogram grid 165 lb would read as 164.8 lb from set 2.
+  const exactPounds = L != null && (trimmed || isLayoff(p.senior) || buildingBack) && loadsInPounds(L, p.exercise);
 
   // Bodyweight / reps-only law (CALC-5 / FR-C4-4, migrated here): weight
   // suggestions are NEVER produced for unloaded work, unconditionally last.
@@ -2001,7 +2302,7 @@ export function resolveSetPrescription(packet, position) {
 
   const confidence = resolveConfidence({ comparableHistory, today: p.today, provenance });
 
-  let finalWeight = (L == null || !Number.isFinite(L)) ? null : Math.max(0, roundQuarter(L));
+  let finalWeight = (L == null || !Number.isFinite(L)) ? null : Math.max(0, exactPounds ? L : roundQuarter(L));
   // Ruling 1 (B-plus): LOW confidence never manufactures a recommendation —
   // it falls back to the factual last-actual reference instead.
   if (provenance === PROVENANCE.INSUFFICIENT_EVIDENCE && referenceRow) {

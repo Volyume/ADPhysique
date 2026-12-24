@@ -216,8 +216,8 @@ export function trainRecoveryDetail(resolved, differences = []) {
   const real = (Array.isArray(differences) ? differences : []).filter(Boolean);
   const planned = resolved.state === RECOVERY_STATE.PLANNED_BLOCK_RECOVERY;
   const lead = planned
-    ? 'Recovery week. This session is lighter on purpose, because you have finished the hard-training part of this block.'
-    : 'Recovery-adjusted session. This one is lighter because you have been recovering more slowly lately.';
+    ? 'Recovery week. This workout is lighter on purpose, because you have finished the hard-training part of this block.'
+    : 'Recovery-adjusted workout. This one is lighter because you have been recovering more slowly lately.';
   if (!real.length) return lead;
   return `${lead} ${sentenceList(real)}`;
 }

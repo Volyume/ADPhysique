@@ -30,8 +30,17 @@ export default function RoutineStructureSheet({ visible, hasRoutine, canUpdate, 
   }, [visible, defaultName]);
   const trimmed = name.trim();
   const needsName = mode === 'new' && !trimmed;
+  // Pinned: a workout with many changes makes a list longer than the screen, and the button must stay in reach.
+  const footer = (
+    <Button
+      title={mode === 'update' ? 'Update workout' : mode === 'new' ? 'Save workout' : 'Continue'}
+      disabled={needsName}
+      disabledReason={needsName ? 'Add a name to save' : undefined}
+      onPress={() => onChoose(mode === 'new' ? { mode, name: trimmed } : { mode })}
+    />
+  );
   return (
-    <BottomSheet visible={visible} onClose={() => onChoose({ mode: 'session' })} accessibilityLabel="Keep these changes">
+    <BottomSheet visible={visible} onClose={() => onChoose({ mode: 'session' })} accessibilityLabel="Keep these changes" scroll footer={footer}>
       <Type role="section">Keep these changes?</Type>
       <Type role="sub" tone="muted" style={styles.sub}>
         {hasRoutine
@@ -87,14 +96,6 @@ export default function RoutineStructureSheet({ visible, hasRoutine, canUpdate, 
           />
         </View>
       ) : null}
-      <View style={styles.buttons}>
-        <Button
-          title={mode === 'update' ? 'Update workout' : mode === 'new' ? 'Save workout' : 'Continue'}
-          disabled={needsName}
-          disabledReason={needsName ? 'Add a name to save' : undefined}
-          onPress={() => onChoose(mode === 'new' ? { mode, name: trimmed } : { mode })}
-        />
-      </View>
     </BottomSheet>
   );
 }
@@ -107,5 +108,4 @@ const styles = StyleSheet.create({
   changes: { marginTop: spacing.md, gap: spacing.xs },
   change: { marginTop: 2 },
   field: { marginTop: spacing.md },
-  buttons: { marginTop: spacing.md, gap: spacing.sm },
 });

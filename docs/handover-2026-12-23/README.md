@@ -2,6 +2,33 @@
 
 Everything the cloud session held that was not already in the repo is in this folder. Nothing here is live code.
 
+## 24 December 2026, evening
+
+Built and tested in the working tree, to land together: logger gaps (unlikely numbers, personal best on the set,
+one-sided lifts per side, double-logged and "Log remaining" faults), the coach's climb back after a break and the
+eased-weight fixes, the block review report, injuries in the handover report, "Ask for feedback", "This week is
+different", Hevy import, and the deficit hold under 18 or BMI under 18.5. Needs a new build. Nothing has been seen on
+an iPhone. Evidence `docs/ux-review.md` 3.14; phone steps `docs/DEVICE-CHECKLIST-4.6.md` 233 onwards; rulings D286 to
+D295; open items in `docs/TASKBOARD.md`, "SEVENTH PASS".
+
+Seen on the combined build on Android, late on 24 December: the climb back after a break (32 days away: 85 kg, then
+92.5 kg), a below-par day holding 95 kg on every set, ten sheets closed with no crash, the summary times, and the tabs
+with no error screen or clipped text. The weekly review and the Coach "why" sheet were not seen (no review on the test
+account).
+
+Owed next, in this order (detail in `docs/ux-review.md` 3.14, "Found, not fixed"):
+
+1. Engine: a readiness-eased session becomes the base for the next one (next engine job, old-against-new proof).
+2. Engine: after a break, an unrated session at the top of the range holds once before stepping up.
+3. Engine: weights the bar cannot make, and pounds rounded on the kilogram grid.
+4. "Keep these changes?" counting an added set after a readiness answer served one set fewer.
+5. The "most reps at that weight" PB mark.
+6. The sheet-wrapper pattern on Welcome, onboarding and the scanners.
+7. Tick speed: the 0.2 s standard is met for accepting the next touch (173 ms median) and not yet for showing a second
+   quick tick (about 0.5 s). Measure on a real phone.
+8. New-phone restore order: the person's own plan first.
+9. The founder's decisions (`docs/ux-review.md` section 5, items 43 to 47).
+
 ## 24 December
 
 Version 4.7.1 (iOS build 19) was submitted to TestFlight from `5423e237d`. `main` is ahead of that build

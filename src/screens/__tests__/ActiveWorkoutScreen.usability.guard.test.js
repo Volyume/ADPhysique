@@ -208,7 +208,8 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     expect(SET_ROW_SRC).not.toContain('Tap to use');
     // RE-PINNED (LOC-970, LOC-960 plan D4): the cell is still the control, now named for what it does ("Open last
     // session": it shows that session and never writes into the set) and drawn underlined as the owner's design draws it.
-    expect(SET_ROW_SRC).toContain('label="Open last workout"');
+    // RE-PINNED (competitor list row 9, 24 Dec 2026): on the set being entered it fills the boxes and is named for that.
+    expect(SET_ROW_SRC).toContain(`label={fills ? 'Use last time\\'s numbers' : "Open last workout"}`);
     expect(SET_ROW_SRC).not.toContain('label="Use last session\'s set"');
     expect(SET_ROW_SRC).toMatch(/<Type role="detail" tone="muted" numberOfLines=\{2\} style=\{onPress \? styles\.lastLink : undefined\}>\s*\{text\}/);
     expect(ACTIVE_WORKOUT).not.toContain('beatLineCue');
@@ -225,7 +226,9 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // band, exactly like the loader's zero-history branch: a prefilled number
     // reads as an instruction, and the top of the band is the hardest end of
     // a range at a weight nobody knows yet.
-    expect(swapWindow).toContain('reps: newRepMin || DEFAULT_SET.reps');
+    // RE-PINNED 2026-12-24: the same band floor, read through openingReps so a timed exercise opens at a time.
+    expect(swapWindow).toContain('openingReps({ exercise: newExercise, plan: { ...rebuiltRoutineEx, recommendedRepsMin: newRepMin } });');
+    expect(swapWindow).toContain('reps: swapReps,');
     expect(swapWindow).not.toContain('reps: newRepMax');
     expect(swapWindow).toContain('setGhostSet(null);');
     expect(swapWindow).toContain('setCluster(null);');
@@ -564,5 +567,8 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
 // D255 lane A: a refused entry mid-set is a toast, never a modal; the words are unchanged.
 test('the cluster and left-right refusals are error toasts, not modals', () => {
   expect(ACTIVE_WORKOUT).not.toMatch(/appAlert\('(Reps|Weight) needed'/);
-  expect(ACTIVE_WORKOUT.match(/toast\.show\(['`](Reps|Weight) needed\. [^\n]*variant: 'error'/g)).toHaveLength(5);
+  expect(ACTIVE_WORKOUT.match(/toast\.show\(['`](Reps|Weight) needed\. [^\n]*variant: 'error'/g)).toHaveLength(3);
+  // RE-PINNED (owner, 24 Dec 2026): the first side is checked by the exercise's kind (a carry needs a time, not a weight),
+  // so its two lines are now the shared check's own words, still an error toast.
+  expect(ACTIVE_WORKOUT).toMatch(/function startPerSide\(\) \{[\s\S]*?validateSetEntryValue\([\s\S]*?toast\.show\(`\$\{validation\.title\}\. \$\{validation\.message\}`, \{ variant: 'error' \}\)/);
 });

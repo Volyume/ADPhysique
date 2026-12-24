@@ -273,3 +273,34 @@ describe('C16-C the review screen gets what stays, what changes and why', () => 
     expect(p.slots[0].verdict).toBe(SLOT_VERDICT.REMOVE_OR_REDISTRIBUTE);
   });
 });
+
+// Lead brief 2026-12-24: "Worth rebuilding" blamed a goal or equipment change when the lifts had stalled.
+describe('the rebuild sentence says the true reason', () => {
+  const copyOf = (p) => verdictCopy(p.verdict, { changedCount: p.changedCount, reasons: p.reasons, changes: p.changes }).body;
+  test('stalled lifts: it says so, and blames no goal or equipment change', () => {
+    const changes = ['a', 'b', 'c', 'd'].map((exerciseId) => ({ exerciseId, reason: SLOT_REASON.PLATEAU }));
+    const body = copyOf({ verdict: PROGRAMME_VERDICT.REBUILD_PROGRAMME, changedCount: 4, reasons: [SLOT_REASON.PLATEAU], changes });
+    expect(body).toBe('4 of your exercises have stopped progressing, enough that your plan is worth rebuilding rather than adjusting.');
+  });
+  const mixed = (list) => copyOf({
+    verdict: PROGRAMME_VERDICT.REBUILD_PROGRAMME, changedCount: list.length, reasons: [...new Set(list)], changes: list.map((reason, i) => ({ exerciseId: String(i), reason })),
+  });
+  test('mostly stalled: the main reason leads and the rest are counted', () => {
+    expect(mixed([SLOT_REASON.PLATEAU, SLOT_REASON.JOINT_DISCOMFORT, SLOT_REASON.PLATEAU]))
+      .toMatch(/^2 of your exercises have stopped progressing and 1 more has another reason to change, enough/);
+  });
+  test('no main reason: they are counted, not guessed at', () => {
+    expect(mixed([SLOT_REASON.PLATEAU, SLOT_REASON.JOINT_DISCOMFORT, SLOT_REASON.USER_EXCLUDED]))
+      .toMatch(/^3 of your exercises have a reason to change, enough/);
+  });
+  test('a real change of days and equipment is named, through the real proposal', () => {
+    const p = proposeNextBlock({
+      slots: SLOTS, history: blocks(5), currentStructure: structure, evidenceFor: () => productive, daysChanged: true, equipmentChanged: true,
+    });
+    expect(copyOf(p)).toBe('You have changed how many days you train and the equipment you have, enough that your plan is worth rebuilding rather than adjusting.');
+  });
+  test('the advisor hands the reasons over', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'blockAdvisor.js'), 'utf8');
+    expect(src).toContain('reasons: proposal.reasons, changes: proposal.changes');
+  });
+});

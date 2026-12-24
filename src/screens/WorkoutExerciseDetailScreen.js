@@ -57,6 +57,7 @@ import { useGuideMarker } from '../lib/exerciseLoops';
 import { exerciseMetaLine } from '../lib/exerciseDisplay';
 import { gymUnitFor } from '../lib/gymLoad';
 import { formatSeconds } from '../lib/workoutHelpers';
+import { useRestOverSeconds } from '../lib/restOver';
 import {
   getExerciseById, getCompletedSetHistoryForExercise, getExerciseLookup,
 } from '../lib/database';
@@ -98,7 +99,9 @@ function RestFooter({ onReturn }) {
   const large = useLargeText();
   const { width } = useWindowDimensions();
   const left = useRestRemaining();
-  const clock = formatSeconds(left);
+  const over = useRestOverSeconds();
+  const isOver = left <= 0 && over != null;
+  const clock = isOver ? `+${formatSeconds(over)}` : formatSeconds(left);
   return (
     <View
       style={{
@@ -114,11 +117,11 @@ function RestFooter({ onReturn }) {
       }}
       testID="volyume-detail-footer"
     >
-      <View style={{ flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: pv.space.md }} accessible accessibilityLabel={left > 0 ? `Rest remaining ${clock}` : 'No rest timer running'}>
+      <View style={{ flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: pv.space.md }} accessible accessibilityLabel={isOver ? `Rest over by ${formatSeconds(over)}` : left > 0 ? `Rest remaining ${clock}` : 'No rest timer running'}>
         <Icon name="time-outline" role="row" />
         <View style={{ flexShrink: 1, minWidth: 0, flexDirection: large ? 'row' : 'column', alignItems: large ? 'baseline' : 'flex-start', columnGap: pv.space.md, flexWrap: 'wrap' }}>
-          <Type role="detailSmall" tone="muted">{left > 0 ? 'Rest remaining' : 'Rest timer'}</Type>
-          <Type role="value" testID="volyume-detail-rest">{left > 0 ? clock : 'Not running'}</Type>
+          <Type role="detailSmall" tone="muted">{isOver ? 'Rest over' : left > 0 ? 'Rest remaining' : 'Rest timer'}</Type>
+          <Type role="value" testID="volyume-detail-rest">{left > 0 || isOver ? clock : 'Not running'}</Type>
         </View>
       </View>
       <Button variant="primary" size="md" title="Return to workout" fullWidth={large} onPress={onReturn} testID="volyume-detail-return" />

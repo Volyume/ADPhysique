@@ -178,6 +178,19 @@ export function advanceWarmupQueue(queue, exerciseId) {
 }
 
 /**
+ * The working entry a ramp hands back after its last warm-up. The card can be tapped in the moment the coach's numbers
+ * have arrived but the boxes are not filled yet: the ramp then kept a blank working set, and set 1 came back empty and
+ * could not be logged. With no weight in the box, the suggestion the ramp was built towards comes back instead.
+ * No suggestion (a first-time lift) stays blank: that weight is the lifter's to choose.
+ */
+export function rampResume(entry, suggestion = null) {
+  const kept = { weight: entry?.weight, reps: entry?.reps, isGhost: !!entry?.isGhost };
+  const blank = kept.weight == null || kept.weight === '';
+  if (!blank || !(Number(suggestion?.weight) > 0)) return kept;
+  return { weight: suggestion.weight, reps: suggestion.repsTarget ?? kept.reps, isGhost: true };
+}
+
+/**
  * What a logged WORKING set does to a ramp that still has warm-ups outstanding
  * (LOC-1197, R116/R117). The outstanding warm-ups are not dropped: the next one
  * loads as the entry so it can be logged at its own weight and reps, and the

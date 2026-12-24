@@ -71,6 +71,7 @@ import OwnTargetsSheet from '../components/food/OwnTargetsSheet';
 import {
   targetsForSurface, isOwnMarked, ownTargetsDoorAvailable, isOwnTargetsRow, ownTargetsToRow, clearedOwnTargetsRow,
 } from '../lib/ownTargets';
+import { enforceDeficitHold } from '../lib/energyChoiceEnforce';
 import {
   getFoodEntriesForDay, getRecentLoggedDays, deleteFoodEntry, restoreFoodEntry, updateFoodEntry, getRollupForDay,
   applyCuratedMealToDiary,
@@ -701,6 +702,7 @@ export default function DiaryScreen({ navigation, route }) {
     if (!(kcal >= floorKcal)) return;
     try {
       await saveNutritionTargets(userId, ownTargetsToRow({ kcal, proteinG, gdprConsented: live.healthConsent === true }));
+      await enforceDeficitHold(userId); // under 18 or a low BMI: a typed deficit goes up before the day is read again
       setOwnSheetOpen(false);
       await load();
       toast.show('Targets saved.', { variant: 'success' });
@@ -726,6 +728,7 @@ export default function DiaryScreen({ navigation, route }) {
                 kcal: Number(previous.targetKcal), proteinG: Number(previous.proteinG) > 0 ? Number(previous.proteinG) : null,
                 gdprConsented: useAppStore.getState().healthConsent === true,
               }));
+              await enforceDeficitHold(userId);
             } catch (e) { logError('DiaryScreen.undoRemoveOwnTargets', e, { userId }); }
             load();
           },

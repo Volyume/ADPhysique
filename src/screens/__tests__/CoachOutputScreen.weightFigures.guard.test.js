@@ -37,6 +37,12 @@ describe('CoachOutputScreen weight figures (D228 item 2, tier c)', () => {
     expect(m[1]).not.toMatch(/calm/i);
   });
 
+  test('a concerning Wellbeing check score withholds the rows as a flag does (founder ruling 24 Dec 2026)', () => {
+    expect(SRC).toMatch(/const scoreWithheld = countdownScoffPositive \|\| scoffHeld;/);
+    expect(SRC.match(/const weightFiguresWithheld = ([^;]+);/)[1]).toMatch(/scoreWithheld/);
+    expect(SRC).toMatch(/suppressed: safety\.suppressed \|\| edPatternOpen \|\| scoreWithheld,/);
+  });
+
   test('the rows builder receives it; the chip derivation itself is untouched', () => {
     expect(SRC).toMatch(/buildWeekRows\(\{[\s\S]*?withholdWeight: weightFiguresWithheld,[\s\S]*?\}\);/);
     const fn = SRC.slice(SRC.indexOf('const weightChipValue = (() => {'));

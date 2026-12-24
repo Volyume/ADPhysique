@@ -6,7 +6,7 @@ import OptionCard from './OptionCard';
 import Card from './Card';
 import { redesignTokens } from '../styles/theme';
 import {
-  EQUIPMENT_ITEMS, NO_EQUIPMENT_ITEM, answerFromItems, equipmentItemsNote, normaliseItems,
+  EQUIPMENT_ITEMS, FULL_GYM_ITEM, NO_EQUIPMENT_ITEM, answerFromItems, equipmentItemsNote, normaliseItems, toggleFullGym,
 } from '../lib/equipmentItems';
 
 // F-061: the equipment question as a checklist of the kit the person has
@@ -23,10 +23,13 @@ export default function EquipmentChecklist({
   const none = answer === 'bodyweight' && ticked.length === 0;
   const note = equipmentItemsNote(ticked, { none });
 
+  function setItems(nextItems) {
+    onChange(nextItems, answerFromItems(nextItems));
+  }
+
   function toggle(key) {
     const next = ticked.includes(key) ? ticked.filter((k) => k !== key) : [...ticked, key];
-    const nextItems = normaliseItems(next);
-    onChange(nextItems, answerFromItems(nextItems));
+    setItems(normaliseItems(next));
   }
 
   return (
@@ -41,7 +44,17 @@ export default function EquipmentChecklist({
       {(() => {
         const rows = (
           <>
-            {EQUIPMENT_ITEMS.map((item, i) => (
+            <OptionCard
+              icon={FULL_GYM_ITEM.icon}
+              label={FULL_GYM_ITEM.label}
+              detail={FULL_GYM_ITEM.sub}
+              active={answer === 'full_gym'}
+              accessibilityRole="checkbox"
+              onPress={() => setItems(toggleFullGym(ticked))}
+              inPanel
+              first
+            />
+            {EQUIPMENT_ITEMS.map((item) => (
               <OptionCard
                 key={item.key}
                 icon={item.icon}
@@ -51,7 +64,6 @@ export default function EquipmentChecklist({
                 accessibilityRole="checkbox"
                 onPress={() => toggle(item.key)}
                 inPanel
-                first={i === 0}
               />
             ))}
             <OptionCard

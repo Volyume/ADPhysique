@@ -35,7 +35,7 @@ import ConsentCheckboxRow from '../components/ConsentCheckboxRow';
 import TextField from '../components/TextField';
 import { useToast } from '../components/Toast';
 import { calculateNutritionTargets, PROTEIN_APPROACHES, surplusPercentFor } from '../lib/nutritionEngine';
-import { resolveEffectiveMaintenanceForUser } from '../lib/effectiveMaintenanceService';
+import { normaliseMaintenanceInputs, resolveEffectiveMaintenanceForUser } from '../lib/effectiveMaintenanceService';
 import { readMaintenanceInputs } from '../lib/maintenanceInputs';
 import { saveNutritionTargets, getNutritionTargets, logBodyMetric, getUserBodyProfile, getLatestBodyWeight, getLatestBodyComposition } from '../lib/database';
 import { daysToActivityLevel } from '../lib/coachingGoals';
@@ -59,6 +59,9 @@ import { readEdOrCalmSuppressed } from '../hooks/usePhotoSuppression';
 import useRaisedSafety from '../hooks/useRaisedSafety';
 import { choicePosition, resolveChosenTarget, strictestBounds, floorInputsFromProfile } from '../lib/energyChoice';
 import { readChoiceRecord, writeChoiceRecord, enforceEnergyChoice } from '../lib/energyChoiceEnforce';
+import { goalsOffered, isDeficitGoal, readDeficitHold } from '../lib/deficitHold';
+import { subscribeTargetRaised } from '../lib/targetInputsSignal';
+import useDeficitHold from '../hooks/useDeficitHold';
 import { applyChoiceToResults } from '../lib/energyChoiceView';
 import { getTrainingStatus, setTrainingStatus, TRAINING_STATUS } from '../lib/trainingStatus';
 import { femaleNutritionAwareness } from '../lib/femaleNutritionAwareness';
@@ -372,7 +375,12 @@ export default function NutritionTargetsScreen({ navigation, route }) {
   // UNIT_DEFECT class waves A/D fixed elsewhere; this screen's Wave F
   // NO_CHANGE verdict missed them).
   const { user, userProfile, energyUnit, bodyWeightUnits } = useAppStore(useShallow(s => ({ user: s.user, userProfile: s.userProfile, energyUnit: s.accessibility?.energyUnit ?? 'kcal', bodyWeightUnits: s.bodyWeightUnits })));
-  const goalOptions = useMemo(() => goalOptionsFor(userProfile?.experience ?? 'intermediate'), [userProfile?.experience]);
+  // Founder ruling 24 Dec 2026: under 18, or under a BMI of 18.5, the goals below maintenance are not offered.
+  const deficitHeld = useDeficitHold(navigation);
+  const goalOptions = useMemo(
+    () => goalsOffered(goalOptionsFor(userProfile?.experience ?? 'intermediate'), deficitHeld),
+    [userProfile?.experience, deficitHeld],
+  );
   // Whether the athlete has ever accepted a calorie intervention. This is
   // still target provenance; Campaign 19 maintenance provenance is loaded
   // separately from the canonical memo below.
@@ -409,7 +417,9 @@ export default function NutritionTargetsScreen({ navigation, route }) {
   const [bodyFat,        setBodyFat]        = useState('');
   const [bfSource,       setBfSource]       = useState('visual');
   const [activity,       setActivity]       = useState('moderate');
-  const [goal,           setGoal]           = useState('lean_gain');
+  const [chosenGoal,     setGoal]           = useState('lean_gain');
+  // A goal that is no longer offered reads as Maintain weight, which is what the engine gives for it.
+  const goal = deficitHeld && isDeficitGoal(chosenGoal) ? 'maintain' : chosenGoal;
   const [proteinApproach, setProteinApproach] = useState('optimised');
   const [customProteinGPerKg, setCustomProteinGPerKg] = useState('');
   const [consent,        setConsent]        = useState(false);
@@ -600,6 +610,9 @@ export default function NutritionTargetsScreen({ navigation, route }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, savedReadAttempt]);
 
+  // The target went up under this page (energyChoiceEnforce.js, the deficit hold): read the row again.
+  useEffect(() => subscribeTargetRaised((uid) => { if (uid === user?.id) setSavedReadAttempt((n) => n + 1); }), [user?.id]);
+
   // Pre-populate form from saved body profile so users don't re-enter stats
   useEffect(() => {
     async function prefill() {
@@ -670,14 +683,25 @@ export default function NutritionTargetsScreen({ navigation, route }) {
   // `rawResults` is the saved record; `results` (what every render below
   // reads) is that record with the person's choice applied, or the engine's
   // own target when suppressed.
+  // Under 18 or a low BMI (by a weigh-in or age saved since this page opened): those records bound the slider as well, so
+  // its lowest point is never under maintenance. One more set can only raise the lowest point (strictestBounds).
+  const [heldFloorInputs, setHeldFloorInputs] = useState(null);
+  useEffect(() => {
+    if (!deficitHeld || !user?.id) { setHeldFloorInputs(null); return undefined; }
+    let alive = true;
+    readDeficitHold(user.id)
+      .then(({ inputs }) => { if (alive) setHeldFloorInputs(floorInputsFromProfile(normaliseMaintenanceInputs(inputs))); })
+      .catch(() => { /* the saved target is still raised by the hold itself */ });
+    return () => { alive = false; };
+  }, [deficitHeld, user?.id, savedReadAttempt]);
   const effInputs = savedFloorInputs ?? lastCalcInputs;
   const bounds = useMemo(() => {
     if (!rawResults || !engineBase) return null;
     return strictestBounds({
       targetKcal: engineBase.targetKcal,
       maintenanceKcal: Number(rawResults.maintenanceKcal ?? rawResults.tdee),
-    }, [savedFloorInputs, lastCalcInputs]);
-  }, [rawResults, engineBase, savedFloorInputs, lastCalcInputs]);
+    }, [savedFloorInputs, lastCalcInputs, heldFloorInputs]);
+  }, [rawResults, engineBase, savedFloorInputs, lastCalcInputs, heldFloorInputs]);
   // Founder ruling 24 Dec 2026: a concerning Wellbeing check score hides the slider and the status row as an open flag
   // does. On the target itself it only ever raises: a chosen place below the engine's target goes back up to it, a place
   // at or above it stays (raisedPosition here, the saved row in the effect below).
@@ -690,6 +714,11 @@ export default function NutritionTargetsScreen({ navigation, route }) {
     () => (rawResults && engineBase ? applyChoiceToResults(rawResults, engineBase, shownKcal, effInputs, bounds) : rawResults),
     [rawResults, engineBase, shownKcal, effInputs, bounds],
   );
+  // The saved goal and phase as this page names them: one that is no longer offered reads as Maintain weight, as `goal` does.
+  const savedGoal = results?.goal ?? GOALS.find((g) => g.label === results?.phase)?.key ?? null;
+  const goalHeld = !!deficitHeld && isDeficitGoal(savedGoal);
+  const shownGoal = goalHeld ? 'maintain' : results?.goal;
+  const shownPhase = goalHeld ? GOALS.find((g) => g.key === 'maintain').label : results?.phase;
 
   // Save a targets record the way handleCalculate does: the AsyncStorage copy,
   // then the database row (a failure is surfaced, never silent).
@@ -1010,7 +1039,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
   // The one line that says who the numbers are for. Height and weight are written in the same
   // system: centimetres with kilograms, feet and inches with stones or pounds (F-281).
   const summaryLine = (() => {
-    const phaseWord = sentenceCase(results?.phase ?? GOALS.find(g => g.key === goal)?.label ?? goal);
+    const phaseWord = sentenceCase(shownPhase ?? GOALS.find(g => g.key === goal)?.label ?? goal);
     if (age && weight && heightFt) {
       const heightText = usesImperialHeight(bodyWeightUnits)
         ? `${heightFt} ft${heightIn ? ` ${heightIn} in` : ''}`
@@ -1647,13 +1676,13 @@ export default function NutritionTargetsScreen({ navigation, route }) {
               <Card padding="lg" style={styles.whyCard}>
 
               {/* Phase, may be absent when loaded from DB */}
-              {(results.goal || results.phase) ? (
+              {(shownGoal || shownPhase) ? (
                 <View style={styles.howPhaseBlock}>
                   <Type role="label">
-                    {sentenceCase(results.phase || GOALS.find(g => g.key === results.goal)?.label || '')}
+                    {sentenceCase(shownPhase || GOALS.find(g => g.key === shownGoal)?.label || '')}
                   </Type>
                   <Type role="detail" tone="muted">
-                    {PHASE_DESCRIPTIONS[results.goal] ?? ''}
+                    {PHASE_DESCRIPTIONS[shownGoal] ?? ''}
                   </Type>
                 </View>
               ) : null}
@@ -1693,10 +1722,10 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 // different intents. Maintain used to inherit the
                 // recomp template which rendered "A slight 0% deficit"
                 //, nonsense.
-                const isGain     = ['lean_gain', 'build'].includes(results.goal);
-                const isCut      = ['mild_cut', 'aggressive_cut'].includes(results.goal);
-                const isRecomp   = results.goal === 'recomp';
-                const isMaintain = results.goal === 'maintain';
+                const isGain     = ['lean_gain', 'build'].includes(shownGoal);
+                const isCut      = ['mild_cut', 'aggressive_cut'].includes(shownGoal);
+                const isRecomp   = shownGoal === 'recomp';
+                const isMaintain = shownGoal === 'maintain';
 
                 const calorieWhy = maintenanceKcal == null
                   ? 'Your target is saved, but the calories that hold your weight steady could not be worked out from your profile. Check your age, height and weight, then tap Recalculate.'
@@ -1799,7 +1828,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                                   ? 'Earlier logged history, being rechecked'
                                   : 'Formula estimate, building your history'}
                           />
-                          <LabelValueRow label="Phase adjustment" value={sentenceCase(results.phase) ?? ''} />
+                          <LabelValueRow label="Phase adjustment" value={sentenceCase(shownPhase) ?? ''} />
                           <LabelValueRow
                             label="Projected weekly change"
                             value={results.targetRateKgPerWeek != null && results.targetRateKgPerWeek !== ''
@@ -1868,7 +1897,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                   low. Steps the goal down one notch and recalculates. Only ever
                   RAISES calories; the hard floors are unchanged either way. */}
               {results.eaCaution?.suggestedKcal ? (() => {
-                const easedGoal = { aggressive_cut: 'mild_cut', mild_cut: 'recomp', recomp: 'maintain' }[results.goal];
+                const easedGoal = { aggressive_cut: 'mild_cut', mild_cut: 'recomp', recomp: 'maintain' }[shownGoal];
                 if (!easedGoal) return null;
                 return (
                   // Haptics completion pass (2026-07-10): this is the

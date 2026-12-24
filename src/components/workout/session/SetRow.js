@@ -70,7 +70,7 @@
  * own line under the set number (the kit's large-text rule), so no column is
  * cut at 360 wide and 2.0x text (F-192). Nothing on the row fit-scales.
  */
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import TextInput from '../../TextInput';
@@ -80,6 +80,10 @@ import Press from '../../Press';
 import { redesignTokens } from '../../../styles/theme';
 import { designRole } from '../../../styles/designRole';
 import { formatSeconds } from '../../../lib/workoutHelpers';
+import { touchOf } from '../../../lib/setTickGuard';
+import { getWellbeingMode, isCalm } from '../../../lib/wellbeing';
+import useTheme from '../../../hooks/useTheme';
+import { samePropValues } from './memoLatest';
 
 const pv = redesignTokens;
 const INPUT_ROLE = designRole('valueSmall', pv.color.ink);
@@ -107,6 +111,8 @@ const FIELD_HEIGHT = 44;
 const CHECK_HEIGHT = FIELD_HEIGHT;
 const FIELD_HIT_SLOP = { top: 2, bottom: 2, left: 4, right: 4 };
 const LONG_PRESS_MS = 300;
+// How long a new record names what it beat before it is only the mark.
+const BEATS_HOLD_MS = 5000;
 const LONG_PRESS_HINT = 'Hold for more options';
 const MIDDLE_DOT = '·';
 const COMPLETE_SET_TEST_ID = 'volyume-btn-complete-set';
@@ -254,14 +260,23 @@ function MarkerCell({ marker, onPress, testID, hint, label, rowActions, stacked 
   );
 }
 
-function LastCell({ last, onPress, testID, kind, units, stacked }) {
+function LastCell({ last, onPress, fills, testID, kind, units, stacked }) {
   if (!last || !last.text) {
     return stacked ? null : <View style={styles.lastCol} testID={testID} />;
+  }
+  // Not a figure from last time but what this row is waiting for ("Other side"): plain words, in ink.
+  if (last.note) {
+    return (
+      <View style={stacked ? styles.lastLine : styles.lastCol} testID={testID}>
+        <Type role="detail" numberOfLines={2}>{last.text}</Type>
+      </View>
+    );
   }
   const text = last.stale ? `${MIDDLE_DOT} ${last.text}` : last.text;
   const spoken = spokenLast(last.text, kind, units);
   // A pressable value is drawn underlined (the owner's design, page 02): the underline is the only mark that says it
-  // can be tapped, and it opens that session; it never writes into the set (LOC-960, D4).
+  // can be tapped. On the set you are on it fills both boxes with those numbers (`fills`, 24 Dec 2026); on every other row
+  // it opens that session and never writes into the set (LOC-960, D4).
   const content = (
     <Type role="detail" tone="muted" numberOfLines={2} style={onPress ? styles.lastLink : undefined}>
       {text}
@@ -276,8 +291,8 @@ function LastCell({ last, onPress, testID, kind, units, stacked }) {
       testID={testID}
       style={[box, styles.lastPress]}
       onPress={onPress}
-      label="Open last workout"
-      accessibilityHint="Shows that workout. It does not change this set."
+      label={fills ? 'Use last time\'s numbers' : "Open last workout"}
+      accessibilityHint={fills ? 'Fills this set. It does not log it.' : 'Shows that workout. It does not change this set.'}
       accessibilityValue={{ text: last.stale ? `${spoken}, from an earlier workout` : spoken }}
     >
       {content}
@@ -286,9 +301,33 @@ function LastCell({ last, onPress, testID, kind, units, stacked }) {
 }
 
 // The personal best marker in the Last column: an amber dot and "PB" (and the chevron when it opens Records), in the
-// column's own width and height, so the record row lines up with every other row.
-function RecordCell({ name, onPress }) {
-  const face = (
+// column's own width and height, so the record row lines up with every other row. For the first few seconds the same cell
+// adds what the set beat ("PB, was" over "60 kg"), then goes back to the mark by itself: nothing moves or is covered.
+function RecordCell({ name, onPress, beats, earnedAt }) {
+  const [telling, setTelling] = useState(false);
+  useEffect(() => {
+    if (!beats || !earnedAt) return undefined;
+    const left = earnedAt + BEATS_HOLD_MS - Date.now();
+    if (left <= 0) return undefined;
+    let live = true;
+    let timer = null;
+    // Calm mode fails closed: a failed read keeps the plain mark.
+    getWellbeingMode().then((m) => {
+      if (!live || isCalm(m)) return;
+      setTelling(true);
+      timer = setTimeout(() => setTelling(false), left);
+    }).catch(() => {});
+    return () => { live = false; clearTimeout(timer); setTelling(false); };
+  }, [beats, earnedAt]);
+  const face = telling ? (
+    <View style={styles.pbBeats} testID="volyume-record-beats">
+      <View style={styles.pbCell}>
+        <View style={styles.pbDot} />
+        <Type role="detail" numberOfLines={1}>PB, was</Type>
+      </View>
+      <Type role="detail" numberOfLines={1}>{beats}</Type>
+    </View>
+  ) : (
     <>
       <View style={styles.pbDot} />
       <Type role="detail" numberOfLines={1}>PB</Type>
@@ -317,8 +356,9 @@ function RecordCell({ name, onPress }) {
 // When a newly opened field checks that its keyboard really came up (Android).
 const KEYBOARD_RETRY_MS = [150, 400, 700];
 
-function WellCell({ field, word, text, spoken, wellState, editingField, ghost, input, onPress, testID, name, unitWord }) {
-  const isEditingThis = wellState === 'editing' && editingField === field;
+function WellCell({ field, word, text, spoken, isEditingThis, prescribed, input, onPressWell, testID, name, unitWord, unlikely }) {
+  const t = useTheme();
+  const onPress = onPressWell ? () => onPressWell(field) : undefined;
   // Focus through the input's own focus method, not autoFocus: on the new
   // architecture autoFocus makes the field first responder directly and never
   // applies selectTextOnFocus (2026-10-09 audit E1).
@@ -345,7 +385,10 @@ function WellCell({ field, word, text, spoken, wellState, editingField, ghost, i
   // Slice T (2026-12-18): every box of every row is the SAME box. Both columns share the row equally (flex 1, basis 0), the
   // padding is one value, and no state, range or text length changes a box's width: "8-12" and "102.5" are drawn in it
   // on one line, never by growing it. The focused box keeps its outer size (the heavier border takes 1 dp of padding back).
-  const box = [styles.field, isEditingThis ? styles.fieldFocused : null];
+  // A number far outside what the person has done on this lift: the box's own outline in the warning colour, at the focused
+  // box's weight, so it is said by weight as well as by colour and nothing moves.
+  const box = [styles.field, isEditingThis || unlikely ? styles.fieldFocused : null, unlikely ? { borderColor: t.colors.warning } : null];
+  const unlikelyWords = unlikely ? ', much more than usual' : '';
   if (input) {
     // The well itself is the field: a plain View, not a button, so the field is
     // its own element for a screen reader. The field fills the whole box and
@@ -366,13 +409,12 @@ function WellCell({ field, word, text, spoken, wellState, editingField, ghost, i
           onSubmitEditing={input.onSubmitEditing}
           selectTextOnFocus
           submitBehavior="submit"
-          accessibilityLabel={field === 'weight' && word !== 'distance' ? `${label}, in ${unitWord}` : label}
+          accessibilityLabel={`${field === 'weight' && word !== 'distance' ? `${label}, in ${unitWord}` : label}${unlikelyWords}`}
           maxFontSizeMultiplier={INPUT_ROLE.maxFontSizeMultiplier}
         />
       </View>
     );
   }
-  const prescribed = wellState === 'pending' || (ghost && wellState !== 'editing');
   return (
     <Press
       testID={testID}
@@ -381,7 +423,7 @@ function WellCell({ field, word, text, spoken, wellState, editingField, ghost, i
       disabled={!onPress}
       visual={FIELD_HEIGHT}
       label={label}
-      accessibilityValue={{ text: text === '' ? 'empty' : `${spoken}${prescribed ? ', prescribed, not logged' : ''}` }}
+      accessibilityValue={{ text: text === '' ? 'empty' : `${spoken}${unlikelyWords}${prescribed ? ', prescribed, not logged' : ''}` }}
       accessibilityState={{ selected: isEditingThis, disabled: !onPress }}
     >
       {/* Slice T4: a planned number is the muted colour at the regular weight; one the lifter entered or logged is full ink at
@@ -391,7 +433,8 @@ function WellCell({ field, word, text, spoken, wellState, editingField, ghost, i
   );
 }
 
-function CheckButton({ check, onPress, testID, label, busy, onMore }) {
+function CheckButton({ check, onCheck, refuseCheck, testID, label, busy, onMore }) {
+  const onPress = onCheck ? (e) => { if (!refuseCheck?.(touchOf(e))) onCheck(); } : undefined;
   const logged = check === 'logged';
   const next = check === 'next';
   const disabled = !onPress || !!busy;
@@ -426,6 +469,12 @@ function CheckButton({ check, onPress, testID, label, busy, onMore }) {
   );
 }
 
+// A tick changes two rows' check boxes and little else, so each cell draws again only when what it shows has changed.
+const Marker = memo(MarkerCell, samePropValues);
+const Last = memo(LastCell, samePropValues);
+const Well = memo(WellCell, samePropValues);
+const Check = memo(CheckButton, samePropValues);
+
 export default function SetRow({
   marker,
   last,
@@ -434,13 +483,17 @@ export default function SetRow({
   blockEdge,
   record = false,
   onPressRecord,
+  recordBeats = null, // what the record beat ("8 reps"), shown in the record cell for its first seconds
+  recordAt = null,
   clip = false,
   onPressLast,
+  lastFills = false, // a tap on Last fills this set's boxes (the set you are on)
   onPressMarker,
   rowActions,
   opaque = false,
   onPressWell,
   onCheck,
+  refuseCheck, // (touch) => true when this touch must not act (a repeat of the one that logged)
   onLongPressRow,
   checkLabel,
   markerLabel,
@@ -466,7 +519,7 @@ export default function SetRow({
   const body = (
     <>
       <View style={styles.line}>
-        <MarkerCell
+        <Marker
           marker={marker}
           onPress={onPressMarker}
           testID={ids.marker}
@@ -476,26 +529,26 @@ export default function SetRow({
           stacked={stacked}
         />
         {stacked ? null : record
-          ? <RecordCell name={name} onPress={onPressRecord} />
-          : <LastCell last={last} onPress={onPressLast} testID={ids.last} kind={kind} units={units} stacked={false} />}
+          ? <RecordCell name={name} onPress={onPressRecord} beats={recordBeats} earnedAt={recordAt} />
+          : <Last last={last} onPress={onPressLast} fills={lastFills} testID={ids.last} kind={kind} units={units} stacked={false} />}
         <View style={styles.wells}>
           {specs.map((spec) => {
             const value = w[spec.field];
             return (
-              <WellCell
+              <Well
                 key={spec.field}
                 field={spec.field}
                 word={spec.word === 'weight' ? weightWord : spec.word}
                 text={spec.text(value)}
                 spoken={spec.spoken(value)}
-                wellState={wellState}
-                editingField={w.editingField}
-                ghost={!!w.ghost}
+                isEditingThis={wellState === 'editing' && w.editingField === spec.field}
+                prescribed={wellState === 'pending' || (!!w.ghost && wellState !== 'editing')}
                 input={editingInput && editingInput.field === spec.field ? editingInput : null}
-                onPress={onPressWell ? () => onPressWell(spec.field) : undefined}
+                onPressWell={onPressWell}
                 testID={spec.field === 'weight' ? ids.weight : ids.reps}
                 name={name}
                 unitWord={unitWord}
+                unlikely={spec.field === 'weight' ? !!w.unlikelyWeight : !!w.unlikelyReps}
               />
             );
           })}
@@ -505,9 +558,10 @@ export default function SetRow({
             <Icon name="camera" role="inline" color={pv.color.muted} />
           </View>
         ) : null}
-        <CheckButton
+        <Check
           check={check}
-          onPress={onCheck ? () => onCheck() : undefined}
+          onCheck={onCheck}
+          refuseCheck={refuseCheck}
           testID={ids.check ?? (check === 'next' ? COMPLETE_SET_TEST_ID : undefined)}
           label={checkLabel || defaultCheckLabel(check, marker)}
           busy={busy}
@@ -517,7 +571,7 @@ export default function SetRow({
       {stacked && last && last.text ? (
         <View style={styles.lastLineWrap}>
           <Type role="detail" tone="muted">Last</Type>
-          <LastCell last={last} onPress={onPressLast} testID={ids.last} kind={kind} units={units} stacked />
+          <Last last={last} onPress={onPressLast} fills={lastFills} testID={ids.last} kind={kind} units={units} stacked />
         </View>
       ) : null}
       {/* Stacked (large text) only: the Last figure has left the row, so the marker is the line under it, in full words. */}
@@ -665,5 +719,6 @@ const styles = StyleSheet.create({
   pbRow: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, paddingBottom: pv.space.sm },
   pbPress: { minHeight: 44 },
   pbDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: pv.color.amber },
+  pbBeats: { justifyContent: 'center' },
   pbCell: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: pv.space.xs },
 });

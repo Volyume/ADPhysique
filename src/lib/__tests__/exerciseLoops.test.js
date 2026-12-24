@@ -166,3 +166,13 @@ describe('a file replaced without a manifest revision', () => {
     expect(downloads()).toEqual(['/v2/a-dark.mp4?rev=2', '/v2/a.json?rev=2']);
   });
 });
+
+// Owner 2026-12-24: the Guide video vanished when sound was turned on, and a failure also deleted a file that played.
+describe('loopFailureStep: a video that fails is put back before it is given up on', () => {
+  test('replay first, then fetch the file again, then the still', () => {
+    expect([1, 2, 3, 4].map((n) => lib.loopFailureStep(n, false))).toEqual(['replay', 'refetch', 'giveUp', 'giveUp']);
+  });
+  test('offline a held file is never thrown away', () => {
+    expect([1, 2, 3].map((n) => lib.loopFailureStep(n, true))).toEqual(['replay', 'giveUp', 'giveUp']);
+  });
+});

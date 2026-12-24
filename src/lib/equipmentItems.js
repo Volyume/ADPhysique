@@ -51,6 +51,11 @@ export const NO_EQUIPMENT_ITEM = Object.freeze({
   key: 'none', label: 'No equipment', sub: 'Bodyweight only', icon: 'body-outline',
 });
 
+/** One tap for the commonest answer: it ticks the four items a full gym has, and nothing is ticked until it is chosen. */
+export const FULL_GYM_ITEM = Object.freeze({
+  key: 'full_gym', label: 'Full gym', sub: 'Ticks barbell, dumbbells, cables and machines', icon: 'business-outline',
+});
+
 const ITEM_KEYS = EQUIPMENT_ITEMS.map((i) => i.key);
 
 /** Keep only known item keys, once each, in checklist order. */
@@ -99,6 +104,13 @@ export function itemsFromAnswer(answer) {
     case 'bodyweight': return { items: [], none: true };
     default: return { items: [], none: false };
   }
+}
+
+/** The ticks after "Full gym" is tapped: its four on, or off again. Anything else ticked stays. */
+export function toggleFullGym(items) {
+  const have = normaliseItems(items);
+  const four = itemsFromAnswer('full_gym').items;
+  return four.every((k) => have.includes(k)) ? have.filter((k) => !four.includes(k)) : normaliseItems([...have, ...four]);
 }
 
 /**

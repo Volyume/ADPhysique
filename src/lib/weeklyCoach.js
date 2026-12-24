@@ -616,7 +616,7 @@ const WHY_LIBRARY = {
     "Your coach reads everything you log from day one, and changes nothing until there is enough to go on.",
   ],
   stabilise_sessions: [
-    "Most of this week's planned sessions did not happen. That is not enough to judge the plan on, so nothing changes.",
+    "Most of this week's planned workouts did not happen. That is not enough to judge the plan on, so nothing changes.",
   ],
   steps_bump: [
     "Your weight is behind target, so your step target goes up: it is the least tiring change to make.",
@@ -1637,7 +1637,7 @@ export function runWeeklyCoach(inputs) {
   // the generic "recovery is excellent" push copy — the user just reported
   // real (expected) fatigue. Name the actual mechanism instead.
   const baseTrainingNote = peakWeekContextApplied && trainingSignal === 'push'
-    ? 'Tiredness in the hardest week of your block is part of the plan, not a warning. ' + (sessionsPlanned > 0 && sessionsCompleted >= sessionsPlanned ? `You did all ${sessionsPlanned} planned sessions in it. ` : '') + 'Your recovery week comes next.'
+    ? 'Tiredness in the hardest week of your block is part of the plan, not a warning. ' + (sessionsPlanned > 0 && sessionsCompleted >= sessionsPlanned ? `You did all ${sessionsPlanned} planned workouts in it. ` : '') + 'Your recovery week comes next.'
     : getTrainingNote(trainingGoal, volumeSignal, trainingSignal, matrixDeload);
   // D15: reassignable. The sustained-escalation block below only ever
   // overwrites this AFTER confirming safetyHold is false (so safetyHoldNote
@@ -2470,7 +2470,7 @@ export function runWeeklyCoach(inputs) {
       type: coordinationVolumeHeld === 'one_change_at_a_time'
         ? 'one_change_at_a_time' : 'training_volume_held',
       reason: coordinationVolumeHeld === 'sessions_missed'
-        ? `Training sets stay the same. You did ${sessionsCompleted} of your ${sessionsPlanned} planned sessions, so there is room in the plan as it stands before adding to it.`
+        ? `Training sets stay the same. You did ${sessionsCompleted} of your ${sessionsPlanned} planned workouts, so there is room in the plan as it stands before adding to it.`
         : coordinationVolumeHeld === 'recovery_calls_for_restraint'
           ? 'Training sets stay the same. Your recovery this week points to easing off rather than adding sets.'
           : 'Training sets stay the same. Your calorie target is changing this week, so your progress in the gym cannot be judged clearly enough to add sets on top of it.',
@@ -2633,9 +2633,9 @@ export function runWeeklyCoach(inputs) {
   // the user is becoming, not a bare count. Copy only; thresholds unchanged and
   // the honesty test holds (true whenever the sessions were genuinely trained).
   if (sessionAdherence >= 1.0) {
-    whatWorking.push(`You trained all ${sessionsPlanned} sessions this week. That is showing up.`);
+    whatWorking.push(`You did all ${sessionsPlanned} workouts this week. That is showing up.`);
   } else if (sessionAdherence >= 0.75) {
-    whatWorking.push(`You trained ${sessionsCompleted} of your ${sessionsPlanned} sessions this week. That is showing up.`);
+    whatWorking.push(`You did ${sessionsCompleted} of your ${sessionsPlanned} workouts this week. That is showing up.`);
   }
 
   if (prsThisWeek > 0) {
@@ -3143,12 +3143,12 @@ function _buildAdherenceOutput({ weekLabel, deltaLabel, rateLabel, ewma7Today, w
   const subject = typeof pcFact?.subject === 'string' && pcFact.subject ? pcFact.subject : null;
   const trainingNote = constrained
     ? (subject
-      ? `Training worked around ${subject} this week, so the sessions that did not happen are not held against you. Your plan stays as it is, ready when you are.`
-      : 'Training worked around your temporary change this week, so the sessions that did not happen are not held against you. Your plan stays as it is, ready when you are.')
+      ? `Training worked around ${subject} this week, so the workouts that did not happen are not held against you. Your plan stays as it is, ready when you are.`
+      : 'Training worked around your temporary change this week, so the workouts that did not happen are not held against you. Your plan stays as it is, ready when you are.')
     : 'Your plan is exactly where you left it. Pick it up at your next workout and your coach reads the week from there.';
   const adherenceNote = constrained
-    ? `${sessionsCompleted} of ${sessionsPlanned} sessions completed, with your temporary change shaping the week. Nothing here counts against you, and no change to your plan is made from it.`
-    : `${sessionsCompleted} of ${sessionsPlanned} planned sessions done. Nothing in your plan changes until there is a fuller week to go on.`;
+    ? `${sessionsCompleted} of ${sessionsPlanned} workouts completed, with your temporary change shaping the week. Nothing here counts against you, and no change to your plan is made from it.`
+    : `${sessionsCompleted} of ${sessionsPlanned} planned workouts done. Nothing in your plan changes until there is a fuller week to go on.`;
   return {
     hasEnoughData: true,
     dataNote: null,
@@ -3157,7 +3157,7 @@ function _buildAdherenceOutput({ weekLabel, deltaLabel, rateLabel, ewma7Today, w
     weekLabel,
     trend: { ewma7: ewma7Today, delta: weightDelta, onTarget: onTarget ?? null, offTargetDirection: offTargetSide, ...(inBand == null ? {} : { inBand: inBand === true }), deltaLabel, rateLabel },
     consecutiveOffTargetWeeks,
-    whatWorking: [sessionsCompleted > 0 ? `You trained ${sessionsCompleted} of your ${sessionsPlanned} planned sessions.` : 'You did your check-in in a week with no training.'],
+    whatWorking: [sessionsCompleted > 0 ? `You did ${sessionsCompleted} of your ${sessionsPlanned} planned workouts.` : 'You did your check-in in a week with no training.'],
     adjustments: {
       training: { signal: 'hold', note: appendWeeklyAnswerSuggestion(trainingNote, pcFact) },
       calories: null,
@@ -3165,7 +3165,7 @@ function _buildAdherenceOutput({ weekLabel, deltaLabel, rateLabel, ewma7Today, w
     },
     // Best coach P9: the count, never a judgement.
     whyThisWeek: sessionsPlanned > 0
-      ? `You did ${sessionsCompleted === 0 ? 'none' : sessionsCompleted} of your ${sessionsPlanned} planned sessions this week. That is not enough to judge the plan on, so nothing changes.`
+      ? `You did ${sessionsCompleted === 0 ? 'none' : sessionsCompleted} of your ${sessionsPlanned} planned workouts this week. That is not enough to judge the plan on, so nothing changes.`
       : pickWhy(['stabilise_sessions'], weekSeed),
     // U-B-1 §2: this path has no applyable adjustment to hero — the lead/holding
     // state shows instead (domain null), reasonKey mirrors whyThisWeek.

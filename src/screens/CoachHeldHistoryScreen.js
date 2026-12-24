@@ -21,8 +21,10 @@ import { SkeletonCard } from '../components/Skeleton';
 import { logError } from '../lib/errorLog';
 import { deriveSafetyState } from '../lib/safetyState';
 import useRaisedSafety from '../hooks/useRaisedSafety';
+import useDeficitHold from '../hooks/useDeficitHold';
+import { reviewShown } from '../lib/deficitHold';
 import { isApplied } from '../lib/coachApply';
-import { signedEnergyChange } from '../lib/coachApplyView';
+import { trainingLabel, calorieLabel, RECOVERY_WEEK_SET_LABEL } from '../lib/coachDecisionLabels';
 import { formatWeekRange } from '../lib/checkinDerive';
 import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
 import { COACHING_HISTORY_TITLE } from '../lib/coachHomeCopy';
@@ -44,23 +46,6 @@ function weekRange(ms) {
   return ms ? formatWeekRange(new Date(ms)) : '';
 }
 
-// F-139: the decision screen's own words for the same event
-// (CoachOutputScreen TrainingNextWeekCard / NextWeekCard), so a past decision
-// reads as it did when it was made. The saved week carries the signed set count
-// as `volumeSignal` (the same field the decision screen reads); a week saved
-// without a usable count (older rows, or a signal whose count was zeroed by a
-// later rule) says the direction with no number rather than inventing one.
-export function trainingLabel(week) {
-  const signal = week.adjustments?.training?.signal;
-  const count = Number(week.volumeSignal);
-  const mag = Number.isFinite(count) ? Math.abs(count) : 0;
-  const rightWay = signal === 'push' ? count > 0 : count < 0;
-  const known = mag > 0 && rightWay;
-  const setWord = mag === 1 ? 'set' : 'sets';
-  if (signal === 'push') return known ? `Add ${mag} ${setWord} to each muscle group` : 'Add sets to each muscle group';
-  return known ? `Pull back ${mag} ${setWord} per muscle group` : 'Pull back sets per muscle group';
-}
-
 function buildDecisionRows(week, pairs = [], energyUnit = 'kcal') {
   const rows = [];
 
@@ -80,16 +65,10 @@ function buildDecisionRows(week, pairs = [], energyUnit = 'kcal') {
   };
 
   if (adj.calories?.change && adj.calories.note) {
-    // When the ED calorie floor clamped the applied cut below the proposed one,
-    // the proposed figure overstates what landed. Drop the number (the floor
-    // only ever clamps cuts) so the chip never claims a cut bigger than it was.
-    const label = adj.calories.clampedToFloor
-      ? 'Calories reduced to your floor'
-      : `Calorie target ${signedEnergyChange(adj.calories.change, energyUnit)}`;
     rows.push(withOutcome({
       type: 'changed',
       icon: 'check',
-      label,
+      label: calorieLabel(week, energyUnit),
       detail: adj.calories.note,
     }, 'calories'));
   }
@@ -108,7 +87,7 @@ function buildDecisionRows(week, pairs = [], energyUnit = 'kcal') {
     rows.push({
       type: 'changed',
       icon: 'moon',
-      label: isApplied(week, 'deload') ? 'Recovery week set for next week' : 'Take a recovery week',
+      label: isApplied(week, 'deload') ? RECOVERY_WEEK_SET_LABEL : 'Take a recovery week',
       detail: week.deloadNote,
     });
   }
@@ -135,11 +114,15 @@ export default function CoachHeldHistoryScreen({ navigation }) {
     user: s.user,
     energyUnit: s.energyUnit,
   })));
-  const [weeks, setWeeks] = useState([]);
+  const [savedWeeks, setWeeks] = useState([]);
   // S1: the FULL unfiltered history drives the outcome pairing/scorecard (the
   // displayed `weeks` is filtered for cards only). `suppress` hides the S1
   // additions under an open ED flag / calm mode.
-  const [historyFull, setHistoryFull] = useState([]);
+  const [savedHistory, setHistoryFull] = useState([]);
+  // Under 18 or a low BMI: each past review reads as the weekly review itself would show it now.
+  const deficitHeld = useDeficitHold(navigation);
+  const weeks = savedWeeks.map((w) => reviewShown(w, deficitHeld));
+  const historyFull = savedHistory.map((w) => reviewShown(w, deficitHeld));
   const [loadedSuppress, setSuppress] = useState(false);
   const suppress = useRaisedSafety(user?.id).edFlag || loadedSuppress; // item 42
   const [loading, setLoading] = useState(true);

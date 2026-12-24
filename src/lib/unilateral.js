@@ -17,11 +17,12 @@
  * Which exercises log per side is a per-exercise preference the user
  * confirms once and which sticks on the device (not core data, no schema
  * change):
- *   - `loadUnilateralExercises` / `setUnilateralExercise` - whether per-side
- *     mode is ON for an exercise.
+ *   - `loadUnilateralExercises` / `setUnilateralExercise` - whether the user
+ *     has turned per-side mode ON for an exercise.
  *   - `loadUnilateralAsked` / `markUnilateralAsked` - whether the user has
- *     already been asked about that exercise (whatever they answered), so
- *     D9's "suggest, user confirms" prompt never repeats for it.
+ *     made a choice for that exercise at all. With it, "not ON" means they
+ *     said no; without it, `perSideByDefault` decides (owner's ruling,
+ *     24 Dec 2026: on by default, no question asked).
  *
  * `lowerSideReps` is the storage-invariant maths: whatever the two side rep
  * counts are, the engine (volume, PR, progression) only ever sees the lower
@@ -131,6 +132,22 @@ export async function markUnilateralAsked(exerciseId) {
   }
 }
 
+const isCustomRow = (row) => Number(row?.isCustom ?? row?.is_custom ?? 0) === 1;
+
+/**
+ * Whether an exercise logs one side at a time without the person ever having chosen: the library marks it as done that
+ * way, they have made no choice of their own, and the app knows no one-sided limit bears on it. Unknown reads as no.
+ * @param {{ row: object|null, chosen: boolean, capabilityKnown: boolean, sidedRule: boolean }} args `row` is the library row
+ */
+export function perSideByDefault({ row, chosen, capabilityKnown, sidedRule }) {
+  return !!row && row.laterality === 'unilateral' && !isCustomRow(row) && !chosen && !!capabilityKnown && !sidedRule;
+}
+
+/** Whether the exercise menu offers the "Log per side" switch: one-sided lifts, and any exercise the person made. */
+export function offersPerSide(row, exercise) {
+  return (row?.laterality ?? exercise?.laterality) === 'unilateral' || isCustomRow(row ?? exercise);
+}
+
 /**
  * D9 amendment 2: half of a rest duration, rounded UP to a whole second
  * (ceil) so a half rest is never accidentally rounded down to less
@@ -172,4 +189,13 @@ export function perSideRestPlan(compoundIsolation, restSeconds) {
     return { betweenSeconds: half, afterSeconds: half, switchPrompt: false };
   }
   return { betweenSeconds: null, afterSeconds: full, switchPrompt: true };
+}
+
+/** No one does the other side of a lift this soon: a second tap inside it is the first one bouncing. */
+export const OTHER_SIDE_MIN_MS = 600;
+
+/** True while a tap is too soon after side one to be the other side being logged. */
+export function tooSoonForOtherSide(startedAt, now = Date.now()) {
+  const gap = now - startedAt;
+  return Number.isFinite(startedAt) && gap >= 0 && gap < OTHER_SIDE_MIN_MS;
 }

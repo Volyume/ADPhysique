@@ -192,3 +192,74 @@ describe('the approved Block review frame', () => {
     }
   });
 });
+
+describe('the report parts (competitor audit D2, section 4)', () => {
+  const sections = require('../../lib/blockReviewSections');
+  const NBSP = '\u00a0';
+  const at = new Date(2026, 5, 9).getTime();
+  const shape = { start: new Date(2026, 5, 1).getTime(), end: new Date(2026, 6, 13).getTime(), weeks: 6 };
+  afterEach(() => jest.restoreAllMocks());
+
+  const withFacts = async (over = {}) => {
+    jest.spyOn(sections, 'loadBlockReviewFacts').mockResolvedValue({
+      lifts: { stronger: [{ name: 'Back squat', unit: 'load', from: 130, to: 140, ratio: 0.08 }], same: ['Deadlift'], lower: [], notJudged: 0 },
+      workouts: 'You did 5 of the 6 workouts planned in this block. You skipped 1.',
+      coach: {
+        shape, weekIds: [], events: [],
+        history: [{ weekStart: at, volumeSignal: 1, adjustments: { training: { signal: 'push', note: 'Your recovery is good.' }, calories: { change: -150, note: 'Slower than planned.' } }, appliedAdjustments: { training: { appliedAt: at }, calories: { appliedAt: at } } }],
+      },
+      deficitHeld: false,
+      ...over,
+    });
+    return render();
+  };
+
+  test('the change replaces the best figure, the lift that did not move is named, and one line says the workouts', async () => {
+    const { text } = await withFacts();
+    expect(text).toContain('130 to 140');
+    expect(text).toContain('+10');
+    expect(text).toContain('Did not move: Deadlift.');
+    expect(text).toContain('You did 5 of the 6 workouts planned in this block. You skipped 1.');
+    expect(text).not.toContain('Your best estimated max per lift in this block');
+  });
+
+  test('what the coach changed is listed; the calorie line is absent while the safety state is not known to be clear', async () => {
+    // This file's database mock cannot read the safety flag, so the state is a failed read: withheld.
+    const { text } = await withFacts();
+    expect(text).toContain('What your coach changed, and why');
+    expect(text).toMatch(/Add 1\sset to each muscle group/);
+    expect(text).toContain('9 Jun'.replace(' ', NBSP));
+    expect(text).not.toMatch(/Calorie|Slower than planned/);
+  });
+
+  test('a past block has no next block to choose; the current one does', async () => {
+    expect((await withFacts({ current: false })).text).not.toMatch(/Choose next block|Your recovery week is done/);
+    expect((await withFacts({ current: true })).text).toContain('Choose next block');
+  });
+
+  test('with no records to read, the screen is the one it was', async () => {
+    const { text } = await render();
+    expect(text).toContain('Your best estimated max per lift in this block');
+    expect(text).not.toContain('What your coach changed');
+    expect(text).not.toContain('Your next block');
+  });
+});
+
+test('what the next block would do is drawn before "Choose next block"', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'BlockReflectionScreen.js'), 'utf8');
+  expect(src.indexOf('title="Your next block"')).toBeGreaterThan(-1);
+  expect(src.indexOf('title="Your next block"')).toBeLessThan(src.indexOf('title="Choose next block"'));
+});
+
+test('seen on a device: Back returns to Train, a lift\'s range has its own line, and the next-block lines are ruled rows', () => {
+  const read = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8');
+  const src = read('BlockReflectionScreen.js');
+  expect(src).toContain('useReturnToTab(navigation, route);');
+  expect(read('PlansScreen.js')).toContain("'BlockReflection', { mesocycleId: activeBlockId, returnToTab: 'PlansTab' }");
+  expect(src).toContain('<Type role="detail" tone="muted">{row.range}</Type>');
+  expect(src).toMatch(/nextBlock\.lines\.map\(\(line, i\) => \([\s\S]{0,120}live\.ruled/);
+});
+
+test('a lighter last week is said as total weight lifted, so it does not contradict the lifts that got stronger', () => {
+  expect(buildNarrative({ ...DATA, tonnageDelta: -12 })[0]).toBe('You lifted less in total in your last training week than in your first, which can happen after a hard stretch.');
+});

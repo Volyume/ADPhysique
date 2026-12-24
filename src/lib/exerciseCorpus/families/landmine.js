@@ -59,6 +59,7 @@ export default [
     fatigueCost: 2, sfr: 4,
     subregion: "lateral_raise",
     loadCharacter: "grind",
+    overrides: { laterality: "unilateral" },
     setup: "Stand with the landmine out to one side and slightly in front of you, holding the end of the bar in the hand nearest to it, down by your thigh.",
     execution: "Raise it out to the side to around shoulder height, then lower.",
     watch: "Letting the torso lean away to help the lift takes tension off the shoulder.",

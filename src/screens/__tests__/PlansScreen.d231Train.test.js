@@ -861,6 +861,17 @@ describe('D231 Train: this week\'s workouts, in programme order (the sequence)',
     expect(flattenText(tree)).not.toContain('Start workout');
   });
 
+  test('while a new phone is still bringing the data back, a missing plan is never called no plan', async () => {
+    useAppStore.setState({ ...USER, deviceRestore: 'running' });
+    applyFixture({ db: { ...richDb(), getActivePlan: async () => null, getAllPlansForUser: async () => [] } });
+    const { tree } = await mountTrain({});
+    expect(flattenText(tree)).not.toContain('Choose your plan');
+    expect(byTestID(tree, 'train-choose-programme')).toHaveLength(0);
+    expect(findByLabel(tree, 'Start a blank workout').length).toBeGreaterThan(0);
+    useAppStore.setState({ deviceRestore: 'idle' });
+    restoreAll();
+  });
+
   test('with no active plan: one empty block, and the count only above zero (no "0 sessions")', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: { ...richDb(), getActivePlan: async () => null, getAllPlansForUser: async () => [] } });

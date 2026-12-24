@@ -22,7 +22,7 @@ import '../../../__tests__/helpers/lightAppearance';
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 jest.mock('react-native-svg', () => {
   const React = require('react');
@@ -47,6 +47,8 @@ jest.mock('../../../lib/telemetry/growth', () => ({
 jest.mock('../../../hooks/useCommunityMe', () => ({ __esModule: true, default: () => ({ me: {}, loading: false, error: null, refresh: jest.fn() }) }));
 const mockNavigateCrossTab = jest.fn();
 jest.mock('../../../navigation/navigateCrossTab', () => ({ navigateCrossTab: (...a) => mockNavigateCrossTab(...a) }));
+let mockRestore = { status: 'idle', line: null };
+jest.mock('../../../hooks/useDeviceRestore', () => ({ __esModule: true, default: () => mockRestore }));
 let mockNetListener = null;
 jest.mock('@react-native-community/netinfo', () => ({
   __esModule: true,
@@ -167,6 +169,22 @@ describe('loading and offline (S11)', () => {
   const body = (props) => (
     <TodayRedesignBody navigation={{}} loading={false} line={null} hero={null} weighIn={null} offer={null} evidence={null} community={null} plateau={null} {...props} />
   );
+  test('on a new phone the plan and weigh-in regions wait for their data; a failed restore offers a retry', () => {
+    const regions = { hero: <Text>Choose your plan</Text>, weighIn: <Text>Not logged today</Text>, coaching: <Text>Coaching</Text> };
+    mockRestore = { status: 'running', line: 'Bringing your data back. 27 workouts so far.', waitingForPlan: true, waitingForWeighIns: true };
+    let t = allText(render(body(regions)));
+    expect(t).toContain('27 workouts so far');
+    expect(t).toContain('Coaching');
+    expect(t).not.toMatch(/Choose your plan|Not logged today/);
+    mockRestore = { status: 'failed', line: 'Some of your data has not arrived yet.', retry: jest.fn() };
+    const r = render(body(regions));
+    expect(allText(r)).toContain('Choose your plan');
+    act(() => hosts(r, (n) => n.props.testID === 'restore-failed' || n.props.accessibilityLabel === 'Some of your data has not arrived yet.')
+      .concat(byLabel(r, 'Some of your data has not arrived yet.')).find((n) => n.props.onPress).props.onPress());
+    expect(mockRestore.retry).toHaveBeenCalledTimes(1);
+    mockRestore = { status: 'idle', line: null };
+  });
+
   test('while loading the skeleton stands in and no hero is drawn', () => {
     const r = render(body({ loading: true, hero: null }));
     expect(hosts(r, (n) => n.props.testID === 'today-redesign')).toHaveLength(1);

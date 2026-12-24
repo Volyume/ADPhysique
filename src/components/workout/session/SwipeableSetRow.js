@@ -20,22 +20,19 @@
  *   swipe        { enabled, onAdd, onDelete, deleteLabel } | undefined. Without it the row is drawn as it always was
  *   blockEdge    'single' | 'first' | 'middle' | 'last' | undefined, from the table
  *   onLayout     the table's row measure
- *   animateIn    true once the table is on screen: a row added then fades in
  *   children     the SetRow
  *
  * Gestures cannot be exercised by Jest: the tests pin the wiring (the props the Swipeable gets, the actions it draws,
  * that the row's own controls are still its children), not the pan itself.
  */
-import { useCallback, useEffect, useRef } from 'react';
+import { memo, useCallback, useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
-import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
-import useAppStore from '../../../store/useAppStore';
 import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
 import useTheme from '../../../hooks/useTheme';
-import { redesignTokens, motion } from '../../../styles/theme';
+import { redesignTokens } from '../../../styles/theme';
 
 const pv = redesignTokens;
 
@@ -61,12 +58,29 @@ function DragProbe({ drag, valueRef }) {
   return null;
 }
 
+// The two buttons under the row. The Swipeable draws them on every render of the row, open or not; held here, a tick does
+// not draw them again.
+const RowActions = memo(function RowActions({ drag, valueRef, onAdd, onDelete, deleteLabel }) {
+  const t = useTheme();
+  return (
+    <View style={styles.actions}>
+      <DragProbe drag={drag} valueRef={valueRef} />
+      <Press testID="volyume-swipe-add" style={[styles.action, { backgroundColor: t.colors.surface2 }]} label="Add set" onPress={onAdd}>
+        <Icon name="plus" role="row" />
+        <Type role="detail" tone="ink">Add</Type>
+      </Press>
+      <Press testID="volyume-swipe-delete" style={[styles.action, { backgroundColor: t.colors.errorFill }]} label={deleteLabel} onPress={onDelete}>
+        <Icon name="close" role="row" color={t.colors.onError} />
+        <Type role="detail" style={{ color: t.colors.onError }}>Delete</Type>
+      </Press>
+    </View>
+  );
+});
+
 // One row is open at a time: opening a second closes the first, as in the phone's own lists.
 let openRow = null;
 
-export default function SwipeableSetRow({ swipe, blockEdge, onLayout, animateIn = false, children }) {
-  const t = useTheme();
-  const reduceMotion = useAppStore((st) => st.accessibility?.reduceMotion);
+export default function SwipeableSetRow({ swipe, blockEdge, onLayout, children }) {
   const ref = useRef(null);
   const dragRef = useRef(0);
   const widthRef = useRef(0);
@@ -78,29 +92,12 @@ export default function SwipeableSetRow({ swipe, blockEdge, onLayout, animateIn 
     if (typeof fn === 'function') fn();
   }, []);
 
+  const add = useCallback(() => closeThen(swipeRef.current?.onAdd), [closeThen]);
+  const remove = useCallback(() => closeThen(swipeRef.current?.onDelete), [closeThen]);
+  const deleteLabel = swipe?.deleteLabel || 'Delete set';
   const renderRightActions = useCallback((_progress, drag) => (
-    <View style={styles.actions}>
-      <DragProbe drag={drag} valueRef={dragRef} />
-      <Press
-        testID="volyume-swipe-add"
-        style={[styles.action, { backgroundColor: t.colors.surface2 }]}
-        label="Add set"
-        onPress={() => closeThen(swipeRef.current?.onAdd)}
-      >
-        <Icon name="plus" role="row" />
-        <Type role="detail" tone="ink">Add</Type>
-      </Press>
-      <Press
-        testID="volyume-swipe-delete"
-        style={[styles.action, { backgroundColor: t.colors.errorFill }]}
-        label={swipeRef.current?.deleteLabel || 'Delete set'}
-        onPress={() => closeThen(swipeRef.current?.onDelete)}
-      >
-        <Icon name="close" role="row" color={t.colors.onError} />
-        <Type role="detail" style={{ color: t.colors.onError }}>Delete</Type>
-      </Press>
-    </View>
-  ), [closeThen, t.colors.surface2, t.colors.errorFill, t.colors.onError]);
+    <RowActions drag={drag} valueRef={dragRef} onAdd={add} onDelete={remove} deleteLabel={deleteLabel} />
+  ), [add, remove, deleteLabel]);
 
   // A swipe released past most of the row is the full swipe: the row opens, and the delete runs.
   const onWillOpen = useCallback(() => {
@@ -114,17 +111,11 @@ export default function SwipeableSetRow({ swipe, blockEdge, onLayout, animateIn 
 
   if (!swipe) return <View onLayout={onLayout}>{children}</View>;
 
-  // B4: the wrapper is the row's outermost view, so it carries the layout transition (siblings glide into the space a
-  // logged, added or removed set leaves) and the fade-in of a set added after the table was on screen. The Swipeable
-  // inside is untouched. Reduce motion draws the plain View.
-  const Wrapper = reduceMotion ? View : Animated.View;
-  const motionProps = reduceMotion ? null : {
-    layout: LinearTransition.duration(motion.state),
-    entering: animateIn ? FadeIn.duration(motion.enter) : undefined,
-  };
+  // A plain View, on purpose. It carried a layout transition (B4), which is drawn apart from the real layout: when the
+  // screen drew again before the glide ended, the row was left part-way, over its neighbour or under "Add set", and its
+  // boxes no longer answered where they were drawn. A set row must always be exactly where it is touched.
   return (
-    <Wrapper
-      {...motionProps}
+    <View
       style={[blockEdge ? EDGE_RADII[blockEdge] : null, styles.clip]}
       onLayout={(e) => { widthRef.current = e?.nativeEvent?.layout?.width ?? 0; onLayout?.(e); }}
       testID="volyume-swipe-row"
@@ -139,7 +130,7 @@ export default function SwipeableSetRow({ swipe, blockEdge, onLayout, animateIn 
       >
         {children}
       </Swipeable>
-    </Wrapper>
+    </View>
   );
 }
 

@@ -69,23 +69,31 @@ const SHEETS = fs.readFileSync(
 );
 
 
-describe('unilateral logging: laterality detection never forces bilateral exercises', () => {
-  test('the suggestion effect gates strictly on exercise.laterality === \'unilateral\'', () => {
-    expect(ACTIVE_WORKOUT).toContain("if (exercise.laterality !== 'unilateral') return;");
+// RE-PINNED (owner's ruling, 24 Dec 2026: per side by default, no question): replaces the question and its
+// walkthrough. Which exercises, and when, is driven in src/lib/__tests__/unilateral.test.js.
+describe('unilateral logging: on from the start for one-sided lifts, never for the rest', () => {
+  test('the default comes from perSideByDefault and nothing is asked', () => {
+    expect(ACTIVE_WORKOUT).toContain('return perSideByDefault({ row,');
+    expect(ACTIVE_WORKOUT + SHEETS).not.toContain('Log this one side at a time?');
+    expect(ACTIVE_WORKOUT + SHEETS).not.toContain('unilateral_walkthrough');
   });
 
-  test('per-side mode only ever activates via the sticky ON set, never unconditionally', () => {
+  test('the tick reads the one set of per-side exercises, and a warm-up is one tick', () => {
     expect(ACTIVE_WORKOUT).toContain('const uni = exercise ? unilateralExercises.has(exercise.id) : false;');
-    expect(ACTIVE_WORKOUT).toContain('if (uni) return startPerSide();');
+    expect(ACTIVE_WORKOUT).toContain("if (uni && (currentSet.setType ?? 'straight') !== 'warmup') return startPerSide();");
   });
 
-  test('the manual overflow toggle is scoped to unilateral-flagged exercises only', () => {
-    // RE-PINNED (LOC-1120, D2): the row is a kit OptionRow behind the same condition.
-    expect(SHEETS).toContain("exercise?.laterality === 'unilateral' ? (");
+  test('the exercise menu carries the switch, and the header says the reps are per side', () => {
+    expect(SHEETS).toContain('{canLogPerSide ? (');
+    expect(ACTIVE_WORKOUT).toContain('canLogPerSide={offersPerSide(');
+    expect(ACTIVE_WORKOUT).toContain("const eachSide = unilateralExercises.has(exercise?.id) ? ' per side' : '';");
   });
 
-  test('the suggestion never repeats once an exercise has been asked about', () => {
-    expect(ACTIVE_WORKOUT).toContain('if (unilateralAsked.has(exercise.id)) return;');
+  test('side one is checked by the exercise\'s kind, so a hold is never asked for a weight', () => {
+    const fn = ACTIVE_WORKOUT.match(/function startPerSide\(\) \{[\s\S]*?\n  \}/)?.[0] ?? '';
+    expect(fn).toContain('const validation = validateSetEntryValue({');
+    expect(fn).not.toContain('Weight needed');
+    expect(ACTIVE_WORKOUT).toContain("if (setTableKind === 'duration') return formatSeconds(reps);");
   });
 });
 
@@ -101,7 +109,7 @@ describe('D9 amendment 2: rest-class behaviour is derived, never user-set (uncha
   });
 
   test('the post-pair rest halves for a compound per-side set, stays full for isolation', () => {
-    expect(ACTIVE_WORKOUT).toContain('startRestTimer(overrides.perSideCompound ? halfRestSeconds(fullRest) : fullRest);');
+    expect(ACTIVE_WORKOUT).toContain('afterTickDrawn(() => startRestTimer(overrides.perSideCompound ? halfRestSeconds(fullRest) : fullRest));'); // RE-PINNED 2026-12-24: a frame after the row has drawn
   });
 
   test('finishPerSide flags perSideCompound off exercise.compoundIsolation, not a toggle/setting', () => {
@@ -193,27 +201,5 @@ describe('guided two-phase interaction: side one -> rest-class pause -> side two
     const fn = ACTIVE_WORKOUT.match(/async function finishPerSide\(\) \{[\s\S]*?\n  \}/)?.[0] ?? '';
     const calls = fn.match(/handleCompleteSet\(/g) ?? [];
     expect(calls.length).toBe(1);
-  });
-});
-
-describe('one-time walkthrough fires once ever, same @volyume_seen_* convention (gating unchanged, copy rewritten)', () => {
-  test('a dedicated once-ever AsyncStorage key gates the full walkthrough', () => {
-    expect(ACTIVE_WORKOUT).toContain("const UNILATERAL_WALKTHROUGH_SEEN_KEY = '@volyume_seen_unilateral_walkthrough';");
-  });
-
-  test('the walkthrough-seen flag is read once at load and written on either answer', () => {
-    expect(ACTIVE_WORKOUT).toContain('AsyncStorage.getItem(UNILATERAL_WALKTHROUGH_SEEN_KEY).catch(() => null),');
-    expect(SHEETS).toContain("AsyncStorage.setItem(UNILATERAL_WALKTHROUGH_SEEN_KEY, 'true').catch(() => {});");
-  });
-
-  test('later exercises get a quick confirm only once the walkthrough has been seen', () => {
-    expect(ACTIVE_WORKOUT).toContain('if (unilateralWalkthroughSeenRef.current) {');
-    expect(ACTIVE_WORKOUT).toContain("appAlert(\n        'Log this one side at a time?',");
-  });
-
-  test('R4 (D64): the walkthrough teaches the two-tap flow and never promises a "lower side" comparison', () => {
-    expect(ACTIVE_WORKOUT).not.toContain("using your lower side's reps");
-    expect(SHEETS).toContain('Do your first side, then tap the check.');
-    expect(SHEETS).toContain('Tap the check again to log the other side: one more tap on the same control.');
   });
 });

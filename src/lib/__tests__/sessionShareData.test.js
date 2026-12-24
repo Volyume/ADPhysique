@@ -11,7 +11,7 @@ import {
   liftOptionsFromExerciseData,
   defaultLiftIndex,
   shareCardTitle,
-  shareHighlightOptions, compareWithPriorSessions,
+  shareHighlightOptions, compareWithPriorSessions, compareWithRoutineHistory,
 } from '../sessionShareData';
 
 describe('topSetFromExerciseData', () => {
@@ -270,6 +270,31 @@ describe('the comparison with the last session', () => {
       expect(texts({ comparison: { verdict: 'on_pace', pct: 0, priorCount: 3, moreThanLast } })).toEqual([]);
     }
     expect(texts({ comparison: { verdict: 'first', priorCount: 0, moreThanLast: 900 } })).toEqual([]);
+  });
+});
+
+// Seen on a phone, 24 Dec 2026: a workout last done 32 days ago finished with "First time on this workout".
+describe('compareWithRoutineHistory: a first time is only a workout never done before', () => {
+  const DAY = 86400000;
+  const NOW = 1_800_000_000_000;
+  const since = NOW - 28 * DAY;
+  test('never done: first', () => {
+    expect(compareWithRoutineHistory([], 5000, { sinceMs: since })).toEqual({ verdict: 'first', priorCount: 0 });
+  });
+  test('done before, but not in the four weeks: nothing is claimed', () => {
+    expect(compareWithRoutineHistory([{ startedAt: NOW - 32 * DAY, tonnage: 4800 }], 5000, { sinceMs: since })).toBeNull();
+  });
+  test('done in the four weeks: compared with those only', () => {
+    const rows = [{ startedAt: NOW - 7 * DAY, tonnage: 4000 }, { startedAt: NOW - 60 * DAY, tonnage: 9000 }];
+    expect(compareWithRoutineHistory(rows, 5000, { sinceMs: since })).toEqual(compareWithPriorSessions([rows[0]], 5000));
+    expect(compareWithRoutineHistory(rows, 5000, { sinceMs: since }).verdict).toBe('best');
+  });
+  test('a past workout is never compared with the ones since, nor called a first because of them', () => {
+    const then = NOW - 40 * DAY;
+    const later = [{ startedAt: NOW - 7 * DAY, tonnage: 4000 }];
+    expect(compareWithRoutineHistory(later, 5000, { sinceMs: then - 28 * DAY, beforeMs: then })).toEqual({ verdict: 'first', priorCount: 0 });
+    const both = [...later, { startedAt: then - 7 * DAY, tonnage: 4500 }];
+    expect(compareWithRoutineHistory(both, 5000, { sinceMs: then - 28 * DAY, beforeMs: then }).priorCount).toBe(1);
   });
 });
 

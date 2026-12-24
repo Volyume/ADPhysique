@@ -166,6 +166,18 @@ export function twoWeekVerdictLine(twoWeek, bwu = 'st') {
 }
 
 /**
+ * The pace the saved calorie target was built for, to stand beside the real one:
+ * "Your plan aims for about 0.25 kg a week down." It judges nothing (that is the
+ * coach's sentence) and is null without a saved pace.
+ */
+export function plannedPaceLine(ratePerWeekKg, bwu = 'st') {
+  if (ratePerWeekKg == null || !Number.isFinite(Number(ratePerWeekKg))) return null;
+  const rate = Number(ratePerWeekKg);
+  if (Math.abs(rate) < 0.05) return 'Your plan aims to keep your weight steady.';
+  return `Your plan aims for about ${formatWeightRatePerWeek(rate, bwu)} ${rate > 0 ? 'up' : 'down'}.`;
+}
+
+/**
  * Said instead of a direction while there is too little to read one, with its
  * denominator: "Not enough weigh-ins yet to show which way your weight is going: 3 of 7."
  */

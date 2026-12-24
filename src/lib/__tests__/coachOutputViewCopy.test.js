@@ -1,3 +1,4 @@
+// RE-POINTED (lead ruling 2026-12-24): coach text says "workout", not "session"; the wording pins below follow.
 import {
   DAY_NAMES_FULL,
   buildConfidenceLine,
@@ -23,7 +24,7 @@ describe('coach output view copy helpers', () => {
         calsAdherence: 'no',
       },
     )).toEqual([
-      'You hit 2 of 4 sessions.',
+      'You hit 2 of 4 workouts.',
       'Your sleep averaged 6.2 hours.',
       'You flagged joint pain.',
       'Energy was low this week.',
@@ -55,7 +56,7 @@ describe('coach output view copy helpers', () => {
     expect(buildConfidenceLine('medium', 3)).toBe('Based on 3 morning weigh-ins and your check-in. That is less to go on than usual, so your coach waits an extra week before changing your calorie target.');
     expect(buildConfidenceLine('low', 4)).toBe('Based on 4 morning weigh-ins and your check-in. Your weight trend is still taking shape, so your coach waits an extra week before changing your calorie target.');
     expect(buildConfidenceLine('data_hold', 2)).toBeNull();
-    expect(buildConfidenceLine('high', 6)).not.toMatch(/full week|session|food/i);
+    expect(buildConfidenceLine('high', 6)).not.toMatch(/full week|session|workout|food/i);
   });
 });
 

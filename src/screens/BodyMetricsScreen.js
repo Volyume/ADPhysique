@@ -71,6 +71,8 @@ import useTheme from '../hooks/useTheme';
 import useAppStore from '../store/useAppStore';
 import usePhotoSuppression from '../hooks/usePhotoSuppression';
 import useRaisedSafety from '../hooks/useRaisedSafety';
+import useDeficitHold from '../hooks/useDeficitHold';
+import { goalNamed } from '../lib/deficitHold';
 import {
   logBodyMetric, updateBodyMetric, deleteBodyMetric, getBodyMetricLog, getMorningWeights,
   getOpenEdPatternFlag, getWorkoutSetsSince, getExerciseLookup, updateMorningWeightById,
@@ -91,6 +93,7 @@ import { syncAll } from '../lib/sync';
 import { computeEWMA, computeWeeklyWeightChange } from '../lib/nutritionEngine';
 import { resolveEffectiveMaintenanceForUser } from '../lib/effectiveMaintenanceService';
 import { readMaintenanceInputs } from '../lib/maintenanceInputs';
+import { hydrateLoadedTargets } from '../lib/nutritionTargetsView';
 import {
   formatBodyWeight, kgToStoneLbsStrings, kgToLbs, lengthUnitFor, cmToLength,
 } from '../lib/units';
@@ -104,7 +107,7 @@ import {
 import {
   weightChartUnitLabel, weightChartValue, weightChartTooltipTitle,
   formatWeightAmount, formatWeightRatePerWeek, shortDate, weekdayDate, shortDateYear, weekdayDateYear,
-  morningsCaption, twoWeekVerdictLine, notEnoughForDirectionLine, weekChangeStat, fortnightChangeStat, noiseLine,
+  morningsCaption, plannedPaceLine, twoWeekVerdictLine, notEnoughForDirectionLine, weekChangeStat, fortnightChangeStat, noiseLine,
   TREND_WEIGHT_INFO, DAY_ZERO_LINE, startingWeightLine, lastWeighInCaption, coachVerdictFromOutput,
   trendTitle, chartUnitNote, trendInfo, fittedAxis, weeklyTickTimes, niceAxisTicks, axisGutterWidth,
   MAINTENANCE_TITLE, MAINTENANCE_INFO, maintenanceModel, intakeLine,
@@ -313,8 +316,15 @@ export default function BodyMetricsScreen() {
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const { width: windowWidth } = useWindowDimensions();
   const scrollRef = useRef(null);
+  // The entry form is far taller than what it replaces, so closing it used to leave the page the form's height further
+  // down, among old weigh-ins. The place it was opened from is kept, and the page goes back there as the form closes:
+  // nothing above the form changes, so scrolling first means the jump is never seen.
+  const scrollYRef = useRef(0);
+  const measurementsYRef = useRef(null);
+  const openedFromYRef = useRef(null);
   // Two digits of stone move on to the pounds box, as Today's weigh-in does.
   const poundsRef = useRef(null);
+  const siteRefs = useRef({});
   // B18: a weigh-in delete leaves the list at once and an Undo toast holds the real delete for five seconds (the same
   // house rule as food entries and plans: Undo only, no confirm). Closing the screen inside the window commits it.
   const pendingDeletesRef = useRef(new Map());
@@ -367,9 +377,13 @@ export default function BodyMetricsScreen() {
   historyWeeksRef.current = historyWeeks;
   const [windowKey, setWindowKey] = useState(DEFAULT_WINDOW_KEY);
   const windowInitRef = useRef(false);
-  const [coachVerdict, setCoachVerdict] = useState(null);
+  const [savedVerdict, setCoachVerdict] = useState(null);
+  // Under 18 or a low BMI there is no planned loss to judge the trend against, so the measured line stands alone.
+  const deficitHeld = useDeficitHold(navigation);
+  const coachVerdict = goalNamed(savedVerdict?.goalPhase, deficitHeld) ? savedVerdict : null;
   const [maintenance, setMaintenance] = useState({ status: 'loading', authority: null });
   const [intake, setIntake] = useState(null);
+  const [plannedRate, setPlannedRate] = useState(null); // kg a week the saved calorie target was built for
   const [liftSets, setLiftSets] = useState([]);
   const [exercises, setExercises] = useState(null);
 
@@ -469,6 +483,8 @@ export default function BodyMetricsScreen() {
       ]);
       if (mountedRef.current) {
         setIntake(coachingIntake(summary));
+        const saved = dbTargets ?? mirror;
+        setPlannedRate(saved ? hydrateLoadedTargets(saved)?.targetRateKgPerWeek ?? null : null);
         setCoachVerdict(coachVerdictFromOutput(lastCoach));
         setLiftSets(asRows(sets));
         setExercises(ex ?? null);
@@ -740,6 +756,8 @@ export default function BodyMetricsScreen() {
   }, [session?.user?.id, user?.id]);
 
   const closeForm = useCallback(() => {
+    if (openedFromYRef.current != null) scrollRef.current?.scrollTo?.({ y: openedFromYRef.current, animated: false });
+    openedFromYRef.current = null;
     setFormMode(null);
     setEditingEntry(null);
     setShowMore(false);
@@ -752,7 +770,12 @@ export default function BodyMetricsScreen() {
     setForm(blankMetricForm(localDayKey()));
     setShowMore(mode === 'measure');
     setFormMode(mode);
-    scrollRef.current?.scrollTo?.({ y: 0, animated: true });
+    // A measurement is written into the panel above the form, so the page goes back no further down than its heading.
+    openedFromYRef.current = mode === 'measure' ? Math.min(scrollYRef.current, measurementsYRef.current ?? scrollYRef.current) : 0;
+    // The weight form opens at the top. The measurements form opens where "Add measurements" was, so the
+    // page stays put and the first site takes the cursor.
+    if (mode === 'measure') setTimeout(() => siteRefs.current[MEASUREMENTS[0].key]?.focus?.(), 150);
+    else scrollRef.current?.scrollTo?.({ y: 0, animated: true });
   }
 
   function openEdit(entry) {
@@ -760,6 +783,7 @@ export default function BodyMetricsScreen() {
     setEditingEntry(entry);
     setShowMore(entry.source === 'body_metric_log' && READING_FIELDS.some((k) => entry[k] != null));
     setFormMode('edit');
+    if (openedFromYRef.current == null) openedFromYRef.current = scrollYRef.current; // not when one row follows another
   }
 
   function selectWindow(key) {
@@ -1103,6 +1127,7 @@ export default function BodyMetricsScreen() {
 
     let body;
     if (!dayZero && hasTrend) {
+      const pace = policy.show.verdict && twoWeekVerdictLine(twoWeek, bwu) ? plannedPaceLine(plannedRate, bwu) : null;
       const noise = policy.show.noiseLine ? noiseLine(swing, bwu) : null;
       shortfallSaid = saysShortfall(verdict);
       body = (
@@ -1117,6 +1142,7 @@ export default function BodyMetricsScreen() {
             </>
           ) : null}
           {verdict ? <Role role="body" muted>{verdict}</Role> : null}
+          {pace ? <Role role="body" muted>{pace}</Role> : null}
           {noise ? <Role role="body" muted>{noise}</Role> : null}
           {policy.show.trendWeight && policy.show.morningsCount ? <Role role="detail" muted>{morningsCaption(week.mornings)}</Role> : null}
         </>
@@ -1186,12 +1212,24 @@ export default function BodyMetricsScreen() {
   }
 
   // The label column of a form row: one width, so every field starts at the same edge.
-  function rowLabel(text) {
+  function rowLabel(text, last = null) {
     return (
       <View style={styles.rowLabel}>
         <Text style={live.formLabel}>{text}</Text>
+        {last ? <Role role="detail" muted>{`Last ${last}`}</Role> : null}
       </View>
     );
+  }
+
+  // The last value beside the box it is about to be compared with, in the unit being typed.
+  function lastReading(key) {
+    if (formMode !== 'measure') return null;
+    if (key === 'body_fat') {
+      const v = readings.bodyFat.latest?.value;
+      return v == null ? null : `${Math.round(v * 10) / 10}%`;
+    }
+    const v = readings.sites.find((r) => r.key === key)?.latest?.value;
+    return v == null ? null : `${cmToLength(v, lengthUnit)} ${lengthUnit}`;
   }
 
   // The line under a refused row, at the full width of the page.
@@ -1199,13 +1237,14 @@ export default function BodyMetricsScreen() {
     return fields.includes(formError?.field) ? <FieldError message={formError.message} /> : null;
   }
 
-  function unitField({ value, onChangeText, label, unit, keyboardType, maxLength, flex = true, field, inputRef, onAccessoryNext }) {
+  function unitField({ value, onChangeText, label, unit, keyboardType, maxLength, flex = true, field, inputRef, onAccessoryNext, onNext = null }) {
     const refused = !!field && formError?.field === field;
     return (
       <View style={[styles.unitField, flex ? styles.unitFieldFlex : null]}>
         <TextField
           ref={inputRef}
-          onAccessoryNext={onAccessoryNext}
+          onAccessoryNext={onNext ?? onAccessoryNext}
+          {...(onNext ? { returnKeyType: 'next', onSubmitEditing: onNext, blurOnSubmit: false } : null)}
           containerStyle={styles.fieldContainer}
           fieldStyle={[styles.field, refused ? { borderColor: t.colors.error } : null]}
           inputStyle={styles.fieldText}
@@ -1223,24 +1262,10 @@ export default function BodyMetricsScreen() {
   function renderEntryForm({ inline = false } = {}) {
     const editing = formMode === 'edit';
     const title = editing ? 'Edit weigh-in' : (formMode === 'measure' ? 'Add measurements' : 'Log weight');
-    const content = (
-      <View style={styles.formBody}>
-        <Text style={live.formTitle}>{title}</Text>
-
-        <View style={styles.formRow}>
-          {rowLabel('Date')}
-          <TouchableOpacity
-            style={[styles.dateField, live.dateField]}
-            onPress={() => setShowDatePicker(true)}
-            accessibilityRole="button"
-            accessibilityLabel={`Date, ${dateLabelFor(form.metric_date)}. Change the date.`}
-          >
-            <Text style={live.dateText}>{dateLabelFor(form.metric_date)}</Text>
-            <Ionicons name="calendar-outline" size={iconSize.sm} color={t.colors.textMuted} />
-          </TouchableOpacity>
-        </View>
-        {refusal('date')}
-
+    // Adding measurements asks for them first; the weight and note follow for whoever wants them.
+    const measuring = formMode === 'measure';
+    const weightRows = (
+      <>
         <View style={styles.formRow}>
           {rowLabel('Weight')}
           {bwu === 'st' ? (
@@ -1300,11 +1325,12 @@ export default function BodyMetricsScreen() {
             accessibilityLabel="Note"
           />
         </View>
-
-        {showMore ? (
-          <View style={styles.moreBlock}>
+      </>
+    );
+    const bodyFatRows = (
+      <>
             <View style={styles.formRow}>
-              {rowLabel('Body fat')}
+              {rowLabel('Body fat', lastReading('body_fat'))}
               {unitField({
                 value: form.body_fat,
                 onChangeText: (v) => setForm((f) => ({ ...f, body_fat: v })),
@@ -1332,14 +1358,18 @@ export default function BodyMetricsScreen() {
                 />
               </View>
             ) : null}
+      </>
+    );
+    const siteRows = (
+      <>
             <View style={styles.titleRow}>
               <Text style={live.formLabel}>Measurements</Text>
               <InfoTooltip text={MEASURE_HOW_INFO} size={13} />
             </View>
-            {MEASUREMENTS.map((m) => (
+            {MEASUREMENTS.map((m, i) => (
               <View key={m.key}>
                 <View style={styles.formRow}>
-                  {rowLabel(m.label)}
+                  {rowLabel(m.label, lastReading(m.key))}
                   {unitField({
                     value: form[m.key],
                     onChangeText: (v) => setForm((f) => ({ ...f, [m.key]: v })),
@@ -1347,11 +1377,37 @@ export default function BodyMetricsScreen() {
                     unit: lengthUnit,
                     keyboardType: 'decimal-pad',
                     field: m.key,
+                    inputRef: (node) => { siteRefs.current[m.key] = node; },
+                    onNext: i < MEASUREMENTS.length - 1 ? () => siteRefs.current[MEASUREMENTS[i + 1].key]?.focus?.() : null,
                   })}
                 </View>
                 {refusal(m.key)}
               </View>
             ))}
+      </>
+    );
+    const content = (
+      <View style={styles.formBody}>
+        <Text style={live.formTitle}>{title}</Text>
+
+        <View style={styles.formRow}>
+          {rowLabel('Date')}
+          <TouchableOpacity
+            style={[styles.dateField, live.dateField]}
+            onPress={() => setShowDatePicker(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Date, ${dateLabelFor(form.metric_date)}. Change the date.`}
+          >
+            <Text style={live.dateText}>{dateLabelFor(form.metric_date)}</Text>
+            <Ionicons name="calendar-outline" size={iconSize.sm} color={t.colors.textMuted} />
+          </TouchableOpacity>
+        </View>
+        {refusal('date')}
+
+        {measuring ? null : weightRows}
+        {showMore ? (
+          <View style={[styles.moreBlock, measuring ? styles.moreBlockFirst : null]}>
+            {measuring ? <>{siteRows}{bodyFatRows}</> : <>{bodyFatRows}{siteRows}</>}
           </View>
         ) : (
           <TouchableOpacity
@@ -1364,6 +1420,8 @@ export default function BodyMetricsScreen() {
             <Ionicons name="chevron-down" size={16} color={t.colors.textMuted} />
           </TouchableOpacity>
         )}
+
+        {measuring ? weightRows : null}
 
         <ButtonPair
           equal
@@ -1580,7 +1638,7 @@ export default function BodyMetricsScreen() {
     const { bodyFat, sites } = readings;
     const has = !!bodyFat.latest || sites.length > 0;
     return (
-      <View style={styles.section}>
+      <View style={styles.section} onLayout={(e) => { measurementsYRef.current = e.nativeEvent.layout.y; }}>
         <SectionHeader
           title="Measurements"
         />
@@ -1741,6 +1799,8 @@ export default function BodyMetricsScreen() {
       <KeyboardAvoid style={styles.keyboardAvoid}>
         <ScrollView
           ref={scrollRef}
+          onScroll={(e) => { scrollYRef.current = e.nativeEvent.contentOffset.y; }}
+          scrollEventThrottle={16}
           contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]}
           // A2 (pre-release sweep 2026-07-27): without this, a tap on a button
           // while a field is focused only dismisses the keyboard.
@@ -1820,6 +1880,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md, paddingVertical: spacing.md, minHeight: NOTE_FIELD_MIN_HEIGHT, textAlignVertical: 'top',
   },
   moreBlock: { gap: spacing.md },
+  moreBlockFirst: { marginBottom: spacing.sm },
   methodBlock: { gap: spacing.xs },
   moreToggle: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

@@ -220,19 +220,19 @@ describe('R76 (PDF p02): the prescription reads "Muscle · Equipment · 3 × 8�
   });
 });
 
-describe('a Last value opens the previous session and never writes into the set', () => {
-  test('the set you are on: the tap navigates to History at set 1 of the last session and the wells are unchanged', async () => {
+// RE-PINNED (competitor list row 9, 24 Dec 2026): on the set you are on, one tap on Last fills both boxes and logs
+// nothing; every other row still opens that session.
+describe('a Last value fills the set you are on, and opens the previous session from any other', () => {
+  test('the set you are on: the tap fills both boxes with last time, stays on the screen and logs nothing', async () => {
     await withLogger(async ({ tree, navigation, created }) => {
-      const wellsBefore = [anyId(tree, 'volyume-well-weight'), anyId(tree, 'volyume-well-reps')].map((n) => JSON.stringify(allText(n)));
       const last = byId(tree, 'volyume-last-cell');
       expect(last).toBeTruthy();
-      expect(last.props.accessibilityLabel).toBe('Open last workout');
+      expect(last.props.accessibilityLabel).toBe("Use last time's numbers");
+      const shown = allText(last).join('');
       await actFlush(() => last.props.onPress());
-      expect(navigation.navigate).toHaveBeenLastCalledWith('WorkoutExerciseDetail', expect.objectContaining({
-        tab: 'history', focus: { session: 'histW1', workingIndex: 0, warmupIndex: null, carried: false, source: 'last' },
-      }));
-      const wellsAfter = [anyId(tree, 'volyume-well-weight'), anyId(tree, 'volyume-well-reps')].map((n) => JSON.stringify(allText(n)));
-      expect(wellsAfter).toEqual(wellsBefore);
+      expect(navigation.navigate).not.toHaveBeenCalledWith('WorkoutExerciseDetail', expect.anything());
+      const wells = [anyId(tree, 'volyume-well-weight'), anyId(tree, 'volyume-well-reps')].map((n) => allText(n).join(''));
+      wells.forEach((value) => { expect(value).not.toBe(''); expect(shown).toContain(value); });
       expect(created).toHaveLength(0);
     });
   });
@@ -242,8 +242,8 @@ describe('a Last value opens the previous session and never writes into the set'
       const pending = byId(tree, 'volyume-pending-row-3') || hosts(tree, (p) => p.testID === 'volyume-pending-row-3')[0];
       expect(pending).toBeTruthy();
       const lastCells = hosts(tree, (p) => p.accessibilityLabel === 'Open last workout' && typeof p.onPress === 'function');
-      // The next row's cell plus the pending rows' cells: each its own working index.
-      expect(lastCells.length).toBeGreaterThanOrEqual(3);
+      // The pending rows' cells: each its own working index.
+      expect(lastCells.length).toBeGreaterThanOrEqual(2);
       await actFlush(() => lastCells[lastCells.length - 1].props.onPress());
       const focus = navigation.navigate.mock.calls.filter((c) => c[0] === 'WorkoutExerciseDetail').pop()[1].focus;
       // LOC-1100 (defect 14): the exact session (its workout id), the cell's own set, not carried.

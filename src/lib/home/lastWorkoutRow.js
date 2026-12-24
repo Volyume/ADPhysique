@@ -13,7 +13,7 @@
  */
 import { localDayKey } from '../dayKey';
 import { formatDate, joinSep, plural } from '../displayFormat';
-import { loadTotal } from '../format';
+import { loadTotal, workoutMinutes } from '../format';
 
 const DAY_MS = 86400000;
 
@@ -37,7 +37,6 @@ export function lastWorkoutRow(workout, now = Date.now(), lifted = null) {
   else if (days === 1) when = 'Yesterday';
   else if (days <= 13) when = `${days} days ago`;
   else when = formatDate(new Date(startedAt));
-  const minutes = Number(workout.durationMinutes);
   const sets = Number(lifted?.setCount > 0 ? lifted.setCount : (workout.setCount ?? workout.set_count));
   const tonnage = Number(lifted?.tonnage);
   const liftedFact = Number.isFinite(tonnage) && Math.round(tonnage) > 0
@@ -48,7 +47,7 @@ export function lastWorkoutRow(workout, now = Date.now(), lifted = null) {
     name: workout.routineName || workout.name || 'Workout',
     when,
     facts: joinSep(
-      Number.isFinite(minutes) && minutes > 0 ? `${Math.round(minutes)} min` : null,
+      workoutMinutes(workout.durationMinutes),
       Number.isFinite(sets) && sets > 0 ? `${sets} ${plural(sets, 'set')}` : null,
       liftedFact,
     ) || null,

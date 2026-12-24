@@ -86,12 +86,12 @@ function buildAcknowledgement({ sessionsCompleted, sessionsPlanned, prsThisWeek,
   let sessionSentence = null;
   if (planned > 0 && completed >= planned) {
     sessionSentence = planned === 1
-      ? `Your session for the week is in${prClause}.`
-      : `All ${planned} sessions in this week${prClause}.`;
+      ? `Your workout for the week is in${prClause}.`
+      : `All ${planned} workouts in this week${prClause}.`;
   } else if (completed >= 1 && planned > 0) {
-    sessionSentence = `${completed} of your ${planned} sessions in this week${prClause}.`;
+    sessionSentence = `${completed} of your ${planned} workouts in this week${prClause}.`;
   } else if (completed >= 1) {
-    sessionSentence = `${plural(completed, 'session')} in the log this week${prClause}.`;
+    sessionSentence = `${plural(completed, 'workout')} in the log this week${prClause}.`;
   }
 
   // Weigh-ins ride along when the logging week was strong, or carry the
@@ -277,7 +277,7 @@ function buildCue({ output, checkin, weighInsThisWeek, suppress }) {
 
   // 3. Sessions.
   if (sessionsPlanned > 0 && sessionsCompleted < sessionsPlanned) {
-    return clean(`Get all ${sessionsPlanned} sessions in this week. Doing your sessions week after week makes more difference than any single change to the plan.`);
+    return clean(`Get all ${sessionsPlanned} workouts in this week. Doing your workouts week after week makes more difference than any single change to the plan.`);
   }
 
   // 4. Joint pain.
@@ -327,7 +327,7 @@ function buildForward({ output, weighInsThisWeek, checkinDayName, suppress }) {
   if (calorieChange !== 0) {
     tail = 'The check-in will show how your weight responds to the new target.';
   } else if (sessionsPlanned > 0 && sessionsCompleted < sessionsPlanned) {
-    tail = 'Get your sessions in, and the check-in will show how they went.';
+    tail = 'Get your workouts in, and the check-in will show how they went.';
   } else if (delta == null || (weighIns != null && weighIns < 4)) {
     tail = 'Weighing yourself each morning until then makes the check-in more accurate.';
   } else {
@@ -548,7 +548,7 @@ export function buildFreeCoachLine({
   }
 
   const sessionSentence = sessions > 0
-    ? `${plural(sessions, 'session')} trained.`
+    ? `${plural(sessions, 'workout')} done.`
     : null;
 
   if (weightSentence && sessionSentence) {
@@ -556,7 +556,7 @@ export function buildFreeCoachLine({
   }
   if (weightSentence) return clean(weightSentence);
   if (sessionSentence) {
-    return clean(`${plural(sessions, 'session')} in the log this week.`);
+    return clean(`${plural(sessions, 'workout')} in the log this week.`);
   }
   return null;
 }

@@ -108,7 +108,9 @@ import { localWeekStartMs, localDayKey, todayLocalKey } from '../lib/dayKey';
 import useLocalDayChange from '../hooks/useLocalDayChange';
 import { shouldReloadHomeOnResume } from '../lib/home/homeReload';
 import { nutritionPhaseLabel } from '../lib/nutritionEngine';
+import { goalNamed, readDeficitHold } from '../lib/deficitHold';
 import { readRemainingToday, raiseRemaining } from '../lib/food/remainingToday';
+import useHeldWhileCovered from '../hooks/useHeldWhileCovered';
 import useRaisedSafety from '../hooks/useRaisedSafety';
 import { raiseReviewFacts } from '../lib/home/raiseReviewFacts';
 import { WELLBEING_KEY } from '../lib/wellbeing';
@@ -197,9 +199,10 @@ export default function HomeScreen({ navigation, route }) {
   // FOUNDER DECISION (fully free, no tier split): `tier` is no longer read
   // here -- every branch that used to fork on it now runs the single
   // full-access behaviour for everyone (see proGate.js FULL_ACCESS_FOR_ALL).
-  const { user, userProfile, startWorkout, activeWorkout, bodyWeightUnits, restoreActiveWorkout, migrateFoodDayKeysOnce, setSessionAdjustments, workoutStartTime, workoutExercises } = useAppStore(
-    useShallow(s => ({ user: s.user, userProfile: s.userProfile, startWorkout: s.startWorkout, activeWorkout: s.activeWorkout, bodyWeightUnits: s.bodyWeightUnits, restoreActiveWorkout: s.restoreActiveWorkout, migrateFoodDayKeysOnce: s.migrateFoodDayKeysOnce, setSessionAdjustments: s.setSessionAdjustments, workoutStartTime: s.workoutStartTime, workoutExercises: s.workoutExercises }))
+  const { user, userProfile, startWorkout, activeWorkout, bodyWeightUnits, restoreActiveWorkout, migrateFoodDayKeysOnce, setSessionAdjustments, workoutStartTime } = useAppStore(
+    useShallow(s => ({ user: s.user, userProfile: s.userProfile, startWorkout: s.startWorkout, activeWorkout: s.activeWorkout, bodyWeightUnits: s.bodyWeightUnits, restoreActiveWorkout: s.restoreActiveWorkout, migrateFoodDayKeysOnce: s.migrateFoodDayKeysOnce, setSessionAdjustments: s.setSessionAdjustments, workoutStartTime: s.workoutStartTime }))
   );
+  const workoutExercises = useHeldWhileCovered(navigation, (s) => s.workoutExercises);
   // B1 (d): true from first render until the kill-recovery read has settled, so Today never draws
   // "Start workout" for a few frames over a session that is about to come back.
   const [restoreSettledFor, setRestoreSettledFor] = useState(null);
@@ -866,6 +869,7 @@ export default function HomeScreen({ navigation, route }) {
         weightFiguresWithheld: withholdsWeightFigures(safety),
         completedSessions,
         everCheckedIn,
+        checkedInThisWeek: realCheckins.some((c) => Number(c.weekStart) === weekStartMs),
         sessionsSinceCheckin,
         foodDays7: Number(coachingIntake(intakeSummary)?.daysLogged) || 0,
         foodDaysWeek: (weekRollups || []).filter((r) => Number(r.entries_count) > 0).length,
@@ -1060,7 +1064,10 @@ export default function HomeScreen({ navigation, route }) {
         // own plain label, never the raw key; an unknown key reads as no label and
         // the line says so in general words (todayLineArbiter).
         const savedPhaseLabel = savedPhaseEntry?.label ?? nutritionPhaseLabel(savedNutritionKey);
-        setPhaseMismatch({ currentPhase, savedPhaseLabel });
+        // Under 18 or a low BMI a deficit goal is not named, and nobody is asked to match their targets to one.
+        const { reason } = await readDeficitHold(user.id, { userProfile });
+        if (!goalNamed(currentNutritionKey, reason)) { setPhaseMismatch(null); return; }
+        setPhaseMismatch({ currentPhase, savedPhaseLabel: goalNamed(savedNutritionKey, reason) ? savedPhaseLabel : null });
       } else {
         setPhaseMismatch(null);
       }
@@ -2341,6 +2348,7 @@ export default function HomeScreen({ navigation, route }) {
         edFlagOpen: firstReviewFacts.edFlagOpen,
         completedSessions: firstReviewFacts.completedSessions,
         sessionsSinceCheckin: firstReviewFacts.sessionsSinceCheckin,
+        checkedInThisWeek: firstReviewFacts.checkedInThisWeek,
         foodDays7: firstReviewFacts.foodDays7,
         // The folded-in weight line: only on a day it is actually logged,
         // and never under the fail-closed suppression chain (the resolver

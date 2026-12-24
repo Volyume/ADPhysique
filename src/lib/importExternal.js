@@ -197,21 +197,21 @@ export function detectFormat(rows) {
 export function parseHevy(rows) {
   const byKey = new Map();
   const exerciseNames = new Set();
+  let skippedRows = 0;
 
   for (const r of rows) {
     const title = String(r.title || '').trim() || 'Hevy workout';
-    const startedAt = parseISOms(r.start_time);
-    if (!startedAt) continue;
-    const key = `${title}::${startedAt}`;
+    const startedAt = parseHevyDate(r.start_time);
     const exName = String(r.exercise_title || '').trim();
-    if (!exName) continue;
+    if (!startedAt || !exName) { skippedRows += 1; continue; }
+    const key = `${title}::${startedAt}`;
 
     let w = byKey.get(key);
     if (!w) {
       w = {
         title,
         startedAt,
-        endedAt: parseISOms(r.end_time) ?? null,
+        endedAt: parseHevyDate(r.end_time) ?? null,
         description: String(r.description || '').trim() || null,
         sets: [],
         exerciseOrder: [],   // first-seen exercise order
@@ -226,7 +226,8 @@ export function parseHevy(rows) {
       exerciseName: exName,
       setIndex: parseInt(r.set_index, 10) || 0,
       setType: mapHevySetType(r.set_type),
-      weightKg: parseNum(r.weight_kg),
+      // Hevy writes the column in the units the person chose there.
+      weightKg: parseNum(r.weight_kg) ?? lbToKg(parseNum(r.weight_lbs)),
       reps: parseInt(r.reps, 10) || 0,
       rpe: parseNum(r.rpe),
       notes: String(r.exercise_notes || '').trim() || null,
@@ -236,6 +237,7 @@ export function parseHevy(rows) {
   return {
     workouts: [...byKey.values()].sort((a, b) => a.startedAt - b.startedAt),
     exerciseNames,
+    skippedRows,
   };
 }
 
@@ -259,14 +261,14 @@ function mapHevySetType(s) {
 export function parseStrong(rows) {
   const byKey = new Map();
   const exerciseNames = new Set();
+  let skippedRows = 0;
 
   for (const r of rows) {
     const title = String(r['Workout Name'] || '').trim() || 'Strong workout';
     const startedAt = parseStrongDate(r.Date);
-    if (!startedAt) continue;
-    const key = `${title}::${startedAt}`;
     const exName = String(r['Exercise Name'] || '').trim();
-    if (!exName) continue;
+    if (!startedAt || !exName) { skippedRows += 1; continue; }
+    const key = `${title}::${startedAt}`;
 
     let w = byKey.get(key);
     if (!w) {
@@ -287,7 +289,7 @@ export function parseStrong(rows) {
       exerciseName: exName,
       setIndex: parseInt(r['Set Order'], 10) || 0,
       setType: 'straight',
-      weightKg: parseNum(r.Weight),
+      weightKg: /^lb/i.test(String(r['Weight Unit'] || '').trim()) ? lbToKg(parseNum(r.Weight)) : parseNum(r.Weight),
       reps: parseInt(r.Reps, 10) || 0,
       rpe: parseNum(r.RPE),
       notes: String(r.Notes || '').trim() || null,
@@ -297,6 +299,7 @@ export function parseStrong(rows) {
   return {
     workouts: [...byKey.values()].sort((a, b) => a.startedAt - b.startedAt),
     exerciseNames,
+    skippedRows,
   };
 }
 
@@ -317,7 +320,7 @@ export async function analyzeImport(userId, parsed) {
   if (!userId || !parsed) return null;
   const d = await getDb();
 
-  const exRows = await d.getAllAsync('SELECT id, name FROM exercises');
+  const exRows = await d.getAllAsync('SELECT id, name FROM exercises WHERE deleted_at IS NULL');
   const existing = exRows.map(r => ({ id: r.id, name: r.name, norm: normaliseName(r.name) }));
 
   const mapped = new Map();    // import name → existing exercise id
@@ -341,6 +344,9 @@ export async function analyzeImport(userId, parsed) {
   }
 
   const setCount = parsed.workouts.reduce((n, w) => n + w.sets.length, 0);
+  const unlikelySets = parsed.workouts.reduce(
+    (n, w) => n + w.sets.filter((s) => (s.weightKg ?? 0) > UNLIKELY_KG || (s.reps ?? 0) > UNLIKELY_REPS).length, 0,
+  );
 
   return {
     workoutCount: parsed.workouts.length,
@@ -349,6 +355,10 @@ export async function analyzeImport(userId, parsed) {
     unmappedCount: unmapped.length,
     unmappedNames: unmapped.slice(0, 24),  // cap preview list
     alreadyImported,
+    skippedRows: parsed.skippedRows ?? 0,
+    unlikelySets,
+    firstAt: parsed.workouts[0]?.startedAt ?? null,
+    lastAt: parsed.workouts[parsed.workouts.length - 1]?.startedAt ?? null,
     _mappedIndex: mapped,                  // internal, passed back to runImport
   };
 }
@@ -366,6 +376,7 @@ export async function runImport(userId, parsed, analysis) {
   const d = await getDb();
 
   const newExerciseIds = new Map();   // name → new id
+  const workoutIds = [];              // what undoImport (importUndo.js) removes
   let workouts = 0;
   let sets = 0;
   let skipped = 0;
@@ -426,11 +437,14 @@ export async function runImport(userId, parsed, analysis) {
         ],
       );
       workouts++;
+      workoutIds.push(wid);
 
       // Stable set numbering within (workout, exercise). Hevy gives
       // set_index but it's zero-indexed and not always present in
       // older exports. Strong uses Set Order which is 1-indexed.
-      // Normalise to 1-indexed per-exercise.
+      // Normalise to 1-indexed per-exercise, warm-ups and working sets apart, as
+      // the logger numbers its own (setNumberForKind): it looks up last time's
+      // first working set as number 1.
       const perExCounter = new Map();
       // D218 (founder order 2026-10-03, audit F-22 and P37): a set row carries
       // its workout's OWN time, not the import's. `created_at` used to be `now`
@@ -451,8 +465,9 @@ export async function runImport(userId, parsed, analysis) {
           ?? newExerciseIds.get(s.exerciseName);
         if (!exerciseId) { continue; }
 
-        const setNum = (perExCounter.get(exerciseId) ?? 0) + 1;
-        perExCounter.set(exerciseId, setNum);
+        const kind = `${exerciseId}:${s.setType === 'warmup' ? 'warm' : 'work'}`;
+        const setNum = (perExCounter.get(kind) ?? 0) + 1;
+        perExCounter.set(kind, setNum);
 
         const sid = uuid();
         // Denormalise the exercise name onto the row, this is what
@@ -465,7 +480,8 @@ export async function runImport(userId, parsed, analysis) {
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
           [
             sid, userId, wid, exerciseId, s.exerciseName, setNum, s.setType || 'straight',
-            s.reps || 0, s.weightKg ?? null, s.rpe ?? null,
+            // A set with reps and no weight is stored at 0, as the logger stores a bodyweight set.
+            s.reps || 0, s.weightKg ?? (s.reps > 0 ? 0 : null), s.rpe ?? null,
             s.notes || null, w.startedAt + writtenIndex, now,
           ],
         );
@@ -484,15 +500,36 @@ export async function runImport(userId, parsed, analysis) {
     try { getInvalidateExercisesCache()(); } catch (_) { /* best-effort */ }
   }
 
-  return { workouts, sets, exercisesCreated: newExerciseIds.size, skipped };
+  return {
+    workouts, sets, exercisesCreated: newExerciseIds.size, skipped, workoutIds, exerciseIds: [...newExerciseIds.values()],
+  };
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
-function parseISOms(s) {
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+// Hevy writes "5 Oct 2026, 18:00", local time with no zone. Node's Date.parse reads that and Hermes,
+// the engine on the phone, does not, so every real Hevy file used to say "No workouts found".
+function parseHevyDate(s) {
   if (!s) return null;
+  const m = /^\s*(\d{1,2})\s+([a-z]{3})[a-z]*\.?\s+(\d{4}),?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*$/i.exec(String(s));
+  if (m) {
+    const month = MONTHS.indexOf(m[2].toLowerCase());
+    if (month < 0) return null;
+    const ms = new Date(+m[3], month, +m[1], +m[4], +m[5], +(m[6] ?? 0)).getTime();
+    return Number.isFinite(ms) ? ms : null;
+  }
   const ms = Date.parse(String(s));
   return Number.isFinite(ms) ? ms : null;
+}
+
+// Above these a set is counted on the preview as worth a look. It is still imported as written.
+const UNLIKELY_KG = 500;
+const UNLIKELY_REPS = 100;
+
+function lbToKg(lb) {
+  return lb == null ? null : Math.round(lb * 0.45359237 * 100) / 100;
 }
 
 function parseNum(s) {
@@ -513,6 +550,57 @@ function normaliseName(s) {
     .trim();
 }
 
+// "Bench Press (Dumbbell)" as "bench press dumbbell": the equipment the other app keeps in brackets
+// is a word of Volyume's own names, and tells the barbell and dumbbell lifts apart.
+function qualifiedName(s) {
+  return normaliseName(String(s || '').replace(/[()]/g, ' '));
+}
+
+// The common Hevy and Strong names that word overlap gets wrong or misses, and the library lift each one
+// is (their dashes left out: punctuation is dropped before comparing). Exported so a test can hold every target to a live library name.
+export const SAME_LIFT = {
+  'Squat (Barbell)': 'Barbell Back Squat',
+  'Incline Bench Press (Dumbbell)': 'Incline Dumbbell Press',
+  'Front Squat': 'Barbell Front Squat',
+  'Front Squat (Barbell)': 'Barbell Front Squat',
+  'Deadlift (Barbell)': 'Conventional Deadlift',
+  'Romanian Deadlift (Barbell)': 'Romanian Deadlift (Barbell)',
+  'Romanian Deadlift (Dumbbell)': 'Romanian Deadlift (Dumbbell)',
+  'Bent Over Row (Barbell)': 'Barbell Row (Bent Over)',
+  'Bent Over Row (Dumbbell)': 'Dumbbell Row',
+  'Lat Pulldown (Cable)': 'Lat Pulldown (Wide Grip)',
+  'Seated Row (Cable)': 'Seated Cable Row',
+  'Seated Cable Row V Grip (Cable)': 'Seated Cable Row',
+  'Leg Press': 'Leg Press',
+  'Leg Press (Machine)': 'Leg Press',
+  'Bicep Curl (Barbell)': 'Barbell Curl',
+  'Bicep Curl (Dumbbell)': 'Dumbbell Curl',
+  'Bicep Curl (Cable)': 'Cable Curl',
+  'Triceps Pushdown': 'Tricep Pushdown (Bar)',
+  'Triceps Pushdown (Cable Straight Bar)': 'Tricep Pushdown (Bar)',
+  'Triceps Rope Pushdown': 'Tricep Pushdown (Rope)',
+  'Skullcrusher (Barbell)': 'Barbell Skull Crusher',
+  'Skullcrusher (Dumbbell)': 'Dumbbell Skull Crusher',
+  'Triceps Dip': 'Tricep Dip (Parallel Bars)',
+  'Push Up': 'Push-Up',
+  'Seated Calf Raise': 'Seated Calf Raise',
+  'Bulgarian Split Squat': 'Bulgarian Split Squat',
+  'Preacher Curl (Barbell)': 'Preacher Curl (Barbell)',
+  'Seated Shoulder Press (Machine)': 'Machine Shoulder Press',
+  'Shoulder Press (Machine)': 'Machine Shoulder Press',
+  'Rear Delt Reverse Fly (Machine)': 'Machine Rear Delt Fly',
+};
+const SAME_LIFT_BY_NAME = new Map(Object.entries(SAME_LIFT).map(([theirs, ours]) => [qualifiedName(theirs), ours]));
+
+// A dumbbell lift is never the barbell one, however alike the rest of the name is.
+const KIT = ['barbell', 'dumbbell', 'cable', 'machine', 'kettlebell', 'smith', 'band', 'sandbag', 'trx'];
+function otherKit(importedFull, existingFull) {
+  const has = (s) => KIT.filter((k) => s.split(' ').includes(k));
+  const theirs = has(importedFull);
+  const ours = has(existingFull);
+  return theirs.length > 0 && ours.length > 0 && !theirs.some((k) => ours.includes(k));
+}
+
 // Score: Jaccard-style token overlap on normalised names. Returns 0..1.
 function similarity(a, b) {
   if (!a || !b) return 0;
@@ -531,9 +619,16 @@ function similarity(a, b) {
 function bestMatch(importedName, existing) {
   const norm = normaliseName(importedName);
   if (!norm) return null;
+  const full = qualifiedName(importedName);
+  const named = SAME_LIFT_BY_NAME.get(full);
+  const exact = existing.find((ex) => ex.name === importedName)
+    ?? (named ? existing.find((ex) => ex.name === named) : null)
+    ?? existing.find((ex) => similarity(full, qualifiedName(ex.name)) === 1);
+  if (exact) return exact;
   let best = null;
   let bestScore = 0;
   for (const ex of existing) {
+    if (otherKit(full, qualifiedName(ex.name))) continue;
     const s = similarity(norm, ex.norm);
     if (s > bestScore || (s === bestScore && best && ex.norm.length > best.norm.length)) {
       best = ex; bestScore = s;

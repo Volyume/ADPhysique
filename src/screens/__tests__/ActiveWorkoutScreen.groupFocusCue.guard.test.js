@@ -119,7 +119,9 @@ describe('D44: group-driven focus change gets a cue (source guard)', () => {
   });
 
   test('the K-1 rest timer call is untouched and still sits between the forward-jump return and the round-return branch', () => {
-    const restIdx = fn.indexOf('startRestTimer(overrides.perSideCompound ? halfRestSeconds(fullRest) : fullRest);');
+    // RE-PINNED 2026-12-24: the same call, on the frame after the ticked row has drawn.
+    const restIdx = fn.indexOf('afterTickDrawn(() => startRestTimer(overrides.perSideCompound ? halfRestSeconds(fullRest) : fullRest));');
+    expect(restIdx).toBeGreaterThan(-1);
     const jumpReturnIdx = fn.indexOf('announceGroupFocusChange(pairIdx, sgi);');
     const roundReturnIdx = fn.indexOf('} else if (sgi != null && pairIdx < 0) {');
     expect(restIdx).toBeGreaterThan(jumpReturnIdx);

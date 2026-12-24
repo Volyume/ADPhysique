@@ -70,7 +70,7 @@ describe('nothing is drawn under the set table for a record (LOC-1016, L2)', () 
   });
 
   test('the feedback is still raised where a record is earned: noteRecord announces, buzzes and toasts', () => {
-    expect(SRC).toContain("import { celebrateRecord, toastRecord, withSetRecords } from '../components/workout/session/recordFeedback';");
+    expect(SRC).toContain("import { celebrateRecord, recordBeatsText, toastRecord, withSetRecords } from '../components/workout/session/recordFeedback';");
     expect(SRC).toMatch(/const noteRecord = useCallback\(\(record\) => \{\s*if \(!record\) return;\s*celebrateRecord\(record, \{ reduceMotion: !!reduceMotion \}\);/);
     expect(SRC).toContain('if (share) toastRecord(record, (message, options) => toast.show(message, options), { label: CLIP_STRINGS.prShareAction, a11y: CLIP_STRINGS.prShareA11y, onPress: share });');
   });
@@ -168,7 +168,7 @@ describe('every PR the logger makes carries the set number the rows show', () =>
     // payload strips it, so the card and Community still get the plain kilogram record.
     expect(complete).toContain("const earned = withSetRecords(prs, { units, displayUnits: loadLb ? 'lbs' : null, setId: setData.id, setNumber: shownSetNumber });");
     expect(complete).toContain('noteRecord(earned);');
-    expect(complete).toContain('...prs.map(p => ({ ...p, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: setData.id, setNumber: shownSetNumber, records: earned.records })),');
+    expect(complete).toContain('...prs.map(p => ({ ...p, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: setData.id, setNumber: shownSetNumber, records: earned.records, earnedAt: Date.now() })),');
   });
 
   test('the edit path: the edited set\'s own number, in the record and in the session list', () => {

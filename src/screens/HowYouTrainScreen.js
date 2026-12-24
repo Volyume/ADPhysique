@@ -50,6 +50,7 @@ import {
 // library read.
 import { familyLabel } from '../lib/exercise/movementFamily';
 import { shortDate } from '../lib/capability/addFlow';
+import { exportCoachReportPdf } from '../lib/coachReport';
 import { NavRow, NavGroup } from '../components/NavRow';
 import {
   demandLabel, CONSTRAINT_ROLE, CONSTRAINT_SOURCE,
@@ -162,6 +163,7 @@ export default function HowYouTrainScreen() {
   const [flashId, setFlashId] = useState(null);
   // D133 slice C (HYT-09): the episode whose options sheet is open.
   const [optionsFor, setOptionsFor] = useState(null);
+  const [buildingSummary, setBuildingSummary] = useState(false);
   const scrollRef = useRef(null);
   const reviewShownRef = useRef(null);
   const cardYRef = useRef(new Map());
@@ -1068,6 +1070,30 @@ export default function HowYouTrainScreen() {
     }
   };
 
+  // The Coach handover report (Settings, lib/coachReport.js), from the place someone needs it: the same document and the
+  // same calm failure lines as SettingsDataScreen's row.
+  const shareClinicianSummary = async () => {
+    if (buildingSummary) return;
+    setBuildingSummary(true);
+    try {
+      const res = await exportCoachReportPdf({ userId });
+      if (res?.empty) {
+        appAlert('Nothing to report yet', 'Log some training first, then make the summary here.');
+      } else if (res?.unavailable) {
+        toast.show('The report is not available on this device.', { variant: 'error', duration: 5000 });
+      } else if (!res?.shared) {
+        toast.show('Report created, but sharing is not available on this device.', { variant: 'warning', duration: 5000 });
+      } else {
+        haptics.selection();
+      }
+    } catch (e) {
+      logError('HowYouTrain.shareClinicianSummary', e);
+      toast.show('Could not build the report. Please try again.', { variant: 'error' });
+    } finally {
+      setBuildingSummary(false);
+    }
+  };
+
   const endBaselineRow = (row) => {
     // F6: removing an ALLOWANCE means the opposite of removing a
     // restriction - rules that would leave the exercise out apply
@@ -1484,6 +1510,9 @@ export default function HowYouTrainScreen() {
             <SettingRow icon="download" label="Export this information"
               sub="A file you can open and read, with everything you have added here"
               onPress={exportCapabilityData} showArrow={false} />
+            <SettingRow icon="document-text-outline" label={buildingSummary ? 'Preparing the report...' : 'Coach handover report'}
+              sub="Your training and recorded injuries in one document, for a coach, GP or clinician"
+              onPress={buildingSummary ? null : shareClinicianSummary} showArrow={false} />
             <SettingRow icon="trash" label="Delete this information" destructive
               sub="Removes everything here on all devices and turns the feature off"
               onPress={confirmWithdraw} showArrow={false} />

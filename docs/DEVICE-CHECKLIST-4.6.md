@@ -221,7 +221,7 @@ Use an exercise that has a video (a plan exercise), with a connection the first 
 164. Progress > Body metrics > History. Expect: a clear gap between each "Week of ..." line and the panel under it. Seen on the Android emulator, 23 Dec 2026; iPhone not seen.
 165. Android only: on Train, Nutrition, Progress and Coach press Back. Expect: Today. Press Back on Today: the app closes. Open Community from Coach and press Back: Coach. Seen on the Android emulator, 23 Dec 2026; iPhone not seen.
 166. Finish a workout and return to Today. Expect: "Done today" with the workout's name, and the next workout offered as a secondary action. Seen on the Android emulator, 23 Dec 2026; iPhone not seen.
-167. Read Today, Train, Progress and Settings. Expect: the word is "workout", not "session", in buttons, titles and sentences. Coaching messages and notifications may still say "session" (unchanged on purpose). Seen on the Android emulator, 23 Dec 2026; iPhone not seen.
+167. Read Today, Train, Progress and Settings. Expect: the word is "workout", not "session", in buttons, titles and sentences. The weekly review, check-in, block review and coach story say "workout" too; notifications, plan-building text and the privacy policy still say "session", owed a later sweep (updated 24 December 2026). Seen on the Android emulator, 23 Dec 2026; iPhone not seen.
 168. Save one progress photo without finishing a full set and open Progress. Expect: "Photos saved", not "No photos yet". Seen on the Android emulator, 23 Dec 2026; iPhone not seen.
 169. Android only: Settings > Notifications, turn on "Remind me to train" on a phone that has never been asked. Expect: Android's own permission prompt; if refused for good, an alert with Open Settings. Seen on the Android emulator, 23 Dec 2026; iPhone not seen.
 170. Community, joined account: open a post and tap the comment box; open a group chat and a direct message and tap the message box; open Write a post and Edit profile (Bio). Expect: every box sits above the keyboard, and Post / Send can be reached without closing it. Comment, group chat, direct message and Bio seen on the Android emulator, 23 Dec 2026; On Write a post, Post comes into view by scrolling with the keyboard still open (seen on the emulator). iPhone not seen. CHECK FIRST ON iPhone: Write a post and Edit profile had no keyboard handling before, so iPhone gets padding there for the first time; look for a gap or a jump when the keyboard opens and closes.
@@ -295,3 +295,65 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 230. Log a set with a joint-pain answer after a workout, then open that exercise next time. Expect: the weight is held, not raised.
 231. Come back to an exercise after more than 45 days away. Expect: a lighter starting weight, not the old one.
 232. Clear workout history on one phone, then open a second phone on the same account. Expect: the workouts and their "ended early" marks are gone there too.
+
+## 24 December 2026, evening: needs a new build
+
+233. In a workout, type 600 into a weight box where 60 was meant, then tick the set. Expect: the box is outlined and you are asked about the number once before it is logged.
+234. Log a set that beats your best for that exercise. Expect: "PB, was" and the old figure on the set for about five seconds, then a small PB mark in the Last column.
+235. On a set row with a last time, tap last time's figures. Expect: both boxes of the current row fill in one tap.
+236. Start a rest and let it pass zero, then open the exercise picker, the swap sheet and the Guide. Expect: the timer counts up after zero and stays visible on all of them.
+237. With a workout running and a rest counting, kill the app and reopen it. Expect: you are back in the workout with no taps and the rest is still counting (this replaces step 159).
+238. On a plan workout, open Swap for bench press and for dumbbell row, today only. Expect: 8 suggestions each.
+239. Open the exercise picker, the swap sheet, a routine and the saved-workout builder, and look at the Guide button. Expect: exercise stills in each, and the still inside the Guide button.
+240. Add Dumbbell Row and a Suitcase Carry to a workout. Expect: each logs per side from the start with no question; turn per side off in the exercise menu, start again another day, and your choice is kept.
+241. Add several exercises at once, mid-workout, to a blank workout and to a saved workout. Expect: tick boxes and a button reading "Add" with the number of exercises.
+242. With rest sounds on and a rest started, change the theme. Expect: the app carries on; no blank screen.
+243. Add a lift you have never done, tick its first set and touch the same spot again at once. Expect: only one set is logged; a deliberate tick on the next row still logs.
+244. With sets left to do, press "Log remaining", note the numbers in the dialog and confirm. Expect: exactly those numbers are saved.
+245. With a workout running, close the app completely and reopen it, several times. Expect: no set row ever sits under "Add set".
+246. Add Suitcase Carry, Side Plank and a custom timed one-sided exercise. Expect: they open at 0:20, 0:20 and 0:30, not 0:08.
+247. Log several sets very quickly and finish, so the workout records as about a minute. Expect: "Check workout length" asks once, with the likely time filled in.
+248. On a real phone with a release build, tick sets one after another, then two quickly. Expect: the row shows done at once and the next set takes a touch without a wait (standard 0.2 s; on the test build the next touch is accepted in 173 ms, but a second quick tick shows done only after about 0.5 s).
+249. Open an exercise Guide and press the speaker, on iPhone too. Expect: the video card does not vanish; if the video fails it shows the still and "The video could not load. Tap to try again."
+250. Look at the tick box of the set you are on. Expect: it takes the amber accent; the other rows do not.
+251. Come back to a lift more than 14 days after you last did it (for example 100 kg, 30 days off) and complete each session at the top of the range, rating the effort (with no rating it takes two sessions running). Expect: an eased first session back, then steps up towards the old weight (85, 92.5, 95, 97.5, 100), "Stepping back up after your break", and never past the old weight before you have matched it.
+252. On a day the app eases you (a low readiness answer, or easing back in), look at every set and reopen the workout. Expect: the cut is applied once: from 100 kg, 90, 90, 90, not 90, 81, 81.
+253. On an eased day, try a barbell, a dumbbell and a stack exercise, in kilos and in pounds. Expect: every weight is one the bar or stack can make, never under the 80% floor, and the reason names the weight.
+254. At the end of a training block, read the block review. Expect: what got stronger (start, end, change), what did not move, what ended lower, what your coach changed and why, how many planned workouts you did, and your next block.
+255. With an injury or limitation recorded, make the Coach handover report from Settings, and again from How you train, in your own units. Expect: an "Injuries and limitations" section; while figures are withheld it is left out.
+256. With a concerning Wellbeing score on a test account, open the review, Nutrition trends and a finished workout; then check the Today nudge after acting on it. Expect: the "Your week" rows, trend labels and summary comparison are withheld; the nudge clears.
+257. Finish a workout and, under Share workout, press "Ask for feedback". Expect: the exact text that will leave, "Include body weight" off, a first-time notice that the text leaves Volyume, and the phone's share sheet. Repeat from History.
+258. Turn calm mode on and open a finished workout. Expect: no "Ask for feedback".
+259. Train, "This week is different" (under "Adjust training plan"): try Away from your gym, Ill or on holiday, and Something hurts. Expect: the quick full-body sheet; Pause coaching, with Back returning to Train; adding an injury or limitation. With fewer than two choices the row is absent.
+260. Change your goal and press Back on the review. Expect: "Nothing is saved yet" and nothing changed; only "Save changes" saves.
+261. Add body measurements from a chosen site, in inches. Expect: the form opens there with that box focused, the last value beside each, Next moves on, and the figures are saved in inches.
+262. Sign in on a new phone with an existing account. Expect: Today says what is arriving and what has arrived; neither Today nor Train says "Choose your plan"; a failure offers a retry. Note how long your own plan takes.
+263. As a new account, count the taps from Welcome to Today. Expect: about 29; the cursor moves on by itself and "Full gym" ticks four pieces of equipment at once.
+264. Import a real Hevy export file, from first run, then use undo. Expect: it imports; dates, unusual sets and new exercise names are shown first; undo removes it.
+265. After an import that had warm-ups and bodyweight sets, start one of those lifts and a bodyweight one. Expect: the first working set shows last time and a starting weight; bodyweight sets count.
+266. Read the import result. Expect: "What your history says" with where you are strong, what is moving and what has stalled, and Done docked at the foot. Under a flag or a concerning score there are no strength lines.
+267. Settings, account, and a Community draft, with an unconfirmed email. Expect: a way to confirm your email. Seen on the local test stack only; the server setting is unchanged, so nothing changes on production yet.
+268. Let a sign-in expire, go offline and open the app; then reconnect. Expect: Today opens and you can log; it signs in by itself; a refused sign-in goes to Welcome.
+269. On a test profile, set the age to 17, or a height and weigh-in giving a BMI under 18.5, while on a lose-fat target. Expect: the calorie target is raised at once; a normal adult's target is unchanged.
+270. While that holds, open every goal list, Today, Coach, the review, History, Nutrition targets, Body metrics, plan update, the change summary and the PDF. Expect: no lose-weight goal and no "Hold muscle, lose fat"; the goal reads "Maintain weight"; the calorie slider will not go below the raised figure (this replaces step 212).
+271. While that holds, type your own calorie target below the minimum, also on a food-only account. Expect: it is raised.
+272. Open the typed-targets sheet. Expect: "Volyume leaves them alone, unless calories fall below the minimum your body needs."
+273. On a real phone, sign out with a connection and without one. Expect: sign-out completes each time; note any that reaches the 20 second sync limit.
+274. Open an exercise's About sheet. Expect: your last time and your best for that exercise.
+275. Export the Coach handover report from How you train on a UK phone. Expect: A4 pages, and the goal named in the week headers and the Phase row the same way the Coach tab names it.
+276. Add a body measurement. Expect: the page stays at Measurements with the new value showing.
+277. Open Training blocks, then View block summary, then Back. Expect: Training blocks.
+278. Finish a block in which several lifts stalled and open Block review. Expect: Worth rebuilding says exercises have stopped progressing, not that your goal or equipment changed.
+279. Open a workout that has an exercise with one set. Expect: 1 set.
+280. Create a report, then sign out. Expect: no report PDF is left in the app's storage (tests only so far).
+281. Open and close six different sheets around the app with Back and by swiping down. Expect: no crash, the page behind intact.
+282. Finish a workout with 14 or more changes to a plan workout. Expect: Keep these changes? lists every change and its button stays reachable.
+283. Finish a workout shorter than a minute. Expect: Time reads Under 1 min on the summary, in history and on the share card, never 0 min.
+284. Open Edit plan on a routine. Expect: each exercise row shows its still.
+285. On an account under 18 or with a BMI under 18.5, open a weekly review the coach has not judged yet. Expect: the header never names a lose-weight goal.
+286. Open Privacy and Training profile. Expect: every switch row lines up with its label.
+287. Add a warm-up before the first set's boxes have filled. Expect: set 1 still fills with its target.
+288. With a step up due on a lift, give a below-par readiness answer and read the reason. Expect: it names the step that was decided (for example 2.5 kg), never a minus step, then says your readiness answer eased the weight.
+289. After a readiness answer lowered the weights, finish and press "Ask for feedback". Expect: the purpose says "normal training, a little lighter on purpose, after my answer about how I felt before starting"; your answer is not named.
+290. Finish a workout you last did more than four weeks ago. Expect: the summary does not say "First time on this workout"; that line appears only for a workout never done.
+291. Open How you train. Expect: a row "Coach handover report", with "Your training and recorded injuries in one document, for a coach, GP or clinician".

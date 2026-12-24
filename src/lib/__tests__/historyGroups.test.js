@@ -94,7 +94,8 @@ describe('the facts of a session row (F-212, F-231, F-234)', () => {
   });
 
   test('an unknown duration is left out, never "0 min"', () => {
-    expect(sessionFactParts({ durationMinutes: 0, setCount: 5, workingSetCount: 5, tonnage: 100 })).toEqual(['5 sets']);
+    // Re-pinned 2026-12-24: 0 is a length the person kept ("under 1 min"), null is one never recorded.
+    expect(sessionFactParts({ durationMinutes: 0, setCount: 5, workingSetCount: 5, tonnage: 100 })).toEqual(['Under 1 min', '5 sets']);
     expect(sessionFactParts({ durationMinutes: null, setCount: 5, workingSetCount: 5, tonnage: 0 })).toEqual(['5 sets']);
   });
 

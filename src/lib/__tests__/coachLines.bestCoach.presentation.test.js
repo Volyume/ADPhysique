@@ -1,3 +1,4 @@
+// RE-POINTED (lead ruling 2026-12-24): coach text says "workout", not "session"; the wording pins below follow.
 /**
  * Best coach build, stage A (2026-12-24): the review speaks in the person's own
  * numbers, and never where the safety system withholds them.
@@ -206,7 +207,7 @@ describe('2.11: the right things, at the right size', () => {
   });
   test('all sessions, 4 weeks running, needs no weight and is still said when figures are withheld', () => {
     const o = cut({ sessionsCompleted: 4 });
-    expect(buildCelebration({ output: o, ...ctx, figuresWithheld: true, history: run(3, o) }).text).toBe('Every planned session done, 4 weeks in a row.');
+    expect(buildCelebration({ output: o, ...ctx, figuresWithheld: true, history: run(3, o) }).text).toBe('Every planned workout done, 4 weeks in a row.');
     expect(buildCelebration({ output: o, ...ctx, trainingSuppressed: true, history: run(3, o) })).toBeNull();
   });
   test('a record worth the line, not a rounding one', () => {

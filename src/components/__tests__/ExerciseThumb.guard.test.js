@@ -21,6 +21,13 @@ test('the tile keeps its size, falls back to the glyph and is hidden from screen
   expect(THUMB).not.toMatch(/ActivityIndicator|<Skeleton/);
 });
 
+test('the "Edit plan" rows carry the same small still as a workout\'s rows, and never a library picture on a custom exercise', () => {
+  const builder = read('screens/ManualBuilderScreen.js');
+  expect(builder).toContain('<ExerciseThumb exercise={ex} size="small" />');
+  expect(read('screens/RoutineDetailScreen.js')).toContain('<ExerciseThumb exercise={exercise} size="small" />');
+  expect(builder.match(/isCustom: exercise\.isCustom \?\? exercise\.is_custom \?\? null,/g)).toHaveLength(2);
+});
+
 test('"About" is a 48 dp sibling of the row press and only opens the Guide', () => {
   const rowEnd = PICKER.indexOf('</TouchableOpacity>', PICKER.indexOf('style={styles.pickerRow}'));
   const about = PICKER.indexOf('label={`About ${item.name}`}');

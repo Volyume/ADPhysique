@@ -142,11 +142,12 @@ describe('N4 every place a pounds user could still see "kg" as a literal', () =>
       trend: null, targets: null, weeks: null,
     };
     const html = buildCoachReportHtml(args);
-    expect(html).toMatch(/Total lifted \(kg\)/);
+    // RE-POINTED (2026-12-24): the unit is written once, beside the figure, not in the label as well.
+    expect(html).toMatch(/<td>Total lifted<\/td><td class="n">10,000\s*kg<\/td>/);
     expect(plain(html)).toMatch(/10,000 kg/);
     // Hand: 10000 kg / 0.45359237 = 22046.2 lb -> shown whole as 22,046 lb.
     const lbHtml = buildCoachReportHtml({ ...args, gymUnit: 'lbs' });
-    expect(lbHtml).toMatch(/Total lifted \(lb\)/);
+    expect(lbHtml).toMatch(/<td>Total lifted<\/td><td class="n">22,046\s*lb<\/td>/);
     expect(plain(lbHtml)).toMatch(/22,046 lb/);
     expect(read('src/lib/coachReport.js')).toMatch(/gymUnitOfProfile/);
   });

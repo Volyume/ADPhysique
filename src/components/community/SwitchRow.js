@@ -90,7 +90,7 @@ export default function SwitchRow({
   return (
     <Row {...flipProps} style={[styles.row, rule, { paddingHorizontal: gutter, minHeight: subtitle ? ROW_TWO_LINES : ROW_ONE_LINE }]}>
       {iconNode}
-      <View style={styles.text}>
+      <View style={[styles.text, styles.textCentred]}>
         {titleNode}
         {subtitleNode}
       </View>
@@ -112,5 +112,7 @@ const styles = StyleSheet.create({
   headIcon: { marginTop: spacing.xs },
   rowStacked: { flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center' },
   text: { flex: 1, minWidth: 0, alignSelf: 'stretch' },
+  // The column is as tall as the switch: a one-line title sits on the switch's centre line, not at its top.
+  textCentred: { justifyContent: 'center' },
   control: { minHeight: touchTarget.minimum, justifyContent: 'center' },
 });

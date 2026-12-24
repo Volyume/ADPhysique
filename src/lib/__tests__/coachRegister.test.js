@@ -1,3 +1,4 @@
+// RE-POINTED (lead ruling 2026-12-24): coach text says "workout", not "session"; the wording pins below follow.
 /**
  * coachRegister.test.js — C1 persona-adaptive register + C2 science layer
  * (founder decision #2; COACHING_VOICE_SYNTHESIS_LOCKED Addendum 2026-06-12).
@@ -202,7 +203,7 @@ describe('cue ladder parity (both registers answer the same situation)', () => {
   const rungs = [
     ['thin weigh-in data', baseArgs({ weighInsThisWeek: 2 }), /weight each day|morning weight daily/i, /morning weight daily/i],
     ['sleep', baseArgs({ checkin: fakeCheckin({ sleepHours: 5.5 }) }), /sleep/i, /sleep/i],
-    ['missed sessions', baseArgs({ output: fakeOutput({ sessionsCompleted: 2, sessionsPlanned: 4 }) }), /sessions in/i, /sessions/i],
+    ['missed sessions', baseArgs({ output: fakeOutput({ sessionsCompleted: 2, sessionsPlanned: 4 }) }), /workouts in/i, /workouts/i],
     ['joint pain', baseArgs({ checkin: fakeCheckin({ jointPain: true }) }), /joint/i, /joint/i],
     ['untracked calories', baseArgs({ checkin: fakeCheckin({ calsAdherence: 'untracked' }) }), /log your food/i, /food logs/i],
     ['under target', baseArgs({ checkin: fakeCheckin({ calsAdherence: 'under' }) }), /not under it/i, /not under it/i],
@@ -222,9 +223,9 @@ describe('cue ladder parity (both registers answer the same situation)', () => {
 
 describe('precise rendering', () => {
   test('acknowledgement is figure-led', () => {
-    expect(precise().acknowledgement).toBe('Sessions: 4 of 4. Weigh-ins: 7.');
+    expect(precise().acknowledgement).toBe('Workouts: 4 of 4. Weigh-ins: 7.');
     expect(precise({ output: fakeOutput({ prsThisWeek: 2 }) }).acknowledgement)
-      .toBe('Sessions: 4 of 4. PRs: 2. Weigh-ins: 7.');
+      .toBe('Workouts: 4 of 4. PRs: 2. Weigh-ins: 7.');
   });
   test('interpretation leads with the 7-day average', () => {
     expect(precise().interpretation).toMatch(/^7-day average: down 0\.4 kg on last week\./);

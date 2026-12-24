@@ -163,7 +163,7 @@ export const PERF_VERDICT_TEXT = {
 // what the figures cover. Pure display text; nothing here feeds the coach, a
 // stored answer or any threshold.
 
-const sessionsWord = (n) => (n === 1 ? 'session' : 'sessions');
+const workoutsWord = (n) => (n === 1 ? 'workout' : 'workouts');
 
 // How the verdict reads at the end of the Training sentence. Plain statements of
 // the comparison the verdict made (plan, last week), no "looks like".
@@ -183,8 +183,8 @@ const TRAINING_ALONE = {
 };
 
 /**
- * The Training row of the quick check-in: "You trained 2 of 4 planned
- * sessions, a lighter week than planned." Leads with the count read from the
+ * The Training row of the quick check-in: "You did 2 of 4 planned
+ * workouts, a lighter week than planned." Leads with the count read from the
  * log; the verdict follows in plain words. Null when there is nothing to say.
  * @param {{ completed?: number|null, planned?: number|null, performance?: string|null }} args
  * @returns {string|null}
@@ -193,10 +193,10 @@ export function trainingSummarySentence({ completed, planned, performance } = {}
   const tail = TRAINING_TAIL[performance] ?? '';
   if (Number.isFinite(completed) && completed >= 0) {
     if (Number.isFinite(planned) && planned > 0) {
-      return `You trained ${completed} of ${planned} planned ${sessionsWord(planned)}${tail}.`;
+      return `You did ${completed} of ${planned} planned ${workoutsWord(planned)}${tail}.`;
     }
     // No plan to measure against: say what was logged, never a share of nothing.
-    if (completed > 0) return `You trained ${completed} ${sessionsWord(completed)} this week${tail}.`;
+    if (completed > 0) return `You did ${completed} ${workoutsWord(completed)} this week${tail}.`;
   }
   return TRAINING_ALONE[performance] ?? null;
 }
@@ -224,8 +224,8 @@ export function trainingSummaryPhrase({ completed, planned, performance } = {}) 
   if (TRAINING_PHRASE[performance]) return TRAINING_PHRASE[performance];
   if (Number.isFinite(completed) && completed > 0) {
     return Number.isFinite(planned) && planned > 0
-      ? `${completed} of ${planned} planned ${sessionsWord(planned)}`
-      : `${completed} ${sessionsWord(completed)} this week`;
+      ? `${completed} of ${planned} planned ${workoutsWord(planned)}`
+      : `${completed} ${workoutsWord(completed)} this week`;
   }
   return null;
 }
@@ -245,7 +245,7 @@ export function weightSummaryLine({ days, trendText } = {}) {
 
 /**
  * The one footnote under the quick check-in's summary: it says what the figures
- * cover, with a noun for every count. "Based on 3 of 4 planned sessions and 0
+ * cover, with a noun for every count. "Based on 3 of 4 planned workouts and 0
  * of 7 days in your diary this week." Either half is left out when its source
  * does not exist (no plan, no nutrition target); neither gives the generic line.
  * @param {{ completed?: number|null, planned?: number|null, diaryDays?: number|null }} args
@@ -254,7 +254,7 @@ export function weightSummaryLine({ days, trendText } = {}) {
 export function coverageSentence({ completed, planned, diaryDays } = {}) {
   const parts = [];
   if (Number.isFinite(planned) && planned > 0 && Number.isFinite(completed)) {
-    parts.push(`${completed} of ${planned} planned ${sessionsWord(planned)}`);
+    parts.push(`${completed} of ${planned} planned ${workoutsWord(planned)}`);
   }
   if (Number.isFinite(diaryDays)) {
     parts.push(`${diaryDays} of 7 days in your diary this week`);

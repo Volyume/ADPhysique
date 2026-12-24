@@ -1,3 +1,4 @@
+// RE-POINTED (lead ruling 2026-12-24): text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * recoveryVisibility.production.test.js — Campaign 18 recovery-visibility
  * amendment, the completion law.
@@ -140,7 +141,7 @@ describe('CHAIN A + B: TRAIN, now a detail surface rather than the only one', ()
     // off was told the hard part of their block had finished.
     // lead ruling 2026-12-23: the screens say "workout".
     expect(train).toMatch(/\? 'Recovery-adjusted workout'\s*\n\s*: 'Recovery week'/);
-    expect(trainRecoveryDetail(ADAPTIVE, [])).toMatch(/^Recovery-adjusted session\./);
+    expect(trainRecoveryDetail(ADAPTIVE, [])).toMatch(/^Recovery-adjusted workout\./);
     expect(trainRecoveryDetail(ADAPTIVE, [])).not.toMatch(/recovery week/i);
   });
 

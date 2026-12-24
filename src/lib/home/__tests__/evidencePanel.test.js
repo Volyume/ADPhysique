@@ -65,6 +65,19 @@ describe('ED-safety: the suppression chain fails closed to the neutral variant',
   });
 });
 
+describe('the check-in made on check-in day: the countdown runs to the next one', () => {
+  const SUNDAY = MONDAY + 6 * DAY;
+  test.each([[false, 'Check-in is open'], [true, 'In 7 days']])('made this week: %s', (checkedInThisWeek, words) => {
+    for (const edFlagOpen of [false, true]) {
+      expect(resolveEvidencePanel({ ...BASE, now: SUNDAY, checkedInThisWeek, edFlagOpen }).countdown).toBe(words);
+    }
+  });
+  test('any other day counts to the same check-in day either way', () => {
+    expect(resolveEvidencePanel({ ...BASE, checkedInThisWeek: true }).countdown).toBe('In 6 days');
+    expect(resolveEvidencePanel(BASE).countdown).toBe('In 6 days');
+  });
+});
+
 describe('honest counts: progress while short, the actual count once met', () => {
   test('short of the gate: "N of 3" needed-to-do progress', () => {
     const panel = resolveEvidencePanel({ ...BASE, weighIns7d: 2 });

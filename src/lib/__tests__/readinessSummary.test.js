@@ -1,3 +1,4 @@
+// RE-POINTED (lead ruling 2026-12-24): text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * Audit S15#7: behavioural tests for buildReadinessSummary, the pure line
  * behind Today's block chip.
@@ -34,7 +35,7 @@ describe('buildReadinessSummary', () => {
   test('a planned recovery week states the calendar fact', () => {
     expect(buildReadinessSummary({
       currentMesoWeek: { ...BASE_MESO, isDeload: true }, gatedRecoveryState: PLANNED_RECOVERY, lastSession: RECENT, nowMs: NOW,
-    })).toEqual({ tone: 'recover', line: 'Recovery week, lighter sessions' });
+    })).toEqual({ tone: 'recover', line: 'Recovery week, lighter workouts' });
     // C6 RB6-3: after a gap the week is only on the calendar.
     expect(buildReadinessSummary({
       currentMesoWeek: { ...BASE_MESO, isDeload: true }, gatedRecoveryState: PLANNED_RECOVERY, lastSession: { startedAt: NOW - 40 * 86400000 }, nowMs: NOW,

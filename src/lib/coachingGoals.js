@@ -653,12 +653,12 @@ export function getTrainingNote(trainingGoal, volumeSignal, trainingSignal, matr
   if (trainingSignal === 'hold') {
     const holdNotes = {
       general:             'Your sets stay the same this week. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
-      mens_physique:       'Your sets stay the same this week, shoulder and back sessions included. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
+      mens_physique:       'Your sets stay the same this week, shoulder and back workouts included. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
       classic_physique:    'Your sets stay the same this week, every muscle group included. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
       bodybuilding:        'Your sets stay the same this week across every muscle group. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
-      bikini:              'Your sets stay the same this week, glute and hamstring sessions included. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
-      wellness:            'Your sets stay the same this week, lower-body sessions included. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
-      figure:              'Your sets stay the same this week, shoulder, back and glute sessions included. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
+      bikini:              'Your sets stay the same this week, glute and hamstring workouts included. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
+      wellness:            'Your sets stay the same this week, lower-body workouts included. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
+      figure:              'Your sets stay the same this week, shoulder, back and glute workouts included. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
       womens_physique:     'Your sets stay the same this week, every muscle group included. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
       womens_bodybuilding: 'Your sets stay the same this week across every muscle group. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
     };

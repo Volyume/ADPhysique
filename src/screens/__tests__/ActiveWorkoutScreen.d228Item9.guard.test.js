@@ -43,7 +43,8 @@ describe('"Use last session" overflow row', () => {
     expect(cond).toContain('currentSGI == null');
     expect(cond).toContain('!isWarmupEntry && !cluster && !perSide');
     expect(cond).toContain('!isClusterType(currentSet.setType)');
-    expect(cond).toContain('unilateralExercises.has(exercise.id)');
+    // RE-PINNED (owner's ruling, 24 Dec 2026: per side by default, no question): a per-side lift keeps it.
+    expect(cond).not.toContain('unilateralExercises');
     expect(SHEETS).toContain('{canUseLastSession ? (');
   });
 

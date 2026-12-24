@@ -752,6 +752,25 @@ export default function App() {
     })();
   }, []);
 
+  // The calorie target's safety rules, at the two moments the effect below cannot see (founder ruling, 24 Dec 2026):
+  // an age, a height, a weigh-in or a target has just been saved, and a sync has just brought rows down (its own ask
+  // runs before the pull). Both write only when the target has to go up or back to the engine's.
+  useEffect(() => {
+    /* eslint-disable global-require */
+    const { subscribeTargetInputsChanged, subscribeTargetRaised } = require('./src/lib/targetInputsSignal');
+    const { enforceDeficitHold, enforceEnergyChoice } = require('./src/lib/energyChoiceEnforce');
+    /* eslint-enable global-require */
+    const stopInputs = subscribeTargetInputsChanged((uid) => {
+      if (useAppStore.getState().user?.id === uid) enforceDeficitHold(uid).catch(() => {});
+    });
+    const stopPulls = useAppStore.subscribe((s, prev) => {
+      if (s.dataPulledVersion !== prev.dataPulledVersion && s.user?.id) enforceEnergyChoice(s.user.id).catch(() => {});
+    });
+    // Today and the diary show the raised figure without being left and opened again, as they do after a pull.
+    const stopRaised = subscribeTargetRaised(() => useAppStore.getState().markDataPulled?.());
+    return () => { stopInputs(); stopPulls(); stopRaised(); };
+  }, []);
+
   // Foreground sync — drains the local→cloud sync whenever the app returns
   // to active state. Offline writes (workouts logged with no connection, a
   // body metric entered while underground, etc.) catch up the next time the

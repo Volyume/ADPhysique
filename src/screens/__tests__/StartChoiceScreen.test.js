@@ -44,7 +44,7 @@ jest.mock('../../components/Button', () => (props) => {
 
 const StartChoiceScreen = require('../StartChoiceScreen').default;
 
-const navigation = { replace: jest.fn() };
+const navigation = { replace: jest.fn(), navigate: jest.fn() };
 
 function byId(root, id) {
   return root.findAll((n) => n.props && n.props.testID === id && n.props.onPress)[0];
@@ -287,4 +287,15 @@ describe('matches the onboarding wizard (founder 2026-10-19: match what is used 
     expect(text).toContain('Coaching is free, like everything else in Volyume. You can change your mind later.');
     expect(SRC).not.toMatch(/no card|card details|no trial|no subscription|never sold|sell your data|all of it/i);
   });
+});
+
+test('history from another app is one quiet action that opens Import and chooses nothing', async () => {
+  mockStore = { user: { id: 'u1' } };
+  mockLoadDraft.mockResolvedValue(null);
+  let r;
+  await act(async () => { r = create(<StartChoiceScreen navigation={navigation} route={{}} />); });
+  navigation.replace.mockClear();
+  await act(async () => { byId(r.root, 'start-choice-import').props.onPress(); });
+  expect(navigation.navigate).toHaveBeenCalledWith('Import');
+  expect(navigation.replace).not.toHaveBeenCalled();
 });

@@ -511,6 +511,144 @@ made on the founder's go ("Yes, fix the safety system gaps too") and each only m
 | --- | --- | --- |
 | Cards had no wordmark or chosen headline figure, tall formats wasted their height, no muscles or all-records card, stickers came one way, Share and Save scrolled away, choices were forgotten | Graphite cards with the wordmark and a chosen figure; tall formats use their height; a Muscles card and an All PRs card; stickers in light text, dark text or on a panel, transparent; Share and Save stay at the foot beside a small preview; last choices remembered, never weight progress. Calm mode or an open flag shows nothing withheld | Emulator: dark, light, kg and lb |
 
+### 3.14 Seventh pass, 24 December 2026 (evening): logger gaps, the coach after a break, switching, safety holds
+
+Everything here is built in the working tree and lands together; it needs a new build. "Seen" means an agent saw it on
+an Android emulator and the lead looked at the screenshots. "Tests only" means exactly that: not seen on a device.
+Nothing was seen on an iPhone. Phone steps: checklist 233 onwards.
+
+**Training logger.** Benchmarks, measured hands-on on 24 December 2026: FitNotes starts an empty workout and reaches
+bench press in 3 taps with nothing typed; Alpha Progression logs a first set in 5 taps; a repeat set is 1 tap at best;
+Boostcamp deletes a set in one swipe with Undo and reopens a killed workout with no taps; StrengthLog swaps an exercise
+in 3 taps and keeps logged sets; Hevy and FitNotes show an exercise's history chart in 1 tap, free. Strong (measured
+the same evening) is slower than those on most jobs and loses logged sets on a swap, but is the best at completing a
+set from the notification without opening the app, one key running the whole session on its number pad, "Update values
+only" when a plan changes, lifts you use first in search, best per rep count, and "Perform again" on a past workout.
+Where Volyume stands after this pass: level or ahead on swap keeping sets, reopen after a kill, the record shown at the
+moment and one-sided logging; behind on tick speed (standard 0.2 s) and on logging from the notification (planned with
+the lock-screen work).
+
+| Found | Changed | Evidence |
+| --- | --- | --- |
+| An unlikely number in a set (600 where 60 was meant) | It is outlined and asked about once before it is logged | Seen |
+| Marking a personal best | "PB, was 15 kg" for five seconds, then a small PB mark in the Last column | Seen |
+| Filling in last time's figures | One tap fills both boxes of the current row | Seen |
+| The rest timer after zero, and in the sheets over the workout | It counts up after zero and stays visible in the exercise picker, the swap sheet and the Guide | Seen |
+| Getting back into a workout after the app was killed | Reopening returns to the workout with no taps, the rest still counting | Seen |
+| Swap suggestions for today only inside a plan | 8 for bench press and dumbbell row, was 5 | Seen |
+| Exercise stills and history | The still stays inside the Guide button; stills show in the picker, swap sheet, routine rows and the saved-workout builder; the About sheet shows last time and best | Seen |
+| Logging one-sided lifts | They log per side from the start with no question; the menu switch turns it off and the remembered choice wins. 228 exercises are marked one-sided (was 172). Founder ruling; reverses "suggest, user confirms" | Seen (Dumbbell Row, Kettlebell Suitcase Carry, custom exercise switch) |
+| Choosing several exercises at once | Tick boxes and "Add N exercises" | Seen (mid-workout, blank workout, saved workout) |
+| Switching theme with a rest sound loaded crashed to a blank screen | No crash | Seen |
+| One touch could log two sets: after the first set of a new lift the table moved and put the next row's box under the finger | A repeat touch on the same spot within a second is ignored; a deliberate tick on the next row still logs | Seen (doubles at 0.1 to 0.8 s log one set) |
+| "Log remaining" saved other numbers than its dialog stated (it said 11 and saved 11, 12, 12) | It saves exactly the numbers stated | Seen |
+| A row could sit under "Add set" after a cold reopen | It no longer does | Seen (10 reopens) |
+| Timed one-sided exercises opened at 0:08 | 0:20 for Suitcase Carry and Side Plank, 0:30 for a custom one | Seen |
+| A workout of several sets could be recorded as about a minute | "Check workout length" asks once, with the likely time filled in | Seen |
+| Tick speed, against a 0.2 s standard | Median of 20 ticks (worst): the row shows done in 173 ms (276); the next set accepts a touch in 173 ms (276; was 661, worst 929), because an early touch is now held and applied, and discarded if the numbers changed. Saving plus the full redraw still takes about 0.66 s (worst 1.04 s), so a second quick tick shows done after about 0.5 s. The standard is met for accepting the next touch and NOT yet met for showing a second quick tick | Measured in the app's own code on the test build with the PC busy |
+| The guide video card vanished when sound was pressed | A failed player is replaced muted with the still underneath and "The video could not load. Tap to try again." | Android only; the iPhone trigger was not reproduced |
+| The current set's tick box | It takes the amber accent (founder ruling) | Seen in the previous pass; already on main |
+| A crash on Back from "Keep these changes?" | Fixed from the trace: Android was creating and destroying the app-wide sheet wrapper on every sheet open and close; it is now kept. The same pattern exists on Welcome, onboarding and the two scanner screens and was not changed | Never reproduced (72 closes on the old build, 72 on the fixed one, six real Backs); on the combined build three sheets in the logger and seven outside it closed by Back, swipe or button with no crash |
+| A workout shorter than a minute | Time reads "Under 1 min" | Seen in history and on the summary ("Under 1 min", "6 min", and "9 min" after answering the length question with 9); share card tests only |
+| Edit plan rows | Each exercise row shows its still | Seen |
+| "Keep these changes?" with 14 changes | The sheet is readable | Seen |
+| Four more "1 set" plurals | Read "1 set" | No sight of them is recorded |
+
+Not done: "Short on time" from Train (shortening exists only inside a running workout); a custom exercise's per-side
+setting is lost on a cloud pull (it needs a cloud column).
+
+**Coach.** No rival measured explains each weight; the bar here was a good human coach. What a coach did better than
+the engine: a returning lifter is stepped back up instead of jumping. The engine now does that.
+
+| Found | Changed | Evidence |
+| --- | --- | --- |
+| After a break, the eased first session back was thrown away as an off day, so the next ask jumped past the old weight (100 kg, a month off, 85, then 102.5) | The first session more than 14 days after the previous one always counts; each step up after that is half the gap to the old weight, at most 10% of it, at least one normal step, on a weight the bar can make, never past the old weight until it has been matched (100 kg, 30 days: 85, 92.5, 95, 97.5, 100). A step up needs what any step up needs: an effort rating that supports it, or two sessions running at the top of the range with no rating. New line "Stepping back up after your break" | Seen in the real logger (32 days away: 85 kg on every set; four days later, the session rated, 92.5 kg on every set). Also tests: old against new over 80,000 ordinary-day cases, no differences, checked twice by an independent reviewer; 1,327 engine tests pass |
+| A readiness or "ease back in" cut was applied more than once (100 kg gave 90, 81, 81) | Applied once per session, on every set (90, 90, 90) | Seen in the real logger (a below-par answer: 95 kg on every set, and it stayed there as sets were logged) |
+| An eased weight could be one the bar or stack cannot make | Always one it can make, never under the existing 80% floor; pounds carried exactly; back-off sets rounded; the reason names the weight ("eased this to 35 kg") | Seen in the real logger; pounds and back-off sets tests only |
+| Asking another assistant about a workout | "Ask for feedback" on the workout summary, under Share workout: the exact text that will leave (the workout, what it was for, the coach's reason for each lift, a request for honest feedback), an "Include body weight" switch (off; absent when weight is withheld), a first-time notice that the text leaves Volyume, and the phone's share sheet. Absent under an open flag, a concerning score, calm mode or a failed safety read. No model runs in the app | Seen (plan workout, blank workout, from history, calm mode, eight lifts) |
+| Plain numbers got a correct recovery week called "clearly below last week" | With the coach's reasoning the same week was called "carried out exactly as planned", and a poor session was still called poor | Test record; Claude Sonnet and Haiku only, ChatGPT not tested |
+| The block review | "What got stronger" with start, end and change per lift, "Did not move", "Ended lower than they started", "What your coach changed, and why", "You did 10 of the 12 workouts planned", "Your next block" | Seen (seeded block) |
+| Injuries and limitations in the Coach handover report (Settings, and now How you train) | An "Injuries and limitations" section: what is kept out of training now, what ended in the period, weekly joint or tendon pain answers, and how many exercises were swapped or left out. Left out while figures are withheld. Units follow the person's own | Seen (PDF read in the print preview) |
+| On a below-par day with a step up due, the reason read "supported a step up of -5 kg" | It names the step that was decided (2.5 kg), then "Your readiness answer today eased this to 95 kg." | Tests only, not re-seen |
+| Ask for feedback when a readiness answer had lowered the weights | The purpose line says "normal training, a little lighter on purpose, after my answer about how I felt before starting"; the answer itself is never named | Tests only, not re-seen |
+| The summary said "First time on this workout" for a workout last done 32 days ago (it looked back four weeks only) | It says that only when the workout has never been done, and claims nothing when the four weeks hold nothing to compare with | Tests only, not re-seen |
+| The new row on How you train | It is named "Coach handover report", as in Settings, with "Your training and recorded injuries in one document, for a coach, GP or clinician" (the app's medical wording rule bans the word the first label used) | Tests only, not re-seen |
+| One word for a workout: the coach's own text said sessions in about 90 places | Now workouts | Seen on the review header and block review |
+| Page size of the coach report | A4 for non-US regions | Measured 595 x 841 with the app set to en-GB |
+| The report file after use | Removed at sign-out. On Android the file stays until the next export or sign-out, because the app cannot know when the receiving app has finished reading it | Tests only |
+| Figures and four coach faults under a concerning Wellbeing score | Review "Your week" rows, Nutrition trends labels and the live summary comparison are withheld; the Today nudge clears, "your next weekly review", a real set count, a calorie change followed up on weight alone | Seen |
+
+**Plan and progress.** Benchmark: MacroFactor, whose weight trend answers "am I on track" in its first line. Volyume
+gives real pace and planned pace one under the other (behind, narrowly). Gravl needed an account and about 47 taps of
+onboarding with two paywalls before any workout: Volyume is ahead there. Measured hands-on on 24 December 2026.
+
+| Found | Changed | Evidence |
+| --- | --- | --- |
+| A week that is different | "This week is different" on Train, under "Adjust training plan": Away from your gym, Ill or on holiday, Something hurts. A choice that does not apply is left out; fewer than two and the row is absent | Seen; the no-plan case is tests only |
+| Changing goal | Saves only on "Save changes": review first, "Nothing is saved yet", Back leaves everything as it was | Seen |
+| Entering body measurements | The form opens where tapped, first site focused, last value beside each, Next moves on; inches honoured | Seen (40 in saved) |
+| A new phone could say "Choose your plan" while the plan was still arriving | Today says what is arriving and what has; Today and Train never say "Choose your plan" during a restore; retry on failure | Seen; the plan itself still lands after 1.5 to 4 minutes on the test build |
+| The page jumped after adding a body measurement | It stays at Measurements with the new value showing | Seen |
+| Back from Block review | Returns to where it was opened | Seen |
+| The "Worth rebuilding" reason | It gives the true reason | Seen |
+
+**First run and switching.** Benchmark: Liftosaur, which reaches its first useful screen in 5 to 6 taps with nothing
+typed, and imports another app's history in about 5 taps with a preview and undo (measured hands-on on 24 December
+2026). Where Volyume stands after this pass: import is level (preview, undo, a real Hevy file) and now also tells the
+switcher what their history says; first run is 29 taps against a standard of 20 for a coaching app and stays behind
+until the founder's choices.
+
+| Found | Changed | Evidence |
+| --- | --- | --- |
+| First run took 35 taps | 29: the cursor moves on by itself, and "Full gym" ticks four pieces of equipment in one. The standard of 20 needs founder choices (section 5, item 44) | Seen |
+| Hevy's real export file was refused for its date format | It imports; dates, odd sets and new names are shown before; undo; common names matched; offered in first run | Seen |
+| Imported warm-ups and working sets were numbered together, so the first working set of a lift had no "last time" and no starting weight; bodyweight sets were stored blank and ignored | Both fixed | Seen (first working set fills in) |
+| The import result | "What your history says": where you are strong, what has been moving, what has stalled, and how the starting weights use it. Done stays docked. Strength lines are withheld under a flag or a concerning score | Seen |
+| Email confirmation gate | Ready on the app side (Settings row, Community draft check, account sheet); the server setting is unchanged | Seen on the local stack |
+| An expired sign-in while offline | Today opens and logs; it signs in by itself on reconnect; a refused sign-in goes to Welcome | Seen |
+
+**Safety.** No rival measured withholds figures, or holds a deficit for under-18s or a low BMI: Volyume is ahead, and
+this pass only made it more protective. Founder-approved.
+
+| Found | Changed | Evidence |
+| --- | --- | --- |
+| A target below maintenance when a profile becomes under 18 or under BMI 18.5 | It is raised at once, upwards only (age 17: 2,603 to 2,938; low BMI: 2,827 to 3,174; a weigh-in of 76 kg at 205 cm: 2,403 to 2,908; a normal adult unchanged) | Seen |
+| Goals while that hold applies | They and "Hold muscle, lose fat" are withheld from every goal list; the goal reads "Maintain weight" on Today, Coach, the review, history, Nutrition targets, Body metrics, plan update, the change summary and the PDF; the calorie slider cannot go below the raised figure | Seen |
+| A target the person typed themselves | It is raised too, including for people who use only the food side (1,500 to 2,105) | Seen |
+| The typed-targets sheet promised "Volyume will not change them" | "Volyume leaves them alone, unless calories fall below the minimum your body needs." | Wording change, not re-seen |
+| "Could not sign out safely" on the test rig | A rig fault: its address has a colon, which the phone's secure store refuses as a key name; production's address is valid. With a colon-free address sign-out, offline sign-out, a fresh account and an expired session all behaved | Seen |
+| A report PDF in the app's cache after sign-out | The report PDF is removed by the sign-out clean-up | Tests only |
+| The header of a weekly review the coach has not judged yet, while the deficit hold applies | It never names a lose-weight goal | Tests only |
+
+**Seen on the combined build (Android, late evening).** The day's tabs toured with no error screen, raw key or clipped
+text. Not seen on it: the weekly review and the Coach "why" sheet (the test account had no review).
+
+**Found, not fixed**, in the order to take them:
+
+1. Engine: a session eased by a readiness answer becomes the base for the next one. Measured: 100 kg topped twice,
+   102.5 kg due; a below-par day gives 95; the next normal day then asks 97.5, not 102.5, and a second below-par day
+   92.5. One tired day costs two sessions of progress. Older than today. The next engine job, with an old-against-new
+   proof.
+2. Engine: after a break, a session done at the top of the range with no effort rating holds once before stepping up
+   (the general unrated rule). Proposed: below the weight from before the break, step up unless the effort was rated
+   very hard.
+3. Engine: ordinary steps can leave the loadable grid, and pounds are rounded on the kilogram grid.
+4. "Keep these changes?" counts an added set against the routine's own count when a readiness answer served one set
+   fewer: it said "3 sets to 4" with 3 done, and "Update existing workout" would save 4. Proposed fix: when the app
+   served fewer sets than the routine holds, an added set first restores the routine's count
+   (`src/lib/workoutStructure.js`, `finishedStructure`).
+5. A set is marked PB for "most reps at that weight" when it only beats an earlier set of the same workout, or when a
+   heavier weight has already been lifted for as many reps (95 kg x 7 marked with 100 kg x 8 on record). Proposed: no
+   mark in either case.
+6. The sheet-wrapper pattern on Welcome, onboarding and the scanner screens.
+
+**Known and not fixed.** The tick speed standard (0.2 s) is not yet met for showing a second quick tick (about 0.5 s). Ordinary progression can ask
+for a weight the bar cannot make (a 20 kg lift asked for 21; a 5 kg cable stack asked for 42.75) and pound lifters are
+rounded on the kilogram grid (a held 225 lb shows 224.9); both are older than today and need their own engine pass with
+an old-against-new proof. The new-phone restore does not fetch the person's own plan first. Sign-out sometimes hit its
+20 second sync limit on the busy test PC. A custom exercise's per-side setting is lost on a cloud pull. Imports made
+before the numbering fix are not repaired (undo and import again).
+
 ## 4. Journeys
 
 Six core journeys are now walked end to end by the render harness
@@ -598,15 +736,18 @@ where none did.
     needed at all, given the health-data consent at sign-up, is yours (and worth a privacy read).
     *24 December: still open.*
 14. **Setup asks everything with nothing preselected** (experience, session length, days, equipment, style, check-in
-    day), by earlier rulings, so a new person makes about 31 taps and types 4 fields before Today. There is no "full
-    gym" answer for equipment. Sensible defaults would cut it; the rulings chose honesty over speed.
+    day), by earlier rulings. A new person made 35 taps before this pass and makes 29 after it, against a standard of
+    20, and types 4 fields before Today. Equipment now has a "Full gym" answer that ticks four pieces in one. Sensible
+    defaults would cut it further; the rulings chose honesty over speed.
     *24 December: still open.*
+    *24 December, evening: first run is now 29 taps (was 35) and "Full gym" ticks four pieces of equipment in one (section 3.14). The rest is still open: see item 44.*
 15. **Building the plan waits at least 3.7 seconds** by design, even when the plan is ready sooner.
     *24 December: still open.*
 16. **Prompts that open by themselves:** the feedback sheet after workouts 1 and 10, the store rating prompt, "tell
     us why" on discard, the returning-after-a-break sheet, "one side at a time?", "Log the remaining sets?", the
     scan-within-a-week advice, and the 18+ tick on joining a challenge. Each was a decision; none was removed.
     *24 December: still open.*
+    *24 December, evening: "one side at a time?" is gone: one-sided lifts log per side with no question (founder ruling, D286).*
 17. **People who choose "Just track food and weight" are never asked their units.** Weigh-ins start in stone and
     pounds (the UK default) and the switch is in Settings, not in the weigh-in sheet.
     *24 December: still open.*
@@ -616,6 +757,7 @@ where none did.
 19. **Community is step 4 of setup,** before the plan exists, with a long scroll to "Skip for now". Moving or
     shortening it changes the first-run structure.
     *24 December: still open.*
+    *24 December, evening: still open: see item 44.*
 
 20. **The Goal lock page tells everyone they picked an aggressive cut.** "You picked a goal that involves an
     aggressive cut" shows whatever the goal is (seen with a lean-gain goal). It is safety-system wording, so it was
@@ -644,6 +786,7 @@ where none did.
     and the token wipe then failed on a key built from `localhost:54321`. Likely specific to a localhost address;
     not proved against production, where this review may not sign in.
     *24 December: still open.*
+    *24 December, evening: explained. A fault of the test rig (an address with a colon, refused as a key name); production's address is valid and a colon-free address behaved (section 3.14). The 20 second sync limit is still to be checked on a real phone.*
 29. **One unexplained restart.** Once, the app reopened on "How do you want to start?" with a running workout gone.
     Thirteen later restarts, three swipe-away kills and the force-stop runs kept everything.
     *24 December: still open.*
@@ -703,6 +846,24 @@ where none did.
     still shows the weight. Whether (c) is intended is your call; (a) reads as a defect in a safety feature.
     *24 December: still open. The engine safety gaps built today (section 3.13) are separate and do not address these three faults.*
 
+**Added on the seventh pass (24 December 2026, evening). Recorded, not asked.**
+
+43. **The Coach handover report while figures are withheld.** Should it keep its "Injuries and limitations" section?
+    Built the cautious way: left out.
+    *24 December: still open.*
+44. **First run from 29 taps towards 20.** The choices: pre-select the check-in day, fold the optional body fat screen
+    into starting details, move the Community choice off first run.
+    *24 December: still open.*
+45. **ChatGPT has not been tested with the "Ask for feedback" text.** It needs a signed-in phone or browser.
+    *24 December: still open.*
+46. **A dozen exercises that could be one-sided or two-sided.** Which way each is marked.
+    *24 December: still open.*
+
+47. **For you to confirm (lead's call, D295):** when the safety raise applies to someone who uses only the food side and
+    has no training days set, maintenance is worked out at the engine's lowest activity band, light (as for anyone
+    training 0 to 2 days a week). A sedentary assumption would raise the target less.
+    *24 December: built this way; open for reversal.*
+
 ## 6. What needs a real phone or an emulator
 
 The same list as numbered steps with the expected result for each is in
@@ -749,6 +910,14 @@ From the changes in this pass (each is correct in code and tests, none has been 
 - The clip camera's controls over a bright scene after the change of shape.
 - Placeholders on a slow phone: that the Coach tab, Edit session and sign-in methods do not jump when the content
   arrives, and that a screen reader says "Loading" once.
+
+From the seventh pass (3.14), none seen on an iPhone (checklist 233 onwards):
+- **iPhone:** everything in 3.14, and first of all the guide video when sound is pressed (the trigger was only handled
+  on Android; it was not reproduced on iPhone).
+- **Tick speed** on a real phone with a release build, against the 0.2 s standard: met on the test build for accepting the
+  next touch (173 ms median), not yet for showing a second quick tick (about 0.5 s).
+- Sign-out on a real phone, against its 20 second sync limit.
+- How long a new phone takes to show the person's own plan (1.5 to 4 minutes on the test build).
 
 ### 6.1 What the emulator passes settled, and what still needs a phone (2026-12-23)
 
@@ -858,6 +1027,11 @@ After the fourth pass (3.11): Community "Feedback and states" and "Trust" are **
 After the sixth pass (3.13): no cell in these tables changes on the strength of it, except that the share screen was
 seen on the emulator in both palettes and both units. The rest of that day's changes are tests only or were not seen;
 the screen-by-screen position is in [`ux-review-coverage-2026-12-24.md`](ux-review-coverage-2026-12-24.md).
+
+After the seventh pass (3.14), on the Android emulator: Coach "Joined-up" is **E+** (the Today nudge clears; a calorie
+change is followed up); First run and sign-in "Joined-up" is **E+** (imported history now gives "last time" and a
+starting weight). Workout logger "Speed" stays **P**: the tick speed was measured and the standard is not yet met for a second quick tick. No
+iPhone cell changes.
 
 What the E cells rest on: a new account taken from Welcome through consent, setup and the first workout, food and
 weigh-in; a lived-in account used across all five tabs for a day's worth of logging; an audit of every prompt,

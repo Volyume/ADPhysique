@@ -155,7 +155,7 @@ export function reEntryOutcome(answer, { sessionBound = true } = {}) {
         answer, easeReturn: true, changesQueue: false,
         because: 'athlete_reports_no_training',
         note: sessionBound
-          ? 'Your coach will start you back a little easier for this session. Your programme is unchanged.'
+          ? 'Your coach will start you back a little easier for this workout. Your programme is unchanged.'
           : 'Thanks for letting your coach know. Your programme is unchanged.',
       };
     case RE_ENTRY_ANSWER.CONTINUE:

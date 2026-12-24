@@ -1,3 +1,4 @@
+// RE-POINTED (lead ruling 2026-12-24): coach text says "workout", not "session"; the wording pins below follow.
 /**
  * coachStory.test.js — Campaign 18 jobs 10, 12, 18 and 20.
  *
@@ -70,7 +71,7 @@ describe('THE FOUNDER\'S SECOND EXAMPLE: not enough food logging', () => {
   test('the training is still described normally: no punishment for not logging', () => {
     const text = storyLines(story).join(' ');
     expect(text).toMatch(/main lifts are still moving up/i);
-    expect(text).toMatch(/You trained 4 of 4 sessions/);
+    expect(text).toMatch(/You did 4 of 4 workouts/);
   });
 
   test('BOTH are left alone, and both are named', () => {

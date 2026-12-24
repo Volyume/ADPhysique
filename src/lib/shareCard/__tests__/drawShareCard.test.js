@@ -306,10 +306,9 @@ describe('lead render-review pins (source guards)', () => {
   test('the session Time stat box is gated on a real duration, never a raw "0m"', () => {
     // Lead render review 2026-08-17: a zero-length session drew a "0m" TIME
     // box -- the exact raw failure the share-card inventory audit flagged.
-    // Below one minute there is no honest time to show, so the box must be
-    // conditional, and no unconditional zero-defaulted duration string may
-    // return.
-    expect(SRC).toMatch(/if \(\(p\.duration \|\| 0\) >= 1\) stats\.push\(\{ label: 'Time'/);
+    // Re-pinned 2026-12-24: it now says what the summary says ("Under 1 min"),
+    // from the one formatter, and stays conditional on a recorded length.
+    expect(SRC).toMatch(/const time = workoutMinutes\(p\.duration\);\s*if \(time\) stats\.push\(\{ label: 'Time'/);
     expect(SRC).not.toMatch(/value: `\$\{p\.duration \|\| 0\}m`/);
   });
 

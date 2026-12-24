@@ -41,9 +41,10 @@ describe('F-140 headings and the one main action', () => {
     expect(SRC).toMatch(/disabledReason="Choose what you are focused on to continue"/);
   });
 
-  test('the footnote agrees with the button: saving updates the targets, then shows what changed', () => {
+  test('the footnote agrees with the button: the new targets are shown first and nothing is saved until confirmed', () => {
     expect(SRC).not.toContain('Changing your goals updates your plan targets immediately.');
-    expect(SRC).toContain('Saving updates your calorie and protein targets straight away, then shows what changed.');
+    // RE-PINNED 2026-12-24 (trust fault): the button used to save before the review it promised.
+    expect(SRC).toContain('Next you see your new calorie and protein targets. Nothing is saved until you confirm.');
   });
 });
 
@@ -87,7 +88,9 @@ describe('F-140 hard bounds: the save is untouched', () => {
       'await saveLocalProfile(user.id, updatedProfile);',
       'await saveNutritionTargets(user.id, nextTargets);',
     ]) expect(PHASE_SAVE).toContain(call);
-    expect(SRC).toContain('await saveGoalPhase({');
-    expect(SRC).toContain("navigation.replace('GoalChangeSummary', goalChangeSummaryParams({");
+    // RE-PINNED 2026-12-24: the form previews and pushes the review, so Back keeps the edits; the review saves.
+    expect(SRC).toContain('await previewGoalPhase({');
+    expect(SRC).not.toContain('saveGoalPhase({');
+    expect(SRC).toContain("navigation.navigate('GoalChangeSummary', {");
   });
 });

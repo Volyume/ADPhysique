@@ -13,7 +13,8 @@ import * as haptics from '../../lib/haptics';
 import { useCommunityUnseenCount } from '../../lib/community/unseen';
 import { openCommunityDoor } from '../../lib/community/communityDoor';
 import { redesignTokens } from '../../styles/theme';
-import { DesignText } from './TodayDesign';
+import useAppStore from '../../store/useAppStore';
+import { DesignText, TodayAttentionRow } from './TodayDesign';
 
 const pv = redesignTokens;
 
@@ -71,15 +72,39 @@ export function TodayHeaderDoors({ navigation }) {
   );
 }
 
-/** One muted line under the header while the phone reports no network (S11). */
+/**
+ * One muted line under the header while the phone reports no network (S11), or while the sign-in on
+ * this phone is waiting for one (src/lib/savedAccount.js).
+ */
 export function TodayOfflineNotice() {
   const offline = useIsOffline();
-  if (!offline) return null;
+  const signInPending = useAppStore((s) => s.signInPending);
+  if (!offline && !signInPending) return null;
   return (
-    <View accessibilityRole="text" accessibilityLiveRegion="polite" style={styles.notice} testID="offline-notice">
-      <DesignText role="detailSmall" muted>Offline. Changes are saved on this phone.</DesignText>
+    <TodayNoticeLine testID="offline-notice">
+      {signInPending
+        ? 'Offline. Changes are saved on this phone. You will be signed in again when you are back online.'
+        : 'Offline. Changes are saved on this phone.'}
+    </TodayNoticeLine>
+  );
+}
+
+/** One muted line in the same slot, spoken as it changes. */
+function TodayNoticeLine({ children, testID }) {
+  return (
+    <View accessibilityRole="text" accessibilityLiveRegion="polite" style={styles.notice} testID={testID}>
+      <DesignText role="detailSmall" muted>{children}</DesignText>
     </View>
   );
+}
+
+/** The restore onto a new phone (useDeviceRestore): what has arrived, when it is all here, and a retry if it failed. */
+export function TodayRestoreNotice({ restore }) {
+  if (!restore.line) return null;
+  if (restore.status === 'failed') {
+    return <TodayAttentionRow text={restore.line} actionLabel="Try again" onPress={restore.retry} testID="restore-failed" />;
+  }
+  return <TodayNoticeLine testID="restore-notice">{restore.line}</TodayNoticeLine>;
 }
 
 const styles = StyleSheet.create({

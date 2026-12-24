@@ -70,6 +70,12 @@ describe('SwitchRow', () => {
     expect(minOf(two)).toBe(64);
   });
 
+  test('the text column is centred on the switch, so a one-line title shares its centre line', () => {
+    const tree = render(<SwitchRow title="Show my gym" value onValueChange={() => {}} />);
+    const column = tree.root.findAll((n) => n.props?.style && flat(n.props.style).flex === 1 && flat(n.props.style).alignSelf === 'stretch')[0];
+    expect(flat(column.props.style).justifyContent).toBe('center');
+  });
+
   test('the switch carries the label and the change handler', () => {
     const onValueChange = jest.fn();
     const tree = render(<SwitchRow title="Show my gym" value={false} onValueChange={onValueChange} accessibilityLabel="Show my gym" />);

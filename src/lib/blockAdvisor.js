@@ -191,7 +191,7 @@ function detectSignals(checkins, extra = {}) {
   const soreness = latest.sorenessScore ?? 3;
   const prevSoreness = checkins[1]?.sorenessScore ?? null;
   if (soreness >= 4 && prevSoreness !== null && prevSoreness >= 4) {
-    signals.push({ type: 'soreness', severity: 'high', label: 'High soreness carrying over into sessions', data: soreness });
+    signals.push({ type: 'soreness', severity: 'high', label: 'High soreness carrying over into workouts', data: soreness });
   } else if (soreness >= 4) {
     signals.push({ type: 'soreness', severity: 'medium', label: 'Soreness higher than normal this week', data: soreness });
   }
@@ -241,7 +241,7 @@ function detectSignals(checkins, extra = {}) {
     signals.push({
       type: 'performance_drop',
       severity: 'high',
-      label: 'Your estimated max is down on two of your main lifts since your last session of each',
+      label: 'Your estimated max is down on two of your main lifts since you last trained each',
       data: drops.length,
     });
   }
@@ -863,7 +863,7 @@ async function buildProgrammeReview(userId, activeBlock) {
   // deliberately not applied here: at a block boundary an exercise the user
   // is already running is not made invalid by a curation tier change.
   void isAutoEligible;
-  return { ...proposal, copy: verdictCopy(proposal.verdict, { changedCount: proposal.changedCount }) };
+  return { ...proposal, copy: verdictCopy(proposal.verdict, { changedCount: proposal.changedCount, reasons: proposal.reasons, changes: proposal.changes }) };
 }
 
 export async function getBlockAdvice(userId, activeBlock, userProfile, { isPro = false } = {}) {
@@ -980,7 +980,7 @@ export async function getBlockAdvice(userId, activeBlock, userProfile, { isPro =
       action: 'in_recovery',
       reviewHeadsUp,
       headline: 'Recovery week is active',
-      body: `Your recovery week's sessions are lighter: roughly half the sets, the same exercises and easy effort. This is not a step backwards. Your body rebuilds when the hard work eases off, so this is the week the last few weeks turn into progress. Full training again next week.`,
+      body: `Your recovery week's workouts are lighter: roughly half the sets, the same exercises and easy effort. This is not a step backwards. Your body rebuilds when the hard work eases off, so this is the week the last few weeks turn into progress. Full training again next week.`,
       signals,
       nextBlock,
       blockStatus,
@@ -1098,7 +1098,7 @@ export async function getBlockAdvice(userId, activeBlock, userProfile, { isPro =
     body: weeksLeft === 1
       ? `One more week before your recovery week. This week is the peak of your block, its hardest week.`
       : weeksLeft === 0
-        ? `This is your recovery week. Sessions are lighter so everything can settle.`
+        ? `This is your recovery week. Workouts are lighter so everything can settle.`
         : `Training is going well. Stay on plan.`,
     signals,
     nextBlock: null,
@@ -1121,7 +1121,7 @@ function buildEarlyDeloadBody(signals, latestCheckin, blockStatus) {
   const jointSig   = signals.find(s => s.type === 'joint_pain_persistent');
 
   if (energySig?.severity === 'high') parts.push('energy is very low');
-  if (sorenessSig?.severity === 'high') parts.push('soreness is carrying over into sessions');
+  if (sorenessSig?.severity === 'high') parts.push('soreness is carrying over into workouts');
   if (sleepSig) parts.push(`sleep is below ${sleepSig.data?.toFixed(1) ?? '6'}h`);
   if (zSig?.severity === 'high') parts.push('your overall readiness is well below your usual level');
   if (dropSig) parts.push('your estimated max is down on two of your main lifts');
@@ -1136,7 +1136,7 @@ function buildEarlyDeloadBody(signals, latestCheckin, blockStatus) {
     ? `You are in week ${weeksIn}. `
     : '';
 
-  return `${signalText}${timing}This is a picture of how you have been recovering, not an instruction. Your plan sets your sessions.`;
+  return `${signalText}${timing}This is a picture of how you have been recovering, not an instruction. Your plan sets your workouts.`;
 }
 
 function buildHeadsUpBody(signals, blockStatus) {
@@ -1160,5 +1160,5 @@ function buildHeadsUpBody(signals, blockStatus) {
     ? `Your recovery week is ${weeksToRecovery === 1 ? 'next week' : `${weeksToRecovery} weeks away`}. `
     : '';
 
-  return `${obsText}${timing}Your plan sets your sessions, and your next check-in will show whether this has changed. Focus on sleep and eating enough.`;
+  return `${obsText}${timing}Your plan sets your workouts, and your next check-in will show whether this has changed. Focus on sleep and eating enough.`;
 }

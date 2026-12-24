@@ -74,7 +74,7 @@ export function buildReadinessSummary({
     const trainedRecently = Number.isFinite(Number(lastSession?.startedAt))
       && (nowMs - Number(lastSession.startedAt)) <= 14 * 86400000;
     return trainedRecently
-      ? { tone: 'recover', line: 'Recovery week, lighter sessions' }
+      ? { tone: 'recover', line: 'Recovery week, lighter workouts' }
       : { tone: 'recover', line: 'Recovery week, pick up whenever suits you' };
   }
 

@@ -70,7 +70,8 @@ describe('every LAST cell opens its exact session (defect 14)', () => {
     expect(ACTIVE).not.toMatch(/openLast\((warm|isWarmupEntry)\s*\?/);
     expect(ACTIVE).not.toMatch(/openLast\(n - 1\)|openLast\(progressNum - 1\)|openLast\(workingLogged\)/);
     expect(ACTIVE).toContain('onPressLast: lc ? () => openLast(lc) : undefined,');
-    expect(ACTIVE).toContain('onPressLast: nextLast ? () => openLast(nextLast) : undefined,');
+    // RE-PINNED (competitor list row 9, 24 Dec 2026): on the set being entered the tap fills both boxes.
+    expect(ACTIVE).toContain('onPressLast: nextLast && !perSide ? applyLastSetForNext : undefined,');
     expect(ACTIVE).toContain("session: lc?.sessionKey ?? 'latest',");
   });
 

@@ -38,6 +38,7 @@ import Icon from '../../Icon';
 import Press from '../../Press';
 import { StatusMark } from '../../WorkoutMarks';
 import { redesignTokens } from '../../../styles/theme';
+import { plural } from '../../../lib/displayFormat';
 
 const pv = redesignTokens;
 
@@ -167,7 +168,7 @@ export function ExercisesSheet({ visible, onClose, sessionName, items, entries =
                 if (it.current) status = 'Now';
                 else if (it.skipped) status = 'Left out for time';
                 else if (it.complete) status = 'Done';
-                else if (it.done > 0) status = `${it.done} of ${it.total} sets`;
+                else if (it.done > 0) status = `${it.done} of ${it.total} ${plural(it.total, 'set')}`;
                 else status = 'Not started';
                 const state = it.current ? 'current' : it.complete ? 'done' : it.skipped ? 'left out' : 'to do';
                 const name = it.name || 'exercise';

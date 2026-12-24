@@ -38,7 +38,8 @@ import { useNavTheme, useStackOptions } from './navTheme';
 // hides the open sheet itself.
 import { SheetIsolationBoundary } from '../lib/sheetA11yIsolation';
 import useAppStore from '../store/useAppStore';
-import { getSupabaseClient, hasStoredAuthSession } from '../lib/supabase';
+import { getSupabaseClient, hasStoredAuthSession, readStoredAuthSession } from '../lib/supabase';
+import { readSavedAccount } from '../lib/savedAccount';
 // Campaign 24 Wave E: the pure boot-time auth presentation decision (the
 // startup auth-hydration flash fix — see the give-up branch in the render).
 import { classifyAuthBoot, classifyFreshInstall, classifySessionRead } from '../lib/authBootGate';
@@ -423,6 +424,8 @@ function heroZoomOptions(extra) {
 // definition and one name per hosting stack, never a copy of the options.
 // Guarded by navigation/__tests__/sharedScreens.guard.test.js.
 const SHARED_SCREENS = {
+  GoalChangeSummary: { component: GoalChangeSummaryScreen, options: { headerShown: false } },
+  Import: { component: ImportScreen, options: { headerShown: false } },
   // A2: the builder is one screen in Today's stack and Train's, so "Build a workout" from Train
   // stays in Train (a navigate to a sibling tab's route would switch the tab bar to Today).
   BuildWorkout: { component: BuildWorkoutScreen, options: { headerShown: false } },
@@ -675,6 +678,8 @@ function PlansStack({ navigation }) {
     <Stack.Navigator screenOptions={{ ...useStackOptions(), ...(useStackMotionOverride() || {}) }}>
       <Stack.Screen name="Plans" component={PlansScreen} options={{ headerShown: false }} />
       <Stack.Screen name="PlanUpdate" component={PlanUpdateScreen} options={{ headerShown: false }} />
+      {/* The review of a goal-only change, pushed over Adjust training plan so Back returns to it. */}
+      {sharedScreen('GoalChangeSummary')}
       <Stack.Screen name="PlanDetail" component={PlanDetailScreen} options={{ headerShown: false, ...heroZoomTransition }} />
       <Stack.Screen name="RoutineDetail" component={RoutineDetailScreen} options={{ headerShown: false, ...heroZoomTransition }} />
       {sharedScreen('ExerciseDetail')}
@@ -884,10 +889,10 @@ function ProfileStack({ navigation }) {
       <Stack.Screen name="CoachHeldHistory" component={CoachHeldHistoryScreen} options={{ headerShown: false }} />
       <Stack.Screen name="BlockReflection" component={BlockReflectionScreen} options={{ headerShown: false }} />
       <Stack.Screen name="ProGoalSetup" component={ProGoalSetupScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="GoalChangeSummary" component={GoalChangeSummaryScreen} options={{ headerShown: false }} />
+      {sharedScreen('GoalChangeSummary')}
       <Stack.Screen name="GoalLockConsent" component={GoalLockConsentScreen} options={{ headerShown: false }} />
       {sharedScreen('NotificationSettings')}
-      <Stack.Screen name="Import" component={ImportScreen} options={{ headerShown: false }} />
+      {sharedScreen('Import')}
       {/* F-039: "Coaching reminders" is the old second door; both names open the one Reminders screen. */}
       {sharedScreen('CoachingReminders')}
       <Stack.Screen name="WellbeingCheck" component={WellbeingCheckScreen} options={{ headerShown: false }} />
@@ -1070,6 +1075,8 @@ function ProOnboardingStack() {
       {sharedScreen('ChallengeJoin')}
       {/* Founder brief 2026-10-19: coaching-first onboarding with an optional
           quick start. The choice screen is the initial route. */}
+      {/* History from another app, offered on StartChoice. */}
+      {sharedScreen('Import')}
       <Stack.Screen name="StartChoice" component={StartChoiceScreen} />
       <Stack.Screen name="ProOnboarding" component={ProOnboardingScreen} />
       {/* Same pre-B2 residue as FirstRunStack (D95, AUDIT-ROUTES 5.7):
@@ -1331,6 +1338,20 @@ const BOOT_STALL_REPORT_MS = 30000;
 // not raw console.*, so every fault is captured with a scope and shipped like
 // the rest. Lazy-require keeps this file's no-top-level-errorLog idiom and can
 // never throw out of a boot path.
+/** The phone says it has no network. Bounded, and unknown is "no": only a plain answer opens early. */
+async function phoneIsOffline() {
+  try {
+    // eslint-disable-next-line global-require
+    const NetInfo = require('@react-native-community/netinfo').default;
+    const state = await Promise.race([
+      NetInfo.fetch(), new Promise((resolve) => { setTimeout(() => resolve(null), 1500); }),
+    ]);
+    return state?.isConnected === false;
+  } catch (_) {
+    return false;
+  }
+}
+
 function _bootLog(level, scope, err) {
   try {
     // eslint-disable-next-line global-require
@@ -1435,6 +1456,8 @@ export default function RootNavigator() {
   // flashing WelcomeStack at a still-resolving user (classifyAuthBoot,
   // src/lib/authBootGate.js).
   const authGenuinelyResolvedRef = useRef(false);
+  // The app is open from this phone's saved sign-in, which the server has not confirmed yet (openSavedAccount).
+  const savedAccountRef = useRef(false);
   const [authGaveUp, setAuthGaveUp] = useState(false);
   const [authRetrying, setAuthRetrying] = useState(false);
   // Read fail-quiet to false: a fresh install (no marker, or a failed
@@ -1905,11 +1928,7 @@ export default function RootNavigator() {
         // meanwhile were refused, so run it now, as the consent screen
         // does after a grant. The runner re-checks consent itself.
         // eslint-disable-next-line global-require
-        const { syncAll } = require('../lib/sync');
-        useAppStore.getState().markCloudSyncing();
-        syncAll({ userId: uid, localUserId: uid, triggeredBy: 'manual' })
-          .then(() => useAppStore.getState().markCloudSyncComplete())
-          .catch((err) => useAppStore.getState().markCloudSyncError(err?.message));
+        require('../lib/deviceRestore').runSignInRestore({ userId: uid, triggeredBy: 'manual' }).catch(() => {});
       }
     } catch (e) {
       _bootLog('warn', 'RootNavigator.consentRetry', e);
@@ -2066,6 +2085,77 @@ export default function RootNavigator() {
       return transition;
     }
 
+    // The account's own values from this phone. One copy, for a confirmed session and for a sign-in
+    // opened from the phone while the server cannot be reached.
+    async function hydrateLocalAccount(userId) {
+      // Hydrate userProfile + units + barWeight from local
+      // AsyncStorage so name, units, plate weight all survive an
+      // app restart for cloud-signed-in users. Previously the
+      // bootstrap path skipped this entirely if a cloud session
+      // existed, the result was firstName disappearing and the
+      // user seeing their email everywhere instead. The cloud
+      // restore also runs on session-restore (INITIAL_SESSION), so
+      // the two can finish in either order.
+      try {
+        const PROFILE_KEY_PFX = '@volyume_user_profile_';
+        const raw = await AsyncStorage.getItem(PROFILE_KEY_PFX + userId);
+        if (raw) {
+          // eslint-disable-next-line global-require
+          const { migrateProfileGoals } = require('../lib/coachingGoals');
+          const profile = migrateProfileGoals(JSON.parse(raw));
+          // The gym unit is the profile's explicit gymUnits choice
+          // (absent means kg), set in the same write. The saved
+          // `units` and the body-weight unit are never consulted.
+          const hydratedBodyUnits = profile?.bodyWeightUnits || useAppStore.getState().bodyWeightUnits;
+          const hydratedGymUnit = gymUnitOfProfile(profile);
+          useAppStore.setState({
+            userProfile: profile,
+            units: hydratedGymUnit,
+            gymUnits: hydratedGymUnit,
+            barWeight: profile?.barWeight || useAppStore.getState().barWeight,
+            bodyWeightUnits: hydratedBodyUnits,
+          });
+          // The Wellbeing check score is in the profile just loaded. App.js asks for the engine's calorie
+          // target at launch too, but that can run before this read has landed and then sees no score, so a
+          // chosen target below the engine's stood until the next foreground (founder, 24 Dec 2026).
+          // eslint-disable-next-line global-require
+          try { require('../lib/energyChoiceEnforce').enforceEnergyChoice(userId).catch(() => {}); } catch (_) {}
+        }
+      } catch (_) {
+        // Corrupt or missing, fall through; user can re-onboard
+        // or the cloud restore will fill it in on next SIGNED_IN.
+      }
+    }
+
+    // Open on this phone's own data when the sign-in is still good but cannot be renewed for want of
+    // a network (src/lib/savedAccount.js holds the rules, and fails closed). No session is
+    // published: nothing is sent, and the first renewed token runs the ordinary enter pipeline.
+    // Only once the database is open, so no screen reads an empty phone.
+    async function openSavedAccount({ expiredOnly = false } = {}) {
+      if (savedAccountRef.current) return true;
+      if (!localReady || useAppStore.getState().user) return false;
+      const saved = await readSavedAccount({
+        storage: AsyncStorage, readSession: readStoredAuthSession, expiredOnly,
+      });
+      // A real answer may have landed while the phone was being read.
+      if (!saved || useAppStore.getState().user || authGenuinelyResolvedRef.current) return savedAccountRef.current;
+      savedAccountRef.current = true;
+      await hydrateLocalAccount(saved.id);
+      useAppStore.setState({ firstRunComplete: true, firstRunChecked: true });
+      useAppStore.getState().setHealthConsent(true, true); // readSavedAccount answered from the recorded consent
+      useAppStore.getState().setSignInPending(true);
+      setUser(saved);
+      setAuthLoading(false);
+      // Not a guess to be retried: signing out from here goes to Welcome, never to the retry state.
+      authGenuinelyResolvedRef.current = true;
+      setAuthGaveUp(false);
+      setInitialAuthResolved(true);
+      // eslint-disable-next-line global-require
+      try { require('../lib/errorLog').logInfo('RootNavigator.openedFromSavedSignIn', 'offline, token expired'); } catch (_) {}
+      return true;
+    }
+    let localReady = false;
+
     async function bootstrap() {
       try {
         // checkFirstRun / checkTier are AsyncStorage-only (see
@@ -2092,6 +2182,9 @@ export default function RootNavigator() {
         // stays fire-and-forget, exactly as before, only its start
         // moved earlier.)
         await tierPromise;
+        localReady = true;
+        // No network at all: the renewal below retries for up to half a minute before it says so.
+        if (await phoneIsOffline()) await openSavedAccount({ expiredOnly: true });
 
         try {
           const client = getSupabaseClient();
@@ -2112,6 +2205,7 @@ export default function RootNavigator() {
               sessionResult = { data: { session: null }, error: readErr };
             }
             if (classifySessionRead(sessionResult) === 'unresolved') {
+              if (await openSavedAccount()) return;
               _bootLog('warn', 'RootNavigator.bootstrap.sessionUnresolved', sessionResult?.error);
               setAuthLoading(false);
               // A refresh error means a stored session exists on this
@@ -2129,43 +2223,7 @@ export default function RootNavigator() {
               setSession(session);
               setUser(session.user);
 
-              // Hydrate userProfile + units + barWeight from local
-              // AsyncStorage so name, units, plate weight all survive an
-              // app restart for cloud-signed-in users. Previously the
-              // bootstrap path skipped this entirely if a cloud session
-              // existed, the result was firstName disappearing and the
-              // user seeing their email everywhere instead. The cloud
-              // restore also runs on session-restore (INITIAL_SESSION), so
-              // the two can finish in either order.
-              try {
-                const PROFILE_KEY_PFX = '@volyume_user_profile_';
-                const raw = await AsyncStorage.getItem(PROFILE_KEY_PFX + session.user.id);
-                if (raw) {
-                  // eslint-disable-next-line global-require
-                  const { migrateProfileGoals } = require('../lib/coachingGoals');
-                  const profile = migrateProfileGoals(JSON.parse(raw));
-                  // The gym unit is the profile's explicit gymUnits choice
-                  // (absent means kg), set in the same write. The saved
-                  // `units` and the body-weight unit are never consulted.
-                  const hydratedBodyUnits = profile?.bodyWeightUnits || useAppStore.getState().bodyWeightUnits;
-                  const hydratedGymUnit = gymUnitOfProfile(profile);
-                  useAppStore.setState({
-                    userProfile: profile,
-                    units: hydratedGymUnit,
-                    gymUnits: hydratedGymUnit,
-                    barWeight: profile?.barWeight || useAppStore.getState().barWeight,
-                    bodyWeightUnits: hydratedBodyUnits,
-                  });
-                  // The Wellbeing check score is in the profile just loaded. App.js asks for the engine's calorie
-                  // target at launch too, but that can run before this read has landed and then sees no score, so a
-                  // chosen target below the engine's stood until the next foreground (founder, 24 Dec 2026).
-                  // eslint-disable-next-line global-require
-                  try { require('../lib/energyChoiceEnforce').enforceEnergyChoice(session.user.id).catch(() => {}); } catch (_) {}
-                }
-              } catch (_) {
-                // Corrupt or missing, fall through; user can re-onboard
-                // or the cloud restore will fill it in on next SIGNED_IN.
-              }
+              await hydrateLocalAccount(session.user.id);
 
               // Server-authoritative tier, enforcement point after beta.
               // During beta this guards against spurious pro → free
@@ -2314,6 +2372,8 @@ export default function RootNavigator() {
     // Wave E: releasing here without a genuine getSession answer is a
     // GIVE-UP, not a resolution — recorded so the render can hold a
     // previously-signed-in device on the bounded retry state.
+    // Just before it, a phone whose renewal is still hanging opens on its own data instead.
+    const savedAccountTimer = setTimeout(() => { openSavedAccount({ expiredOnly: true }).catch(() => {}); }, 7000);
     const authLatchTimer = setTimeout(() => {
       if (!authGenuinelyResolvedRef.current) setAuthGaveUp(true);
       setInitialAuthResolved(true);
@@ -2324,6 +2384,9 @@ export default function RootNavigator() {
       const client = getSupabaseClient();
       if (client) {
         const { data } = client.auth.onAuthStateChange(async (event, session) => {
+          // The first answer is a null session when the token could not be renewed offline. It is not
+          // a sign-out (that is SIGNED_OUT), so it does not close an app open from this phone's sign-in.
+          if (event === 'INITIAL_SESSION' && !session && savedAccountRef.current) return;
           // CRITICAL: capture the local user id BEFORE setUser
           // replaces it with the cloud session user. Without this, the
           // migrateLocalUserId check below ("are these different?") is
@@ -2340,6 +2403,9 @@ export default function RootNavigator() {
           // bundle reload (dev / Expo Go) would skip the restore + tier + sync.
           if (event === 'SIGNED_OUT') {
             _lastAuthEnter = { uid: null, at: 0 };
+            savedAccountRef.current = false;
+            useAppStore.getState().setSignInPending(false);
+            useAppStore.getState().setDeviceRestore('idle');
             // Every sign-out is an account boundary, including sign-outs
             // initiated outside the normal UI wrapper (sync recovery, token
             // revocation, rejected account switch). Invalidate both the
@@ -2368,8 +2434,12 @@ export default function RootNavigator() {
             } catch (_) { /* lib not loadable in this env */ }
           }
 
+          // A renewed token is the sign-in for an app that opened from the phone alone, while that same
+          // account is still the one open (never after a sign-out).
+          const confirmsSavedSignIn = event === 'TOKEN_REFRESHED' && savedAccountRef.current
+            && !!session?.user?.id && localUserIdBeforeSignIn === session.user.id;
           const isAuthEnter =
-            (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') &&
+            (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || confirmsSavedSignIn) &&
             session?.user?.id;
 
           // Guard every event carrying a session. A stale TOKEN_REFRESHED or
@@ -2378,6 +2448,8 @@ export default function RootNavigator() {
           if (session?.user?.id) {
             const admission = await preflightIncomingSession(client, session);
             if (!admission.ok) return;
+            savedAccountRef.current = false;
+            useAppStore.getState().setSignInPending(false);
           }
           // eslint-disable-next-line global-require
           try { require('../lib/errorLog').logInfo('auth.event', event, { uid: session?.user?.id ?? null, prevLocal: localUserIdBeforeSignIn }); } catch (_) {}
@@ -2655,8 +2727,6 @@ export default function RootNavigator() {
             // skipped and logged: granting consent on the Article 9 screen
             // kicks a sync immediately, and the foreground/periodic triggers
             // cover every later session once consent is cached true.
-            // eslint-disable-next-line global-require
-            const { syncAll } = require('../lib/sync');
             signInPrep.then(() => {
               if (useAppStore.getState().healthConsent !== true) {
                 try {
@@ -2668,11 +2738,9 @@ export default function RootNavigator() {
                 } catch (_) {}
                 return;
               }
-              const store = useAppStore.getState();
-              store.markCloudSyncing();
-              return syncAll({ userId: session.user.id, localUserId: session.user.id, triggeredBy: 'sign_in' })
-                .then(() => useAppStore.getState().markCloudSyncComplete())
-                .catch((err) => useAppStore.getState().markCloudSyncError(err?.message));
+              // Through the runner's syncAll; on a phone with none of their data Today says so as it lands.
+              // eslint-disable-next-line global-require
+              return require('../lib/deviceRestore').runSignInRestore({ userId: session.user.id, triggeredBy: 'sign_in' });
             }).catch(() => {});
 
             // Register this device for remote push (subscription
@@ -2693,6 +2761,7 @@ export default function RootNavigator() {
 
     return () => {
       clearTimeout(authLatchTimer);
+      clearTimeout(savedAccountTimer);
       subscription?.unsubscribe();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2707,9 +2776,16 @@ export default function RootNavigator() {
     let appStateSub = null;
     let netInfoUnsub = null;
     let prevConnected = null;
+    // Open from this phone's saved sign-in: renew it as soon as there is a network, rather than at the
+    // next refresh tick. The renewed token arrives as TOKEN_REFRESHED and runs the enter pipeline.
+    const confirmSavedSignIn = () => {
+      if (!savedAccountRef.current) return;
+      getSupabaseClient()?.auth.refreshSession().catch(() => {});
+    };
     try {
       appStateSub = AppState.addEventListener('change', (state) => {
         if (state === 'active') retryUnresolvedHealthConsentRef.current?.('foreground');
+        if (state === 'active') confirmSavedSignIn();
       });
     } catch (_) { appStateSub = null; }
     try {
@@ -2719,6 +2795,7 @@ export default function RootNavigator() {
         const connected = !!state?.isConnected;
         if (prevConnected === false && connected === true) {
           retryUnresolvedHealthConsentRef.current?.('network');
+          confirmSavedSignIn();
         }
         prevConnected = connected;
       });

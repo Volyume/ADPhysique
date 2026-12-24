@@ -36,10 +36,15 @@
  * against the engine's actual reason strings so a rewording there forces
  * re-verification here.
  *
+ * "Injuries and limitations" (coachReportLimitations.js) is the full
+ * variant's alone: the neutral variant is unchanged, and those records are
+ * not read for it.
+ *
  * The decisions rendered are the output_json written by the deterministic
  * engine at coach-run time — nothing is recomputed, so the report shows
  * what the user was actually told, week by week.
  */
+import { Platform } from 'react-native';
 import * as Sharing from 'expo-sharing';
 import {
   getRecapData,
@@ -52,10 +57,16 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WELLBEING_KEY } from './wellbeing';
 import { robustEwma } from './robustTrend';
-import { kg, kgByReps } from './format';
+import { kg } from './format';
+import { ENGINE_PHASE_LABELS, goalNameForPhaseKey, goalNameForNutritionKey } from './coachGoalLabel';
+import { plural } from './displayFormat';
+import { reportPageSize } from './reportPageSize';
 import { gymUnitOfProfile, unitWord } from './gymLoad';
 import { formatBodyWeight, kgToLbs } from './units';
+import { localDayKey } from './dayKey';
 import { deriveSafetyState } from './safetyState';
+import { limitationsHtml, readLimitations } from './coachReportLimitations';
+import { goalNamed, readDeficitHold, reviewShown, storeProfileFor } from './deficitHold';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -86,6 +97,17 @@ function fmtDate(ms) {
   return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+/**
+ * A week's phase for its heading, by the name the weekly review and the targets below use, or null. The engine saves 'maint' on a week it did not judge, whatever the goal, while
+ * that week's own label keeps the real one. When the two disagree no phase is written: "Maintenance" would be untrue,
+ * and the label's goal may be one this person must not be shown (deficitHold.js reviewShown masks by goalPhase).
+ */
+function weekPhase(w, trainingPhase) {
+  if (!w.goalPhase) return null;
+  const said = typeof w.weekLabel === 'string' ? w.weekLabel.split(' \u00b7 ')[1] : null;
+  return w.goalPhase === 'maint' && said && said !== ENGINE_PHASE_LABELS.maint ? null : goalNameForPhaseKey(w.goalPhase, trainingPhase);
+}
+
 const fmtInt = (n) => (Number.isFinite(n) ? Math.round(n).toLocaleString('en-GB') : '');
 
 // The engine's complete training-signal vocabulary ('reduce' | 'hold' |
@@ -101,7 +123,7 @@ const TRAINING_SIGNAL_LABELS = {
  * Kept separate from the export wrapper so the variants are unit-testable
  * (same split as buildDiaryHtml / exportDiaryPdf).
  */
-export function buildCoachReportHtml({ startMs, endMs, generatedAt, neutral, recap, trend, targets, weeks, gymUnit = 'kg', bodyWeightUnits = 'kg' }) {
+export function buildCoachReportHtml({ startMs, endMs, generatedAt, neutral, recap, trend, targets, weeks, limitations = null, gymUnit = 'kg', bodyWeightUnits = 'kg', trainingPhase = null }) {
   // R-2: gym weights are stored in kilograms and written in the gym unit (display only).
   const gu = unitWord(gymUnit);
   const sections = [];
@@ -113,25 +135,26 @@ export function buildCoachReportHtml({ startMs, endMs, generatedAt, neutral, rec
   // ── Training ──────────────────────────────────────────────────────────
   if (recap && recap.totalSessions > 0) {
     const lines = [
-      `<tr><td>Sessions completed</td><td class="n">${fmtInt(recap.totalSessions)}</td></tr>`,
-      `<tr><td>Average sessions per week</td><td class="n">${htmlEscape(recap.avgSessionsPerWeek ?? '')}</td></tr>`,
+      `<tr><td>Workouts completed</td><td class="n">${fmtInt(recap.totalSessions)}</td></tr>`,
+      `<tr><td>Average workouts per week</td><td class="n">${htmlEscape(recap.avgSessionsPerWeek ?? '')}</td></tr>`,
       `<tr><td>Working sets</td><td class="n">${fmtInt(recap.totalSets)}</td></tr>`,
-      `<tr><td>Total lifted (${gu})</td><td class="n">${kg(recap.tonnage, { maxDp: 0, units: gu })}</td></tr>`,
+      `<tr><td>Total lifted</td><td class="n">${kg(recap.tonnage, { maxDp: 0, units: gu })}</td></tr>`,
       `<tr><td>Different exercises trained</td><td class="n">${fmtInt(recap.uniqueExercises)}</td></tr>`,
     ].join('');
     const top = (recap.topExercises ?? [])
-      .map((t) => `<li>${htmlEscape(t.name)} (${fmtInt(t.sets)} sets)</li>`)
+      .map((t) => `<li>${htmlEscape(t.name)} (${fmtInt(t.sets)} ${plural(t.sets, 'set')})</li>`)
       .join('');
+    // `value` is the estimated max, not the weight on the bar, so it is never written as "weight x reps".
     const prs = neutral ? '' : (recap.topPRs ?? [])
-      .map((p) => `<li>${htmlEscape(p.exerciseName)}: ${htmlEscape(kgByReps(p.value, p.reps, { noLoad: null, units: gu }) || kg(p.value, { units: gu }))}</li>`)
+      .map((p) => `<li>${htmlEscape(p.exerciseName)}: ${htmlEscape(kg(p.value, { units: gu }))}${p.reps > 1 ? ` (from a set of ${fmtInt(p.reps)})` : ''}</li>`)
       .join('');
     sections.push(
       `<h2>Training</h2><table>${lines}</table>`
       + (top ? `<h3>Most trained</h3><ul>${top}</ul>` : '')
-      + (prs ? `<h3>Best lifts (ranked by estimated max)</h3><ul>${prs}</ul>` : '')
+      + (prs ? `<h3>Best lifts (estimated one-rep max)</h3><ul>${prs}</ul>` : '')
     );
   } else {
-    sections.push('<h2>Training</h2><p>No completed sessions in this period.</p>');
+    sections.push('<h2>Training</h2><p>No completed workouts in this period.</p>');
   }
 
   // ── Weight trend — full variant only ─────────────────────────────────
@@ -161,6 +184,11 @@ export function buildCoachReportHtml({ startMs, endMs, generatedAt, neutral, rec
       + `<tr><td>Weigh-ins recorded</td><td class="n">${fmtInt(trend.length)}</td></tr>`
       + '</table><p class="note">Trend weight is a smoothed average of morning weigh-ins, so single days matter less.</p>'
     );
+  }
+
+  // ── Injuries and limitations: full variant only ──────────────────────
+  if (!neutral && limitations) {
+    sections.push(limitationsHtml(limitations, { esc: htmlEscape, date: fmtDate, prose }));
   }
 
   // ── Current targets ───────────────────────────────────────────────────
@@ -205,7 +233,7 @@ export function buildCoachReportHtml({ startMs, endMs, generatedAt, neutral, rec
       rows.push(`<tr><td>Diet break</td><td>${htmlEscape(prose(w.dietBreakNote))}</td></tr>`);
     }
     if (Number.isFinite(w.sessionsCompleted) && Number.isFinite(w.sessionsPlanned)) {
-      rows.push(`<tr><td>Sessions</td><td>${fmtInt(w.sessionsCompleted)} of ${fmtInt(w.sessionsPlanned)} planned</td></tr>`);
+      rows.push(`<tr><td>Workouts</td><td>${fmtInt(w.sessionsCompleted)} of ${fmtInt(w.sessionsPlanned)} planned</td></tr>`);
     }
     // Held decisions: the reason IS the row, so a redacted reason (or a
     // safety-hold type) drops the row rather than rendering a blank.
@@ -220,7 +248,7 @@ export function buildCoachReportHtml({ startMs, endMs, generatedAt, neutral, rec
     const why = prose(w.whyThisWeek) ? `<p class="why">${htmlEscape(prose(w.whyThisWeek))}</p>` : '';
     if (!rows.length && !held && !why) return '';
     return (
-      `<h3>Week commencing ${htmlEscape(fmtDate(w.weekStart))}${!neutral && w.goalPhase ? ` · ${htmlEscape(w.goalPhase)}` : ''}</h3>`
+      `<h3>Week commencing ${htmlEscape(fmtDate(w.weekStart))}${!neutral && weekPhase(w, trainingPhase) ? ` · ${htmlEscape(weekPhase(w, trainingPhase))}` : ''}</h3>`
       + (rows.length ? `<table>${rows.join('')}</table>` : '')
       + why
       + (held ? `<p class="heldLabel">Changes held back this week, with the reason for each:</p><ul>${held}</ul>` : '')
@@ -232,7 +260,9 @@ export function buildCoachReportHtml({ startMs, endMs, generatedAt, neutral, rec
 
   const range = `${htmlEscape(fmtDate(startMs))} to ${htmlEscape(fmtDate(endMs))}`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>`
-    + 'body{font-family:-apple-system,Roboto,sans-serif;color:#1a1a18;padding:24px;}'
+    + 'body{font-family:-apple-system,Roboto,sans-serif;color:#1a1a18;margin:0;padding:0;}'
+    // The margin belongs to the page, not the body, so every page has one and not only the first.
+    + '@page{margin:24px;} h2,h3{break-after:avoid;} tr,li{break-inside:avoid;}'
     + 'h1{font-size:20px;margin:0 0 2px;} .range{color:#555;font-size:12px;margin-bottom:16px;}'
     + 'h2{font-size:15px;margin:20px 0 6px;border-bottom:1px solid #999;padding-bottom:3px;}'
     + 'h3{font-size:12px;margin:12px 0 4px;} table{width:100%;border-collapse:collapse;font-size:11px;}'
@@ -273,11 +303,13 @@ export async function gatherCoachReportData(userId, { weeks = 12, nowMs = Date.n
   // read is positive here, stricter than the helper's carried flag).
   const neutral = deriveSafetyState({ mode: wellbeing, edFlag }).suppressed || scoffPositive;
 
-  const [recap, history, weights, targets] = await Promise.all([
+  const [recap, history, weights, targets, limitations] = await Promise.all([
     getRecapData(userId, { startMs, endMs }).catch(() => null),
     getCoachOutputHistory(userId, weeks + 1).catch(() => []),
     neutral ? Promise.resolve([]) : getMorningWeights(userId, 120).catch(() => []),
     getNutritionTargets(userId).catch(() => null),
+    // A failed read leaves the section out; the report never says there is nothing recorded because of one.
+    neutral ? Promise.resolve(null) : readLimitations(userId, { startMs, endMs }).catch(() => null),
   ]);
 
   const weeksInRange = (history ?? [])
@@ -287,8 +319,18 @@ export async function gatherCoachReportData(userId, { weeks = 12, nowMs = Date.n
     (w) => Number.isFinite(w?.loggedAt) && w.loggedAt >= startMs && w.loggedAt <= endMs
   );
 
+  const { reason: held } = await readDeficitHold(userId, { targets });
+  const trainingPhase = storeProfileFor(userId)?.trainingPhase ?? null;
+  const namedTargets = targets && { ...targets, phase: goalNameForNutritionKey(targets.goal, trainingPhase, targets.phase) };
+
   let bodyWeightUnits = 'kg';
-  try { bodyWeightUnits = require('../store/useAppStore').default.getState().bodyWeightUnits || 'kg'; } catch (_) { /* kilograms */ }
+  // The gym unit is kept in the app's profile, not in the body-profile row read above, which has no such column.
+  let storedGymUnits = null;
+  try {
+    const st = require('../store/useAppStore').default.getState();
+    bodyWeightUnits = st.bodyWeightUnits || 'kg';
+    storedGymUnits = st.gymUnits ?? null;
+  } catch (_) { /* kilograms */ }
 
   return {
     bodyWeightUnits,
@@ -298,11 +340,45 @@ export async function gatherCoachReportData(userId, { weeks = 12, nowMs = Date.n
     neutral,
     recap,
     trend: robustEwma(weightsInRange),
-    // The gym unit is its own setting (never the body-weight unit); a failed profile read falls back to kilograms.
-    gymUnit: gymUnitOfProfile(bodyProfile === 'read_failed' ? null : bodyProfile),
-    targets,
-    weeks: weeksInRange,
+    // The gym unit is its own setting (never the body-weight unit); unreadable falls back to kilograms.
+    gymUnit: gymUnitOfProfile({ gymUnits: storedGymUnits }),
+    // Under 18 or a low BMI the report names no deficit goal and prints no verdict on its rate, as the weekly review does.
+    targets: held && targets && !goalNamed(targets.goal, held) ? { ...targets, phase: null }
+      : namedTargets,
+    weeks: weeksInRange.map((w) => reviewShown(w, held)),
+    trainingPhase,
+    limitations,
   };
+}
+
+/** The PDF under a name a person can recognise in a message or a folder. The printed file stands when it cannot be renamed. */
+async function namedPdf(uri, atMs) {
+  try {
+    // eslint-disable-next-line global-require
+    const FileSystem = require('expo-file-system/legacy');
+    const to = `${FileSystem.cacheDirectory}volyume_coach_report_${localDayKey(atMs)}.pdf`;
+    // Only the newest report is ever kept: an earlier one goes before this one takes its place.
+    const old = (await FileSystem.readDirectoryAsync(FileSystem.cacheDirectory).catch(() => []))
+      .filter((n) => /^volyume_coach_report_[\d-]+\.pdf$/.test(n));
+    for (const n of old) await FileSystem.deleteAsync(`${FileSystem.cacheDirectory}${n}`, { idempotent: true });
+    await FileSystem.moveAsync({ from: uri, to });
+    return to;
+  } catch (_) {
+    return uri;
+  }
+}
+
+/**
+ * Deletes the report once the share sheet has closed, on iOS only: its share call answers when the chosen app has
+ * finished with the file. Android answers when the chooser closes, while that app may still be reading (a mail draft
+ * attaches on send), so there the file stays until the next report or sign-out (fullExport.js clearExportedFiles).
+ */
+async function removeSharedReport(uri) {
+  if (Platform.OS !== 'ios') return;
+  try {
+    // eslint-disable-next-line global-require
+    await require('expo-file-system/legacy').deleteAsync(uri, { idempotent: true });
+  } catch (_) { /* sign-out clears it */ }
 }
 
 /**
@@ -316,14 +392,18 @@ export async function gatherCoachReportData(userId, { weeks = 12, nowMs = Date.n
 export async function exportCoachReportPdf({ userId, weeks = 12 } = {}) {
   const data = await gatherCoachReportData(userId, { weeks });
   const nothing =
-    (!data.recap || !data.recap.totalSessions) && !data.weeks.length && !data.targets;
+    (!data.recap || !data.recap.totalSessions) && !data.weeks.length && !data.targets && !data.limitations;
   if (nothing) return { empty: true };
 
   const html = buildCoachReportHtml(data);
   // eslint-disable-next-line global-require
   let Print; try { Print = require('expo-print'); } catch (_) { Print = null; }
   if (!Print?.printToFileAsync) return { unavailable: true };
-  const { uri } = await Print.printToFileAsync({ html });
+  // An earlier export that was interrupted left its file in the printer's folder.
+  // eslint-disable-next-line global-require
+  await require('./fullExport').clearPrintedFiles();
+  const { uri: printed } = await Print.printToFileAsync({ html, ...reportPageSize() });
+  const uri = await namedPdf(printed, data.generatedAt);
   let shared = false;
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(uri, {
@@ -332,6 +412,7 @@ export async function exportCoachReportPdf({ userId, weeks = 12 } = {}) {
       UTI: 'com.adobe.pdf',
     });
     shared = true;
+    await removeSharedReport(uri);
   }
   return { fileUri: uri, shared };
 }

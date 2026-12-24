@@ -79,7 +79,7 @@ export default [
     // exercise-library-expansion-2026-09-05 nullAxisAnnotation (EL-6): the
     // cue's own "hands on the floor for balance" places the hands under
     // load.
-    overrides: { demands: { weightBearingHands: true } },
+    overrides: { laterality: "unilateral", demands: { weightBearingHands: true } },
     setup: "Kneel with one leg out wide, hands on the floor for balance.",
     execution: "Rock your hips back towards your heel until you feel a stretch on the inner thigh of the straight leg, then return forward.",
     watch: "Rocking back through a rounded back instead of the hips hides the stretch you are after.",
@@ -361,6 +361,7 @@ export default [
     fatigueCost: 3, sfr: 4,
     subregion: null,
     loadCharacter: "grind",
+    overrides: { laterality: "unilateral" },
     setup: "Lie on your side, top foot resting on a bench and bottom leg hovering underneath.",
     execution: "Lift your bottom leg towards the bench by squeezing your inner thigh, then lower under control.",
     watch: "Letting your hips drop back towards the floor takes the work off the inner thigh.",
@@ -560,6 +561,7 @@ export default [
     fatigueCost: 1, sfr: 4,
     subregion: "pumper",
     loadCharacter: "grind",
+    overrides: { laterality: "unilateral" },
     setup: "Start on hands and knees with your back flat.",
     execution: "Keeping your knee bent, drive one foot up towards the ceiling by squeezing your glute, then lower without touching the floor.",
     watch: "Arching your lower back to lift the foot higher moves the work away from the glute.",
@@ -591,6 +593,7 @@ export default [
     fatigueCost: 2, sfr: 4,
     subregion: "gastro",
     loadCharacter: "grind",
+    overrides: { laterality: "unilateral" },
     setup: "Stand on the balls of both feet on a step, heels hanging off.",
     execution: "Rise up using both legs, then shift your weight to one leg and lower that heel down slowly.",
     watch: "Lowering quickly instead of taking your time defeats the purpose.",
@@ -994,6 +997,7 @@ export default [
     fatigueCost: 1, sfr: 3,
     subregion: null,
     loadCharacter: "grind",
+    overrides: { laterality: "unilateral" },
     setup: "Lie on your side, head hanging slightly off the edge of a bench.",
     execution: "Lower your head towards the floor, then lift it back up towards your shoulder using the side of your neck.",
     watch: "Shrugging the shoulder up to meet your head shortens the range, so keep it pressed down.",
@@ -1079,6 +1083,7 @@ export default [
     fatigueCost: 1, sfr: 4,
     subregion: "rotation",
     loadCharacter: "grind",
+    overrides: { laterality: "unilateral" },
     setup: "Lie on your side, legs stacked, one arm extended overhead.",
     execution: "Lift your top leg and top arm together, bringing them towards each other in a V shape, then lower back down.",
     watch: "Rolling onto your back mid-rep takes the work off your side, so stay stacked on your hip.",
@@ -1305,7 +1310,7 @@ export default [
     // exercise-library-expansion-2026-09-05 nullAxisAnnotation (EL-6):
     // lying on the side, the supporting arm is not bearing bodyweight
     // through flat palms for this movement.
-    overrides: { demands: { weightBearingHands: false } },
+    overrides: { laterality: "unilateral", demands: { weightBearingHands: false } },
     setup: "Lie on your side, bottom leg straight and top leg bent with the foot flat on the floor in front.",
     execution: "Lift your bottom leg towards the ceiling, then lower slowly under control.",
     watch: "Rolling your hips backwards lets the front of the thigh take over, so keep them stacked.",
@@ -1523,7 +1528,7 @@ export default [
     loadCharacter: "grind",
     // exercise-library-expansion-2026-09-05 nullAxisAnnotation (EL-6): a
     // standing band exercise; hands are not involved in the movement.
-    overrides: { demands: { weightBearingHands: false } },
+    overrides: { laterality: "unilateral", demands: { weightBearingHands: false } },
     setup: "Loop an anchored band behind one knee and stand facing the anchor with a slight bend in that knee.",
     execution: "Straighten the knee fully by squeezing the front of the thigh, then let it bend back slightly.",
     watch: "Snapping the knee straight instead of squeezing it out loses the tension you are after.",

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { View, StyleSheet, AppState, Platform, Animated, Easing, AccessibilityInfo } from 'react-native';
 import Type from './Type';
 import Icon from './Icon';
@@ -16,6 +16,7 @@ import { restCountdown, restDone, selection as hapticSelection } from '../lib/ha
 import { playRestBeep, preloadRestBeeps } from '../lib/restSound';
 import { clampRestDelta } from '../lib/restTimerMath';
 import { formatSeconds, slotAllSets } from '../lib/workoutHelpers';
+import { useRestOver, useRestOverSeconds } from '../lib/restOver';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 
 // The rest cues' vibration has its own switch (Workout Settings), independent
@@ -123,10 +124,8 @@ export default function RestTimer({ controlsHidden = false, footer = null, onRes
   const lengthText = restLengthSeconds != null ? formatSeconds(restLengthSeconds) : null;
 
   const intervalRef = useRef(null);
-  const [showDone, setShowDone] = useState(false);
-  // Track all queued timeouts so we can cancel them on unmount (was
-  // leaking three uncancelled setTimeouts per cycle, haptics + done-flag).
-  const timeoutsRef = useRef([]);
+  // How far past the end of the last rest the person is, counted from the clock; null when no rest has run out.
+  const overBy = useRestOverSeconds();
   // E6A: whether the current rest is riding the shortService chronometer
   // host. While true (and inside the host's window, see fgsDeadlineRef) the
   // per-tick JS sticky below stays silent so exactly ONE rest notification
@@ -140,7 +139,6 @@ export default function RestTimer({ controlsHidden = false, footer = null, onRes
 
   useEffect(() => {
     if (restTimerActive) {
-      setShowDone(false);
       intervalRef.current = setInterval(() => { tickRestTimer(); }, 1000);
     } else {
       clearInterval(intervalRef.current);
@@ -303,12 +301,9 @@ export default function RestTimer({ controlsHidden = false, footer = null, onRes
       tickRestTimer();
       if (elapsedWhileAway) {
         // The OS already played the go tone while we were away; returning to
-        // a finished rest should not play it a second time. The visual
-        // confirmation and the haptic still fire.
+        // a finished rest should not play it a second time. The haptic still
+        // fires, and the panel says how far over the rest is.
         if (restVibrates()) restDone();
-        setShowDone(true);
-        const t = setTimeout(() => setShowDone(false), 3000);
-        timeoutsRef.current.push(t);
       }
     });
     return () => { try { sub?.remove(); } catch (_) {} };
@@ -365,7 +360,7 @@ export default function RestTimer({ controlsHidden = false, footer = null, onRes
   //   3s → 660 Hz beep + Medium haptic
   //   2s → 770 Hz beep + Heavy haptic
   //   1s → 880 Hz beep + Heavy haptic + Warning notification
-  //   0s → 1100 Hz "GO" tone + Success notification + extra haptic pulses
+  //   0s → the "GO" tone and buzz, in the overSince effect below
   useEffect(() => {
     if (!restTimerActive) return;
     if (restTimerRemaining === 3) {
@@ -377,16 +372,6 @@ export default function RestTimer({ controlsHidden = false, footer = null, onRes
     } else if (restTimerRemaining === 1) {
       playRestBeep('one');
       if (restVibrates()) restCountdown(1);
-    } else if (restTimerRemaining === 0) {
-      playRestBeep('go');
-      // D2: the GO haptic signature now lives in the vocabulary (restDone),
-      // so reduce-motion silences it like every other haptic.
-      if (restVibrates()) restDone();
-      // P9 TalkBack: one spoken edge; the beeps and haptics carry the 3-2-1.
-      try { AccessibilityInfo.announceForAccessibility('Rest over. Start your next set.'); } catch (_) {}
-      setShowDone(true);
-      const t3 = setTimeout(() => setShowDone(false), 3000);
-      timeoutsRef.current.push(t3);
     }
     // Intentionally keyed on restTimerRemaining only: this fires once per
     // tick and is guarded by the restTimerActive check above, so adding
@@ -396,13 +381,26 @@ export default function RestTimer({ controlsHidden = false, footer = null, onRes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restTimerRemaining]);
 
-  // Component-wide cleanup, drains any pending timeouts so they don't fire
-  // on an unmounted component (workout ended, user signed out, etc.).
-  // Also clears the active interval and the rest notification so a
-  // sign-out mid-rest doesn't leave a phantom notification ticking down.
+  // The end of a rest that runs out on screen. The store clears the timer in the same update that reaches zero, so the
+  // effect above (which needs a running timer) never sees a 0 and its go tone, buzz and spoken line were lost. The moment
+  // is read here instead, once per rest; a rest that ended a while ago (phone locked) has had its cue from the OS.
+  const overSince = useRestOver((s) => s.since);
+  const cuedRef = useRef(null);
+  useEffect(() => {
+    if (overSince == null || cuedRef.current === overSince) return;
+    cuedRef.current = overSince;
+    if (Date.now() - overSince > 2000 || AppState.currentState !== 'active') return;
+    playRestBeep('go');
+    // D2: the GO haptic signature lives in the vocabulary (restDone), so reduce-motion silences it like every other.
+    if (restVibrates()) restDone();
+    // P9 TalkBack: one spoken edge; the beeps and haptics carry the 3-2-1.
+    try { AccessibilityInfo.announceForAccessibility('Rest over. Start your next set.'); } catch (_) {}
+  }, [overSince]);
+
+  // Component-wide cleanup: clears the active interval and the rest
+  // notification so a sign-out mid-rest doesn't leave a phantom
+  // notification ticking down.
   useEffect(() => () => {
-    timeoutsRef.current.forEach(clearTimeout);
-    timeoutsRef.current = [];
     clearInterval(intervalRef.current);
     // Clear the lock-screen notification too, so a sign-out / navigation
     // mid-rest doesn't leave a phantom rest notification on the lock screen.
@@ -480,7 +478,7 @@ export default function RestTimer({ controlsHidden = false, footer = null, onRes
 
   // Idle is "no rest running", whatever the store still holds: before the first rest it holds a fixed 90, which drew a
   // stopped clock with -15 s, +15 s and Skip beside it, controls for a rest that had not started.
-  if (!restTimerActive && !showDone) {
+  if (!restTimerActive && overBy == null) {
     // No rest running. The panel still carries the rest length (its one home) and the next exercise, so neither floats
     // loose above the button; with the keypad up only the next exercise stays, as before.
     const lengthRow = onRestLength && !controlsHidden ? (
@@ -512,13 +510,37 @@ export default function RestTimer({ controlsHidden = false, footer = null, onRes
   const secs = restTimerRemaining % 60;
   const timeStr = `${mins}:${secs.toString().padStart(2, '0')}`;
 
-  if (showDone && !restTimerActive) {
+  if (!restTimerActive) {
+    // The rest is over: the same two lines as the running strip, now saying so and counting up, so nothing jumps and how
+    // far over you are is plain. It stays until a set is logged or another rest starts. The length keeps its one home.
+    const change = onRestLength && !controlsHidden;
+    const face = (
+      <>
+        <Icon name="check" role="row" />
+        <View style={styles.timerReadout}>
+          <Type role="detailSmall" tone="muted" numberOfLines={1}>Rest over, start next set</Type>
+          <Type role="big" testID="volyume-rest-over">{`+${formatSeconds(overBy)}`}</Type>
+        </View>
+      </>
+    );
+    const spoken = `Rest over by ${spokenLength(overBy)}. Start your next set`;
     return (
       <View style={[styles.container, { marginHorizontal: side }]}>
-        <View style={styles.doneRow} testID="volyume-rest-done">
-          <Icon name="check" role="inline" />
-          <Type role="label">Start next set</Type>
-        </View>
+        {change ? (
+          <Press
+            onPress={() => { hapticSelection(); onRestLength(); }}
+            style={[styles.row, styles.overRow]}
+            label={`${spoken}. Change rest length`}
+            testID="volyume-rest-done"
+          >
+            <View style={[styles.face, styles.overFace]}>{face}</View>
+            <SectionLinkFace label="Change" />
+          </Press>
+        ) : (
+          <View style={styles.row} testID="volyume-rest-done" accessible accessibilityLabel={spoken}>
+            <View style={styles.face}>{face}</View>
+          </View>
+        )}
         {footer ? <View style={styles.footer}>{footer}</View> : null}
       </View>
     );
@@ -661,13 +683,8 @@ const styles = StyleSheet.create({
   },
   drainTrack: { height: 2, backgroundColor: pv.color.track, overflow: 'hidden' },
   drainFill: { height: 2, alignSelf: 'flex-start', backgroundColor: pv.color.ink },
-  doneRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: pv.space.sm,
-    paddingHorizontal: pv.space.lg,
-    minHeight: 48,
-  },
+  overRow: { flexWrap: 'nowrap' },
+  overFace: { flex: 1 },
   // The idle panel's rest length row: the clock, the words and the length, and the Change link, on the panel's 16 dp inset.
   lengthRow: {
     flexDirection: 'row',

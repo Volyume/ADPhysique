@@ -81,6 +81,8 @@
  * render harness (scripts/render-share-card.cjs) loads photoLooks.js the same
  * way it loads this file and supplies its exports in place of the import.
  */
+import { workoutMinutes } from '../format';
+import { plural } from '../displayFormat';
 import { clampStrength, lookVignette, lookPaint, lookMatrix } from './photoLooks';
 
 // react-native-skia PaintStyle / TileMode are plain numeric enums; hardcoded
@@ -1363,12 +1365,13 @@ function sessionHeroInfo(p, unit) {
 }
 
 // The row of numbers under (or beside) the hero, never repeating it. Below
-// one minute there is no honest time to show, so the column is omitted rather
-// than faked as "0 min".
+// one minute it says "Under 1 min", as the summary does (workoutMinutes in
+// format.js), never "0 min"; with no recorded length the column is omitted.
 function sessionStats(p, unit, heroKind) {
   const stats = [];
   if (heroKind !== 'sets') stats.push({ label: 'Sets', value: String(p.workingSets || 0) });
-  if ((p.duration || 0) >= 1) stats.push({ label: 'Time', value: String(p.duration), unit: 'min' });
+  const time = workoutMinutes(p.duration);
+  if (time) stats.push({ label: 'Time', value: time.slice(0, -4), unit: 'min' });
   if (heroKind !== 'total' && p.showVolume && (p.tonnage || 0) > 0) {
     stats.push({ label: 'Total lifted', value: Math.round(p.tonnage).toLocaleString('en-GB'), unit: unitWord(unit) });
   }
@@ -2052,7 +2055,7 @@ function drawMinimalFallbackCard(canvas, Skia, W, H, p, s, font, wordmark) {
       ? setString(p.weight ?? '', p.reps, p.units || 'kg')
       : p.cardType === 'milestone' ? String(p.heroValue ?? '')
         : p.cardType === 'weekly' ? String(p.hero?.value ?? '')
-          : String(p.workingSets ? `${p.workingSets} sets` : '');
+          : String(p.workingSets ? `${p.workingSets} ${plural(p.workingSets, 'set')}` : '');
     const titleFont = fitFont(null, title, W - pad * 2, 64, (px) => font(px), 22);
     text(canvas, Skia, title, pad, Math.round(H * 0.42), titleFont, PALETTE.text, 'left');
     if (hero) {

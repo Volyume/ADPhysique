@@ -58,9 +58,9 @@ describe('logger finish and save safety (audit 2026-10-17)', () => {
   });
 
   test('4. tick-all continuation waits on saving and re-runs when it ends', () => {
-    const effect = between('useEffect(() => {\n    if (tickAllRemainingRef.current <= 0) return;', 'useEffect(() => { clearTickAll(); }, [currentExerciseIndex]);');
-    expect(effect).toMatch(/if \(saving\) return;/);
-    expect(effect).toMatch(/\}, \[loggedSets\.length, saving\]\);/);
+    const effect = between('useEffect(() => {\n    if (tickAllRemainingRef.current <= 0) return undefined;', 'useEffect(() => { clearTickAll(); }, [currentExerciseIndex]);');
+    expect(effect).toMatch(/if \(saving\) return undefined;/);
+    expect(effect).toMatch(/\}, \[loggedSets\.length, saving, tickAllLook\]\);/);
   });
 
   test('5. post-save work has its own try/catch and never says "not saved"', () => {
@@ -96,7 +96,7 @@ describe('logger finish and save safety (audit 2026-10-17)', () => {
   });
 
   test('8. a finished tick-all run gives one beat and one spoken line', () => {
-    const effect = between('useEffect(() => {\n    if (tickAllRemainingRef.current <= 0) return;', 'useEffect(() => { clearTickAll(); }, [currentExerciseIndex]);');
+    const effect = between('useEffect(() => {\n    if (tickAllRemainingRef.current <= 0) return undefined;', 'useEffect(() => { clearTickAll(); }, [currentExerciseIndex]);');
     expect(effect).toContain('hapticsVocab.commit();');
     expect(effect).toContain("announceForAccessibility(`${total} ${plural(total, 'set')} logged.`)");
     expect(SRC).toContain('total: count, entry, plan };');

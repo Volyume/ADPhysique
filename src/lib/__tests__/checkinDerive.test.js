@@ -1,3 +1,4 @@
+// RE-POINTED (lead ruling 2026-12-24): check-in text says "workout", not "session"; the wording pins below follow.
 /**
  * checkinDerive — pure display-tier derivations for the weekly check-in. These
  * are pre-selected verdicts the user always sees and can override; NOT the ED
@@ -130,13 +131,13 @@ describe('quick check-in sentences (F-078, F-080)', () => {
 
   test('Training says what was trained against what was planned, then the verdict in plain words', () => {
     expect(trainingSummarySentence({ completed: 2, planned: 4, performance: 'struggled' }))
-      .toBe('You trained 2 of 4 planned sessions, a lighter week than planned.');
+      .toBe('You did 2 of 4 planned workouts, a lighter week than planned.');
     expect(trainingSummarySentence({ completed: 4, planned: 4, performance: 'exceeded' }))
-      .toBe('You trained 4 of 4 planned sessions, ahead of your targets.');
+      .toBe('You did 4 of 4 planned workouts, ahead of your targets.');
     expect(trainingSummarySentence({ completed: 1, planned: 1, performance: 'hit' }))
-      .toBe('You trained 1 of 1 planned session, on track with your plan.');
+      .toBe('You did 1 of 1 planned workout, on track with your plan.');
     expect(trainingSummarySentence({ completed: 1, planned: 4, performance: 'dropped' }))
-      .toBe('You trained 1 of 4 planned sessions, well under what you planned.');
+      .toBe('You did 1 of 4 planned workouts, well under what you planned.');
   });
 
   test('it never uses a guess phrase', () => {
@@ -148,7 +149,7 @@ describe('quick check-in sentences (F-078, F-080)', () => {
   });
 
   test('without a plan it says what was logged, and with only a verdict it says one short sentence', () => {
-    expect(trainingSummarySentence({ completed: 3, planned: 0, performance: null })).toBe('You trained 3 sessions this week.');
+    expect(trainingSummarySentence({ completed: 3, planned: 0, performance: null })).toBe('You did 3 workouts this week.');
     expect(trainingSummarySentence({ performance: 'struggled' })).toBe('A lighter week than planned.');
     expect(trainingSummarySentence({})).toBeNull();
   });
@@ -177,8 +178,8 @@ describe('quick check-in sentences (F-078, F-080)', () => {
   });
 
   test('with no verdict it names the logged count in a few words, and with nothing it is null', () => {
-    expect(trainingSummaryPhrase({ completed: 3, planned: 4, performance: null })).toBe('3 of 4 planned sessions');
-    expect(trainingSummaryPhrase({ completed: 3, planned: 0, performance: null })).toBe('3 sessions this week');
+    expect(trainingSummaryPhrase({ completed: 3, planned: 4, performance: null })).toBe('3 of 4 planned workouts');
+    expect(trainingSummaryPhrase({ completed: 3, planned: 0, performance: null })).toBe('3 workouts this week');
     expect(trainingSummaryPhrase({ completed: 0, planned: 4, performance: null })).toBeNull();
     expect(trainingSummaryPhrase({})).toBeNull();
   });
@@ -191,10 +192,10 @@ describe('quick check-in sentences (F-078, F-080)', () => {
 
   test('the footnote is one sentence with a noun for every count', () => {
     expect(coverageSentence({ completed: 3, planned: 4, diaryDays: 0 }))
-      .toBe('Based on 3 of 4 planned sessions and 0 of 7 days in your diary this week.');
+      .toBe('Based on 3 of 4 planned workouts and 0 of 7 days in your diary this week.');
     expect(coverageSentence({ completed: 1, planned: 1, diaryDays: 5 }))
-      .toBe('Based on 1 of 1 planned session and 5 of 7 days in your diary this week.');
-    expect(coverageSentence({ completed: 3, planned: 4 })).toBe('Based on 3 of 4 planned sessions.');
+      .toBe('Based on 1 of 1 planned workout and 5 of 7 days in your diary this week.');
+    expect(coverageSentence({ completed: 3, planned: 4 })).toBe('Based on 3 of 4 planned workouts.');
     expect(coverageSentence({ diaryDays: 2 })).toBe('Based on 2 of 7 days in your diary this week.');
     expect(coverageSentence({})).toBe('Filled in from what you have logged this week.');
     for (const s of [coverageSentence({ completed: 3, planned: 4, diaryDays: 0 }), THIN_DIARY_EAT_HINT]) {

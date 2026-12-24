@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, StyleSheet, Animated, useWindowDimensions } from 'react-native';
 // Campaign item 14 (D25): react-native-keyboard-controller for the main
 // content scroll's inline notes fields (which previously had NO keyboard
@@ -65,7 +65,7 @@ import { judgeWeek, roleFor, toneColors } from '../lib/volumeJudgement';
 import { volumeGroupLines, volumeToneLine } from '../lib/volumeBandLabels';
 import {
   topSetFromExerciseData, intensityTier, liftOptionsFromExerciseData, shareCardTitle, shareHighlightOptions,
-  compareWithPriorSessions,
+  compareWithRoutineHistory,
 } from '../lib/sessionShareData';
 import { shareSetRows } from '../lib/shareCard/musclesTrained';
 import { pastWorkoutPRs } from '../lib/pastWorkoutPRs';
@@ -83,7 +83,7 @@ import { syncWorkout } from '../lib/sync';
 import { incrementSessionCount, shouldPromptReview, requestReview } from '../lib/storeReview';
 import { workoutDayMs } from '../lib/workoutDate';
 import { localWeekStartMs, localWeekEndMs } from '../lib/dayKey';
-import { loadTotal, DOT_JOIN } from '../lib/format';
+import { loadTotal, DOT_JOIN, workoutMinutes } from '../lib/format';
 import { formatLoad } from '../lib/displayFormat';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { currentTabName } from '../hooks/useReturnToTab';
@@ -114,6 +114,11 @@ import ShareOfferRow from '../components/workout/summary/ShareOfferRow';
 import SaveWorkoutSheet from '../components/workout/summary/SaveWorkoutSheet';
 import ShareChoiceSheet from '../components/workout/summary/ShareChoiceSheet';
 import PastSetsState from '../components/workout/summary/PastSetsState';
+// "Ask for feedback" (founder 24 Dec 2026): the workout as text, for the person to send where they choose.
+import AskForFeedbackSheet from '../components/AskForFeedbackSheet';
+import { feedbackAvailable } from '../lib/feedbackWorkout';
+import useSafetyState from '../hooks/useSafetyState';
+import useDeficitHold from '../hooks/useDeficitHold';
 
 // The full feedback explainer, verbatim, behind the info icon (design round 3, 2026-12-20, X-004; the F-063 and C5-P17-03 words are kept).
 const FEEDBACK_EXPLAINER_FULL = "Your answers shape how your recovery is read and, when coaching is active, whether next workout's workload still makes sense. Skip anything you are not sure about.\n\nRate Difficulty so your weights can go up when you reach the top of a rep range. Without it, next workout keeps the same weight.";
@@ -234,9 +239,11 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   const sessionReady = !needsSessionLoad || loadedSession != null;
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
   const { paused: coachingPaused } = useCoachingPause();
-  const { user, units, session, hasUnseenCoachChange } = useAppStore(useShallow(s => ({
+  const { user, units, bodyWeightUnits, userProfile, session, hasUnseenCoachChange } = useAppStore(useShallow(s => ({
     user: s.user,
     units: s.units,
+    bodyWeightUnits: s.bodyWeightUnits,
+    userProfile: s.userProfile,
     session: s.session,
     // CO-3 (cohesion audit 2026-07-09): the SAME unseen-coach-change signal
     // that drives the Coach-tab icon badge (T2), reused here so the summary
@@ -381,6 +388,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   const [ambientOutcome, setAmbientOutcome] = useState(null);
   const [communityMember, setCommunityMember] = useState(null);
   const [calmKnown, setCalmKnown] = useState(false);
+  // The saved flag alone, apart from calm mode: it withholds the live finish's comparison, as a concerning score does.
+  const [flagOpen, setFlagOpen] = useState(false);
   // Keep the completion state calm: the workout is done, and the primary
   // actions must be visible immediately. These optional answers still feed the
   // coaching loop, but only open when the lifter deliberately rates the session.
@@ -827,7 +836,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   }, []);
 
   // 4-week comparison against prior sessions of the SAME routine, and the
-  // last of them (compareWithPriorSessions). Skipped for one-off sessions
+  // last of them (compareWithRoutineHistory). Skipped for one-off sessions
   // (no routineId). A workout opened from history is compared with the
   // sessions in the 4 weeks before it, never the ones since, and only for its
   // share image (shareComparison): the query leaves the workout itself out,
@@ -838,11 +847,10 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     if (!(refMs > 0)) return;
     const since = refMs - 28 * 24 * 60 * 60 * 1000; // 4 weeks
     const store = readOnly ? setShareComparison : setComparison;
-    getRoutineWorkoutTonnages(user.id, routineId, since, workoutId)
-      .then((rows) => {
-        const prior = readOnly ? rows.filter((r) => Number(r.startedAt) < refMs) : rows;
-        store(compareWithPriorSessions(prior, tonnage || 0));
-      })
+    // Every earlier workout on the routine is read, not only the last four weeks, so "First time on this workout" is
+    // said only when it has never been done (compareWithRoutineHistory).
+    getRoutineWorkoutTonnages(user.id, routineId, 0, workoutId)
+      .then((rows) => store(compareWithRoutineHistory(rows, tonnage || 0, { sinceMs: since, beforeMs: readOnly ? refMs : null })))
       .catch(() => store(null));
   }, [readOnly, routineId, user?.id, workoutId, tonnage, startedAt]);
 
@@ -1121,6 +1129,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     }
     if (raisedAnyRef.current) calm = true; // withheld, and no milestone claimed, as under calm mode or a flag
     const suppressed = calm || !!edFlag;
+    setFlagOpen(!!edFlag); // 'read_failed' counts as open
     setCalmSuppressed(suppressed);
     setCalmKnown(true);
 
@@ -1505,7 +1514,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
       // The session's own day, so a workout shared later from history is
       // dated when it happened rather than on the day it was shared.
       date: startedAt ?? endedAt ?? null,
-      duration: durationMinutes || 0,
+      duration: durationMinutes ?? null,
       workingSets: sets,
       exerciseCount: exerciseCount || 0,
       tonnage: ton,
@@ -1708,6 +1717,18 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   }
 
   const displayWorkingSets = workingSetCount ?? setCount ?? 0;
+
+  // "Ask for feedback": there only while the text itself may be built, for this safety state and these sets. Otherwise
+  // it is absent, never disabled. It is its own action, so sharing the picture keeps its single tap.
+  const feedbackSafety = useSafetyState(user?.id);
+  const holdReason = useDeficitHold(navigation);
+  const [askFeedbackVisible, setAskFeedbackVisible] = useState(false);
+  const canAskFeedback = !!workoutId && !!user?.id
+    && feedbackAvailable(feedbackSafety, readOnly ? readOnlyExerciseData : exerciseData);
+  const closeAskFeedback = useCallback(() => setAskFeedbackVisible(false), []);
+  // Withheld while the sheet is open: it stays closed when the action comes back.
+  useEffect(() => { if (!canAskFeedback) setAskFeedbackVisible(false); }, [canAskFeedback]);
+  const givenRating = (field) => (realFieldsRef.current.has(field) ? feedback[field] : null);
   // D229: the video row's words, which change with the workout's videos, and
   // (addendum 9) name a PR set's video when one was recorded.
   const clipRowCopy = summaryClipRowCopy(clipFlow.clips, sharePRs);
@@ -1799,9 +1820,11 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // read to settle and is withheld when it found calm mode, an open flag, or
   // could not be read, since that session has no first-time beat to protect
   // and the line is only a comparison of training volume with its own past.
+  // A concerning Wellbeing check score, or a flag (just raised, or open from an earlier launch), withholds every verdict on the live finish too (founder
+  // ruling 24 Dec 2026); calm mode alone keeps what it always had.
   const comparisonLine = readOnly
     ? (calmKnown && !calmSuppressed ? comparisonCopy(shareComparison, { past: true }) : null)
-    : comparisonCopy(comparison, { calmSuppressed });
+    : (raisedAny || !calmKnown || flagOpen ? null : comparisonCopy(comparison, { calmSuppressed }));
 
   // Founder order 2026-09-22: what the Community share strip under the
   // hero says (see the render comment there). Null until the auto-share
@@ -1876,7 +1899,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             animateOrder={0}
             stacked={stackStats}
           />
-          <StatBox value={`${durationMinutes || 0} min`} label="Time" animateOrder={1} stacked={stackStats} />
+          <StatBox value={workoutMinutes(durationMinutes) ?? '-'} label="Time" animateOrder={1} stacked={stackStats} />
         </View>
         <View style={stackStats ? styles.statsStacked : styles.statsRow}>
           <StatBox
@@ -2847,6 +2870,16 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
               testID="summary-share-footer"
             />
           )}
+          {canAskFeedback ? (
+            <Button
+              title="Ask for feedback"
+              variant="tertiary"
+              size="sm"
+              onPress={() => setAskFeedbackVisible(true)}
+              accessibilityLabel="Ask for feedback on this workout"
+              testID="summary-ask-feedback"
+            />
+          ) : null}
           {/* F-234: a live finish with no working sets says why there is no
               Share instead of silently dropping it. (A past session says it in
               its sets, above.) */}
@@ -2860,6 +2893,25 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           design standard section 5): the shared BottomSheet chrome, never a
           hand-rolled sheet (checklist item 9). It owns the scrim, drag handle
           and keyboard avoidance (SaveWorkoutSheet). */}
+      {canAskFeedback ? (
+        <AskForFeedbackSheet
+          visible={askFeedbackVisible}
+          onClose={closeAskFeedback}
+          safety={feedbackSafety}
+          holdReason={holdReason}
+          request={{
+            userId: user.id,
+            workoutId,
+            units,
+            userProfile,
+            bodyWeightUnits,
+            // Handed over by the workout just finished; a workout opened later has none and is worked out again.
+            openingDecisions: readOnly ? null : params.openingDecisions ?? null,
+            ratings: { difficulty: givenRating('sessionDifficulty'), jointDiscomfort: givenRating('jointDiscomfort') },
+            records: sharePRs,
+          }}
+        />
+      ) : null}
       <ShareChoiceSheet visible={shareChoiceVisible} onClose={() => setShareChoiceVisible(false)} choices={shareChoices} />
       <SaveWorkoutSheet
         visible={templateModalVisible}

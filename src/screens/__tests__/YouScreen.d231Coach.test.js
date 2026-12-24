@@ -564,6 +564,21 @@ describe('Coach: top to bottom', () => {
     expect(nav.navigate).toHaveBeenCalledWith('WellbeingCheck');
   });
 
+  // Founder ruling 24 Dec 2026: under 18 or at a low BMI the target went back up, so Coach no longer states the cut an
+  // earlier review made, and does not name the phase. An adult at a normal BMI sees both.
+  test.each([[34, true], [17, false]])('at %s, a calorie cut from this week\'s review and the cut phase are stated: %s', async (age, stated) => {
+    const cut = output(THIS_WEEK, {
+      goalPhase: 'mild_cut', adjustments: { calories: { change: -125 } }, appliedAdjustments: { calories: Date.now() },
+    });
+    await arrange({ history: [cut], checkins: [checkin(THIS_WEEK)], profile: { age, trainingPhase: 'cut', daysPerWeek: 3 }, targets: { goal: 'mild_cut', targetKcal: 2400 } });
+    const { tree } = await mountCoach();
+    const text = flattenText(tree);
+    expect(/Calorie target -125\skcal/.test(text)).toBe(stated);
+    expect(text.includes('Calories adjusted')).toBe(stated);
+    expect(text.includes(PHASE_LABELS.cut)).toBe(stated);
+    expect(byLabel(tree, "Open this week's coaching decision")).toHaveLength(1);
+  });
+
   // Item 20 (founder 24 Dec 2026). The Wellbeing check, the one way to the screening score, is there every time.
   test.each([
     ['an aggressive cut', FAST_CUT, true],

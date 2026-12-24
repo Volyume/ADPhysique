@@ -15,6 +15,7 @@
  * changed. Dates are read in the phone's own local day (dayKey.js).
  */
 import { formatDate, joinSep } from './displayFormat';
+import { workoutMinutes } from './format';
 import { workoutDayMs } from './workoutDate';
 import { localDayKey } from './dayKey';
 
@@ -128,8 +129,8 @@ export function sessionCountLabel(count) {
 export function sessionFactParts(facts) {
   const { durationMinutes, setCount = 0, workingSetCount = 0 } = facts || {};
   const parts = [];
-  const minutes = Number(durationMinutes);
-  if (Number.isFinite(minutes) && minutes > 0) parts.push(`${Math.round(minutes)} min`);
+  const time = workoutMinutes(durationMinutes);
+  if (time) parts.push(time);
   if (!(setCount > 0)) {
     parts.push('No sets logged');
   } else if (!(workingSetCount > 0)) {

@@ -65,6 +65,8 @@ import { localWeekStartMs, localDayKey } from '../lib/dayKey';
 import { WELLBEING_KEY } from '../lib/wellbeing';
 import { deriveSafetyState } from '../lib/safetyState';
 import useRaisedSafety from '../hooks/useRaisedSafety';
+import useDeficitHold from '../hooks/useDeficitHold';
+import { goalNamed } from '../lib/deficitHold';
 import { goalLockApplies } from '../lib/goalLockApplies';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { COACH_OFFERED_APPLY_KEY_FOR, readOfferedApplyKeys } from '../lib/home/unseenCoachChange';
@@ -105,9 +107,9 @@ function formatShortDate(ms) {
   }
 }
 
-function profileFocusLine(profile = {}) {
+function profileFocusLine(profile = {}, deficitHeld = null) {
   const safeProfile = profile || {};
-  const phase = PHASE_LABELS[safeProfile.trainingPhase] || null;
+  const phase = PHASE_LABELS[goalNamed(safeProfile.trainingPhase, deficitHeld)] || null;
   const goal = GOAL_LABELS[safeProfile.trainingGoal] || null;
   const days = Number(safeProfile.daysPerWeek);
   return [
@@ -214,6 +216,7 @@ export default function YouScreen({ navigation }) {
   const [loadedReadiness, setCoachReadiness] = useState(null);
   // Item 42 (founder 24 Dec 2026): a score or flag raised since the read below makes this neutral on the same render.
   const raised = useRaisedSafety(user?.id);
+  const deficitHeld = useDeficitHold(navigation);
   const coachReadiness = loadedReadiness && (raised.scoff || raised.edFlag) ? { ...loadedReadiness, edSuppressed: true } : loadedReadiness;
   // Item 20 (founder 24 Dec 2026): the Goal lock page speaks to an aggressive cut, so its row shows only for one.
   const [goalLockShown, setGoalLockShown] = useState(false);
@@ -374,7 +377,7 @@ export default function YouScreen({ navigation }) {
   }, [user?.id, reloadKey, userProfile]));
   useReloadOnPull(() => setReloadKey((k) => k + 1));
 
-  const profileFocus = profileFocusLine(userProfile);
+  const profileFocus = profileFocusLine(userProfile, deficitHeld);
   const pendingCoachCopy = buildPendingCoachCopy(coachReadiness);
   // The state is known and clear only once the read settled without a failure and neither calm mode,
   // an open ED flag nor a positive screening score applies (the same verdict buildPendingCoachCopy
@@ -390,7 +393,9 @@ export default function YouScreen({ navigation }) {
   const drawn = (decision) => decisionAsDrawn(decision, {
     autonomy: userProfile?.coachAutonomy ?? 'collaborative', offered: readOfferedApplyKeys(coachOfferedRaw, decision?.weekStart),
   });
-  const decisionLine = decisionNumbersLine(drawn(latestDecision), { suppressed, energyUnit });
+  // Under 18 or a low BMI a calorie cut from an earlier review no longer stands (the target went back up), so neither line states it.
+  const cutUndone = (decision) => !!deficitHeld && Number(decision?.adjustments?.calories?.change) < 0;
+  const decisionLine = cutUndone(latestDecision) ? null : decisionNumbersLine(drawn(latestDecision), { suppressed, energyUnit });
 
   // The one panel row under the status: this week's decision once it exists (and whether the plan
   // changed), else the weekly check-in with its real status or due day. Neutral under calm mode and
@@ -400,7 +405,7 @@ export default function YouScreen({ navigation }) {
   let panelDetail;
   if (thisWeekDecision) {
     panelLabel = THIS_WEEK_DECISION_TITLE;
-    panelDetail = decisionVerdictLine(drawn(thisWeekDecision), {
+    panelDetail = cutUndone(thisWeekDecision) ? null : decisionVerdictLine(drawn(thisWeekDecision), {
       suppressed,
       autonomy: userProfile?.coachAutonomy ?? 'collaborative',
       liveWeekStartMs: localWeekStartMs(),

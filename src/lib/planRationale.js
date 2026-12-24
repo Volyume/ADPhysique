@@ -43,7 +43,7 @@ const SELECTION_COPY = Object.freeze({
   [SELECTION_REASON.REQUIRED_ROLE]:
     'Covers a movement your week needs.',
   [SELECTION_REASON.FAMILY_DIVERSITY]:
-    'A different movement to the rest of this session, so the muscle is worked from more than one angle.',
+    'A different movement to the rest of this workout, so the muscle is worked from more than one angle.',
   [SELECTION_REASON.VOLUME_FILL]:
     'Adds the remaining sets this muscle needs for the week.',
   [SELECTION_REASON.COVERAGE_FALLBACK]:
@@ -75,7 +75,7 @@ const REASON_COPY = Object.freeze({
   [SLOT_REASON.NO_REASON_TO_CHANGE]:
     'Nothing about this has stopped working, so it stays.',
   // Campaign 18 job 5. A fact about the BLOCK, not about the exercise and
-  // not about the person: without the sessions there is nothing to judge, so
+  // not about the person: without the workouts there is nothing to judge, so
   // there is nothing to change either.
   [SLOT_REASON.INSUFFICIENT_EXECUTION]:
     'This block was not trained often enough to judge this exercise, so it stays as it is.',
@@ -100,13 +100,13 @@ const REASON_COPY = Object.freeze({
   [SLOT_REASON.NO_LONGER_AUTO_ELIGIBLE]:
     'This is no longer one Volyume will pick for you automatically. You can still choose it yourself.',
   [SLOT_REASON.MOVEMENT_REDUNDANT]:
-    'This repeats a movement your session already has.',
+    'This repeats a movement your workout already has.',
   [SLOT_REASON.COVERAGE_GAP]:
     'Your week was missing a movement, and this covers it.',
   [SLOT_REASON.GOAL_CHANGED]:
     'This no longer fits what you are training for.',
   [SLOT_REASON.SESSION_LENGTH_CHANGED]:
-    'Your sessions are a different length now, so this no longer fits.',
+    'Your workouts are a different length now, so this no longer fits.',
   [SLOT_REASON.PLATEAU]:
     'Your numbers on this have stopped moving.',
   [SLOT_REASON.SYSTEMATIC_VARIATION]:
@@ -115,7 +115,7 @@ const REASON_COPY = Object.freeze({
   // the rebuilt structure, stated without judging the exercise. "Add it
   // back" stays the user's call and the copy does not pretend otherwise.
   [SLOT_REASON.NO_MATCHING_SLOT]:
-    'The rebuilt plan has nothing doing the job this one did. You can add it back to any session yourself.',
+    'The rebuilt plan has nothing doing the job this one did. You can add it back to any workout yourself.',
 });
 
 /** Plain-English reason for a keep or change decision, or null. */

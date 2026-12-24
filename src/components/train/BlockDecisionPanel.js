@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
   panel: { gap: spacing.sm },
   options: { gap: spacing.md, marginTop: spacing.xs },
   option: { gap: spacing.xs },
-  links: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.md },
+  links: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.md, rowGap: spacing.sm },
   sheet: { gap: spacing.md },
   block: { gap: spacing.xs },
 });

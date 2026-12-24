@@ -127,6 +127,14 @@ describe('SheetIsolationBoundary', () => {
     expect(JSON.stringify(tree.toJSON())).toContain('content');
   });
 
+  test('the wrapper is a real native view whether or not a sheet is open, so opening one never re-parents the app', () => {
+    let tree;
+    act(() => { tree = create(<SheetIsolationBoundary><Text>content</Text></SheetIsolationBoundary>); });
+    expect(findBoundaryView(tree).props.collapsable).toBe(false);
+    act(() => incrementOpenSheets());
+    expect(findBoundaryView(tree).props.collapsable).toBe(false);
+  });
+
   test('forwards the given style to its own View (layout stays the caller\'s call)', () => {
     let tree;
     act(() => {

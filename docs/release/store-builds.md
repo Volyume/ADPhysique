@@ -19,7 +19,7 @@ LOC-873 (LOC-855 piece 16), register rows F-389 and F-390. Created 5 Dec 2026.
 | 4.6.0 | Android | pending | `47aa7fef12fe2d575121aff7128d274c81947140` | not yet cut; row to be filled from the workflow summary |
 | 4.7.0 | iOS (Apple build 18) | pending | `1a4862a5f65d3edffda33084e0f129fa1bad772b` | GitHub Actions run 51534915983 (24 Dec 2026); Apple refused the delivery, ITMS-90683 missing NSHealthUpdateUsageDescription |
 | 4.7.0 | Android | pending | `1a4862a5f65d3edffda33084e0f129fa1bad772b` | not yet cut; row to be filled from the workflow summary |
-| 4.7.1 | iOS (Apple build 19) | pending | `71a4eb8a617b5d820a12ec5ed5102711b6cd7efe` | not yet cut; row to be filled from the workflow summary |
+| 4.7.1 | iOS (Apple build 19) | `5423e237d6d91a29b2ff10338e361d1d49eb9f77` | `71a4eb8a617b5d820a12ec5ed5102711b6cd7efe` | GitHub Actions run 51537047915 (Build iOS (EAS), 24 Dec 2026), submitted to TestFlight |
 | 4.7.1 | Android | pending | `71a4eb8a617b5d820a12ec5ed5102711b6cd7efe` | not yet cut; row to be filled from the workflow summary |
 | 4.3.0 | iOS (Apple build 14) | pending | `90bfd30c58ca9736bf96c2859fd9ba5f2a11a5ff` | not yet cut; row to be filled from the workflow summary |
 | 4.3.0 | Android | pending | `90bfd30c58ca9736bf96c2859fd9ba5f2a11a5ff` | not yet cut; row to be filled from the workflow summary |

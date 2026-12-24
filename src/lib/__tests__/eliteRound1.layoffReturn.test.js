@@ -54,10 +54,11 @@ describe('T5 gap table: load factor and sets', () => {
     expect(t.setDelta).toBe(delta);
   });
 
+  // Re-pinned 2026-12-24: the eased load is one the bar can make, never under the floor (72 is 70, 68 is 67.5).
   test.each([
     [10, 82.5, 'LOAD_ADVANCE_RANGE_TOPPED'], [14, 82.5, 'LOAD_ADVANCE_RANGE_TOPPED'],
-    [15, 72, 'SENIOR_RECOVERY_HOLD'], [28, 72, 'SENIOR_RECOVERY_HOLD'],
-    [29, 68, 'SENIOR_RECOVERY_HOLD'], [40, 68, 'SENIOR_RECOVERY_HOLD'],
+    [15, 70, 'SENIOR_RECOVERY_HOLD'], [28, 70, 'SENIOR_RECOVERY_HOLD'],
+    [29, 67.5, 'SENIOR_RECOVERY_HOLD'], [40, 67.5, 'SENIOR_RECOVERY_HOLD'],
   ])('resolver at %i days from 80 kg -> %f kg (%s)', (days, weight, provenance) => {
     const out = rx(days);
     expect(out.weight).toBe(weight);
@@ -65,7 +66,7 @@ describe('T5 gap table: load factor and sets', () => {
   });
 
   test('beyond the 45-day evidence window the last actual is eased by the same tiers', () => {
-    for (const [d, kg] of [[56, 68], [57, 64], [200, 56]]) {
+    for (const [d, kg] of [[56, 67.5], [57, 65], [200, 57.5]]) {
       const out = rx(d);
       expect(out.provenance).toBe(PROVENANCE.INSUFFICIENT_EVIDENCE);
       expect(out.weight).toBe(kg);
@@ -118,9 +119,10 @@ describe('T5 invariants', () => {
   });
 
   test('with an easing answer the long-gap load never drops below 0.80 of the base load', () => {
-    for (const w of [20, 60, 100]) {
+    for (const [w, kg] of [[20, 16.25], [60, 50], [100, 80]]) {
       const out = rx(40, w, { readinessTweak: { reduces: true, loadFactor: 0.95, because: 'athlete_reentry_choice' } });
       expect(out.weight).toBeGreaterThanOrEqual(Math.floor(w * 0.8 * 4) / 4);
+      expect(out.weight).toBe(kg); // 16.15, 48.45 and 80.75 before rounding to a loadable weight
     }
   });
 

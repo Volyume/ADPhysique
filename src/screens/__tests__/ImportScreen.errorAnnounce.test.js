@@ -80,6 +80,7 @@ jest.mock('expo-document-picker', () => ({
 
 jest.mock('expo-file-system/legacy', () => ({
   readAsStringAsync: (...args) => mockReadAsStringAsync(...args),
+  getInfoAsync: async () => ({ size: 10 }),
   documentDirectory: '/tmp/',
   EncodingType: { UTF8: 'utf8' },
 }));
@@ -169,6 +170,66 @@ describe('ImportScreen dynamic error is announced to screen readers (AX-08)', ()
     expect(JSON.stringify(tree.toJSON())).toContain('Could not read that file. Please try again.');
 
     await act(async () => { tree.unmount(); });
+  });
+});
+
+describe('the last screen says what the imported history shows', () => {
+  const importer = require('../../lib/importExternal');
+  const handoverLib = require('../../lib/importHandover');
+  const undoLib = require('../../lib/importUndo');
+  const safetyLib = require('../../lib/safetyState');
+  const CSV = 'title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps\nPush,"5 Oct 2026, 18:00","5 Oct 2026, 19:00",Bench Press (Barbell),0,normal,80,8\n';
+  const HANDOVER = {
+    strong: [{ key: 'b', title: 'Barbell Bench Press', sub: 'Intermediate. Best estimated max 116 kg.' }],
+    moving: [{ key: 'r', title: 'Barbell Row', sub: 'Estimated max up 8% across 6 workouts in the last 8 weeks.' }],
+    stalled: [],
+    plan: 'PLAN LINE',
+  };
+  const KNOWN = { known: true, edFlagOpen: false, readFailed: false, calm: false, suppressed: false, scoffPositive: false };
+  afterEach(() => jest.restoreAllMocks());
+
+  async function finishImport(load, safety = KNOWN) {
+    jest.spyOn(importer, 'analyzeImport').mockResolvedValue({ workoutCount: 1, setCount: 1, mappedCount: 1, unmappedCount: 0, unmappedNames: [], alreadyImported: 0 });
+    jest.spyOn(importer, 'runImport').mockResolvedValue({ workouts: 1, sets: 1, exercisesCreated: 0, skipped: 0 });
+    jest.spyOn(undoLib, 'rememberImport').mockResolvedValue(null);
+    jest.spyOn(undoLib, 'lastImport').mockResolvedValue(null);
+    jest.spyOn(safetyLib, 'readSafetyState').mockResolvedValue(safety);
+    jest.spyOn(handoverLib, 'loadImportHandover').mockImplementation(load);
+    mockGetDocumentAsync.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///hevy.csv' }] });
+    mockReadAsStringAsync.mockResolvedValue(CSV);
+    let tree;
+    await act(async () => {
+      tree = TestRenderer.create(React.createElement(ImportScreen, { navigation: makeNav(), route: { params: {}, name: 'Import' } }));
+    });
+    await flush();
+    for (const title of ['Pick CSV file', 'Import 1 workout']) {
+      await act(async () => { tree.root.findAll((n) => n.props.title === title)[0].props.onPress(); });
+      await flush();
+    }
+    const text = JSON.stringify(tree.toJSON());
+    await act(async () => { tree.unmount(); });
+    expect(text).toContain('Import complete');
+    return text;
+  }
+
+  test('the groups with something true, then the one line about the next workouts', async () => {
+    const text = await finishImport(async () => HANDOVER);
+    for (const words of ['What your history says', 'Where you are strong', 'Best estimated max 116 kg', 'What has been moving', 'PLAN LINE']) expect(text).toContain(words);
+    expect(text).not.toContain('What has stalled');
+  });
+
+  test('strength stays in calm mode and goes under an open flag or a concerning score', async () => {
+    expect(await finishImport(async () => HANDOVER, { ...KNOWN, calm: true, suppressed: true })).toContain('Where you are strong');
+    for (const held of [{ edFlagOpen: true }, { scoffPositive: true }, { readFailed: true }]) {
+      const text = await finishImport(async () => HANDOVER, { ...KNOWN, ...held });
+      expect(text).not.toContain('Where you are strong');
+      expect(text).toContain('What has been moving');
+    }
+  });
+
+  test('nothing to say, or a failed read, leaves the screen as it was', async () => {
+    expect(await finishImport(async () => ({ ...HANDOVER, strong: [], moving: [] }))).not.toMatch(/What your history says|PLAN LINE/);
+    expect(await finishImport(async () => { throw new Error('read failed'); })).not.toContain('What your history says');
   });
 });
 

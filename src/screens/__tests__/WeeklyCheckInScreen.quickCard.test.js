@@ -1,3 +1,4 @@
+// RE-POINTED (lead ruling 2026-12-24): check-in text says "workout", not "session"; the wording pins below follow.
 /**
  * LOC-866 (LOC-855 piece 9), the weekly check-in's quick card and its back path.
  * One real mount of the screen per case (database, notifications and storage at
@@ -306,7 +307,7 @@ describe('K2: the summary rows are a name and one muted detail line (approved ch
   test('the Training row is the verdict alone as one short phrase and the Weight row its one line', async () => {
     const text = textOf(await mount());
     expect(text).toContain('on track with your plan');
-    expect(text).not.toContain('You trained 3 of 3 planned sessions');
+    expect(text).not.toContain('You did 3 of 3 planned workouts');
     expect(text).toMatch(/\d+ days? logged · trend 80/);
   });
 });
@@ -390,9 +391,9 @@ describe('kit pass 2, finding 1: the two questions that hold the button are mark
 });
 
 describe('F-078: one plain footnote naming its coverage', () => {
-  test('sessions only: "Based on 3 of 3 planned sessions."', async () => {
+  test('sessions only: "Based on 3 of 3 planned workouts."', async () => {
     const text = textOf(await mount());
-    expect(text).toContain('Based on 3 of 3 planned sessions.');
+    expect(text).toContain('Based on 3 of 3 planned workouts.');
     // lead ruling 2026-12-23: the screens say "workout".
     expect(text).not.toMatch(/From your logged workouts|from your diary:/);
   });
@@ -401,7 +402,7 @@ describe('F-078: one plain footnote naming its coverage', () => {
   // last 7 days, which is too few to judge your week. Your answer is what your coach reads."
   test('with a diary: both counts in one sentence, and the eating hint says the diary count as the approved check-in does', async () => {
     const text = textOf(await mount({ diaryDays: 2 }));
-    expect(text).toContain('Based on 3 of 3 planned sessions and 2 of 7 days in your diary this week.');
+    expect(text).toContain('Based on 3 of 3 planned workouts and 2 of 7 days in your diary this week.');
     expect(text).toContain('Your diary has 2 of the last 7 days, which is too few to judge your week. Your answer is what your coach reads.');
     expect(text).toContain(thinDiaryEatHint(2));
   });
@@ -450,7 +451,7 @@ describe('F-080: the scan offer, the dots, the weight line and the Training sent
     const text = textOf(await mount());
     expect(text).toContain('on track with your plan');
     expect(text).not.toMatch(/looks like/);
-    expect(text).toMatch(/3 of 3 planned sessions/);
+    expect(text).toMatch(/3 of 3 planned workouts/);
   });
 });
 

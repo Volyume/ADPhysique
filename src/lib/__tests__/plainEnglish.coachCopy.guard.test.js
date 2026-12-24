@@ -1,3 +1,4 @@
+// RE-POINTED (lead ruling 2026-12-24): coach text says "workout", not "session"; the wording pins below follow.
 /**
  * plainEnglish.coachCopy.guard.test.js
  *
@@ -198,6 +199,6 @@ describe('D207: the coach shorthand never returns to the coaching libraries', ()
     const story = fs.readFileSync(path.join(LIB, 'coachStory.js'), 'utf8');
     const lits = stringLiterals(story);
     expect(lits.some((l) => /makes the rest readable/i.test(l))).toBe(false);
-    expect(lits).toContain("Once you're doing all your planned sessions again, your coach can see whether the rest of your plan is working.");
+    expect(lits).toContain("Once you're doing all your planned workouts again, your coach can see whether the rest of your plan is working.");
   });
 });

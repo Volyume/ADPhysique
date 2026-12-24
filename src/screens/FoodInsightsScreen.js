@@ -82,6 +82,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { logError } from '../lib/errorLog';
 import * as haptics from '../lib/haptics';
 import useSafetyState from '../hooks/useSafetyState';
+import useRaisedSafety from '../hooks/useRaisedSafety';
 import { withholdsFiguresWiderChain } from '../lib/safetyState';
 
 function isoDate(d) { return localDayKey(d.getTime()); } // TZ-1: local calendar day
@@ -150,7 +151,9 @@ export default function FoodInsightsScreen({ navigation, route }) {
   // D228 item 2 (tier c): the one safety read. `quiet` is calm OR an open flag
   // OR a failed read OR not yet known, so it fails closed.
   const safety = useSafetyState(userId);
-  const quiet = safety.suppressed;
+  // A concerning Wellbeing check score quiets it as an open flag does (founder ruling 24 Dec 2026).
+  const { scoffHeld } = useRaisedSafety(userId);
+  const quiet = safety.suppressed || scoffHeld;
   const bankClosed = withholdsFiguresWiderChain(safety);
   // CP-10 batch E (2026-07-10): live theme (src/hooks/useTheme.js). This
   // screen renders its rows via plain .map() inside a ScrollView (no

@@ -234,7 +234,7 @@ export function planMessages(r, args) {
     if (f.untrainable) {
       const u = (rep.focusUntrainable || []).find((x) => x.muscle === f.muscle);
       const against = u ? `, against a minimum of ${u.minimum}` : '';
-      note(`Asks before saving: your ${n} focus changes nothing, because with this equipment ${n} ${plural(f.muscle) ? 'have' : 'has'} no exercise of ${plural(f.muscle) ? 'their' : 'its'} own (${they} get about ${Math.round(f.after)} sets a week through other exercises${against}). ${wayForward(f.muscle)} Choose ${args.days} days without the ${n} focus, or other equipment.`);
+      note(`Asks before saving: your ${n} focus changes nothing, because with this equipment ${n} ${plural(f.muscle) ? 'have' : 'has'} no exercise of ${plural(f.muscle) ? 'their' : 'its'} own (${they} get about ${Math.round(f.after)} ${setWord(Math.round(f.after))} a week through other exercises${against}). ${wayForward(f.muscle)} Choose ${args.days} days without the ${n} focus, or other equipment.`);
       continue;
     }
     const result = rep.focusResults.find((x) => x.muscle === f.muscle) || {};
@@ -363,7 +363,7 @@ export function planMessages(r, args) {
   if (took.length) {
     // Round 6 audits (U6-3, C6-5): own sets beside own sets, and the counted
     // week beside the minimum it is judged on.
-    note(`To make room for your focus: ${took.map((x) => `${name(x.muscle)} ${x.from} to ${x.to} sets of ${plural(x.muscle) ? 'their' : 'its'} own a week (${sets(x.countedTo)} counted, ${plural(x.muscle) ? 'their' : 'its'} minimum ${x.minimum})`).join('; ')}.`);
+    note(`To make room for your focus: ${took.map((x) => `${name(x.muscle)} ${x.from} to ${x.to} ${setWord(x.to)} of ${plural(x.muscle) ? 'their' : 'its'} own a week (${sets(x.countedTo)} counted, ${plural(x.muscle) ? 'their' : 'its'} minimum ${x.minimum})`).join('; ')}.`);
   }
   const firstCounted = notes.findIndex((x) => x.counted);
   notes.forEach((x, i) => {

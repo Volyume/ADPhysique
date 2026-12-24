@@ -57,16 +57,22 @@ import { WELLBEING_KEY } from '../lib/wellbeing';
 import { logError } from '../lib/errorLog';
 import { deriveSafetyState } from '../lib/safetyState';
 import useRaisedSafety from '../hooks/useRaisedSafety';
+import useDeficitHold from '../hooks/useDeficitHold';
+import { reviewShown } from '../lib/deficitHold';
 
 const EMPTY = { weekLabel: null, chapters: [] };
 
 export default function WeeklyStoryScreen() {
   const { user } = useAppStore(useShallow(s => ({ user: s.user })));
   const t = useTheme();
-  const [storyInput, setStoryInput] = useState(null);
+  const [readInput, setStoryInput] = useState(null);
   // Item 42: a flag opened on this phone since the read withholds the numbers of the body chapter on this render.
   // So does a concerning Wellbeing check score (founder ruling, 24 Dec 2026).
   const raised = useRaisedSafety(user?.id);
+  const deficitHeld = useDeficitHold();
+  // The decision reads as the weekly review shows it.
+  const storyInput = useMemo(() => (readInput
+    ? { ...readInput, coachOutput: reviewShown(readInput.coachOutput, deficitHeld) } : null), [readInput, deficitHeld]);
   const story = useMemo(() => (storyInput
     ? buildWeeklyStory({ ...storyInput, suppress: storyInput.suppress || raised.edFlag || raised.scoffHeld }) : EMPTY), [storyInput, raised.edFlag, raised.scoffHeld]);
   const [loading, setLoading] = useState(true);

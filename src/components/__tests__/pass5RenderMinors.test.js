@@ -50,6 +50,7 @@ jest.mock('../../lib/exerciseLoops', () => ({
   ensureNarration: jest.fn(async () => '/c/a.m4a'),
   ensureLoop: jest.fn(async () => null),
   isOffline: jest.fn(async () => false),
+  discardLoop: jest.fn(async () => {}),
 }));
 
 jest.mock('../../hooks/useTheme', () => ({
@@ -62,7 +63,7 @@ import GuideBody from '../workout/exerciseDetail/GuideBody';
 import { SetCell } from '../workout/exerciseDetail/parts';
 import SearchBar from '../SearchBar';
 import ExerciseLoop from '../exercise/ExerciseLoop';
-import { ensureLoop, ensureNarration, getDemonstration } from '../../lib/exerciseLoops';
+import { discardLoop, ensureLoop, ensureNarration, getDemonstration } from '../../lib/exerciseLoops';
 import useAppStore from '../../store/useAppStore';
 
 const read = (rel) => fs.readFileSync(path.resolve(__dirname, '..', '..', rel), 'utf8');
@@ -226,6 +227,71 @@ describe('D248: narration on the demonstration above the Guide text', () => {
     await flush();
     expect(loading()).toHaveLength(0);
     expect(tree.root.findByType('Video').props.shouldPlay).toBe(true);
+  });
+
+  const openGuide = async () => {
+    let tree;
+    await act(async () => { tree = create(<ExerciseLoop exercise={EXERCISE} />); });
+    await flush();
+    return { tree, video: () => tree.root.findAllByType('Video')[0] };
+  };
+  const press = async (tree, label) => {
+    await act(async () => { control(tree, label).props.onPress(); });
+    await flush();
+  };
+
+  // Owner 2026-12-24 (iPhone): "when you press to enable sound the video disappears".
+  test('turning sound on and off keeps the same player, with nothing new sent to it', async () => {
+    const { tree, video } = await openGuide();
+    const before = video();
+    const { props } = before;
+    await press(tree, 'Turn narration on');
+    await press(tree, 'Turn narration off');
+    expect(video()).toBe(before);
+    expect(video().props).toBe(props);
+  });
+
+  test('a player that fails as sound starts is put back, muted; the old one is then ignored', async () => {
+    ensureLoop.mockResolvedValue('/c/a.mp4');
+    const { tree, video } = await openGuide();
+    await press(tree, 'Turn narration on');
+    const old = video().props;
+    await act(async () => { old.onError('AVPlayerItem failed'); old.onError('again'); });
+    await flush();
+    const fresh = video();
+    expect(fresh.props.onError).not.toBe(old.onError);
+    expect(fresh.props).toMatchObject({ shouldPlay: true, isMuted: true });
+    expect(control(tree, 'Turn narration on')).toBeTruthy();
+    expect(mockMode).toHaveBeenLastCalledWith(expect.objectContaining({ interruptionModeIOS: 0 }));
+    await act(async () => { old.onError('late'); });
+    await flush();
+    expect(video()).toBe(fresh);
+    // The file had been playing, so it is kept.
+    expect(discardLoop).not.toHaveBeenCalled();
+  });
+
+  test('a video that keeps failing ends in a line to try again, which brings it back', async () => {
+    ensureLoop.mockResolvedValue('/c/a.mp4');
+    const { tree, video } = await openGuide();
+    for (let i = 0; i < 3; i += 1) {
+      const { onError } = video().props;
+      // eslint-disable-next-line no-await-in-loop
+      await act(async () => { onError('bad file'); });
+      // eslint-disable-next-line no-await-in-loop
+      await flush();
+    }
+    expect(discardLoop).toHaveBeenCalledTimes(1);
+    expect(video()).toBeUndefined();
+    await press(tree, 'The video could not load. Tap to try again.');
+    expect(video().props.shouldPlay).toBe(true);
+  });
+
+  test('a seek the player refuses does not cost the sound', async () => {
+    const { tree, video } = await openGuide();
+    mockVideoSeek.mockRejectedValueOnce(new Error('Seeking interrupted.'));
+    await press(tree, 'Turn narration on');
+    expect(control(tree, 'Turn narration off')).toBeTruthy();
+    expect(video()).toBeTruthy();
   });
 
   test('a narration that will not load leaves the card muted', async () => {

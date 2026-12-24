@@ -36,7 +36,7 @@ const {
   lowerSideReps, formatPerSide,
   loadUnilateralExercises, setUnilateralExercise, UNILATERAL_KEY,
   loadUnilateralAsked, markUnilateralAsked, UNILATERAL_ASKED_KEY,
-  halfRestSeconds, perSideRestPlan,
+  halfRestSeconds, perSideRestPlan, perSideByDefault, offersPerSide,
 } = require('../unilateral');
 
 beforeEach(() => {
@@ -182,4 +182,37 @@ describe('perSideRestPlan (D9 amendment 2: rest set by exercise class)', () => {
     expect(perSideRestPlan('compound', null)).toEqual({ betweenSeconds: 0, afterSeconds: 0, switchPrompt: false });
     expect(perSideRestPlan('isolation', undefined)).toEqual({ betweenSeconds: null, afterSeconds: 0, switchPrompt: true });
   });
+});
+
+describe('per side by default (owner\'s ruling, 24 Dec 2026)', () => {
+  const row = { id: 'r', laterality: 'unilateral', isCustom: 0 };
+  const open = { row, chosen: false, capabilityKnown: true, sidedRule: false };
+  test('a one-sided lift is on from the start', () => {
+    expect(perSideByDefault(open)).toBe(true);
+  });
+  test('never a two-sided lift, one the person made, or one they have chosen about', () => {
+    expect(perSideByDefault({ ...open, row: { ...row, laterality: 'bilateral' } })).toBe(false);
+    expect(perSideByDefault({ ...open, row: { ...row, isCustom: 1 } })).toBe(false);
+    expect(perSideByDefault({ ...open, chosen: true })).toBe(false);
+  });
+  test('off while anything about the person\'s limits is unknown, and under a one-sided limit', () => {
+    expect(perSideByDefault({ ...open, row: null })).toBe(false);
+    expect(perSideByDefault({ ...open, capabilityKnown: false })).toBe(false);
+    expect(perSideByDefault({ ...open, sidedRule: true })).toBe(false);
+  });
+  test('the menu switch: one-sided lifts and every exercise the person made', () => {
+    expect(offersPerSide(row)).toBe(true);
+    expect(offersPerSide({ id: 'c', isCustom: 1, laterality: null })).toBe(true);
+    expect(offersPerSide({ id: 'b', isCustom: 0, laterality: 'bilateral' })).toBe(false);
+    expect(offersPerSide(null, { id: 'c', is_custom: 1 })).toBe(true);
+  });
+});
+
+test('a double tap on side one does not log the other side as well', () => {
+  const { tooSoonForOtherSide, OTHER_SIDE_MIN_MS } = require('../unilateral');
+  expect(tooSoonForOtherSide(1000, 1200)).toBe(true);
+  expect(tooSoonForOtherSide(1000, 1000 + OTHER_SIDE_MIN_MS)).toBe(false);
+  // A set picked up again after a restart, or a clock moved back, is never held.
+  expect(tooSoonForOtherSide(undefined, 1200)).toBe(false);
+  expect(tooSoonForOtherSide(5000, 1200)).toBe(false);
 });

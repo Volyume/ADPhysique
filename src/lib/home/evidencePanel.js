@@ -30,7 +30,7 @@
  * countdown, NO weigh-in counts, NO weight line, no weight ask - exactly
  * the disclosure buildHoldReceipt's neutral unlockLine already makes.
  */
-import { buildCoachLedger, formatCheckinCountdown } from '../coachLedger';
+import { buildCoachLedger, formatCheckinCountdown, CHECKIN_OPEN_LINE } from '../coachLedger';
 import { MIN_WEIGH_INS } from '../trialActivation';
 import { MIN_FULL_INTAKE_DAYS } from '../coachContext';
 
@@ -78,6 +78,8 @@ function plural(n, word) {
  *   that are over (food/fullDays.js, the coach's own count); row omitted at zero/null.
  * @param {string|null} [facts.todayWeightLabel] - the ALREADY-FORMATTED
  *   display weight logged this morning ("213 lbs"), or null when unlogged.
+ * @param {boolean} [facts.checkedInThisWeek] - this week's check-in is made
+ *   (energy answered), so the countdown runs to the next one.
  * @param {number} [facts.now] - epoch ms, injectable for tests.
  * @returns {{variant:'full'|'neutral', title:string, countdown:string|null,
  *   rows:Array<{key:string, done:boolean, label:string}>}|null}
@@ -92,12 +94,19 @@ export function resolveEvidencePanel({
   sessionsSinceCheckin = null,
   foodDays7 = null,
   todayWeightLabel = null,
+  checkedInThisWeek = false,
   now = Date.now(),
 } = {}) {
   const ledger = buildCoachLedger({
     weighIns7d, completedSessions, firstWeightAt, checkinDay, edFlagOpen, now,
   });
-  const countdown = formatCheckinCountdown(ledger.unlockDate, now);
+  // On check-in day with the check-in made, the next one is a week on: "Check-in is open" would ask for it again.
+  let nextDate = ledger.unlockDate;
+  if (checkedInThisWeek && formatCheckinCountdown(nextDate, now) === CHECKIN_OPEN_LINE) {
+    nextDate = new Date(nextDate);
+    nextDate.setDate(nextDate.getDate() + 7);
+  }
+  const countdown = formatCheckinCountdown(nextDate, now);
 
   if (ledger.variant === 'neutral') {
     // Date-only disclosure; no counts, no weight line, no weight ask.

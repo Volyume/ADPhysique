@@ -177,7 +177,17 @@ describe('N1 findings: surfaces that do not read the one count', () => {
     const m = src.match(/navigation\.navigate\('ShareCard', \{[\s\S]*?\}\);/);
     expect(m).not.toBeNull();
     // Wiring pin only: the behaviour is asserted in n1c.weekCountReaders.test.js (real database, real param builder).
-    expect(m[0]).toMatch(/weeklyRecapDataFor\(output, sessionsFinished\)/);
+    // `shown` is the same output with a deficit goal and its rate verdict left out for somebody under 18 or at a low BMI
+    // (deficitHold.js); it never touches the counts, so the finished count still reaches the card (second half below).
+    expect(m[0]).toMatch(/weeklyRecapDataFor\(shown, sessionsFinished\)/);
+    expect(src).toMatch(/const shown = reviewShown\(output, deficitHeld\);/);
+    const { reviewShown } = require('../../lib/deficitHold');
+    const { weeklyRecapDataFor } = require('../../lib/shareCard/greatWeek');
+    const stored = { goalPhase: 'mild_cut', weekLabel: 'Week 4 \u00b7 Mild cut', sessionsPlanned: 4, sessionsCompleted: 3, trend: { delta: -0.4, onTarget: true, inBand: true } };
+    for (const reason of [null, 'under_18', 'low_bmi']) {
+      expect(weeklyRecapDataFor(reviewShown(stored, reason), 4)).toMatchObject({ sessionsCompleted: 4, sessionsPlanned: 4 });
+    }
+    expect(weeklyRecapDataFor(reviewShown(stored, 'low_bmi'), 4)).toMatchObject({ goalPhase: null, weekLabel: 'Week 4', trend: { onTarget: null, inBand: null } });
   });
 
   // RELEASE AUDIT FINDING N-02

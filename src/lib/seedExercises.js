@@ -50,7 +50,9 @@ export const METADATA_BACKFILL_KEY = '@volyume_exercise_metadata_backfilled_v1';
 // demonstration videos, corpus commit 8224f106): the re-worded instructions,
 // the two medicine ball equipment fixes and the muscle tags of the exercises
 // in RETAGGED_MUSCLES reach existing installs once.
-export const METADATA_REDERIVE_KEY = '@volyume_exercise_metadata_rederived_v9';
+// v10 (2026-12-24, owner: single-side logging was not applied to every
+// exercise done one side at a time): 56 rows take laterality 'unilateral'.
+export const METADATA_REDERIVE_KEY = '@volyume_exercise_metadata_rederived_v10';
 // The only rows whose muscle tags the re-derive rewrites; every other row keeps
 // the muscles it has.
 const RETAGGED_MUSCLES = new Set([

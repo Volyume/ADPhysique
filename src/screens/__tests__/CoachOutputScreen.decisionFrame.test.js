@@ -363,7 +363,9 @@ describe('F-135: the Coaching decision matches the approved Decision frame', () 
 
   test('the section is drawn only when a hold other than the on-target one is on file', () => {
     const SRC = require('fs').readFileSync(require('path').resolve(__dirname, '../CoachOutputScreen.js'), 'utf8');
-    expect(SRC).toContain('const shownHeldDecisions = heldRowsLeft(visibleHeldDecisions(heldDecisions), calorieWords.covers);');
+    // RE-PINNED (founder ruling 24 Dec 2026): the holds of the review as shown (deficitHold.js reviewShown: safety lines always kept).
+    expect(SRC).toContain('const shown = reviewShown(output, deficitHeld);');
+    expect(SRC).toContain('const shownHeldDecisions = heldRowsLeft(visibleHeldDecisions(shown.heldDecisions), calorieWords.covers);');
     expect(SRC).toContain('{shownHeldDecisions.length > 0 ? (');
   });
 

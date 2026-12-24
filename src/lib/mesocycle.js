@@ -224,7 +224,7 @@ export function getMesoSchedule(experience) {
  */
 export function evaluateAutoReg(feedbackWindow = []) {
   if (!feedbackWindow.length) {
-    return { action: 'continue', setsAdjust: 0, message: 'Keep logging sessions and we\'ll start making personalised adjustments.' };
+    return { action: 'continue', setsAdjust: 0, message: 'Keep logging workouts and we\'ll start making personalised adjustments.' };
   }
 
   // Weight recent sessions more heavily
@@ -265,7 +265,7 @@ export function evaluateAutoReg(feedbackWindow = []) {
     return {
       action: 'deload_now',
       setsAdjust: -50,
-      message: 'Multiple very hard sessions with high fatigue. That points to a recovery week.',
+      message: 'Multiple very hard workouts with high fatigue. That points to a recovery week.',
     };
   }
 
@@ -274,7 +274,7 @@ export function evaluateAutoReg(feedbackWindow = []) {
     return {
       action: 'reduce_volume',
       setsAdjust: -15,
-      message: 'Coming into sessions sore with high fatigue. Trim your sets by around 15% this week to protect recovery.',
+      message: 'Coming into workouts sore with high fatigue. Trim your sets by around 15% this week to protect recovery.',
     };
   }
 
@@ -283,7 +283,7 @@ export function evaluateAutoReg(feedbackWindow = []) {
     return {
       action: 'hold_volume',
       setsAdjust: 0,
-      message: 'Sessions feel hard but muscles feel flat. Keep your sets steady for now until recovery improves.',
+      message: 'Workouts feel hard but muscles feel flat. Keep your sets steady for now until recovery improves.',
     };
   }
 
@@ -292,7 +292,7 @@ export function evaluateAutoReg(feedbackWindow = []) {
     return {
       action: 'continue',
       setsAdjust: 0,
-      message: 'Recovery is excellent. Stay on track and add a set where sessions feel short.',
+      message: 'Recovery is excellent. Stay on track and add a set where workouts feel short.',
     };
   }
 
@@ -334,7 +334,7 @@ export function predictDeloadWeek(feedbackWindow = [], mesoWeek = 1, experience 
   const weeksToScheduled = recoveryWeek - mesoWeek;
 
   if (weeksToScheduled <= 0) {
-    return { weeksUntilDeload: 0, reason: 'This is your rest week. Keep sessions lighter this week.' };
+    return { weeksUntilDeload: 0, reason: 'This is your rest week. Keep workouts lighter this week.' };
   }
 
   if (!feedbackWindow.length) {

@@ -170,6 +170,8 @@ describe('every surface that holds a verdict renders through the live raise (sou
     ['screens/ShareCardScreen.js', /const suppress = suppressParam \|\| suppressedLive \|\| scoffHeld;/],
     ['screens/ProSetupCompleteScreen.js', /const firstReviewLabel = raised\.edFlag \? null : loadedReviewLabel;/],
     ['screens/WorkoutSummaryScreen.js', /if \(raisedAnyRef\.current\) gateOpen = false;\n\s+if \(!gateOpen\)/],
+    ['screens/WorkoutSummaryScreen.js', /: \(raisedAny \|\| !calmKnown \|\| flagOpen \? null : comparisonCopy\(comparison, \{ calmSuppressed \}\)\);/],
+    ['screens/FoodInsightsScreen.js', /const quiet = safety\.suppressed \|\| scoffHeld;/],
     ['screens/WeeklyStoryScreen.js', /suppress: storyInput\.suppress \|\| raised\.edFlag \|\| raised\.scoffHeld \}\)/],
     ['screens/LiftProgressScreen.js', /const withholdWeight = withholdsWeightFigures\(safety\) \|\| safety\.scoffPositive === true;/],
     ['screens/ProgressPhotosScreen.js', /const photoSuppressed = usePhotoComparisonSuppression\(userId\);/],

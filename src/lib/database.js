@@ -7,6 +7,7 @@ import { logError, logWarn, logInfo } from './errorLog';
 import { localDayKey, localWeekStartMs, localWeekEndMs } from './dayKey';
 import { openEncryptedDb } from './dbCrypto';
 import { markEdFlagOpened, markEdFlagClosed, edFlagRaisedFor } from './safetyRaised';
+import { noteTargetInputsChanged } from './targetInputsSignal';
 import { guardSqliteConnection } from './sqliteBoundary';
 import { recoverInterruptedSnapshotRestore } from './dbSnapshot';
 import { weekWindowsEndingAt as buildWeekWindowsEndingAt } from './weekWindows';
@@ -7967,6 +7968,7 @@ export async function saveNutritionTargets(userId, targets) {
   const d = await db();
   const id = await saveNutritionTargetsInTx(d, userId, targets);
   _pushNutritionTargetsToCloud(userId);
+  noteTargetInputsChanged(userId);
   return id;
 }
 
@@ -8517,6 +8519,7 @@ export async function saveUserBodyProfile(userId, profile) {
       ],
     );
     _scheduleSync();
+    noteTargetInputsChanged(userId);
     return existing.id;
   }
   const id = uid();
@@ -8534,6 +8537,7 @@ export async function saveUserBodyProfile(userId, profile) {
     ],
   );
   _scheduleSync();
+  noteTargetInputsChanged(userId);
   return id;
 }
 
@@ -9864,6 +9868,7 @@ export async function logMorningWeight(userId, { weightKg, loggedAt = Date.now()
       require('./notifications/standDown').standDownWeighIn(loggedAt).catch(() => {});
     } catch (_) { /* notifications unavailable (tests): nothing to stand down */ }
   }
+  noteTargetInputsChanged(userId);
   return savedId;
 }
 
@@ -9894,6 +9899,7 @@ export async function updateMorningWeightById(userId, id, { weightKg, notes = un
       [weightKg, notes, now, id, userId],
     );
   _scheduleSync();
+  noteTargetInputsChanged(userId);
   return (res?.changes ?? 0) > 0;
 }
 
@@ -9906,6 +9912,7 @@ export async function deleteMorningWeightById(userId, id) {
     [now, now, id, userId],
   );
   _scheduleSync();
+  noteTargetInputsChanged(userId);
   return (res?.changes ?? 0) > 0;
 }
 
@@ -11381,6 +11388,7 @@ export async function applyCoachCalorieAdjustmentAtomically(args) {
   const receiptId = await applyCoachCalorieAdjustmentWithDb(d, args);
   _pushNutritionTargetsToCloud(args.userId);
   _scheduleSync();
+  noteTargetInputsChanged(args.userId);
   return receiptId;
 }
 

@@ -125,8 +125,8 @@ export function buildCoachLedger({
       key: 'sessions',
       done: completedSessions >= 1,
       label: completedSessions >= 1
-        ? `${plural(completedSessions, 'training session')} logged`
-        : 'No training sessions yet',
+        ? `${plural(completedSessions, 'workout')} logged`
+        : 'No workouts yet',
     },
   ];
 

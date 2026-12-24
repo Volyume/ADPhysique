@@ -15,7 +15,7 @@ import { KeyboardAwareScrollView, KeyboardGestureArea } from 'react-native-keybo
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontWeight, spacing, radius, type, fontFamily, iconSize } from '../styles/theme';
+import { colors, fontWeight, spacing, radius, type, fontFamily, iconSize, redesignTokens as pv } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { MUSCLE_DISPLAY_NAMES, muscleDisplayName } from '../lib/algorithms';
@@ -47,6 +47,7 @@ import * as haptics from '../lib/haptics';
 import Button from './Button';
 import Chip from './Chip';
 import ExerciseGuideModal from './exercise/ExerciseGuideModal';
+import RestReadout from './workout/RestReadout';
 import ExerciseThumb from './ExerciseThumb';
 import Icon from './Icon';
 import ModalHeader from './ModalHeader';
@@ -910,7 +911,7 @@ export default function ExercisePickerModal({
             {/* Usability round one (R1-1): the picker has a header like every other full-height sheet (ModalHeader: the title at
                 the left, the ONE close at the right), and the search field runs full width below it with only its own clear
                 control (it used to sit beside a second boxed X). */}
-            <ModalHeader title={pickerTitle} onClose={() => { haptics.selection(); onClose?.(); }} />
+            <ModalHeader title={pickerTitle} onClose={() => { haptics.selection(); onClose?.(); }} rightAccessory={<RestReadout />} />
             <View style={[styles.pickerSearchRow, live.pickerHeader]}>
               <SearchBar
                 value={query}
@@ -1148,8 +1149,8 @@ export default function ExercisePickerModal({
                     {multi ? (
                       // The tick sits at the row's right edge in its own 48 dp box; the whole row press is the target.
                       <View style={styles.pickerTickBox}>
-                        {/* Q-1 (2026-12-20): one control in two states. Same circle, same size and place; ticked FILLS it with the accent and holds the tick in the on-accent ink. */}
-                        <View style={[styles.pickerTickCircle, { borderColor: ticked ? t.colors.primary : t.colors.textSecondary }, ticked && { backgroundColor: t.colors.primary }]}>
+                        {/* Q-1 (2026-12-20): one control in two states. Same box, same size and place; ticked FILLS it with the accent and holds the tick in the on-accent ink. */}
+                        <View style={[styles.pickerTickMark, { borderColor: ticked ? t.colors.primary : t.colors.textSecondary }, ticked && { backgroundColor: t.colors.primary }]}>
                           {ticked ? <Icon name="check" role="inline" color={t.colors.onPrimary} /> : null}
                         </View>
                       </View>
@@ -1268,8 +1269,9 @@ const styles = StyleSheet.create({
   pickerRowContent: { flex: 1, gap: spacing.xxs },
   pickerAllowAgainBeside: { alignSelf: 'center', justifyContent: 'center' },
   pickerAllowAgain: { alignItems: 'flex-start', paddingTop: spacing.xs },
-  pickerTickCircle: { width: spacing.xl, height: spacing.xl, borderRadius: spacing.xl / 2, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  // R1-2: the circle sits on the list's right gutter (the search field's and the pinned button's edge); the box keeps its 48 dp height.
+  // A tick box (the logger's Done corner), so it says "choose several" before the first tap and never reads as the round "i" beside it.
+  pickerTickMark: { width: spacing.xl, height: spacing.xl, borderRadius: pv.round.secondary, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  // R1-2: the tick box sits on the list's right gutter (the search field's and the pinned button's edge); the box keeps its 48 dp height.
   pickerTickBox: { width: spacing.xxxl, minHeight: spacing.xxxl, alignItems: 'flex-end', justifyContent: 'center' },
   pickerAddBar: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.sm, borderTopWidth: 1, borderTopColor: colors.borderSubtle },
   pickerExName: { ...type.label, color: colors.textPrimary },

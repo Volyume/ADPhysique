@@ -38,6 +38,7 @@ import useTheme from '../hooks/useTheme';
 import { redesignTokens } from '../styles/theme';
 import { safeDate, safeFormatDate } from '../lib/safeFormat';
 import { SEP } from '../lib/displayFormat';
+import { workoutMinutes } from '../lib/format';
 import { sessionFactParts } from '../lib/historyGroups';
 
 // The person's own word for a session's difficulty (1 to 5), the words the
@@ -73,7 +74,7 @@ export default function RecentSessionCard({
   const diffWord = Number.isInteger(diff) && diff >= 1 && diff <= 5 ? DIFFICULTY_WORDS[diff] : null;
   const factParts = stats
     ? sessionFactParts({ durationMinutes: workout.durationMinutes, ...stats })
-    : (workout.durationMinutes ? [`${workout.durationMinutes} min`] : []);
+    : [workoutMinutes(workout.durationMinutes)].filter(Boolean);
   const facts = factParts.join(SEP);
   const hasNotes = typeof workout.notes === 'string' && workout.notes.trim().length > 0;
   const dateText = at && safeDate(at) ? safeFormatDate(at, 'EEE d MMM') : '';

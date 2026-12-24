@@ -79,7 +79,9 @@ describe('one loud line', () => {
     // RE-PINNED (LOC-866, F-135): there is no h2 (or h3) style on the screen any more; the decision
     // title is Type role "section" (18 semibold) in the panel, and every other title is the same role.
     expect(CODE).not.toMatch(/type\.h[123]\b|\.\.\.t\.type/);
-    expect(CODE).toMatch(/<DecisionPanel\s+title=\{shownHeldDecisions\.length === 0 && trendInBand\(trend\)/);
+    // RE-PINNED (founder ruling 24 Dec 2026): on target is judged on the review as shown, which has no such verdict while a deficit is held.
+    expect(CODE).toMatch(/<DecisionPanel\s+title=\{shownHeldDecisions\.length === 0 && trendInBand\(shown\.trend\)/);
+    expect(CODE).not.toMatch(/trendInBand\((output\??\.)?trend\)/);
     expect(fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'coachOutput', 'CoachOutputCards.js'), 'utf8')).toMatch(/<Type role="section" accessibilityRole="header"/);
   });
 });

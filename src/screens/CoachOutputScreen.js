@@ -211,6 +211,8 @@ import Page from '../components/Page';
 import { NavRow, NavGroup } from '../components/NavRow';
 import { deriveSafetyState, withholdsWeightFigures } from '../lib/safetyState';
 import useSafetyState from '../hooks/useSafetyState';
+import useDeficitHold from '../hooks/useDeficitHold';
+import { reviewShown } from '../lib/deficitHold';
 import useRaisedSafety from '../hooks/useRaisedSafety';
 import { isOwnMarked } from '../lib/ownTargets';
 
@@ -1067,6 +1069,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // It decides only whether the weekly weight figures print in "Your week"
   // (below); the decision, its numbers and the apply rows are not read from it.
   const safety = useSafetyState(user?.id);
+  const deficitHeld = useDeficitHold(navigation);
   // Founder ruling 24 Dec 2026: a concerning Wellbeing check score withholds the scan card as an open flag does.
   const { scoffHeld } = useRaisedSafety(user?.id);
 
@@ -2995,11 +2998,9 @@ export default function CoachOutputScreen({ navigation, route }) {
 
   // ── Main card ──────────────────────────────────────────────────────────────
   const {
-    weekLabel,
     trend,
     adjustments,
     cyclePhaseNote,
-    whyThisWeek,
     deloadSuggested,
     deloadNote,
     dietBreakSuggested,
@@ -3014,6 +3015,10 @@ export default function CoachOutputScreen({ navigation, route }) {
     context: coachCtx,
     limiters: coachLimiters,
   } = output;
+  // Under 18 or a BMI under 18.5: the target is at maintenance, so a deficit goal is not described as standing.
+  const shown = reviewShown(output, deficitHeld);
+  const { weekLabel, whyThisWeek } = shown;
+  const goalHeld = shown !== output;
 
   // CAMPAIGN 18 JOBS 10 + 12. One week, one account, written from the SAME
   // context object the engine decided on rather than from a second reading of
@@ -3058,7 +3063,8 @@ export default function CoachOutputScreen({ navigation, route }) {
     // that has RETURNED says why it has (job B3); a change that worked and is
     // still working says so (job A3); otherwise the outcome of the last
     // change. Only one leads the account - three would be a lecture.
-    outcome: output.returningAfterDecline
+    // With the goal held there is no rate to follow a calorie change up against.
+    outcome: goalHeld && (output.holdReinforcement || lastIntervention?.kind === 'calorie_target') ? null : output.returningAfterDecline
       ? { text: output.returningAfterDecline, state: 'returning' }
       : output.holdReinforcement
         ? { text: numberedOutcome ? `${numberedOutcome} Your coach is leaving it alone.` : output.holdReinforcement.text, state: 'hold_reinforced' }
@@ -3163,7 +3169,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // hook's verdict (`safety`, re-read on focus) is read as well, so a flag
   // raised or calm turned on after this screen's own reads cannot leave a
   // stale offer standing (fresh-eyes review 2026-10-15, item 4).
-  const greatWeek = isGreatWeek(output).great && !edPatternOpen && !calmMode && !safety.suppressed;
+  const greatWeek = isGreatWeek(shown).great && !edPatternOpen && !calmMode && !safety.suppressed;
 
   // Share the week as the Precision Coaching recap card. The card leads with the
   // real achievement, the weight lost/gained this week and the PRs, built in
@@ -3186,7 +3192,7 @@ export default function CoachOutputScreen({ navigation, route }) {
     navigation.navigate('ShareCard', {
       // N-01 (release audit): the card shows the lifter-facing finished count (LOC-1118), the same figure the week
       // rows above print, not the stored engine evidence count that drops an ended-early session.
-      weeklyRecapData: weeklyRecapDataFor(output, sessionsFinished),
+      weeklyRecapData: weeklyRecapDataFor(shown, sessionsFinished),
       bestLift,
       units: units || 'kg',
       bodyWeightUnits: bodyWeightUnits || 'st',
@@ -3254,7 +3260,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // (lean gain)") at display only; weeklyCoach.js and the saved output keep the engine's word.
   const decisionEyebrow = (
     <DecisionEyebrow
-      weekLine={`${displayWeekLabel(weekLabel, userProfile?.trainingPhase)} · ${decisionWeekRange(weekStart)}`}
+      weekLine={[displayWeekLabel(weekLabel, userProfile?.trainingPhase, shown.goalPhase), decisionWeekRange(weekStart)].filter(Boolean).join(' · ')}
       /* C6 RB6-9 (D97-25): a decision older than its own week says so.
          The Apply buttons stay live - resuming is the user's tap. */
       ageNote={decisionAge}
@@ -3354,7 +3360,7 @@ export default function CoachOutputScreen({ navigation, route }) {
     ? { handler: handleApplyAll, label: applyAllKeys.length > 1 ? "Apply this week's changes" : null }
     : null;
 
-  const shownHeldDecisions = heldRowsLeft(visibleHeldDecisions(heldDecisions), calorieWords.covers);
+  const shownHeldDecisions = heldRowsLeft(visibleHeldDecisions(shown.heldDecisions), calorieWords.covers);
   const decisionReason = calorieWords.lead ?? whyThisWeek;
   // LOC-1018 (DC4): the engine's "why this week" is always drawn, on a training step-up too. The
   // approved Decision frame carries both the line under the change and this reason (bold, in the
@@ -3505,13 +3511,16 @@ export default function CoachOutputScreen({ navigation, route }) {
   // already softens the language). `edPatternOpen` above comes from this
   // week's held decisions and lags the stored flag, so the hook's verdict and
   // the held decision both withhold: either one is enough.
-  const weightFiguresWithheld = withholdsWeightFigures(safety) || edPatternOpen;
+  // Founder ruling 24 Dec 2026: a concerning Wellbeing check score withholds these rows as an open flag does (calm alone
+  // still keeps the weight row).
+  const scoreWithheld = countdownScoffPositive || scoffHeld;
+  const weightFiguresWithheld = withholdsWeightFigures(safety) || edPatternOpen || scoreWithheld;
   const weekRows = buildWeekRows({
     withholdWeight: weightFiguresWithheld,
     // Same two sources as the line above: the hook's verdict (calm, an open
     // flag, a failed read or the unknown state) and this week's held
     // decision, which can lead the stored flag.
-    suppressed: safety.suppressed || edPatternOpen,
+    suppressed: safety.suppressed || edPatternOpen || scoreWithheld,
     sessionsCompleted: sessionsFinished ?? sessionsCompleted,
     sessionsPlanned,
     prsThisWeek,
@@ -3588,7 +3597,7 @@ export default function CoachOutputScreen({ navigation, route }) {
         <Reanimated.View entering={stage(0, motion.hero)}>
           {heroCardEl ?? (
             <DecisionPanel
-              title={shownHeldDecisions.length === 0 && trendInBand(trend) && !rapidWeightLossFlag
+              title={shownHeldDecisions.length === 0 && trendInBand(shown.trend) && !rapidWeightLossFlag
                 ? 'Nothing to change. The plan is working.'
                 : 'No changes this week.'}
               footer={decisionFooter}

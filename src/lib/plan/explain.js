@@ -268,12 +268,12 @@ function focusLines(facts, sessions, week, targetsByWeek) {
     let body;
     if (week < BLOCK.peakWeek) {
       body = now < peak
-        ? `${now} sets a week now, building to ${peak} by week ${BLOCK.peakWeek}`
-        : `${now} sets a week now, the same through week ${BLOCK.peakWeek}`;
+        ? `${now} ${now === 1 ? 'set' : 'sets'} a week now, building to ${peak} by week ${BLOCK.peakWeek}`
+        : `${now} ${now === 1 ? 'set' : 'sets'} a week now, the same through week ${BLOCK.peakWeek}`;
     } else if (week === BLOCK.peakWeek) {
-      body = `${now} sets a week, the peak of this block`;
+      body = `${now} ${now === 1 ? 'set' : 'sets'} a week, the peak of this block`;
     } else {
-      body = `this is the recovery week, at ${now} sets after a peak of ${peak} in week ${BLOCK.peakWeek}`;
+      body = `this is the recovery week, at ${now} ${now === 1 ? 'set' : 'sets'} after a peak of ${peak} in week ${BLOCK.peakWeek}`;
     }
     const trainedIn = sessions.filter((s) => Array.isArray(s.muscles) && s.muscles.includes(m));
     const first = trainedIn.filter((s) => s.muscles[0] === m);
@@ -420,7 +420,7 @@ function fixesLine(facts) {
     if (n.kind === 'split') phrases.push(`gave ${m} a lighter and a heavier session, with the heavier one before the longer rest`);
     else if (n.kind === 'extra_session') phrases.push(`gave ${m} an extra session`);
     else if (n.kind === 'fewer_sessions') phrases.push(`trained ${m} in one session fewer`);
-    else if (isNumber(n.peak)) phrases.push(`kept ${m} at about ${n.peak} sets a week, enough to keep it growing`);
+    else if (isNumber(n.peak)) phrases.push(`kept ${m} at about ${n.peak} ${n.peak === 1 ? 'set' : 'sets'} a week, enough to keep it growing`);
   }
   if (phrases.length === 0) return null;
   const shown = phrases.slice(0, MAX_FIXES_NAMED);

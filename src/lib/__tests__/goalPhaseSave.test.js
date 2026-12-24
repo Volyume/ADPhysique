@@ -22,8 +22,10 @@ jest.mock('../effectiveMaintenanceService', () => ({
 }));
 jest.mock('../../store/useAppStore', () => ({
   __esModule: true,
-  default: { getState: () => ({ userProfile: mockStoreProfile }) },
+  default: { getState: () => ({ user: { id: 'u1' }, userProfile: mockStoreProfile }) },
 }));
+const mockEnforce = jest.fn(async () => 'no_choice');
+jest.mock('../energyChoiceEnforce', () => ({ enforceEnergyChoice: (...a) => mockEnforce(...a) }));
 jest.mock('@react-native-async-storage/async-storage', () => {
   const m = new Map();
   return { __esModule: true, default: {
@@ -109,8 +111,11 @@ test('currentProteinApproach reads the saved targets row first, then the profile
 
 describe('one producer: both setup screens use it and neither keeps a private copy', () => {
   const read = (...p) => fs.readFileSync(path.join(__dirname, '..', '..', ...p), 'utf8');
-  test('Update goal and phase and Adjust training plan both call saveGoalPhase', () => {
-    expect(read('screens', 'ProGoalSetupScreen.js')).toMatch(/await saveGoalPhase\(\{/);
+  test('Update goal and phase saves through the review, Adjust training plan with its rebuild, both by saveGoalPhase', () => {
+    // RE-PINNED 2026-12-24 (trust fault): the form only previews; the review's Save calls the producer.
+    expect(read('screens', 'ProGoalSetupScreen.js')).toMatch(/await previewGoalPhase\(\{/);
+    expect(read('screens', 'ProGoalSetupScreen.js')).not.toMatch(/saveGoalPhase|saveLocalProfile|setPeakWeekShowDate/);
+    expect(read('lib', 'goalReview.js')).toMatch(/await saveGoalPhase\(\{/);
     expect(read('screens', 'PlanUpdateScreen.js')).toMatch(/await saveGoalPhase\(\{/);
   });
   test('neither screen calculates or saves nutrition targets itself', () => {
@@ -148,6 +153,49 @@ describe('F-141: coaching not set up (quick start) refuses the phase save', () =
       user, userProfile: COMPLETE, selectedPhase: 'cut', proteinApproach: 'optimised',
       saveLocalProfile: async () => {}, notify: () => {},
     })).rejects.toMatchObject({ code: 'coaching_deferred' });
+    expect(mockSaveTargets).not.toHaveBeenCalled();
+  });
+});
+
+describe('the review: nothing is written until it is confirmed', () => {
+  const { previewGoalPhase, goalPhaseSnapshot, restoreGoalPhase } = require('../goalPhaseSave');
+  const args = { user, userProfile: COMPLETE, selectedPhase: 'cut', proteinApproach: 'optimised' };
+
+  test('the preview writes no targets, and its figures are the ones the save then writes', async () => {
+    const preview = await previewGoalPhase(args);
+    expect(mockSaveTargets).not.toHaveBeenCalled();
+    const { out } = await run();
+    expect(preview.nextTargets).toEqual(out.nextTargets);
+    expect(preview.nextTargets.targetRateKgPerWeek).toBeLessThan(0);
+    expect(preview.heldReason).toBeNull();
+  });
+
+  test('the preview says why calories are held, and refuses a deferred profile as the save does', async () => {
+    mockStoreProfile = { ...COMPLETE, sex: undefined };
+    expect(await previewGoalPhase({ ...args, userProfile: mockStoreProfile })).toMatchObject({ nextTargets: null, heldReason: 'biology' });
+    mockStoreProfile = { ...COMPLETE, coachingDeferred: true };
+    await expect(previewGoalPhase(args)).rejects.toMatchObject({ code: 'coaching_deferred' });
+    expect(mockSaveTargets).not.toHaveBeenCalled();
+  });
+
+  test('"was" is the target the person has now (the saved row), not an older cached copy', async () => {
+    await run(); // leaves a cached copy
+    mockTargetsRow = { targetKcal: 2427, proteinApproach: 'optimised' };
+    expect((await previewGoalPhase(args)).previousTargets.targetKcal).toBe(2427);
+  });
+
+  test('undo puts back the exact targets and phase clock, keeps later profile edits, runs the safety rule, and ignores another account', async () => {
+    mockTargetsRow = { targetKcal: 2345, proteinApproach: 'advanced' };
+    mockStoreProfile = { ...COMPLETE, phaseStartedAt: 5, goalStartDate: null };
+    const before = await goalPhaseSnapshot('u1');
+    mockStoreProfile = { ...mockStoreProfile, trainingPhase: 'cut', phaseStartedAt: 99, goalStartDate: 'x', weightKg: 57 };
+    const saved = [];
+    expect(await restoreGoalPhase(before, async (id, p) => { saved.push(p); })).toBe(true);
+    expect(mockSaveTargets).toHaveBeenCalledWith('u1', mockTargetsRow);
+    expect(saved[0]).toMatchObject({ trainingPhase: 'lean_gain', phaseStartedAt: 5, goalStartDate: null, weightKg: 57 });
+    expect(mockEnforce).toHaveBeenCalledWith('u1');
+    mockSaveTargets.mockClear();
+    expect(await restoreGoalPhase({ ...before, userId: 'other' }, async () => {})).toBe(false);
     expect(mockSaveTargets).not.toHaveBeenCalled();
   });
 });

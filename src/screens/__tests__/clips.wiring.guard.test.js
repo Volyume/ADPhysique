@@ -206,9 +206,11 @@ describe('WorkoutSummaryScreen: the video row, in its two forms', () => {
     expect(rowSource()).toContain("clipFlow.openRecorder({ source: 'summary' })");
   });
 
-  test('the footer is Done and Share workout only, and no recorder from here', () => {
+  test('the footer is Done, Share workout and Ask for feedback only, and no recorder from here', () => {
     const footer = SUMMARY.slice(SUMMARY.indexOf('<View style={[styles.stickyFooter'), SUMMARY.indexOf('<SaveWorkoutSheet'));
-    expect(footer.match(/<Button/g)).toHaveLength(2);
+    // The third is "Ask for feedback" (founder 24 Dec 2026): text only, and nothing to do with the videos.
+    expect(footer.match(/<Button/g)).toHaveLength(3);
+    for (const own of ['accessibilityLabel="Done"', 'testID="summary-share-footer"', 'testID="summary-ask-feedback"']) expect(footer).toContain(own);
     expect(footer).not.toMatch(/openRecorder|handleRecordClip|clipFlow\./);
   });
 
@@ -255,7 +257,16 @@ describe('WorkoutSummaryScreen: the Videos row on a past session', () => {
     const line = SUMMARY.slice(SUMMARY.lastIndexOf('\n', at), SUMMARY.indexOf('\n', at));
     expect(line).not.toMatch(/calm|suppress|Suppress|safety|getOpenEdPatternFlag/);
     // The gate the LIVE video row uses is for recording and sharing, and requires a live finish.
-    expect(SUMMARY).not.toMatch(/usePhotoSuppression|useSafetyState/);
+    expect(SUMMARY).not.toMatch(/usePhotoSuppression/);
+    // The row shows on the read-only flag alone.
+    expect(SUMMARY).toContain('{readOnly ? <HistoryClipsRow userId={user?.id} workoutId={workoutId} /> : null}');
+    // The one safety read on this screen (founder 24 Dec 2026) decides "Ask for feedback" and nothing else: it is made
+    // once, asked once whether that action may show, and handed to its sheet.
+    expect(SUMMARY.match(/useSafetyState\(/g)).toHaveLength(1);
+    expect(SUMMARY).toContain('const feedbackSafety = useSafetyState(user?.id);');
+    expect(SUMMARY.match(/\bfeedbackSafety\b/g)).toHaveLength(3);
+    expect(SUMMARY).toContain('feedbackAvailable(feedbackSafety, ');
+    expect(SUMMARY).toContain('safety={feedbackSafety}');
     const gated = SUMMARY.slice(SUMMARY.indexOf('summaryClipRowVisible({\n          readOnly'), SUMMARY.indexOf('label="Save this workout to reuse"'));
     expect(gated).not.toContain('HistoryClipsRow');
   });

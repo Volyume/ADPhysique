@@ -3,6 +3,8 @@ import { View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
 import useAccountActions from '../hooks/useAccountActions';
+import { useToast } from '../components/Toast';
+import { readEmailUnconfirmed, sendConfirmEmail } from '../lib/accountProof';
 import { countDeviceOnlyMedia, signOutRowNote } from '../lib/deviceOnlyMedia';
 import { SettingsPage, SectionHeader, SettingRow, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
 
@@ -23,6 +25,8 @@ export default function SettingsAccountScreen({ navigation }) {
   // undefined = not read yet: until the count has come back the row makes no
   // claim about the data being safe (null = read, nothing device-only).
   const [signOutNote, setSignOutNote] = useState(undefined);
+  // Shown only once known to be unconfirmed.
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const userId = user?.id ?? null;
   useEffect(() => {
     let live = true;
@@ -31,6 +35,8 @@ export default function SettingsAccountScreen({ navigation }) {
       countDeviceOnlyMedia(userId)
         .then((counts) => { if (live) setSignOutNote(signOutRowNote(counts)); })
         .catch(() => { if (live) setSignOutNote(signOutRowNote(null)); });
+      // The link may just have been opened.
+      readEmailUnconfirmed().then((v) => { if (live) setUnconfirmed(v); }).catch(() => {});
     };
     refresh();
     const unsubscribe = navigation?.addListener?.('focus', refresh);
@@ -39,6 +45,14 @@ export default function SettingsAccountScreen({ navigation }) {
       if (typeof unsubscribe === 'function') unsubscribe();
     };
   }, [userId, navigation]);
+  const toast = useToast();
+  const [sendingLink, setSendingLink] = useState(false);
+  async function handleConfirmEmail() {
+    setSendingLink(true);
+    const { text, variant } = await sendConfirmEmail(user.email);
+    setSendingLink(false);
+    toast.show(text, { variant });
+  }
   // CP-10 stage 3: live theme override, see SettingsPrimitives.js.
   const live = useSettingsStyles();
 
@@ -51,6 +65,15 @@ export default function SettingsAccountScreen({ navigation }) {
           label={user?.email || 'Signed in'}
           showArrow={false}
         />
+        {unconfirmed && user?.email ? (
+          <SettingRow
+            icon="mail-outline"
+            label={sendingLink ? 'Sending the link...' : 'Confirm your email'}
+            sub="So you can recover your account. Tap to send the link again."
+            showArrow={false}
+            onPress={sendingLink ? undefined : handleConfirmEmail}
+          />
+        ) : null}
       </View>
 
       <SectionHeader title="Sign in" />

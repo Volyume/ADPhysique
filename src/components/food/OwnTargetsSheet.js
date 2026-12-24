@@ -71,7 +71,7 @@ export default function OwnTargetsSheet({ visible, onClose, row = null, floorKca
   return (
     <BottomSheet visible={visible} onClose={onClose} keyboardAvoiding scroll accessibilityLabel="Your targets">
       <Type role="sheetTitle" accessibilityRole="header">Your targets</Type>
-      <Type role="sub" tone="muted" style={styles.sub}>These are your numbers. Volyume will not change them.</Type>
+      <Type role="sub" tone="muted" style={styles.sub}>These are your numbers. Volyume leaves them alone, unless calories fall below the minimum your body needs.</Type>
 
       <TextField
         label="Calories"

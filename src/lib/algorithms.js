@@ -1215,7 +1215,7 @@ export function computeAdaptiveDecision({ soreness = 3, performance = 3, pump = 
       decision: 'hold',
       delta: 0,
       reasonCode: 'insufficient_feedback',
-      reasonText: 'Not enough session feedback to judge. Holding your current sets.',
+      reasonText: 'Not enough workout feedback to judge. Holding your current sets.',
     };
   }
   if (pump == null) pump = 3;
@@ -1251,7 +1251,7 @@ export function computeAdaptiveDecision({ soreness = 3, performance = 3, pump = 
       decision: 'drop_set',
       delta: -1,
       reasonCode: 'residual_soreness',
-      reasonText: 'Still sore at the next session. Dropping 1 set to allow recovery.',
+      reasonText: 'Still sore at the next workout. Dropping 1 set to allow recovery.',
     };
   }
 
@@ -1273,7 +1273,7 @@ export function computeAdaptiveDecision({ soreness = 3, performance = 3, pump = 
         decision: 'add_set',
         delta: 2,
         reasonCode: 'under_stimulus',
-        reasonText: 'Full recovery between sessions. You are ready for more work. Add 2 sets next week.',
+        reasonText: 'Full recovery between workouts. You are ready for more work. Add 2 sets next week.',
       };
     }
     if (pump === 4 && soreness === 2) {
@@ -1430,9 +1430,9 @@ export function computeAdaptiveLandmarks(history = [], baseDefaults = VOLUME_LAN
       netScore: Math.round(netScore * 10) / 10,
       bestVolume,
       note: netScore > 1
-        ? `You recover well here. Target raised by ${adjustment} sets.`
+        ? `You recover well here. Target raised by ${adjustment} ${adjustment === 1 ? 'set' : 'sets'}.`
         : netScore < -1
-        ? `Recovery cost is high. Target lowered by ${Math.abs(adjustment)} sets.`
+        ? `Recovery cost is high. Target lowered by ${Math.abs(adjustment)} ${Math.abs(adjustment) === 1 ? 'set' : 'sets'}.`
         : 'Landmark based on your response data',
     };
   }

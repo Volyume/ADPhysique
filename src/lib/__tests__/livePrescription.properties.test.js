@@ -288,11 +288,11 @@ describe('purity: livePrescription.js is a pure decision module', () => {
   });
 });
 
-describe('provenance vocabulary is exactly the 13 §17 codes', () => {
+describe('provenance vocabulary is exactly the 13 §17 codes and LOAD_ADVANCE_AFTER_BREAK', () => {
   test('no extra, no missing, no duplicate values', () => {
     const codes = Object.keys(PROVENANCE);
-    expect(codes.length).toBe(13);
-    expect(new Set(Object.values(PROVENANCE)).size).toBe(13);
+    expect(codes.length).toBe(14);
+    expect(new Set(Object.values(PROVENANCE)).size).toBe(14);
     expect(Object.isFrozen(PROVENANCE)).toBe(true);
   });
 });

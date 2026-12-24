@@ -115,7 +115,7 @@ describe('RE-PINNED (LOC-863, piece 6): the check logs; Next exercise is the one
     expect(SRC).not.toMatch(/setTimeout\(\(\) => \{\s*handleNextExercise\(\)/);
     expect(fs.existsSync(path.join(__dirname, '..', '..', 'components', 'workout', 'session', 'CountdownLine.js'))).toBe(false);
     // handleNextExercise is the lifter's own press and still moves on at once.
-    expect(SRC).toMatch(/function handleNextExercise\(\) \{\s*\/\/ WK-5/);
+    expect(SRC).toMatch(/function handleNextExercise\(e\) \{\s*\/\/[^\n]*\n\s*if \(touchRepeats\(touchOf\(e\)\)\) return;\s*\/\/ WK-5/); // RE-PINNED 2026-12-24: the finger that logged a set is not a press here
   });
 });
 

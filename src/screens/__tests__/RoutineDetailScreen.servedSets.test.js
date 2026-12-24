@@ -192,6 +192,9 @@ async function renderRows(routineId) {
   return { tree, text, rows: list.props.data };
 }
 
+// RE-POINTED (lead brief 2026-12-24): one set reads "1 set".
+const setsText = (n) => `${n} ${n === 1 ? 'set' : 'sets'} ·`;
+
 describe('the routine screen shows this week\'s sets for a plan the new planner built', () => {
   const ROUTINE_ID = ROUTINES[0].id;
 
@@ -215,10 +218,10 @@ describe('the routine screen shows this week\'s sets for a plan the new planner 
     let differs = 0;
     for (const row of rows) {
       const logger = allocation[row.exercise.id];
-      expect(text[row.routineExercise.id]).toContain(`${logger} sets`);
+      expect(text[row.routineExercise.id]).toContain(setsText(logger));
       if (logger !== row.routineExercise.recommendedSets) {
         differs += 1;
-        expect(text[row.routineExercise.id]).not.toContain(`${row.routineExercise.recommendedSets} sets`);
+        expect(text[row.routineExercise.id]).not.toContain(setsText(row.routineExercise.recommendedSets));
       }
     }
     expect(differs).toBeGreaterThan(0);
@@ -233,14 +236,14 @@ describe('the routine screen shows this week\'s sets for a plan the new planner 
       });
       // eslint-disable-next-line no-await-in-loop
       const { text, rows } = await renderRows(ROUTINE_ID);
-      for (const row of rows) expect(text[row.routineExercise.id]).toContain(`${allocation[row.exercise.id]} sets`);
+      for (const row of rows) expect(text[row.routineExercise.id]).toContain(setsText(allocation[row.exercise.id]));
     }
   });
 
   test('a plan that is not the active one keeps the stored counts', async () => {
     setUp({ active: false });
     const { text, rows } = await renderRows(ROUTINE_ID);
-    for (const row of rows) expect(text[row.routineExercise.id]).toContain(`${row.routineExercise.recommendedSets} sets`);
+    for (const row of rows) expect(text[row.routineExercise.id]).toContain(setsText(row.routineExercise.recommendedSets));
   });
 
   test('a plan with no facts, and facts of another version, keep the stored counts', async () => {
@@ -248,7 +251,7 @@ describe('the routine screen shows this week\'s sets for a plan the new planner 
       setUp({ facts });
       // eslint-disable-next-line no-await-in-loop
       const { text, rows } = await renderRows(ROUTINE_ID);
-      for (const row of rows) expect(text[row.routineExercise.id]).toContain(`${row.routineExercise.recommendedSets} sets`);
+      for (const row of rows) expect(text[row.routineExercise.id]).toContain(setsText(row.routineExercise.recommendedSets));
     }
   });
 
@@ -256,7 +259,7 @@ describe('the routine screen shows this week\'s sets for a plan the new planner 
     setUp();
     database.getCurrentMesocycleWeek.mockRejectedValue(new Error('no week'));
     const { text, rows } = await renderRows(ROUTINE_ID);
-    for (const row of rows) expect(text[row.routineExercise.id]).toContain(`${row.routineExercise.recommendedSets} sets`);
+    for (const row of rows) expect(text[row.routineExercise.id]).toContain(setsText(row.routineExercise.recommendedSets));
   });
 });
 

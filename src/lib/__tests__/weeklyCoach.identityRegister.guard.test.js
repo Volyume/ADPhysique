@@ -1,3 +1,4 @@
+// RE-POINTED (lead ruling 2026-12-24): coach text says "workout", not "session"; the wording pins below follow.
 /**
  * Guard: weeklyCoach's "what's working" session line stays in the IDENTITY
  * register (T9 follow-up, founder GO 2026-07-03), never a bare count.
@@ -16,8 +17,8 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'weeklyCoach.js'), 'utf8'
 
 describe('weeklyCoach session line stays in the identity register', () => {
   test('names the behaviour ("showing up"), not a bare hit-count', () => {
-    expect(src).toMatch(/You trained all \$\{sessionsPlanned\} sessions this week\. That is showing up\./);
-    expect(src).toMatch(/You trained \$\{sessionsCompleted\} of your \$\{sessionsPlanned\} sessions this week\. That is showing up\./);
-    expect(src).not.toMatch(/You hit all \$\{sessionsPlanned\} of your sessions/);
+    expect(src).toMatch(/You did all \$\{sessionsPlanned\} workouts this week\. That is showing up\./);
+    expect(src).toMatch(/You did \$\{sessionsCompleted\} of your \$\{sessionsPlanned\} workouts this week\. That is showing up\./);
+    expect(src).not.toMatch(/You hit all \$\{sessionsPlanned\} of your (sessions|workouts)/);
   });
 });

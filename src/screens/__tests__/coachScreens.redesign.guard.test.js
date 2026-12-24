@@ -53,7 +53,11 @@ describe('the change summary never shows a raw phase key', () => {
     // RE-PINNED (LOC-866, F-433): the flag is permanent, so the `t.redesign ?` branch is gone;
     // both cells still go through phaseDisplayName, and the goal and protein cells now go through
     // labelFor (a table entry, or plain words, never a raw id).
-    expect(SUMMARY).toMatch(/prev=\{phaseDisplayName\(previous\.phase, PHASE_LABELS\)/);
+    // RE-PINNED (founder ruling 24 Dec 2026): a phase withheld under 18 or at a low BMI is left out; any other goes through phaseDisplayName.
+    expect(SUMMARY).toMatch(/const phaseBefore = goalNamed\(previous\.phase, useDeficitHold\(navigation\)\);/);
+    expect(SUMMARY).toMatch(/prev=\{phaseBefore \? phaseDisplayName\(phaseBefore, PHASE_LABELS\) : null\}/);
+    expect(SUMMARY).not.toMatch(/(prev|next)=\{(previous|next)\.phase/);
+    expect(SUMMARY).not.toMatch(/prev=\{phaseBefore\}/);
     expect(SUMMARY).toMatch(/next=\{phaseDisplayName\(next\.phase, PHASE_LABELS\)/);
   });
 });

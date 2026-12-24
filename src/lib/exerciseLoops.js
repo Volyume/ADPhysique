@@ -244,7 +244,17 @@ export async function getDemonstration(exercise, theme) {
   }
 }
 
-/** Drop a cached file that would not play, so the next open fetches it again. */
+/**
+ * What to do when a video that was put up fails for the nth time in a row: 'replay' the same file in a new player
+ * (a phone can end a healthy player for reasons that are not the file's), then 'refetch' it once in case the file is
+ * bad, then 'giveUp'. Offline a held file is never thrown away, because it could not be fetched back.
+ */
+export function loopFailureStep(failures, offline) {
+  if (failures <= 1) return 'replay';
+  return failures === 2 && !offline ? 'refetch' : 'giveUp';
+}
+
+/** Drop a cached file that would not play, so the next ask fetches it again. */
 export async function discardLoop(exercise, theme) {
   try {
     const found = await listing(exercise, theme);

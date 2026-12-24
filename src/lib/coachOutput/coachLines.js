@@ -381,7 +381,7 @@ export function buildCelebration({
   if (did(output)) {
     const run = 1 + adjacentRun(history, weekStart, did);
     if (run % RUN_LINE_WEEKS === 0) {
-      return { key: 'sessions_run', text: `Every planned session done, ${run} weeks in a row.` };
+      return { key: 'sessions_run', text: `Every planned workout done, ${run} weeks in a row.` };
     }
   }
   const gain = num(bestLift?.gainShare);

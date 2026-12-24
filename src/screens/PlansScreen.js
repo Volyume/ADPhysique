@@ -14,6 +14,7 @@ import { colors, fontSize, spacing, radius, redesignTokens } from '../styles/the
 import useTheme from '../hooks/useTheme';
 import ScreenHeader from '../components/ScreenHeader';
 import { SkeletonPage, AttentionLine } from '../components/States';
+import { SkeletonCard } from '../components/Skeleton';
 import Type from '../components/Type';
 import { styleLockFromTags } from '../lib/exercise/styleLock';
 import { designRole } from '../styles/designRole';
@@ -41,6 +42,9 @@ import ClampedName from '../components/ClampedName';
 import { NavRow, NavGroup } from '../components/NavRow';
 import InjuryLines from '../components/InjuryLines';
 import SessionIntentSheet from '../components/SessionIntentSheet';
+import ChoiceSheet from '../components/ChoiceSheet';
+import { weekDifferentOptions, WEEK_DIFFERENT_TITLE } from '../lib/weekIsDifferent';
+import { pauseRowAvailable } from '../lib/coachingPause';
 import useSessionStart from '../hooks/useSessionStart';
 import useRepeatSession from '../hooks/useRepeatSession';
 import useTrainWeek from '../hooks/useTrainWeek';
@@ -166,7 +170,8 @@ function capabilityBlockedNote(n) {
 }
 
 export default function PlansScreen({ navigation, route }) {
-  const coachingPaused = useCoachingPause().paused;
+  const { paused: coachingPaused, flagged: pauseSet } = useCoachingPause();
+  const [weekSheetOpen, setWeekSheetOpen] = useState(false);
   const toast = useToast();
   // Selector-scoped subscription: only re-render when these specific
   // fields change. Without useShallow, the previous `useAppStore()` call
@@ -175,12 +180,13 @@ export default function PlansScreen({ navigation, route }) {
   // second during a workout.
   // R9 (D70): reduceMotion left with the raw folder Modal - BottomSheet
   // owns it now.
-  const { user, startWorkout, tier, userProfile, setSessionAdjustments } = useAppStore(useShallow(s => ({
+  const { user, startWorkout, tier, userProfile, setSessionAdjustments, workoutLive } = useAppStore(useShallow(s => ({
     user: s.user,
     startWorkout: s.startWorkout,
     tier: s.tier,
     userProfile: s.userProfile,
     setSessionAdjustments: s.setSessionAdjustments,
+    workoutLive: !!s.activeWorkout,
   })));
   // LOC-1024 (F-405): the one repeat path the whole app shares (the readiness ask, the start, the adjustments).
   const repeatSession = useRepeatSession({ navigation });
@@ -358,6 +364,8 @@ export default function PlansScreen({ navigation, route }) {
   // device sees the plan / template list populate without navigating
   // away and back.
   const cloudSyncVersion = useAppStore(s => s.cloudSyncVersion);
+  // On a new phone the plan lands late in the sign-in restore; until then "Choose your plan" would be untrue.
+  const restoringPlan = useAppStore(s => s.deviceRestore) === 'running';
   useEffect(() => {
     if (!user?.id || cloudSyncVersion === 0) return;
     loadData();
@@ -1466,6 +1474,18 @@ export default function PlansScreen({ navigation, route }) {
       })
     : [];
   const reachableOptions = nextBlockOptions.filter((o) => !o.locked);
+  // "This week is different": each choice opens a flow the app already has (lib/weekIsDifferent.js).
+  const weekOptions = weekDifferentOptions({
+    hasPlan: !!activePlan, coachingSetUp: pauseRowAvailable(userProfile), pauseSet, workoutLive,
+  });
+  function handleWeekChoice(key) {
+    const target = weekOptions.find((o) => o.key === key)?.target;
+    setWeekSheetOpen(false);
+    if (!target) return;
+    haptics.selection();
+    if (target.tab) navigateCrossTab(navigation, target.tab, target.screen, target.params);
+    else navigation.navigate(target.screen, target.params);
+  }
   // Group the non-active plans by folder. Plans whose folder_id is null (or
   // points at a now-deleted folder) fall through to the unfiled "My plans"
   // list, so a plan can never become unreachable.
@@ -1604,12 +1624,14 @@ export default function PlansScreen({ navigation, route }) {
             {/* No active plan: the one approved empty block, then Plans and Your setup below. */}
             {/* Layout fix 2026-12-19: EmptyState draws its action as the outline button, so the screen's one filled
                 primary is drawn here, as Today's no-programme state does. */}
-            <EmptyState
-              icon="barbell-outline"
-              title="Choose your plan"
-            />
+            {restoringPlan ? <SkeletonCard height={160} /> : (
+              <EmptyState
+                icon="barbell-outline"
+                title="Choose your plan"
+              />
+            )}
             {/* sweep-allow competing-primary: the no-programme branch; the other primary is the with-programme branch, never both */}
-            <Button
+            {restoringPlan ? null : <Button
               variant="primary"
               title="Choose plan"
               fullWidth
@@ -1617,7 +1639,7 @@ export default function PlansScreen({ navigation, route }) {
               accessibilityLabel="Choose plan"
               loading={preparingPlan}
               testID="train-choose-programme"
-            />
+            />}
             <Button
               variant="secondary"
               title="Start a blank workout"
@@ -1647,7 +1669,7 @@ export default function PlansScreen({ navigation, route }) {
               if (user?.id) track(user.id, 'block_decision', { intent: 'change' }).catch(() => {});
               navigation.navigate('PlanUpdate');
             }}
-            onSummary={() => navigateCrossTab(navigation, 'ProfileTab', 'BlockReflection', { mesocycleId: activeBlockId })}
+            onSummary={() => navigateCrossTab(navigation, 'ProfileTab', 'BlockReflection', { mesocycleId: activeBlockId, returnToTab: 'PlansTab' })}
             onSnooze={handleSnoozeBlock}
           />
           </View>
@@ -1770,6 +1792,7 @@ export default function PlansScreen({ navigation, route }) {
               {activePlan ? (
                 <>
                   <NavRow first label="Adjust training plan" sub="Change goal, days or equipment" onPress={() => navigation.navigate('PlanUpdate')} />
+                  {weekOptions.length > 0 ? <NavRow label={WEEK_DIFFERENT_TITLE} onPress={() => setWeekSheetOpen(true)} /> : null}
                   <NavRow label="Training blocks" onPress={() => navigation.navigate('MesocycleBuilder')} />
                   {/* Moved from the header Manage menu (2026-12-19), so the one list holds them: switch, restart, file. */}
                   <NavRow label="Switch plan" onPress={handleSwitchProgramme} />
@@ -1918,6 +1941,14 @@ export default function PlansScreen({ navigation, route }) {
         </View>
       </ScrollView>
       <PeekMenu ref={peekRef} />
+
+      <ChoiceSheet
+        visible={weekSheetOpen && weekOptions.length > 0}
+        onClose={() => setWeekSheetOpen(false)}
+        title={WEEK_DIFFERENT_TITLE}
+        options={weekOptions}
+        onSelect={handleWeekChoice}
+      />
 
       {/* F-296: the readiness ask for every Train start (the plan's next workout, a saved
           workout), the same sheet Today's own Start workout uses. */}

@@ -100,7 +100,8 @@ import {
   phaseToCoachingKey,
   buildNutritionEngineInputs,
 } from '../lib/coachingGoals';
-import { calculateNutritionTargets, PROTEIN_APPROACHES, ADVANCED_PROTEIN_GOALS } from '../lib/nutritionEngine';
+import { calculateNutritionTargets, PROTEIN_APPROACHES, ADVANCED_PROTEIN_GOALS, deficitHoldReason } from '../lib/nutritionEngine';
+import { goalsOffered } from '../lib/deficitHold';
 import { SPLIT_LABELS } from '../lib/planEngine';
 import { BLOCK_PLANNED_WEEKS } from '../lib/mesocycle';
 import { resolveEffectiveMaintenanceForUser } from '../lib/effectiveMaintenanceService';
@@ -341,6 +342,18 @@ const displayStepOf = (step, skipGym = false) => {
 // when the box is shown and still empty.
 export function shouldFocusNameOnArrival({ step, hideNameField, firstName }) {
   return step === 2 && !hideNameField && !String(firstName || '').trim();
+}
+
+/**
+ * The number asked for straight after a choice on "Your starting details" (sex, then age; a unit, then
+ * its figure), or null when nothing changed or that number is already there.
+ */
+export function fieldAfterChoice(was, now, values) {
+  let field = null;
+  if (now.sex && now.sex !== was.sex) field = 'age';
+  else if (now.height && now.height !== was.height) field = now.height === 'imperial' ? 'heightFt' : 'heightCm';
+  else if (now.weight && now.weight !== was.weight) field = now.weight === 'st' ? 'bodyWeightSt' : 'bodyWeight';
+  return field && !String(values[field] || '').trim() ? field : null;
 }
 
 export function isMinorAnswer(age) {
@@ -768,9 +781,19 @@ export default function ProOnboardingScreen({ navigation, route }) {
     if (checkinDay == null) errs.day = 'Choose your check-in day.';
     return errs;
   }
+  // Founder ruling 24 Dec 2026: under 18, or under a BMI of 18.5, losing fat is not offered (from the answers given here).
+  function phasesOffered() {
+    const weightKg = localBWUnits === 'st'
+      ? stoneLbsToKg(bodyWeightSt, bodyWeightStLbs || '0')
+      : parseBodyWeightToKg(bodyWeight, localBWUnits);
+    return goalsOffered(TRAINING_PHASES, deficitHoldReason({
+      ageYears: parseInt(age, 10), heightCm: resolveHeightCm(localHeightUnits, heightCm, heightFt, heightIn), weightKg,
+    }));
+  }
   function validateStep7() {
     const errs = {};
     if (!trainingPhase) errs.phase = 'Choose what you are focused on.';
+    else if (!phasesOffered().some((p) => p.value === trainingPhase)) errs.phase = 'Choose what you are focused on.';
     if (archetypeApplies(trainingGoal) && !trainingArchetype) errs.archetype = 'Choose a training style.';
     return errs;
   }
@@ -1068,6 +1091,21 @@ export default function ProOnboardingScreen({ navigation, route }) {
     }
     return undefined;
   }, [step, hideNameField]);
+
+  // A choice whose very next question is an empty number puts the cursor in it, so the person types
+  // straight away (each used to need a tap of its own). Never on arrival, and never into a filled field.
+  const askedRef = useRef({ sex, height: localHeightUnits, weight: localBWUnits });
+  useEffect(() => {
+    const now = { sex, height: localHeightUnits, weight: localBWUnits };
+    const field = step === 2 ? fieldAfterChoice(askedRef.current, now, { age, heightFt, heightCm, bodyWeightSt, bodyWeight }) : null;
+    askedRef.current = now;
+    if (!field) return undefined;
+    const refs = { age: ageRef, heightFt: heightFtRef, heightCm: heightCmRef, bodyWeightSt: bodyWeightStRef, bodyWeight: bodyWeightRef };
+    const id = setTimeout(() => refs[field].current?.focus(), 80);
+    return () => clearTimeout(id);
+    // Only a changed choice moves the cursor, never typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sex, localHeightUnits, localBWUnits]);
 
   // Auto-advance past Step 1 if the user is already authenticated when the
   // screen mounts. Happens after OAuth: SIGNED_IN flips isAuthLoading true,
@@ -2895,7 +2933,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                       <TextField accessibilityLabel="Height feet"
                         ref={heightFtRef}
                         value={heightFt}
-                        onChangeText={setHeightFt}
+                        onChangeText={(v) => { setHeightFt(v); if (/^[4-7]$/.test(v) && !heightIn) heightInchesRef.current?.focus(); }}
                         placeholder="5 ft"
                         keyboardType="number-pad"
                         maxLength={1}
@@ -3505,7 +3543,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                   hint="This drives your calorie target and how your plan is built."
                   tip={GLOSSARY.phase}
                   value={trainingPhase}
-                  options={TRAINING_PHASES.map(p => ({ value: p.value, label: p.label, sub: p.detail }))}
+                  options={phasesOffered().map(p => ({ value: p.value, label: p.label, sub: p.detail }))}
                   onChange={setTrainingPhase}
                   placeholder="Choose your focus"
                   error={errors7.phase}

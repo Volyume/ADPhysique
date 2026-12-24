@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import Switch from '../components/Switch';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -23,13 +23,37 @@ import CollapsibleSection from '../components/CollapsibleSection';
 import { ICON_MEANING } from '../lib/iconMeaning';
 import { useToast } from '../components/Toast';
 import useCoachingPause from '../hooks/useCoachingPause';
+import useReturnToTab from '../hooks/useReturnToTab';
 import { PAUSE_COPY, isCutPhase, pauseRowAvailable, pausedProfile, resumedProfile } from '../lib/coachingPause';
 import { COACH_TONE_OPTIONS, COACH_AUTONOMY_OPTIONS, CALM_INTRO, calmFactLines, optionSub, autonomyChoiceKey } from '../lib/coachingSettingsCopy';
 
 // Coaching: the levers that shape what the coach asks for and adjusts.
 // The menstrual cycle row (cycle tracking) shows for users whose body profile
 // records a female sex.
-export default function SettingsCoachingScreen() {
+export default function SettingsCoachingScreen({ navigation, route }) {
+  // Opened across tabs with `returnToTab`: Back goes to the tab it was opened from.
+  useReturnToTab(navigation, route);
+  // Train's "Ill or on holiday" opens this screen with `section: 'pause'`, and the screen scrolls to that row once its
+  // place is known (as Reminders does). No param: unchanged. The row sits inside the last panel, so its place is two
+  // measurements. A change of height long after opening (the person opened a list above) does not scroll again.
+  const scrollRef = useRef(null);
+  const [placeY, setPlaceY] = useState({});
+  const firstScrollAt = useRef(null);
+  const wantedSection = route?.params?.section;
+  useEffect(() => {
+    if (wantedSection !== 'pause' || placeY.panel == null || placeY.pause == null) return undefined;
+    firstScrollAt.current ??= Date.now();
+    if (Date.now() - firstScrollAt.current > 1500) return undefined;
+    const go = () => scrollRef.current?.scrollTo?.({ y: Math.max(0, placeY.panel + placeY.pause - 8), animated: false });
+    go();
+    // The row is the last on the page, and the page has not its final height yet on the first layout: go again once it has.
+    const again = setTimeout(go, 300);
+    return () => clearTimeout(again);
+  }, [wantedSection, placeY]);
+  const markPlace = (key) => (e) => {
+    const y = e.nativeEvent.layout.y;
+    setPlaceY((prev) => (prev[key] === y ? prev : { ...prev, [key]: y }));
+  };
   const { user, userProfile, saveLocalProfile } = useAppStore(
     useShallow(s => ({
       user: s.user,
@@ -165,7 +189,7 @@ export default function SettingsCoachingScreen() {
   const narrow = useWindowDimensions().width < 400;
 
   return (
-    <SettingsPage title="Coaching">
+    <SettingsPage title="Coaching" scrollRef={scrollRef}>
       {/* Design audit r13 V-111: no heading over a panel whose first row carries the same words as its label. */}
       <View style={[settingsStyles.section, live.section]}>
         {/* W-3 / W-4 (D96, wording only): the row was described in nine
@@ -255,7 +279,7 @@ export default function SettingsCoachingScreen() {
         />
       </View>
       <SectionHeader title="Coaching preferences" />
-      <View style={[settingsStyles.section, live.section]}>
+      <View onLayout={markPlace('panel')} style={[settingsStyles.section, live.section]}>
         {/* C1: coaching tone register. Same facts, same decisions, same
             honesty rules in every tone; only the prose shape changes.
             Safety copy is identical whatever is chosen. F-087: plain option
@@ -331,19 +355,21 @@ export default function SettingsCoachingScreen() {
           />
         )}
         {pauseRowAvailable(userProfile) && (
-          <SettingRow
-            icon="pause"
-            label={PAUSE_COPY.rowLabel}
-            sub={pause.flagged && pause.standsDownFor ? `${PAUSE_COPY.rowSub} ${PAUSE_COPY.rowStandsDown}` : (isCutPhase(userProfile?.goalPhase) ? PAUSE_COPY.rowSubCut : PAUSE_COPY.rowSub)}
-            showArrow={false}
-            rightElement={
-              <Switch
-                value={pause.flagged}
-                onValueChange={(v) => { setPaused(v); }}
-                accessibilityLabel={PAUSE_COPY.rowLabel}
-              />
-            }
-          />
+          <View onLayout={markPlace('pause')}>
+            <SettingRow
+              icon="pause"
+              label={PAUSE_COPY.rowLabel}
+              sub={pause.flagged && pause.standsDownFor ? `${PAUSE_COPY.rowSub} ${PAUSE_COPY.rowStandsDown}` : (isCutPhase(userProfile?.goalPhase) ? PAUSE_COPY.rowSubCut : PAUSE_COPY.rowSub)}
+              showArrow={false}
+              rightElement={
+                <Switch
+                  value={pause.flagged}
+                  onValueChange={(v) => { setPaused(v); }}
+                  accessibilityLabel={PAUSE_COPY.rowLabel}
+                />
+              }
+            />
+          </View>
         )}
       </View>
     </SettingsPage>

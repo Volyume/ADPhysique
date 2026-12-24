@@ -53,6 +53,7 @@ import SharePhotoFramer from '../components/SharePhotoFramer';
 import TextField from '../components/TextField';
 import { useToast } from '../components/Toast';
 import { logError } from '../lib/errorLog';
+import { displayWeekLabel } from '../lib/coachGoalLabel';
 import { trackNow } from '../lib/telemetry/growth';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import {
@@ -573,6 +574,7 @@ export default function ShareCardScreen({ navigation, route }) {
   }, []);
   const userId = useAppStore((st) => st.user?.id ?? null);
   const units = useAppStore((st) => st.units) === 'lbs' ? 'lbs' : 'kg';
+  const trainingPhase = useAppStore((st) => st.userProfile?.trainingPhase ?? null);
   // The latest chosen video and safety state, for the async paths that must
   // read them after an await.
   const clipRef = useRef(null);
@@ -899,7 +901,7 @@ export default function ShareCardScreen({ navigation, route }) {
         isSquare,
         // D228 item 3: the phase label ("Mild cut") is progress language too,
         // so it goes with everything else under suppress.
-        weekLabel: suppress ? '' : (o.weekLabel || ''),
+        weekLabel: suppress ? '' : (displayWeekLabel(o.weekLabel, trainingPhase, o.goalPhase) || ''),
         dateFormatted: showDate ? formatLongDate() : '',
         // The lift hero is independently toggleable; suppress strips it regardless.
         bestLift: showBestLift ? bestLift : null,
@@ -977,7 +979,7 @@ export default function ShareCardScreen({ navigation, route }) {
       previousBest: p.previousBest ? loadIn(p.previousBest, units) : '',
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSquare, showDate, showVolume, showPlanName, showPRWeight, showPrevBest, showProgress, showBestLift, suppress, units, bodyWeightUnits, sessionData, prData, prs, selectedPrIndex, milestoneData, weeklyRecapData, bestLift, chosenLifts, chosenHighlights, photoLook, photoLookStrength, shareTheme, mainNumber, stickerStyle, muscles]);
+  }, [isSquare, showDate, showVolume, showPlanName, showPRWeight, showPrevBest, showProgress, showBestLift, suppress, units, bodyWeightUnits, sessionData, prData, prs, selectedPrIndex, milestoneData, weeklyRecapData, trainingPhase, bestLift, chosenLifts, chosenHighlights, photoLook, photoLookStrength, shareTheme, mainNumber, stickerStyle, muscles]);
 
   // The selected card's params: the per-type build plus the chosen aspect
   // preset (the renderer's cardHeight/draw both key off params.aspect), and

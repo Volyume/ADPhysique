@@ -20,6 +20,8 @@
  *   onClose  called after Save, by Cancel, and by the backdrop, a swipe down
  *            and hardware back
  *
+ *   alertsOff  the phone has Volyume's notifications off: one line says so and opens the phone's settings
+ *
  * Save calls onSave and then onClose, so the caller only has to store the
  * length and flip its own visible flag. Cancel only calls onClose and drops
  * the draft. The draft is seeded from `value` each time the sheet opens, and a
@@ -30,13 +32,14 @@
  */
 
 import { useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { Linking, View, StyleSheet } from 'react-native';
 import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
 import BottomSheet from '../../BottomSheet';
 import Button from '../../Button';
 import Chip from '../../Chip';
+import { SectionLinkFace } from '../../SectionHeader';
 import { spacing } from '../../../styles/theme';
 import { touchTarget } from '../../../styles/layout';
 import { formatSeconds } from '../../../lib/workoutHelpers';
@@ -78,7 +81,7 @@ function StepButton({ icon, label, accessibilityLabel, disabled, onPress, testID
   );
 }
 
-export default function ExerciseRestSheet({ visible, value, onSave, onClose }) {
+export default function ExerciseRestSheet({ visible, value, onSave, onClose, alertsOff = false }) {
   const [seconds, setSeconds] = useState(() => seedSeconds(value));
   // Reseed the draft on the closed-to-open edge, during render, so the first
   // painted frame of an open sheet already shows the saved length.
@@ -157,6 +160,18 @@ export default function ExerciseRestSheet({ visible, value, onSave, onClose }) {
           ))}
         </View>
 
+        {alertsOff ? (
+          <Press
+            style={styles.alertsOff}
+            onPress={() => { hapticSelection(); Linking.openSettings().catch(() => {}); }}
+            label="Rest alerts are off in your phone's settings. Opens your phone's settings"
+            testID="volyume-rest-alerts-off"
+          >
+            <Type role="sub" tone="muted" style={styles.alertsOffText}>Rest alerts are off on this phone.</Type>
+            <SectionLinkFace label="Settings" />
+          </Press>
+        ) : null}
+
         <View style={styles.actions}>
           <Button
             title="Cancel"
@@ -200,6 +215,8 @@ const styles = StyleSheet.create({
   readout: { flex: 1 },
   presets: { flexDirection: 'row', gap: spacing.sm },
   preset: { flex: 1, alignSelf: 'stretch', justifyContent: 'center' },
+  alertsOff: { minHeight: touchTarget.minimum, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  alertsOffText: { flex: 1, minWidth: 0 },
   actions: { flexDirection: 'row', gap: spacing.sm },
   action: { flex: 1 },
 });

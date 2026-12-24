@@ -146,7 +146,7 @@ export function trainingExecutionFact({ sessionsCompleted = null, sessionsPlanne
       : SIGNAL.GOOD; // the middle band is imperfect, not poor: it still tested the plan
   return fact(signal, {
     value: ratio, coverage: planned, source: SOURCE.SESSION_LOG,
-    detail: `${done} of ${planned} sessions`,
+    detail: `${done} of ${planned} workouts`,
   });
 }
 

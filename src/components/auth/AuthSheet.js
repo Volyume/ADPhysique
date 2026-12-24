@@ -287,6 +287,11 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
       // A session is present: RootNavigator's onAuthStateChange takes over and
       // routes exactly as it does for an OAuth sign-in.
       logInfo('LoginScreen.email.sessionReturned', `mode=${emailMode}, awaiting SIGNED_IN`);
+      // The address, said back once: with no confirmation email a typing slip would otherwise go unseen.
+      // The consent screen comes next, and its Back signs out.
+      if (emailMode === 'signup' && data?.session) {
+        toast.show(`Account created for ${e}. If that is not your email, tap Back and start again.`, { variant: 'success', duration: 8000 });
+      }
     } catch (err) {
       logError('LoginScreen.email.threw', err, { mode: emailMode });
       toast.show(authErrorMessage(err), { variant: 'error' });
@@ -451,7 +456,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
             {emailMode === 'signup'
               ? 'Keep your training, nutrition and progress synced across devices.'
               : (awaitingConfirmation
-                ? 'Open the link in your email, then sign in here.'
+                ? `Open the link we sent to ${email.trim() || 'your email'}, then sign in here.`
                 : 'Sign in to pick up where you left off.')}
           </Text>
         </View>

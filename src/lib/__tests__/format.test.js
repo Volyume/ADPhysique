@@ -101,3 +101,11 @@ describe('spokenEnergy', () => {
     expect(spokenEnergy(NaN)).toBe('0 calories');
   });
 });
+
+describe('workoutMinutes: one wording for how long a workout took', () => {
+  const { workoutMinutes } = require('../format');
+  test('whole minutes, "Under 1 min" for less than one, and nothing for a length never recorded', () => {
+    expect([55, 1, 1.4, 0, 0.4].map(workoutMinutes)).toEqual(['55 min', '1 min', '1 min', 'Under 1 min', 'Under 1 min']);
+    expect([null, undefined, '', NaN, -3].map(workoutMinutes)).toEqual([null, null, null, null, null]);
+  });
+});

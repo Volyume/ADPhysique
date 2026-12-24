@@ -134,6 +134,8 @@ export function proposeNextBlock({
     executionJudgeable,
     verdict: verdict?.verdict ?? verdict,
     changedCount: changes.length,
+    // Why the verdict was reached, so the copy names the true cause (blockReview verdictCopy).
+    reasons: verdict?.reasons ?? [],
     slots: judged,
     stays,
     changes,
@@ -150,12 +152,57 @@ export function proposeNextBlock({
  * Never says "your programme has changed" - nothing has changed until the
  * user confirms. Every string describes a PROPOSAL.
  */
-export function verdictCopy(verdict, { changedCount = 0 } = {}) {
+// What changed around the plan, in the order the verdict lists it (programmeEpoch.js programmeVerdict).
+const STRUCTURAL_CAUSE = Object.freeze({
+  days_changed: 'how many days you train',
+  equipment_changed: 'the equipment you have',
+  session_length_changed: 'how long your workouts are',
+  goal_changed: 'what you are training for',
+});
+// What several exercises have in common, when they share one reason.
+const SHARED_CAUSE = Object.freeze({
+  [SLOT_REASON.PLATEAU]: 'have stopped progressing',
+  [SLOT_REASON.JOINT_DISCOMFORT]: 'have caused you discomfort more than once',
+  [SLOT_REASON.EQUIPMENT_LOST]: 'need equipment you no longer have',
+  [SLOT_REASON.USER_EXCLUDED]: 'are ones you asked not to be suggested',
+  [SLOT_REASON.USER_SWAPPED_AWAY]: 'are ones you keep swapping out',
+  [SLOT_REASON.SYSTEMATIC_VARIATION]: 'have been in your plan for several blocks',
+});
+
+/** The rebuild sentence. It names a goal or equipment change only when there was one. */
+function rebuildBody(reasons, changes) {
+  const list = (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items[0]);
+  const close = 'enough that your plan is worth rebuilding rather than adjusting.';
+  // The slot reasons share two codes with the structural ones, so a list of changed exercises speaks first.
+  const structural = reasons.map((r) => STRUCTURAL_CAUSE[r]).filter(Boolean);
+  const bySlot = reasons.length > 0 && changes.length > 0 && reasons.every((r) => changes.some((c) => c?.reason === r));
+  if (structural.length && !bySlot) return `You have changed ${list(structural)}, ${close}`;
+  // One exercise can sit in two workouts; it is counted once, under its first reason.
+  const byExercise = new Map();
+  for (const c of changes) {
+    const id = c?.exerciseId ?? c?.exerciseName;
+    if (!byExercise.has(id)) byExercise.set(id, c?.reason);
+  }
+  const count = byExercise.size;
+  const tally = {};
+  for (const r of byExercise.values()) tally[r] = (tally[r] ?? 0) + 1;
+  const [main, n] = Object.entries(tally).sort((a, b) => b[1] - a[1])[0] ?? [null, 0];
+  // The reason most of them share is the reason; the rest are counted, and each is listed with its own below.
+  if (n > 1 && n * 2 >= count && SHARED_CAUSE[main]) {
+    const rest = count - n;
+    const more = rest ? ` and ${rest} more ${rest === 1 ? 'has' : 'have'} another reason to change` : '';
+    return `${n} of your exercises ${SHARED_CAUSE[main]}${more}, ${close}`;
+  }
+  if (count > 1) return `${count} of your exercises have a reason to change, ${close}`;
+  return `Several of your exercises have a reason to change, ${close}`;
+}
+
+export function verdictCopy(verdict, { changedCount = 0, reasons = [], changes = [] } = {}) {
   switch (verdict) {
     case PROGRAMME_VERDICT.REBUILD_PROGRAMME:
       return {
         title: 'Worth rebuilding',
-        body: 'What you are training for, or what you have to train with, has changed enough that your plan is worth rebuilding rather than adjusting.',
+        body: rebuildBody(reasons, changes),
       };
     case PROGRAMME_VERDICT.REFINE_PROGRAMME:
       return {

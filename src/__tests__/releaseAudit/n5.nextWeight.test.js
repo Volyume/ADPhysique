@@ -82,8 +82,8 @@ describe('N5 the observed case: last session 111 kg x 24 on a 12 to 15 prescript
   });
 
   test('every other path that lowers a load, and what it gives for this history', () => {
-    // Layoff (more than 14 days): 111 x 0.9 = 99.9, rounded DOWN to the 0.25 grid = 99.75.
-    expect(suggest([session(20, [[111, 24]])], 1, { senior: { layoffDays: 20 } }).weight).toBe(99.75);
+    // Layoff (more than 14 days): 111 x 0.9 = 99.9, rounded DOWN to a loadable 97.5 (99.75 until 2026-12-24).
+    expect(suggest([session(20, [[111, 24]])], 1, { senior: { layoffDays: 20 } }).weight).toBe(97.5);
     // Two consecutive sessions whose best set missed 12: drop one increment. 111 - 2.5 = 108.5.
     const missed = suggest([session(3, [[111, 8]]), session(10, [[111, 9]])], 1);
     expect(missed.weight).toBe(108.5);

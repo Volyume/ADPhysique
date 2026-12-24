@@ -306,9 +306,9 @@ export function buildBlockStartLines({ summary = {}, limit = 3, previous = null,
     const clause = SOURCE_CLAUSE[v.source];
     const move = changes.get(muscle)?.suffix ?? '';
     if (v.peak > v.week1 && v.peakWeek != null) {
-      return `${muscleDisplayName(muscle)}: ${v.week1} sets in week 1, building to ${v.peak} by week ${v.peakWeek}, then a recovery week (${clause}${move}).`;
+      return `${muscleDisplayName(muscle)}: ${v.week1} ${plural(v.week1, 'set')} in week 1, building to ${v.peak} by week ${v.peakWeek}, then a recovery week (${clause}${move}).`;
     }
-    return `${muscleDisplayName(muscle)}: ${v.week1} sets a week, kept steady, then a recovery week (${clause}${move}).`;
+    return `${muscleDisplayName(muscle)}: ${v.week1} ${plural(v.week1, 'set')} a week, kept steady, then a recovery week (${clause}${move}).`;
   });
   // FB-28: the cap is real, so say how much it hid. Only stated when the
   // comparison ran, since that is what makes the ordering meaningful.
@@ -426,8 +426,8 @@ export function buildSeedReceipt({ ranges = null, ledger = null, limit = 4 } = {
       continue;
     }
     const bits = [];
-    if (ds !== 0) bits.push(`week 1 ${ds > 0 ? 'up' : 'down'} from ${prevStart} to ${start} sets`);
-    if (dp !== 0) bits.push(`peak ${dp > 0 ? 'up' : 'down'} from ${prevPeak} to ${peak} sets`);
+    if (ds !== 0) bits.push(`week 1 ${ds > 0 ? 'up' : 'down'} from ${prevStart} to ${start} ${plural(start, 'set')}`);
+    if (dp !== 0) bits.push(`peak ${dp > 0 ? 'up' : 'down'} from ${prevPeak} to ${peak} ${plural(peak, 'set')}`);
     changed.push({
       muscle,
       label: muscleDisplayName(muscle),

@@ -121,7 +121,7 @@ describe('the second logger audit stays fixed', () => {
   });
 
   test('D10: past the target the position line says the target is met', () => {
-    expect(SRC).toContain("return `All ${targetSets} sets done`;");
+    expect(SRC).toContain("return Number(targetSets) === 1 ? '1 set done' : `All ${targetSets} sets done`;");
     expect(SRC).toContain('if (targetSets && workingLogged >= targetSets && !extraSetArmed) return orientationLabel;');
   });
 
@@ -188,7 +188,7 @@ describe('the second logger audit stays fixed', () => {
     // inherits the preceding working set's reps (src/lib/workoutHelpers.js).
     expect(SRC).toContain('const seed = nextEntrySeed({ live, lastWorking, swapCarriedWeight: swapCarried, defaultReps: DEFAULT_SET.reps });');
     expect(SRC).toContain('const r = seed.reps;');
-    expect(SRC).toMatch(/function handleInputLog\(\) \{\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*if \(!cluster && !perSide && !validateSetEntryValue\(\{ value: currentSet, exercise, units \}\)\.ok\) \{/);
+    expect(SRC).toMatch(/function handleInputLog\(e\) \{\s*if \(refuseCheck\(touchOf\(e\)\)\) return;\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*if \(!cluster && !perSide && !validateSetEntryValue\(\{ value: currentSet, exercise, units \}\)\.ok\) \{/);
     expect(SRC).toContain('&& countProgressSets([{ setType: currentSet.setType }]) > 0');
     expect(SRC).toContain('handleCompleteSetPressRef.current = cluster ? finishCluster : handleCompleteSetPress;');
   });

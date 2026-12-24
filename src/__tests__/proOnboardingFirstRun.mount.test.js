@@ -548,6 +548,22 @@ describe('F-031 behaviour: no hour chosen, no morning reminder written', () => {
   });
 });
 
+describe('a choice whose next question is an empty number puts the cursor in it', () => {
+  const { fieldAfterChoice } = require('../screens/ProOnboardingScreen');
+  const none = { sex: null, height: null, weight: null };
+  test.each([
+    ['sex, then age', none, { ...none, sex: 'male' }, {}, 'age'],
+    ['age already typed', none, { ...none, sex: 'male' }, { age: '30' }, null],
+    ['feet and inches', none, { ...none, height: 'imperial' }, {}, 'heightFt'],
+    ['centimetres', none, { ...none, height: 'metric' }, {}, 'heightCm'],
+    ['stone', none, { ...none, weight: 'st' }, {}, 'bodyWeightSt'],
+    ['kilograms', none, { ...none, weight: 'kg' }, {}, 'bodyWeight'],
+    ['nothing changed', { ...none, sex: 'male' }, { ...none, sex: 'male' }, {}, null],
+  ])('%s', (_name, was, now, values, expected) => {
+    expect(fieldAfterChoice(was, now, values)).toBe(expected);
+  });
+});
+
 // Emulator pass, 2026-12-23: going back to "Your starting details" raised the keyboard over a name already typed.
 describe('the name box takes the cursor on arrival only while it is empty', () => {
   const { shouldFocusNameOnArrival } = require('../screens/ProOnboardingScreen');

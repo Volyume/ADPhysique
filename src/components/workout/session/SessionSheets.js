@@ -4,7 +4,6 @@ import { Modal, View, ScrollView, StyleSheet, Platform } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as hapticsVocab from '../../../lib/haptics';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { redesignTokens } from '../../../styles/theme';
 import useTheme from '../../../hooks/useTheme';
 import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
@@ -13,6 +12,7 @@ import Button, { TextAction } from '../../Button';
 import TextBesideAction from '../../TextBesideAction';
 import Type from '../../Type';
 import ExerciseThumb from '../../ExerciseThumb';
+import RestReadout from '../RestReadout';
 import Icon from '../../Icon';
 import Press from '../../Press';
 import SearchBar from '../../SearchBar';
@@ -193,10 +193,7 @@ function SessionSheets({
   headsUpRestWords,
   handleTogglePair,
   handleOpenSwap,
-  unilateralSuggest,
-  setUnilateralSuggest,
   exercise,
-  unilateralWalkthroughSeenRef,
   handleUnilateralAnswer,
   showStaleModal,
   setShowStaleModal,
@@ -218,6 +215,7 @@ function SessionSheets({
   currentExerciseIndex,
   workoutExercises,
   unilateralExercises,
+  canLogPerSide,
   canUseLastSession,
   handleUseLastSession,
   isLastExercise,
@@ -247,7 +245,6 @@ function SessionSheets({
   swapUnavailable,
   setPickerMode,
   setShowExercisePicker,
-  UNILATERAL_WALKTHROUGH_SEEN_KEY,
   SET_TYPE_OPTIONS,
   reduceMotion,
 }) {
@@ -392,52 +389,6 @@ function SessionSheets({
           ]}
         />
 
-        {/* D9 unilateral (per-side) FULL walkthrough - shown only the very
-            first time the suggestion ever fires for this user
-            (unilateralWalkthroughSeenRef / UNILATERAL_WALKTHROUGH_SEEN_KEY);
-            every later unilateral exercise gets a quick appAlert confirm
-            only (see the suggestion effect in the screen). "No, log as
-            normal" still counts as answered: the choice sticks per exercise
-            either way, so the suggestion never repeats for THIS exercise
-            regardless of which button is tapped. */}
-        {(() => {
-          const isCompound = exercise?.compoundIsolation === 'compound';
-          const answerAndClose = (turnOn) => {
-            const id = unilateralSuggest.exerciseId;
-            setUnilateralSuggest(null);
-            unilateralWalkthroughSeenRef.current = true;
-            AsyncStorage.setItem(UNILATERAL_WALKTHROUGH_SEEN_KEY, 'true').catch(() => {});
-            handleUnilateralAnswer(id, turnOn);
-          };
-          return (
-            <InfoSheet
-              insets={insets}
-              reduceMotion={reduceMotion}
-              visible={!!unilateralSuggest}
-              onClose={() => setUnilateralSuggest(null)}
-              icon="repeat"
-              title="Log this one side at a time?"
-              subtitle={unilateralSuggest ? `${unilateralSuggest.exerciseName} is usually trained one side at a time.` : null}
-              members={['First side', 'Other side']}
-              steps={[
-                'Do your first side, then tap the check.',
-                isCompound
-                  ? 'Half your normal rest, then do the same reps on your other side.'
-                  : 'Switch sides when you are ready, with no forced timer, then do the same reps.',
-                'Tap the check again to log the other side: one more tap on the same control.',
-                isCompound
-                  ? 'It logs as one set. Rest as normal, then your next set.'
-                  : 'It logs as one set. Rest as normal once both sides are done.',
-              ]}
-              tip="Tip: change your mind any time from this exercise's options menu."
-              primaryLabel="Yes, log per side"
-              onPrimary={() => answerAndClose(true)}
-              secondaryLabel="No, log as normal"
-              onSecondary={() => answerAndClose(false)}
-            />
-          );
-        })()}
-
         {/* Stale workout recovery */}
         <InfoSheet
           insets={insets}
@@ -578,11 +529,9 @@ function SessionSheets({
                   }}
                   a11y={exercise?.name ? `I cannot do ${exercise.name} today` : 'I cannot do this exercise today'}
                 />
-                {/* D9: per-exercise "log per side" preference. Shown only for
-                    metadata-flagged unilateral exercises - the manual override
-                    alongside the one-time suggestion prompt; flipping it here
-                    never re-shows that prompt. */}
-                {exercise?.laterality === 'unilateral' ? (
+                {/* Per-side logging is on from the start for one-sided lifts; this is the switch, and what is chosen here
+                    is remembered. The person's own exercises have it too, off until turned on. */}
+                {canLogPerSide ? (
                   <OptionRow
                     icon={isUnilateral ? 'repeat' : 'repeat-outline'}
                     label={isUnilateral ? 'Logging per side' : 'Log per side'}
@@ -691,6 +640,7 @@ function SessionSheets({
               <View style={styles.rowText}>
                 <Type role="sheetTitle" accessibilityRole="header">Swap exercise</Type>
                 <Type role="sub" tone="muted" numberOfLines={2}>{exercise?.name}</Type>
+                <RestReadout />
               </View>
               <Press style={styles.swapClose} onPress={closeSwap} label="Close swap" visual={24}>
                 <Icon name="close" role="control" />

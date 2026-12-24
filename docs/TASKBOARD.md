@@ -197,6 +197,14 @@ the decision rounds and every landed section were retired to
 
 ## 3. FOUNDER-SIDE OPS (not agent work - only the founder can do these)
 
+### OPEN (2026-12-24) - five choices left from the evening pass
+Detail: docs/ux-review.md section 5, items 43 to 47.
+(1) Whether the Coach handover report keeps its injuries section while figures are withheld (built the cautious way:
+left out). (2) First run from 29 taps towards 20: pre-select the check-in day, fold the optional body fat screen into
+starting details, move the Community choice off first run. (3) ChatGPT has not been tested with the "Ask for feedback"
+text (needs a signed-in phone or browser). (4) A dozen exercises that could be one-sided or two-sided. (5) Confirm D295: the safety raise for a food-only account
+with no training days works out maintenance at the light activity band.
+
 ### OPEN (2026-10-20) - migrate_202 (usage data catalogue) waits for your phrase
 `supabase/migrate_202_telemetry_catalogue_3_3.sql` teaches the server two new
 event names (raw or cooked switched; coaching card "Not now") and the new
@@ -643,3 +651,37 @@ No-rule-change improvements (section 7): [x] 1 to 10
 Test coverage gaps (section 8): [x] 1 to 21
 Safety observations (section 4): founder go 2026-12-24 ("Yes, fix the safety system gaps too"). BUILD, each change may only make the system more protective, tests first: [ ] 4.1 early exits run the rapid-loss and detector checks  [ ] 4.2 rapid-loss increase at low targets  [ ] 4.3 one mistyped weigh-in  [ ] 4.4 fast loss outside a cut  [ ] 4.5 age and low-weight gate  [ ] 4.6 lean-mass floor with no body-fat figure  [ ] 4.7 related items
 Blocked on a schema or server change: progression_anchor_week sync; cross-phone weigh-in delete; clear-history RPC.
+
+## SEVENTH PASS 2026-12-24 EVENING (logger gaps, the coach after a break, switching, safety holds)
+
+Built and tested in the working tree 2026-12-24 (D286 to D295); not yet on main at the time of ticking. Needs a new
+build. Evidence docs/ux-review.md 3.14, checklist 233 onwards. Nothing seen on an iPhone.
+
+- [x] Logger: unlikely number asked about once; personal best on the set; last time in one tap; rest counts up and stays visible; reopen returns to the workout; 8 swap suggestions; exercise stills and About history
+- [x] Logger: one-sided lifts log per side (228 marked); tick boxes in the picker; theme crash, double-logged set, "Log remaining" figures, row under "Add set" and timed one-sided defaults fixed; "Check workout length"; amber tick box on the current set (previous pass, already on main)
+- [x] Guide video failure shows the still and a retry (Android only; iPhone trigger not reproduced)
+- [x] Coach: return after a break climbs by half the gap (a step up needs a supporting effort rating, or two unrated sessions running at the top of the range); eased cut applied once; eased weights the bar can make (seen in the real logger; pounds tests only)
+- [x] Coach: block review report; injuries section in the Coach handover report, which How you train now offers too; withholding and four coach faults; "Ask for feedback"
+- [x] Plan and progress: "This week is different"; goal saves on "Save changes"; body measurements form; new-phone arrival messages
+- [x] First run and switching: 35 taps to 29; Hevy export imports; import numbering and bodyweight faults; "What your history says"; email confirmation ready on the app side; expired sign-in offline
+- [x] Safety: deficit hold under 18 or BMI under 18.5, lose-weight goals withheld, typed targets raised; typed-targets wording (not re-seen); report PDF removed by the sign-out clean-up (tests only)
+
+Known and not fixed (owed). Next, in this order, engine first (detail in docs/ux-review.md 3.14, "Found, not fixed"):
+- [ ] 1. ENGINE: a readiness-eased session becomes the base for the next (102.5 kg due, below-par day 95, next normal day 97.5, a second below-par day 92.5). Older than today. Next engine job, old-against-new proof
+- [ ] 2. ENGINE: after a break, an unrated session at the top of the range holds once before stepping up. Proposed: below the pre-break weight, step up unless rated very hard
+- [ ] 3. ENGINE: ordinary steps can leave the loadable grid (20 kg lift asked for 21; 5 kg cable stack asked for 42.75); pounds rounded on the kilogram grid (a held 225 lb shows 224.9)
+- [ ] 4. "Keep these changes?" after a readiness answer served one set fewer: said "3 sets to 4" with 3 done; Update existing workout would save 4. Fix in src/lib/workoutStructure.js, finishedStructure
+- [ ] 5. PB mark for "most reps at that weight" when it only beats the same workout, or a heavier weight already has as many reps. Proposed: no mark
+- [ ] 6. The sheet-wrapper pattern behind the Back crash, still on Welcome, onboarding and the scanner screens
+
+Also owed:
+- [ ] Tick speed: the 0.2 s standard is met for accepting the next touch (173 ms median, 276 worst) and not yet for showing a second quick tick (about 0.5 s; save plus redraw about 0.66 s, worst 1.04 s). Measure on a real phone
+- [ ] New-phone restore order (the person's own plan first)
+- [ ] Sign-out sometimes hit its 20 second sync limit on the busy test PC: check on a real phone
+- [ ] A custom exercise's per-side setting is lost on a cloud pull (needs a cloud column)
+- [ ] Imports made before the numbering fix are not repaired (undo and import again)
+- [ ] "Short on time" from Train: needs the logger to open its shorten sheet from outside
+- [ ] iPhone: nothing in this landing has been seen on one
+- [ ] One word for a workout: notifications, plan-building text and the privacy policy still say "session" (owed a later sweep)
+- [ ] The goal is named differently on Coach ("Lose fat (cut)") and Nutrition targets ("Lose weight (steady)"): needs one name
+- [ ] Coach outputs already stored keep the old word until the next check-in

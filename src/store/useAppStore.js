@@ -923,6 +923,14 @@ const useAppStore = create((set, get) => ({
     cloudSyncError: msg ?? 'Unknown error',
   })),
   dismissCloudSyncStatus: () => set({ cloudSyncStatus: 'idle', cloudSyncError: null }),
+  // The restore onto a phone that has none of the person's data yet (src/lib/deviceRestore.js):
+  // 'idle' | 'running' | 'done' | 'failed'. Today says it in one line (useDeviceRestore).
+  deviceRestore: 'idle',
+  setDeviceRestore: (deviceRestore) => set({ deviceRestore }),
+  // True while the app is open from the sign-in saved on this phone and the server has not
+  // confirmed it yet (src/lib/savedAccount.js). Nothing is sent meanwhile.
+  signInPending: false,
+  setSignInPending: (v) => set({ signInPending: !!v }),
 
   // Bumped by the sync runner (src/lib/sync/runner.js) after a background or
   // foreground pull completes without throwing, so a screen that reads local

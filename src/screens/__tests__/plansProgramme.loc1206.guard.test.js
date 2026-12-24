@@ -74,7 +74,7 @@ describe('F-061: equipment is a checklist', () => {
 
   test('every item is a checkbox with its own accessible state', () => {
     const c = src('components', 'EquipmentChecklist.js');
-    expect((c.match(/accessibilityRole="checkbox"/g) || []).length).toBe(2); // the items and "No equipment"
+    expect((c.match(/accessibilityRole="checkbox"/g) || []).length).toBe(3); // "Full gym", the items and "No equipment"
     expect(c).toMatch(/<FieldError message=\{error\} \/>/);
   });
 
@@ -91,7 +91,7 @@ describe('F-141: days and phase in one flow', () => {
   });
   test('a changed phase is saved by the shared producer on both ways of confirming', () => {
     expect((s.match(/await savePhaseIfChanged\(/g) || [])).toHaveLength(2);
-    expect(s).toMatch(/import \{ saveGoalPhase, currentProteinApproach, goalChangeSummaryParams \} from '\.\.\/lib\/goalPhaseSave'/);
+    expect(s).toMatch(/import \{ saveGoalPhase, currentProteinApproach, goalChangeSummaryParams, previewGoalPhase \} from '\.\.\/lib\/goalPhaseSave'/);
   });
   test('the Coach form still says where the training setup lives, with the goal now on both', () => {
     expect(src('screens', 'ProGoalSetupScreen.js')).toContain('Your category, training style, experience, days and equipment are set on the Train tab, which also changes your goal.');

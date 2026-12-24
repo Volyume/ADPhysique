@@ -529,6 +529,14 @@ describe('Body fat and measurements (section 3 item 7)', () => {
   });
 });
 
+test('the planned pace: direction in words, steady when it is, nothing when there is none', () => {
+  const { plannedPaceLine } = require('../bodyMetricsDisplay');
+  expect(plannedPaceLine(-0.25, 'kg')).toBe('Your plan aims for about 0.25 kg a week down.');
+  expect(plannedPaceLine(0.2, 'kg')).toBe('Your plan aims for about 0.2 kg a week up.');
+  expect(plannedPaceLine(0, 'kg')).toBe('Your plan aims to keep your weight steady.');
+  expect(plannedPaceLine(null, 'kg')).toBeNull();
+});
+
 describe('every sentence this module speaks (D204, D207, one dash style)', () => {
   test('no em dash anywhere in the module, and no instruction verbs in what it says to the athlete', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'bodyMetricsDisplay.js'), 'utf8');

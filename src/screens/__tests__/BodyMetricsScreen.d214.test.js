@@ -309,7 +309,7 @@ function setup(over = {}) {
       && (opts.untilMs == null || r.loggedAt < opts.untilMs))
     .slice(0, limit));
   db.getOpenEdPatternFlag.mockImplementation(() => s.flagRead());
-  db.getNutritionTargets.mockResolvedValue(null);
+  db.getNutritionTargets.mockResolvedValue(s.targets ?? null);
   db.getLatestCoachOutput.mockResolvedValue(s.coach);
   db.getWorkoutSetsSince.mockResolvedValue(s.sets);
   // D218: the screen reads the shared exercise lookup; built here from the
@@ -594,6 +594,19 @@ describe('the normal screen, in the spec\'s order', () => {
     const { tree } = await mount({ morning: falling, logs: [] });
     const verdict = visible(tree).find((t) => /^(Down|Up|Holding steady) /.test(t));
     expect(verdict).toMatch(/^Down [\d.]+ kg over the last 2 weeks, about [\d.]+ kg a week\.$/);
+  });
+
+  test('the planned pace stands under the real one, and is withheld with the direction under a flag', async () => {
+    const falling = [];
+    for (let ago = 29; ago >= 0; ago -= 1) {
+      falling.push({ id: `f${ago}`, weightKg: Math.round((84 - (29 - ago) * 0.1) * 10) / 10, loggedAt: at(ago, 7, 0), notes: '', deletedAt: null });
+    }
+    const targets = { targetKcal: 2200, targetRateKgPerWeek: -0.32 };
+    const { tree } = await mount({ morning: falling, logs: [], targets });
+    expect(visible(tree)).toContain('Your plan aims for about 0.32 kg a week down.');
+    await act(async () => { tree.unmount(); });
+    const flagged = await mount({ morning: falling, logs: [], targets, flagRead: () => Promise.resolve({ id: 'f1' }) });
+    expect(visible(flagged.tree).filter((t) => /Your plan aims/.test(t))).toEqual([]);
   });
 
   test('the Trend card: words for the windows, one line over faint dots, a legend that names both, 160 dp', async () => {
@@ -931,6 +944,17 @@ describe('logging a weigh-in', () => {
     expect(info(tree).some((t) => /DEXA|caliper|BIA/i.test(t))).toBe(true);
     // how to measure sits behind one (i)
     expect(info(tree).some((t) => /Waist: around the narrowest part/.test(t))).toBe(true);
+  });
+
+  test('"Add measurements" asks for the sites first, each beside its last value', async () => {
+    const { tree } = await mount();
+    await press(tree, 'Add measurements');
+    const all = visible(tree);
+    const form = all.slice(all.lastIndexOf('Add measurements'));
+    expect(form).toContain('Last 86 cm');
+    expect(form).toContain('Last 18%');
+    expect(form.indexOf('Waist')).toBeLessThan(form.indexOf('Body fat'));
+    expect(form.indexOf('Body fat')).toBeLessThan(form.indexOf('Weight'));
   });
 
   // Founder, 2026-10-02 (D214 addendum 11): the method chosen on the form is

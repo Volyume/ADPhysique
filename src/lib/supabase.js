@@ -201,6 +201,18 @@ export async function hasStoredAuthSession() {
   }
 }
 
+/** The stored session as auth-js wrote it, read without the network. Null when there is none or it cannot be read. */
+export async function readStoredAuthSession() {
+  const key = storedAuthSessionKey();
+  if (!key) return null;
+  try {
+    const session = JSON.parse(await SecureStore.getItemAsync(key, KEY_OPTS));
+    return session && typeof session === 'object' ? session : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 // Sentry VOLYUME-2H, 2M, 1G and the "JWT expired" events grouped into 2D
 // and 28: a database read or write sent with an access token that expired
 // while a long sync was running (the token is checked once before the run,
@@ -322,6 +334,9 @@ export async function hasLiveSession() {
   if (!c) return null;
   try {
     const { data, error } = await c.auth.getSession();
+    // An expired token that could not be renewed for want of a network: there is no token to send, so
+    // a request would go out as nobody and be refused. That is an answer, not "could not check".
+    if (error?.name === 'AuthRetryableFetchError' && !data?.session) return false;
     if (error) return null;
     const session = data?.session;
     if (!session?.access_token) return false;

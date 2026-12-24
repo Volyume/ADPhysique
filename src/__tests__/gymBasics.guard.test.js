@@ -131,10 +131,11 @@ describe('Add warm-up sets chip (founder decision 2026-10-19)', () => {
     expect(handler).toMatch(/loggedSets\.length === 0/);
   });
 
-  test('never in a superset, a cluster or per-side work', () => {
+  // RE-PINNED (owner's ruling, 24 Dec 2026: per side by default, no question): a per-side lift keeps
+  // its warm-ups, one tick for both sides, and none can be added between the two sides of a set.
+  test('never in a superset, a cluster or between two sides', () => {
     expect(gate).toMatch(/currentSGI == null && !cluster && !perSide/);
     expect(gate).toMatch(/!isClusterType\(currentSet\.setType\)/);
-    expect(gate).toMatch(/!unilateralExercises\.has\(exercise\.id\)/);
   });
 
   test('it opens only from a tap', () => {

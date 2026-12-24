@@ -121,20 +121,25 @@ export async function exportEverythingCsv(userId) {
 }
 
 // Every file the app writes to the cache folder that holds a person's own
-// data: the full export, the food diary export (lib/food/csvExport.js) and the
-// before/after progress image (BeforeAfterShareSheet.js). A new writer of
+// data: the full export, the food diary export (lib/food/csvExport.js), the
+// before/after progress image (BeforeAfterShareSheet.js) and the coach report
+// (lib/coachReport.js). A new writer of
 // personal data to the cache adds its name here.
 const OWN_EXPORT_NAMES = [
   /^volyume_everything_\d{8}\.csv$/,
   /^volyume_diary_[\w-]+\.csv$/,
   /^volyume-progress-[\w-]+\.png$/,
+  /^volyume_coach_report_[\d-]+\.pdf$/,
 ];
+
+// expo-print writes every PDF it makes here, under a random name.
+const PRINT_DIR = 'Print/';
 
 /**
  * Deletes every export the app wrote to the cache folder, so a previous
- * account's diary, weights and progress photos do not outlive sign-out,
+ * account's diary, weights, injuries and progress photos do not outlive sign-out,
  * account switch or account deletion. Best effort: never throws, deletes only
- * our own file names (OWN_EXPORT_NAMES).
+ * our own file names (OWN_EXPORT_NAMES) and the PDFs expo-print left behind.
  */
 export async function clearExportedFiles() {
   try {
@@ -143,4 +148,16 @@ export async function clearExportedFiles() {
       .filter((n) => OWN_EXPORT_NAMES.some((re) => re.test(n)))
       .map((n) => FileSystem.deleteAsync(`${FileSystem.cacheDirectory}${n}`, { idempotent: true }).catch(() => {})));
   } catch (_) { /* cache folder unreadable: nothing to clear */ }
+  await clearPrintedFiles();
+}
+
+/** Deletes the PDFs expo-print left behind: one it made for an export that was interrupted keeps its random name. */
+export async function clearPrintedFiles() {
+  try {
+    const dir = `${FileSystem.cacheDirectory}${PRINT_DIR}`;
+    const pdfs = await FileSystem.readDirectoryAsync(dir);
+    await Promise.all((pdfs || [])
+      .filter((n) => /\.pdf$/i.test(n))
+      .map((n) => FileSystem.deleteAsync(`${dir}${n}`, { idempotent: true }).catch(() => {})));
+  } catch (_) { /* no Print folder: no PDF was made */ }
 }

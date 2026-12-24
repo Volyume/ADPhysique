@@ -150,8 +150,9 @@ describe('B9 wiring guard: builder pre-fill only, runtime untouched', () => {
     expect(ACTIVE).toMatch(
       /return entry\?\.routineExercise\?\.restSeconds \|\| defaultRestSeconds \|\| 90;/,
     );
+    // RE-POINTED (24 Dec 2026): the same call, a frame after the ticked row is drawn (afterTickDrawn).
     expect(ACTIVE).toMatch(
-      /startRestTimer\(overrides\.perSideCompound \? halfRestSeconds\(fullRest\) : fullRest\);/,
+      /afterTickDrawn\(\(\) => startRestTimer\(overrides\.perSideCompound \? halfRestSeconds\(fullRest\) : fullRest\)\);/,
     );
     expect(ACTIVE).not.toMatch(/restSuggest/);
   });

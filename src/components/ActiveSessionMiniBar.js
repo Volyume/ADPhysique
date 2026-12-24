@@ -111,6 +111,17 @@ function MiniBarStatus() {
   return <Text style={[styles.statusText, { ...t.type.captionStrong, color: t.colors.textMuted }]}>{label}</Text>;
 }
 
+// When this app process started: a workout whose last activity is older was brought back from disk, not started here.
+const LAUNCHED_AT = Date.now();
+let reopened = false;
+/** A workout still going when the app was killed opens again by itself, once per launch. One left for hours does not. */
+export const REOPEN_WITHIN_MS = 60 * 60 * 1000;
+export function shouldReopen({ startTime, lastActivityAt, launchedAt, now }) {
+  const start = Number(startTime);
+  const last = Number(lastActivityAt);
+  return start > 0 && last > 0 && start < launchedAt && last < launchedAt && now - last < REOPEN_WITHIN_MS;
+}
+
 // The pulsing "live" dot: one opacity worklet on motion.pulse; static under
 // Reduce Motion.
 function LiveDot({ reduceMotion, live }) {
@@ -142,6 +153,19 @@ export default function ActiveSessionMiniBar({ navigation }) {
       reduceMotion: !!s.accessibility?.reduceMotion,
     };
   }));
+
+  // Killed mid-workout: the restore puts the session back in the store while Today is on screen. This opens it, so the
+  // person lands on the same exercise with the rest still counting, with no tap. Only from the first screen of the app:
+  // someone already elsewhere (a notification, another tab) is left where they are.
+  useEffect(() => {
+    if (!hasActiveWorkout || reopened) return;
+    reopened = true;
+    const nav = navigation?.getState?.();
+    const tab = nav?.routes?.[nav.index];
+    if (tab?.name !== 'HomeTab' || (tab.state?.index ?? 0) > 0) return;
+    const { workoutStartTime, lastActivityAt } = useAppStore.getState();
+    if (shouldReopen({ startTime: workoutStartTime, lastActivityAt, launchedAt: LAUNCHED_AT, now: Date.now() })) openLiveWorkout(navigation);
+  }, [hasActiveWorkout, navigation]);
 
   // A toast (the Undo one) is drawn above this bar, not over it.
   useToastClearance(hasActiveWorkout ? BAR_HEIGHT : 0);

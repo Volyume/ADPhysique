@@ -45,6 +45,7 @@ import {
   buildPrPayload, buildSessionPayload, buildBlockPayload, buildMilestonePayload,
   CAPTION_MAX, sessionShareGateState,
 } from '../lib/community';
+import { mayPostYet } from '../lib/accountProof';
 import { restrictionLine } from '../lib/community/restriction';
 import { memberGroups } from '../lib/community/groups';
 
@@ -283,6 +284,7 @@ export default function CommunityComposeScreen({ navigation, route }) {
     postingRef.current = true;
     setPosting(true);
     try {
+      if (!(await mayPostYet(toast.show))) return;
       // Allow, with a gentle check: under an open ED flag or calm mode the
       // person may still post, but is asked first. "Not now" posts nothing
       // and the draft stays exactly as it is.

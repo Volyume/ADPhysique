@@ -18,10 +18,19 @@
  * a chosen target below the engine's goes back up to it, one at or above it is left alone. Never lowers anything: the engine's target is
  * the higher-safety number by construction (the slider is hidden under
  * suppression, so nothing new can be chosen).
+ *
+ * The deficit hold (founder ruling, 24 Dec 2026) follows on the same queue. While the engine's rule says no deficit for
+ * this person (deficitHoldReason: under 18, or a BMI under 18.5), a saved target under the engine's maintenance for the
+ * records as they are now goes up to it, however it was set: worked out by the engine, chosen on the slider, changed by
+ * the coach or typed in. It needs no choice record, never lowers anything, and writes nothing when the target is
+ * already at or above that figure. enforceDeficitHold runs it alone, as soon as an age, a height, a weigh-in or a
+ * target is saved (App.js, from targetInputsSignal.js).
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SAFE_MINIMUM_LINE } from './energyChoice';
+import { applyChoiceToResults } from './energyChoiceView';
+import { noteTargetRaised } from './targetInputsSignal';
 
 export const ENERGY_CHOICE_KEY = '@volyume_energy_choice';
 const NUTRITION_TARGETS_KEY = '@volyume_nutrition_targets';
@@ -84,12 +93,102 @@ let queue = Promise.resolve();
 
 /**
  * Put the engine's target back when suppressed and the saved target is a choice.
- * @returns {Promise<'not_suppressed'|'no_choice'|'nothing_to_revert'|'reverted'|'failed'>}
+ * Then the deficit hold: 'raised' when it moved the target.
+ * @returns {Promise<'not_suppressed'|'no_choice'|'nothing_to_revert'|'reverted'|'raised'|'failed'>}
  */
 export function enforceEnergyChoice(userId) {
-  const run = queue.then(() => enforceNow(userId));
+  return enqueue(async () => {
+    const choice = await enforceNow(userId);
+    return (await holdNow(userId)) === 'raised' ? 'raised' : choice;
+  });
+}
+
+/**
+ * The deficit hold alone.
+ * @returns {Promise<'not_held'|'nothing_to_raise'|'no_maintenance'|'raised'|'failed'>}
+ */
+export function enforceDeficitHold(userId) {
+  return enqueue(() => holdNow(userId));
+}
+
+function enqueue(job) {
+  const run = queue.then(job);
   queue = run.catch(() => {});
   return run;
+}
+
+/** The engine's maintenance for the records as they are now: what Recalculate would use. Null when they are incomplete. */
+async function maintenanceNow(userId, inputs, userProfile, { noDaysIsNone = false } = {}) {
+  /* eslint-disable global-require */
+  const { resolveEffectiveMaintenanceForUser } = require('./effectiveMaintenanceService');
+  const { daysToActivityLevel } = require('./coachingGoals');
+  /* eslint-enable global-require */
+  // A target the person typed carries no activity level; their training days give it, as they do for Recalculate.
+  const days = Number(userProfile?.daysPerWeek);
+  const activityLevel = inputs.activityLevel ?? (days > 0 || noDaysIsNone ? daysToActivityLevel(days || 0) : null);
+  const { resolved } = await resolveEffectiveMaintenanceForUser(
+    userId, { ...inputs, activityLevel }, { persistRevalidationMarker: false },
+  );
+  const formula = Number(resolved?.formulaPriorKcal);
+  return formula > 0 ? Math.max(1, Math.round(formula + (Number(resolved.appliedResidualKcal) || 0))) : null;
+}
+
+async function holdNow(userId) {
+  if (!userId) return 'not_held';
+  try {
+    /* eslint-disable global-require */
+    const { getNutritionTargets } = require('./database');
+    const { readDeficitHold, storeProfileFor } = require('./deficitHold');
+    const { isOwnMarked } = require('./ownTargets');
+    /* eslint-enable global-require */
+    const saved = await getNutritionTargets(userId);
+    const target = Number(saved?.targetKcal);
+    if (!(target > 0)) return 'nothing_to_raise';
+    const userProfile = storeProfileFor(userId);
+    const { reason, inputs } = await readDeficitHold(userId, { userProfile, targets: saved });
+    if (!reason) return 'not_held';
+    // The stored maintenance stands in only when the records cannot give one (no sex, say).
+    // Somebody who only tracks food has neither that nor training days: none is read as 0 days, the lowest level that
+    // mapping gives, so the target they typed is raised as well.
+    const maintenance = (await maintenanceNow(userId, inputs, userProfile))
+      ?? ((Number(saved.tdee) || null) ?? (await maintenanceNow(userId, inputs, userProfile, { noDaysIsNone: true })));
+    if (!maintenance) return 'no_maintenance';
+    if (target >= maintenance) return 'nothing_to_raise';
+
+    let next;
+    const own = isOwnMarked(saved);
+    if (own || !(Number(saved.proteinG) > 0) || !(Number(saved.fatG) > 0)) {
+      // The person's own row holds a figure and nothing of the engine's; it stays theirs.
+      next = { ...saved, targetKcal: maintenance };
+    } else {
+      const at = applyChoiceToResults({ ...saved, tdee: maintenance, maintenanceKcal: maintenance }, saved, maintenance, null);
+      next = { ...at, targetKcal: maintenance, floorApplied: true, warnings: [...at.warnings, SAFE_MINIMUM_LINE] };
+    }
+    await writeTargets(userId, next, { mirror: !own });
+    // The raised figure is the engine's now, so no later pass takes the old deficit for the engine's target.
+    const rec = await readChoiceRecord();
+    if (rec && !own) await writeChoiceRecord({ ...rec, appliedPosition: 0, chosenKcal: maintenance, base: next });
+    noteTargetRaised(userId);
+    // eslint-disable-next-line global-require
+    try { require('./errorLog').logInfo('energyChoice.deficitHold', 'target raised to maintenance'); } catch (_) {}
+    return 'raised';
+  } catch (e) {
+    // eslint-disable-next-line global-require
+    try { require('./errorLog').logError('energyChoice.deficitHold', e); } catch (_) {}
+    return 'failed';
+  }
+}
+
+/** The database row every reader uses, then its AsyncStorage mirror. */
+async function writeTargets(userId, targets, { mirror: withMirror = true } = {}) {
+  // eslint-disable-next-line global-require
+  await require('./database').saveNutritionTargets(userId, { ...targets, gdprConsented: true });
+  if (!withMirror) return; // a typed target has never had a mirror
+  try {
+    const raw = await AsyncStorage.getItem(NUTRITION_TARGETS_KEY);
+    const mirror = raw ? JSON.parse(raw) : {};
+    await AsyncStorage.setItem(NUTRITION_TARGETS_KEY, JSON.stringify({ ...mirror, ...targets }));
+  } catch (_) { /* the database row is the source every reader uses; the mirror is a cache */ }
 }
 
 async function enforceNow(userId) {
@@ -100,7 +199,7 @@ async function enforceNow(userId) {
   if (!rec) return 'no_choice';
   try {
     // eslint-disable-next-line global-require
-    const { getNutritionTargets, saveNutritionTargets } = require('./database');
+    const { getNutritionTargets } = require('./database');
     const saved = await getNutritionTargets(userId);
     const chosen = Number(rec.chosenKcal);
     if (!saved || Number(saved.targetKcal) !== chosen || chosen === Number(rec.base.targetKcal)) return 'nothing_to_revert';
@@ -114,12 +213,7 @@ async function enforceNow(userId) {
       warnings: (Array.isArray(saved.warnings) ? saved.warnings : []).filter((w) => w !== SAFE_MINIMUM_LINE),
       floorApplied: rec.base.floorApplied === true,
     };
-    await saveNutritionTargets(userId, { ...engine, gdprConsented: true });
-    try {
-      const raw = await AsyncStorage.getItem(NUTRITION_TARGETS_KEY);
-      const mirror = raw ? JSON.parse(raw) : {};
-      await AsyncStorage.setItem(NUTRITION_TARGETS_KEY, JSON.stringify({ ...mirror, ...engine }));
-    } catch (_) { /* the database row is the source every reader uses; the mirror is a cache */ }
+    await writeTargets(userId, engine);
     await writeChoiceRecord({ ...rec, appliedPosition: 0, chosenKcal: rec.base.targetKcal });
     return 'reverted';
   } catch (e) {

@@ -58,6 +58,16 @@ describe('set-logged sound', () => {
     expect(mockReplay.mock.calls[0][0].volume).toBeLessThan(0.6);
   });
 
+  test('letting the sounds go waits for ones still loading, and lets every one go', async () => {
+    const { preloadRestBeeps } = require('../restSound');
+    const unload = jest.fn(async () => {});
+    mockCreate.mockImplementation(async () => ({ sound: { replayAsync: mockReplay, unloadAsync: unload } }));
+    preloadRestBeeps();
+    await unloadRestBeeps();
+    expect(mockCreate.mock.calls.length).toBeGreaterThan(0);
+    expect(unload).toHaveBeenCalledTimes(mockCreate.mock.calls.length);
+  });
+
   test('a failing player never throws into logging', async () => {
     mockState = { setCompleteSoundEnabled: true };
     mockReplay.mockRejectedValueOnce(new Error('busy'));

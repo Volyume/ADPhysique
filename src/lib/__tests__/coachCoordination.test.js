@@ -1,3 +1,4 @@
+// RE-POINTED (lead ruling 2026-12-24): coach text says "workout", not "session"; the wording pins below follow.
 /**
  * coachCoordination.test.js — Campaign 18 adversarial closure, job C.
  *
@@ -83,7 +84,7 @@ describe('PRECEDENCE NOW HAS DECISION FORCE, not only copy', () => {
     expect(out.coordination.volumeHeld).toBe('sessions_missed');
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
     expect(held(out, 'training_volume_held').reason)
-      .toBe('Training sets stay the same. You did 2 of your 4 planned sessions, so there is room in the plan as it stands before adding to it.');
+      .toBe('Training sets stay the same. You did 2 of your 4 planned workouts, so there is room in the plan as it stands before adding to it.');
     // And the well-evidenced nutrition change is NOT collateral damage.
     expect(out.adjustments.calories.change).toBeGreaterThan(0);
   });

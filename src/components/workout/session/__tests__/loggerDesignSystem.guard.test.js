@@ -48,7 +48,8 @@ describe('colour and text-size rules the register rows closed', () => {
   test.each(FILES)('%s has no gold, silver, bronze, celebration or warning colour (F-204, F-422, F-205)', (f) => {
     const code = read(f).split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
     expect(code).not.toMatch(/\b(colors?\.)?(gold|silver|bronze|celebrationEmber|celebrationViolet)\b/);
-    expect(code).not.toMatch(/\.warning\b/);
+    // RE-PINNED (competitor list row 13, 24 Dec 2026): the one exception is the outline of a box holding an unlikely number.
+    expect(code.replace('unlikely ? { borderColor: t.colors.warning } : null', '')).not.toMatch(/\.warning\b/);
   });
 
   test.each(FILES)('%s does not cap figures at the 1.15 numeral cap (F-191)', (f) => {

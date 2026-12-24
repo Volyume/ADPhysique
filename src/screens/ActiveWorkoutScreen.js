@@ -16,7 +16,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors, spacing, redesignTokens } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
-import RestTimer from '../components/RestTimer';
+import RestTimerPanel from '../components/RestTimer';
 import ExercisePickerModal from '../components/ExercisePickerModal';
 import { useDragAutoScrollBridge } from '../components/DragReorderList';
 import Button, { PrimaryButton, SecondaryButton, TextAction } from '../components/Button';
@@ -35,8 +35,9 @@ import StatusStrip, { Notice } from '../components/workout/StatusStrip';
 // R3 (founder order 2026-07-12, full logger rebuild): the page composes from
 // dedicated workout components; the old inline chrome is deleted. Contract:
 // docs/logger-rebuild-2026-07-12/BEHAVIOURAL-CONTRACT.md.
-import LoggerTopBar from '../components/workout/session/LoggerTopBar';
-import ExerciseHeader from '../components/workout/session/ExerciseHeader';
+import LoggerTopBarView from '../components/workout/session/LoggerTopBar';
+import memoLatest from '../components/workout/session/memoLatest';
+import ExerciseHeaderView from '../components/workout/session/ExerciseHeader';
 import { LeaveSheet, ExercisesSheet } from '../components/workout/session/LoggerSheets';
 import RestSheet from '../components/workout/session/RestSheet';
 import RestAlertOffer from '../components/workout/session/RestAlertOffer';
@@ -58,6 +59,7 @@ import KeyboardAvoid from '../components/KeyboardAvoid';
 import SessionSheets from '../components/workout/session/SessionSheets';
 import DurationCorrectionSheet from '../components/DurationCorrectionSheet';
 import { durationCorrectionOffer } from '../lib/durationGap';
+import { unlikelyEntry, unlikelyQuestion } from '../lib/unlikelyEntry';
 // D229 addendum 5 (video shares): "Record a video of this set" in the exercise More sheet.
 import usePhotoSuppression from '../hooks/usePhotoSuppression';
 import useClipRecorder from '../components/clips/useClipRecorder';
@@ -66,18 +68,21 @@ import SetRowSheet from '../components/workout/session/SetRowSheet';
 import ExerciseRestSheet from '../components/workout/session/ExerciseRestSheet';
 import WhyTargetSheet from '../components/workout/session/WhyTargetSheet';
 import { publishWorkoutDetailContext } from '../lib/workoutDetailBridge';
-import { celebrateRecord, toastRecord, withSetRecords } from '../components/workout/session/recordFeedback';
+import { celebrateRecord, recordBeatsText, toastRecord, withSetRecords } from '../components/workout/session/recordFeedback';
 import { buildExerciseHistory } from '../lib/exerciseHistory';
 import { recordsFloor, setsSince } from '../lib/recordsResets';
 import { sessionRecordsFor } from '../lib/sessionRecords';
 import { loggedSetFields, editedSetFields } from '../lib/loggedSetFields';
 import { plateCaption, plateGap } from '../lib/plateCaption';
 import { gymUnitFor, kgToLb, lbToKg, kgToEntryText, entryTextToKg, kgToUnit, showLoad, showSet } from '../lib/gymLoad';
-import { advanceWarmupQueue, warmupAfterWorkingSet, lastSessionEntry, restoreWarmupQueue, loadWarmupRamp, startManualWarmup, barKgFor } from '../lib/warmupRamp';
+import { advanceWarmupQueue, warmupAfterWorkingSet, lastSessionEntry, restoreWarmupQueue, loadWarmupRamp, startManualWarmup, barKgFor, rampResume } from '../lib/warmupRamp';
 import { smartWarmup, warmupTarget, warmupReps, muscleAlreadyWorked, warmupStepsText, describeSmartWarmup } from '../lib/smartWarmup';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
 import { bump as bumpSessionCount, take as takeSessionCounts } from '../lib/telemetry/workoutSession';
+import { openingReps, isTimedExercise } from '../lib/openingReps';
+import { touchOf, isRepeatTouch } from '../lib/setTickGuard';
+import { rememberOpeningDecision } from '../lib/askForFeedback/reasons';
 import { stepValue, WEIGHT_RULES, LB_RULES, DISTANCE_RULES, REPS_RULES } from '../lib/keypadEntry';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -104,7 +109,6 @@ import { useToast } from '../components/Toast';
 import { ToastSlot } from '../components/toastSlot';
 import { structureSwapFilter } from '../lib/structurePlanChange';
 import { fillSuggestions, orderLibrary, swapReasonLine, topSetOf } from '../lib/exercise/swapSheet';
-import { SWAP_BLOCKED } from '../lib/structure/messages';
 import { enqueueSyncOp } from '../lib/syncQueue';
 import { logError } from '../lib/errorLog';
 import { audit } from '../lib/observability';
@@ -172,7 +176,7 @@ import {
 import {
   loadUnilateralExercises, setUnilateralExercise,
   loadUnilateralAsked, markUnilateralAsked,
-  perSideRestPlan, halfRestSeconds,
+  perSideRestPlan, halfRestSeconds, perSideByDefault, offersPerSide, tooSoonForOtherSide,
 } from '../lib/unilateral';
 import { applyTimeCrunch } from '../lib/mesocycle';
 import { getTimeCrunchMessage, getStarterSessionMessage } from '../lib/whyThisTemplates';
@@ -202,6 +206,10 @@ import { joinDot, kgByReps, unitLabel } from '../lib/format';
 // SESSION-level difficulty rating instead (livePrescription.js's
 // prevSessionDifficulty evidence input, ex-computeSetTargets').
 const pv = redesignTokens;
+// The parts of the page a tick does not change keep still while it is saved.
+const LoggerTopBar = memoLatest(LoggerTopBarView);
+const ExerciseHeader = memoLatest(ExerciseHeaderView);
+const RestTimer = memoLatest(RestTimerPanel);
 const DEFAULT_SET = { weight: '', reps: 8, setType: 'straight', notes: '', rir: null };
 
 // C5-P15-01 (D96): a warm-up is not a record attempt, and must not be one
@@ -254,13 +262,6 @@ const DEFAULT_FREEFORM_TARGET_SETS = 3;
 // The logger keyboard goes away by itself after this long with nothing typed
 // or stepped (founder, 2026-10-15).
 const LOGGER_IDLE_DISMISS_MS = 5000;
-
-// D9 (docs/ux-world-class-audit-2026-07-09/DECISIONS-2026-07-09.md): the
-// full unilateral (per-side) walkthrough - modelled on the superset
-// heads-up below - shows only the very first time it is ever suggested,
-// same '@volyume_seen_*' once-ever convention as '@volyume_seen_workout_info'
-// just below and DiaryScreen's hints.
-const UNILATERAL_WALKTHROUGH_SEEN_KEY = '@volyume_seen_unilateral_walkthrough';
 
 // RC-3 (D96, Review C): the superset walkthrough joins the same once-ever
 // convention. It was gated on a per-mount ref only, so the four-step lesson
@@ -652,21 +653,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // shape: { setType, weight, reps: [activation, mini1, ...] }
   const [cluster, setCluster] = useState(null);
   const [clusterReps, setClusterReps] = useState('');
-  // Exercise IDs the user logs per-side (unilateral). Device-local pref.
-  const [unilateralExercises, setUnilateralExercises] = useState(() => new Set());
-  // D9: exercise IDs the user has already been asked about (accepted or
-  // declined per-side logging), so the one-time suggestion never repeats.
+  // Exercise IDs the user has turned per-side logging on for. unilateralExercises, below, adds the default.
+  const [unilateralOn, setUnilateralOn] = useState(() => new Set());
+  // The ones they have made a choice about, so a no is told from never having chosen.
   const [unilateralAsked, setUnilateralAsked] = useState(() => new Set());
   const [unilateralPrefsLoaded, setUnilateralPrefsLoaded] = useState(false);
-  // D9: has the full one-time walkthrough (below) ever been shown? A ref,
-  // not state - it only decides which suggestion UI to show and doesn't
-  // itself need to trigger a re-render.
-  const unilateralWalkthroughSeenRef = useRef(false);
-  // D9: the current suggestion/walkthrough prompt, or null when hidden.
-  // Only set for the FULL walkthrough case (first time ever); the
-  // lighter repeat-suggestion for later exercises fires via appAlert
-  // directly and never touches this state.
-  const [unilateralSuggest, setUnilateralSuggest] = useState(null);
   // D-founder unilateral reversal (2026-07-11, founder device verdict): the
   // original D9 build asked the user to type an INDEPENDENT rep count for
   // the second side, which the founder ruled ED-adverse - it normalises
@@ -701,6 +692,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // handleCompleteSet can detect a user override against what was
   // genuinely presented (not re-derived after the fact).
   const presentedPrescriptionRef = useRef(null);
+  // Why each lift opened where it did, for the summary's "Ask for feedback" (lib/askForFeedback).
+  const openingDecisionsRef = useRef({});
   const [showSetTypePicker, setShowSetTypePicker] = useState(false);
   const [showOverflow, setShowOverflow] = useState(false);
   // D32 (2026-07-10, campaign item 20): the purpose-built reorder sheet
@@ -796,6 +789,29 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const swapCarryRef = useRef(null);
   // F-180 (LOC-860): the numbers the lifter confirmed with the first tap, and where.
   const confirmedSuggestionRef = useRef(null);
+  // One touch, one set (lib/setTickGuard.js): the touch of the tick being saved, the touch that logged the last set, and
+  // the list of sets that one was added to (a press still holding that list is from before the set was on screen).
+  const tickTouchRef = useRef(null);
+  const loggedTouchRef = useRef(null);
+  const loggedFromRef = useRef(null);
+  function touchRepeats(touch) {
+    return isRepeatTouch(loggedTouchRef.current, touch)
+      || (completeSetInFlightRef.current && isRepeatTouch(tickTouchRef.current, touch));
+  }
+  function refuseCheck(touch) {
+    if (completeSetInFlightRef.current || touchRepeats(touch)) return true;
+    tickTouchRef.current = touch;
+    return false;
+  }
+  // What a tick owes but the next set does not wait for: it runs on the frame after the rows have been drawn, and at once
+  // when the phone was put away in the meantime, since a hidden app draws no frames and the rest would not start.
+  function afterTickDrawn(work) {
+    const run = () => {
+      if (!useAppStore.getState().activeWorkout) return;
+      try { work(); } catch (e) { logError('ActiveWorkout.postSave', e, { workoutId: activeWorkout?.id, exerciseId: exercise?.id }); }
+    };
+    if (AppState.currentState === 'active') requestAnimationFrame(run); else run();
+  }
   const swapPlanFactsRef = useRef(null);
   // D222 phase 7 (R75): the open swap sheet's structure-plan filter, or null.
   const swapStructureFilterRef = useRef(null);
@@ -1227,6 +1243,24 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       return sidedRuleTouches(intentState.capability, judgedExercise);
     } catch (_e) { return false; }
   })();
+
+  // Which exercises log one side at a time (owner's ruling, 24 Dec 2026; reverses D9's "suggest, user confirms"). One the
+  // library marks as done one side at a time logs that way from the start, with no question. The person's own choice from
+  // the exercise menu wins in both directions and is remembered: `unilateralOn` holds a yes, `unilateralAsked` that they
+  // chose at all. The default waits until the app KNOWS there is no one-sided limit on this movement (D120, D129, D130):
+  // an unread capability or exercise row leaves it off. The person's own exercises start off, with the same switch.
+  const unilateralExercises = useMemo(() => {
+    const id = exercise?.id;
+    if (!id || unilateralOn.has(id)) return unilateralOn;
+    const row = resolvedExercise?.id === id ? resolvedExercise.row : null;
+    let known = false;
+    try {
+      // eslint-disable-next-line global-require
+      known = !!intentState && require('../lib/capability/resolve').capabilityKnown(intentState.capability);
+    } catch (_e) { known = false; }
+    return perSideByDefault({ row, chosen: !unilateralPrefsLoaded || unilateralAsked.has(id), capabilityKnown: known, sidedRule: sidedRuleBearsOnThis })
+      ? new Set([...unilateralOn, id]) : unilateralOn;
+  }, [exercise?.id, unilateralOn, unilateralAsked, unilateralPrefsLoaded, resolvedExercise, intentState, sidedRuleBearsOnThis]);
 
   // D112 R1 amendment to RT2-1 (closes audit T1-03's visible half): a
   // baseline-shaped plan is simply the user's plan and carries no marker,
@@ -1739,7 +1773,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // log has landed, and stops the moment a log does not land or the
   // exercise changes.
   function handleLogRemaining(count) {
-    if (!(count > 0) || saving) return;
+    if (!(count > 0) || saving || completeSetInFlightRef.current) return;
+    // The run saves the entry's numbers over and over, so an unlikely one is asked about before the dialog states it.
+    if (askUnlikely(() => handleLogRemaining(count))) return;
     // R111 (LOC-1120 D4): a pending row shows the coach's rep RANGE, but a set
     // is saved as one number. So the run saves exactly the numbers in the next
     // row's entry for every remaining set, the dialog states those numbers, and
@@ -1789,6 +1825,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     );
   }
   const tickAllRunRef = useRef(null);
+  const [tickAllLook, setTickAllLook] = useState(0);
   // One tick-all step. A per-side exercise logs each remaining row as ONE set
   // with both sides (the same single workout_sets row and the same reps for
   // both sides finishPerSide writes), without the guided side-one/side-two
@@ -1798,7 +1835,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const uni = exercise ? unilateralExercises.has(exercise.id) : false;
     if (uni && !perSide) {
       const reps = parseInt(currentSet.reps, 10);
-      if (!Number.isFinite(reps) || reps < 1) return undefined;
+      if (!Number.isFinite(reps) || reps < 1) { clearTickAll(); return undefined; }
       return handleCompleteSet({
         actualReps: reps,
         sideReps: reps,
@@ -1812,18 +1849,24 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     tickAllRunRef.current = null;
   }
   useEffect(() => {
-    if (tickAllRemainingRef.current <= 0) return;
+    if (tickAllRemainingRef.current <= 0) return undefined;
     // A save still in flight: wait. This effect also depends on `saving`, so
     // it runs again the moment the save ends, even when loggedSets landed in
     // an earlier render than the end of the save (the two updates are not
     // always batched), which used to stall the run on the last set.
-    if (saving) return;
+    if (saving) return undefined;
+    // The save's last render can come a moment before its lock is let go, and a step taken then is refused and the run
+    // stops after one set. Look again once it is.
+    if (completeSetInFlightRef.current) {
+      const again = setTimeout(() => setTickAllLook((n) => n + 1), 0);
+      return () => clearTimeout(again);
+    }
     const run = tickAllRunRef.current;
     // Continue only when exactly one more set landed on the SAME exercise;
     // anything else (a delete, a group jump, a failed log) ends the run.
     if (!run || run.exerciseId !== (exercise?.id ?? null) || loggedSets.length !== run.expectedLength + 1) {
       clearTickAll();
-      return;
+      return undefined;
     }
     run.expectedLength = loggedSets.length;
     tickAllRemainingRef.current -= 1;
@@ -1840,9 +1883,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         } catch (_) { /* announcement is best-effort */ }
       }
     }
+    return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loggedSets.length, saving]);
+  }, [loggedSets.length, saving, tickAllLook]);
   useEffect(() => { clearTickAll(); }, [currentExerciseIndex]);
+  useEffect(() => { if (activeWorkout?.id) openingDecisionsRef.current = {}; }, [activeWorkout?.id]);
 
   function handleJumpToExercise(i) {
     if (i === currentExerciseIndex) return;
@@ -1890,7 +1935,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     groupFocusTimeoutRef.current = setTimeout(() => setGroupFocusMessage(null), 2500);
   }
 
-  function handleNextExercise() {
+  function handleNextExercise(e) {
+    // The keyboard bar's Log set closes the bar, which leaves this button under the same finger.
+    if (touchRepeats(touchOf(e))) return;
     // WK-5: skip over exercises Time Crunch dropped (_timeCrunchSkipped). They
     // stay in the list so the action can be reverted, but advancing onto one
     // would let the user log against a slot they were told was dropped. Stop at
@@ -2301,10 +2348,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         }
       }
     }
-    // D222 phase 7 (R75): on a plan the structure engine built, the list
-    // offers only exercises that go in without breaking the plan's checks (a
-    // blocked option is not shown); the same filter guards a pick from the
-    // full library (handleConfirmSwap). Any other plan: no filter.
+    // Lead's ruling, 24 Dec 2026 (replaces R75 for a swap in a workout): such a
+    // swap is for today only and never touches the plan, so the plan's checks
+    // do not narrow it; the list is the one a workout with no plan gets. The
+    // checks are kept only to know which picks the finish must never offer to
+    // the plan (handleConfirmSwap). A swap in the plan itself still obeys them.
     swapStructureFilterRef.current = null;
     try {
       const allowed = await structureSwapFilter(swapProgrammeId, {
@@ -2312,13 +2360,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         routineExerciseId: routineExercise?.id ?? null,
         exerciseId: exercise?.id ?? null,
       });
-      if (allowed) {
-        swapStructureFilterRef.current = allowed;
-        ordered = ordered.filter((c) => allowed(c.exercise));
-      }
+      if (allowed) swapStructureFilterRef.current = allowed;
     } catch (e) { logError('ActiveWorkoutScreen.structureSwapFilter', e, {}); }
-    // Fill the list from the same ranking over the whole library: the plan's check and the group's rule run after the
-    // first eight were taken, so on a plan they left a list of one or none while good matches stood further down.
+    // Fill the list from the same ranking over the whole library: the person's limits and the group's rule run after the
+    // first eight were taken, so they left a list of one or none while good matches stood further down.
     const personalise = (list) => (intent ? rankPersonalised(intent, list, {
       fromExerciseId: exercise?.id, routineId: activeWorkout?.routineId ?? null,
     }) : list);
@@ -2326,7 +2371,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       const wide = rankSwaps(exercise, allExercises, {
         excludeIds: alreadyInWorkout, numResults: allExercises.length, excludeAssisted: !isBeginner, equipment: swapEquipment, stylePool,
       });
-      ordered = fillSuggestions({ original: exercise, offered: ordered, wide: personalise(wide).filter(fitsGroup), allowed: swapStructureFilterRef.current });
+      ordered = fillSuggestions({ original: exercise, offered: ordered, wide: personalise(wide).filter(fitsGroup) });
     }
     const conflicts = intent?.capability ? demandConflicts(intent.capability, exercise).filter((c) => !c.unknown) : [];
     const avoids = conflicts.length ? rulePhrase(conflicts[0]) : null;
@@ -2339,16 +2384,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       return { ...c, figure, line: swapReasonLine(exercise, c.exercise, { avoids, lead: i === 0 ? (c.personal?.tag || 'Closest match') : null }) };
     }));
     // The second section: everything else, less what the person has set aside or keeps out (the picker shows those).
-    const blocked = swapStructureFilterRef.current;
     const others = rankSwaps(exercise, wholeLibrary, { excludeIds: alreadyInWorkout, numResults: wholeLibrary.length })
       .filter((c) => !intent || isEligibleExercise(intent, c.exercise));
     setSwapLibrary(unavailable ? null : {
       exercises: orderLibrary(others),
       equipment: swapEquipment,
-      // On a plan with checks, the ones known to go in stay open and the rest wait behind one tap: the check is slow, so
-      // only the same muscle is checked here and each of the others as it comes into view.
-      held: new Set(blocked ? others.filter((c) => !(c.sameMuscle && blocked.known(c.exercise) && blocked(c.exercise))).map((c) => c.exercise.id) : []),
-      why: blocked ? blocked.why : null,
+      held: new Set(),
+      why: null,
     });
     setSwapCandidates(suggestions);
     setSwapNarrowedCount(narrowedCount);
@@ -2356,12 +2398,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   }
 
   function handleConfirmSwap(newExercise) {
-    // D222 phase 7 (R75): a pick that would break a structure plan's checks
-    // does not go in (the list never offers one; this guards the full library).
-    if (swapStructureFilterRef.current && newExercise && !swapStructureFilterRef.current(newExercise)) {
-      toast.show(SWAP_BLOCKED, { variant: 'info' });
-      return;
-    }
+    // Outside the plan's checks: fine for today, never offered to the plan at the finish. An unreadable check counts as outside.
+    let outsidePlan = false;
+    try { outsidePlan = !!(swapStructureFilterRef.current && newExercise && !swapStructureFilterRef.current(newExercise)); } catch (_) { outsidePlan = true; }
     const store = useAppStore.getState();
     // Load semantics rebuilt by the module-level helper shared with the
     // capability effective view, so a manual swap and an automatic
@@ -2412,7 +2451,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       ? { exerciseId: newExercise.id, weight: carryWeight }
       : null;
     // A pick from outside an authored plan's own list is for today only: the finish prompt never offers it to the plan.
-    const todayOnly = swapClosedList && !swapCandidates.some((c) => c.exercise?.id === newExercise?.id);
+    const todayOnly = outsidePlan || (swapClosedList && !swapCandidates.some((c) => c.exercise?.id === newExercise?.id));
     updatedExercises[swapped.index] = {
       ...updatedExercises[swapped.index],
       ...(prevTemp ? { _capabilityTemp: undefined } : {}),
@@ -2531,12 +2570,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // zero-history branch in the exercise loader. seededEntryRef follows.
     const carriedStart = swapCarryRef.current && swapCarryRef.current.exerciseId === newExercise?.id
       ? swapCarryRef.current.weight : null;
+    const swapReps = openingReps({ exercise: newExercise, plan: { ...rebuiltRoutineEx, recommendedRepsMin: newRepMin } });
     setCurrentSet({
       ...DEFAULT_SET,
-      reps: newRepMin || DEFAULT_SET.reps,
+      reps: swapReps,
       ...(carriedStart != null ? { weight: carriedStart, isGhost: true } : {}),
     });
-    seededEntryRef.current = { weight: carriedStart ?? DEFAULT_SET.weight, reps: newRepMin || DEFAULT_SET.reps };
+    seededEntryRef.current = { weight: carriedStart ?? DEFAULT_SET.weight, reps: swapReps };
     setGhostSet(null);
     setCluster(null);
     setClusterReps('');
@@ -2821,23 +2861,17 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     }, [])
   );
 
-  // D9: load the per-exercise "log per side" preferences once - which
-  // exercises are ON, which have already been asked about (so the
-  // suggestion never repeats), and whether the one-time walkthrough has
-  // ever been shown. All three gate the suggestion effect below, so it
-  // waits for this load rather than firing optimistically and asking twice.
+  // Load the person's own "log per side" choices once; the default (unilateralExercises) waits for them.
   useEffect(() => {
     let active = true;
     Promise.all([
       loadUnilateralExercises(),
       loadUnilateralAsked(),
-      AsyncStorage.getItem(UNILATERAL_WALKTHROUGH_SEEN_KEY).catch(() => null),
       AsyncStorage.getItem(SUPERSET_WALKTHROUGH_SEEN_KEY).catch(() => null),
-    ]).then(([on, asked, seen, supersetSeen]) => {
+    ]).then(([on, asked, supersetSeen]) => {
       if (!active) return;
-      setUnilateralExercises(on);
+      setUnilateralOn(on);
       setUnilateralAsked(asked);
-      unilateralWalkthroughSeenRef.current = seen === 'true';
       supersetWalkthroughSeenRef.current = supersetSeen === 'true';
       setUnilateralPrefsLoaded(true);
     }).catch(() => { if (active) setUnilateralPrefsLoaded(true); });
@@ -2909,33 +2943,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // group id per workout, dismissing acknowledges; unlinking removes the
   // whole group; swap opens the swap UI for the current exercise. Works for a
   // pair (two members) or a giant set (3+).
-  // C5-P37-02 (D96): the two auto-firing instructional sheets on this screen
-  // (this one and the unilateral walkthrough below) keyed off the same
-  // exercise with no mutual guard, so an exercise that satisfied both
-  // conditions opened both at once and the later-declared one covered the
-  // other. Generated plans really do pair unilateral accessories into
-  // supersets (planEngine assignSupersets excludes beginners only), so the
-  // first session of an intermediate or advanced user was the exposed case.
-  // The refs below are set synchronously beside each setState so the guard
-  // holds within the SAME commit, where the state has not landed yet;
-  // whichever sheet is relevant first wins and the other defers to its next
-  // natural moment (the effects re-run when the open sheet closes, because
-  // the other's state is in their dependency lists). Both sheets, both copy
-  // blocks and both one-time persistence rules are untouched.
-  const supersetSheetOpenRef = useRef(false);
-  const unilateralSheetOpenRef = useRef(false);
-  useEffect(() => {
-    if (!supersetHeadsUp) supersetSheetOpenRef.current = false;
-    if (!unilateralSuggest) unilateralSheetOpenRef.current = false;
-  }, [supersetHeadsUp, unilateralSuggest]);
-
   useEffect(() => {
     if (currentSGI == null) return;
     // RC-3: once the walkthrough has ever been seen, the chip is enough.
     if (supersetWalkthroughSeenRef.current) return;
     if (acknowledgedSupersetsRef.current.has(currentSGI)) return;
     if (!pairedExerciseName) return; // safety
-    if (unilateralSheetOpenRef.current) return; // C5-P37-02: defer, do not stack
     // It explains what is about to happen, so once a set of the group is logged it has nothing left to say.
     if (workoutExercises.some((e) => e.supersetGroupId === currentSGI && slotAllSets(e).length > 0)) return;
     // Tag as acknowledged immediately so navigating away+back doesn't re-fire
@@ -2945,7 +2958,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // the lesson shows exactly once across the account's whole life.
     supersetWalkthroughSeenRef.current = true;
     AsyncStorage.setItem(SUPERSET_WALKTHROUGH_SEEN_KEY, 'true').catch(() => {});
-    supersetSheetOpenRef.current = true;
     setSupersetHeadsUp({
       groupId: currentSGI,
       // Every member in session order (a pair is just two; a giant set 3+).
@@ -2962,91 +2974,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     hapticsVocab.selection();
     // groupMemberNames is derived from currentSGI + workoutExercises and only
     // read once, behind the acknowledged-ref gate, so it needn't re-trigger.
-    // unilateralSuggest is in the list so a deferred heads-up re-fires the
-    // moment the unilateral sheet closes (C5-P37-02).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentSGI, pairedExerciseName, exercise?.name, unilateralSuggest]);
+  }, [currentSGI, pairedExerciseName, exercise?.name]);
 
-  // D9: metadata-flagged unilateral exercises (exercise.laterality, finally
-  // read here - exerciseMetadata.js's deriveLaterality was computed and
-  // stored but never consulted before this build, see plan-C-unilateral-
-  // logging.md) get a one-time, per-exercise suggestion to log per side.
-  // Never forced - bilateral exercises never see this, and a unilateral
-  // exercise only ever gets asked ONCE (loadUnilateralAsked); the answer
-  // sticks per exercise via setUnilateralExercise. The very first time this
-  // fires for the user, the suggestion carries the full walkthrough
-  // (modelled on the superset heads-up above); every later exercise gets a
-  // quick confirm only, since the pattern has already been taught.
-  // acknowledgedUnilateralRef tags the exercise id immediately, same guard
-  // shape as acknowledgedSupersetsRef above, so navigating away and back
-  // doesn't re-fire before the user answers.
-  const acknowledgedUnilateralRef = useRef(new Set());
-  useEffect(() => {
-    if (!unilateralPrefsLoaded || !exercise?.id) return;
-    if (exercise.laterality !== 'unilateral') return;
-    // Round 17 (R17-1): the ask WAITS for its inputs. This prompt is an
-    // ACTION, not a rendered notice - R2-6's "stay silent until the
-    // resolve matches" posture is right for captions, but proceeding
-    // here was a fail-open: on an exercise change this effect ran in
-    // the same commit that cleared resolvedExercise, so judgedExercise
-    // was null, sidedRuleBearsOnThis answered false, and the both-sides
-    // ask fired for exactly the movement class it is most forbidden on
-    // (D120 ruling 1) - then self-tagged below, so the corrected gate
-    // could never re-open it. Both readiness terms are deps, so the
-    // effect re-runs and asks (or stays suppressed) once they settle.
-    if (!resolvedExercise || resolvedExercise.id !== exercise.id) return;
-    if (!intentState) return;
-    // Round 18 (R18-1): presence is not knowledge. The round-17 terms
-    // above pass on a state the app could NOT read - a cold-start read
-    // failure hands the effect an unknown-empty capability state
-    // (unavailable, nothing known), the suppression gate answers false
-    // off it, and the ask fired for exactly the user it must never
-    // fire for, then self-tagged durably. Same for a judgement row the
-    // resolve could not fetch: no demand columns, no answer. An ACTION
-    // holds until the app actually KNOWS (D129 ruling 1, D130); both
-    // terms sit before the gate and before the self-tag, and both
-    // inputs are deps, so a later successful read re-runs this and
-    // asks (or suppresses) on real knowledge. Cost stated on the
-    // A11/A15 rows: under a persistent read failure the per-side
-    // suggestion stays silent for the session - the conservative
-    // direction the ruling demands.
-    // eslint-disable-next-line global-require
-    const { capabilityKnown } = require('../lib/capability/resolve');
-    if (!capabilityKnown(intentState.capability)) return;
-    if (!resolvedExercise.row) return;
-    // Laterality verification (founder order 2026-08-21): never PROPOSE
-    // a both-sides flow for a movement a sided rule bears on - "do the
-    // same reps on each side" would be asking for work the user has
-    // ruled out. Round 8 (R8-1): gated on sidedRuleBearsOnThis, NOT on
-    // carvedForOneSide - the union carve is off when BOTH sides are
-    // restricted, and that is the strongest case for suppression, not
-    // an exemption from it. The manual toggle in the overflow sheet
-    // stays, because an explicit choice is theirs to make; only the
-    // app's own suggestion is held. Nothing about prescription changes
-    // either way.
-    if (sidedRuleBearsOnThis) return;
-    if (unilateralAsked.has(exercise.id)) return;
-    if (acknowledgedUnilateralRef.current.has(exercise.id)) return;
-    if (supersetSheetOpenRef.current) return; // C5-P37-02: defer, do not stack
-    acknowledgedUnilateralRef.current.add(exercise.id);
-    hapticsVocab.selection();
-    if (unilateralWalkthroughSeenRef.current) {
-      appAlert(
-        'Log this one side at a time?',
-        `${exercise.name} is usually trained one side at a time. Do the same reps on each side, one after the other; it still counts as one working set.`,
-        [
-          { text: 'No, log as normal', style: 'cancel', onPress: () => handleUnilateralAnswer(exercise.id, false) },
-          { text: 'Yes, log per side', onPress: () => handleUnilateralAnswer(exercise.id, true) },
-        ],
-      );
-    } else {
-      unilateralSheetOpenRef.current = true;
-      setUnilateralSuggest({ exerciseId: exercise.id, exerciseName: exercise.name });
-    }
-  // supersetHeadsUp is in the list so a deferred walkthrough fires the moment
-  // the superset sheet closes (C5-P37-02).
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exercise?.id, exercise?.laterality, exercise?.name, unilateralPrefsLoaded, unilateralAsked, supersetHeadsUp, sidedRuleBearsOnThis, resolvedExercise, intentState]);
 
   // Usability round one (2026-12-20, A3 / U-009): ask for the rest alert in context, never by a cold OS prompt.
   // When a rest starts, read the permission WITHOUT prompting; only 'undetermined' (never asked) and not dismissed in the
@@ -3069,6 +2999,20 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     })();
     return () => { cancelled = true; };
   }, [restTimerActive]);
+  // The rest length sheet says so when the phone has Volyume's notifications turned off (a refusal only: never asked is the
+  // offer above). Read each time it opens, so coming back from the phone's settings is seen.
+  const [restAlertsDenied, setRestAlertsDenied] = useState(false);
+  const restSheetOpen = showRestLengthFor != null || showRestSheet;
+  useEffect(() => {
+    if (!restSheetOpen) return undefined;
+    let cancelled = false;
+    const read = () => getNotificationPermissionStatus()
+      .then((status) => { if (!cancelled) setRestAlertsDenied(status === 'denied'); })
+      .catch(() => {}); // unknown says nothing
+    read();
+    const sub = AppState.addEventListener('change', (next) => { if (next === 'active') read(); });
+    return () => { cancelled = true; try { sub?.remove(); } catch (_) { /* best effort */ } };
+  }, [restSheetOpen]);
   async function handleRestAlertTurnOn() {
     setRestAlertOffer(false);
     try {
@@ -3270,9 +3214,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     historyLoadedRef.current = false;
     historyExerciseRef.current = null;
     // The plan's own reps while the history is read, never a stock 8 that then changes under the thumb.
-    const openingReps = routineExercise?.recommendedRepsMin || DEFAULT_SET.reps;
-    setCurrentSet({ ...DEFAULT_SET, reps: openingReps });
-    seededEntryRef.current = { weight: DEFAULT_SET.weight, reps: openingReps };
+    const opensAt = openingReps({ exercise, plan: routineExercise });
+    setCurrentSet({ ...DEFAULT_SET, reps: opensAt });
+    seededEntryRef.current = { weight: DEFAULT_SET.weight, reps: opensAt };
     setGhostSet(null);
     // Campaign 20 Phase 2: the evidence packet and any user override are
     // exercise-scoped (design section 9.4/14) - clear immediately so a fast
@@ -3509,6 +3453,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           // Engine review 2026-12-24 (3.8): on an assistance machine less weight is harder.
           loadSemantics: exercise?.loadSemantics ?? exercise?.load_semantics ?? null,
           units,
+          loadUnits: entryUnit,
         },
         prescription: {
           repsMin: routineExercise?.recommendedRepsMin,
@@ -3577,9 +3522,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       const lastWorking = [...allLoggedForExercise].reverse().find(isWorkingSetRow) || null;
       const carriedWeight = lastWorking && lastWorking.weight != null && lastWorking.weight !== '' ? lastWorking.weight : null;
       const carriedReps = lastWorking ? (lastWorking.actualReps ?? lastWorking.reps ?? null) : null;
+      // The engine sets no time for a hold or a carry: its target there is a rep count, so the time comes from last time.
+      const lastDone = prev.filter(isWorkingSetRow);
+      const timedSeconds = isTimedExercise(exercise)
+        ? openingReps({ exercise, plan: routineExercise, last: lastDone[seedPos - 1] ?? lastDone[lastDone.length - 1] }) : null;
       const seededWeight = seedPrescription.prefill ? (seedPrescription.weight ?? carriedWeight ?? '') : (carriedWeight ?? '');
       // Where the engine gives no numbers (not prefilled), the set inherits the preceding working set's reps.
-      const seededReps = seedPrescription.prefill && seedPrescription.repsTarget != null ? seedPrescription.repsTarget : (carriedReps ?? seedPrescription.repsTarget ?? DEFAULT_SET.reps);
+      const seededReps = seedPrescription.prefill && seedPrescription.repsTarget != null ? seedPrescription.repsTarget : (carriedReps ?? timedSeconds ?? seedPrescription.repsTarget ?? DEFAULT_SET.reps);
       const seeded = {
         weight: seededWeight,
         reps: seededReps,
@@ -3818,6 +3767,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 
   async function handleCompleteSet(overrides = {}) {
     if (!exercise || !activeWorkout) return;
+    if (loggedFromRef.current === loggedSets) return;
     // A2 (audit CL-3): logging ANOTHER set cancels any pending auto-advance.
     // Previously "Log another set" within the 1.8s window still yanked the
     // screen to the next exercise, stranding the extra set's context.
@@ -3829,6 +3779,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       weightAction: 'completing this set',
     });
     if (!validation.ok) {
+      clearTickAll(); // a refused set ends a "Log remaining" run: left waiting, the next single tick set it off again
       // Closing the message opens the empty box it names on the set being
       // entered (a first-time lifter's weight box is empty by design). Not for a
       // cluster or a pair, whose numbers come from their own sheets.
@@ -3856,7 +3807,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // reps). Sits AFTER validation so a rejected set keeps the keyboard
     // up for correction.
     Keyboard.dismiss();
-    setSaving(true);
+    // A re-render of this whole screen before the write cost every tick a quarter of a second, so one tick no longer asks
+    // for it: completeSetInFlightRef refuses a second tap, a finish or an edit until the save ends, and the table answers
+    // the tick itself (tickAhead). A "Log remaining" run steps on `saving` ending, so it still sets it.
+    if (tickAllRemainingRef.current > 0) setSaving(true);
     // The slot this set is for. The save takes a moment, and the person can
     // move to another exercise before it ends.
     const slot = { slotId: routineExercise?.id ?? null, exerciseId: exercise.id, exercise };
@@ -3963,6 +3917,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       });
 
       setPersisted = true;
+      loggedTouchRef.current = tickTouchRef.current;
+      tickTouchRef.current = null;
       // The swap's carried weight has done its job once a set is logged, and
       // so has the confirmation of the numbers that were just logged.
       swapCarryRef.current = null;
@@ -4000,6 +3956,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 
       const newLoggedSets = [...loggedSets, setData];
       if (stillOnSlot()) {
+        loggedFromRef.current = loggedSets;
         setLoggedSets(newLoggedSets);
         addSetToCurrentExercise(setData);
       } else {
@@ -4154,7 +4111,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         // touching detectPR itself.
         setDetectedPRs(prev => bestPRPerExercise([
           ...prev,
-          ...prs.map(p => ({ ...p, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: setData.id, setNumber: shownSetNumber, records: earned.records })),
+          ...prs.map(p => ({ ...p, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: setData.id, setNumber: shownSetNumber, records: earned.records, earnedAt: Date.now() })),
         ]));
       }
 
@@ -4190,6 +4147,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         // row's "Use" (it silently overwrote the box before this log, so
         // the comparison below is naturally against the ORIGINAL
         // prescription, not the row the user chose).
+        const openedWith = packet;
+        afterTickDrawn(() => { openingDecisionsRef.current = rememberOpeningDecision(openingDecisionsRef.current, exercise.id, openedWith); });
         const presented = presentedPrescriptionRef.current;
         let nextOverrideLoad = overrideLoad;
         let nextOverrideReps = overrideReps;
@@ -4412,7 +4371,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         const fullRest = isCircuitGroup
           ? (routineExercise?.roundRestSeconds || defaultRestSeconds || 90)
           : restSecondsForEntry(currentEntry);
-        startRestTimer(overrides.perSideCompound ? halfRestSeconds(fullRest) : fullRest);
+        afterTickDrawn(() => startRestTimer(overrides.perSideCompound ? halfRestSeconds(fullRest) : fullRest));
         // 12-BUILD-SPEC section 1.7: the full rest view opens by itself only
         // when the person switched that on in Settings (off by default).
         if (openRestViewAfterLog) setShowRestSheet(true);
@@ -4498,7 +4457,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         }
         if (firstPrescription && firstPrescription.prefill) {
           const w = firstPrescription.weight != null ? firstPrescription.weight : '';
-          const r = firstPrescription.repsTarget != null ? firstPrescription.repsTarget : (routineExercise?.recommendedRepsMin || 8);
+          const r = firstPrescription.repsTarget != null ? firstPrescription.repsTarget : openingReps({ exercise, plan: routineExercise });
           setCurrentSet(cs => ({
             ...cs,
             setType: 'straight',
@@ -4513,7 +4472,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             const next = {
               ...cs,
               setType: 'straight',
-              reps: firstPrescription?.repsTarget ?? (routineExercise?.recommendedRepsMin || 8),
+              reps: (isTimedExercise(exercise) ? null : firstPrescription?.repsTarget)
+                ?? openingReps({ exercise, plan: routineExercise, last: prevWorkingSets[0] }),
             };
             // Idempotent: the entry is being seeded for the first working
             // set, carrying whatever weight the warm-up left in it.
@@ -4608,7 +4568,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   });
   async function handleSaveEditedSet() {
     const latestEdit = editValueRef.current;
-    if (saving || savingEditRef.current || !editingSet || !latestEdit) return false;
+    if (saving || completeSetInFlightRef.current || savingEditRef.current || !editingSet || !latestEdit) return false;
     const validation = validateSetEntryValue({
       value: latestEdit,
       exercise,
@@ -5043,6 +5003,21 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // confirmation of LOC-860 (F-180) is retired for the screen; the set is still stored as not typed (entry_typed 0), so
   // the learner data path tells a kept suggestion from a typed number exactly as before. `confirmed` stays in the
   // signature for the ALL tick's call (its own dialog already asked).
+  // A weight or rep count far outside what this person has done on this lift is asked about once before it is saved, never
+  // refused. Returns true when it asked; `proceed` runs on "It's correct", and the same number is not asked about again.
+  const unlikelyOkRef = useRef(null);
+  function askUnlikely(proceed) {
+    const flags = entryUnlikely;
+    const question = unlikelyQuestion(flags, { weight: currentSet.weight, reps: currentSet.reps, load: (n) => showLoad(n, entryUnit) });
+    if (!question) return false;
+    const key = [exercise?.id, flags.weight ? currentSet.weight : '', flags.reps ? currentSet.reps : ''].join('|');
+    if (unlikelyOkRef.current === key) return false;
+    appAlert(question.title, question.message, [
+      { text: 'Fix it', style: 'cancel', onPress: () => openWell(question.field) },
+      { text: "It's correct", onPress: () => { unlikelyOkRef.current = key; proceed(); } },
+    ]);
+    return true;
+  }
   function completeSetPress(_confirmed) {
     if (saving) return;
     // R4 (D64): mid-pair, the permanent primary IS the side-two commit -
@@ -5050,6 +5025,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // per-side set is exactly two taps on one stable control, no separate
     // confirm step and no sheet.
     if (perSide) return finishPerSide();
+    if (!_confirmed && askUnlikely(() => handleCompleteSetPressRef.current?.())) return undefined;
     // D43 S3: the bottom bar's logging primary is now permanent (blueprint
     // 3.7), so there is no separate "Log another set" tap to arm the extra
     // set first -- tapping the ever-present primary past target logs another
@@ -5057,12 +5033,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // (L1 review fix), NOT here on the tap, so an invalid or aborted tap past
     // target no longer flips the mode and hides the advance CTA.
     const uni = exercise ? unilateralExercises.has(exercise.id) : false;
-    if (uni) return startPerSide();
+    // A warm-up is one tick for both sides.
+    if (uni && (currentSet.setType ?? 'straight') !== 'warmup') return startPerSide();
     if (isClusterType(currentSet.setType)) return startCluster();
     // Release audit S2: one tap-to-log at a time. `saving` is React state, so two
     // taps landing before the re-render both got through and two rows were
     // written. The ref is set before the first await and cleared when it ends.
     if (completeSetInFlightRef.current) return undefined;
+    if (!_confirmed) clearTickAll(); // a tick by hand is one set, whatever a run left behind
     completeSetInFlightRef.current = true;
     return handleCompleteSet().finally(() => { completeSetInFlightRef.current = false; });
   }
@@ -5134,7 +5112,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         setUnilateralExercise(exerciseId, turnOn),
         markUnilateralAsked(exerciseId),
       ]);
-      setUnilateralExercises(onSet);
+      setUnilateralOn(onSet);
       setUnilateralAsked(askedSet);
     } catch (e) {
       logError('ActiveWorkoutScreen.handleUnilateralAnswer', e, { exerciseId });
@@ -5144,19 +5122,17 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // Opens the guided sheet at "side one". reps is the ONE prescribed count
   // used for both sides - never re-asked once side one starts.
   function startPerSide() {
+    // The same check the save makes, by the exercise's kind: a hold needs a time and no weight, a carry over a distance needs
+    // the distance and the time, a lift its weight and reps.
+    const validation = validateSetEntryValue({
+      value: currentSet, exercise, units: loadLb ? 'lb' : units, weightAction: 'starting your first side',
+    });
+    if (!validation.ok) {
+      toast.show(`${validation.title}. ${validation.message}`, { variant: 'error' });
+      openWell(/^(Weight|Distance)/.test(validation.title) ? 'weight' : 'reps');
+      return;
+    }
     const reps = parseInt(currentSet.reps, 10);
-    if (!Number.isFinite(reps) || reps < 1) {
-      toast.show('Reps needed. Add the number of reps to do on each side before you start.', { variant: 'error' });
-      openWell('reps');
-      return;
-    }
-    const isBodyweight = /body\s*weight/i.test(exercise?.equipment || '');
-    const weightNum = parseDecimalInput(currentSet.weight);
-    if (!isBodyweight && (currentSet.weight === '' || currentSet.weight == null || isNaN(weightNum) || weightNum <= 0)) {
-      toast.show(`Weight needed. Add the weight you used (in ${loadLb ? 'lb' : unitLabel(units)}) before starting your first side.`, { variant: 'error' });
-      openWell('weight');
-      return;
-    }
     // R4 (D64): pressing "Log set" IS side one's confirmation - the user
     // taps it when the first side is done, exactly like any other set.
     // Capture the pair immediately in the side-two phase and start the
@@ -5168,7 +5144,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       weight: currentSet.weight,
       reps,
       phase: 'side2',
+      startedAt: Date.now(),
     });
+    // The other side's Done box is the same box: the finger that logged this side is not a press for that one.
+    loggedTouchRef.current = tickTouchRef.current;
     hapticsVocab.setLogged();
     const restPlan = perSideRestPlan(exercise?.compoundIsolation, restSecondsForEntry(currentEntry));
     if (restPlan.betweenSeconds != null) startRestTimer(restPlan.betweenSeconds);
@@ -5180,6 +5159,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   async function finishPerSide() {
     // One save at a time, as completeSetPress: a double tap wrote two rows.
     if (!perSide || completeSetInFlightRef.current) return;
+    if (tooSoonForOtherSide(perSide.startedAt)) return;
     completeSetInFlightRef.current = true;
     let stored = false;
     // perSideCompound tells handleCompleteSet's post-set rest (below) to
@@ -5198,6 +5178,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     } finally { completeSetInFlightRef.current = false; }
     // A refused or failed save keeps the pair, so the retry it asks for has it.
     if (stored) setPerSide(null);
+  }
+
+  // What side one was, in the exercise's own words: a hold is a time, never "30 reps".
+  function perSideText({ weight, reps }) {
+    if (setTableKind === 'duration') return formatSeconds(reps);
+    if (setTableKind === 'distance') return `${weight} ${units === 'kg' ? 'm' : 'yd'}, ${formatSeconds(reps)}`;
+    return (setTableKind === 'weight_reps' && showSet(weight, reps, loadUnit)) || `${reps} ${plural(reps, 'rep')}`;
   }
 
   function cancelPerSide() {
@@ -5505,6 +5492,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // a moment later, when the save ends. An edit being saved is waited for instead (finishAfterEditRef).
     if (savingEditRef.current && !finishingRef.current) { finishAfterEditRef.current = true; return; }
     if (saving) return;
+    if (completeSetInFlightRef.current) return;
     if (finishingRef.current) return; // double-tap guard
     // Read now, before anything is saved: saving an edit can re-seed the next
     // row, and this call would then compare the old entry with the new seed
@@ -5811,6 +5799,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         tonnage,
         exerciseNames,
         detectedPRs: finishedPRs,
+        openingDecisions: openingDecisionsRef.current,
         // D218 (audit F-7): one entry per exercise with a logged set, in the
         // order first logged, built from the same rows as the tiles; the rep
         // range comes from the logger's entry for that exercise when there is
@@ -6204,6 +6193,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // 2026-08-16/CAMPAIGN-20-PHASE-1-DESIGN.md §20's replay tests).
   useEffect(() => {
     if (!currentSet.isGhost) return;
+    // A "Log remaining" run saves the numbers its dialog stated, not the coach's next suggestion.
+    if (tickAllRemainingRef.current > 0) return;
     const live = prescriptions[workingLogged];
     if (!live) return;
     // The same fallback as the seed (D220 addendum 28): a re-seed never
@@ -6241,7 +6232,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // Past the target with no extra set armed there is no "set 4 of 3"
     // (audit D10): the line says the target is met.
     if (targetSets && workingLogged >= targetSets && !extraSetArmed) {
-      return `All ${targetSets} sets done`;
+      return Number(targetSets) === 1 ? '1 set done' : `All ${targetSets} sets done`;
     }
     const pos = targetSets ? `Set ${workingLogged + 1} of ${targetSets}` : `Set ${workingLogged + 1}`;
     const mode = (currentSGI != null && pairedExerciseName)
@@ -6588,7 +6579,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // then press complete a set, it's too many clicks"): the input closes and
   // the same press handler the row's tick uses runs, so typing the reps and
   // pressing Log is the whole set. An edit of a logged set keeps Done.
-  function handleInputLog() {
+  function handleInputLog(e) {
+    if (refuseCheck(touchOf(e))) return;
     // A straight set that would be refused keeps the keyboard up for the
     // correction (audit P10): the press handler shows the refusal itself.
     if (!cluster && !perSide && !validateSetEntryValue({ value: currentSet, exercise, units }).ok) {
@@ -6854,14 +6846,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   ) ? pendingCount : 0;
   // "Use last session" is offered only where a single Last-cell tap is: a
   // plain straight entry with a last session of working sets and a row still
-  // to come. Never a warm-up, a cluster type, a superset member or a per-side
-  // exercise.
+  // to come. Never a warm-up, a cluster type or a superset member.
   const canUseLastSession = prevWorkingSets.length > 0
     && nextRowShown && pendingCount > 0
     && currentSGI == null
     && !isWarmupEntry && !cluster && !perSide
-    && !isClusterType(currentSet.setType)
-    && !(exercise && unilateralExercises.has(exercise.id));
+    && !isClusterType(currentSet.setType);
   // Founder decision 2026-10-19 (B8 overturned, option b): "Add warm-up
   // sets" on a compound weighted exercise before anything is logged on it.
   // Never in a superset, a cluster or per-side work (the reasons the old
@@ -6881,14 +6871,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     : null;
   // Slice W (2026-12-18): ONE visible warm-up action above the table on every weight and reps exercise, compound or not,
   // until the last working set is logged (or once Add set has armed another). Not where the queue cannot run: supersets,
-  // clusters, per-side and one-arm or one-leg work. It reads "Smart warm-up" until warm-ups are lined up, then "Add
+  // clusters, or between the two sides of a set. On a per-side exercise a warm-up is one tick for both sides. It reads "Smart warm-up" until warm-ups are lined up, then "Add
   // another warm-up". An entry the lifter set to Warm-up by hand with no ramp behind it is its own warm-up: no action.
   const canAddWarmups = !!exercise?.id
     && (setTableKind === 'weight_reps' || setTableKind === 'reps_only')
     && (!isWarmupEntry || warmupQueued)
     && currentSGI == null && !cluster && !perSide
     && !isClusterType(currentSet.setType)
-    && !unilateralExercises.has(exercise.id)
     && (!targetComplete || extraSetArmed);
   // Smart warm-up (owner, 24 Dec 2026): the steps lib/smartWarmup works out for the first working set, read by the card above
   // the table and lined up by its tap. The weight is the entry, else the coach's suggestion, else last workout's top set.
@@ -6926,7 +6915,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     if (currentSet.setType === 'warmup') {
       return warmupQueue && warmupQueue.exerciseId === (exercise?.id ?? null) ? warmupQueue.resume : null;
     }
-    return { weight: currentSet.weight, reps: currentSet.reps, isGhost: !!currentSet.isGhost };
+    return rampResume(currentSet, setTableKind === 'weight_reps' ? prescriptions[0] : null);
   }
   // One loader for the card's "Smart warm-up" and a row picked in the
   // overflow sheet (LOC-860): the picked row is the entry, every later row is
@@ -7036,8 +7025,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     && (setTableKind === 'weight_reps' || setTableKind === 'reps_only')
     && !isWarmupEntry
     && currentSGI == null && !cluster && !perSide
-    && !isClusterType(currentSet.setType)
-    && !unilateralExercises.has(exercise.id);
+    && !isClusterType(currentSet.setType);
   function handleAddManualWarmup() {
     if (!canAddManualWarmup) return;
     const started = startManualWarmup(currentSet, exercise.id);
@@ -7095,6 +7083,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const openNextRowSheet = () => { Keyboard.dismiss(); setRowSheet({ kind: 'next', title: 'Next set' }); };
   const weightWord = warmupIsAssisted ? 'assistance' : undefined;
   const setTableRows = [];
+  // Marked on the box as it is typed (unlikelyEntry): judged against this lift's own past sets and today's.
+  const usualSets = [...allTimeSets, ...loggedSets];
+  const entryUnlikely = unlikelyEntry({ weight: currentSet.weight, reps: currentSet.reps, exercise, history: usualSets, assisted: warmupIsAssisted });
+  // The notification's "Log set" has no way to ask, so it only opens the app on such a number.
+  if (entryUnlikely.weight || entryUnlikely.reps) currentSetGhostRef.current = true;
   loggedSets.forEach((s, i) => {
     const warm = !isWorkingSetRow(s);
     const progressNum = countProgressSets(loggedSets.slice(0, i + 1));
@@ -7103,6 +7096,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const rowRecord = detectedPRs.find((pr) => pr.setId === s.id && pr.type !== 'first_lift') ?? null;
     const openLoggedRowSheet = () => { Keyboard.dismiss(); setRowSheet({ kind: 'logged', set: s, title: `${rowSheetTitleFor(s, warm, progressNum)} · ${shortSetText(s)}` }); };
     const values = editingThis && editValue ? editValue : { weight: s.weight, reps: s.actualReps ?? s.reps };
+    const editUnlikely = editingThis && editValue
+      ? unlikelyEntry({ weight: editValue.weight, reps: editValue.reps, exercise, history: usualSets.filter((x) => x.id !== s.id), assisted: warmupIsAssisted })
+      : null;
     const lc = warm ? lastWarmupCellFor(warmNum - 1) : lastCellFor(progressNum - 1);
     setTableRows.push({
       weightWord,
@@ -7114,10 +7110,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         reps: values.reps,
         state: editingThis ? 'editing' : 'logged',
         editingField: editingThis ? editField : null,
+        unlikelyWeight: !!editUnlikely?.weight,
+        unlikelyReps: !!editUnlikely?.reps,
       },
       check: 'logged',
       record: detectedPRs.some((pr) => pr.setId === s.id),
       onPressRecord: rowRecord ? () => openRecordRow(rowRecord) : undefined,
+      recordBeats: rowRecord ? recordBeatsText({ ...rowRecord, displayUnits: loadLb ? 'lbs' : null }) : null,
+      recordAt: rowRecord?.earnedAt ?? null,
       inputField: editingThis ? activeInputField : null,
       onPressLast: lc ? () => openLast(lc) : undefined,
       onPressWell: (field) => openWell(field, s),
@@ -7157,14 +7157,21 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     weightWord,
     id: 'next',
     marker: markerForSet(currentSet.setType, workingLogged + 1),
-    last: nextLast ? { text: nextLast.text, stale: nextLast.stale } : null,
+    // Between the two sides the row itself says what its check is waiting for.
+    last: perSide ? { text: 'Other side', note: true } : nextLast ? { text: nextLast.text, stale: nextLast.stale } : null,
     wells: {
       weight: weightWellText(currentSet.weight),
       reps: currentSet.reps,
       state: entryField && !editingSet ? 'editing' : 'next',
       editingField: !editingSet ? entryField : null,
       ghost: !!currentSet.isGhost,
+      unlikelyWeight: entryUnlikely.weight,
+      unlikelyReps: entryUnlikely.reps,
     },
+    // The tick will log this row as it stands and stay on this exercise, so the table may answer before the save ends.
+    tickAhead: !cluster && currentSGI == null && !isClusterType(currentSet.setType)
+      && (!!perSide || isWarmupEntry || !(exercise && unilateralExercises.has(exercise.id))) && !entryUnlikely.weight && !entryUnlikely.reps
+      && validateSetEntryValue({ value: currentSet, exercise, units }).ok,
     check: 'next',
     checkLabel: nextCheckLabel,
     busy: saving,
@@ -7182,7 +7189,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     rowActions: isWarmupEntry
       ? (warmupQueued ? { onAdd: handleAddWarmups, onDelete: dropCurrentWarmup, deleteLabel: 'Remove warm-up' } : undefined)
       : actionsFor(removePendingRow, 'Remove set'),
-    onPressLast: nextLast ? () => openLast(nextLast) : undefined,
+    // Owner's list, 24 Dec 2026 (row 9): on the set being entered, "Last" fills both boxes in one tap. The other rows still
+    // open that workout, and History is one tap away above.
+    onPressLast: nextLast && !perSide ? applyLastSetForNext : undefined,
+    lastFills: !!nextLast,
     onPressWell: (field) => openWell(field),
     onCheck: cluster ? finishCluster : handleCompleteSetPress,
     testIDs: { row: 'volyume-next-set-row', marker: 'volyume-set-type-btn', last: 'volyume-last-cell', weight: 'volyume-well-weight', reps: 'volyume-well-reps' },
@@ -7351,11 +7361,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const prescribedReps = repsPrescribed
     ? (prescribedBand.min === prescribedBand.max ? `${prescribedBand.min}` : formatRange(prescribedBand.min, prescribedBand.max))
     : null;
+  // Said where the reps are, so it is plain before the first tick that they are for each side.
+  const eachSide = unilateralExercises.has(exercise?.id) ? ' per side' : '';
   const prescriptionText = joinSep(
     exerciseMetaLine(exercise),
-    keepRangeTogether(targetSets && repsPrescribed ? `${formatSetsByReps(targetSets, prescribedReps)} reps` : null),
-    targetSets && !repsPrescribed ? `${targetSets} ${plural(targetSets, 'set')}` : null,
-    keepRangeTogether(!targetSets && repsPrescribed ? `${prescribedReps} reps` : null),
+    keepRangeTogether(targetSets && repsPrescribed ? `${formatSetsByReps(targetSets, prescribedReps)} reps` + eachSide : null),
+    targetSets && !repsPrescribed ? `${targetSets} ${plural(targetSets, 'set')}${eachSide}` : null,
+    keepRangeTogether(!targetSets && repsPrescribed ? `${prescribedReps} reps${eachSide}` : null),
   ) || null;
   // PDF p02 (LOC-1100, R68): the sets and the rep range read as one unbreakable "3 × 6–10 reps" (keepRangeTogether), so
   // the prescription wraps whole or not at all at large text.
@@ -7530,6 +7542,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // Re-published whenever any of it changes; cleared when this screen unmounts.
   const detailContextRef = useRef(null);
   detailContextRef.current = { handleUseHistorySet, revertSessionAdjustment, dismissReadinessTweak };
+  // The record check above already knows whether the set as it stands is a personal best, so its mark comes with the tick
+  // instead of after the save. noteRecord still decides what is kept.
+  const nextTableRow = setTableRows.find((row) => row.check === 'next');
+  if (nextTableRow) nextTableRow.recordAhead = nextSetWouldBePR;
   const swappedIn = !!workoutExercises[currentExerciseIndex]?._swappedIn;
   useEffect(() => {
     publishWorkoutDetailContext(exercise ? {
@@ -8018,6 +8034,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             rows={setTableRows}
             kind={setTableKind}
             columnsPinned
+            refuseCheck={refuseCheck}
             onAddSet={armExtraSet}
             onLogRemaining={tickAllCount > 0 ? () => handleLogRemaining(tickAllCount) : undefined}
             remainingCount={tickAllCount}
@@ -8054,7 +8071,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
               actions={[{ label: 'Cancel set', kind: 'action', onPress: cancelPerSide, accessibilityLabel: 'Cancel this per-side set, nothing is logged' }]}
             >
               <Type role="sub" paragraph>
-                {`${showSet(perSide.weight, perSide.reps, loadUnit) || `${perSide.reps} reps`}. Same on your other side`}
+                {`${perSideText(perSide)}. Same on your other side`}
               </Type>
               <Type role="sub" tone="muted" paragraph>
                 {exercise?.compoundIsolation === 'compound'
@@ -8282,6 +8299,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         <WhyTargetSheet visible={showWhyTarget} explanation={whyTarget} onClose={() => setShowWhyTarget(false)} />
         <ExerciseRestSheet
           visible={showRestLengthFor != null}
+          alertsOff={restAlertsDenied}
           value={showRestLengthFor != null ? restSecondsForEntry(workoutExercises[showRestLengthFor]) : 90}
           onSave={handleSaveRestLength}
           onClose={() => setShowRestLengthFor(null)}
@@ -8348,6 +8366,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           recordedMinutes={durationOffer?.recordedMinutes ?? 0}
           suggestedMinutes={durationOffer?.suggestedMinutes ?? 1}
           gapMinutes={durationOffer?.gapMinutes ?? 0}
+          reason={durationOffer?.reason ?? 'gap'}
+          setCount={durationOffer?.setCount ?? 0}
           onChoose={(m) => { const r = durationChoiceRef.current; durationChoiceRef.current = null; r?.(m); }}
         />
         <RoutineStructureSheet
@@ -8372,10 +8392,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           headsUpRestWords={headsUpRestWords}
           handleTogglePair={handleTogglePair}
           handleOpenSwap={handleOpenSwap}
-          unilateralSuggest={unilateralSuggest}
-          setUnilateralSuggest={setUnilateralSuggest}
           exercise={exercise}
-          unilateralWalkthroughSeenRef={unilateralWalkthroughSeenRef}
           handleUnilateralAnswer={handleUnilateralAnswer}
           showStaleModal={showStaleModal}
           setShowStaleModal={setShowStaleModal}
@@ -8397,6 +8414,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           currentExerciseIndex={currentExerciseIndex}
           workoutExercises={workoutExercises}
           unilateralExercises={unilateralExercises}
+          canLogPerSide={offersPerSide(resolvedExercise?.id === exercise?.id ? resolvedExercise?.row : null, exercise)}
           canUseLastSession={canUseLastSession}
           handleUseLastSession={handleUseLastSession}
           isLastExercise={isLastExercise}
@@ -8421,7 +8439,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           swapUnavailable={swapUnavailable}
           setPickerMode={setPickerMode}
           setShowExercisePicker={setShowExercisePicker}
-          UNILATERAL_WALKTHROUGH_SEEN_KEY={UNILATERAL_WALKTHROUGH_SEEN_KEY}
           SET_TYPE_OPTIONS={SET_TYPE_OPTIONS}
         />
         {/* D229: the video primer and the videos sheet (at three videos). */}

@@ -12,7 +12,7 @@
  *               "Could not check your sign-in" with Try again / Go to sign in, and cannot reach the logger offline. Nothing is lost
  *               (SQLite untouched, no sign-out event, no wipe), but a gym with no signal after an hour away from the app is a lock-out.
  *  PASS         nothing on that path wipes local data (SIGNED_OUT alone only clears the in-memory user; the wipe is clearAuthStateForSignOut).
- *  PASS         hasLiveSession() answers null (undetermined, fail open) in that state; a push then fails as a network error, which the queue does not count against its retries.
+ *  FIXED        (24 Dec 2026) the boot path opens on the phone's own data in that state (savedAccount.js), and hasLiveSession() answers false, so nothing is sent until the token is renewed.
  */
 const { createClient } = require('@supabase/supabase-js');
 
@@ -59,7 +59,9 @@ describe('expired access token, no network, cold start', () => {
     expect(classifyAuthBoot({ initialAuthResolved: true, authGaveUp: true, hasUser: false, hadPriorSession: true })).toBe('auth_retry');
   });
 
-  test('PASS: hasLiveSession answers null (undetermined, fail open) in that state; the push then fails as network-shaped and the queue spends no retries', async () => {
+  // RE-PINNED 2026-12-24: it answered null and let the request go out with no token. The app now opens in
+  // this state, so "nothing is sent until the sign-in is renewed" has to be true.
+  test('hasLiveSession answers false in that state: no token to send, so sync and the queue wait', async () => {
     const storage = memStorage({ 'sb-test-auth-token': JSON.stringify(expiredSession()) });
     const client = await offlineClient(storage);
     jest.resetModules();
@@ -70,7 +72,7 @@ describe('expired access token, no network, cold start', () => {
     await jest.advanceTimersByTimeAsync(60000);
     const live = await pending;
     jest.useRealTimers();
-    expect(live).toBeNull(); // supabase.js:325 `if (error) return null`; sync proceeds, fails on the network, and syncQueue treats that as offline
+    expect(live).toBe(false);
   });
 
   test('PASS: a valid-token offline cold start keeps the session (no wall) so the app opens', async () => {

@@ -29,8 +29,8 @@ describe('3.9 the ruled return after a break holds past 45 days', () => {
   ])('%i days off from 100 kg gives %f kg', (days, kg) => { expect(after(days).weight).toBe(kg); });
 
   test('the "I haven\'t trained" easing composes with it and stops at the 20% floor', () => {
-    expect(after(40, { readinessTweak: EASE }).weight).toBe(80.75);
-    expect(after(50, { readinessTweak: EASE }).weight).toBe(80.75);
+    expect(after(40, { readinessTweak: EASE }).weight).toBe(80);
+    expect(after(50, { readinessTweak: EASE }).weight).toBe(80);
     expect(after(90, { readinessTweak: EASE }).weight).toBe(80);
   });
   test('a recent lift is unchanged, and so is the fallback for a recent session in another rep range', () => {
@@ -67,8 +67,8 @@ describe('3.10 drops and trims land on real bells', () => {
     expect(eased(22, 'dumbbell', 20)).toBe(18);
     expect(eased(8, 'dumbbell', 20)).toBe(7);
     expect(eased(1, 'dumbbell', 20)).toBe(1);
-    expect(eased(24, 'kettlebell', 90)).toBe(16);
-    expect(eased(22.5, 'barbell', 20)).toBe(20.25);
+    expect(eased(24, 'kettlebell', 90)).toBe(20);
+    expect(eased(22.5, 'barbell', 20)).toBe(20);
   });
   test('an untrimmed bell and pounds are left alone', () => {
     expect(rx([{ days: 3, weight: 14, reps: [9] }], { exercise: { equipmentCategory: 'kettlebell' } }).weight).toBe(14);
@@ -88,11 +88,11 @@ describe('3.8 an assistance machine inverts the direction', () => {
     expect(w(as([{ days: 3, weight: 0, reps: [12] }]))).toBe(0);
   });
   test('easing gives more help, up to 20%', () => {
-    expect(w(as([{ days: 20, weight: 40, reps: [10] }]))).toBe(44);
-    expect(w(as([{ days: 30, weight: 40, reps: [10] }]))).toBe(46);
-    expect(w(as([{ days: 90, weight: 40, reps: [10] }]))).toBe(48);
-    expect(w(as([{ days: 30, weight: 40, reps: [10] }], { senior: { readinessTweak: EASE } }))).toBe(48);
-    expect(w(as([{ days: 3, weight: 40, reps: [10] }], { senior: { readinessTweak: EASE } }))).toBe(42);
+    expect(w(as([{ days: 20, weight: 40, reps: [10] }]))).toBe(45);
+    expect(w(as([{ days: 30, weight: 40, reps: [10] }]))).toBe(47.5);
+    expect(w(as([{ days: 90, weight: 40, reps: [10] }]))).toBe(47.5);
+    expect(w(as([{ days: 30, weight: 40, reps: [10] }], { senior: { readinessTweak: EASE } }))).toBe(47.5);
+    expect(w(as([{ days: 3, weight: 40, reps: [10] }], { senior: { readinessTweak: EASE } }))).toBe(42.5);
   });
   test('the set with the least help is the one judged', () => {
     // 30 kg of help for 9 is the hard set; the easier 40 kg sets do not earn the step.

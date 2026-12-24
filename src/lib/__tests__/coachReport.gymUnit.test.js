@@ -24,16 +24,16 @@ const base = (extra = {}) => ({
 describe('coach report gym unit', () => {
   test('pounds user: total lifted and best lifts are in lb, no kg gym label', () => {
     const html = buildCoachReportHtml(base({ gymUnit: 'lbs' }));
-    expect(html).toContain('Total lifted (lb)');
+    expect(html).toMatch(/Total lifted<\/td><td class="n">2,205\s*lb/);
     expect(html).toContain('2,205'); // 1000 kg = 2204.6 lb, shown whole
     expect(html).toMatch(/Bench Press: 220\.5\s*lb/);
-    expect(html).not.toContain('Total lifted (kg)');
+    expect(html).not.toMatch(/2,205\s*kg|1,000/);
     expect(html).not.toMatch(/Bench Press: 100/);
   });
 
   test('kilogram user (and no unit given) is unchanged', () => {
     for (const html of [buildCoachReportHtml(base({ gymUnit: 'kg' })), buildCoachReportHtml(base())]) {
-      expect(html).toContain('Total lifted (kg)');
+      expect(html).toMatch(/Total lifted<\/td><td class="n">1,000\s*kg/);
       expect(html).toContain('Bench Press: 100');
     }
   });
@@ -41,6 +41,9 @@ describe('coach report gym unit', () => {
   test('the gatherer reads the gym unit from the profile', () => {
     const SRC = fs.readFileSync(path.resolve(__dirname, '..', 'coachReport.js'), 'utf8');
     expect(SRC).toMatch(/gymUnit:\s*gymUnitOfProfile\(/);
+    // The body-profile row has no gym unit, so reading it there wrote kilograms for a pounds user.
+    expect(SRC).toContain('gymUnitOfProfile({ gymUnits: storedGymUnits })');
+    expect(SRC).toContain('storedGymUnits = st.gymUnits');
   });
 });
 

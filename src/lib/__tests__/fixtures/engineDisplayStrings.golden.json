@@ -11,7 +11,7 @@
        "value": 0.75,
        "coverage": 4,
        "source": "session_log",
-       "detail": "3 of 4 sessions"
+       "detail": "3 of 4 workouts"
       },
       "progress": {
        "signal": "good",
@@ -159,7 +159,7 @@
     },
     "cyclePhaseNote": null,
     "whatWorking": [
-     "You trained 3 of your 4 sessions this week. That is showing up.",
+     "You did 3 of your 4 workouts this week. That is showing up.",
      "You set 1 new PR this week.",
      "Your recovery overall was in range."
     ],
@@ -255,7 +255,7 @@
        "value": 0.75,
        "coverage": 4,
        "source": "session_log",
-       "detail": "3 of 4 sessions"
+       "detail": "3 of 4 workouts"
       },
       "progress": {
        "signal": "good",
@@ -403,7 +403,7 @@
     },
     "cyclePhaseNote": null,
     "whatWorking": [
-     "You trained 3 of your 4 sessions this week. That is showing up.",
+     "You did 3 of your 4 workouts this week. That is showing up.",
      "You set 1 new PR this week.",
      "Your recovery overall was in range."
     ],
@@ -499,7 +499,7 @@
        "value": 0.75,
        "coverage": 4,
        "source": "session_log",
-       "detail": "3 of 4 sessions"
+       "detail": "3 of 4 workouts"
       },
       "progress": {
        "signal": "good",
@@ -647,7 +647,7 @@
     },
     "cyclePhaseNote": null,
     "whatWorking": [
-     "You trained 3 of your 4 sessions this week. That is showing up.",
+     "You did 3 of your 4 workouts this week. That is showing up.",
      "You set 1 new PR this week.",
      "Your recovery overall was in range."
     ],
@@ -743,7 +743,7 @@
        "value": 0.75,
        "coverage": 4,
        "source": "session_log",
-       "detail": "3 of 4 sessions"
+       "detail": "3 of 4 workouts"
       },
       "progress": {
        "signal": "good",
@@ -891,7 +891,7 @@
     },
     "cyclePhaseNote": null,
     "whatWorking": [
-     "You trained 3 of your 4 sessions this week. That is showing up.",
+     "You did 3 of your 4 workouts this week. That is showing up.",
      "You set 1 new PR this week.",
      "Your recovery overall was in range.",
      "Your weight trend is on target (holding steady)."
@@ -988,7 +988,7 @@
        "value": 0.75,
        "coverage": 4,
        "source": "session_log",
-       "detail": "3 of 4 sessions"
+       "detail": "3 of 4 workouts"
       },
       "progress": {
        "signal": "good",
@@ -1136,7 +1136,7 @@
     },
     "cyclePhaseNote": null,
     "whatWorking": [
-     "You trained 3 of your 4 sessions this week. That is showing up.",
+     "You did 3 of your 4 workouts this week. That is showing up.",
      "You set 1 new PR this week.",
      "Your recovery overall was in range.",
      "Your weight trend is on target (losing 0.09%/wk)."
@@ -1233,7 +1233,7 @@
        "value": 0.75,
        "coverage": 4,
        "source": "session_log",
-       "detail": "3 of 4 sessions"
+       "detail": "3 of 4 workouts"
       },
       "progress": {
        "signal": "good",
@@ -1381,7 +1381,7 @@
     },
     "cyclePhaseNote": null,
     "whatWorking": [
-     "You trained 3 of your 4 sessions this week. That is showing up.",
+     "You did 3 of your 4 workouts this week. That is showing up.",
      "You set 1 new PR this week.",
      "Your recovery overall was in range.",
      "Your weight trend is on target (gaining 0.04%/wk)."

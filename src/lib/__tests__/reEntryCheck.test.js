@@ -1,3 +1,4 @@
+// RE-POINTED (lead ruling 2026-12-24): text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * reEntryCheck.test.js — Campaign 18 long-gap re-entry.
  *
@@ -104,7 +105,7 @@ describe('CASES 13 and 14: what each answer does, and what it never does', () =>
     expect(out.easeReturn).toBe(true);
     expect(out.changesQueue).toBe(false);
     // RE-ANCHORED 2026-09-26 (D204 / D207 Lane F: the coaching actor is your coach, not a collaborative "we")
-    expect(out.note).toBe('Your coach will start you back a little easier for this session. Your programme is unchanged.');
+    expect(out.note).toBe('Your coach will start you back a little easier for this workout. Your programme is unchanged.');
   });
 
   test('no session to ease (nothing outstanding): the note never names a session that does not exist', () => {
@@ -113,9 +114,9 @@ describe('CASES 13 and 14: what each answer does, and what it never does', () =>
     // easier for this session".
     const out = reEntryOutcome(RE_ENTRY_ANSWER.DID_NOT_TRAIN, { sessionBound: false });
     expect(out.note).toBe('Thanks for letting your coach know. Your programme is unchanged.');
-    expect(out.note).not.toMatch(/easier|this session/);
+    expect(out.note).not.toMatch(/easier|this session|this workout/);
     expect(reEntryOutcome(RE_ENTRY_ANSWER.DID_NOT_TRAIN, { sessionBound: true }).note)
-      .toBe('Your coach will start you back a little easier for this session. Your programme is unchanged.');
+      .toBe('Your coach will start you back a little easier for this workout. Your programme is unchanged.');
   });
 
   test('HomeScreen tells the outcome whether a session is bound (source guard)', () => {

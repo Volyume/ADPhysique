@@ -1,3 +1,4 @@
+// RE-POINTED (lead ruling 2026-12-24): check-in text says "workout", not "session"; the wording pins below follow.
 /**
  * D228 item 2, tier c (founder 2026-10-15, "Go as recommended"), the weekly
  * check-in. Written to FAIL if:
@@ -15,7 +16,7 @@
  *    the wizard's calorie question or its kcal average (the full form now
  *    follows the quick card).
  * RE-POINTED (LOC-866, F-078): the quick card's footnote is one plain sentence naming
- * its coverage ("Based on 3 of 3 planned sessions and 5 of 7 days in your diary this
+ * its coverage ("Based on 3 of 3 planned workouts and 5 of 7 days in your diary this
  * week."), no longer "from your logged sessions: 3 of 3, from your diary: 5 of 7 days
  * logged". Every state still keeps the diary count; the wizard step's own note
  * ("From your diary: ...") is unchanged.
@@ -218,7 +219,7 @@ describe('WeeklyCheckInScreen Fast Check-In summary - the same rules (D228 item 
     expect(text).toContain('Nutrition');
     expect(text).toMatch(/(Hit your target|Off target)/);
     expect(text).toMatch(/\d+ days? logged · trend 80/);
-    expect(text).toContain('Based on 3 of 3 planned sessions and 5 of 7 days in your diary this week.');
+    expect(text).toContain('Based on 3 of 3 planned workouts and 5 of 7 days in your diary this week.');
   });
 
   test('calm alone: the verdict word goes, the trend weight and the diary count stay', async () => {
@@ -226,7 +227,7 @@ describe('WeeklyCheckInScreen Fast Check-In summary - the same rules (D228 item 
     const text = flattenText((await fastCheckIn()).toJSON());
     expect(text).not.toMatch(/Hit your target|Off target/);
     expect(text).toMatch(/\d+ days? logged · trend 80/);
-    expect(text).toContain('Based on 3 of 3 planned sessions and 5 of 7 days in your diary this week.');
+    expect(text).toContain('Based on 3 of 3 planned workouts and 5 of 7 days in your diary this week.');
   });
 
   test.each([
@@ -240,7 +241,7 @@ describe('WeeklyCheckInScreen Fast Check-In summary - the same rules (D228 item 
     expect(text).not.toMatch(/Hit your target|Off target/);
     expect(text).not.toContain('trend 80');
     expect(text).toMatch(/\d+ days? logged/);
-    expect(text).toContain('Based on 3 of 3 planned sessions and 5 of 7 days in your diary this week.');
+    expect(text).toContain('Based on 3 of 3 planned workouts and 5 of 7 days in your diary this week.');
   });
 });
 

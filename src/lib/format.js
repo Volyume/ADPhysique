@@ -225,6 +225,18 @@ export function minutes(n, opts = {}) {
   return `${formatDecimal(m, 0)}${NBSP}min`;
 }
 
+/**
+ * How long a finished workout took, the one wording for the summary, the history rows, the share card and Community:
+ * "55 min", or "Under 1 min" for one kept at less than a minute. A length that was never recorded is null, not zero.
+ * @param {number|null|undefined} n minutes
+ * @returns {string|null}
+ */
+export function workoutMinutes(n) {
+  if (n == null || n === '' || !Number.isFinite(Number(n)) || Number(n) < 0) return null;
+  const m = Math.round(Number(n));
+  return m < 1 ? 'Under 1 min' : `${m} min`;
+}
+
 // ─── Gym load unit (kg ⇄ lb), converted HERE, at the producer (F-174) ───────
 // Every gym weight is STORED in kilograms (database, store, sync, engine).
 // `units` on kg(), kgByReps(), setParts() and loadIn() is the unit the person

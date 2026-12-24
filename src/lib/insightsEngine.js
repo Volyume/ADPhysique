@@ -154,7 +154,7 @@ export function generateInsights(rawArgs = {}) {
       if (peaked) {
         insights.push(mkInsight(
           'peaked_lift', 1,
-          `You reached the top of your rep range on ${exName} in your last two sessions.`,
+          `You reached the top of your rep range on ${exName} in your last two workouts.`,
           `peaked_${exId}`,
           { exerciseId: exId },
         ));
@@ -173,7 +173,7 @@ export function generateInsights(rawArgs = {}) {
     if (flat && w0 > 0 && avgRir >= 3) {
       insights.push(mkInsight(
         'stalled_lift', 1,
-        `${exName} has been stuck at the same weight for 4 sessions but you've had reps left in the tank. Push closer to your limit or nudge the weight up.`,
+        `${exName} has been stuck at the same weight for 4 workouts but you've had reps left in the tank. Push closer to your limit or nudge the weight up.`,
         `stalled_${exId}`,
         { exerciseId: exId },
       ));
@@ -189,7 +189,7 @@ export function generateInsights(rawArgs = {}) {
   if (sorenessWoW != null && sorenessWoW >= 18) {
     insights.push(mkInsight(
       'recovery_warn', 2,
-      `You have been arriving at sessions more sore each week.`,
+      `You have been arriving at workouts more sore each week.`,
       'recovery_warn',
       { sorenessWoW: Math.round(sorenessWoW) },
     ));

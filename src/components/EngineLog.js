@@ -26,6 +26,7 @@ import { exerciseNameFor } from '../lib/exercise/lookup';
 import { getRecentAdaptationEvents, getCompletedWorkoutSets, getExerciseLookup } from '../lib/database';
 import InfoTooltip from './InfoTooltip';
 import { GLOSSARY } from '../lib/coachGlossary';
+import { plural } from '../lib/displayFormat';
 
 // Detects exercises with 2+ consecutive weeks of declining average reps
 // (a >= 2 rep drop each week), a sign the load may be too high.
@@ -162,7 +163,7 @@ export default function EngineLog({ userId }) {
                 <View style={styles.rowCopy}>
                   <Type role="label">
                     {muscleLabel}
-                    {event.delta != null && event.delta !== 0 ? ` ${event.delta > 0 ? '+' : ''}${event.delta} set` : ''}
+                    {event.delta != null && event.delta !== 0 ? ` ${event.delta > 0 ? '+' : ''}${event.delta} ${plural(Math.abs(event.delta), 'set')}` : ''}
                   </Type>
                   {event.reason_text ? <Type role="detail" tone="muted" style={styles.reason}>{event.reason_text}</Type> : null}
                 </View>

@@ -25,6 +25,8 @@ import { coachingIntake } from '../lib/food/fullDays';
 import { computeEWMA, computeWeeklyWeightChange } from '../lib/nutritionEngine';
 import { resolveEffectiveMaintenanceForUser } from '../lib/effectiveMaintenanceService';
 import { deriveWeightTrend } from '../lib/weightTrend';
+import { goalNamed, profileHoldReason } from '../lib/deficitHold';
+import { ageFromDateOfBirth } from '../lib/ageFromDateOfBirth';
 import { deriveSafetyState } from '../lib/safetyState';
 import useRaisedSafety from './useRaisedSafety';
 import { buildMaintenanceInputs, latestWeighIn } from '../lib/maintenanceInputs';
@@ -145,7 +147,10 @@ export default function useWeightTrend(userId) {
       const weekStartMs = typeof weekStartRaw === 'number'
         ? weekStartRaw
         : (typeof weekStartRaw === 'string' ? Date.parse(weekStartRaw) : NaN);
-      const coachVerdict = lastCoach?.weight
+      // Under 18 or a low BMI there is no planned loss to judge the trend against, so the verdict is left out.
+      const now = buildMaintenanceInputs({ profile, userProfile, latestWeight: latestWeighIn(weights) });
+      const heldNow = profileHoldReason({ ...now, ageYears: now.ageYears ?? ageFromDateOfBirth(now.dateOfBirth, nowMs) });
+      const coachVerdict = goalNamed(lastCoach?.weight?.goalPhase, heldNow)
         ? {
           onTarget: typeof lastCoach.weight.onTarget === 'boolean' ? lastCoach.weight.onTarget : null,
           direction: Number.isFinite(Number(lastCoach.weight.shortfall)) ? -Number(lastCoach.weight.shortfall) : 0,

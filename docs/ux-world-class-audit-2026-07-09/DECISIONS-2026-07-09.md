@@ -13321,7 +13321,7 @@ The founder: the video "should start as soon as I go into guide".
 3. A still placeholder holds its space while the file downloads.
 No other motion changes.
 
-## D285 (2026-12-24, lead ruling under the founder's "best coach" go; evidence in `docs/competitor-audit-2026-12-24/S2-standards-nutrition.md` job 20)
+## D285 (2026-12-24, lead ruling under the founder's "best coach" go; evidence in the lead's rival audit of 24 December 2026, kept off GitHub while the repository is public, job 20)
 
 A part-logged day is not a day's eating.
 
@@ -13333,3 +13333,68 @@ A part-logged day is not a day's eating.
 6. Simulation, 200 fixed seeds, `tests/simulator/coachNoiseSim.js`, two days in seven holding only a 300 kcal breakfast. A gain with maintenance 300 kcal out put right by week 14: 89 to 200. A cut losing too fast given more food: 57 to 200. Both now equal a person who logs everything. Correct plans changed: cut 0 to 1, gain 8 to 8, as for a person who logs everything. A slow cut stays held (0 and 0, against 200): the floor still averages the part-logged days.
 7. The person sees "5 full days of food logging" in the review's basis line and one quiet line on a part-logged past day in the Diary, both withheld with calorie figures.
 Reversible. The detector, the screener, every safety threshold and the schema are unchanged.
+
+## D286 (2026-12-24, founder ruling)
+
+One-sided lifts log per side by default.
+
+1. An exercise the library marks as one-sided logs per side from the start with no question; the exercise menu's switch turns it off and the remembered choice wins.
+This reverses the earlier "suggest, user confirms".
+
+## D287 (2026-12-24, founder ruling)
+
+The deficit hold: raise at once and withhold lose-weight goals.
+
+1. When a profile becomes under 18 or its BMI is under 18.5, a calorie target below maintenance is raised at once, upwards only.
+2. While it holds, lose-weight goals are withheld.
+It only makes the safety system more protective.
+
+## D288 (2026-12-24, founder ruling)
+
+The current set's tick box takes the amber accent.
+
+1. The tick box of the set being done is amber.
+
+## D289 (2026-12-24, lead's ruling under the founder's "best coach" instruction)
+
+Return after a break: climb back by half the gap.
+
+1. The first session more than 14 days after the previous one always counts.
+2. A step up needs what any step up needs: an effort rating that supports it, or two sessions running at the top of the range with no rating. Each such step is half the gap to the old weight, at most 10% of it and at least one normal step, on a weight the bar can make, never past the old weight until it has been matched.
+
+## D290 (2026-12-24, lead's call)
+
+No in-app language model for now.
+
+1. The engine explains itself and briefs the person's own AI. The founder approved a guarded model; the lead chose not to build one yet.
+
+## D291 (2026-12-24, lead's call)
+
+The session window stays at three sessions.
+
+1. No change.
+
+## D292 (2026-12-24, lead's call)
+
+"Short on time" is left out of "This week is different".
+
+1. It stays out until the logger can open its shorten sheet from outside.
+
+## D293 (2026-12-24, lead's call)
+
+A corrected low weigh-in does not undo the raised target.
+
+1. After a mistyped low weigh-in is corrected, the raised target stays and the slider lets the person lower it again. No extra prompt.
+
+## D294 (2026-12-24, lead's call)
+
+The app's word is workout.
+
+1. The coach's person-facing text follows it; stored outputs keep their old wording until the next check-in.
+
+## D295 (2026-12-24, lead's call, flagged for the founder)
+
+The safety raise assumes the light activity band when no training days are set.
+
+1. When the safety raise applies to someone who uses only the food side and has no training days set, maintenance is worked out at the engine's existing lowest activity band, light (the same band anyone training 0 to 2 days a week gets).
+2. It is the more protective of the two plausible choices: a sedentary assumption would raise the target less.

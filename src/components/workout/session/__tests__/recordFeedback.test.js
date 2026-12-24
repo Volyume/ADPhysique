@@ -97,7 +97,7 @@ describe('the module draws nothing (LOC-1016, L2)', () => {
 
   test('no component, no animation, no glyph map', () => {
     expect(exportsOf.default).toBeUndefined();
-    expect(Object.keys(exportsOf).sort()).toEqual(['celebrateRecord', 'recordLinesWithBefore', 'recordSetText', 'recordText', 'recordTexts', 'recordWasText', 'recordsOf', 'toastRecord', 'withSetRecords']);
+    expect(Object.keys(exportsOf).sort()).toEqual(['celebrateRecord', 'recordBeatsText', 'recordLinesWithBefore', 'recordSetText', 'recordText', 'recordTexts', 'recordWasText', 'recordsOf', 'toastRecord', 'withSetRecords']);
     expect(src).not.toMatch(/Animated|Easing|StyleSheet|recordGlyph|volyume-record-line|RecordLine\b/);
   });
 });
@@ -181,5 +181,17 @@ describe('the personal-best toast', () => {
   test('the screen shows it where a record is earned (noteRecord), through the toast', () => {
     const SRC = require('fs').readFileSync(require('path').join(__dirname, '..', '..', '..', '..', 'screens', 'ActiveWorkoutScreen.js'), 'utf8');
     expect(SRC).toContain('if (share) toastRecord(record, (message, options) => toast.show(message, options), { label: CLIP_STRINGS.prShareAction, a11y: CLIP_STRINGS.prShareA11y, onPress: share });');
+  });
+});
+
+describe('what the record beat, in the row', () => {
+  const { recordBeatsText } = require('../recordFeedback');
+  const estimate = { type: '1rm_estimate', value: 34.6, previousValue: 31.4, units: 'kg' };
+  test('an estimated max is never shown as a weight that was lifted', () => {
+    expect(recordBeatsText(estimate).replace(/\s/g, ' ')).toBe('max 31.4');
+  });
+  test('a lifted figure comes before an estimate', () => {
+    const heaviest = { type: 'heaviest_weight', value: 27.5, previousValue: 25, units: 'kg' };
+    expect(recordBeatsText({ ...estimate, records: [estimate, heaviest] }).replace(/\s/g, ' ')).toBe('25 kg');
   });
 });

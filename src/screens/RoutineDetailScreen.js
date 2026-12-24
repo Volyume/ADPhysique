@@ -22,7 +22,7 @@ import { Skeleton, SkeletonCard } from '../components/Skeleton';
 import TextField from '../components/TextField';
 import SectionLabel from '../components/SectionLabel';
 import { SWAP_SCOPE } from '../lib/exercise/swapScope';
-import { formatRange } from '../lib/displayFormat';
+import { formatRange, plural } from '../lib/displayFormat';
 import { applyExerciseSwap } from '../lib/exercise/swapApply';
 import { getCurrentWeekPlanSets } from '../lib/sessionAdjustments';
 import {
@@ -1611,7 +1611,8 @@ export default function RoutineDetailScreen({ navigation, route }) {
                   </>
                 ) : (
                   <>
-                    {servedSets?.[routineExercise.id] ?? routineExercise.recommendedSets} sets ·{' '}
+                    {servedSets?.[routineExercise.id] ?? routineExercise.recommendedSets}{' '}
+                    {plural(servedSets?.[routineExercise.id] ?? routineExercise.recommendedSets, 'set')} ·{' '}
                     {formatRange(routineExercise.recommendedRepsMin, routineExercise.recommendedRepsMax)} reps
                     {routineExercise.restSeconds ? ` · ${routineExercise.restSeconds}s rest` : ''}
                   </>

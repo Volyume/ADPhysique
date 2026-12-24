@@ -387,5 +387,9 @@ describe('R1-1 picker header and R1-2 tick gutter', () => {
     const flat = StyleSheet.flatten(boxes[0].props.style);
     expect(flat.alignItems).toBe('flex-end');
     expect(flat.minHeight).toBeGreaterThanOrEqual(48);
+    // An empty tick box, not a circle, and there before anything is ticked (owner, 24 Dec 2026).
+    const mark = StyleSheet.flatten(boxes[0].children[0].props.style);
+    expect(mark.borderWidth).toBe(2);
+    expect(mark.borderRadius).toBeLessThan(mark.width / 2);
   });
 });

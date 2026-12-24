@@ -1,3 +1,4 @@
+// RE-POINTED (lead ruling 2026-12-24): coach text says "workout", not "session"; the wording pins below follow.
 /**
  * coachContext.test.js — Campaign 18 jobs 1, 2, 7, 8.
  *
@@ -31,7 +32,7 @@ describe('TRAINING EXECUTION: did they actually run it', () => {
   test('negative: most sessions missed', () => {
     const f = trainingExecutionFact({ sessionsCompleted: 1, sessionsPlanned: 4 });
     expect(f.signal).toBe(SIGNAL.POOR);
-    expect(f.detail).toBe('1 of 4 sessions');
+    expect(f.detail).toBe('1 of 4 workouts');
   });
 
   test('UNKNOWN: no plan to measure against', () => {

@@ -336,7 +336,7 @@ describe('§18 scenario matrix', () => {
     const hist = [1, 2].map((n) => hSession(NOW - (15 + (n - 1) * 7) * DAY, [{ weight: 72.5, reps: 10 }, { weight: 72.5, reps: 9 }]));
     const rx = resolveSetPrescription(packet({ rawHistory: hist, senior: { layoffDays: 15 } }), 1);
     expect(rx.provenance).toBe(PROVENANCE.SENIOR_RECOVERY_HOLD);
-    expect(rx.weight).toBe(65.25); // 72.5 x 0.9, floored to the 0.25 grid
+    expect(rx.weight).toBe(65); // 72.5 x 0.9 = 65.25, rounded down to a weight the bar can make
     expect(rx.repsTarget).toBe(10); // exactly last time's 10 (no plus one), not the band floor 8
   });
 
@@ -347,7 +347,7 @@ describe('§18 scenario matrix', () => {
     const base = resolveSetPrescription(packet({ rawHistory: topped }), 1);
     const lay = resolveSetPrescription(packet({ rawHistory: topped, senior: { layoffDays: 15 } }), 1);
     expect(base.repsTarget).toBe(8);
-    expect(lay.weight).toBe(65.25);
+    expect(lay.weight).toBe(65);
     expect(lay.repsTarget).toBeLessThanOrEqual(base.repsTarget);
     expect(lay.repsTarget).toBe(8);
   });
@@ -364,7 +364,7 @@ describe('§18 scenario matrix', () => {
     }
     expect(table).toEqual([
       [7, 72.5, 11, 72.5, 11], [8, 72.5, 11, 72.5, 11], [9, 72.5, 11, 72.5, 11],
-      [13, 72.5, 11, 72.5, 11], [14, 72.5, 11, 72.5, 11], [15, 72.5, 11, 65.25, 10],
+      [13, 72.5, 11, 72.5, 11], [14, 72.5, 11, 72.5, 11], [15, 72.5, 11, 65, 10],
     ]);
   });
 
@@ -376,7 +376,7 @@ describe('§18 scenario matrix', () => {
     const hist = [1, 2].map((n) => hSession(NOW - (15 + (n - 1) * 7) * DAY, [{ weight: 72.5, reps: 10 }, { weight: 72.5, reps: 9 }]));
     // The packet has no age field at all: whoever the lifter is, the same input gives the same cut.
     const rx = resolveSetPrescription(packet({ rawHistory: hist, senior: { layoffDays: 15 } }), 1);
-    expect([rx.weight, rx.repsTarget]).toEqual([65.25, 10]);
+    expect([rx.weight, rx.repsTarget]).toEqual([65, 10]);
     const at14 = resolveSetPrescription(packet({ rawHistory: hist, senior: { layoffDays: 14 } }), 1);
     expect([at14.weight, at14.repsTarget]).toEqual([72.5, 11]);
   });
@@ -407,7 +407,7 @@ describe('§18 scenario matrix', () => {
     const { explainPrescription, prescriptionReasonCopy } = require('../livePrescription');
     const lay = [1, 2].map((n) => hSession(NOW - (15 + (n - 1) * 7) * DAY, [{ weight: 72.5, reps: 10 }]));
     const a = explainPrescription(packet({ rawHistory: lay, senior: { layoffDays: 15 } }));
-    expect(a.layoff).toEqual({ days: 15, fromWeight: 72.5, toWeight: 65.25 });
+    expect(a.layoff).toEqual({ days: 15, fromWeight: 72.5, toWeight: 65 });
     expect(prescriptionReasonCopy(a).title).toBe('Eased after a break');
     const miss = [7, 14].map((d) => hSession(NOW - d * DAY, [{ weight: 72.5, reps: 7 }]));
     const b = explainPrescription(packet({ rawHistory: miss, senior: { layoffDays: 7 } }));
@@ -435,7 +435,7 @@ describe('§18 scenario matrix', () => {
       senior: { reEntryEaseActive: true, readinessTweak: { reduces: true, loadFactor: 0.95, because: 'athlete_reentry_choice' } },
     }), 1);
     expect(eased.weight).toBeLessThan(plain.weight);
-    expect(eased.weight).toBeGreaterThanOrEqual(plain.weight * 0.95 - 0.26); // one trim, not two
+    expect(eased.weight).toBe(75); // one trim (76, loadable 75), not two (72.2, loadable 70)
   });
 
   test('35. Readiness below-par — 5% trim after resolve, dismiss restores (downward-only fuzz invariant)', () => {

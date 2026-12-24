@@ -109,11 +109,11 @@ function preciseAcknowledgement({ sessionsCompleted, sessionsPlanned, prsThisWee
 
   let sessionSentence = null;
   if (planned > 0 && completed >= planned) {
-    sessionSentence = `Sessions: ${planned} of ${planned}.${prClause}`;
+    sessionSentence = `Workouts: ${planned} of ${planned}.${prClause}`;
   } else if (completed >= 1 && planned > 0) {
-    sessionSentence = `Sessions: ${completed} of ${planned}.${prClause}`;
+    sessionSentence = `Workouts: ${completed} of ${planned}.${prClause}`;
   } else if (completed >= 1) {
-    sessionSentence = `Sessions: ${completed}.${prClause}`;
+    sessionSentence = `Workouts: ${completed}.${prClause}`;
   }
 
   if (sessionSentence) {
@@ -202,7 +202,7 @@ function preciseCue({ output, checkin, weighInsThisWeek }) {
   }
   // 3. Sessions.
   if (sessionsPlanned > 0 && sessionsCompleted < sessionsPlanned) {
-    return clean(`Sessions: ${sessionsCompleted} of ${sessionsPlanned}. Get all ${sessionsPlanned} in this week.`);
+    return clean(`Workouts: ${sessionsCompleted} of ${sessionsPlanned}. Get all ${sessionsPlanned} in this week.`);
   }
   // 4. Joint pain.
   if (checkin?.jointPain) {
@@ -236,7 +236,7 @@ function preciseForward({ output, weighInsThisWeek, checkinDayName }) {
   if (calorieChange !== 0) {
     tail = "Next week's check-in will show how your weight responds to the new target.";
   } else if (sessionsPlanned > 0 && sessionsCompleted < sessionsPlanned) {
-    tail = "That check-in will show how this week's sessions went.";
+    tail = "That check-in will show how this week's workouts went.";
   } else if (delta == null || (weighIns != null && weighIns < 4)) {
     tail = 'Weighing yourself each morning makes the next check-in more accurate.';
   } else {

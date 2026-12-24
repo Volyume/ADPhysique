@@ -15,6 +15,7 @@
  *   onCheck         (id)
  *                   A table-level callback, when given, wins over the row's own
  *                   onPressWell and onCheck; with none, the row's own are used
+ *   refuseCheck     (touch) asked before any Done box acts, a logged row's included; true means the touch is ignored
  *   onAddSet        "+ Add set", the first button of the row that closes the table
  *                   (owner review on the phone, 19 Dec 2026: Add set ends the set
  *                   list as a button, as Hevy and Fitbod draw it, not a bare text
@@ -46,7 +47,7 @@
  * set on the page and marks a record only with the row's own personal best
  * marker, so no fold hides logged rows behind a count line.
  */
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Type from '../../Type';
 import Button from '../../Button';
@@ -106,7 +107,39 @@ function rowPropsEqual(a, b) {
   return true;
 }
 
-const TableRow = memo(function TableRow({ row, blockEdge, kind, units, animateIn }) {
+// A set keeps its row on screen from "still to come" to "the one you are on" to "logged", so a tick changes the rows in
+// place: nothing mounts, slides or fades between one set and the next. The screen's ids change with the state ("pending-2",
+// then "next", then the stored set's id), so the React key is handed down here when exactly one set was logged.
+function nextKeys(prev, ids, logged) {
+  const keys = new Map();
+  const fresh = ids.filter((id) => logged.has(id) && !prev.keys.has(id));
+  const handOver = fresh.length === 1 && prev.keys.has('next') ? fresh[0] : null;
+  const gone = handOver ? [...prev.keys.keys()].find((id) => String(id).startsWith('pending-') && !ids.includes(id)) : undefined;
+  let seq = prev.seq;
+  ids.forEach((id) => {
+    let key;
+    if (id === handOver) key = prev.keys.get('next');
+    else if (id === 'next' && handOver) key = gone !== undefined ? prev.keys.get(gone) : undefined;
+    else key = prev.keys.get(id);
+    if (key === undefined) { seq += 1; key = `row-${seq}`; }
+    keys.set(id, key);
+  });
+  return { keys, seq };
+}
+
+// True when the row now being entered still says what the lifter tapped: the same weight, and the same reps or a rep count
+// inside the range that was drawn. A tick is never spent on numbers that changed under it.
+export function saysTheSame(tapped, now) {
+  const text = (v) => (v == null ? '' : String(v));
+  const same = (a, b) => text(a) === text(b) || (text(a) !== '' && text(b) !== '' && Number(a) === Number(b));
+  if (!same(tapped?.weight, now?.weight)) return false;
+  if (same(tapped?.reps, now?.reps)) return true;
+  const range = /^(\d+)\D+(\d+)$/.exec(text(tapped?.reps));
+  const reps = text(now?.reps) === '' ? NaN : Number(now.reps);
+  return !!range && reps >= Number(range[1]) && reps <= Number(range[2]);
+}
+
+const TableRow = memo(function TableRow({ row, blockEdge, kind, units }) {
   const { swipe, onLayout, ...rowProps } = row;
   const line = (
     <MemoSetRow
@@ -118,15 +151,14 @@ const TableRow = memo(function TableRow({ row, blockEdge, kind, units, animateIn
       onLayout={swipe ? undefined : onLayout}
     />
   );
-  // A row with swipe actions sits in the wrapper that clips and slides it; the wrapper takes the row's measure and, with
-  // it, the row's motion (B4: its siblings glide into the space a logged, added or removed set leaves).
+  // A row with swipe actions sits in the wrapper that clips and slides it; the wrapper takes the row's measure.
   return swipe ? (
-    <SwipeableSetRow swipe={swipe} blockEdge={blockEdge} onLayout={onLayout} animateIn={animateIn}>{line}</SwipeableSetRow>
+    <SwipeableSetRow swipe={swipe} blockEdge={blockEdge} onLayout={onLayout}>{line}</SwipeableSetRow>
   ) : line;
 }, (prev, next) => (
   prev.blockEdge === next.blockEdge && prev.kind === next.kind && prev.units === next.units
   && rowPropsEqual(prev.row, next.row)
-)); // animateIn is read only when a row mounts, so a change to it never re-renders a row
+));
 
 // One label over each field, on the row's own grid. Its own component since 24 Dec 2026, so the screen can hold the labels
 // still while the rows scroll under them (SetTable then takes `columnsPinned`); opaque, because rows pass beneath it.
@@ -163,6 +195,7 @@ export default function SetTable({
   captionTestID,
   onPressWell,
   onCheck,
+  refuseCheck,
   columnsLabel,
   kind = 'weight_reps',
   units = 'kg',
@@ -171,14 +204,44 @@ export default function SetTable({
   const stackFooter = useStackAtLargeText();
   const list = Array.isArray(rows) ? rows : [];
 
+  const loggedIds = new Set(list.filter((row) => row.check === 'logged').map((row) => row.id));
   // Latest rows and table callbacks, read by the stable proxies below at call time.
   const latest = useRef({});
   const byId = new Map();
   list.forEach((row, i) => byId.set(row.id ?? `row-${i}`, row));
-  latest.current = { byId, onPressWell, onCheck, onRowLayout };
+  latest.current = { byId, onPressWell, onCheck, refuseCheck, onRowLayout, loggedCount: loggedIds.size };
   const proxies = useRef(new Map());
-  const shownRef = useRef(false);
-  useEffect(() => { shownRef.current = true; }, []);
+  // The tick answers here first: the row reads logged and the next one takes the amber box in this table's own small
+  // render, while the screen saves the set (its render is a much larger one). `tickAhead` is the screen saying the tick
+  // will log this row as it stands. It ends when the save does, saved or not, so a failed save puts the row back.
+  const [ticked, setTicked] = useState(null);
+  const ahead = ticked != null && ticked.logged === loggedIds.size ? list.findIndex((row) => row.check === 'next') : -1;
+  const follower = ahead < 0 ? -1 : list.findIndex((row, i) => i > ahead && row.check === 'pending');
+  const shown = ahead < 0 ? list : list.map((row, i) => {
+    if (i === ahead) return { ...row, check: 'logged', record: !!row.recordAhead, wells: { ...row.wells, state: 'logged', ghost: false } };
+    return i === follower ? { ...row, check: 'next' } : row;
+  });
+  // The row that took the amber box is live from that same moment, though the set before it is still being saved: a tap on
+  // its tick or a box is kept, and handed on once that save has ended and the row really is the set being entered. A
+  // failed save, or numbers the save changed, drops the tap: the row then waits for a fresh one.
+  const saveRef = useRef(null);
+  const keptRef = useRef(null);
+  const handOn = () => {
+    const tap = keptRef.current;
+    if (!tap || !tap.save?.ended) return;
+    keptRef.current = null;
+    const l = latest.current;
+    const [id, live] = [...l.byId].find(([, row]) => row.check === 'next') ?? [];
+    if (!live || l.loggedCount !== tap.save.logged + 1) return;
+    if (tap.field) {
+      if (l.onPressWell) l.onPressWell(id, tap.field); else live.onPressWell?.(tap.field);
+    } else if (saysTheSame(tap.wells, live.wells) && !l.refuseCheck?.(tap.touch)) check(id);
+  };
+  const keep = (tap) => { keptRef.current = { ...tap, save: saveRef.current }; handOn(); };
+  const touchRef = useRef(null);
+  useEffect(handOn);
+  const keysRef = useRef({ keys: new Map(), seq: 0 });
+  keysRef.current = nextKeys(keysRef.current, list.map((row, i) => row.id ?? `row-${i}`), loggedIds);
 
   const proxy = (id, path, resolve) => {
     const k = `${id}|${path}`;
@@ -192,12 +255,27 @@ export default function SetTable({
     }
     return fn;
   };
+  const check = (id, ...args) => {
+    const l = latest.current;
+    const live = l.byId.get(id);
+    const run = l.onCheck ? () => l.onCheck(id) : live?.onCheck;
+    if (typeof run !== 'function') return undefined;
+    if (live?.check !== 'next' || !live.tickAhead) return run(...args);
+    const mark = { logged: l.loggedCount, ended: false };
+    saveRef.current = mark;
+    setTicked(mark);
+    const done = () => { mark.ended = true; setTicked((now) => (now === mark ? null : now)); };
+    // The save starts a microtask later, once React has committed the rows above, so none of its work is in the way.
+    const result = Promise.resolve().then(() => run(...args));
+    result.then(done, done);
+    return result;
+  };
   // The row as the memoised shell sees it: every function a stable proxy, the table-level wiring applied as before.
-  const stableRow = (row, id) => {
+  const stableRow = (row, id, early) => {
     const out = {};
     Object.keys(row).forEach((name) => {
       const v = row[name];
-      if (name === 'id' || name === 'kind' || name === 'units') return;
+      if (name === 'id' || name === 'kind' || name === 'units' || name === 'tickAhead' || name === 'recordAhead') return;
       if (typeof v === 'function') {
         out[name] = proxy(id, name, (l) => l.byId.get(id)?.[name]);
       } else if (isPlainObject(v)) {
@@ -218,15 +296,19 @@ export default function SetTable({
         : l.byId.get(id)?.onPressWell));
     } else delete out.onPressWell;
     if (onCheck || typeof row.onCheck === 'function') {
-      out.onCheck = proxy(id, '@check', (l) => (l.onCheck
-        ? () => l.onCheck(id)
-        : l.byId.get(id)?.onCheck));
+      out.onCheck = proxy(id, '@check', () => (...args) => check(id, ...args));
     } else delete out.onCheck;
+    if (refuseCheck) out.refuseCheck = proxy('table', '@refuse', (l) => l.refuseCheck);
     if (onRowLayout || typeof row.onLayout === 'function') {
       out.onLayout = proxy(id, '@layout', (l) => (l.onRowLayout
         ? (e) => l.onRowLayout(id, e?.nativeEvent?.layout?.y ?? 0)
         : l.byId.get(id)?.onLayout));
     } else delete out.onLayout;
+    if (early) {
+      out.onCheck = proxy(id, '@early', (l) => () => { const wells = l.byId.get(id)?.wells; if (wells) keep({ touch: touchRef.current, wells }); });
+      out.refuseCheck = proxy(id, '@earlyTouch', () => (touch) => { touchRef.current = touch; return false; });
+      out.onPressWell = proxy(id, '@earlyWell', () => (field) => keep({ field }));
+    }
     return out;
   };
 
@@ -234,17 +316,16 @@ export default function SetTable({
     <View>
       {columnsPinned ? null : <SetColumns kind={kind} units={units} columnsLabel={columnsLabel} />}
 
-      {list.map((row, i) => {
-        const key = row.id ?? `row-${i}`;
-        const edge = blockEdgeOf(list, i);
+      {shown.map((row, i) => {
+        const id = row.id ?? `row-${i}`;
+        const edge = blockEdgeOf(shown, i);
         return (
           <TableRow
-            key={key}
-            row={stableRow(row, key)}
+            key={keysRef.current.keys.get(id)}
+            row={stableRow(row, id, i === follower)}
             blockEdge={edge}
             kind={row.kind ?? kind}
             units={row.units ?? units}
-            animateIn={shownRef.current}
           />
         );
       })}

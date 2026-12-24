@@ -65,6 +65,7 @@ import useTheme from '../../../hooks/useTheme';
 import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import { redesignTokens } from '../../../styles/theme';
 import { useGuideMarker } from '../../../lib/exerciseLoops';
+import { useThumbUrl } from '../../../lib/exerciseThumbs';
 
 const pv = redesignTokens;
 
@@ -83,7 +84,17 @@ const NOTE_LINE_HEIGHT = 28;
 // A no-break space: an empty detail line that still takes one line of the detail role's height.
 const EMPTY_LINE = '\u00A0';
 
-function ToolCell({ cell, onPress, marked, markColor }) {
+// The Guide cell shows the exercise's own still in place of the "i", so the picture is on screen with no surface of its
+// own; an exercise with no still (a custom one) keeps the glyph. The cell is the same size either way.
+function GuideFace({ exercise }) {
+  const t = useTheme();
+  const still = useThumbUrl(exercise, t.resolvedTheme === 'light' ? 'light' : 'dark');
+  return still
+    ? <ExerciseThumb exercise={exercise} style={styles.guideStill} />
+    : <Icon name={TOOLBAR_CELLS[0].icon} role="row" />;
+}
+
+function ToolCell({ cell, onPress, marked, markColor, exercise }) {
   return (
     <Press
       testID={cell.testID}
@@ -93,7 +104,7 @@ function ToolCell({ cell, onPress, marked, markColor }) {
       disabled={!onPress}
       style={styles.tool}
     >
-      <Icon name={cell.icon} role="row" />
+      {exercise ? <GuideFace exercise={exercise} /> : <Icon name={cell.icon} role="row" />}
       <Type role="detailSmall" numberOfLines={1} style={styles.toolLabel}>{cell.title}</Type>
       {marked ? <View testID={`${cell.testID}-marker`} pointerEvents="none" style={[styles.toolMarker, { borderColor: markColor }]} /> : null}
     </Press>
@@ -168,7 +179,7 @@ export default function ExerciseHeader({
         {rows.map((row, i) => (
           <View key={row[0].key} style={[styles.toolRow, i > 0 ? styles.toolRowNext : null]}>
             {row.map((cell) => (
-              <ToolCell key={cell.key} cell={cell} onPress={handlers[cell.prop]} marked={guideUnopened && cell.key === 'guide'} markColor={t.colors.marker} />
+              <ToolCell key={cell.key} cell={cell} onPress={handlers[cell.prop]} marked={guideUnopened && cell.key === 'guide'} markColor={t.colors.marker} exercise={cell.key === 'guide' ? guideExercise : null} />
             ))}
           </View>
         ))}
@@ -231,6 +242,8 @@ const styles = StyleSheet.create({
     paddingVertical: pv.space.xs,
     borderRadius: pv.round.secondary,
   },
+  // A little larger than the glyph it stands for; the margin gives that back, so its label lines up with the others.
+  guideStill: { width: 30, height: 30, marginVertical: -pv.space.xs },
   toolLabel: { textAlign: 'center' },
   // Drawn over the cell's own bounds, so nothing moves.
   // sweep-allow container-border: the founder's 1 dp not-opened-yet outline on the Guide cell (D246)

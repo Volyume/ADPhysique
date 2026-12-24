@@ -186,7 +186,7 @@ export function buildCards(data, units, { neutral = false, lifetime = null } = {
       subline: partial ? 'Most-trained exercises so far' : 'Most-trained exercises this year',
       rows: data.topExercises.slice(0, 5).map(ex => ({
         primary: ex.name,
-        secondary: `${ex.sets.toLocaleString('en-GB')} sets`,
+        secondary: `${ex.sets.toLocaleString('en-GB')} ${plural(ex.sets, 'set')}`,
       })),
     });
   }
@@ -294,7 +294,7 @@ export function buildMonthCards(data, units, { label = 'This month', neutral = f
     content.push({
       type: 'list', icon: 'flame', tone: 'warning',
       headline: 'Your top lifts', subline: 'Most-trained this month',
-      rows: data.topExercises.slice(0, 5).map(ex => ({ primary: ex.name, secondary: `${ex.sets.toLocaleString('en-GB')} sets` })),
+      rows: data.topExercises.slice(0, 5).map(ex => ({ primary: ex.name, secondary: `${ex.sets.toLocaleString('en-GB')} ${plural(ex.sets, 'set')}` })),
     });
   }
 
@@ -385,7 +385,7 @@ export function buildWeekCards(data, units, { label = 'This week', neutral = fal
     content.push({
       type: 'list', icon: 'flame', tone: 'warning',
       headline: 'Your top lifts', subline: 'Most-trained this week',
-      rows: data.topExercises.slice(0, 5).map(ex => ({ primary: ex.name, secondary: `${ex.sets.toLocaleString('en-GB')} sets` })),
+      rows: data.topExercises.slice(0, 5).map(ex => ({ primary: ex.name, secondary: `${ex.sets.toLocaleString('en-GB')} ${plural(ex.sets, 'set')}` })),
     });
   }
 
@@ -471,7 +471,7 @@ export function buildBlockCards(data, units) {
     type: 'stat', icon: 'layers', tone: 'primary',
     value: data.totalSessions.toLocaleString('en-GB'),
     unit: data.totalSessions === 1 ? 'workout' : 'workouts',
-    caption: `${joinDot(`${int(data.totalSets)} sets`, `${loadTotal(Number(data.tonnage) || 0, u)} moved`)}.`,
+    caption: `${joinDot(`${int(data.totalSets)} ${plural(data.totalSets, 'set')}`, `${loadTotal(Number(data.tonnage) || 0, u)} moved`)}.`,
   });
 
   // FB-23 (D96): "Recover well, then go again" told a user who had just

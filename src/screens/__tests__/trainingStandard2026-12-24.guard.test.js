@@ -23,9 +23,9 @@ describe('starting', () => {
   });
 
   test("the first row opens on the plan's own reps, and the entry baseline agrees with it", () => {
-    expect(LOGGER).toContain('const openingReps = routineExercise?.recommendedRepsMin || DEFAULT_SET.reps;');
-    expect(LOGGER).toContain('setCurrentSet({ ...DEFAULT_SET, reps: openingReps });');
-    expect(LOGGER).toContain('seededEntryRef.current = { weight: DEFAULT_SET.weight, reps: openingReps };');
+    expect(LOGGER).toContain('const opensAt = openingReps({ exercise, plan: routineExercise });');
+    expect(LOGGER).toContain('setCurrentSet({ ...DEFAULT_SET, reps: opensAt });');
+    expect(LOGGER).toContain('seededEntryRef.current = { weight: DEFAULT_SET.weight, reps: opensAt };');
   });
 
   test('"First time on this lift" waits until this lift\'s history has been read', () => {

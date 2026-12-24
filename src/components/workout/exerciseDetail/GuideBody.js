@@ -21,7 +21,7 @@ import { instructionsFor } from '../../../lib/exerciseInstructions';
 import { formTipFor } from '../../../lib/formTips';
 import { splitInstructionSteps } from '../../exercise/detailFormat';
 import { redesignTokens as pv } from '../../../styles/theme';
-import { formatRange } from '../../../lib/displayFormat';
+import { formatRange, plural } from '../../../lib/displayFormat';
 import { Panel } from './parts';
 
 // `current`: the narrated step (D248), marked by a thin amber leading rule drawn in the panel's padding, so nothing moves.
@@ -108,7 +108,7 @@ export default function GuideBody({
   const [step, setStep] = useState(null);
   const routineNotes = routineExercise?.notes || null;
   const prescription = routineExercise?.recommendedSets
-    ? `${adjustedSetCount || routineExercise.recommendedSets} ${Number(adjustedSetCount || routineExercise.recommendedSets) === 1 ? 'set' : 'sets'} · ${formatRange(routineExercise.recommendedRepsMin, routineExercise.recommendedRepsMax)} reps`
+    ? `${adjustedSetCount || routineExercise.recommendedSets} ${plural(adjustedSetCount || routineExercise.recommendedSets, 'set')} · ${formatRange(routineExercise.recommendedRepsMin, routineExercise.recommendedRepsMax)} reps`
     : null;
   const lastTrained = sessionAdjustment?.signals?.lastTrainedAt
     ? `Last trained ${new Date(sessionAdjustment.signals.lastTrainedAt).toLocaleDateString(undefined, { weekday: 'long' })}.`
@@ -128,7 +128,7 @@ export default function GuideBody({
           signal={lastTrained}
           action={sessionAdjustment.setDelta !== 0 && onRevertAdjustment ? {
             label: 'Use planned sets instead',
-            accessibilityLabel: `Use planned sets instead. ${routineExercise?.recommendedSets ?? ''} sets as written.`,
+            accessibilityLabel: `Use planned sets instead. ${routineExercise?.recommendedSets ?? ''} ${plural(routineExercise?.recommendedSets, 'set')} as written.`,
             onPress: onRevertAdjustment,
           } : null}
         />

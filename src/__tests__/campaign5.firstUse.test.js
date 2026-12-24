@@ -721,7 +721,7 @@ describe('BLOCK: the first block explains itself and never advances on its own (
     // it is handed `canShowSummary` (a block id) on a post-recovery decision.
     expect(plans).toMatch(/canShowSummary=\{!!activeBlockId\}/);
     expect(read('components/train/BlockDecisionPanel.js')).toMatch(/canShowSummary \? \(/);
-    expect(plans).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'BlockReflection', \{ mesocycleId: activeBlockId \}\)/);
+    expect(plans).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'BlockReflection', \{ mesocycleId: activeBlockId, returnToTab: 'PlansTab' \}\)/);
   });
 
   test('block bests are labelled as bests, and the progress figure compares like for like', () => {
@@ -1342,27 +1342,13 @@ describe('DENSITY: the wizard explains each step once (C5-P36-01/02/03, D96)', (
 });
 
 describe('HIERARCHY: two instructional sheets never stack (C5-P37-02, D96)', () => {
-  test('each auto-firing sheet defers while the other is open, and re-fires after', () => {
+  // RE-PINNED (owner's ruling, 24 Dec 2026: per side by default, no question): the per-side sheet is gone, so
+  // the superset one is the only sheet that opens by itself and there is nothing for it to stack on.
+  test('the superset sheet is the only one that opens by itself, once', () => {
     const src = read('screens/ActiveWorkoutScreen.js');
-    // Generated plans really do pair unilateral accessories into supersets
-    // (assignSupersets excludes beginners only), so the exposed case is an
-    // intermediate or advanced user's FIRST session.
-    expect(src).toContain('if (unilateralSheetOpenRef.current) return;');
-    expect(src).toContain('if (supersetSheetOpenRef.current) return;');
-    // The refs are set beside each setState, so the guard holds inside the
-    // same commit, where the state has not landed yet.
-    expect(src).toMatch(/supersetSheetOpenRef\.current = true;\s*\n\s*setSupersetHeadsUp\(\{/);
-    expect(src).toMatch(/unilateralSheetOpenRef\.current = true;\s*\n\s*setUnilateralSuggest\(\{/);
-    // Each effect re-runs when the other sheet closes, so the deferred one
-    // arrives at its next natural moment rather than being lost.
-    expect(src).toMatch(/\}, \[currentSGI, pairedExerciseName, exercise\?\.name, unilateralSuggest\]\);/);
-    // supersetHeadsUp must stay a dependency (that is what re-fires the
-    // deferred walkthrough); the array may carry others beside it, and
-    // does since the 2026-08-21 laterality guard joined it.
-    expect(src).toMatch(/unilateralPrefsLoaded, unilateralAsked, supersetHeadsUp[^\]]*\]\);/);
-    // Both one-time acknowledgement rules survive untouched.
+    expect(src).not.toMatch(/setUnilateralSuggest|unilateralSheetOpenRef/);
     expect(src).toContain('acknowledgedSupersetsRef.current.add(currentSGI);');
-    expect(src).toContain('acknowledgedUnilateralRef.current.add(exercise.id);');
+    expect(src).toContain('supersetWalkthroughSeenRef.current = true;');
   });
 });
 
@@ -1485,12 +1471,19 @@ describe('LOGGER: the first session states its effort target and its own words (
     // The swap path resets history by construction and seeds from the newly
     // swapped exercise's own rep band, unaffected by Campaign 20 - still the
     // bottom of the band, still feeding seededEntryRef.
-    expect(src).toContain('reps: newRepMin || DEFAULT_SET.reps');
+    // RE-POINTED (24 Dec 2026): the opening count is worked out by lib/openingReps, so a timed exercise opens on a time.
+    // It is given the band's bottom, and for a reps exercise answers with it, or the default set's reps when there is none.
+    expect(src).toContain('const swapReps = openingReps({ exercise: newExercise, plan: { ...rebuiltRoutineEx, recommendedRepsMin: newRepMin } });');
+    expect(src).toContain('reps: swapReps,');
+    const { openingReps } = require('../lib/openingReps');
+    const press = { exerciseType: 'weight_reps' };
+    expect(openingReps({ exercise: press, plan: { recommendedRepsMin: 6, recommendedRepsMax: 10 } })).toBe(6);
+    expect(openingReps({ exercise: press, plan: { recommendedRepsMin: null } })).toBe(Number(src.match(/const DEFAULT_SET = \{[^}]*?reps: (\d+)/)[1]));
     expect(src).not.toContain('reps: newRepMax');
     // LOC-860 (F-179): the swap now carries the slot's weight as a suggestion
     // (carriedStart, null when there is none, so the weight falls back to the
     // default as before); the reps law above is unchanged.
-    expect(src).toContain('seededEntryRef.current = { weight: carriedStart ?? DEFAULT_SET.weight, reps: newRepMin || DEFAULT_SET.reps }');
+    expect(src).toContain('seededEntryRef.current = { weight: carriedStart ?? DEFAULT_SET.weight, reps: swapReps }');
     // Campaign 20 Phase 2 (live set prescription resolver, commit d9f8d105
     // onward): the zero-history loader branch now seeds through
     // resolveSetPrescription (src/lib/livePrescription.js), which pins the

@@ -266,10 +266,10 @@ describe('the app never PROPOSES work the user has just ruled out', () => {
     expect(isSideCarvedAvailable(stateOf([]), oneSideLoadable)).toBe(false);
   });
 
-  it('the workout screen holds its own both-sides suggestion for exactly those', () => {
-    // The per-side prompt says "Do the same reps on each side", which is
-    // the one thing a user with a one-sided rule cannot do. It is the
-    // APP's suggestion that is held; the manual toggle stays, because an
+  it('the workout screen holds its own both-sides default for exactly those', () => {
+    // RE-PINNED (owner's ruling, 24 Dec 2026: per side by default, no question).
+    // Per side means the same reps on each side, which is the one thing a user
+    // with a one-sided rule cannot do. It is the APP's default that is held; the manual toggle stays, because an
     // explicit choice is the user's to make.
     const src = fs.readFileSync(
       path.resolve(__dirname, '../../../screens/ActiveWorkoutScreen.js'), 'utf8',
@@ -279,17 +279,13 @@ describe('the app never PROPOSES work the user has just ruled out', () => {
     // are restricted, and that is the strongest case for holding the
     // prompt, not an exemption. The one-side-at-a-time NOTE keeps
     // isSideCarvedAvailable.
-    expect(src).toMatch(/if \(sidedRuleBearsOnThis\) return;/);
-    expect(src).not.toMatch(/if \(carvedForOneSide\) return;/);
+    expect(src).toMatch(/sidedRule: sidedRuleBearsOnThis/);
+    expect(src).not.toMatch(/sidedRule: carvedForOneSide/);
     expect(src).toMatch(/sidedRuleTouches\(intentState\.capability, judgedExercise\)/);
     // F1 (adversarial review): judged on the library-RESOLVED row - the
     // entry's own partial exercise had no unilateralLoadable column, so
     // this answered false for every planned row and the hold never held.
     expect(src).toMatch(/isSideCarvedAvailable\(intentState\.capability, judgedExercise\)/);
-    // The guard sits inside the suggestion effect, before the ask.
-    const effect = src.slice(src.indexOf('const acknowledgedUnilateralRef'), src.indexOf('Log this one side at a time?'));
-    expect(effect.length).toBeGreaterThan(200);
-    expect(effect).toMatch(/sidedRuleBearsOnThis/);
     // The manual per-side toggle is untouched. (D228 item 9, monolith first
     // cut: its overflow row moved to SessionSheets.js.)
     const sheets = fs.readFileSync(

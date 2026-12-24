@@ -1,3 +1,4 @@
+// RE-POINTED (lead ruling 2026-12-24): text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * Snapshot tests for whyThisTemplates outputs after the Move 0.5 voice
  * retrofit. Locks the new strings so an accidental rewrite or regression
@@ -29,13 +30,13 @@ import {
 
 describe('whyThisTemplates: locked output snapshots', () => {
   test('getTimeCrunchMessage cuts and trims', () => {
-    expect(getTimeCrunchMessage(['Bench press'], 0.3, 45)).toMatchInlineSnapshot(`"Rest cut by 30%. Bench press removed to fit your time. Estimated session: 45 minutes."`);
-    expect(getTimeCrunchMessage(['Lateral raise', 'Face pull'], 0.2, 40)).toMatchInlineSnapshot(`"Rest cut by 20%. Lateral raise and Face pull removed to fit your time. Estimated session: 40 minutes."`);
-    expect(getTimeCrunchMessage([], 0.25, 50)).toMatchInlineSnapshot(`"Rest cut by 25%. Estimated session: 50 minutes."`);
+    expect(getTimeCrunchMessage(['Bench press'], 0.3, 45)).toMatchInlineSnapshot(`"Rest cut by 30%. Bench press removed to fit your time. Estimated workout: 45 minutes."`);
+    expect(getTimeCrunchMessage(['Lateral raise', 'Face pull'], 0.2, 40)).toMatchInlineSnapshot(`"Rest cut by 20%. Lateral raise and Face pull removed to fit your time. Estimated workout: 40 minutes."`);
+    expect(getTimeCrunchMessage([], 0.25, 50)).toMatchInlineSnapshot(`"Rest cut by 25%. Estimated workout: 50 minutes."`);
   });
 
   test('getSplitRationale unchanged (structural, no decision attributed)', () => {
-    expect(getSplitRationale('full_body')).toContain('Every session trains all your muscle groups');
+    expect(getSplitRationale('full_body')).toContain('Every workout trains all your muscle groups');
     expect(getSplitRationale('upper_lower')).toContain('Alternating upper and lower');
     expect(getSplitRationale('ppl')).toContain('Push, Pull, Legs');
   });
@@ -68,14 +69,14 @@ describe('whyThisTemplates: locked output snapshots', () => {
 
   test('getStarterSessionMessage frames the subset honestly (COMP-013)', () => {
     expect(getStarterSessionMessage('Back + Delts (Width)', 4, 2)).toMatchInlineSnapshot(
-      `"Short version of Back + Delts (Width): 4 exercises, 2 sets each. The full session starts next time."`
+      `"Short version of Back + Delts (Width): 4 exercises, 2 sets each. The full workout starts next time."`
     );
     expect(getStarterSessionMessage('Lower + Abs', 1, 2)).toMatchInlineSnapshot(
-      `"Short version of Lower + Abs: 1 exercise, 2 sets each. The full session starts next time."`
+      `"Short version of Lower + Abs: 1 exercise, 2 sets each. The full workout starts next time."`
     );
     // missing name → safe generic, never a broken string
     expect(getStarterSessionMessage(null, 3)).toMatchInlineSnapshot(
-      `"Short version of your plan: 3 exercises, 2 sets each. The full session starts next time."`
+      `"Short version of your plan: 3 exercises, 2 sets each. The full workout starts next time."`
     );
   });
 

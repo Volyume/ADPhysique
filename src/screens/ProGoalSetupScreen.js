@@ -37,9 +37,13 @@ import { parseShowDate } from '../lib/contestCountdown';
 import { localDayKey } from '../lib/dayKey';
 import PhotoDatePicker from '../components/PhotoDatePicker';
 import { PROTEIN_APPROACHES, ADVANCED_PROTEIN_GOALS } from '../lib/nutritionEngine';
-import { saveGoalPhase, goalChangeSummaryParams } from '../lib/goalPhaseSave';
+import { previewGoalPhase, goalChangeSummaryParams } from '../lib/goalPhaseSave';
+import { goalsOffered } from '../lib/deficitHold';
+import useDeficitHold from '../hooks/useDeficitHold';
+import { setGoalReviewSaved } from '../lib/goalReview';
+import { logError } from '../lib/errorLog';
 import {
-  getNutritionTargets, getMorningWeightsLast14Days, getActivePeakWeekPlan, setPeakWeekShowDate,
+  getNutritionTargets, getMorningWeightsLast14Days, getActivePeakWeekPlan,
 } from '../lib/database';
 import { computeEWMA } from '../lib/weeklyCoach';
 import { formatBodyWeight } from '../lib/units';
@@ -67,10 +71,9 @@ export default function ProGoalSetupScreen({ navigation }) {
   const coachingSetUp = useCoachingSetUp();
   const toast = useToast();
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
-  const { user, userProfile, saveLocalProfile, bodyWeightUnits } = useAppStore(useShallow(s => ({
+  const { user, userProfile, bodyWeightUnits } = useAppStore(useShallow(s => ({
     user: s.user,
     userProfile: s.userProfile,
-    saveLocalProfile: s.saveLocalProfile,
     bodyWeightUnits: s.bodyWeightUnits,
   })));
 
@@ -184,7 +187,10 @@ export default function ProGoalSetupScreen({ navigation }) {
 
   const suggestedApproach = ADVANCED_PROTEIN_GOALS.includes(selectedGoal) ? 'advanced' : 'optimised';
   const showDateApplicable = isCompetitionGoal(selectedGoal);
-  const canSave = selectedPhase !== null;
+  // Founder ruling 24 Dec 2026: under 18, or under a BMI of 18.5, losing fat is not offered. A saved phase that is no
+  // longer offered is not carried into a new save: the person picks one that is.
+  const phases = goalsOffered(TRAINING_PHASES, useDeficitHold(navigation));
+  const canSave = phases.some((p) => p.value === selectedPhase);
 
   // Pre-fill the show date from the active peak-week plan, if one exists.
   useEffect(() => {
@@ -207,57 +213,59 @@ export default function ProGoalSetupScreen({ navigation }) {
   );
   const { allowLeave } = useUnsavedChangesGuard(navigation, dirty);
 
-  async function handleSave() {
+  async function handleReview() {
     if (savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
     try {
-      await runSave();
+      await openReview();
+    } catch (e) {
+      logError('ProGoalSetupScreen.review', e, { userId: user?.id });
+      toast.show('Your changes could not be worked out. Please try again.', { variant: 'warning' });
     } finally {
       savingRef.current = false;
       setSaving(false);
     }
   }
 
-  async function runSave() {
+  async function openReview() {
     if (!canSave) return;
 
-    // B4: validate the optional show date up front so nothing half-saves.
+    // B4: validate the optional show date up front so nothing
+    // unreadable reaches the review.
     const trimmedShowDate = showDateInput.trim();
     if (showDateApplicable && trimmedShowDate && parseShowDate(trimmedShowDate) === null) {
       toast.show('Choose the show date again.', { variant: 'warning' });
       return;
     }
 
-    const { updatedProfile, previousProfile, previousTargets, nextTargets } = await saveGoalPhase({
-      user, userProfile, selectedPhase, proteinApproach, saveLocalProfile,
-      notify: (message, opts) => toast.show(message, opts),
+    // Nothing is saved here: the review shows what would change and holds the Save button, and Back
+    // returns to this form with the edits still in it.
+    const { previousProfile, previousTargets, nextTargets, heldReason } = await previewGoalPhase({
+      user, userProfile, selectedPhase, proteinApproach,
     });
-    // Our own save is not "another screen": keep the reload check quiet.
-    seededSigRef.current = setupFormSignature(updatedProfile, COACH_FORM_FIELDS);
-    setSetupReloaded(false);
-
-    // B4: store or clear the show date on the active peak-week plan row.
-    // Best effort: the goal save must not fail on this.
-    if (user?.id && showDateApplicable) {
-      try {
-        await setPeakWeekShowDate(user.id, trimmedShowDate || null);
-      } catch (_) {
-        toast.show('Goal saved, but the show date could not be stored. Please try again from this screen.', { variant: 'warning' });
-      }
-    }
+    setGoalReviewSaved((updatedProfile) => {
+      // Our own save is not "another screen": keep the reload check quiet, and leave without asking.
+      seededSigRef.current = setupFormSignature(updatedProfile, COACH_FORM_FIELDS);
+      setSetupReloaded(false);
+      allowLeave();
+    });
 
     // The plan is not part of this save: the phase is no input to the plan
     // builder, and the category and every training field are set on Adjust
     // training plan, which previews and rebuilds. The summary says so.
-    allowLeave();
-    navigation.replace('GoalChangeSummary', goalChangeSummaryParams({
-      previousProfile, previousTargets, nextTargets, selectedPhase, proteinApproach,
-    }));
+    navigation.navigate('GoalChangeSummary', {
+      ...goalChangeSummaryParams({ previousProfile, previousTargets, nextTargets, selectedPhase, proteinApproach }),
+      review: {
+        selectedPhase, proteinApproach, heldReason,
+        // B4: stored or cleared with the goal, on the active peak-week plan row.
+        ...(showDateApplicable ? { showDate: trimmedShowDate || null } : {}),
+        showDateChanged: showDateApplicable && trimmedShowDate !== seed.showDate.trim(),
+      },
+    });
   }
 
-  // The save writes the goal, phase, protein target and targets, then opens the summary of what
-  // changed. Same words as the owner's Stage 2 answer for item 10.
+  // Opens the review of what would change; the review saves. Same words as the owner's Stage 2 answer for item 10.
   const primaryLabel = 'Review and save';
 
   // F-140: the person's own body-weight setting. The profile carries the explicit choice (the
@@ -336,7 +344,7 @@ export default function ProGoalSetupScreen({ navigation }) {
         <Card padding="lg">
           <Dropdown
             value={selectedPhase}
-            options={TRAINING_PHASES.map(p => ({ value: p.value, label: p.label, sub: p.detail }))}
+            options={phases.map(p => ({ value: p.value, label: p.label, sub: p.detail }))}
             onChange={setSelectedPhase}
             placeholder="Choose your focus"
             style={styles.inPanelField}
@@ -398,10 +406,10 @@ export default function ProGoalSetupScreen({ navigation }) {
         ) : null}
 
         {/* Wave A B4: the next check-in is a date, not an abstract future event. Same prefs
-            source the check-in screen reads. F-140: the line agrees with the button: saving
-            updates the targets, then the summary shows what changed. */}
+            source the check-in screen reads. The line agrees with the button: you see
+            the new targets first, and nothing is saved until you confirm them. */}
         <Type role="detail" tone="muted" style={displayWeightKg ? styles.footerNoteNext : styles.footerNoteIn}>
-          Saving updates your calorie and protein targets straight away, then shows what changed.
+          Next you see your new calorie and protein targets. Nothing is saved until you confirm.
           {nextCheckinLabel
             ? ` Your coach adjusts at your next check-in on ${nextCheckinLabel}.`
             : ' Your coach adjusts at the next check-in.'}
@@ -411,7 +419,7 @@ export default function ProGoalSetupScreen({ navigation }) {
         <View style={styles.cta}>
           <Button
             title={primaryLabel}
-            onPress={handleSave}
+            onPress={handleReview}
             loading={saving}
             disabled={!canSave || saving}
             disabledReason="Choose what you are focused on to continue"

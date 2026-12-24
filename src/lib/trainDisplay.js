@@ -12,6 +12,7 @@
  */
 import { SESSION_STATE, sessionDisplayName } from './blockProgression';
 import { safeDate, safeFormatDate } from './safeFormat';
+import { workoutMinutes } from './format';
 import { splitLabel } from './planDiff';
 
 /**
@@ -82,8 +83,8 @@ export function recentSessionDetail(workout, setCount, now = Date.now()) {
     const ago = Math.round((day(now) - day(at)) / 86400000);
     parts.push(ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : safeFormatDate(at, 'EEE d MMM'));
   }
-  const minutes = Number(workout?.durationMinutes);
-  if (Number.isFinite(minutes) && minutes > 0) parts.push(`${Math.round(minutes)} min`);
+  const time = workoutMinutes(workout?.durationMinutes);
+  if (time) parts.push(time);
   const sets = Number(setCount);
   if (Number.isFinite(sets) && sets > 0) parts.push(`${sets} set${sets === 1 ? '' : 's'}`);
   return parts.join(' · ');

@@ -1,3 +1,4 @@
+// RE-POINTED (lead ruling 2026-12-24): coach text says "workout", not "session"; the wording pins below follow.
 /**
  * coachLongitudinal.test.js — Campaign 18 job 17.
  *
@@ -121,7 +122,7 @@ describe('ATHLETE B: under-eating user -> the prescription was never tested', ()
   test('their TRAINING is untouched and still described normally', () => {
     for (const w of weeks) {
       expect(w.context.training.execution.signal).toBe(SIGNAL.GOOD);
-      expect(storyLines(story(w)).join(' ')).toMatch(/You trained 4 of 4 sessions/);
+      expect(storyLines(story(w)).join(' ')).toMatch(/You did 4 of 4 workouts/);
     }
   });
 

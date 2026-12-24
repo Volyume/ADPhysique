@@ -217,6 +217,14 @@ export default function StartChoiceScreen({ navigation }) {
           })}
         </View>
 
+        {/* Offered while the history is still in the other app; Settings, Your data has it for later. */}
+        <Button
+          variant="tertiary"
+          fullWidth={false}
+          title="Import from Hevy or Strong"
+          onPress={() => navigation.navigate('Import')}
+          testID="start-choice-import"
+        />
       </ScrollView>
       <View style={[styles.cta, { paddingHorizontal: t.screenPadding }]}>
         <Button

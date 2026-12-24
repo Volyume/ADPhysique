@@ -51,7 +51,7 @@ import {
 } from '../../styles/theme';
 import { touchTarget } from '../../styles/layout';
 import { todayLocalKey, localDayKey } from '../../lib/dayKey';
-import { formatNumber, formatWithUnit, kg, kgByReps, loadTotal, toStoredKg } from '../../lib/format';
+import { formatNumber, formatWithUnit, kg, kgByReps, loadTotal, toStoredKg, workoutMinutes } from '../../lib/format';
 import { postTimeLabel } from '../../lib/community/postTime';
 import { respectFailureLine } from '../../lib/community/restriction';
 
@@ -124,11 +124,10 @@ export function postRowLines(post, { detail = false, viewerUnits = null } = {}) 
     }
     case 'session': {
       const prCount = count(p.prCount);
-      const minutes = count(p.duration);
       const sets = count(p.workingSets);
       const volume = count(p.tonnage);
       const stats = [
-        minutes > 0 ? `${minutes} min` : null,
+        workoutMinutes(p.duration),
         sets > 0 ? plural(sets, 'set', 'sets') : null,
         volume > 0 ? (viewerUnits ? loadTotal(w(volume), units) : formatWithUnit(formatNumber(Math.round(volume)), units)) : null,
         prCount > 0 ? plural(prCount, 'PR', 'PRs') : null,

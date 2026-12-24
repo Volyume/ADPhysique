@@ -280,9 +280,12 @@ export function preloadRestBeeps() {
 
 /**
  * Release sound resources. Called when the workout ends to free native
- * audio buffers. Idempotent, safe to call when nothing is loaded.
+ * audio buffers, and before Volyume restarts itself (Display, Appearance): expo-av lets go of a loaded sound on the
+ * wrong thread during a restart, which stops the restart on an empty screen. Safe to call when nothing is loaded.
  */
 export async function unloadRestBeeps() {
+  // Sounds still being made ready are waited for, or they would be loaded just after everything was let go.
+  if (preloadPromise) { try { await preloadPromise; } catch (_) { /* nothing loaded */ } }
   if (!soundsCache) return;
   const cache = soundsCache;
   soundsCache = null;

@@ -7,6 +7,7 @@ import useAppStore from '../store/useAppStore';
 import { colors, withAlpha, alpha, spacing, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { logError } from '../lib/errorLog';
+import { unloadRestBeeps } from '../lib/restSound';
 import { SettingsPage, SettingRow, SectionHeader, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
 import ChipRow from '../components/ChipRow';
 import * as haptics from '../lib/haptics';
@@ -72,6 +73,8 @@ export default function SettingsDisplayScreen() {
             haptics.selection();
             await setAccessibilityPref('appearance', opt.value);
             try {
+              // The rest sounds are let go first: a loaded one stops the restart on an empty screen (24 Dec 2026).
+              await unloadRestBeeps();
               // eslint-disable-next-line global-require
               await require('expo-updates').reloadAsync();
             } catch (e) {

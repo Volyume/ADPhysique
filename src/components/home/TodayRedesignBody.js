@@ -17,7 +17,8 @@ import ScreenHeader from '../ScreenHeader';
 import { SkeletonCard } from '../Skeleton';
 import TodayLine from './TodayLine';
 import { TodayAttentionRow } from './TodayDesign';
-import { TodayHeaderDoors, TodayOfflineNotice } from './TodayHeaderParts';
+import { TodayHeaderDoors, TodayOfflineNotice, TodayRestoreNotice } from './TodayHeaderParts';
+import useDeviceRestore from '../../hooks/useDeviceRestore';
 import { formatDate } from '../../lib/displayFormat';
 import { redesignTokens } from '../../styles/theme';
 
@@ -31,9 +32,15 @@ export const LOAD_ERROR_TEXT = 'Some of Today did not load.';
  *   offer: any, week: any, coaching: any, lastWorkout: any, community: any, plateau: any,
  *   loadError?: boolean, onRetry?: (() => void)|null, now?: Date }} props
  */
-export default function TodayRedesignBody({
-  navigation, loading, line, hero, weighIn, offer, week, coaching, lastWorkout, community, plateau, loadError = false, onRetry = null, now,
-}) {
+export default function TodayRedesignBody({ navigation, loadError = false, onRetry = null, now, ...regions }) {
+  const restore = useDeviceRestore();
+  // On a new phone a region stays a skeleton until its own data lands, never "Choose your plan" or "Not logged".
+  const { loading, week, coaching, lastWorkout, community, plateau } = regions;
+  const { waitingForPlan } = restore;
+  const line = waitingForPlan ? null : regions.line;
+  const offer = waitingForPlan ? null : regions.offer;
+  const hero = waitingForPlan && !loading ? <SkeletonCard height={160} /> : regions.hero;
+  const weighIn = restore.waitingForWeighIns ? null : regions.weighIn;
   const blocks = [
     { key: 'week', node: week },
     { key: 'coaching', node: coaching },
@@ -47,6 +54,7 @@ export default function TodayRedesignBody({
         right={<TodayHeaderDoors navigation={navigation} />}
       />
       <TodayOfflineNotice />
+      <TodayRestoreNotice restore={restore} />
       {loadError && !loading ? (
         <TodayAttentionRow text={LOAD_ERROR_TEXT} actionLabel="Try again" onPress={onRetry ?? undefined} accessibilityLabel="Some of Today did not load. Try again." testID="today-load-error" />
       ) : null}

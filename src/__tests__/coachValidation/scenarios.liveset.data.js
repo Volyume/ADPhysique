@@ -644,7 +644,7 @@ export const SCENARIOS = [
       position: 1,
     },
     must: [
-      { kind: 'equals', path: 'weight', equals: 72 }, // capped at 80 × 0.9, no advance
+      { kind: 'equals', path: 'weight', equals: 70 }, // capped at 80 × 0.9 = 72, rounded down to a loadable 70, no advance
       { kind: 'equals', path: 'provenance', equals: 'SENIOR_RECOVERY_HOLD' },
     ],
   },

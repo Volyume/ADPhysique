@@ -32,6 +32,9 @@ jest.mock('../../../lib/observability', () => ({ audit: jest.fn() }));
 jest.mock('../../../lib/errorLog', () => ({ logInfo: jest.fn(), logError: jest.fn() }));
 jest.mock('../../../lib/haptics', () => ({ selection: jest.fn(), impact: jest.fn(), success: jest.fn(), warning: jest.fn(), error: jest.fn() }));
 
+const mockToast = jest.fn();
+jest.mock('../../Toast', () => ({ useToast: () => ({ show: (...a) => mockToast(...a) }) }));
+
 import AuthSheet from '../AuthSheet';
 import BottomSheet from '../../BottomSheet';
 import { signInWithApple, signInWithGoogle, signUpWithEmail } from '../../../lib/supabase';
@@ -71,7 +74,7 @@ test('a sign-up that needs confirming keeps the sign-in form but does not say "W
   expect(field(tree, 'Password')).toBeDefined();
   // ...but the sheet says what has just happened, not "Welcome back".
   expect(allText(tree)).toContain('Check your email');
-  expect(allText(tree)).toContain('Open the link in your email, then sign in here.');
+  expect(allText(tree)).toMatch(/Open the link we sent to new@\u200b?example\.com, then sign in here\./);
   expect(allText(tree)).not.toContain('Welcome back');
   expect(allText(tree)).not.toContain('Sign in to pick up where you left off.');
   // The confirm instruction stays on screen (E-8).
@@ -87,10 +90,10 @@ test('a duplicate address still lands on sign-in, as "Welcome back": the person 
   await signUpByEmail(tree);
   expect(control(tree, 'Sign in with email')).toBeDefined();
   expect(allText(tree)).toContain('Welcome back');
-  expect(allText(tree)).not.toContain('Open the link in your email');
+  expect(allText(tree)).not.toContain('Open the link we sent');
 });
 
-test('a sign-up that returns a session changes nothing: still the create-account sheet', async () => {
+test('a sign-up that returns a session: still the create-account sheet, and the address is said back once', async () => {
   signUpWithEmail.mockResolvedValue({
     data: { user: { id: 'u3' }, session: { access_token: 'x' } },
     error: null,
@@ -100,6 +103,7 @@ test('a sign-up that returns a session changes nothing: still the create-account
   expect(control(tree, 'Create account with email')).toBeDefined();
   expect(allText(tree)).toContain('Create your account');
   expect(allText(tree)).not.toContain('Welcome back');
+  expect(mockToast.mock.calls.filter(([text]) => /new@example\.com/.test(text))).toHaveLength(1);
 });
 
 test('Apple and Google, cancelled or refused, leave the create-account sheet as it was', async () => {
@@ -130,7 +134,7 @@ test('switching mode after a pending sign-up clears the pending heading', async 
   expect(allText(tree)).toContain('Check your email');
   act(() => { control(tree, 'Switch to creating an account').props.onPress(); });
   expect(allText(tree)).toContain('Create your account');
-  expect(allText(tree)).not.toContain('Open the link in your email, then sign in here.');
+  expect(allText(tree)).not.toContain('Open the link we sent');
   act(() => { control(tree, 'Switch to signing in').props.onPress(); });
   expect(allText(tree)).toContain('Welcome back');
 });
@@ -146,7 +150,7 @@ test('closing and reopening starts clean in the mode the caller asked for', asyn
   act(() => { tree.update(<AuthSheet visible onClose={() => {}} initialMode="signup" />); });
   expect(allText(tree)).toContain('Create your account');
   expect(allText(tree)).not.toContain('Check your email to confirm');
-  expect(allText(tree)).not.toContain('Open the link in your email, then sign in here.');
+  expect(allText(tree)).not.toContain('Open the link we sent');
   // And a caller that asks for sign-in gets "Welcome back".
   act(() => { tree.update(<AuthSheet visible={false} onClose={() => {}} initialMode="signin" />); });
   act(() => { tree.update(<AuthSheet visible onClose={() => {}} initialMode="signin" />); });

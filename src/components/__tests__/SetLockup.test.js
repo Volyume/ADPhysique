@@ -191,7 +191,10 @@ describe('the sites that write or draw a set use the one helper and the one comp
     expect(src).not.toMatch(/reps @|\} reps\$\{[^}]*@/);
     // RE-POINTED (LOC-1090, F-174): the banners write the stored kilograms through showSet (lib/gymLoad), which
     // converts for a pound user and calls kgByReps for the writing, so the set is still written by the one producer.
-    expect(src).toContain('showSet(perSide.weight, perSide.reps');
+    // RE-POINTED (24 Dec 2026): the per-side banner words its set by the exercise's kind (perSideText), so a timed set is no
+    // longer written as reps; a weight and reps set still comes from showSet.
+    expect(src).toContain('${perSideText(perSide)}. Same on your other side');
+    expect(src).toMatch(/function perSideText\(\{ weight, reps \}\) \{[\s\S]{0,260}setTableKind === 'weight_reps' && showSet\(weight, reps, loadUnit\)/);
     expect(src).toContain('showSet(cluster.weight');
   });
 

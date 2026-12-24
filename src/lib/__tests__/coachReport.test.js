@@ -29,6 +29,7 @@
 import fs from 'fs';
 import path from 'path';
 import { buildCoachReportHtml, DISCLOSURE_PROSE } from '../coachReport';
+import { PHASE_LABELS } from '../coachingGoals';
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 const T0 = Date.UTC(2026, 3, 6); // Mon 6 Apr 2026
@@ -265,7 +266,7 @@ describe('neutral variant: no rate or weight emphasis, no prose, no disclosure',
 
   test('PR weights are absent but training facts remain', () => {
     expect(html).not.toContain('Bench Press');
-    expect(html).toContain('Sessions completed');
+    expect(html).toContain('Workouts completed');
     expect(html).toContain('More work added');
     expect(html).toContain('2,350');
     expect(html).not.toContain('Daily steps');
@@ -306,7 +307,7 @@ describe('robustness', () => {
       targets: null,
       weeks: [],
     }));
-    expect(html).toContain('No completed sessions in this period.');
+    expect(html).toContain('No completed workouts in this period.');
     expect(html).not.toContain('Current nutrition targets');
     expect(html).not.toContain('Coaching decisions');
   });
@@ -349,5 +350,41 @@ describe('fail-closed neutral wiring in the gatherer (source-pinned)', () => {
 
   test('the neutral path never reads bodyweight rows', () => {
     expect(SRC).toMatch(/neutral \? Promise\.resolve\(\[\]\) : getMorningWeights/);
+  });
+});
+
+describe('seen in the PDF made on a device (2026-12-24)', () => {
+  test('an estimated max is never written as a weight lifted for reps', () => {
+    const html = buildCoachReportHtml(fixture());
+    expect(html).toMatch(/Bench Press: 105\s*kg \(from a set of 3\)/);
+    expect(html).toContain('Best lifts (estimated one-rep max)');
+    expect(html).not.toMatch(/105\s*kg\s*×/);
+  });
+
+  // RE-POINTED (lead ruling 2026-12-24): by the person's own goal names, as the weekly review and Nutrition targets say it.
+  test('a phase is named in words, never by its code', () => {
+    const week = (goalPhase) => buildCoachReportHtml(fixture({ weeks: [{ weekStart: T0, goalPhase, whyThisWeek: 'x' }] }));
+    expect(week('mild_cut')).toContain(`· ${PHASE_LABELS.cut}<`);
+    expect(week('maint')).toContain(`· ${PHASE_LABELS.maintain}<`);
+    expect(week('some_new_phase')).toContain('· Some new phase<');
+  });
+
+  test('the neutral report names no phase, in words either', () => {
+    const weeks = ['cut', 'mild_cut', 'maint', 'mild_bulk'].map((goalPhase) => ({ weekStart: T0, goalPhase, whyThisWeek: 'x' }));
+    expect(buildCoachReportHtml(fixture({ weeks }))).toMatch(/· (Lose fat|Build muscle|Maintain)[^<]*</);
+    expect(buildCoachReportHtml(fixture({ weeks, neutral: true }))).not.toMatch(/cut\b|Mainten|Maintain|bulk|Lose fat|Build muscle/i);
+  });
+
+  test('a week the engine did not judge is not called Maintenance, and the goal in its label is not printed either', () => {
+    const html = (weekLabel) => buildCoachReportHtml(fixture({ targets: null, weeks: [{ weekStart: T0, goalPhase: 'maint', weekLabel, whyThisWeek: 'x' }] }));
+    expect(html('Week 7 \u00b7 Mild cut')).not.toMatch(/Maintenance|Maintain|Mild cut|Lose fat/);
+    expect(html('Week 7 \u00b7 Maintenance')).toContain(`· ${PHASE_LABELS.maintain}<`);
+  });
+
+  test('every page has a margin, and the file is shared under a name a person can recognise', () => {
+    expect(buildCoachReportHtml(fixture())).toContain('@page{margin:24px;}');
+    const SRC = fs.readFileSync(path.resolve(__dirname, '..', 'coachReport.js'), 'utf8');
+    expect(SRC).toContain('volyume_coach_report_${localDayKey(atMs)}.pdf');
+    expect(SRC).toMatch(/shareAsync\(uri,/);
   });
 });

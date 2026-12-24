@@ -61,8 +61,8 @@ export function whatHappened(context) {
   const n = context?.nutrition?.coverage;
   const r = context?.recovery?.systemic;
 
-  if (t?.signal === SIGNAL.GOOD) out.push(line(`You trained ${t.detail}.`, 'training.execution'));
-  else if (t?.signal === SIGNAL.POOR) out.push(line(`You trained ${t.detail}.`, 'training.execution'));
+  if (t?.signal === SIGNAL.GOOD) out.push(line(`You did ${t.detail}.`, 'training.execution'));
+  else if (t?.signal === SIGNAL.POOR) out.push(line(`You did ${t.detail}.`, 'training.execution'));
 
   if (p?.signal === SIGNAL.GOOD) out.push(line('Your main lifts are still moving up.', 'training.progress'));
   else if (p?.signal === SIGNAL.POOR) out.push(line('Your main lifts have stopped going up.', 'training.progress'));
@@ -122,7 +122,7 @@ export function whatItMeans(context, limiters) {
     // vocabulary; the note beside the hold carries the specifics.
     out.push(line('Training worked around your temporary change this week, so this week\'s training is not used to judge anything.', 'training.execution'));
   } else if (tr?.limiter === LIMITER.EXECUTION) {
-    out.push(line('There were not enough sessions this block to judge the programme, so it stays as it is.', 'training.execution'));
+    out.push(line('There were not enough workouts this block to judge the programme, so it stays as it is.', 'training.execution'));
   } else if (tr?.limiter === LIMITER.RECOVERY) {
     // SCOPE IS STATED (job 6). "Different scopes are allowed... but the
     // explanation must make the distinction truthful." This reading is
@@ -264,7 +264,7 @@ const HOLD_COPY = Object.freeze({
   // rendered nothing.
   constraint_active: 'Your coach is leaving your programme alone while training works around your temporary change.',
   target_not_eaten: 'Your coach is leaving your target where it is until it has had a fair run.',
-  sessions_missed: 'Your coach is leaving your programme alone until there are enough sessions to judge it.',
+  sessions_missed: 'Your coach is leaving your programme alone until there are enough workouts to judge it.',
   intake_coverage_unknown: 'Your coach is leaving your target where it is until there is enough food logged to judge it.',
   intake_unknown: 'Your coach is leaving your target where it is until there is enough information to judge it.',
   weight_trend_unknown: 'Your coach is leaving your target where it is until the weight trend is clearer.',
@@ -295,7 +295,7 @@ export function whatWeWatchNext(context, limiters, changes = {}) {
     return line('When your temporary change ends, training builds back up and the programme is judged on your full training again.', 'training.execution');
   }
   if (limiters?.training?.limiter === LIMITER.EXECUTION) {
-    return line('Once you\'re doing all your planned sessions again, your coach can see whether the rest of your plan is working.', 'training.execution');
+    return line('Once you\'re doing all your planned workouts again, your coach can see whether the rest of your plan is working.', 'training.execution');
   }
   if (limiters?.training?.limiter === LIMITER.RECOVERY) {
     return line('Your coach will look at recovery again next week before adding anything.', 'recovery.systemic');

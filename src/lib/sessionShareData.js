@@ -176,6 +176,24 @@ export function shareHighlightOptions({ comparison = null, units = 'kg' } = {}) 
 }
 
 /**
+ * The summary's comparison, from EVERY earlier workout on the routine (newest first, `startedAt` in ms).
+ * It compares with the ones inside the window (four weeks). "First time on this workout" is true only when the
+ * routine has never been done: done before but not inside the window (back after a break), there is nothing to
+ * compare with and nothing is claimed, so this answers null.
+ *
+ * @param {Array<{startedAt: number, tonnage: number}>} rows
+ * @param {number} current this workout's tonnage
+ * @param {{ sinceMs: number, beforeMs?: ?number }} window `beforeMs` leaves out later workouts (a past workout)
+ */
+export function compareWithRoutineHistory(rows, current, { sinceMs, beforeMs = null } = {}) {
+  const all = Array.isArray(rows) ? rows : [];
+  const before = beforeMs != null ? all.filter((r) => Number(r?.startedAt) < beforeMs) : all;
+  const prior = before.filter((r) => Number(r?.startedAt) >= sinceMs);
+  if (before.length > 0 && prior.length === 0) return null;
+  return compareWithPriorSessions(prior, current);
+}
+
+/**
  * How a workout's total lifted compares with the same workout over the 4
  * weeks before it (the workout summary's verdict), and with the last of
  * those sessions. `prior` is those sessions, newest first, each with its

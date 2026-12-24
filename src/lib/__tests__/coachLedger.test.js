@@ -1,3 +1,4 @@
+// RE-POINTED (lead ruling 2026-12-24): coach text says "workout", not "session"; the wording pins below follow.
 /**
  * A3: the coach ledger must count against the SAME published thresholds the
  * check-in gate enforces (MIN_WEIGH_INS / FIRST_CHECKIN_MIN_DAYS, single
@@ -42,7 +43,7 @@ describe('buildCoachLedger: rows vs published thresholds', () => {
       now: WED,
     });
     expect(l.rows.every(r => r.done)).toBe(true);
-    expect(l.rows.find(r => r.key === 'sessions').label).toBe('2 training sessions logged');
+    expect(l.rows.find(r => r.key === 'sessions').label).toBe('2 workouts logged');
   });
 
   test('one short of each threshold stays open (gate parity)', () => {

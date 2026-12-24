@@ -42,3 +42,24 @@ describe('parseCorrectedMinutes', () => {
     expect(parseCorrectedMinutes('')).toBeNull();
   });
 });
+
+describe('a length that is plainly not the time trained', () => {
+  const start = 1_800_000_000_000;
+  const offer = (minutes, sets) => durationCorrectionOffer({
+    startTime: start,
+    endTime: start + minutes * 60000,
+    setTimes: Array.from({ length: sets }, (_, i) => start + ((i + 1) * minutes * 60000) / (sets + 1)),
+  });
+  test('several sets in under two minutes ask, with the sets at three minutes each offered', () => {
+    expect(offer(1.5, 12)).toMatchObject({ needsPrompt: true, reason: 'short', suggestedMinutes: 36, setCount: 12 });
+  });
+  test('one or two quick sets, and an ordinary workout, never ask', () => {
+    expect(offer(1.5, 2).needsPrompt).toBe(false);
+    expect(offer(2, 5).needsPrompt).toBe(false);
+    expect(offer(55, 17).needsPrompt).toBe(false);
+    expect(offer(240, 40).needsPrompt).toBe(false);
+  });
+  test('over five hours with no single long gap asks', () => {
+    expect(offer(9 * 60, 20)).toMatchObject({ needsPrompt: true, reason: 'long', recordedMinutes: 540, suggestedMinutes: 60 });
+  });
+});

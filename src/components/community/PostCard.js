@@ -45,7 +45,7 @@ import Card from '../Card';
 import ProfileAvatarMark from '../ProfileAvatarMark';
 import useTheme from '../../hooks/useTheme';
 import { spacing, type, hitSlop, iconSize } from '../../styles/theme';
-import { formatNumber, formatWithUnit, kg, kgByReps, loadTotal, toStoredKg } from '../../lib/format';
+import { formatNumber, formatWithUnit, kg, kgByReps, loadTotal, toStoredKg, workoutMinutes } from '../../lib/format';
 import useAppStore from '../../store/useAppStore';
 import { plural } from '../../lib/displayFormat';
 
@@ -103,8 +103,8 @@ export function bodyForKind(post, viewerUnits = null) {
       const stats = [
         `${number(p.workingSets)} working sets`,
         `${number(p.exerciseCount)} ${plural(p.exerciseCount, 'exercise')}`,
-        `${number(p.duration)} min`,
-      ];
+        workoutMinutes(p.duration),
+      ].filter(Boolean);
       return {
         eyebrow: p.planName ? `Workout · ${p.planName}` : 'Workout',
         hero: p.sessionName ?? 'Workout',

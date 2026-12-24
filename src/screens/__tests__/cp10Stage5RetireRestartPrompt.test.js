@@ -41,6 +41,8 @@ describe('CP-10 stage 5: SettingsDisplayScreen no longer prompts for a restart',
     // screens are built with are fixed at start). It is a confirmation in chooseAppearance, never after a toggle.
     expect((SOURCE.match(/expo-updates/g) || []).length).toBe(1);
     expect(SOURCE).toMatch(/const chooseAppearance = \(opt\) =>/);
+    // A sound still loaded stops the restart on an empty screen, so the rest sounds are let go before it.
+    expect(SOURCE).toMatch(/await unloadRestBeeps\(\);[\s\S]{0,120}reloadAsync\(\)/);
   });
 
   test('none of the four toggles call a restart prompt after persisting', () => {

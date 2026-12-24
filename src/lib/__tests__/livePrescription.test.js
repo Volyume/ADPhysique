@@ -169,7 +169,7 @@ describe('§10.5 layoff: opening x0.9, advance/anchor logic skipped', () => {
     );
     const rx = resolveSetPrescription(packet, 1);
     expect(rx.provenance).toBe(PROVENANCE.SENIOR_RECOVERY_HOLD);
-    expect(rx.weight).toBeCloseTo(72, 5); // 80 * 0.9, grid-rounded
+    expect(rx.weight).toBeCloseTo(70, 5); // 80 * 0.9 = 72, rounded down to a weight the bar can make
     expect(rx.weight).not.toBe(82.5); // never the advanced number
   });
 });

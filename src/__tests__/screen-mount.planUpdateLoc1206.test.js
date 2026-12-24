@@ -13,9 +13,11 @@
  * Each of these fails on the code before this round.
  */
 const mockSaveGoalPhase = jest.fn();
+const mockPreviewGoalPhase = jest.fn();
 jest.mock('../lib/goalPhaseSave', () => ({
   ...jest.requireActual('../lib/goalPhaseSave'),
   saveGoalPhase: (...a) => mockSaveGoalPhase(...a),
+  previewGoalPhase: (...a) => mockPreviewGoalPhase(...a),
   currentProteinApproach: async () => 'optimised',
 }));
 
@@ -124,9 +126,12 @@ describe('PlanUpdateScreen and the coaching set-up gate (F-141)', () => {
 });
 
 describe('PlanUpdateScreen goal-only change (F-141)', () => {
-  test('changing only the goal saves it without a plan rebuild, and opens the summary', async () => {
+  // RE-PINNED 2026-12-24 (trust fault): this button opens a review and saves nothing; the review saves.
+  test('changing only the goal opens the review without a plan rebuild, and saves nothing yet', async () => {
     mockSaveGoalPhase.mockReset();
-    mockSaveGoalPhase.mockResolvedValue({
+    mockPreviewGoalPhase.mockReset();
+    mockPreviewGoalPhase.mockResolvedValue({
+      heldReason: null,
       updatedProfile: { ...PROFILE, trainingPhase: 'cut', proteinApproach: 'optimised' },
       previousProfile: { goal: null, phase: 'lean_gain', approach: 'optimised' },
       previousTargets: { targetKcal: 2800 },
@@ -139,13 +144,14 @@ describe('PlanUpdateScreen goal-only change (F-141)', () => {
       const goal = tree.root.findAll((n) => n.props?.title === 'Goal' && typeof n.props.onSelect === 'function')[0];
       await TestRenderer.act(async () => { goal.props.onSelect('cut'); });
       const text = textOf(tree);
-      expect(text).toMatch(/Update my goal/);
+      expect(text).toMatch(/Review my goal change/);
       expect(text).not.toMatch(/Review my plan changes/);
       expect(text).toMatch(/Your plan stays as it is/);
-      const press = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Update my goal' && typeof n.props.onPress === 'function')[0];
+      const press = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Review my goal change' && typeof n.props.onPress === 'function')[0];
       await TestRenderer.act(async () => { await press.props.onPress(); });
-      expect(mockSaveGoalPhase).toHaveBeenCalledTimes(1);
-      expect(mockSaveGoalPhase.mock.calls[0][0].selectedPhase).toBe('cut');
+      expect(mockPreviewGoalPhase).toHaveBeenCalledTimes(1);
+      expect(mockPreviewGoalPhase.mock.calls[0][0].selectedPhase).toBe('cut');
+      expect(mockSaveGoalPhase).not.toHaveBeenCalled();
       expect(dry).not.toHaveBeenCalled();
     } finally { unmountTree(tree); dry.mockRestore(); }
   });
@@ -158,7 +164,7 @@ describe('PlanUpdateScreen goal-only change (F-141)', () => {
       await TestRenderer.act(async () => { goal.props.onSelect('cut'); days.props.onChange(5); });
       const text = textOf(tree);
       expect(text).toMatch(/Review my plan changes/);
-      expect(text).not.toMatch(/Update my goal/);
+      expect(text).not.toMatch(/Review my goal change/);
     } finally { unmountTree(tree); }
   });
 });

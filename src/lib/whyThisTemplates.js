@@ -149,7 +149,7 @@ const EXERCISE_WHY_TEMPLATES = {
   neutral_curl:     (name) => `${name} curls with your palms facing each other. This eases strain on the elbows and shifts some of the work to the muscle under your biceps, which adds arm thickness.`,
 
   // Generic fallback
-  default:          (name) => `${name} is the best fit for your kit, the muscle you are training and the time you have this session.`,
+  default:          (name) => `${name} is the best fit for your kit, the muscle you are training and the time you have for this workout.`,
 };
 
 /**
@@ -170,11 +170,11 @@ export function getExerciseWhyThis(exerciseName, subregion) {
 // ---------------------------------------------------------------------------
 
 const SPLIT_RATIONALE = {
-  full_body: `Every session trains all your muscle groups. Frequent practice of each movement builds skill and strength faster, which suits how often you train.`,
-  upper_lower: `Alternating upper and lower sessions means every muscle gets trained twice a week with 48 to 72 hours of recovery between. The most proven structure for consistent progress.`,
+  full_body: `Every workout trains all your muscle groups. Frequent practice of each movement builds skill and strength faster, which suits how often you train.`,
+  upper_lower: `Alternating upper and lower workouts means every muscle gets trained twice a week with 48 to 72 hours of recovery between. The most proven structure for consistent progress.`,
   ppl: `Grouping muscles by movement (Push, Pull, Legs) means each group is fully rested before it trains again. Each group rests while the others train.`,
   ppl_ab: `Two Push / Pull / Legs rotations per week with different exercise choices (A and B). Each muscle group gets trained twice a week with varied exercises, which keeps progress moving.`,
-  upper_lower_wp: `Upper-Lower on 4 days covers all muscle groups twice per week. The fifth session focuses entirely on your weaker areas, giving them extra attention where it matters most.`,
+  upper_lower_wp: `Upper-Lower on 4 days covers all muscle groups twice per week. The fifth workout focuses entirely on your weaker areas, giving them extra attention where it matters most.`,
 };
 
 /**
@@ -259,7 +259,7 @@ export function getTimeCrunchMessage(droppedExercises, restReductionPct, newEsti
   } else if (droppedExercises.length > 1) {
     parts.push(`${droppedExercises.join(' and ')} removed to fit your time.`);
   }
-  parts.push(`Estimated session: ${newEstimatedMins} minutes.`);
+  parts.push(`Estimated workout: ${newEstimatedMins} minutes.`);
   return clean(parts.join(' '));
 }
 
@@ -278,7 +278,7 @@ export function getTimeCrunchMessage(droppedExercises, restReductionPct, newEsti
 export function getStarterSessionMessage(routineName, exerciseCount, setsEach = 2) {
   const name = routineName || 'your plan';
   const ex = `${exerciseCount} exercise${exerciseCount === 1 ? '' : 's'}`;
-  return clean(`Short version of ${name}: ${ex}, ${setsEach} sets each. The full session starts next time.`);
+  return clean(`Short version of ${name}: ${ex}, ${setsEach} ${setsEach === 1 ? 'set' : 'sets'} each. The full workout starts next time.`);
 }
 
 // ---------------------------------------------------------------------------

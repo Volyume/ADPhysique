@@ -10,7 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const {
-  ENGINE_PHASE_LABELS, goalLabelForEngineLabel, displayWeekLabel, phaseDisplayName,
+  ENGINE_PHASE_LABELS, goalNameForPhaseKey, goalNameForNutritionKey, goalLabelForEngineLabel, displayWeekLabel, phaseDisplayName,
 } = require('../coachGoalLabel');
 const { TRAINING_PHASES, PHASE_LABELS } = require('../coachingGoals');
 
@@ -47,14 +47,37 @@ describe('goalLabelForEngineLabel', () => {
     expect(goalLabelForEngineLabel('Maintenance', 'maintain')).toBe(PHASE_LABELS.maintain);
     expect(goalLabelForEngineLabel('Hold muscle, lose fat', 'recomp')).toBe(PHASE_LABELS.recomp);
   });
-  test('an engine label that the current phase does not produce is left as the engine wrote it', () => {
-    // An older decision made under a cut keeps its own word after the person moves to lean gain.
-    expect(goalLabelForEngineLabel('Mild cut', 'lean_gain')).toBe('Mild cut');
+  // RE-POINTED (lead ruling 2026-12-24): the engine's own word is never printed; the stored phase key names the decision.
+  test('an older decision is named by the phase it was made under, never by the current one', () => {
+    expect(goalLabelForEngineLabel('Mild cut', 'lean_gain')).toBe(PHASE_LABELS.cut);
+    expect(goalLabelForEngineLabel('Lean bulk', 'lean_gain', 'mod_bulk')).toBe(PHASE_LABELS.bulk);
+    expect(goalLabelForEngineLabel('Lean bulk', 'cut', 'mild_bulk')).toBe(PHASE_LABELS.lean_gain);
   });
-  test('no phase, an unknown phase or an empty label returns the label unchanged', () => {
-    expect(goalLabelForEngineLabel('Lean bulk', null)).toBe('Lean bulk');
-    expect(goalLabelForEngineLabel('Lean bulk', 'not_a_phase')).toBe('Lean bulk');
+  test('a week the engine did not judge stores "maint" beside the real label, and the label wins', () => {
+    expect(goalLabelForEngineLabel('Mild cut', 'cut', 'maint')).toBe(PHASE_LABELS.cut);
+  });
+  test('no phase or an unknown phase says what is certain; a label the engine does not use, or an empty one, is unchanged', () => {
+    // "Lean bulk" covers the slow and the fast gain, so with nothing to tell them apart only the shared part is said.
+    expect(goalLabelForEngineLabel('Lean bulk', null)).toBe('Build muscle');
+    expect(goalLabelForEngineLabel('Lean bulk', 'not_a_phase')).toBe('Build muscle');
+    expect(goalLabelForEngineLabel('Contest prep', 'cut')).toBe('Contest prep');
     expect(goalLabelForEngineLabel('', 'lean_gain')).toBe('');
+  });
+});
+
+describe('one name for one goal, from either stored key', () => {
+  test('a coaching key and a nutrition key of the same phase give the same name', () => {
+    for (const p of TRAINING_PHASES) {
+      expect(goalNameForPhaseKey(p.coachingPhaseKey, p.value)).toBe(p.label);
+      expect(goalNameForNutritionKey(p.nutritionKey, p.value)).toBe(p.label);
+    }
+  });
+  test('the fast cut, which no phase has, keeps its own nutrition name', () => {
+    expect(goalNameForNutritionKey('aggressive_cut', 'cut', 'Lose weight (fast)')).toBe('Lose weight (fast)');
+  });
+  test('an unknown key reads as words, no key as nothing', () => {
+    expect(goalNameForPhaseKey('some_new_phase')).toBe('Some new phase');
+    expect(goalNameForPhaseKey(null)).toBeNull();
   });
 });
 
@@ -79,7 +102,7 @@ describe('the decision screen draws the mapped label at display only', () => {
     expect(SCREEN).toMatch(/import \{ displayWeekLabel \} from '\.\.\/lib\/coachGoalLabel'/);
     // RE-POINTED (LOC-866, F-135): the redesign flag is permanent, so the `t.redesign ? ... : weekLabel` branch is
     // gone; the week line (DecisionEyebrow) always draws the mapped label.
-    expect(SCREEN).toMatch(/weekLine=\{`\$\{displayWeekLabel\(weekLabel, userProfile\?\.trainingPhase\)\} · \$\{decisionWeekRange\(weekStart\)\}`\}/);
+    expect(SCREEN).toMatch(/weekLine=\{\[displayWeekLabel\(weekLabel, userProfile\?\.trainingPhase, shown\.goalPhase\), decisionWeekRange\(weekStart\)\]\.filter\(Boolean\)\.join\(' · '\)\}/);
     expect(SCREEN).not.toMatch(/t\.redesign \?/);
   });
   test('it never writes the mapped label back into the output', () => {

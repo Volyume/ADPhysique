@@ -252,7 +252,7 @@ export default function MesocycleBuilderScreen({ navigation, route }) {
                         <NavRow
                           first
                           label="View block summary"
-                          onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'BlockReflection', { mesocycleId: activeMeso.id })}
+                          onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'BlockReflection', { mesocycleId: activeMeso.id, returnToTab: 'PlansTab' })}
                         />
                       </NavGroup>
                       <Button
@@ -306,7 +306,7 @@ export default function MesocycleBuilderScreen({ navigation, route }) {
                 sub={detail || undefined}
                 // BlockReflection is a ProfileStack route and this screen is PlansStack-only, so the bare navigate
                 // was silently dropped (D95, AUDIT-ROUTES 5.6 / 6).
-                onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'BlockReflection', { mesocycleId: meso.id })}
+                onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'BlockReflection', { mesocycleId: meso.id, returnToTab: 'PlansTab' })}
                 accessibilityLabel={`View summary of ${meso.name}`}
               />
             </NavGroup>

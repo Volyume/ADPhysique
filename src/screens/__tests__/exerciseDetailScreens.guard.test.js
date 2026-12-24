@@ -69,9 +69,14 @@ describe('the logger', () => {
     expect(sheets).not.toMatch(/showExecution|Info \/ Form Bottom Sheet|instructionsFor/);
   });
 
-  test('a Last value opens the session and never applies: it only reaches openLast', () => {
-    const opens = aw.match(/onPressLast: [^\n]*/g) || [];
-    expect(opens.length).toBeGreaterThanOrEqual(3);
+  // RE-PINNED (competitor list row 9, 24 Dec 2026): the one row being entered fills its own boxes; every other row
+  // still opens the session and never applies.
+  test('a Last value opens the session and never applies, except on the set being entered', () => {
+    const all = aw.match(/onPressLast: [^\n]*/g) || [];
+    expect(all.length).toBeGreaterThanOrEqual(3);
+    const fills = all.filter((line) => /applyLastSet/.test(line));
+    expect(fills).toEqual(['onPressLast: nextLast && !perSide ? applyLastSetForNext : undefined,']);
+    const opens = all.filter((line) => !fills.includes(line));
     for (const line of opens) {
       expect(line).toContain('openLast(');
       expect(line).not.toMatch(/applyLastSet/);

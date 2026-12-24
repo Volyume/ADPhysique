@@ -166,7 +166,7 @@ describe('Adjust training treats a kit answer exactly as first run does', () => 
     // LOC-1206 ruling 1: every tick reviews a rebuild; the kit plan is its own secondary button.
     expect(planUpdate).toMatch(/onPress=\{goalOnly \? handleGoalOnlySave : handleRebuildPress\}/);
     expect(planUpdate).toMatch(/onPress=\{handleInstallKitPlan\}/);
-    expect(planUpdate).toMatch(/goalOnly \? 'Update my goal' : 'Review my plan changes'/);
+    expect(planUpdate).toMatch(/goalOnly \? 'Review my goal change' : 'Review my plan changes'/);
     expect(planUpdate).toMatch(/title=\{primaryLabel\}/);
     expect(planUpdate).toMatch(/accessibilityLabel=\{primaryLabel\}/);
   });

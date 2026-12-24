@@ -99,7 +99,7 @@ function SessionRow({ session, units, expanded, onToggle, first, focused, onLayo
   const large = useLargeText();
   const summary = best
     ? `${session.sets.length} ${plural(session.sets.length, 'set')} · best ${kind === 'duration' || kind === 'distance' ? lockupSet({ weight: best.weight, reps: best.reps }, { units, exerciseType: kind }) : setText(best.weight, best.reps, units)}`
-    : `${session.sets.length} sets`;
+    : `${session.sets.length} ${plural(session.sets.length, 'set')}`;
   return (
     <View onLayout={(e) => onLayoutY?.(session.sessionKey, e.nativeEvent.layout.y)} testID={`volyume-history-session-${session.sessionKey}`}>
       {first ? null : <Hairline inPanel />}

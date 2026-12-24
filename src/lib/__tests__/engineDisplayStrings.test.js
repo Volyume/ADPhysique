@@ -14,6 +14,9 @@
  *  2. The new label text, written out in full for each case, including the
  *     "since you last logged regularly" variant, the weight the chip strips.
  *
+ * 2026-12-24: two strings in the golden were re-worded by hand, and nothing else in it (lead ruling, "workout" for
+ * "session"): "3 of 4 workouts" and "You did 3 of your 4 workouts this week. That is showing up."
+ *
  * Regenerate the golden ONLY from code whose numeric output is known good:
  * GEN_GOLDEN=1 env -u NODE_ENV npx jest src/lib/__tests__/engineDisplayStrings.test.js
  */

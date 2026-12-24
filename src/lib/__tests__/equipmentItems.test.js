@@ -98,6 +98,13 @@ describe('normaliseItems and the note', () => {
   });
 });
 
+test('"Full gym" is one tap for its four items, off again with one, and leaves extras alone', () => {
+  const { toggleFullGym, answerFromItems } = require('../equipmentItems');
+  expect(answerFromItems(toggleFullGym([]))).toBe('full_gym');
+  expect(toggleFullGym(['bands', 'barbell'])).toEqual(['barbell', 'dumbbells', 'cables', 'machines', 'bands']);
+  expect(toggleFullGym(['barbell', 'dumbbells', 'cables', 'machines', 'bands'])).toEqual(['bands']);
+});
+
 describe('seedEquipment (the one seed for Adjust training plan)', () => {
   const { seedEquipment } = require('../equipmentItems');
 

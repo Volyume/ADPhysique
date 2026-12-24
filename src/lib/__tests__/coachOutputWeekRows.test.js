@@ -280,7 +280,7 @@ describe('buildWeekRows: food rows and marks under the safety verdict', () => {
 
   test('the screen passes the safetyState.js verdict, not its own reading of calm or the flag', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', '..', 'screens', 'CoachOutputScreen.js'), 'utf8');
-    expect(src).toMatch(/buildWeekRows\(\{[\s\S]{0,400}suppressed: safety\.suppressed \|\| edPatternOpen,/);
+    expect(src).toMatch(/buildWeekRows\(\{[\s\S]{0,400}suppressed: safety\.suppressed \|\| edPatternOpen \|\| scoreWithheld,/);
     expect(src).toMatch(/const safety = useSafetyState\(user\?\.id\);/);
   });
 });

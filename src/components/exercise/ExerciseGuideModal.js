@@ -20,6 +20,8 @@ import useExerciseNote from '../../hooks/useExerciseNote';
 import { getExerciseById } from '../../lib/database';
 import { exerciseMetaLine } from '../../lib/exerciseDisplay';
 import { markGuideOpened, guideKeyOf } from '../../lib/exerciseLoops';
+import { loadLastAndBest } from '../../lib/exercise/lastAndBest';
+import RestReadout from '../workout/RestReadout';
 import { logError } from '../../lib/errorLog';
 import { redesignTokens as pv } from '../../styles/theme';
 
@@ -31,6 +33,17 @@ function GuidePage({ exercise, onBack, onOpen }) {
   const meta = exerciseMetaLine(exercise);
   const guideKey = guideKeyOf(exercise);
   useEffect(() => { markGuideOpened(guideKey); }, [guideKey]);
+  // The person's own last and best on this lift, when they have any: a failed read or a new lift says nothing.
+  const gymUnits = useAppStore((s) => s.gymUnits);
+  const activeWorkoutId = useAppStore((s) => s.activeWorkout?.id ?? null);
+  const [own, setOwn] = useState(null);
+  useEffect(() => {
+    let live = true;
+    loadLastAndBest({ exercise, userId, activeWorkoutId, gymUnits })
+      .then((line) => { if (live) setOwn(line); })
+      .catch((e) => { logError('ExerciseGuideModal.lastAndBest', e, { exerciseId: exercise.id }); });
+    return () => { live = false; };
+  }, [exercise, userId, activeWorkoutId, gymUnits]);
   // The two calls GuideExtras makes on a navigator, answered here: the real one belongs to the screen under the picker.
   const navigation = {
     push: async (_route, { exerciseId }) => {
@@ -44,11 +57,13 @@ function GuidePage({ exercise, onBack, onOpen }) {
   return (
     <>
       <View style={{ paddingHorizontal: side, paddingTop: pv.space.xxs, paddingBottom: pv.space.xs }}>
-        <View style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center' }}>
+        <View style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <BackLink label="Back" spoken="Back" onPress={onBack} testID="volyume-picker-guide-back" />
+          <RestReadout />
         </View>
         <ClampedName name={exercise.name} role="pageTitle" lines={2} />
         {meta ? <Type role="eyebrow" tone="muted" style={{ marginTop: pv.space.xs }}>{meta}</Type> : null}
+        {own ? <Type role="sub" style={{ marginTop: pv.space.xs }} testID="volyume-picker-guide-own">{own}</Type> : null}
       </View>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: side, paddingVertical: pv.space.lg }}>
         <GuideBody exercise={exercise} keptNote={note}>
