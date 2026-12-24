@@ -27,6 +27,12 @@ def seg_encode(d,n,o,N):
 S2=720*720*3//2
 def rd(f): 
     a=np.frombuffer(subprocess.run(['ffmpeg','-loglevel','error','-i',f,'-f','rawvideo','-pix_fmt','yuv420p','-'],stdout=subprocess.PIPE).stdout,'u1');return a.reshape(-1,S2)
+def close_loop(out):
+    """add the video's own first frame (a stand-alone key frame) again as its last frame, without encoding"""
+    a,b,l=out+'.a.mp4',out+'.b.mp4',out+'.txt';os.replace(out,a);r=['ffmpeg','-y','-loglevel','error']
+    subprocess.run([*r,'-i',a,'-frames:v','1','-c','copy',b],check=True);open(l,'w').write(''.join(f"file '{os.path.abspath(x)}'\n" for x in (a,b)))
+    subprocess.run([*r,'-f','concat','-safe','0','-i',l,'-c','copy','-video_track_timescale','15360','-movflags','+faststart',out],check=True)
+    for x in (a,b,l): os.remove(x)
 def finish(slug,o):
     """assemble v2 files from the segments and check them against the spec"""
     t1=o['s'];t2=t1+o['a']+o['l'];ok=True;info={}
@@ -49,13 +55,20 @@ def finish(slug,o):
         for x in parts: cuts.append(cuts[-1]+len(x))
         N=cuts[-1]+len(tail);keys=cuts+[N-1];out=f'v2/{slug}-{n}.mp4'
         qp0=20
+        heavy=False
         for attempt,(qp0,ps) in enumerate(((20,''),(20,':no-fast-pskip=1:no-dct-decimate=1'),(17,':no-fast-pskip=1:no-dct-decimate=1'),(14,':no-fast-pskip=1:no-dct-decimate=1'),(19,':no-fast-pskip=1:no-dct-decimate=1:no-deblock=1'),(18,':no-fast-pskip=1:no-dct-decimate=1:deadzone-inter=6:deadzone-intra=4'),(16,':no-fast-pskip=1:no-dct-decimate=1:subme=8'),(23,''),(26,''))):
-         for qp in range(qp0,42):
-             p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','yuv420p','-s','720x720','-framerate','30','-color_range','tv','-colorspace','bt709','-i','-','-an','-c:v','libx264','-preset','slow','-qp',str(qp),'-x264-params','keyint=900:min-keyint=1:scenecut=0:ipratio=1.0:aq-mode=0:mbtree=0:chroma-qp-offset=-6:psy=0'+ps,'-force_key_frames','expr:'+'+'.join(f'eq(n,{k})' for k in keys),'-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv','-movflags','+faststart',out],stdin=subprocess.PIPE)
+         if heavy and attempt>3: break
+         # a lot of moving fine detail (fans, wheels, chains): adaptive quantiser keeps the flat background exact at small sizes. qcomp=1 keeps first and last frame identical
+         for qp in ((20+attempt,22,23.5,25,26.5,28,29.5,31,32.5,34,36) if heavy else range(qp0,42)):
+             if not heavy and qp>25: heavy=True;break
+             q_a=['-crf',str(qp)] if heavy else ['-qp',str(qp)];aq=':aq-mode=1:aq-strength=1.3:qcomp=1.0:no-fast-pskip=1:no-dct-decimate=1' if heavy else ':aq-mode=0'+ps
+             p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','yuv420p','-s','720x720','-framerate','30','-color_range','tv','-colorspace','bt709','-i','-','-an','-c:v','libx264','-preset','slow',*q_a,'-x264-params','keyint=900:min-keyint=1:scenecut=0:ipratio=1.0:mbtree=0:chroma-qp-offset=-6:psy=0'+aq,'-force_key_frames','expr:'+'+'.join(f'eq(n,{k})' for k in keys),'-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv','-movflags','+faststart',out],stdin=subprocess.PIPE)
              for x in parts: p.stdin.write(x.tobytes())
-             for k in tail: p.stdin.write(s[k].tobytes())
+             for k in (tail[:-1] if heavy else tail): p.stdin.write(s[k].tobytes())
              p.stdin.close();assert p.wait()==0
+             if heavy: close_loop(out)
              if os.path.getsize(out)<=1_490_000: break
+         if heavy and qp>25 and os.path.getsize(out)>1_490_000 and q_a[0]=='-qp': continue
          edge=0;cnt=0;first=lastf=None;pp=subprocess.Popen(['ffmpeg','-loglevel','error','-i',out,'-f','rawvideo','-pix_fmt','yuv420p','-'],stdout=subprocess.PIPE)
          while len(bb:=pp.stdout.read(S2))==S2:
              fr=np.frombuffer(bb,'u1');Y=fr[:518400].reshape(720,720);U=fr[518400:648000].reshape(360,360);V_=fr[648000:].reshape(360,360)

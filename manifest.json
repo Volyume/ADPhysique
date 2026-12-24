@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 855,
+ "count": 863,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -160,6 +160,15 @@
    "audio": "v2/arnold-press.m4a",
    "cues": "v2/arnold-press.json",
    "seconds": 18.27,
+   "review": null
+  },
+  "assault-bike": {
+   "kind": "video",
+   "dark": "v2/assault-bike-dark.mp4",
+   "light": "v2/assault-bike-light.mp4",
+   "audio": "v2/assault-bike.m4a",
+   "cues": "v2/assault-bike.json",
+   "seconds": 19.0,
    "review": null
   },
   "assisted-dip-machine": {
@@ -945,6 +954,24 @@
    "seconds": 19.13,
    "review": null
   },
+  "barbell-power-snatch": {
+   "kind": "video",
+   "dark": "v2/barbell-power-snatch-dark.mp4",
+   "light": "v2/barbell-power-snatch-light.mp4",
+   "audio": "v2/barbell-power-snatch.m4a",
+   "cues": "v2/barbell-power-snatch.json",
+   "seconds": 21.17,
+   "review": "Fast movement, so check it at full speed."
+  },
+  "barbell-push-jerk": {
+   "kind": "video",
+   "dark": "v2/barbell-push-jerk-dark.mp4",
+   "light": "v2/barbell-push-jerk-light.mp4",
+   "audio": "v2/barbell-push-jerk.m4a",
+   "cues": "v2/barbell-push-jerk.json",
+   "seconds": 21.13,
+   "review": null
+  },
   "barbell-reverse-lunge": {
    "kind": "video",
    "dark": "v2/barbell-reverse-lunge-dark.mp4",
@@ -999,6 +1026,33 @@
    "seconds": 20.4,
    "review": null
   },
+  "barbell-snatch-balance": {
+   "kind": "video",
+   "dark": "v2/barbell-snatch-balance-dark.mp4",
+   "light": "v2/barbell-snatch-balance-light.mp4",
+   "audio": "v2/barbell-snatch-balance.m4a",
+   "cues": "v2/barbell-snatch-balance.json",
+   "seconds": 22.3,
+   "review": null
+  },
+  "barbell-snatch-pull": {
+   "kind": "video",
+   "dark": "v2/barbell-snatch-pull-dark.mp4",
+   "light": "v2/barbell-snatch-pull-light.mp4",
+   "audio": "v2/barbell-snatch-pull.m4a",
+   "cues": "v2/barbell-snatch-pull.json",
+   "seconds": 20.5,
+   "review": null
+  },
+  "barbell-split-jerk": {
+   "kind": "video",
+   "dark": "v2/barbell-split-jerk-dark.mp4",
+   "light": "v2/barbell-split-jerk-light.mp4",
+   "audio": "v2/barbell-split-jerk.m4a",
+   "cues": "v2/barbell-split-jerk.json",
+   "seconds": 20.57,
+   "review": null
+  },
   "barbell-thruster": {
    "kind": "video",
    "dark": "v2/barbell-thruster-dark.mp4",
@@ -1006,6 +1060,15 @@
    "audio": "v2/barbell-thruster.m4a",
    "cues": "v2/barbell-thruster.json",
    "seconds": 21.87,
+   "review": null
+  },
+  "barbell-upright-row-wide": {
+   "kind": "video",
+   "dark": "v2/barbell-upright-row-wide-dark.mp4",
+   "light": "v2/barbell-upright-row-wide-light.mp4",
+   "audio": "v2/barbell-upright-row-wide.m4a",
+   "cues": "v2/barbell-upright-row-wide.json",
+   "seconds": 22.0,
    "review": null
   },
   "barbell-walking-lunge": {
@@ -1034,6 +1097,15 @@
    "cues": "v2/barbell-zercher-carry.json",
    "seconds": 19.2,
    "review": null
+  },
+  "battle-ropes": {
+   "kind": "video",
+   "dark": "v2/battle-ropes-dark.mp4",
+   "light": "v2/battle-ropes-light.mp4",
+   "audio": "v2/battle-ropes.m4a",
+   "cues": "v2/battle-ropes.json",
+   "seconds": 19.8,
+   "review": "Fast movement, so check it at full speed."
   },
   "batwing-row": {
    "kind": "video",
