@@ -29,7 +29,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, spacing, radius, type, iconSize } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { useBodySide } from './Page';
-import usePhotoSuppression from '../hooks/usePhotoSuppression';
+import usePhotoComparisonSuppression from '../hooks/usePhotoComparisonSuppression';
 import { formatProgressPhotoDay } from '../lib/progressPhotoDates';
 import ModalHeader from './ModalHeader';
 import InfoTooltip from './InfoTooltip';
@@ -63,7 +63,7 @@ export default function ProgressScanTrend({ scans = [], onClose }) {
   const live = buildLiveStyles(t);
   // The page token, so the rows and the header over them share one edge (LOC-975, D12).
   const side = useBodySide();
-  const suppressed = usePhotoSuppression();
+  const suppressed = usePhotoComparisonSuppression();
   const { points, comparableCount, totalCount } = useMemo(() => buildTrendPoints(scans), [scans]);
   const [expandedId, setExpandedId] = useState(null);
   const ladderLabel = trendLadderLabel(comparableCount, totalCount);

@@ -253,6 +253,25 @@ describe('"Why this plan" on the plan screen, for a plan without facts, is uncha
     expect(text).not.toContain('sessions a week');
   });
 
+  test('a library plan is read before it is added: a workout opens in place on its exercises, sets and reps', async () => {
+    setUp({ facts: null });
+    getRoutineExercisesWithDetails.mockImplementation(async (id) => [
+      { routineExercise: { id: `${id}-1`, recommendedSets: 3, recommendedRepsMin: 6, recommendedRepsMax: 10 }, exercise: { id: 'e1', name: `Bench Press ${id}` } },
+      { routineExercise: { id: `${id}-2`, recommendedSets: null }, exercise: { id: 'e2', name: `Row ${id}` } },
+    ]);
+    const { tree, text } = await renderScreen({ planId: 'lib1', isLibrary: true });
+    const [first, second] = ROUTINES;
+    expect(text).not.toContain(`Bench Press ${first.id}`);
+    const row = () => tree.root.findAll((n) => n.props && n.props.testID === 'plan-detail-library-workout-0' && typeof n.props.onPress === 'function')[0];
+    await act(async () => { row().props.onPress(); });
+    const opened = flattenText(tree.toJSON()).replace(/\u2060/g, '');
+    expect(opened).toMatch(new RegExp(`Bench Press ${first.id}3\\s*×\\s*6–10`));
+    expect(opened).toContain(`Row ${first.id}`);
+    expect(opened).not.toContain(`Bench Press ${second.id}`);
+    await act(async () => { row().props.onPress(); });
+    expect(flattenText(tree.toJSON())).not.toContain(`Bench Press ${first.id}`);
+  });
+
   test('facts that cannot be read: unchanged, and the screen still renders', async () => {
     setUp();
     getProgrammePlanFacts.mockRejectedValue(new Error('read failed'));

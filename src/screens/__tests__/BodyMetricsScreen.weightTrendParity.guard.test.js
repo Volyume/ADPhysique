@@ -75,7 +75,9 @@ describe('BodyMetricsScreen weight trend: one shared derivation (WAVE-D item 1, 
 describe('BodyMetricsScreen withholds: every one is the policy module\'s (D214 addendum 4)', () => {
   test('nothing below the header renders until the policy is ready (ED-C)', () => {
     expect(SOURCE).toMatch(/const policy = useMemo\(\(\) => bodyMetricsPolicy\(\{ edFlag, wellbeingMode \}\), \[edFlag, wellbeingMode\]\);/);
-    expect(SOURCE).toMatch(/const \[edFlag, setEdFlag\] = useState\(undefined\);/);
+    expect(SOURCE).toMatch(/const \[readFlag, setEdFlag\] = useState\(undefined\);/);
+    // RE-POINTED (ux-review item 42): an unread flag still holds the page; a flag opened since the read counts at once.
+    expect(SOURCE).toMatch(/const edFlag = \(raised\.edFlag \|\| raised\.scoffHeld\) && readFlag === null \? true : readFlag;/);
     expect(SOURCE).toMatch(/const \[wellbeingMode, setWellbeingMode\] = useState\(undefined\);/);
     expect(SOURCE).toMatch(/if \(!policy\.ready\) \{\s*return \(\s*<SafeAreaView[\s\S]*?<BackHeader title="Body metrics" \/>(?:<\/PageHeader>)?\s*<\/SafeAreaView>\s*\);\s*\}/);
   });

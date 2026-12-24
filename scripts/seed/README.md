@@ -23,9 +23,11 @@ That's it. Forever after, the weekly workflow runs itself.
 ## What the workflow does
 
 1. Checks out the branch.
-2. Runs `node scripts/seed/buildOffSnapshot.js` to pull fresh UK
-   products from OpenFoodFacts and write
-   `assets/seed/off_uk_snapshot.json`.
+2. Runs `node scripts/seed/buildOffSnapshot.js`, which streams
+   OpenFoodFacts' nightly CSV export, keeps the UK products with a name,
+   energy and the three macros, and writes the 26,500 most scanned in the
+   UK to `assets/seed/off_uk_snapshot.dat`. The log says how many UK
+   products there were and why each dropped one was dropped.
 3. Runs `node scripts/seed/uploadOffToSupabase.js` to upsert the
    same rows into cloud `foods` via service-role, so the in-app
    delta puller has data to serve.
@@ -42,12 +44,13 @@ Actions tab to refresh immediately.
 3. Click **Run workflow** (top right), pick the branch, click the
    green button.
 
-Takes about 5–6 minutes.
+Takes a few minutes; almost all of it is the 1.6 GB download.
 
 ## Failure modes + recovery
 
-- **Workflow run failed at "Build OFF UK snapshot".** OFF API
-  rate-limited or had a 5xx. Re-run the workflow.
+- **Workflow run failed at "Build OFF UK snapshot".** The download was
+  cut short (re-run), or the export changed shape: a missing column or far
+  too few rows stops the run before anything is written or uploaded.
 - **Failed at "Upload snapshot to Supabase".** Service-role key
   missing or wrong. Verify the secret name and value in repo
   settings. Re-run.
@@ -61,7 +64,16 @@ Takes about 5–6 minutes.
 
 ## Running locally (optional, you don't need to)
 
-Both scripts run fine on a developer machine if you want to test:
+Both scripts run fine on a developer machine. To check the build without
+the full download, fetch the first part of the export and pass it in:
+
+```bash
+curl -r 0-150000000 -L -o part.csv.gz \
+  https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz
+node scripts/seed/buildOffSnapshot.js --input part.csv.gz --out sample.dat --sample
+```
+
+The full run:
 
 ```bash
 node scripts/seed/buildOffSnapshot.js

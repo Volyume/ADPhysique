@@ -23,7 +23,7 @@ import { redesignTokens as pv } from '../../../styles/theme';
 import { formatSeconds } from '../../../lib/workoutHelpers';
 import { keepRangeTogether } from '../../../lib/displayFormat';
 import { repRecordRows, recordHighlights } from '../../../lib/exerciseDetailModel';
-import { recordTexts } from '../session/recordFeedback';
+import { recordLinesWithBefore } from '../session/recordFeedback';
 import {
   Panel, Hairline, Section, Figure, trim, weightText, setText, useLargeText,
 } from './parts';
@@ -139,7 +139,7 @@ export default function RecordsBody({
   // The record line's tap (D4): name every record the set broke and outline each card and the rep row that hold
   // them (LOC-1167), each outline saying why in words (the banner's lines, the card's "New record").
   const hls = recordHighlights(recordFocus);
-  const recordLines = hls.length > 0 ? recordTexts(recordFocus) : [];
+  const recordLines = hls.length > 0 ? recordLinesWithBefore(recordFocus) : [];
   const cardKeys = new Set(hls.map((h) => h.cardKey));
   // The rep row is marked by its own record (the best weight at this rep count), not borrowed from another one.
   const rowHl = hls.find((h) => h.cardKey === 'repRow') || null;

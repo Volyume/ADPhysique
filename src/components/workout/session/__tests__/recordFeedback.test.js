@@ -97,7 +97,7 @@ describe('the module draws nothing (LOC-1016, L2)', () => {
 
   test('no component, no animation, no glyph map', () => {
     expect(exportsOf.default).toBeUndefined();
-    expect(Object.keys(exportsOf).sort()).toEqual(['celebrateRecord', 'recordSetText', 'recordText', 'recordTexts', 'recordsOf', 'toastRecord', 'withSetRecords']);
+    expect(Object.keys(exportsOf).sort()).toEqual(['celebrateRecord', 'recordLinesWithBefore', 'recordSetText', 'recordText', 'recordTexts', 'recordWasText', 'recordsOf', 'toastRecord', 'withSetRecords']);
     expect(src).not.toMatch(/Animated|Easing|StyleSheet|recordGlyph|volyume-record-line|RecordLine\b/);
   });
 });
@@ -122,6 +122,15 @@ describe('the personal-best toast', () => {
     await tick();
     expect(show).toHaveBeenCalledTimes(1);
     expect(show.mock.calls[0][0]).toBe('New personal best: 34\u00A0kg\u2009\u00D7\u20099');
+  });
+
+  test('it says what was beaten, in the figure that was beaten', async () => {
+    const said = async (record) => { const show = jest.fn(); toastRecord({ units: 'kg', ...record }, show); await tick(); return show.mock.calls[0][0].replace(/[\u00A0\u2009]/g, ' '); };
+    expect(await said({ type: 'heaviest_weight', weight: 62.5, reps: 6, previousValue: 60 })).toBe('New personal best: 62.5 kg × 6, was 60 kg');
+    expect(await said({ type: 'most_reps_at_weight', weight: 60, reps: 8, previousValue: 7 })).toBe('New personal best: 60 kg × 8, was 7 reps');
+    expect(await said({ type: '1rm_estimate', weight: 60, reps: 8, value: 75.96, previousValue: 71.1 })).toBe('New personal best: 76 kg estimated max, was 71.1 kg');
+    // Nothing before it, nothing to say.
+    expect(await said({ type: 'heaviest_weight', weight: 62.5, reps: 6, previousValue: null })).toBe('New personal best: 62.5 kg × 6');
   });
 
   test('with a Share action the toast carries it and holds longer; without one it is called as before', async () => {

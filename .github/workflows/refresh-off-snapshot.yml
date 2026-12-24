@@ -15,9 +15,10 @@ name: Refresh OFF UK food snapshot
 #      repo's default branch is. To run from a non-default branch,
 #      use the "Run workflow" button and pick that branch.
 #
-# Free: GitHub Actions free tier covers this (about 6 minutes per
-# run, weekly = 25 minutes/month against a 2000 min/month free
-# allowance). Supabase free tier covers the upserts.
+# Free: GitHub Actions free tier covers this. The build streams one
+# 1.6 GB public file (see scripts/seed/buildOffSnapshot.js), so a run is
+# a few minutes, not the hour the old page-by-page search needed.
+# Supabase free tier covers the upserts.
 
 on:
   schedule:
@@ -40,7 +41,8 @@ jobs:
   refresh:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Two download attempts of at most 10 minutes each fit inside this.
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

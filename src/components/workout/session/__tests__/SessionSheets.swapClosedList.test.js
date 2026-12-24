@@ -1,7 +1,8 @@
 /**
  * Usability round one (2026-12-20), A5 (U-008): the swap sheet is never a dead end. In a plan with an authored closed
- * list (rule D227: the list and the rule are unchanged) the sheet says why in one plain line and ends with ONE row,
- * "Swap in a different exercise for today", which closes the sheet and opens the normal exercise picker in SWAP mode.
+ * list (rule D227: the list and the rule are unchanged) the sheet says why in one plain line. RE-PINNED 24 Dec 2026
+ * (owner: suggested swaps, then everything else): the way on is the sheet's own second section, headed "A different
+ * exercise for today", not a row that closed the sheet and opened the picker. The picker, in SWAP mode, is the last row.
  * RE-PINNED 24 Dec 2026: it was add mode, so the old exercise stayed and the pick was appended (owner, at the gym).
  * An open (ranked) list keeps its own escape and does not show the closed-list row.
  */
@@ -55,20 +56,31 @@ function mount(over = {}) {
   return { tree, props };
 }
 const texts = (tree) => tree.root.findAll((n) => n.type === 'Text').map((n) => [].concat(n.props.children).join(''));
-const addRow = (tree) => tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Swap in a different exercise for today' && typeof n.props.onPress === 'function')[0]
-  || tree.root.findAll((n) => n.props && n.props.label === 'Swap in a different exercise for today' && typeof n.props.onPress === 'function')[0];
+const LIBRARY = [{ id: 'e2', name: 'Cable Row', primaryMuscle: 'back' }, { id: 'e3', name: 'Dumbbell Curl', primaryMuscle: 'biceps', equipmentProfiles: ['full_gym'] }];
+const lib = (over = {}) => ({ exercises: LIBRARY, equipment: null, held: new Set(), why: null, ...over });
+const press = (tree, start) => tree.root.findAll((n) => n.props && typeof n.props.onPress === 'function'
+  && String(n.props.label ?? n.props.accessibilityLabel ?? '').startsWith(start))[0];
+const ownRow = (tree) => press(tree, 'Add your own exercise');
 
-test('closed list, empty: says why once and ends with one row that opens the picker in swap mode, never add', () => {
-  const { tree, props } = mount();
+test('closed list, empty: says why once, and any other exercise is swapped in from the same sheet, never added', () => {
+  const { tree, props } = mount({ swapLibrary: lib() });
   const all = texts(tree);
   expect(all.filter((t) => t === WHY)).toHaveLength(1);
   expect(all).not.toContain('This plan lists no other exercise for this one here.');
   expect(all).not.toContain('This plan offers only the alternatives it lists for this exercise.');
-  const rows = tree.root.findAll((n) => n.props && (n.props.label === 'Swap in a different exercise for today') && typeof n.props.onPress === 'function');
-  expect(rows.length).toBeGreaterThan(0);
+  expect(all).toContain('A different exercise for today');
+  act(() => { press(tree, 'Swap in Dumbbell Curl').props.onPress(); });
+  expect(props.handleConfirmSwap).toHaveBeenCalledWith(LIBRARY[1]);
+  // Nobody is sent out of the sheet and back in.
+  expect(props.setShowSwapModal).not.toHaveBeenCalled();
+  expect(props.setPickerMode).not.toHaveBeenCalled();
+});
+
+test('an exercise that is not in the library: one row opens the picker in swap mode, never add', () => {
+  const { tree, props } = mount({ swapLibrary: lib() });
   const os = Platform.OS;
   Platform.OS = 'ios';
-  try { act(() => { addRow(tree).props.onPress(); }); } finally { Platform.OS = os; }
+  try { act(() => { ownRow(tree).props.onPress(); }); } finally { Platform.OS = os; }
   expect(props.setShowSwapModal).toHaveBeenCalledWith(false);
   expect(props.setPickerMode).toHaveBeenCalledWith('swap');
   expect(props.setPickerMode).not.toHaveBeenCalledWith('add');
@@ -81,31 +93,60 @@ test('closed list, empty: says why once and ends with one row that opens the pic
   expect(props.handleConfirmSwap).not.toHaveBeenCalled();
 });
 
-test('closed list with candidates: the listed swaps stay, the same line and row end the list', () => {
-  const { tree } = mount({ swapCandidates: [{ exercise: { id: 'e2', name: 'Cable Row' }, reason: 'Same pattern' }] });
+test('closed list with candidates: the listed swaps come first, the same line and every other exercise follow', () => {
+  const { tree } = mount({ swapLibrary: lib(), swapCandidates: [{ exercise: { id: 'e2', name: 'Cable Row' }, reason: 'Same pattern' }] });
+  const all = texts(tree);
+  expect(all.filter((t) => t === 'Cable Row')).toHaveLength(1);
+  expect(all.indexOf('Suggested')).toBeLessThan(all.indexOf('Cable Row'));
+  expect(all.indexOf('Cable Row')).toBeLessThan(all.indexOf(WHY));
+  expect(all.indexOf(WHY)).toBeLessThan(all.indexOf('Dumbbell Curl'));
+});
+
+test('open list: no closed-list line, and every exercise is under its own heading', () => {
+  const { tree } = mount({ swapClosedList: false, swapLibrary: lib() });
+  expect(texts(tree)).not.toContain(WHY);
+  expect(texts(tree)).toContain('All exercises');
+  expect(texts(tree)).toContain('Dumbbell Curl');
+});
+
+test('one search covers everything, suggestions included', () => {
+  const { tree } = mount({ swapClosedList: false, swapLibrary: lib(), swapCandidates: [{ exercise: LIBRARY[0], reason: 'Same pattern' }] });
+  const field = tree.root.findAll((n) => n.props && n.props.placeholder === 'Search all exercises' && typeof n.props.onChangeText === 'function')[0];
+  act(() => { field.props.onChangeText('cable'); });
   const all = texts(tree);
   expect(all).toContain('Cable Row');
-  expect(all).toContain(WHY);
-  expect(addRow(tree)).toBeTruthy();
+  expect(all).not.toContain('Suggested');
+  expect(all).not.toContain('Dumbbell Curl');
 });
 
-test('open list: no closed-list row, and the library search escape is still there', () => {
-  const { tree } = mount({ swapClosedList: false });
-  expect(addRow(tree)).toBeUndefined();
+test('what the equipment setting rules out is counted, and one tap shows it', () => {
+  const { tree } = mount({ swapClosedList: false, swapLibrary: lib({ equipment: 'dumbbells_only' }) });
+  expect(texts(tree)).toContain('1 not in your equipment');
+  expect(texts(tree)).not.toContain('Dumbbell Curl');
+  act(() => { press(tree, 'Show 1 not in your equipment').props.onPress(); });
+  expect(texts(tree)).toContain('Dumbbell Curl');
+  expect(texts(tree).join('|')).toMatch(/Biceps · Not in your equipment/);
+});
+
+test('one the plan rules out says why beside it and cannot be picked, so no pick is refused afterwards', () => {
+  const { tree } = mount({ swapClosedList: false, swapLibrary: lib({ why: (e) => (e.id === 'e3' ? 'With this change pulling would fall behind pressing.' : null) }) });
+  expect(texts(tree)).toContain('Your plan rules this out: pulling would fall behind pressing');
+  const row = tree.root.findAll((n) => n.props && String(n.props.label ?? '').startsWith('Swap in Dumbbell Curl'))[0];
+  expect(row.props.disabled).toBe(true);
+});
+
+test('swaps unavailable: nothing to explain and nothing to pick', () => {
+  const { tree } = mount({ swapUnavailable: true, swapLibrary: null });
   expect(texts(tree)).not.toContain(WHY);
-  expect(texts(tree).join('|')).toContain('Search exercise library');
-});
-
-test('swaps unavailable: no closed-list row (nothing to explain, nothing to add)', () => {
-  const { tree } = mount({ swapUnavailable: true });
-  expect(addRow(tree)).toBeUndefined();
+  expect(ownRow(tree)).toBeUndefined();
+  expect(texts(tree)).toContain('Swaps are not available right now. Try again in a moment.');
 });
 
 test('Android has no such limit: the picker opens at once, in swap mode', () => {
-  const { tree, props } = mount();
+  const { tree, props } = mount({ swapLibrary: lib() });
   const os = Platform.OS;
   Platform.OS = 'android';
-  try { act(() => { addRow(tree).props.onPress(); }); } finally { Platform.OS = os; }
+  try { act(() => { ownRow(tree).props.onPress(); }); } finally { Platform.OS = os; }
   expect(props.setPickerMode).toHaveBeenCalledWith('swap');
   expect(props.setShowExercisePicker).toHaveBeenCalledWith(true);
 });

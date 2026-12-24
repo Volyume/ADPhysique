@@ -1,10 +1,34 @@
+/**
+ * The strength level is shown only for the lifts the published standards cover,
+ * known by the exercise's library row (name, barbell equipment, not custom),
+ * never by a loose name match, and only from the table for the person's sex.
+ * The library here is the real one, so a renamed or re-equipped lift fails.
+ */
 import {
   STRENGTH_STANDARDS,
+  STRENGTH_TIERS,
   LEVEL_LABELS,
   getStrengthLevel,
+  hasStandardsForSex,
   summariseStrengthStanding,
   matchStandardKey,
 } from '../strengthStandards';
+import { CORPUS as LIBRARY } from '../exerciseCorpus';
+
+const lift = (name) => {
+  const row = LIBRARY.find((e) => e.name === name && !e.retiredInto);
+  if (!row) throw new Error(`${name} is not in the library`);
+  return row;
+};
+const BENCH = lift('Barbell Bench Press');
+const COVERED = {
+  'Barbell Bench Press': 'bench',
+  'Barbell Back Squat': 'squat',
+  'Low-Bar Back Squat': 'squat',
+  'Conventional Deadlift': 'deadlift',
+  'Barbell Overhead Press': 'ohp',
+  'Barbell Row (Bent Over)': 'row',
+};
 
 describe('STRENGTH_STANDARDS catalogue', () => {
   test('covers the five core barbell lifts', () => {
@@ -13,124 +37,112 @@ describe('STRENGTH_STANDARDS catalogue', () => {
     );
   });
 
-  test('each lift exposes a regex matcher and five ascending thresholds', () => {
-    for (const [key, std] of Object.entries(STRENGTH_STANDARDS)) {
-      expect(std.match).toBeInstanceOf(RegExp);
-      expect(Array.isArray(std.levels)).toBe(true);
-      expect(std.levels).toHaveLength(5);
-      for (let i = 1; i < std.levels.length; i++) {
-        expect(std.levels[i]).toBeGreaterThan(std.levels[i - 1]);
+  test('each lift has five ascending thresholds for men and for women, the women\'s lower', () => {
+    expect(LEVEL_LABELS).toHaveLength(5);
+    for (const std of Object.values(STRENGTH_STANDARDS)) {
+      for (const levels of [std.male, std.female]) {
+        expect(levels).toHaveLength(5);
+        for (let i = 1; i < levels.length; i++) expect(levels[i]).toBeGreaterThan(levels[i - 1]);
       }
-      // Catalogue keys map to the level labels at the same index.
-      expect(LEVEL_LABELS).toHaveLength(5);
-      expect(key).toBeTruthy();
+      std.female.forEach((ratio, i) => expect(ratio).toBeLessThan(std.male[i]));
     }
   });
-});
 
-describe('getStrengthLevel, input guards', () => {
-  test('returns null when any required input is missing', () => {
-    expect(getStrengthLevel('', 100, 80)).toBeNull();
-    expect(getStrengthLevel('Bench Press', 0, 80)).toBeNull();
-    expect(getStrengthLevel('Bench Press', 100, 0)).toBeNull();
-    expect(getStrengthLevel('Bench Press', 100, -1)).toBeNull();
-    expect(getStrengthLevel(null, 100, 80)).toBeNull();
-    expect(getStrengthLevel('Bench Press', null, 80)).toBeNull();
-    expect(getStrengthLevel('Bench Press', 100, null)).toBeNull();
-  });
-
-  test('returns null for unrecognised exercises', () => {
-    expect(getStrengthLevel('Cable Pull-through', 100, 80)).toBeNull();
-    expect(getStrengthLevel('Lat Pulldown', 100, 80)).toBeNull();
-    expect(getStrengthLevel('Leg Press', 100, 80)).toBeNull();
-    expect(getStrengthLevel('Bicep Curl', 100, 80)).toBeNull();
+  test('the published ratios (Strength Level, read 24 Dec 2026)', () => {
+    const tables = Object.fromEntries(Object.entries(STRENGTH_STANDARDS).map(([k, v]) => [k, [v.male, v.female]]));
+    expect(tables).toEqual({
+      bench: [[0.5, 1, 1.25, 1.5, 2], [0.3, 0.5, 0.75, 1.1, 1.45]],
+      squat: [[0.75, 1.25, 1.75, 2.25, 2.75], [0.5, 0.75, 1.25, 1.75, 2.25]],
+      deadlift: [[1, 1.5, 2, 2.5, 3.25], [0.75, 1, 1.5, 2, 2.5]],
+      ohp: [[0.35, 0.55, 0.8, 1.05, 1.35], [0.2, 0.35, 0.5, 0.7, 0.95]],
+      row: [[0.5, 0.75, 1, 1.5, 1.75], [0.3, 0.45, 0.7, 0.95, 1.25]],
+    });
   });
 });
 
-describe('getStrengthLevel, lift name matching', () => {
-  test('matches bench press variants', () => {
-    expect(getStrengthLevel('Bench Press', 80, 80)?.label).toBe('Intermediate');
-    expect(getStrengthLevel('Barbell Bench Press', 80, 80)?.label).toBe('Intermediate');
-    expect(getStrengthLevel('Incline Bench Press', 80, 80)?.label).toBe('Intermediate');
+describe('which exercises have a level', () => {
+  test('exactly the covered lifts, across the whole library', () => {
+    const matched = Object.fromEntries(LIBRARY.map((e) => [e.name, matchStandardKey(e)]).filter(([, key]) => key));
+    expect(matched).toEqual(COVERED);
   });
 
-  test('matches squat variants including safety-bar', () => {
-    expect(getStrengthLevel('Squat', 120, 80)?.label).toBe('Intermediate');
-    expect(getStrengthLevel('Back Squat', 120, 80)?.label).toBe('Intermediate');
-    expect(getStrengthLevel('Front Squat', 120, 80)?.label).toBe('Intermediate');
-    expect(getStrengthLevel('Safety Bar Squat', 120, 80)?.label).toBe('Intermediate');
+  test('the hack squat machine: 200 kg at 80 kg body weight is not "Elite", it has no level', () => {
+    const hackSquats = LIBRARY.filter((e) => /hack squat/i.test(e.name) && !e.retiredInto);
+    expect(hackSquats.length).toBeGreaterThan(0);
+    for (const e of hackSquats) {
+      expect(getStrengthLevel(e, 200, 80, 'male')).toBeNull();
+      expect(getStrengthLevel(e, 200, 80, 'female')).toBeNull();
+    }
   });
 
-  test('matches deadlift variants', () => {
-    expect(getStrengthLevel('Deadlift', 140, 80)?.label).toBe('Intermediate');
-    expect(getStrengthLevel('Romanian Deadlift', 140, 80)?.label).toBe('Intermediate');
-    expect(getStrengthLevel('Sumo Deadlift', 140, 80)?.label).toBe('Intermediate');
+  test.each([
+    'Smith Machine Squat', 'Smith Machine Bench Press', 'Smith Machine Overhead Press', 'Smith Machine Row',
+    'Barbell Front Squat', 'Split Squat', 'Goblet Squat', 'Romanian Deadlift', 'Sumo Deadlift', 'Trap Bar Deadlift',
+    'Incline Barbell Bench Press', 'Close-Grip Bench Press', 'Dumbbell Bench Press', 'Seated Barbell Overhead Press',
+    'Pendlay Row', 'T-Bar Row',
+  ])('%s has no level', (name) => {
+    expect(getStrengthLevel(lift(name), 200, 80, 'male')).toBeNull();
   });
 
-  test('matches overhead-press variants', () => {
-    expect(getStrengthLevel('Overhead Press', 60, 80)?.label).toBe('Intermediate');
-    expect(getStrengthLevel('OHP', 60, 80)?.label).toBe('Intermediate');
-    expect(getStrengthLevel('Shoulder Press', 60, 80)?.label).toBe('Intermediate');
-    expect(getStrengthLevel('Military Press', 60, 80)?.label).toBe('Intermediate');
+  test('the same name on other equipment, or on a custom exercise, has no level', () => {
+    expect(matchStandardKey({ ...BENCH, equipment: 'smith_machine' })).toBeNull();
+    expect(matchStandardKey({ ...BENCH, equipment: 'machine' })).toBeNull();
+    expect(matchStandardKey({ ...BENCH, equipment: null })).toBeNull();
+    expect(matchStandardKey({ ...BENCH, isCustom: 1 })).toBeNull();
+    expect(matchStandardKey({ ...BENCH, isCustom: 0 })).toBe('bench');
   });
 
-  test('matches row variants', () => {
-    expect(getStrengthLevel('Barbell Row', 80, 80)?.label).toBe('Intermediate');
-    expect(getStrengthLevel('Pendlay Row', 80, 80)?.label).toBe('Intermediate');
-    expect(getStrengthLevel('Bent Over Row', 80, 80)?.label).toBe('Intermediate');
-    expect(getStrengthLevel('Bent-Over Row', 80, 80)?.label).toBe('Intermediate');
-    expect(getStrengthLevel('Yates Row', 80, 80)?.label).toBe('Intermediate');
+  test('a retired library name reads as the lift it became', () => {
+    expect(matchStandardKey({ name: 'Deadlift (Conventional)', equipment: 'barbell' })).toBe('deadlift');
+  });
+
+  test('a bare name, or no exercise, has no level', () => {
+    for (const none of ['Barbell Bench Press', '', null, undefined, {}]) expect(matchStandardKey(none)).toBeNull();
   });
 });
 
-describe('getStrengthLevel, banding', () => {
-  // bench thresholds: 0.50, 0.75, 1.00, 1.25, 1.50
-  const BW = 100;
+describe('getStrengthLevel', () => {
+  test('returns null when any required input is missing or unusable', () => {
+    expect(getStrengthLevel(null, 100, 80, 'male')).toBeNull();
+    for (const bad of [0, -1, null, undefined, NaN]) {
+      expect(getStrengthLevel(BENCH, bad, 80, 'male')).toBeNull();
+      expect(getStrengthLevel(BENCH, 100, bad, 'male')).toBeNull();
+    }
+  });
 
-  test('returns Untrained band below the Beginner threshold', () => {
-    const result = getStrengthLevel('Bench Press', 40, BW);
-    expect(result).toEqual({
-      label: 'Untrained',
-      ratio: 0.4,
-      nextTarget: 50, // 0.50 × 100
-      nextLabel: 'Beginner',
+  test('with no table for the person\'s sex there is no level', () => {
+    for (const sex of [null, undefined, '', 'other', 'Male', 'prefer_not_to_say']) {
+      expect(hasStandardsForSex(sex)).toBe(false);
+      expect(getStrengthLevel(BENCH, 100, 80, sex)).toBeNull();
+    }
+  });
+
+  const cases = Object.entries(COVERED).flatMap(([name, key]) => ['male', 'female'].map((sex) => [name, sex, key]));
+  test.each(cases)('%s, %s: every threshold at several body weights, on it and just under it', (name, sex, key) => {
+    const levels = STRENGTH_STANDARDS[key][sex];
+    for (const bw of [50, 56, 63.5, 80, 100, 127.3]) {
+      levels.forEach((ratio, i) => {
+        const at = getStrengthLevel(lift(name), ratio * bw, bw, sex);
+        expect(at.label).toBe(LEVEL_LABELS[i]);
+        expect(at.nextLabel).toBe(LEVEL_LABELS[i + 1] ?? null);
+        if (i < 4) expect(at.nextTarget).toBeCloseTo(levels[i + 1] * bw, 6);
+        else expect(at.nextTarget).toBeNull();
+        const under = getStrengthLevel(lift(name), ratio * bw - 0.1, bw, sex);
+        expect(under.label).toBe(STRENGTH_TIERS[i]);
+        expect(under.nextLabel).toBe(LEVEL_LABELS[i]);
+      });
+    }
+  });
+
+  test('below Beginner reads "Untrained", with the first milestone', () => {
+    expect(getStrengthLevel(BENCH, 40, 100, 'male')).toEqual({
+      label: 'Untrained', ratio: 0.4, nextTarget: 50, nextLabel: 'Beginner',
     });
   });
 
-  test('hits each level at its exact threshold', () => {
-    expect(getStrengthLevel('Bench Press', 50, BW)?.label).toBe('Beginner');
-    expect(getStrengthLevel('Bench Press', 75, BW)?.label).toBe('Novice');
-    expect(getStrengthLevel('Bench Press', 100, BW)?.label).toBe('Intermediate');
-    expect(getStrengthLevel('Bench Press', 125, BW)?.label).toBe('Advanced');
-    expect(getStrengthLevel('Bench Press', 150, BW)?.label).toBe('Elite');
-  });
-
-  test('stays on the lower band just below the next threshold', () => {
-    expect(getStrengthLevel('Bench Press', 74.9, BW)?.label).toBe('Beginner');
-    expect(getStrengthLevel('Bench Press', 99.9, BW)?.label).toBe('Novice');
-    expect(getStrengthLevel('Bench Press', 124.9, BW)?.label).toBe('Intermediate');
-    expect(getStrengthLevel('Bench Press', 149.9, BW)?.label).toBe('Advanced');
-  });
-
-  test('Elite has no next target', () => {
-    const result = getStrengthLevel('Bench Press', 200, BW);
-    expect(result?.label).toBe('Elite');
-    expect(result?.nextTarget).toBeNull();
-    expect(result?.nextLabel).toBeNull();
-  });
-
-  test('next target is the next threshold × bodyweight', () => {
-    // Novice on bench at BW=80 → next is Intermediate at 1.00 × 80 = 80
-    const result = getStrengthLevel('Bench Press', 70, 80);
-    expect(result?.label).toBe('Novice');
-    expect(result?.nextTarget).toBe(80);
-    expect(result?.nextLabel).toBe('Intermediate');
-  });
-
-  test('reports the ratio as a number', () => {
-    const result = getStrengthLevel('Bench Press', 120, 80);
-    expect(typeof result?.ratio).toBe('number');
-    expect(result?.ratio).toBeCloseTo(1.5, 5);
+  test('the same lift at the same body weight reads by the person\'s own table', () => {
+    expect(getStrengthLevel(BENCH, 60, 60, 'male').label).toBe('Novice');
+    expect(getStrengthLevel(BENCH, 60, 60, 'female').label).toBe('Intermediate');
   });
 });
 
@@ -187,44 +199,6 @@ describe('summariseStrengthStanding', () => {
   });
 });
 
-// matchStandardKey (B4, progress-tab audit 2026-09-24): the CATEGORY a name
-// matches is the true identity for "how many main lifts" a standing is built
-// from -- two variants of the same lift both matching the same category must
-// collapse to one row/count, not two. A standalone function rather than a
-// new field on getStrengthLevel's return, so every existing getStrengthLevel
-// call site (including the exact-shape `toEqual` assertions above) is
-// unaffected.
-describe('matchStandardKey', () => {
-  test('returns the matched category key for one variant of each of the five tracked compounds', () => {
-    expect(matchStandardKey('Barbell Bench Press')).toBe('bench');
-    expect(matchStandardKey('Back Squat')).toBe('squat');
-    expect(matchStandardKey('Deadlift')).toBe('deadlift');
-    expect(matchStandardKey('Overhead Press')).toBe('ohp');
-    expect(matchStandardKey('Barbell Row')).toBe('row');
-  });
-
-  test('two variants of the same lift collapse onto the same category key', () => {
-    expect(matchStandardKey('Barbell Bench Press')).toBe('bench');
-    expect(matchStandardKey('Close-Grip Bench Press')).toBe('bench');
-    expect(matchStandardKey('Incline Bench Press')).toBe('bench');
-  });
-
-  test('returns null for an untracked exercise or a missing/empty name', () => {
-    expect(matchStandardKey('Bicep Curl')).toBeNull();
-    expect(matchStandardKey('Lat Pulldown')).toBeNull();
-    expect(matchStandardKey('')).toBeNull();
-    expect(matchStandardKey(null)).toBeNull();
-    expect(matchStandardKey(undefined)).toBeNull();
-  });
-
-  test('every key it can return is a real STRENGTH_STANDARDS key', () => {
-    const names = ['Barbell Bench Press', 'Back Squat', 'Deadlift', 'Overhead Press', 'Barbell Row'];
-    for (const name of names) {
-      expect(Object.keys(STRENGTH_STANDARDS)).toContain(matchStandardKey(name));
-    }
-  });
-});
-
 // getStrengthLevel is a pure ratio, so 1RM and bodyweight must be in the SAME
 // unit. PRWallScreen used to pass an lbs-derived 1RM against a kg bodyweight,
 // inflating the ratio ~2.2x so every lbs user read as Elite. These guard the
@@ -233,16 +207,16 @@ describe('getStrengthLevel, unit consistency (A2-043 regression)', () => {
   const LB_PER_KG = 1 / 0.453592;
 
   test('same physical lift gives the same level in kg or lbs', () => {
-    const kg  = getStrengthLevel('Barbell Bench Press', 100, 80);            // ratio 1.25
-    const lbs = getStrengthLevel('Barbell Bench Press', 100 * LB_PER_KG, 80 * LB_PER_KG);
-    expect(kg.label).toBe('Advanced');
+    const kg  = getStrengthLevel(BENCH, 100, 80, 'male');            // ratio 1.25
+    const lbs = getStrengthLevel(BENCH, 100 * LB_PER_KG, 80 * LB_PER_KG, 'male');
+    expect(kg.label).toBe('Intermediate');
     expect(lbs.label).toBe(kg.label);
     expect(lbs.ratio).toBeCloseTo(kg.ratio, 5);
   });
 
   test('mismatched units (lbs 1RM vs kg bodyweight) inflate the ratio ~2.2x', () => {
-    const correct    = getStrengthLevel('Barbell Bench Press', 100 * LB_PER_KG, 80 * LB_PER_KG).ratio;
-    const mismatched = getStrengthLevel('Barbell Bench Press', 100 * LB_PER_KG, 80).ratio;
+    const correct    = getStrengthLevel(BENCH, 100 * LB_PER_KG, 80 * LB_PER_KG, 'male').ratio;
+    const mismatched = getStrengthLevel(BENCH, 100 * LB_PER_KG, 80, 'male').ratio;
     expect(mismatched / correct).toBeCloseTo(LB_PER_KG, 2);
   });
 });

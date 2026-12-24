@@ -6,32 +6,39 @@
  * Bundled into the APK; imported into the local foods cache by
  * src/lib/food/seed.js on first launch.
  *
- * Strategy: multi-axis paginated search.
+ * Strategy: stream OpenFoodFacts' nightly CSV export, keep the UK rows.
  *
- *   The OFF search.pl API caps responses at 100 rows per page AND
- *   30 pages per query. A single "country=UK" query therefore tops
- *   out at ~3,000 rows. To get full UK coverage we run the same
- *   30-page query against multiple stacked filters and dedupe by
- *   EAN across the runs:
+ *   The export (about 1.6 GB gzipped, 14 GB open) is downloaded once,
+ *   unzipped as it arrives and never written to disk. Only lines naming
+ *   the UK country tag are decoded, so the run is limited by the download,
+ *   not by the size of the table.
  *
- *     - UK alone (catches uncategorised entries)
- *     - UK × each of ~30 major OFF categories
- *     - UK × each of ~10 major UK supermarket / own-brand brands
+ *   Why not the search API (used until December 2026): OpenFoodFacts now
+ *   answers page 11 onwards of any search with 401 (sign-in required) and
+ *   refuses many ordinary anonymous searches with 503. Every one of the 54
+ *   category and brand queries stopped at its tenth page after about 80
+ *   seconds of retries, so the job could not finish in its hour. The refusal
+ *   page itself tells bots to use the bulk exports, which is what this does.
  *
- *   Each axis returns up to 3,000 products. With heavy overlap, the
- *   unique-after-dedup count typically lands ~50-120k UK foods with
- *   full macros. ~15-25 min on GitHub Actions ubuntu-latest.
+ *   Why not the JSONL export (tried in May 2026, about 1% usable rows): its
+ *   products hold their figures under `nutrition.aggregated_set`, and the
+ *   old `nutriments` per-100 g keys are empty. The CSV export has them.
  *
- *   The dump-based approach was tried (see git history) and produced
- *   only ~1-5% of UK products with usable macros; the dump is mostly
- *   barcode+name placeholders. The search API pre-filters for rows
- *   with nutriments, so the pages we pull are mostly usable.
+ *   What ships: every usable UK row is counted, then the MAX_BUNDLE_ROWS
+ *   most scanned in the UK are written, most scanned first. The cap holds
+ *   the app download size, the first-launch import time, and the size of the
+ *   cloud delta every phone pulls (uploadOffToSupabase.js reads this file).
+ *
+ *   Options (for a local check on a sample; the workflow passes none):
+ *     --input <file or url>  read this .csv.gz instead of the live export
+ *     --out <file>           write here instead of assets/seed
+ *     --sample               accept a cut-short file and skip the size floors
  *
  * .dat extension keeps Metro treating the file as a binary asset
  * (numeric registry id for Asset.fromModule) rather than inlining
  * the parsed JSON into the JS bundle. See metro.config.js.
  *
- * Source: openfoodfacts.org search API, ODbL 1.0.
+ * Source: openfoodfacts.org nightly CSV export, ODbL 1.0.
  *
  * MN-1 micronutrients (item 16 data spike / D26 data-enhancement,
  * 2026-07-10): the search API's `fields=...,nutriments` projection already
@@ -79,36 +86,33 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
+const { Readable } = require('node:stream');
 
-const OFF_BASE = 'https://world.openfoodfacts.org';
-const USER_AGENT = 'Volyume-Snapshot-Builder/3.0 (https://volyume.app)';
-const PAGE_SIZE = 100;
-const MAX_PAGES_PER_AXIS = 30;
-const REQUEST_DELAY_MS = 500;
-const MAX_CONSECUTIVE_FAILURES_PER_AXIS = 4;
+const EXPORT_URL = 'https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz';
+const USER_AGENT = 'Volyume-Snapshot-Builder/4.0 (https://volyume.app)';
+const UK_TAG = 'en:united-kingdom';
 const OUT_PATH = path.resolve(__dirname, '..', '..', 'assets', 'seed', 'off_uk_snapshot.dat');
 
-// OFF's major categories. Stacking each with country=united-kingdom
-// pulls a different slice of the UK catalogue. Order doesn't matter;
-// dedupe-by-EAN handles overlap.
-const CATEGORIES = [
-  'beverages', 'dairies', 'plant-based-foods-and-beverages', 'snacks',
-  'breakfasts', 'cereals-and-potatoes', 'meats-and-their-products', 'fish-and-seafood',
-  'breads', 'cereals', 'fruits', 'vegetables', 'fats',
-  'sugary-snacks', 'salty-snacks', 'condiments', 'sauces', 'soups',
-  'meals', 'frozen-foods', 'chocolates', 'biscuits-and-cakes',
-  'yogurts', 'cheeses', 'eggs', 'pastas', 'rice',
-  'ice-creams', 'fruit-juices', 'waters',
-  'alcoholic-beverages', 'spreads', 'nuts', 'legumes',
-  'desserts', 'baby-foods', 'sandwiches', 'pizzas-pies-and-quiches',
-];
+// About the row count the app has shipped since July 2026 (see header).
+const MAX_BUNDLE_ROWS = 26500;
 
-// Major UK supermarket / own-brand tags. Different OFF brand tags
-// catch products that aren't well-categorised.
-const BRANDS = [
-  'tesco', 'sainsbury-s', 'asda', 'morrisons', 'waitrose',
-  'marks-spencer', 'lidl', 'aldi', 'the-co-operative', 'iceland',
-  'cadbury', 'walkers', 'mcvitie-s', 'nestle', 'kellogg-s',
+// Floors under a full run. This job commits to main and uploads to production,
+// so an export that changed shape must fail here, not replace good data.
+// (December 2026: about 203,000 UK products, roughly three quarters usable.)
+const MIN_UK_PRODUCTS = 120000;
+const MIN_USABLE_ROWS = 80000;
+
+const MAX_ATTEMPTS = 2;
+const ATTEMPT_LIMIT_MS = 10 * 60 * 1000;
+const STALL_LIMIT_MS = 60 * 1000;
+
+// Columns the build cannot do without. A missing one fails the run.
+const REQUIRED_COLUMNS = [
+  'code', 'product_name', 'generic_name', 'brands', 'countries_tags', 'categories_tags',
+  'serving_size', 'serving_quantity', 'unique_scans_n', 'popularity_tags',
+  'energy_100g', 'energy-kcal_100g', 'proteins_100g', 'carbohydrates_100g', 'fat_100g',
+  'fiber_100g', 'sodium_100g', 'sugars_100g', 'calcium_100g', 'iron_100g', 'vitamin-c_100g',
 ];
 
 // MN-1 (item 16 data spike, 2026-07-10) -- OFF nutriment key -> one of the 27
@@ -284,158 +288,268 @@ function measureMicronutrientCoverage(rows) {
   return { coverage, medianPerFood };
 }
 
-// Build a search URL with stacked tag filters. Each axis is a
-// (tagtype, tag) pair; OFF accepts up to 9 axes per query.
-function buildUrl({ axes, page }) {
-  let qs = `action=process&json=1&page=${page}&page_size=${PAGE_SIZE}`
-    + `&fields=code,product_name,product_name_en,generic_name,brands,`
-    + `serving_quantity,serving_size,nutrition_data_per,nutriments`;
-  axes.forEach(([type, tag], i) => {
-    qs += `&tagtype_${i}=${type}&tag_contains_${i}=contains`
-       +  `&tag_${i}=${encodeURIComponent(tag)}`;
+// One line of the CSV export -> the product shape toRow() reads. The export is
+// tab separated with no quoting. An empty cell is "not recorded", never 0.
+function productFromRecord(record, columns) {
+  const nutriments = {};
+  for (const [name, i] of columns.nutrients) {
+    if (record[i] !== '' && record[i] != null) nutriments[name] = record[i];
+  }
+  // The export names folate `vitamin-b9`; the API (and OFF_MICRO_FIELDS) `folates`.
+  if (nutriments.folates_100g == null && nutriments['vitamin-b9_100g'] != null) {
+    nutriments.folates_100g = nutriments['vitamin-b9_100g'];
+  }
+  const cell = (name) => record[columns.index[name]] || null;
+  return {
+    code: cell('code'),
+    product_name: cell('product_name'),
+    generic_name: cell('generic_name'),
+    brands: cell('brands'),
+    serving_quantity: cell('serving_quantity'),
+    serving_size: cell('serving_size'),
+    nutriments,
+  };
+}
+
+function readHeader(line) {
+  const names = line.replace(/\r$/, '').split('\t');
+  const index = Object.fromEntries(names.map((n, i) => [n, i]));
+  const missing = REQUIRED_COLUMNS.filter((c) => index[c] == null);
+  if (missing.length) throw new Error(`export is missing columns: ${missing.join(', ')}`);
+  return { index, count: names.length, nutrients: names.map((n, i) => [n, i]).filter(([n]) => n.endsWith('_100g')) };
+}
+
+// Figures no food can have: pure fat is 900 kcal per 100 g, and 100 g holds at
+// most 100 g of anything. The small margins allow for rounding on labels.
+function isPlausible(row) {
+  const macros = [row.protein_100g, row.carbs_100g, row.fat_100g];
+  if (row.kcal_100g < 0 || row.kcal_100g > 930) return false;
+  if (macros.some((m) => m < 0 || m > 100)) return false;
+  return macros[0] + macros[1] + macros[2] <= 110;
+}
+
+// Calories that cannot belong to the row's own protein, carbs and fat (porridge
+// oats at 825 kcal, a crumble at 71). Wide on purpose: carbs may be sweeteners
+// or fibre that carry few calories, fibre adds some, and alcohol is not a macro,
+// so drinks tagged as alcoholic are not judged.
+function caloriesDisagree(row, categoriesTags) {
+  if (String(categoriesTags || '').includes('alcoholic-beverages')) return false;
+  const least = (row.protein_100g * 4) + (row.fat_100g * 9);
+  const most = least + (row.carbs_100g * 4) + ((row.fibre_100g ?? 0) * 2);
+  return row.kcal_100g > (most * 1.3) + 50 || row.kcal_100g < (least * 0.7) - 30;
+}
+
+// How often the UK scans it: the smallest "top N in GB" list the product was in
+// over the last three years, then its scans. Lower sorts first.
+function ukRank(popularityTags, now = new Date()) {
+  const oldest = now.getUTCFullYear() - 2;
+  let best = Infinity;
+  for (const m of String(popularityTags || '').matchAll(/top-(\d+)-gb-scans-(\d{4})/g)) {
+    if (Number(m[2]) >= oldest) best = Math.min(best, Number(m[1]));
+  }
+  return best;
+}
+
+function byUkUse(a, b) {
+  if (a.rank !== b.rank) return a.rank < b.rank ? -1 : 1;
+  if (a.scans !== b.scans) return b.scans - a.scans;
+  return a.row.ean < b.row.ean ? -1 : 1;
+}
+
+// Unknowns are left out rather than written as 27 nulls a row; every reader
+// (seed.js, uploadOffToSupabase.js) takes a missing key as unknown.
+function compactRow(row) {
+  const out = {};
+  for (const [k, v] of Object.entries(row)) {
+    if (v == null) continue;
+    out[k] = typeof v === 'number' ? Math.round(v * 10000) / 10000 : v;
+  }
+  return out;
+}
+
+function newStats() {
+  return {
+    ukProducts: 0, noName: 0, noNutrition: 0, partNutrition: 0, impossible: 0, caloriesDisagree: 0, badBarcode: 0, duplicate: 0, badLine: 0,
+  };
+}
+
+// Sort one UK line into kept or a named drop reason.
+function takeRecord(record, columns, state) {
+  const { stats, seen, kept } = state;
+  if (record.length !== columns.count) { stats.badLine++; return; }
+  if (!record[columns.index.countries_tags].split(',').includes(UK_TAG)) return;
+  stats.ukProducts++;
+  const product = productFromRecord(record, columns);
+  if (!product.product_name && !product.generic_name) { stats.noName++; return; }
+  const row = toRow(product);
+  if (!row) {
+    const n = product.nutriments;
+    const any = ['energy_100g', 'energy-kcal_100g', 'proteins_100g', 'carbohydrates_100g', 'fat_100g'].some((k) => n[k] != null);
+    stats[any ? 'partNutrition' : 'noNutrition']++;
+    return;
+  }
+  if (!/^(\d{8}|\d{12,14})$/.test(row.ean)) { stats.badBarcode++; return; }
+  if (!isPlausible(row)) { stats.impossible++; return; }
+  if (caloriesDisagree(row, record[columns.index.categories_tags])) { stats.caloriesDisagree++; return; }
+  if (seen.has(row.ean)) { stats.duplicate++; return; }
+  seen.add(row.ean);
+  kept.push({
+    row: compactRow(row),
+    rank: ukRank(record[columns.index.popularity_tags]),
+    scans: num(record[columns.index.unique_scans_n]) ?? 0,
   });
-  return `${OFF_BASE}/cgi/search.pl?${qs}`;
 }
 
-async function fetchPage(url, label) {
-  const MAX_ATTEMPTS = 4;
-  let lastErr = null;
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    try {
-      const res = await fetch(url, {
-        method: 'GET',
-        headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
-      });
-      if (res.status >= 500 || res.status === 429) {
-        lastErr = new Error(`${label} returned ${res.status}`);
-      } else if (!res.ok) {
-        throw new Error(`${label} returned ${res.status}`);
-      } else {
-        return res.json();
+/**
+ * Read the unzipped export as it arrives. Only lines containing the UK tag are
+ * turned into text; the rest are skipped as bytes, which is what keeps a 14 GB
+ * table to seconds of work.
+ */
+function createLineReader(onHeader, onLine) {
+  const tag = Buffer.from(UK_TAG);
+  let carry = null;
+  let sawHeader = false;
+  return {
+    push(chunk) {
+      let buf = carry ? Buffer.concat([carry, chunk]) : chunk;
+      const end = buf.lastIndexOf(10);
+      if (end < 0) { carry = buf; return; }
+      carry = end + 1 < buf.length ? Buffer.from(buf.subarray(end + 1)) : null;
+      buf = buf.subarray(0, end + 1);
+      let pos = 0;
+      if (!sawHeader) {
+        pos = buf.indexOf(10) + 1;
+        sawHeader = true;
+        onHeader(buf.toString('utf8', 0, pos - 1));
       }
-    } catch (e) {
-      lastErr = e;
-    }
-    if (attempt < MAX_ATTEMPTS) {
-      const backoffMs = 1500 * Math.pow(2, attempt - 1);
-      await sleep(backoffMs);
-    }
-  }
-  throw lastErr ?? new Error(`${label} unknown failure`);
+      for (;;) {
+        const hit = buf.indexOf(tag, pos);
+        if (hit < 0) return;
+        const from = buf.lastIndexOf(10, hit) + 1;
+        const to = buf.indexOf(10, hit);
+        onLine(buf.toString('utf8', from, to).replace(/\r$/, ''));
+        pos = to + 1;
+      }
+    },
+    finish() { if (carry) this.push(Buffer.from('\n')); },
+  };
 }
 
-async function runAxis({ axes, label, seenEan, rows }) {
-  const t0 = Date.now();
-  let consecutiveFailures = 0;
-  let pagesFetched = 0;
-  let newRowsThisAxis = 0;
-  let skippedThisAxis = 0;
-  for (let page = 1; page <= MAX_PAGES_PER_AXIS; page++) {
-    let payload;
-    try {
-      payload = await fetchPage(buildUrl({ axes, page }), `${label} p${page}`);
-      consecutiveFailures = 0;
-      pagesFetched++;
-    } catch (e) {
-      consecutiveFailures++;
-      if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES_PER_AXIS) {
-        warn(`${label}: ${MAX_CONSECUTIVE_FAILURES_PER_AXIS} consecutive failures, abandoning axis at p${page}`);
-        break;
-      }
-      await sleep(REQUEST_DELAY_MS);
-      continue;
+async function openInput(input, signal) {
+  if (!/^https?:/.test(input)) return fs.createReadStream(input, { highWaterMark: 1 << 20 });
+  const res = await fetch(input, { headers: { 'User-Agent': USER_AGENT }, signal });
+  if (!res.ok || !res.body) throw new Error(`export download returned ${res.status}`);
+  log(`downloading ${(Number(res.headers.get('content-length')) / 1e6).toFixed(0)} MB, last modified ${res.headers.get('last-modified')}`);
+  return Readable.fromWeb(res.body);
+}
+
+async function readExport(input, { sample = false } = {}) {
+  const state = { stats: newStats(), seen: new Set(), kept: [] };
+  let columns = null;
+  const reader = createLineReader(
+    (line) => { columns = readHeader(line); },
+    (line) => takeRecord(line.split('\t'), columns, state),
+  );
+  const ctrl = new AbortController();
+  const total = setTimeout(() => ctrl.abort(new Error('export took too long')), ATTEMPT_LIMIT_MS);
+  let stall = null;
+  const alive = () => {
+    clearTimeout(stall);
+    stall = setTimeout(() => ctrl.abort(new Error('export download stalled')), STALL_LIMIT_MS);
+  };
+  let bytes = 0;
+  let truncated = false;
+  const gunzip = zlib.createGunzip({ chunkSize: 1 << 20 });
+  try {
+    alive();
+    const source = await openInput(input, ctrl.signal);
+    source.on('error', (e) => gunzip.destroy(e));
+    ctrl.signal.addEventListener('abort', () => { source.destroy(); gunzip.destroy(ctrl.signal.reason); });
+    source.pipe(gunzip);
+    for await (const chunk of gunzip) {
+      alive();
+      bytes += chunk.length;
+      reader.push(chunk);
     }
-    const products = Array.isArray(payload?.products) ? payload.products : [];
-    if (products.length === 0) break;
-    for (const p of products) {
-      const row = toRow(p);
-      if (!row) { skippedThisAxis++; continue; }
-      if (seenEan.has(row.ean)) { skippedThisAxis++; continue; }
-      seenEan.add(row.ean);
-      rows.push(row);
-      newRowsThisAxis++;
-    }
-    if (products.length < PAGE_SIZE) break;
-    await sleep(REQUEST_DELAY_MS);
+    reader.finish();
+  } catch (e) {
+    // A cut-short download must never pass for the whole table.
+    if (!sample || e.code !== 'Z_BUF_ERROR') throw e;
+    truncated = true;
+  } finally {
+    clearTimeout(total);
+    clearTimeout(stall);
   }
-  const ms = Date.now() - t0;
-  log(`${label}: +${newRowsThisAxis} (${pagesFetched}p, skipped ${skippedThisAxis}, ${(ms/1000).toFixed(1)}s, total=${rows.length})`);
+  if (!columns) throw new Error('export was empty');
+  return { ...state, bytes, truncated };
+}
+
+function parseArgs(argv) {
+  const after = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : null);
+  return {
+    input: after('--input') || EXPORT_URL,
+    outPath: after('--out') || OUT_PATH,
+    sample: argv.includes('--sample'),
+  };
 }
 
 async function main() {
   const t0 = Date.now();
-  log('starting multi-axis UK snapshot build');
-  log(`axes: 1 country-only + ${CATEGORIES.length} category + ${BRANDS.length} brand = ${1 + CATEGORIES.length + BRANDS.length} runs`);
-  log(`output: ${OUT_PATH}`);
+  const { input, outPath, sample } = parseArgs(process.argv.slice(2));
+  if (sample && path.resolve(outPath) === OUT_PATH) throw new Error('--sample needs --out: a sample must not replace the shipped file');
+  log(`reading ${input}`);
 
-  const seenEan = new Set();
-  const rows = [];
-
-  // Axis 0: country only. Catches uncategorised entries.
-  await runAxis({
-    axes: [['countries', 'united-kingdom']],
-    label: 'UK',
-    seenEan, rows,
-  });
-
-  // Axes 1..N: country × category.
-  for (const cat of CATEGORIES) {
-    await runAxis({
-      axes: [['countries', 'united-kingdom'], ['categories', cat]],
-      label: `UK×${cat}`,
-      seenEan, rows,
-    });
+  let result;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      result = await readExport(input, { sample });
+      break;
+    } catch (e) {
+      warn(`attempt ${attempt} of ${MAX_ATTEMPTS} failed: ${e.message}`);
+      if (attempt >= MAX_ATTEMPTS) throw e;
+      await sleep(15000);
+    }
+  }
+  const { stats, kept, bytes, truncated } = result;
+  log(`read ${(bytes / 1e9).toFixed(2)} GB in ${((Date.now() - t0) / 1000).toFixed(1)}s${truncated ? ' (cut-short sample)' : ''}`);
+  log(`UK products ${stats.ukProducts}, usable ${kept.length}. Dropped: ${JSON.stringify(stats)}`);
+  if (!sample && (stats.ukProducts < MIN_UK_PRODUCTS || kept.length < MIN_USABLE_ROWS)) {
+    throw new Error(`too few rows (${stats.ukProducts} UK, ${kept.length} usable); the export may have changed. Nothing written.`);
   }
 
-  // Axes N..M: country × brand.
-  for (const brand of BRANDS) {
-    await runAxis({
-      axes: [['countries', 'united-kingdom'], ['brands', brand]],
-      label: `UK×${brand}`,
-      seenEan, rows,
-    });
-  }
-
-  // MN-1 coverage measurement (item 16 data spike, 2026-07-10): logged
-  // plainly, no estimation -- OFF's crowdsourced coverage is expected to be
-  // much patchier than CoFID's, especially for the 3 nutrients (fluoride,
-  // chromium, molybdenum) CoFID cannot supply at all but OFF's taxonomy at
-  // least defines.
+  const rows = kept.sort(byUkUse).slice(0, MAX_BUNDLE_ROWS).map((k) => k.row);
   const { coverage, medianPerFood } = measureMicronutrientCoverage(rows);
-
-  const ms = Date.now() - t0;
   const out = {
     _meta: {
       format: 'off-uk-snapshot',
-      version: 4,
+      version: 5,
       generatedAt: new Date().toISOString(),
       rowCount: rows.length,
-      source: 'openfoodfacts.org search API, multi-axis UK + category + brand',
+      source: 'openfoodfacts.org nightly CSV export, UK products, most scanned in the UK first',
       sourceLicense: 'Open Database License (ODbL) 1.0',
-      buildMs: ms,
-      axesRun: 1 + CATEGORIES.length + BRANDS.length,
+      buildMs: Date.now() - t0,
+      usableUkRows: kept.length,
+      ukStats: stats,
       micronutrientCoverage: coverage,
-      micronutrientCoverageNote: 'Count of rows (out of rowCount) carrying a non-null value per column. '
-        + 'OFF is crowdsourced, so this is expected to be far patchier than CoFID\'s curated coverage; '
-        + 'a literal 0 read from the raw API is treated as unknown (see file header), never as data, '
-        + 'so these counts are not inflated by placeholder zeros.',
+      micronutrientCoverageNote: 'Count of rows (out of rowCount) carrying a value per column. '
+        + 'A literal 0 in the source is treated as unknown (see file header), never as data.',
       medianMicronutrientsWithDataPerFood: medianPerFood,
       totalTrackedNutrients: OFF_MICRO_FIELDS.length,
     },
     rows,
   };
 
-  fs.mkdirSync(path.dirname(OUT_PATH), { recursive: true });
-  fs.writeFileSync(OUT_PATH, JSON.stringify(out));
-  const bytes = fs.statSync(OUT_PATH).size;
-  const mb = (bytes / 1024 / 1024).toFixed(2);
-  log(`wrote ${rows.length.toLocaleString()} unique rows (${mb} MB) in ${(ms/1000).toFixed(1)}s`);
+  const json = JSON.stringify(out);
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  fs.writeFileSync(outPath, json);
+  const mb = (n) => (n / 1024 / 1024).toFixed(2);
+  log(`wrote ${rows.length} rows to ${outPath}: ${mb(Buffer.byteLength(json))} MB, ${mb(zlib.gzipSync(json).length)} MB compressed`);
   log(`median micronutrients-with-data per food: ${medianPerFood} / ${OFF_MICRO_FIELDS.length}`);
   for (const f of OFF_MICRO_FIELDS) {
     const pct = rows.length ? ((coverage[f.column] / rows.length) * 100).toFixed(2) : '0.00';
     log(`  ${f.column}: ${coverage[f.column]}/${rows.length} (${pct}%)`);
   }
-  log('done. commit assets/seed/off_uk_snapshot.dat + push.');
+  log(`done in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 }
 
 if (require.main === module) {
@@ -449,10 +563,16 @@ if (require.main === module) {
 module.exports = {
   num,
   toRow,
-  buildUrl,
   microConvert,
   microRaw,
   microValuesFromNutriments,
   measureMicronutrientCoverage,
   OFF_MICRO_FIELDS,
+  REQUIRED_COLUMNS,
+  MAX_BUNDLE_ROWS,
+  isPlausible,
+  caloriesDisagree,
+  ukRank,
+  compactRow,
+  readExport,
 };

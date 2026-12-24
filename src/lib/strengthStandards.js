@@ -1,118 +1,110 @@
-// Strength standards expressed as multiples of bodyweight.
+// Strength standards: a best estimated max as a multiple of body weight, for
+// men and for women.
 //
-// These are commonly cited reference figures (drawn from sources such as
-// strengthlevel.com and symmetricstrength.com) for the five core barbell
-// compounds. They are presented as a single, gender-neutral rough guide:
-// this module does not branch on biological sex (even though the app does
-// record it at onboarding), so these values are general orientation rather
-// than a precise verdict.
+// SOURCE: Strength Level (strengthlevel.com), "Strength Standards", the
+// "Bodyweight Ratio" tables for the entire community, read 24 December 2026:
+//   /strength-standards/bench-press, /squat, /deadlift, /shoulder-press and
+//   /bent-over-row.
+// Figures are the published ones, unrounded and unadjusted. The site bases
+// them on lifts its own users enter, so they describe people who track their
+// lifting, not the general public. They ignore age. The site calls the
+// overhead press "Shoulder Press".
 //
-// Each entry maps a regex (matched against the exercise name) to an array
-// of five ascending ratios, one per level:
-//   [Beginner, Novice, Intermediate, Advanced, Elite]
-// A lifter whose 1RM / bodyweight ratio is below the Beginner threshold is
-// labelled "Untrained" so we can still show them their next milestone.
+// A level is shown ONLY for the lifts below (lead ruling, 24 Dec 2026). A lift
+// is known by its library row: the canonical name, barbell equipment, and not
+// a custom exercise. A loose name match used to read a 200 kg hack squat
+// machine as an "Elite" squat. Machines, cables, Smith machines, dumbbells and
+// barbell variations with standards of their own (front squat, sumo or Romanian
+// deadlift, incline or close-grip bench, seated press) have no level at all.
+//
+// Levels, ascending: [Beginner, Novice, Intermediate, Advanced, Elite]. A ratio
+// below Beginner is labelled "Untrained", so the next milestone still shows.
+import { survivorExerciseName } from './exercise/retiredIds';
 
 export const STRENGTH_STANDARDS = {
   bench: {
-    match: /bench press/i,
-    levels: [0.50, 0.75, 1.00, 1.25, 1.50],
+    lifts: ['Barbell Bench Press'],
+    male: [0.50, 1.00, 1.25, 1.50, 2.00],
+    female: [0.30, 0.50, 0.75, 1.10, 1.45],
   },
   squat: {
-    match: /\b(back|front|safety bar)?\s*squat\b/i,
-    levels: [0.75, 1.00, 1.50, 2.00, 2.50],
+    // Both are the back squat; only where the bar sits differs.
+    lifts: ['Barbell Back Squat', 'Low-Bar Back Squat'],
+    male: [0.75, 1.25, 1.75, 2.25, 2.75],
+    female: [0.50, 0.75, 1.25, 1.75, 2.25],
   },
   deadlift: {
-    match: /deadlift/i,
-    levels: [1.00, 1.25, 1.75, 2.25, 2.75],
+    lifts: ['Conventional Deadlift'],
+    male: [1.00, 1.50, 2.00, 2.50, 3.25],
+    female: [0.75, 1.00, 1.50, 2.00, 2.50],
   },
   ohp: {
-    match: /overhead press|\bohp\b|shoulder press|military press/i,
-    levels: [0.35, 0.55, 0.75, 1.00, 1.25],
+    lifts: ['Barbell Overhead Press'],
+    male: [0.35, 0.55, 0.80, 1.05, 1.35],
+    female: [0.20, 0.35, 0.50, 0.70, 0.95],
   },
   row: {
-    match: /barbell row|pendlay row|pendlay|bent.?over row|yates row/i,
-    levels: [0.50, 0.75, 1.00, 1.25, 1.50],
+    lifts: ['Barbell Row (Bent Over)'],
+    male: [0.50, 0.75, 1.00, 1.50, 1.75],
+    female: [0.30, 0.45, 0.70, 0.95, 1.25],
   },
 };
 
 export const LEVEL_LABELS = ['Beginner', 'Novice', 'Intermediate', 'Advanced', 'Elite'];
 
-/**
- * Which STRENGTH_STANDARDS category (if any) an exercise name matches.
- *
- * B4 (progress-tab audit 2026-09-24): the CATEGORY is the true identity for
- * "how many main lifts a standing is built from" -- two variants of the same
- * lift (e.g. "Barbell Bench Press" and "Close-Grip Bench Press") both match
- * 'bench' and are being scored against the SAME standard, so a caller
- * collapsing per-exercise strength levels into one row/count per lift keys
- * on this, not on the exercise's own name. Added as a standalone function
- * (rather than a new field on getStrengthLevel's return) so every existing
- * getStrengthLevel call site and its pinned exact-shape assertions are
- * unaffected.
- *
- * @param {string} exerciseName
- * @returns {string|null} one of the STRENGTH_STANDARDS keys ('bench',
- *   'squat', 'deadlift', 'ohp', 'row'), or null when the name matches none
- *   of the five tracked compounds.
- */
-export function matchStandardKey(exerciseName) {
-  if (!exerciseName) return null;
-  for (const [key, std] of Object.entries(STRENGTH_STANDARDS)) {
-    if (std.match.test(exerciseName)) return key;
-  }
-  return null;
+const KEY_BY_LIFT = new Map(
+  Object.entries(STRENGTH_STANDARDS).flatMap(([key, std]) => std.lifts.map((name) => [name, key])),
+);
+
+/** Whether there is a table for this sex. Anything but 'male' or 'female' has none, so no level is shown. */
+export function hasStandardsForSex(sex) {
+  return sex === 'male' || sex === 'female';
 }
 
 /**
- * Compute the strength level for a given exercise + 1RM + bodyweight.
+ * Which standard (if any) a library exercise is scored against. The key is
+ * also the identity a standing counts by (B4, progress-tab audit 2026-09-24):
+ * two lifts on one standard are one main lift.
  *
- * @param {string} exerciseName  - logged exercise name (e.g. "Barbell Bench Press")
- * @param {number} oneRm         - estimated 1RM in the same units as bodyweight
- * @param {number} bodyweight    - latest bodyweight in the same units as oneRm
+ * @param {{name?: string, equipment?: string, isCustom?: any}|null} exercise - the exercise ROW, never a bare name
+ * @returns {string|null} a STRENGTH_STANDARDS key, or null
+ */
+export function matchStandardKey(exercise) {
+  if (!exercise || typeof exercise !== 'object' || typeof exercise.name !== 'string') return null;
+  if (exercise.equipment !== 'barbell') return null;
+  if (exercise.isCustom ?? exercise.is_custom) return null;
+  return KEY_BY_LIFT.get(survivorExerciseName(exercise.name)) ?? null;
+}
+
+/**
+ * The strength level for an exercise, its best estimated max and a body weight.
+ *
+ * @param {object} exercise   - the library exercise row
+ * @param {number} oneRm      - estimated max, in the same unit as bodyweight
+ * @param {number} bodyweight - latest body weight
+ * @param {string} sex        - 'male' or 'female'; anything else has no level
  * @returns {null | {
  *   label: string,            // 'Untrained' | 'Beginner' | ... | 'Elite'
  *   ratio: number,            // oneRm / bodyweight
- *   nextTarget: number|null,  // weight (same units) needed for next level
+ *   nextTarget: number|null,  // weight (same unit) needed for the next level
  *   nextLabel: string|null,   // name of the next level, if any
  * }}
- *   - `null` when inputs are missing or the exercise is not one of the
- *     five tracked compounds.
  */
-export function getStrengthLevel(exerciseName, oneRm, bodyweight) {
-  if (!exerciseName || !oneRm || !bodyweight || bodyweight <= 0) return null;
+export function getStrengthLevel(exercise, oneRm, bodyweight, sex) {
+  if (!(oneRm > 0) || !(bodyweight > 0) || !hasStandardsForSex(sex)) return null;
+  const key = matchStandardKey(exercise);
+  if (!key) return null;
+  const levels = STRENGTH_STANDARDS[key][sex];
   const ratio = oneRm / bodyweight;
-
-  for (const std of Object.values(STRENGTH_STANDARDS)) {
-    if (!std.match.test(exerciseName)) continue;
-
-    // Find the highest bucket the ratio meets.
-    let levelIdx = -1;
-    for (let i = std.levels.length - 1; i >= 0; i--) {
-      if (ratio >= std.levels[i]) { levelIdx = i; break; }
-    }
-
-    if (levelIdx < 0) {
-      // Below the Beginner threshold, still surface the next milestone so
-      // the user has something concrete to aim for.
-      return {
-        label: 'Untrained',
-        ratio,
-        nextTarget: std.levels[0] * bodyweight,
-        nextLabel: LEVEL_LABELS[0],
-      };
-    }
-
-    const nextRatio = std.levels[levelIdx + 1];
-    return {
-      label: LEVEL_LABELS[levelIdx],
-      ratio,
-      nextTarget: nextRatio ? nextRatio * bodyweight : null,
-      nextLabel: nextRatio ? LEVEL_LABELS[levelIdx + 1] : null,
-    };
-  }
-
-  return null;
+  // The tolerance keeps a lift that is exactly on a threshold on it (61.6 / 56 in floating point).
+  const reached = levels.filter((level) => ratio >= level - 1e-9).length;
+  const nextRatio = levels[reached];
+  return {
+    label: STRENGTH_TIERS[reached],
+    ratio,
+    nextTarget: nextRatio ? nextRatio * bodyweight : null,
+    nextLabel: nextRatio ? LEVEL_LABELS[reached] : null,
+  };
 }
 
 // All tiers low to high, including the below-Beginner "Untrained" floor, so a

@@ -404,7 +404,7 @@ export async function ensureNarration(exercise, theme) {
 }
 
 // Wi-Fi (or a cable) that the phone does not report as metered. NetInfo does not expose low data mode itself.
-async function onUnmeteredNetwork() {
+export async function onUnmeteredNetwork() {
   try {
     // eslint-disable-next-line global-require
     const NetInfo = require('@react-native-community/netinfo').default;
@@ -433,29 +433,40 @@ export async function prefetchLoops(exercises, theme) {
 
 let prefetching = false;
 
+/** The exercises in a plan's workouts, each once. */
+export async function planExercises(planId) {
+  // eslint-disable-next-line global-require
+  const { getRoutinesForPlan, getRoutineExercisesWithDetails } = require('./database');
+  const byName = new Map();
+  for (const routine of await getRoutinesForPlan(planId)) {
+    for (const row of await getRoutineExercisesWithDetails(routine.id)) {
+      if (row.exercise?.name) byName.set(row.exercise.name, row.exercise);
+    }
+  }
+  return [...byName.values()];
+}
+
 /** The active plan's loops for the theme in use, at most once a day per plan and theme. Never throws. */
 export async function prefetchActivePlanLoops(userId) {
   if (!userId || prefetching) return;
   prefetching = true;
   try {
     /* eslint-disable global-require */
-    const { getActivePlan, getRoutinesForPlan, getRoutineExercisesWithDetails } = require('./database');
+    const { getActivePlan } = require('./database');
     const useAppStore = require('../store/useAppStore').default;
     const { resolveTheme } = require('../styles/theme');
+    const { prefetchPlanThumbs } = require('./exerciseThumbs');
     /* eslint-enable global-require */
     const plan = await getActivePlan(userId);
     if (!plan?.id) return;
     const theme = themeKey(resolveTheme(useAppStore.getState().accessibility || {}).resolvedTheme);
+    // The list pictures first: a few kilobytes each, with their own once-a-day stamp.
+    await prefetchPlanThumbs(plan.id, theme);
     const stamp = `${new Date().toDateString()}|${plan.id}|${theme}`;
     if (await AsyncStorage.getItem(PREFETCH_KEY) === stamp) return;
-    const byName = new Map();
-    for (const routine of await getRoutinesForPlan(plan.id)) {
-      for (const row of await getRoutineExercisesWithDetails(routine.id)) {
-        if (row.exercise?.name) byName.set(row.exercise.name, row.exercise);
-      }
-    }
+    const exercises = await planExercises(plan.id);
     // A refused run is not stamped, so the next foreground on Wi-Fi does it.
-    if (byName.size && await prefetchLoops([...byName.values()], theme)) {
+    if (exercises.length && await prefetchLoops(exercises, theme)) {
       await AsyncStorage.setItem(PREFETCH_KEY, stamp);
     }
   } catch (_) {

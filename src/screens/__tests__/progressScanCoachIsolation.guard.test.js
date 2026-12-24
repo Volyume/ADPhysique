@@ -93,6 +93,14 @@ describe('Progress Scan coach isolation guard', () => {
     expect(SCREEN).toMatch(/suppressed:\s*isPhotoSuppressed\(calmNow,\s*edPatternOpen\)/);
   });
 
+  test('a concerning Wellbeing check score withholds it exactly as a flag does: at the read and on the render (founder, 24 Dec 2026)', () => {
+    expect(SCREEN).toMatch(/suppressed:\s*isPhotoSuppressed\(calmNow,\s*edPatternOpen\) \|\| countdownScoffPositive \|\| scoffHeld,/);
+    expect(SCREEN).toMatch(/!isPhotoSuppressed\(calmMode,\s*edPatternOpen\)\s*&& !countdownScoffPositive && !scoffHeld;/);
+    expect(SCREEN).toMatch(/const \{ scoffHeld \} = useRaisedSafety\(user\?\.id\);/);
+    // A profile that has not loaded counts as concerning: the card waits, it never flashes.
+    expect(SCREEN).toMatch(/const countdownScoffPositive = userProfile == null \|\| \(userProfile\.scoffScore \?\? 0\) >= 2;/);
+  });
+
   test('scan context is folded into the main coach response through the out-of-engine adapter', () => {
     expect(SCREEN).toMatch(/applyProgressScanCoachContext\(baseCoachResponse,\s*canShowProgressScanCoachContext \? progressScanCoachContext : null\)/);
     expect(callBody(SCREEN, 'runWeeklyCoach')).not.toMatch(/progressScan|photo_scan|estimateBodyFatPercent|rangeLow|rangeHigh/i);
@@ -126,8 +134,10 @@ describe('Progress Scan coach isolation guard', () => {
   // independent booleans that could drift.
   test('suppression parity: both scan-derived surfaces use the shared fail-closed mechanism', () => {
     expect(SCREEN).toMatch(/import\s*\{\s*isPhotoSuppressed\s*\}\s*from\s*'\.\.\/hooks\/usePhotoSuppression'/);
-    expect(PHOTOS_SCREEN).toMatch(/import usePhotoSuppression from '\.\.\/hooks\/usePhotoSuppression'/);
-    expect(PHOTOS_SCREEN).toMatch(/usePhotoSuppression\(userId\)/);
+    // RE-POINTED (founder ruling 24 Dec 2026): the photos screen reads that mechanism plus a concerning Wellbeing score.
+    expect(PHOTOS_SCREEN).toMatch(/import usePhotoComparisonSuppression from '\.\.\/hooks\/usePhotoComparisonSuppression'/);
+    expect(PHOTOS_SCREEN).toMatch(/usePhotoComparisonSuppression\(userId\)/);
+    expect(fs.readFileSync(path.join(__dirname, '../../hooks/usePhotoComparisonSuppression.js'), 'utf8')).toMatch(/const suppressed = usePhotoSuppression\(userId\);/);
     // The score cell is withheld by the hook's verdict OR the screen's own raw calm read.
     expect(PHOTOS_SCREEN).toMatch(/const suppressed = photoSuppressed \|\| calm;/);
     // LOC-1217: the cells go through the shared contract with the same verdict, and are not drawn under it.

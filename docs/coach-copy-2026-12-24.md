@@ -172,7 +172,7 @@ File `src/screens/CoachOutputScreen.js`. Shown as named in the line.
 | Old line | New line |
 |---|---|
 | Your coach learns most from consistency. The more workouts you log, the better it understands how your body responds, and the more precisely it can adjust your plan. | The more workouts and weigh-ins you log, the more your coach has to go on, and the closer its changes fit you. |
-| Volume stays the same through your recovery week | Sets stay the same through your recovery week |
+| Volume stays the same through your recovery week | No sets are added in your recovery week |
 | Volume stays the same | Sets stay the same |
 | Recovery week eased to about [number]% of the sets each muscle has been doing recently. | About [number]% of the sets each muscle has been doing recently. |
 | This block has finished, so there is no week for volume changes to go into yet. Choose your next block on the Train tab first. | This block has finished, so there is no week for a change of sets to go into yet. Choose your next block on the Train tab first. |

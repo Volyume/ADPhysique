@@ -53,6 +53,8 @@ describe('NutritionTargetsScreen reads the ED flag and calm mode fail-closed', (
     expect(src).toMatch(/chooseActive = !suppressed/);
     // LOC-865 (piece 8): the label is now the shared Type role, not the old live-styled Text. The gate
     // itself (`{!suppressed ? (` opening the status row) is exactly what it was.
-    expect(src).toMatch(/\{!suppressed \? \(\s*<View style=\{styles\.formGroup\}>\s*<Type role="label">Training status/);
+    // RE-POINTED (founder ruling 24 Dec 2026): a concerning Wellbeing check score closes the same gate.
+    expect(src).toMatch(/chooseActive = !suppressed && !raised\.scoffHeld && /);
+    expect(src).toMatch(/\{!suppressed && !raised\.scoffHeld \? \(\s*<View style=\{styles\.formGroup\}>\s*<Type role="label">Training status/);
   });
 });

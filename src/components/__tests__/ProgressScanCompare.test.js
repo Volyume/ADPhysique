@@ -159,6 +159,17 @@ describe('ProgressScanCompare component', () => {
     expect(text).not.toContain('66/100');
   });
 
+  // Founder ruling 24 Dec 2026: a concerning Wellbeing check score withholds the same, a lower one nothing.
+  test.each([[2, true], [1, false]])('a Wellbeing check score of %i: hidden is %s', async (scoffScore, hidden) => {
+    usePhotoSuppression.mockReturnValue(false);
+    const { userProfile } = useAppStore.getState();
+    useAppStore.setState({ userProfile: { ...userProfile, scoffScore } });
+    const tree = await render([scan('new', 20), scan('old', 1)]);
+    expect(flattenText(tree.toJSON()).includes('Photo comparison is hidden for now.')).toBe(hidden);
+    act(() => { tree.unmount(); });
+    useAppStore.setState({ userProfile });
+  });
+
   test('a legacy v1 scan shows neither its stored nor its recalibrated number', () => {
     const legacy = scan('legacy', 1, 37);
     legacy.signals.physiqueAssessment.assessmentVersion = 'volyume_physique_scan_score_v1';

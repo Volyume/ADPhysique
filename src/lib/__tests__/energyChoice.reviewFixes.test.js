@@ -111,6 +111,78 @@ describe('D3: suppression puts the engine target back, and the record holds numb
     mockStore[WELLBEING_KEY] = 'calm';
     expect(await enforceEnergyChoice('u1')).toBe('nothing_to_revert');
   });
+  // Founder ruling 24 Dec 2026, "Raise only": a concerning Wellbeing check score alone.
+  describe('a concerning Wellbeing check score only ever raises a chosen target', () => {
+    const useAppStore = require('../../store/useAppStore').default;
+    const before = useAppStore.getState();
+    const signIn = (scoffScore) => useAppStore.setState({ user: { id: 'u1' }, userProfile: { ...before.userProfile, scoffScore } });
+    const choose = async (kcal, position) => {
+      await writeChoiceRecord({ position, appliedPosition: position, chosenKcal: kcal, base });
+      mockDb.targets = { targetKcal: kcal, proteinG: 180, fatG: 70, carbsG: 206, warnings: [] };
+    };
+    afterEach(() => useAppStore.setState({ user: before.user, userProfile: before.userProfile }));
+
+    test('chosen below the engine: back up to the engine target and its macros, written once', async () => {
+      signIn(2);
+      await choose(2175, -1);
+      expect(await enforceEnergyChoice('u1')).toBe('reverted');
+      expect(mockDb.targets).toMatchObject({ targetKcal: 2400, proteinG: 180, fatG: 70, carbsG: 262 });
+      expect(await enforceEnergyChoice('u1')).toBe('nothing_to_revert');
+      expect(mockDb.saved).toHaveLength(1);
+    });
+    test.each([['above', 2600, 1], ['equal to', 2400, 0]])('chosen %s the engine: untouched', async (_l, kcal, position) => {
+      signIn(5);
+      await choose(kcal, position);
+      expect(await enforceEnergyChoice('u1')).toBe('nothing_to_revert');
+      expect(mockDb.saved).toHaveLength(0);
+      expect(mockDb.targets.targetKcal).toBe(kcal);
+    });
+    test('a score below the level, or another account\'s score, changes nothing', async () => {
+      await choose(2175, -1);
+      signIn(1);
+      expect(await enforceEnergyChoice('u1')).toBe('not_suppressed');
+      signIn(4);
+      expect(await enforceEnergyChoice('u2')).toBe('not_suppressed');
+      expect(mockDb.saved).toHaveLength(0);
+    });
+    test('a target changed elsewhere since the choice is left as it is', async () => {
+      signIn(2);
+      await choose(2175, -1);
+      mockDb.targets.targetKcal = 2300;
+      expect(await enforceEnergyChoice('u1')).toBe('nothing_to_revert');
+    });
+    test('the flag is unchanged: it still puts the engine target back from above, with or without a score', async () => {
+      for (const score of [0, 3]) {
+        signIn(score);
+        await choose(2600, 1);
+        mockDb.flag = { id: 'f1' };
+        expect(await enforceEnergyChoice('u1')).toBe('reverted');
+        expect(mockDb.targets.targetKcal).toBe(2400);
+      }
+    });
+    test('two asks at once, as at launch, write once', async () => {
+      signIn(2);
+      await choose(2175, -1);
+      expect(await Promise.all([enforceEnergyChoice('u1'), enforceEnergyChoice('u1')])).toEqual(['reverted', 'nothing_to_revert']);
+      expect(mockDb.saved).toHaveLength(1);
+    });
+    test('cold start: asked before the saved profile has loaded it sees no score, so the launch asks again once it has', async () => {
+      useAppStore.setState({ user: { id: 'u1' }, userProfile: null });
+      await choose(2175, -1);
+      expect(await enforceEnergyChoice('u1')).toBe('not_suppressed');
+      signIn(2);
+      expect(await enforceEnergyChoice('u1')).toBe('reverted');
+      expect(mockDb.saved).toHaveLength(1);
+      const nav = fs.readFileSync(path.join(__dirname, '..', '..', 'navigation', 'RootNavigator.js'), 'utf8');
+      // In the start-up hydration, straight after the profile is in the store, and nowhere that renders.
+      expect(nav).toMatch(/userProfile: profile,[\s\S]{0,400}?\}\);[\s\S]{0,600}?enforceEnergyChoice\(session\.user\.id\)/);
+      expect(nav.match(/enforceEnergyChoice\(/g)).toHaveLength(1);
+    });
+    test('it runs as the Wellbeing check is saved', () => {
+      const src = fs.readFileSync(path.join(__dirname, '..', '..', 'screens', 'WellbeingCheckScreen.js'), 'utf8');
+      expect(src).toMatch(/scoffScore: score[\s\S]*enforceEnergyChoice\(user\.id\)/);
+    });
+  });
   test('the record holds no sex, weight or body fat', async () => {
     await seedChoice();
     const raw = mockStore[ENERGY_CHOICE_KEY];

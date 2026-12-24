@@ -20,6 +20,7 @@ import { pairAppliedWithOutcome, buildScorecard } from '../lib/coachOutcome';
 import { SkeletonCard } from '../components/Skeleton';
 import { logError } from '../lib/errorLog';
 import { deriveSafetyState } from '../lib/safetyState';
+import useRaisedSafety from '../hooks/useRaisedSafety';
 import { isApplied } from '../lib/coachApply';
 import { signedEnergyChange } from '../lib/coachApplyView';
 import { formatWeekRange } from '../lib/checkinDerive';
@@ -139,7 +140,8 @@ export default function CoachHeldHistoryScreen({ navigation }) {
   // displayed `weeks` is filtered for cards only). `suppress` hides the S1
   // additions under an open ED flag / calm mode.
   const [historyFull, setHistoryFull] = useState([]);
-  const [suppress, setSuppress] = useState(false);
+  const [loadedSuppress, setSuppress] = useState(false);
+  const suppress = useRaisedSafety(user?.id).edFlag || loadedSuppress; // item 42
   const [loading, setLoading] = useState(true);
   // A failed read is said as one (D255): never the "No entries yet" claim.
   const [loadFailed, setLoadFailed] = useState(false);

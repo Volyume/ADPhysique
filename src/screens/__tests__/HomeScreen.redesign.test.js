@@ -929,6 +929,49 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
     }
   });
 
+  // ux-review item 42 (founder 24 Dec 2026): the loaders run in the render the focus effect was made in, so a Wellbeing
+  // check answered while Today was mounted was not seen until the app restarted. No focus or reload here.
+  const saveCheck = (score) => TestRenderer.act(async () => {
+    const s = useAppStore.getState();
+    await s.saveLocalProfile(s.user.id, { ...s.userProfile, scoffScore: score });
+  });
+  const FIGURES = { getNutritionTargets: async () => TARGETS, getRollupForDay: async () => ({ kcal_total: 1250 }), getMorningWeightToday: async () => ({ weightKg: 82.4 }) };
+
+  test('a Wellbeing check answered now withholds weight and calories on a mounted Today, and still does after it reloads', async () => {
+    useAppStore.setState({ ...PRO_USER, userProfile: { ...PRO_USER.userProfile, scoffScore: 0 } });
+    trainingFixture(FIGURES);
+    const { tree } = await mountHome({});
+    expect(rowText(foodRow(tree))).toContain('1,150 kcal');
+    expect(flattenText(tree)).toContain('82.4');
+    await saveCheck(3);
+    expect(rowText(foodRow(tree))).toBe('Nutrition|Open your food diary|Log food');
+    expect(flattenText(tree)).not.toContain('82.4');
+    await TestRenderer.act(async () => { useAppStore.setState({ cloudSyncVersion: (useAppStore.getState().cloudSyncVersion || 0) + 1 }); });
+    await TestRenderer.act(async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); await new Promise((r) => setImmediate(r)); });
+    expect(rowText(foodRow(tree))).toBe('Nutrition|Open your food diary|Log food');
+    expect(flattenText(tree)).not.toContain('82.4');
+  });
+
+  test('a flag opened on this phone withholds on a mounted Today too', async () => {
+    useAppStore.setState({ ...PRO_USER, userProfile: { ...PRO_USER.userProfile, scoffScore: 0 } });
+    trainingFixture(FIGURES);
+    const { tree } = await mountHome({});
+    const { markEdFlagOpened, markEdFlagClosed } = require('../../lib/safetyRaised');
+    TestRenderer.act(() => { markEdFlagOpened(PRO_USER.user.id); });
+    expect(rowText(foodRow(tree))).toBe('Nutrition|Open your food diary|Log food');
+    expect(flattenText(tree)).not.toContain('82.4');
+    TestRenderer.act(() => { markEdFlagClosed(PRO_USER.user.id); });
+  });
+
+  test('a lowered score is no quicker than before: a Today that loaded withheld stays withheld', async () => {
+    useAppStore.setState({ ...PRO_USER, userProfile: { ...PRO_USER.userProfile, scoffScore: 3 } });
+    trainingFixture(FIGURES);
+    const { tree } = await mountHome({});
+    await saveCheck(0);
+    expect(rowText(foodRow(tree))).toBe('Nutrition|Open your food diary|Log food');
+    expect(flattenText(tree)).not.toContain('82.4');
+  });
+
   test('a failed plan read draws the load notice and never "Choose your plan" (D255 rule 5)', async () => {
     useAppStore.setState(PRO_USER);
     trainingFixture({ getActivePlan: async () => { throw new Error('db'); } });

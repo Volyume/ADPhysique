@@ -8,6 +8,7 @@ import { TouchableOpacity } from 'react-native';
 jest.mock('../../hooks/usePhotoSuppression', () => ({ __esModule: true, default: jest.fn(() => false) }));
 
 import usePhotoSuppression from '../../hooks/usePhotoSuppression';
+import useAppStore from '../../store/useAppStore';
 import ProgressScanTrend from '../ProgressScanTrend';
 
 const DAY = 86400000;
@@ -71,6 +72,17 @@ describe('ProgressScanTrend', () => {
     expect(text).toContain('Trend view is hidden for now.');
     expect(text).not.toContain('66/100');
     expect(text).not.toContain('Moderate confidence');
+  });
+
+  // Founder ruling 24 Dec 2026: a concerning Wellbeing check score withholds the same, a lower one nothing.
+  test.each([[2, true], [1, false]])('a Wellbeing check score of %i: hidden is %s', async (scoffScore, hidden) => {
+    usePhotoSuppression.mockReturnValue(false);
+    const { userProfile } = useAppStore.getState();
+    useAppStore.setState({ userProfile: { ...userProfile, scoffScore } });
+    const tree = await render([scan('a', 1), scan('b', 10)]);
+    expect(flattenText(tree.toJSON()).includes('Trend view is hidden for now.')).toBe(hidden);
+    act(() => { tree.unmount(); });
+    useAppStore.setState({ userProfile });
   });
 
   test('plots only comparable points; a setup break renders as an unconnected, tappable gap with a reason', async () => {

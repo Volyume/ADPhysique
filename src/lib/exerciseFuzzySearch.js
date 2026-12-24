@@ -373,6 +373,9 @@ function getIndex(items, getText, getAliases) {
  */
 function matchTier(nq, queryTokens, entry, pairCache) {
   if (entry.nn && entry.nn === nq) return { tier: 0, literal: true };
+  // The same words with other punctuation are the same name: "push up" is Push-Up, not one of its variants.
+  if (queryTokens.length > 0 && entry.nameTokens.length === queryTokens.length
+    && queryTokens.every((q, i) => q === entry.nameTokens[i])) return { tier: 0, literal: true };
   if (entry.nn && entry.nn.startsWith(nq)) return { tier: 1, literal: true };
 
   const nameScan = scanTokenised(queryTokens, entry.nameTokens, pairCache);

@@ -417,9 +417,12 @@ function weighIns() {
 const output = (weekStart, extra = {}) => ({ weekStart, hasEnoughData: true, ...extra });
 const checkin = (weekStart) => ({ weekStart, energyScore: 3 });
 
+// Item 20 (founder 24 Dec 2026): the Goal lock row shows only for the aggressive cut, so a test that pins it has one.
+const FAST_CUT = { goal: 'aggressive_cut', phase: 'Lose weight (fast)', targetKcal: 1900 };
+
 async function arrange({
   history = [], checkins = [], checkinDay = new Date().getDay(), wellbeing = null, edFlag = null,
-  profile = {}, readFails = false,
+  profile = {}, readFails = false, targets = null,
 } = {}) {
   useAppStore.setState({ ...USER, userProfile: { ...USER.userProfile, ...profile } });
   await AsyncStorage.setItem('@volyume_notification_prefs', JSON.stringify({ checkinDay }));
@@ -432,6 +435,7 @@ async function arrange({
   });
   patch(database, 'getMorningWeightsLast14Days', async () => weighIns());
   patch(database, 'getOpenEdPatternFlag', async () => edFlag);
+  patch(database, 'getNutritionTargets', async () => targets);
 }
 
 // Flag on, the one check-in row: "Weekly check-in. <state>" until this week's
@@ -453,6 +457,7 @@ describe('Coach: top to bottom', () => {
     await arrange({
       history: [output(LAST_WEEK)], checkins: [checkin(LAST_WEEK)],
       profile: { trainingPhase: Object.keys(PHASE_LABELS)[0], trainingGoal: Object.keys(GOAL_LABELS)[0], daysPerWeek: 4 },
+      targets: FAST_CUT,
     });
     const { tree } = await mountCoach();
     const text = flattenText(tree);
@@ -544,7 +549,7 @@ describe('Coach: top to bottom', () => {
   test('Goal and phase carries the profile card\'s focus line (phase, goal, days a week) as its sub line; Nutrition targets opens its screen', async () => {
     const phase = Object.keys(PHASE_LABELS)[0];
     const goal = Object.keys(GOAL_LABELS).find((k) => GOAL_LABELS[k] !== 'Not competing');
-    await arrange({ profile: { trainingPhase: phase, trainingGoal: goal, daysPerWeek: 4 } });
+    await arrange({ profile: { trainingPhase: phase, trainingGoal: goal, daysPerWeek: 4 }, targets: FAST_CUT });
     const { tree, nav } = await mountCoach();
     // D231 lead review: the approved shape, "Building · 4 days a week".
     const focus = `${PHASE_LABELS[phase]} \u00B7 ${GOAL_LABELS[goal]} \u00B7 4 days a week`;
@@ -557,6 +562,42 @@ describe('Coach: top to bottom', () => {
     expect(nav.navigate).toHaveBeenCalledWith('GoalLockConsent', { editMode: true });
     press(tree, /^Wellbeing check\./);
     expect(nav.navigate).toHaveBeenCalledWith('WellbeingCheck');
+  });
+
+  // Item 20 (founder 24 Dec 2026). The Wellbeing check, the one way to the screening score, is there every time.
+  test.each([
+    ['an aggressive cut', FAST_CUT, true],
+    ['an aggressive cut, under 18, with an open flag', FAST_CUT, true, { profile: { age: 17 }, edFlag: { id: 'f1' } }],
+    ['lean gain in a competition division', { goal: 'lean_gain' }, false, { profile: { trainingGoal: 'bikini' } }],
+    ['recomp, advanced', { goal: 'recomp' }, false, { profile: { trainingPhase: 'recomp', experience: 'advanced' } }],
+    ['maintenance', { goal: 'maintain' }, false],
+    ['a steady cut', { goal: 'mild_cut' }, false],
+  ])('Goal lock for %s', async (_name, targets, shown, extra = {}) => {
+    await arrange({ ...extra, targets });
+    const { tree } = await mountCoach();
+    expect(byLabel(tree, /^Goal lock\./)).toHaveLength(shown ? 1 : 0);
+    expect(byLabel(tree, /^Wellbeing check\./)).toHaveLength(1);
+  });
+
+  test('Goal lock shows when the targets could not be read', async () => {
+    await arrange({});
+    patch(database, 'getNutritionTargets', async () => { throw new Error('db down'); });
+    const { tree } = await mountCoach();
+    expect(byLabel(tree, /^Goal lock\./)).toHaveLength(1);
+  });
+
+  // Item 42: the check raises the score while Coach is mounted under it; no focus, no reload.
+  test('a Wellbeing check answered now makes a mounted Coach neutral at once', async () => {
+    await arrange({ checkinDay: new Date().getDay() });
+    const { tree } = await mountCoach();
+    const neutral = `Weekly check-in. First review ${shortDate(localMidnight(0))}`;
+    expect(cardText(tree)).not.toBe(neutral);
+    await TestRenderer.act(async () => {
+      patch(database, 'getAllWorkouts', () => new Promise(() => {})); // any re-read never answers: only the live raise can act
+      const s = useAppStore.getState();
+      await s.saveLocalProfile(s.user.id, { ...s.userProfile, scoffScore: 3 });
+    });
+    expect(cardText(tree)).toBe(neutral);
   });
 
   test('with no phase, goal or days on the profile, Goal and phase has no sub line', async () => {

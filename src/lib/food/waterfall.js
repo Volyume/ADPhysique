@@ -20,7 +20,7 @@
  */
 import { db, uid } from '../database';
 import { searchLocalByName, findLocalByBarcode } from './sources/localCache';
-import { searchOff, lookupBarcodeOff } from './sources/liveOff';
+import { searchOff, lookupBarcodeOff, waitOrAbort } from './sources/liveOff';
 import { searchUsda, lookupBarcodeUsda, lookupUsdaById } from './sources/usda';
 import { track as trackEvent } from '../engineTelemetry';
 import { isEligibleForRefetch } from './freshness';
@@ -35,6 +35,34 @@ const MICRO_UPDATE_SET = MICRO_COLUMNS.map((c) => `${c} = ?`).join(', ');
 
 const MIN_QUERY_LEN = 2;
 const NETWORK_SEARCH_FANOUT_LIMIT = 10;
+
+// The phone's own matches come first; the online library is asked only after this
+// much more quiet, so typing does not spend requests on half a word.
+const TYPING_SETTLE_MS = 350;
+
+// The last few answered live searches, so going back to a query (a deleted
+// letter, a tab change) asks nothing of a service that limits searches. Only
+// answers are kept, never a failure. In memory, for minutes, words only.
+const LIVE_CACHE_MAX = 20;
+const LIVE_CACHE_MS = 10 * 60 * 1000;
+const _liveCache = new Map();
+let _searchFailureLogged = false;
+
+function _cachedLive(key) {
+  const hit = _liveCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at > LIVE_CACHE_MS) { _liveCache.delete(key); return null; }
+  return hit;
+}
+
+function _rememberLive(key, entry) {
+  _liveCache.delete(key);
+  _liveCache.set(key, { ...entry, at: Date.now() });
+  if (_liveCache.size > LIVE_CACHE_MAX) _liveCache.delete(_liveCache.keys().next().value);
+}
+
+/** Tests only: forget the answered searches. */
+export function clearLiveSearchCache() { _liveCache.clear(); }
 
 // Audit §15 item 4: within one app session, never attempt the opportunistic
 // re-fetch for the same food_ref twice (e.g. the detail sheet re-mounting on
@@ -203,9 +231,22 @@ async function _promoteAll(rows, userId = null) {
  * @param {string} query
  * @param {object} options
  * @param {number} [options.limit=25]
+ * @param {boolean} [options.localOnly=false]
+ * @param {AbortSignal} [options.signal] aborts the live part (a newer query)
+ * @param {boolean} [options.typed=false] someone is typing this query: wait for
+ *   a pause before asking online, reuse a recent answer, and ask Open Food Facts
+ *   once more if it fails. A recipe import (many lines at once) does none of it.
+ * @param {(rows: Array) => void} [options.onLocal] the phone's own matches,
+ *   given at once when a live search is about to follow
+ * @param {(reason: string) => void} [options.onOnlineFailure] called when the
+ *   online search could not be made, so an empty or short result is not read as
+ *   "nothing matched". Open Food Facts decides this: when it answered and only
+ *   USDA (our own proxy, a US table) was unavailable, the UK answer stands.
  * @returns {Promise<Array>} array of food rows
  */
-export async function searchFoods(userId, query, { limit = 25, localOnly = false } = {}) {
+export async function searchFoods(userId, query, {
+  limit = 25, localOnly = false, signal, typed = false, onLocal, onOnlineFailure,
+} = {}) {
   const q = (query || '').trim();
   if (q.length < MIN_QUERY_LEN) return [];
   const t0 = Date.now();
@@ -229,14 +270,40 @@ export async function searchFoods(userId, query, { limit = 25, localOnly = false
     return local;
   }
 
+  onLocal?.(local);
+  const cacheKey = q.toLowerCase();
+  const cached = typed ? _cachedLive(cacheKey) : null;
+  if (!cached && typed) await waitOrAbort(TYPING_SETTLE_MS, signal);
+  if (signal?.aborted) return local;
+
   // Network fan-out: try OFF first (broader UK coverage). If empty,
   // fall through to USDA. Both are gated by request timeouts inside
   // the source modules so this never blocks the UI for long.
-  let live = await searchOff(q, NETWORK_SEARCH_FANOUT_LIMIT);
-  let liveSource = 'off_live';
-  if (live.length === 0) {
-    live = await searchUsda(q, NETWORK_SEARCH_FANOUT_LIMIT);
-    liveSource = 'usda';
+  let live = cached?.rows ?? [];
+  let liveSource = cached?.source ?? 'off_live';
+  if (!cached) {
+    let failure = null;
+    live = await searchOff(q, NETWORK_SEARCH_FANOUT_LIMIT, {
+      signal, retry: typed, onFailure: (reason) => { failure = reason; },
+    });
+    if (signal?.aborted) return local;
+    if (live.length === 0) {
+      live = await searchUsda(q, NETWORK_SEARCH_FANOUT_LIMIT);
+      liveSource = 'usda';
+      if (signal?.aborted) return local;
+    }
+    if (failure) {
+      // Once a session: OFF refuses often enough to flood the log.
+      if (!_searchFailureLogged) {
+        _searchFailureLogged = true;
+        logWarn('food.waterfall.searchFailed', failure, { source: 'off' });
+      }
+      onOnlineFailure?.(failure);
+      // Not a miss: nothing is recorded as one, and nothing is cached.
+      if (live.length === 0 && local.length === 0) return local;
+    } else if (typed) {
+      _rememberLive(cacheKey, { rows: live, source: liveSource });
+    }
   }
 
   if (live.length > 0) {

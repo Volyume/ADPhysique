@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import {
   View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Platform, AppState,
 } from 'react-native';
@@ -108,7 +108,9 @@ import { localWeekStartMs, localDayKey, todayLocalKey } from '../lib/dayKey';
 import useLocalDayChange from '../hooks/useLocalDayChange';
 import { shouldReloadHomeOnResume } from '../lib/home/homeReload';
 import { nutritionPhaseLabel } from '../lib/nutritionEngine';
-import { readRemainingToday } from '../lib/food/remainingToday';
+import { readRemainingToday, raiseRemaining } from '../lib/food/remainingToday';
+import useRaisedSafety from '../hooks/useRaisedSafety';
+import { raiseReviewFacts } from '../lib/home/raiseReviewFacts';
 import { WELLBEING_KEY } from '../lib/wellbeing';
 // Campaign 22 Phase 2 Stage 1 (HOME-TODAY-UX-SPEC.md §13/§17 region R2):
 // the single unified P1 "Today line" and its pure priority arbiter.
@@ -134,6 +136,7 @@ import EvidencePanel from '../components/home/EvidencePanel';
 import { resolveEvidencePanel } from '../lib/home/evidencePanel';
 import { formatBodyWeight } from '../lib/units';
 import { getRecentIntakeSummary, getRollupsForRange } from '../lib/food/db';
+import { coachingIntake } from '../lib/food/fullDays';
 // D139: the no-plan "Start with a plan" action previews before it commits.
 // prepareStartWithPlan owns the capability pre-flight (CC27 section 9.6 red-team
 // finding 1: every generation surface runs it first, never a silent fail-open)
@@ -407,7 +410,13 @@ export default function HomeScreen({ navigation, route }) {
   // raw facts the self-retiring first-review readiness line needs, gathered
   // by loadFirstReviewFacts. Null until loaded, so the line never flashes
   // before real data is read.
-  const [firstReviewFacts, setFirstReviewFacts] = useState(null);
+  const [loadedReviewFacts, setFirstReviewFacts] = useState(null);
+  // Item 42 (founder 24 Dec 2026): the loaders below run in the render the focus effect was made in, so the score they
+  // pass is the one from then: a Wellbeing check answered since was not seen until the app restarted. What has been
+  // raised is therefore read live and added here, on every render. It only withholds; the loaded verdict still stands
+  // on its own, so a lowered score waits exactly as long as it did.
+  const raised = useRaisedSafety(user?.id);
+  const firstReviewFacts = useMemo(() => raiseReviewFacts(loadedReviewFacts, raised), [loadedReviewFacts, raised]);
   // First-load flag, flipped false in loadData. While true, the
   // home screen renders skeleton cards in place of the main cards so
   // the user sees structure instantly on cold launch rather than a
@@ -422,7 +431,8 @@ export default function HomeScreen({ navigation, route }) {
   // The plan read itself failed: Today must not offer "Choose your plan" as if there were none (D255).
   const [planReadFailed, setPlanReadFailed] = useState(false);
   // Today's remaining calories (lib/food/remainingToday.js), for the Nutrition row.
-  const [remainingToday, setRemainingToday] = useState(null);
+  const [loadedRemaining, setRemainingToday] = useState(null);
+  const remainingToday = useMemo(() => raiseRemaining(loadedRemaining, raised), [loadedRemaining, raised]);
   useScreenReady('Home', !initialLoading);
   const [coachBannerDismissed, setCoachBannerDismissed] = useState(false);
   const [todayWeight, setTodayWeight] = useState(null);       // logged weight for today
@@ -456,7 +466,8 @@ export default function HomeScreen({ navigation, route }) {
   // below confirms membership from the CACHED profile and the ED/calm
   // gate. communityInviteProfile carries only what the Invite action
   // needs (handle, gymLabel), same fields the Hub's own invite reads.
-  const [communityRowVisible, setCommunityRowVisible] = useState(false);
+  const [communityRowAllowed, setCommunityRowVisible] = useState(false);
+  const communityRowVisible = communityRowAllowed && !raised.edFlag;
   const [communityFriendsCount, setCommunityFriendsCount] = useState(null);
   // L10 (D221): true only when the cached own profile says following 0.
   const [communityInviteProfile, setCommunityInviteProfile] = useState(null);
@@ -522,7 +533,8 @@ export default function HomeScreen({ navigation, route }) {
 
   // S6: the in-app half of the activation lever, for a still-present but stalled
   // brand-new user (the push reaches the gone-quiet one). Tier-blind.
-  const [activationNudge, setActivationNudge] = useState(null);
+  const [loadedNudge, setActivationNudge] = useState(null);
+  const activationNudge = raised.edFlag ? null : loadedNudge;
   const [activationNudgeDismissed, setActivationNudgeDismissed] = useState(true);
 
   // Pre-workout coaching brief
@@ -855,7 +867,7 @@ export default function HomeScreen({ navigation, route }) {
         completedSessions,
         everCheckedIn,
         sessionsSinceCheckin,
-        foodDays7: Number(intakeSummary?.daysLogged) || 0,
+        foodDays7: Number(coachingIntake(intakeSummary)?.daysLogged) || 0,
         foodDaysWeek: (weekRollups || []).filter((r) => Number(r.entries_count) > 0).length,
       });
     } catch (e) {
@@ -1298,8 +1310,11 @@ export default function HomeScreen({ navigation, route }) {
       // scheduled day AND >= FIRST_CHECKIN_MIN_DAYS since the earliest
       // morning weight AND >= MIN_WEIGH_INS weigh-ins in the trailing week
       // (the same last-14-days query the gate reads).
+      // And only until it is done: a check-in saved for this week (energy answered; a row holding sleep alone is not
+      // one) takes the line away, as the Coach home already shows it.
       if (completed.length >= 3) {
         try {
+          let checkinReady = false;
           const seen = await AsyncStorage.getItem('@volyume_seen_coaching_nudge');
           if (seen !== 'true') {
             const raw = await AsyncStorage.getItem('@volyume_notification_prefs');
@@ -1326,10 +1341,12 @@ export default function HomeScreen({ navigation, route }) {
                   .map(w => localDayKey(Number(w.loggedAt)))
               ).size;
               if (daysOfData >= FIRST_CHECKIN_MIN_DAYS && weighIns7d >= MIN_WEIGH_INS) {
-                setShowCoachingNudge(true);
+                const made = await getLatestCheckin(user.id, localWeekStartMs()).catch(() => null);
+                checkinReady = made?.energyScore == null;
               }
             }
           }
+          setShowCoachingNudge(checkinReady);
         } catch (_) {}
       }
 
@@ -1876,7 +1893,7 @@ export default function HomeScreen({ navigation, route }) {
       await commitBlankStart({
         userId: user.id,
         startWorkout,
-        openLogger: () => navigation.navigate('ActiveWorkout'),
+        openLogger: () => navigation.navigate('ActiveWorkout', { pickFirst: true }),
       });
     } catch (e) {
       logError('HomeScreen.startBlankSession', e, { userId: user?.id });

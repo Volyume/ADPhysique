@@ -252,8 +252,10 @@ export function observationWindowMet(record, { nowMs = null, exposuresSince = nu
  * @param {object} p.after           the CURRENT coach context
  * @param {boolean} [p.userOverrode] the user changed this domain themselves
  * @param {boolean} [p.windowMet]
+ * @param {boolean} [p.weightTrendAlone] for the line the person reads only: judge a calorie change on the weight trend,
+ *        with no food diary needed. What the next decision learns from still asks for the diary.
  */
-export function classifyOutcome(record, { after = null, userOverrode = false, windowMet = null } = {}) {
+export function classifyOutcome(record, { after = null, userOverrode = false, windowMet = null, weightTrendAlone = false } = {}) {
   if (!record || !after) return { outcome: OUTCOME.INSUFFICIENT_EVIDENCE, because: 'no_record' };
 
   // The user took the wheel. Whatever happened next is not ours to claim.
@@ -309,7 +311,7 @@ export function classifyOutcome(record, { after = null, userOverrode = false, wi
   }
 
   // And for a calorie change the diary has to have kept covering the week.
-  if (record.kind === INTERVENTION_KIND.CALORIE_TARGET
+  if (!weightTrendAlone && record.kind === INTERVENTION_KIND.CALORIE_TARGET
       && after?.nutrition?.coverage?.signal === SIGNAL.UNKNOWN) {
     return { outcome: OUTCOME.CONFOUNDED, because: 'diary_coverage_lost' };
   }

@@ -123,6 +123,12 @@ import { appAlert } from '../../components/AppAlert';
 
 const SCREEN_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'FoodSearchScreen.js'), 'utf8');
 
+// Re-pinned 2026-12-24: a search also says how to ask online (cancellable, as typed) and hears of a failure.
+const ONLINE_SEARCH = {
+  limit: 25, signal: expect.any(AbortSignal), typed: true,
+  onLocal: expect.any(Function), onOnlineFailure: expect.any(Function),
+};
+
 const store = { user: { id: 'u1' }, userProfile: {}, accessibility: { energyUnit: 'kcal' } };
 
 function makeNav() {
@@ -393,12 +399,12 @@ describe('FoodSearchScreen live search race guard', () => {
     act(() => { input.props.onChangeText('ri'); });
     act(() => { jest.advanceTimersByTime(250); });
     await flush();
-    expect(searchFoods).toHaveBeenCalledWith('u1', 'ri', { limit: 25 });
+    expect(searchFoods).toHaveBeenCalledWith('u1', 'ri', ONLINE_SEARCH);
 
     act(() => { input.props.onChangeText('ric'); });
     act(() => { jest.advanceTimersByTime(250); });
     await flush();
-    expect(searchFoods).toHaveBeenCalledWith('u1', 'ric', { limit: 25 });
+    expect(searchFoods).toHaveBeenCalledWith('u1', 'ric', ONLINE_SEARCH);
 
     await act(async () => {
       newer.resolve([{ food_ref: 'local:rice', name: 'Rice cakes', kcal_100g: 380 }]);

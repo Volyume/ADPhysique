@@ -95,18 +95,42 @@ export function knownMicronutrientCount(scaled) {
  *   `avgPerDay` is null whenever `included` is false.
  */
 export function computeWeeklyMicronutrientAverages(items, loggedDays) {
+  return weeklyAverages(MICRONUTRIENTS, items, loggedDays);
+}
+
+// Sugars and salt, the two UK label lines the diary stores per food but not per
+// entry (2026-12-24). Kept out of MICRONUTRIENTS, which drives the SQL columns.
+// `scale` turns the stored figure into the label's: grams of sodium x 2.5 is
+// salt. `max` is the most 100 g can hold; above it is a unit slip, read as
+// unknown (macros.js SODIUM_100G_SANITY_MAX is the same rule for one food).
+// Saturated fat is on the label too, but no food row stores it.
+export const LABEL_NUTRIENTS = [
+  { key: 'sugars', column: 'sugar_100g', label: 'Sugars', unit: 'g', scale: 1, max: 100 },
+  { key: 'salt', column: 'sodium_100g', label: 'Salt', unit: 'g', scale: 2.5, max: 40 },
+];
+
+/**
+ * The same weekly average, under the same coverage floor, for LABEL_NUTRIENTS.
+ * To one decimal, as a pack prints them.
+ */
+export function computeWeeklyLabelAverages(items, loggedDays) {
+  return weeklyAverages(LABEL_NUTRIENTS, items, loggedDays, (v) => Math.round(v * 10) / 10);
+}
+
+function weeklyAverages(nutrients, items, loggedDays, roundTo = round) {
   const list = Array.isArray(items) ? items : [];
   const totalKcal = list.reduce((s, it) => s + (Number(it?.kcal) || 0), 0);
   const days = Number(loggedDays) > 0 ? Number(loggedDays) : 0;
   const out = {};
-  for (const n of MICRONUTRIENTS) {
+  for (const n of nutrients) {
     let sum = 0;
     let knownKcal = 0;
     for (const it of list) {
       const per100 = it?.food?.[n.column];
       const grams = Number(it?.grams);
       if (per100 == null || !Number.isFinite(Number(per100)) || !Number.isFinite(grams)) continue;
-      sum += (Number(per100) * grams) / 100;
+      if (n.max != null && (Number(per100) < 0 || Number(per100) > n.max)) continue;
+      sum += (Number(per100) * (n.scale ?? 1) * grams) / 100;
       knownKcal += Number(it?.kcal) || 0;
     }
     const coverage = totalKcal > 0 ? knownKcal / totalKcal : 0;
@@ -114,7 +138,7 @@ export function computeWeeklyMicronutrientAverages(items, loggedDays) {
     out[n.key] = {
       included,
       coverage,
-      avgPerDay: included ? round(sum / days) : null,
+      avgPerDay: included ? roundTo(sum / days) : null,
     };
   }
   return out;

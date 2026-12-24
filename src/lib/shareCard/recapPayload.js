@@ -98,7 +98,7 @@ export function buildRecapMilestoneData(data, {
     stats.push({ value: formatNumber(data.uniqueExercises), label: 'exercises' });
   }
   return {
-    title: 'My year of lifts',
+    title: data.partial ? 'My lifting so far' : 'My year of lifts',
     eyebrow: '',
     heroValue: formatCount(data.totalSessions),
     heroUnit: data.totalSessions === 1 ? 'session' : 'sessions',

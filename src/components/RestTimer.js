@@ -478,7 +478,9 @@ export default function RestTimer({ controlsHidden = false, footer = null, onRes
 
   const isCountdown = restTimerActive && restTimerRemaining <= 3 && restTimerRemaining > 0;
 
-  if (!restTimerActive && restTimerRemaining === 0 && !showDone) {
+  // Idle is "no rest running", whatever the store still holds: before the first rest it holds a fixed 90, which drew a
+  // stopped clock with -15 s, +15 s and Skip beside it, controls for a rest that had not started.
+  if (!restTimerActive && !showDone) {
     // No rest running. The panel still carries the rest length (its one home) and the next exercise, so neither floats
     // loose above the button; with the keypad up only the next exercise stays, as before.
     const lengthRow = onRestLength && !controlsHidden ? (
@@ -506,11 +508,8 @@ export default function RestTimer({ controlsHidden = false, footer = null, onRes
     );
   }
 
-  // Before the first rest the store holds a fixed 90: show this exercise's rest length instead.
-  const readoutSeconds = !restTimerActive && restTimerRemaining > 0 && restLengthSeconds != null
-    ? restLengthSeconds : restTimerRemaining;
-  const mins = Math.floor(readoutSeconds / 60);
-  const secs = readoutSeconds % 60;
+  const mins = Math.floor(restTimerRemaining / 60);
+  const secs = restTimerRemaining % 60;
   const timeStr = `${mins}:${secs.toString().padStart(2, '0')}`;
 
   if (showDone && !restTimerActive) {

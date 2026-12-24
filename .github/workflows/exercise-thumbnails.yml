@@ -1,0 +1,79 @@
+# Cut a small still from every exercise video on the `exercise-loops` branch
+# and commit the stills back to that branch. Manual only. Safe to run again:
+# stills that are up to date are skipped. See scripts/exercise-thumbnails/README.md.
+#
+# It reads the script from main and writes only to exercise-loops, which is
+# never merged.
+name: Exercise stills
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Cut the stills and report, but commit nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # to commit the stills to exercise-loops
+
+concurrency:
+  group: exercise-thumbnails
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  stills:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the script
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: app
+          sparse-checkout: scripts/exercise-thumbnails
+          persist-credentials: false
+
+      - name: Check out the media branch beside it
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: exercise-loops
+          path: media
+          sparse-checkout: |
+            /manifest.json
+            /thumbs.json
+            /thumbs/
+            /v1/
+            /v2/
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22.22.2'
+
+      - name: Make sure ffmpeg can write WebP
+        run: |
+          command -v ffmpeg || { sudo apt-get update && sudo apt-get install -y ffmpeg; }
+          ffmpeg -hide_banner -encoders > encoders.txt
+          grep libwebp encoders.txt
+
+      - name: Cut the stills
+        run: node app/scripts/exercise-thumbnails/build.cjs media
+
+      - name: Commit to exercise-loops
+        if: ${{ !inputs.dry_run }}
+        working-directory: media
+        run: |
+          test "$(git rev-parse --abbrev-ref HEAD)" = "exercise-loops"
+          git add thumbs thumbs.json
+          if git diff --cached --quiet; then
+            echo "Every still is up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Exercise stills"
+          git push origin HEAD:refs/heads/exercise-loops

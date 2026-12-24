@@ -31,7 +31,7 @@
 
 import { buildLiftProgressRows } from './liftProgress';
 import { computeEWMA } from './nutritionEngine';
-import { kgToLbs } from './units';
+import { kgToLbs, cmToLength } from './units';
 import { kg, weightFigure, unitLabel, formatWithUnit } from './format';
 import {
   isSteadyMove, DIRECTION_MIN_POINTS, DIRECTION_MIN_SPAN_DAYS,
@@ -219,9 +219,10 @@ export function deriveRecomp(history, sets, exercises, opts = {}) {
  *
  * @param {{ render: true }} vm  a rendering deriveRecomp result
  * @param {'kg'|'lbs'} [units]   the person's gym units
+ * @param {'cm'|'in'} [lengthUnit] the person's tape unit (the reading is held in cm)
  * @returns {string[]}
  */
-export function recompLines(vm, units = 'kg') {
+export function recompLines(vm, units = 'kg', lengthUnit = 'cm') {
   if (!vm || !vm.render) return [];
   const lines = [];
   if (vm.lift) {
@@ -236,7 +237,7 @@ export function recompLines(vm, units = 'kg') {
   }
   if (vm.measurement) {
     const d = vm.measurement.deltaCm;
-    lines.push(`${vm.measurement.label} ${d < 0 ? 'down' : 'up'} ${trimDecimals(Math.abs(d), 1)} cm since ${shortDate(vm.measurement.fromKey)}.`);
+    lines.push(`${vm.measurement.label} ${d < 0 ? 'down' : 'up'} ${trimDecimals(cmToLength(Math.abs(d), lengthUnit), 1)} ${lengthUnit} since ${shortDate(vm.measurement.fromKey)}.`);
   }
   // The weight-steady premise is the This week card's own verdict, one screen up (F-098: the trend was
   // stated three or four times). It stands alone only when nothing else moved.

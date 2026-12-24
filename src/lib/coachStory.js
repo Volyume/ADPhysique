@@ -73,7 +73,7 @@ export function whatHappened(context) {
 
   // The coverage fact's own detail already reads "6 of 7 days logged", so the
   // sentence carries the count and not a second "logged".
-  if (n?.signal === SIGNAL.GOOD) out.push(line(`You logged food on ${n.value} of the last 7 days.`, 'nutrition.coverage'));
+  if (n?.signal === SIGNAL.GOOD) out.push(line(n.countsFullDays ? `You logged ${n.value} full days of food in the last 7.` : `You logged food on ${n.value} of the last 7 days.`, 'nutrition.coverage'));
   else if (n?.signal === SIGNAL.UNKNOWN) out.push(line('There is not enough food logging this week to judge your intake.', 'nutrition.coverage'));
 
   if (r?.signal === SIGNAL.POOR) out.push(line('Recovery was harder than usual this week.', 'recovery.systemic'));

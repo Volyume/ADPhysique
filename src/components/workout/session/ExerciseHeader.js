@@ -48,6 +48,10 @@
  *   onGuide, onHistory, onRecords  open the exercise detail on that tab
  *   onMore       the exercise's More sheet
  *   guideExercise  the exercise row, to mark the Guide cell until that exercise's Guide is first opened (D246)
+ *   note         the person's kept note for this exercise, or null: one quiet line (cut with an ellipsis) under the
+ *                name, drawn every time the exercise comes up; onNote opens it in full, to read, edit or remove
+ *   thumb        draws the exercise's still beside the name. Off: at 360 dp it takes the name's width, so 321 of the
+ *                923 names take a second line instead of 136 and push the sets down, and the Guide cell already shows it
  *   compact      the exercise name alone, while the keyboard is up (the sets need the room)
  *   skipped      a time-crunch skip: "Left out for time" under the name
  */
@@ -56,6 +60,7 @@ import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
 import ClampedName from '../../ClampedName';
+import ExerciseThumb from '../../ExerciseThumb';
 import useTheme from '../../../hooks/useTheme';
 import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import { redesignTokens } from '../../../styles/theme';
@@ -73,6 +78,8 @@ export const TOOLBAR_CELLS = Object.freeze([
 ]);
 
 const TOOLS_PER_STACKED_ROW = 2;
+// The drawn height of the one-line note row; Press grows its touch area to 48 from it.
+const NOTE_LINE_HEIGHT = 28;
 // A no-break space: an empty detail line that still takes one line of the detail role's height.
 const EMPTY_LINE = '\u00A0';
 
@@ -114,7 +121,7 @@ function StripCell({ label, value, detail, testID, accessibilityLabel, stacked, 
 
 export default function ExerciseHeader({
   name, groupLabel = null, prescription = null, strip = null, skipped = false,
-  onGuide, onHistory, onRecords, onMore, guideExercise = null, compact = false,
+  onGuide, onHistory, onRecords, onMore, guideExercise = null, compact = false, note = null, onNote, thumb = false,
 }) {
   const t = useTheme();
   const guideUnopened = useGuideMarker(guideExercise, false);
@@ -133,13 +140,29 @@ export default function ExerciseHeader({
 
   return (
     <View testID="volyume-exercise-header">
+      <View style={styles.nameLine}>
+      {thumb && !compact ? <ExerciseThumb exercise={guideExercise} /> : null}
       <View style={styles.name} testID="volyume-section-name">
         <ClampedName name={name} role="pageTitle" lines={2} />
+      </View>
       </View>
       {compact ? null : (<>
       {groupLabel ? <Type role="detail" tone="muted" style={styles.sub}>{groupLabel}</Type> : null}
       {skipped ? <Type role="detail" tone="muted" style={styles.sub}>Left out for time</Type> : null}
       {prescription ? <Type role="eyebrow" tone="muted" style={styles.sub} testID="volyume-prescription">{prescription}</Type> : null}
+      {note ? (
+        <Press
+          label={`Exercise note: ${note}`}
+          accessibilityHint="Opens the note to read, edit or remove"
+          onPress={onNote}
+          visual={NOTE_LINE_HEIGHT}
+          style={styles.note}
+          testID="volyume-exercise-note"
+        >
+          <Icon name="create-outline" role="inline" color={t.colors.textMuted} />
+          <Type role="sub" tone="muted" numberOfLines={1} style={styles.noteText}>{note.replace(/\s+/g, ' ')}</Type>
+        </Press>
+      ) : null}
 
       <View style={[styles.toolbar, { backgroundColor: t.colors.surface }]} testID="volyume-action-bar">
         {rows.map((row, i) => (
@@ -186,8 +209,11 @@ export default function ExerciseHeader({
 }
 
 const styles = StyleSheet.create({
-  name: { minWidth: 0 },
+  nameLine: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.md },
+  name: { flex: 1, minWidth: 0 },
   sub: { marginTop: pv.space.xs },
+  note: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.xs, minHeight: NOTE_LINE_HEIGHT, marginTop: pv.space.xs },
+  noteText: { flex: 1, minWidth: 0 },
   // The toolbar is the same filled panel as the Best / Today strip under it: one width (the page's), one corner, one
   // fill, so the two panels and the set table share their left and right edges.
   toolbar: { marginTop: pv.space.md, borderRadius: pv.round.panel, paddingVertical: pv.space.xs, paddingHorizontal: pv.space.xs },

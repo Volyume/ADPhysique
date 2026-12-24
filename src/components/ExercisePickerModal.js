@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View, StyleSheet, Modal,
   TouchableOpacity, ScrollView, AccessibilityInfo, Platform, useWindowDimensions, Keyboard,
@@ -20,7 +20,7 @@ import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { MUSCLE_DISPLAY_NAMES, muscleDisplayName } from '../lib/algorithms';
 import { getAllExercises, insertExercise, getRecentlyUsedExerciseIds, getExerciseUsageStats, getActiveBlock, clearExerciseIntent } from '../lib/database';
-import { loadExerciseIntentState, isEligible, intentFor, isFamilyBlocked, movementFamilyOf, isEligibleExercise } from '../lib/exercise/intent';
+import { loadExerciseIntentState, isEligible, intentFor, isFamilyBlocked, movementFamilyOf } from '../lib/exercise/intent';
 // CC27 (sections 9.2.6, 9.4, 8.4): the picker asks the capability lane's
 // pure questions, offers the manual-conflict flows, and hosts the
 // single-axis ask on custom creation. Storage writes go through the
@@ -46,8 +46,11 @@ import useAppStore from '../store/useAppStore';
 import * as haptics from '../lib/haptics';
 import Button from './Button';
 import Chip from './Chip';
+import ExerciseGuideModal from './exercise/ExerciseGuideModal';
+import ExerciseThumb from './ExerciseThumb';
 import Icon from './Icon';
 import ModalHeader from './ModalHeader';
+import Press from './Press';
 import SearchBar from './SearchBar';
 import SectionLabel from './SectionLabel';
 import TextField from './TextField';
@@ -270,6 +273,8 @@ export default function ExercisePickerModal({
   }
   // R1-1: the header names the mode: multi-pick adds several, a single add one, a swap replaces one.
   const pickerTitle = isSwapAction ? 'Swap exercise' : multi ? 'Add exercises' : 'Add exercise';
+  // The exercise being read about, shown over the list without choosing it.
+  const [guideFor, setGuideFor] = useState(null);
   const pickedCount = picked.length;
   const addManyTitle = pickedCount === 0 ? 'Add exercise'
     : `Add ${pickedCount} ${pickedCount === 1 ? 'exercise' : 'exercises'}`;
@@ -350,6 +355,7 @@ export default function ExercisePickerModal({
   useEffect(() => {
     // Ticks never outlive one visit: closing discards them (cheap to redo).
     setPicked([]);
+    setGuideFor(null);
     if (!visible) {
       // Reset point: this effect already re-arms every other per-open bit
       // of state (query/filters/showCreate) the moment the modal closes, so
@@ -433,16 +439,6 @@ export default function ExercisePickerModal({
     .filter(r => r.ruleKind === 'demand' && DEMAND_ASK_SPECS[r.ruleValue])
     .map(r => r.ruleValue))];
 
-  // Recents are an entry point into an untouched browse, not another filter:
-  // once the user is searching or has a chip active, the row steps aside.
-  const recentExercises = (!isSwapAction && !query.trim() && !muscleFilter && !equipmentFilter)
-    ? recentIds.map(id => allExercises.find(e => String(e.id) === String(id))).filter(Boolean)
-      // CC27: the Recent rail was id-blind; it now asks the SENIOR question
-      // (intent + family + capability), so nothing set aside or outside how
-      // you train is quietly re-offered through recency.
-      .filter(e => !intentState || isEligibleExercise(intentState, e))
-    : [];
-
   // L07-F6/EL-20 perf: the equipment/muscle/intent/capability filter is
   // independent of `query` (typing a search character never changes it),
   // so it is its own memo -- recomputed only when a FILTER actually
@@ -501,6 +497,12 @@ export default function ExercisePickerModal({
     );
     return flattenSectionsForList(sections);
   }, [base, query, isSwapAction, recentAndFrequentIds, planExercises, planOptional]);
+
+  // A new search or filter starts at the top of the results, so the best match is never above the fold.
+  const listRef = useRef(null);
+  useEffect(() => {
+    listRef.current?.scrollToOffset?.({ offset: 0, animated: false });
+  }, [query, muscleFilter, equipmentFilter, showExcluded, showIncompatible]);
 
   // CC27 (section 9.4): the manual-conflict flows. Selection of a
   // capability-conflicted movement is never silent and never hard-blocked
@@ -914,35 +916,12 @@ export default function ExercisePickerModal({
                 value={query}
                 onChangeText={setQuery}
                 placeholder="Search exercises"
-                autoFocus
+                // Focus asked for before Android has presented the window shows a cursor and no keyboard, so the field
+                // takes its focus once the window is up.
+                key={modalShown ? 'shown' : 'opening'}
+                autoFocus={modalShown}
               />
             </View>
-
-            {recentExercises.length > 0 ? (
-              <View style={styles.recentSection}>
-                <SectionLabel style={styles.recentLabel}>Recent</SectionLabel>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  keyboardShouldPersistTaps="handled"
-                  contentContainerStyle={styles.filterRow}
-                >
-                  {recentExercises.map(ex => (
-                    <Chip
-                      key={ex.id}
-                      icon="time-outline"
-                      label={ex.name}
-                      numberOfLines={1}
-                      accessibilityLabel={multi ? ex.name : `Add ${ex.name}`}
-                      accessibilityRole={multi ? 'checkbox' : undefined}
-                      selected={multi && isPicked(ex.id)}
-                      onPress={() => { haptics.selection(); if (multi) togglePick(ex); else { onSelect(ex); onClose(); } }}
-                      style={styles.recentChip}
-                    />
-                  ))}
-                </ScrollView>
-              </View>
-            ) : null}
 
             {/* D109-2: the constraints read genuinely failed. Generation and
                 suggestion still proceed (the browse list simply shows
@@ -1073,7 +1052,11 @@ export default function ExercisePickerModal({
             {modalShown ? (
             <View style={styles.pickerListWrap}>
             <FlashList
+              ref={listRef}
               data={listData}
+              // On by default in FlashList 2: it keeps the row that was on top in view when the data changes, which
+              // opened a new search part-way down.
+              maintainVisibleContentPosition={{ disabled: true }}
               keyExtractor={item => (item.__section ? item.key : String(item.id))}
               // EL-20: FlashList recycles cells by type (perf, matches the
               // existing E8 rationale for this list), so a section header
@@ -1130,6 +1113,7 @@ export default function ExercisePickerModal({
                 // the centre line the tick circle sits on.
                 const allowAgain = allowAgainButton ? <View style={styles.pickerAllowAgainBeside}>{allowAgainButton}</View> : null;
                 return (
+                  <View style={styles.pickerRowLine}>
                   <TouchableOpacity accessibilityRole="button"
                     accessibilityLabel={`${multi ? '' : `${isSwapAction ? 'Swap in' : 'Add'} `}${item.name}${setAside ? ', set aside' : ''}${capCaption ? `, ${capCaption}` : ''}`}
                     accessibilityState={multi ? { selected: ticked } : undefined}
@@ -1140,6 +1124,7 @@ export default function ExercisePickerModal({
                       if (multi && ticked) togglePick(item); else handleSelect(item, capReason);
                     }}
                   >
+                    <ExerciseThumb exercise={item} />
                     <View style={styles.pickerRowContent}>
                       <Text style={[styles.pickerExName, live.pickerExName]}>{item.name}</Text>
                       {setAside ? (
@@ -1170,6 +1155,15 @@ export default function ExercisePickerModal({
                       </View>
                     ) : null}
                   </TouchableOpacity>
+                  {/* Beside the row's press, not inside it, so a screen reader reaches both. */}
+                  <Press
+                    label={`About ${item.name}`}
+                    onPress={() => { haptics.selection(); Keyboard.dismiss(); setGuideFor(item); }}
+                    style={styles.pickerInfo}
+                  >
+                    <Icon name="information-circle-outline" role="row" color={t.colors.textSecondary} />
+                  </Press>
+                  </View>
                 );
               }}
               ItemSeparatorComponent={() => <View style={[styles.separator, live.separator]} />}
@@ -1219,6 +1213,7 @@ export default function ExercisePickerModal({
             ) : null}
           </>
         )}
+        <ExerciseGuideModal exercise={guideFor} onClose={() => setGuideFor(null)} />
       </SafeAreaView>
       </SafeAreaProvider>
     </Modal>
@@ -1266,7 +1261,10 @@ const styles = StyleSheet.create({
   // Staples / All exercises), inside the same padded list as the rows -
   // FlashList's contentContainerStyle padding already indents these.
   pickerSectionLabel: { paddingTop: spacing.md, paddingBottom: spacing.xs },
-  pickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 54, paddingVertical: spacing.sm },
+  pickerRowLine: { flexDirection: 'row', alignItems: 'stretch' },
+  // The 48 dp target runs into the list's gutter, so its glyph sits on the right edge the search field keeps.
+  pickerInfo: { width: spacing.xxxl, minHeight: spacing.xxxl, marginRight: -spacing.md, alignItems: 'center', justifyContent: 'center' },
+  pickerRow: { flex: 1, columnGap: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 54, paddingVertical: spacing.sm },
   pickerRowContent: { flex: 1, gap: spacing.xxs },
   pickerAllowAgainBeside: { alignSelf: 'center', justifyContent: 'center' },
   pickerAllowAgain: { alignItems: 'flex-start', paddingTop: spacing.xs },
@@ -1332,9 +1330,6 @@ const styles = StyleSheet.create({
   filterChip: { paddingVertical: spacing.xs, paddingHorizontal: spacing.sm },
   filterChipText: { ...type.label, color: colors.textSecondary },
   filterChipTextActive: { color: colors.primary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  recentSection: { paddingTop: spacing.sm },
-  recentLabel: { paddingHorizontal: spacing.lg },
-  recentChip: { maxWidth: 180 },
   createSaveBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs,
     minHeight: spacing.xxxl,

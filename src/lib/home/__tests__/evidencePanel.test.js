@@ -146,15 +146,15 @@ describe('title truth: "Since your check-in" only after a real check-in, and NEV
 
 describe('the food-adherence row (founder order 2026-08-17)', () => {
   test('food logged on N of the last 7 days renders as a quiet done-row', () => {
-    // item 12: five logged days is the bar; below it a neutral marker.
-    const panel = resolveEvidencePanel({ ...BASE, foodDays7: 4 });
+    // The coach's bar is four FULL days (fullDays.js); below it a neutral marker.
+    const panel = resolveEvidencePanel({ ...BASE, foodDays7: 3 });
     const row = panel.rows.find((r) => r.key === 'food');
     expect(row.done).toBe(false);
     expect(row.marker).toBe('neutral');
-    expect(row.label).toBe('Not enough food logged to judge (4 of the last 7 days)');
-    const enough = resolveEvidencePanel({ ...BASE, foodDays7: 5 }).rows.find((r) => r.key === 'food');
+    expect(row.label).toBe('Not enough food logged to judge (3 full days in the last 7)');
+    const enough = resolveEvidencePanel({ ...BASE, foodDays7: 4 }).rows.find((r) => r.key === 'food');
     expect(enough.done).toBe(true);
-    expect(enough.label).toBe('Food logged on 5 of the last 7 days');
+    expect(enough.label).toBe('Food logged in full on 4 of the last 7 days');
   });
 
   test('no food logged: the row is omitted entirely (IF logged, per the order)', () => {

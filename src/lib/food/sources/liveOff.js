@@ -39,6 +39,14 @@ const OFF_BASE = 'https://world.openfoodfacts.org';
 // next step (USDA) rather than hanging the UI.
 const OFF_TIMEOUT_MS = 1200;
 
+// A typed search shows the phone's own matches while it waits (waterfall.js),
+// so it can wait longer than a barcode lookup: answers take 0.4 to 1.1 s on a
+// good line, which left 1.2 s refusing slow phones.
+const OFF_SEARCH_TIMEOUT_MS = 2500;
+// OFF refuses many anonymous searches at random with a quick 503 (measured
+// 2026-12-24: 5 of 12), so ONE more ask after a short wait is worth making.
+const OFF_SEARCH_RETRY_WAIT_MS = 700;
+
 const USER_AGENT = 'Volyume/1.1 (https://volyume.app)';
 
 // OFF nutriment key -> one of the 27 columns in ./micronutrients.js
@@ -97,14 +105,51 @@ function _microValuesFromNutriments(n) {
   return out;
 }
 
-function _fetchWithTimeout(url, timeoutMs) {
+function _fetchWithTimeout(url, timeoutMs, signal) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  const onAbort = () => ctrl.abort();
+  if (signal?.aborted) ctrl.abort();
+  signal?.addEventListener?.('abort', onAbort);
   return fetch(url, {
     method: 'GET',
     headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
     signal: ctrl.signal,
-  }).finally(() => clearTimeout(t));
+  }).finally(() => {
+    clearTimeout(t);
+    signal?.removeEventListener?.('abort', onAbort);
+  });
+}
+
+// Resolves after `ms`, or at once when `signal` aborts.
+export function waitOrAbort(ms, signal) {
+  return new Promise((resolve) => {
+    if (signal?.aborted) { resolve(); return; }
+    const done = () => {
+      clearTimeout(t);
+      signal?.removeEventListener?.('abort', done);
+      resolve();
+    };
+    const t = setTimeout(done, ms);
+    signal?.addEventListener?.('abort', done);
+  });
+}
+
+// One search request. { products } on an answer (an empty list is an answer),
+// { failure, again } when OFF did not answer: `again` says a repeat may work.
+async function _searchOnce(url, signal) {
+  try {
+    const res = await _fetchWithTimeout(url, OFF_SEARCH_TIMEOUT_MS, signal);
+    if (!res.ok) {
+      const limited = res.status === 429;
+      return { failure: limited ? 'rate_limited' : 'refused', again: limited || res.status >= 500 };
+    }
+    const json = await res.json();
+    if (!Array.isArray(json?.products)) return { failure: 'bad_answer', again: false };
+    return { products: json.products };
+  } catch (e) {
+    return { failure: e?.name === 'AbortError' ? 'timeout' : 'network', again: true };
+  }
 }
 
 // Sodium in the app's unit (food data-layer audit 2026-10-16, item 9):
@@ -192,21 +237,34 @@ export async function lookupBarcodeOff(ean) {
 /**
  * Free-text search on OFF. Returns up to `limit` rows.
  * Rows without core macros are filtered out.
+ *
+ * A failure also returns [], so a caller that must tell "nothing matched" from
+ * "could not look" passes `onFailure(reason)`: 'refused' | 'rate_limited' |
+ * 'timeout' | 'network' | 'bad_answer'. It is never called for an answered
+ * search or one the caller aborted.
+ *
+ * @param {string} query
+ * @param {number} [limit=25]
+ * @param {{ signal?: AbortSignal, retry?: boolean, onFailure?: (reason: string) => void }} [options]
+ *   `retry` asks once more after a refusal, timeout or network error. Off by
+ *   default: a recipe import sends many searches and must not double them.
  */
-export async function searchOff(query, limit = 25) {
+export async function searchOff(query, limit = 25, { signal, retry = false, onFailure } = {}) {
   const q = (query || '').trim();
   if (q.length === 0) return [];
   const url = `${OFF_BASE}/cgi/search.pl?search_terms=${encodeURIComponent(q)}`
             + `&search_simple=1&action=process&json=1&page_size=${limit}`
             + '&fields=code,product_name,product_name_en,generic_name,brands,'
             + 'serving_quantity,serving_size,nutriments,allergens_tags,traces_tags';
-  try {
-    const res = await _fetchWithTimeout(url, OFF_TIMEOUT_MS);
-    if (!res.ok) return [];
-    const json = await res.json();
-    const products = Array.isArray(json?.products) ? json.products : [];
-    return products.map(p => _toRow(p)).filter(_hasMacros).slice(0, limit);
-  } catch {
+  let answer = await _searchOnce(url, signal);
+  if (answer.failure && answer.again && retry && !signal?.aborted) {
+    await waitOrAbort(OFF_SEARCH_RETRY_WAIT_MS, signal);
+    if (!signal?.aborted) answer = await _searchOnce(url, signal);
+  }
+  if (signal?.aborted) return [];
+  if (answer.failure) {
+    onFailure?.(answer.failure);
     return [];
   }
+  return answer.products.map(p => _toRow(p)).filter(_hasMacros).slice(0, limit);
 }

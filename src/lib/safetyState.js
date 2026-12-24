@@ -20,6 +20,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isCalm, WELLBEING_KEY } from './wellbeing';
 import { getOpenEdPatternFlag } from './database';
+import { edFlagRaisedFor } from './safetyRaised';
 
 /** The verdict before any read resolves: suppressed, nothing known. */
 export const SAFETY_STATE_UNKNOWN = Object.freeze({
@@ -75,7 +76,50 @@ export async function readSafetyState(userId, opts = {}) {
     AsyncStorage.getItem(WELLBEING_KEY).then((v) => v || 'unspecified').catch(() => 'read_failed'),
     getOpenEdPatternFlag(userId).catch(() => 'read_failed'),
   ]);
-  return deriveSafetyState({ mode, edFlag, scoffScore: opts.scoffScore });
+  // Item 42: what was raised while the reads ran, or since the caller's render, counts too. Only ever added, and a
+  // caller that passes no score at all (its rule does not include the screening) still gets none.
+  const scoffScore = 'scoffScore' in opts ? higherScoffScore(userId, opts.scoffScore) : undefined;
+  return raiseSafetyState(
+    deriveSafetyState({ mode, edFlag, scoffScore }),
+    { edFlag: edFlagRaisedFor(userId) },
+  );
+}
+
+/**
+ * The higher of the score a caller holds (which may be from an older render) and the signed-in person's saved score
+ * now (ux-review item 42, founder 24 Dec 2026). A raise therefore counts at once; a lowered score never loosens a
+ * caller still holding the positive one.
+ *
+ * @param {string|null|undefined} userId
+ * @param {number|undefined} held
+ * @returns {number|undefined}
+ */
+export function higherScoffScore(userId, held) {
+  try {
+    // Lazy, as weightRemindersAllowedNow below.
+    // eslint-disable-next-line global-require
+    const st = require('../store/useAppStore').default.getState();
+    const live = st?.userProfile?.scoffScore;
+    if (userId && st?.user?.id === userId && Number.isFinite(live) && !(held >= live)) return live;
+  } catch (_) { /* no store: the caller's own score stands */ }
+  return held;
+}
+
+/**
+ * Pure. A loaded verdict with whatever has been raised since (src/hooks/useRaisedSafety.js) added. It only ever adds;
+ * with nothing raised, or the unknown state (already withheld everywhere), the same object comes back.
+ */
+export function raiseSafetyState(state, { scoff = false, edFlag = false } = {}) {
+  if (!state?.known) return state;
+  const addFlag = edFlag && !state.edFlagOpen;
+  const addScoff = scoff && !state.scoffPositive;
+  if (!addFlag && !addScoff) return state;
+  return Object.freeze({
+    ...state,
+    edFlagOpen: state.edFlagOpen || addFlag,
+    scoffPositive: state.scoffPositive || addScoff,
+    suppressed: state.suppressed || addFlag,
+  });
 }
 
 /**

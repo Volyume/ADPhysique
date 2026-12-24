@@ -19,7 +19,8 @@ describe('Body metrics Progress photos door (F-103)', () => {
   test('draws the door only on an explicit false (fails closed)', () => {
     const doors = src.slice(src.indexOf('function renderDoors()'));
     const row = doors.indexOf("navigation.navigate('ProgressPhotos')");
-    const gate = doors.indexOf('photosSuppressed === false ?');
+    // RE-POINTED (founder ruling 24 Dec 2026): a concerning Wellbeing check score closes the door too.
+    const gate = doors.indexOf('photosSuppressed === false && !raised.scoffHeld ?');
     expect(row).toBeGreaterThan(-1);
     expect(gate).toBeGreaterThan(-1);
     expect(gate).toBeLessThan(row);

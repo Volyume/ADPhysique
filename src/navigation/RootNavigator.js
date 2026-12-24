@@ -2156,6 +2156,11 @@ export default function RootNavigator() {
                     barWeight: profile?.barWeight || useAppStore.getState().barWeight,
                     bodyWeightUnits: hydratedBodyUnits,
                   });
+                  // The Wellbeing check score is in the profile just loaded. App.js asks for the engine's calorie
+                  // target at launch too, but that can run before this read has landed and then sees no score, so a
+                  // chosen target below the engine's stood until the next foreground (founder, 24 Dec 2026).
+                  // eslint-disable-next-line global-require
+                  try { require('../lib/energyChoiceEnforce').enforceEnergyChoice(session.user.id).catch(() => {}); } catch (_) {}
                 }
               } catch (_) {
                 // Corrupt or missing, fall through; user can re-onboard

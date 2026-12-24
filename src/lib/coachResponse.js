@@ -314,7 +314,7 @@ function buildForward({ output, weighInsThisWeek, checkinDayName, suppress }) {
   const opener = checkinDayName ? `See you ${checkinDayName}.` : 'See you at the next check-in.';
 
   if (suppress) {
-    return clean(`${opener} The plan is reviewed again at the next weekly run.`);
+    return clean(`${opener} The plan is reviewed again at your next weekly review.`);
   }
 
   const sessionsCompleted = Number.isFinite(output?.sessionsCompleted) ? output.sessionsCompleted : 0;

@@ -38,6 +38,7 @@ export function buildAthleteProfileSummary({
   const rows = buildLiftProgressRows(sets, exercises);
   const bwKg = latestWeight?.weightKg ?? userProfile?.weightKg ?? userProfile?.bodyWeightKg ?? null;
   const bwForLiftUnits = bodyweightForLiftUnits(bwKg);
+  const exerciseById = new Map((exercises || []).map((e) => [e.id, e]));
   const liftEntries = [];
 
   if (bwForLiftUnits) {
@@ -55,9 +56,9 @@ export function buildAthleteProfileSummary({
     const winners = {};
     for (const row of rows) {
       if (!row.bestE1rm) continue;
-      const key = matchStandardKey(row.name);
+      const key = matchStandardKey(exerciseById.get(row.exerciseId));
       if (!key) continue;
-      const level = getStrengthLevel(row.name, row.bestE1rm, bwForLiftUnits);
+      const level = getStrengthLevel(exerciseById.get(row.exerciseId), row.bestE1rm, bwForLiftUnits, userProfile?.sex);
       if (!level) continue;
       if (!winners[key] || level.ratio > winners[key].level.ratio) {
         winners[key] = { row, level };

@@ -66,7 +66,24 @@ describe('YouScreen wiring', () => {
   const SCREEN = fs.readFileSync(path.join(__dirname, '..', '..', 'screens', 'YouScreen.js'), 'utf8');
   test('the line is built from the same `suppressed` verdict as the status verdict, and never on its own', () => {
     expect(SCREEN).toMatch(/const suppressed = !coachReadiness \|\| !!coachReadiness\.edSuppressed \|\| loadError;/);
-    expect(SCREEN).toMatch(/decisionNumbersLine\(latestDecision, \{ suppressed, energyUnit \}\)/);
+    expect(SCREEN).toMatch(/decisionNumbersLine\(drawn\(latestDecision\), \{ suppressed, energyUnit \}\)/);
     expect(SCREEN).toMatch(/\{decisionLine \? </);
+  });
+});
+
+describe('decisionAsDrawn: Coach home names no step its decision screen does not make', () => {
+  const { decisionAsDrawn, decisionVerdictLine } = require('../coachHomeCopy');
+  const up = decision({ volumeSignal: 1 });
+  test('a step the plan already takes reads as no change, on both lines', () => {
+    const d = decisionAsDrawn(up, { offered: [] });
+    expect(decisionNumbersLine(d, { suppressed: false })).toBe('Targets unchanged');
+    expect(decisionVerdictLine(d, { suppressed: false, offered: [] })).toBe('No changes this week');
+    const both = decisionAsDrawn(decision({ volumeSignal: 1, adjustments: { calories: { change: -100 } } }), { offered: ['calories'] });
+    expect(decisionNumbersLine(both, { suppressed: false })).toBe(`Calorie target ${signedEnergyChange(-100)}`);
+  });
+  test('an offered, applied or turned down step, a pull back, Manual mode and a decision not drawn yet are untouched', () => {
+    const cases = [[up, { offered: ['training'] }], [up, { offered: null }], [up, { offered: [], autonomy: 'manual' }], [decision({ volumeSignal: -1 }), { offered: [] }],
+      [{ ...up, appliedAdjustments: { training: {} } }, { offered: [] }], [{ ...up, declinedAdjustments: { training: {} } }, { offered: [] }], [decision({ volumeSignal: 1, deloadSuggested: true }), { offered: [] }], [null, { offered: [] }]];
+    for (const [d, ctx] of cases) expect(decisionAsDrawn(d, ctx)).toBe(d);
   });
 });

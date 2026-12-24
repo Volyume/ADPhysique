@@ -5,7 +5,7 @@
  * says (it lived inline in SessionSheets.js): the prescription chip, the
  * "Adjusted today" and "Eased for today" explanations with their one-tap
  * reverts, the reason the opening suggestion is lower than last time, the
- * routine's own note for the exercise, and the corpus's Setup / Execution /
+ * person's own kept note and the routine's note for the exercise, and the corpus's Setup / Execution /
  * Watch text (a custom exercise falls back to its notes or one calm line).
  * Presentation only: every figure and handler comes from the logger through
  * workoutDetailBridge.
@@ -93,6 +93,7 @@ function Explainer({ title, reason, signal, action }) {
 export default function GuideBody({
   exercise,
   routineExercise = null,
+  keptNote = null,
   adjustedSetCount = null,
   sessionAdjustment = null,
   readinessReduces = false,
@@ -159,15 +160,16 @@ export default function GuideBody({
       {/* Design pass round 2 (2026-12-19): the instructions are one panel (16 in), as Exercise detail's "How to do
           it"; they sat bare on the page. */}
       <Panel>
-      {routineNotes ? <Block first label="Plan note" text={routineNotes} /> : null}
+      {keptNote ? <Block first label="Your note" text={keptNote} /> : null}
+      {routineNotes ? <Block first={!keptNote} label="Plan note" text={routineNotes} /> : null}
       {instructions ? (
         <>
-          <Block first={!routineNotes} label="Setup" text={instructions.setup} current={step === 'setup'} />
+          <Block first={!routineNotes && !keptNote} label="Setup" text={instructions.setup} current={step === 'setup'} />
           <Block label="Execution" text={instructions.execution} current={step === 'execution'} />
           {instructions.watch ? <Block label="Watch" text={instructions.watch} current={step === 'watch'} /> : null}
         </>
       ) : (
-        <HowTo first={!routineNotes} exercise={exercise} />
+        <HowTo first={!routineNotes && !keptNote} exercise={exercise} />
       )}
       </Panel>
       {children}

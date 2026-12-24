@@ -26,9 +26,10 @@ import {
   getMesocycleWeeks, getPlannedMuscleVolumeForBlock, upsertPlannedMuscleVolume,
 } from './database';
 import {
-  isStructureFacts, planFromFacts, applyChange, refreshStructureFacts, findExercise, faultsOf, swapAllowed, freshLadder,
+  isStructureFacts, planFromFacts, applyChange, refreshStructureFacts, findExercise, faultsOf, swapAllowed, swapFaults, freshLadder,
 } from './structure/stored';
 import { changeReason, CHANGE_CONFIRM } from './structure/messages';
+import { structureExerciseFromRow } from './structure/patterns';
 import { VOLUME_LANDMARKS } from './algorithms';
 import { logError } from './errorLog';
 
@@ -186,11 +187,16 @@ export async function structureSwapFilter(programmeId, { routineId = null, routi
   if (!findExercise(s.plan, ref)) return null;
   const before = faultsOf(s.plan);
   const memo = new Map();
-  return (row) => {
+  const allowed = (row) => {
     if (!row || row.id == null) return false;
     if (!memo.has(row.id)) memo.set(row.id, swapAllowed(s.plan, ref, row, before));
     return memo.get(row.id);
   };
+  // The reason beside a swap the plan does not allow, in the words the change dialogue uses; null for one it does.
+  allowed.why = (row) => (allowed(row) ? null : changeReason(swapFaults(s.plan, ref, row, before)));
+  // Whether the plan's checks can read an exercise at all: cheap, so a whole library can be sorted by it.
+  allowed.known = (row) => !!structureExerciseFromRow(row);
+  return allowed;
 }
 
 /**

@@ -98,6 +98,10 @@ export default function WellbeingCheckScreen({ navigation }) {
         // the shared verdict reads. Best effort; the next launch re-lays too.
         // eslint-disable-next-line global-require
         try { require('../lib/notifications/scheduler').relayWeighInFromPrefs().catch(() => {}); } catch (_) {}
+        // Founder 2026-12-24: a concerning score puts a chosen calorie target that is below the engine's back up to it.
+        // It never lowers one, and does nothing for a lower score (energyChoiceEnforce.js).
+        // eslint-disable-next-line global-require
+        try { require('../lib/energyChoiceEnforce').enforceEnergyChoice(user.id).catch(() => {}); } catch (_) {}
       }
       if (score >= 2) {
         appAlert(

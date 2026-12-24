@@ -90,6 +90,8 @@ export const MIN_PLANNED_SESSIONS = 2;
 
 /** Food-logged days in the last 7 before intake is measurable at all. */
 export const MIN_INTAKE_DAYS = 5;
+/** The same bar in full days of food (food/fullDays.js), which are surer evidence each. */
+export const MIN_FULL_INTAKE_DAYS = 4;
 /** How far measured intake may sit from target and still count as followed. */
 export const INTAKE_ON_TARGET_FRACTION = 0.10;
 
@@ -218,7 +220,7 @@ export function systemicRecoveryFact({
  * questions, and running them together is precisely how "did not log" becomes
  * "ate badly".
  */
-export function intakeCoverageFact({ recentIntakeDaysLogged = 0, intakeReadFailed = false } = {}) {
+export function intakeCoverageFact({ recentIntakeDaysLogged = 0, intakeReadFailed = false, countsFullDays = false } = {}) {
   // A read that THREW is not an empty diary. Campaign 1's law, carried here:
   // a failure must never be presented as evidence of anything.
   if (intakeReadFailed) return unknown(SOURCE.FOOD_ROLLUPS, 'could not read the food diary');
@@ -226,10 +228,11 @@ export function intakeCoverageFact({ recentIntakeDaysLogged = 0, intakeReadFaile
   // Infinity is not a day count, and must never reach user-facing copy.
   // (Caught by engineRobustness.fuzz, which is the guard working.)
   const days = Math.max(0, Math.min(7, Math.round(num(recentIntakeDaysLogged) ?? 0)));
-  if (days < MIN_INTAKE_DAYS) {
-    return { ...unknown(SOURCE.FOOD_ROLLUPS, `only ${days} of the last 7 days logged`), value: days };
+  if (days < (countsFullDays ? MIN_FULL_INTAKE_DAYS : MIN_INTAKE_DAYS)) {
+    return { ...unknown(SOURCE.FOOD_ROLLUPS, `only ${days} of the last 7 days logged`), value: days, ...(countsFullDays ? { countsFullDays } : {}) };
   }
-  return fact(SIGNAL.GOOD, { value: days, coverage: 7, source: SOURCE.FOOD_ROLLUPS, detail: `${days} of 7 days logged` });
+  // `countsFullDays` travels with the saved review, so an older review's count is never called full days.
+  return { ...fact(SIGNAL.GOOD, { value: days, coverage: 7, source: SOURCE.FOOD_ROLLUPS, detail: `${days} of 7 days logged` }), ...(countsFullDays ? { countsFullDays } : {}) };
 }
 
 /**

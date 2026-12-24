@@ -22,7 +22,7 @@ import {
 } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import useAppStore from '../store/useAppStore';
-import usePhotoSuppression from '../hooks/usePhotoSuppression';
+import usePhotoComparisonSuppression from '../hooks/usePhotoComparisonSuppression';
 import { formatProgressPhotoDay } from '../lib/progressPhotoDates';
 import {
   buildProgressScanCompareModel,
@@ -144,7 +144,7 @@ export default function ProgressScanCompare({ scans = [], onClose, hideExact = f
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
   const live = buildLiveStyles(t);
-  const suppressed = usePhotoSuppression();
+  const suppressed = usePhotoComparisonSuppression();
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
   // S7-4: subscribed here (as ProgressPhotosScreen.js subscribes for the
   // same field) purely so the tree re-renders if the unit preference

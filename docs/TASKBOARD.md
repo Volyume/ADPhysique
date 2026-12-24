@@ -69,7 +69,7 @@ The full register is `docs/ux-world-class-audit-2026-07-09/DECISIONS-2026-07-09.
 
 **TRAINING DAYS (D252, 2026-12-23) - LANDED ON THE BRANCH.** The Diary's Plan row "Training days" opens "Plan this week": tick this week's training days and an amount, rest days give it back, weekly total unchanged; the one bigger day is the sheet's second choice. Same gate and floors as the bigger day. Ruled in D252: the extra food is not spread across every meal.
 
-**DEMONSTRATION VIDEOS (D253, 2026-12-23) - TEXT AND TAGS LANDED; NO UPLOAD.** The 296 are on the `exercise-loops` branch and the app reads them from there; the other 627 arrive on the same branch in batches and need no import. Not paying for storage (founder). Ruled in D253: no weight plate equipment value; plate exercises stay under barbell.
+**DEMONSTRATION VIDEOS (D253, 2026-12-23) - TEXT AND TAGS LANDED; NO UPLOAD.** All 923 are on the `exercise-loops` branch (2026-12-24) and the app reads them from there; no import is needed. Not paying for storage (founder). Ruled in D253: no weight plate equipment value; plate exercises stay under barbell.
 
 **USABILITY ROUND AND ELITE COACHING STANDARDS (owner 2026-12-20, D237 + addenda) - LANDED ON MAIN 2026-12-20 at `e2d85f74`; DESIGN AUDIT NINE (LANES R1, R2, T, V) LANDED at `c0d0015c`.** Detail: handover stage log 2026-12-20. Gate over `c0d0015c`: lint, tsc, imports, tokens 0; 2,246 suites, 38,314 tests passed. Nothing in flight in the tree; the full render set for the owner is being produced. FOUNDER-SIDE: accept the renders sent in chat, then give the go for a 4.6.0 build when ready (no build without it); device checklist delivered in chat with the renders.
 

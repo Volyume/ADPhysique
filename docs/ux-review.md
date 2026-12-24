@@ -58,7 +58,9 @@ content is summarised here.
 | Coaching and the weekly check-in | Carbon for a short check-in, JuggernautAI for readiness questions, MacroFactor for steady adjustment (`docs/ultimate-audit-2026-06-13`, 2026-06; stale) | About three questions; branching on the answers | Volyume fills in training, food and weigh-in answers itself and decides deterministically; ahead on that. The research predates many changes. This review: answers survive leaving the check-in half way |
 | Community and sharing | Hevy closest, Strava the benchmark for clubs (`docs/audit/community-level-up-2026-10-08/02-competitors.md`, 2026-10-08) | One-tap reactions, small private groups with chat, plan sharing with a web preview, comment edit, reply and mention | Respect, groups, group chat and challenges exist (D248, D251, D254). Comment edit, reply and mention need a database change, which this review may not make: founder's call. This review: one offline message and one retry control across every Community screen |
 | Settings, data and account | No overall winner; MyFitnessPal, Cronometer and Hevy cited for a list-only root and help (`coverage-06`, 2026-07-09) | Display changes without a restart; measurement import and export; first day of week | Root is a list, app lock and in-app help exist. Theme change still needs a restart (section 5). Measurement import and export are features |
-| Exercise guidance | Hevy, Strong and Fitbod for media; 10 of 12 loggers ship a moving demonstration (workout-logger audit, 2026-10-06) | A moving demonstration on every exercise; a muscle diagram | Videos for plan exercises with optional narration (D246, D248, D253); coverage is partial. Muscle diagram per exercise is a feature |
+| Exercise guidance | Hevy, Strong and Fitbod for media; 10 of 12 loggers ship a moving demonstration (workout-logger audit, 2026-10-06) | A moving demonstration on every exercise; a muscle diagram | Videos with optional narration (D246, D248, D253); all 923 library exercises now have one and none is hidden (24 December). Muscle diagram per exercise is a feature |
+| Workout sharing | Strava and Hevy (`docs/share-cards-campaign-30-2026-08-17/ELITE-SHARE-SPEC.md`, 2026-08: Strava sticker export, Hevy template thumbnails); Whoop and Fitbod named by the lead's research of 24 December 2026, which no committed file records, and the August spec says Whoop has no share cards | A muscle card, stickers to lay over a photo, a choice of headline figure, a direct post to Instagram | Muscle card, stickers and figure choice: closed (section 3.13). Direct to Instagram: left, it needs a dependency (D229 also ruled out an Instagram Stories handoff for video) |
+| Warm-ups | Hevy (`docs/hevy-teardown-2026-06-29/01-workout-logging.md`, 2026-06-29: warm-up sets generated from the working weight); Strong and Fitbod named by the lead's research of 24 December 2026, which no committed file records | A calculated ramp of warm-up sets that is obvious and takes one tap | Closed: Volyume already had warm-up ramps (session logger row); the Smart warm-up card makes them one obvious tap, with a ramp fitted to the lift and real loads (section 3.13, tests only) |
 
 Limits the research states about itself: no timed hands-on test against any rival, Android evidence thin, rival
 Community screens never seen, MyFitnessPal and Cronometer evidence leans on store reviews.
@@ -437,6 +439,78 @@ Not reproduced, so not changed: the keyboard covering Password on sign-in, and t
 
 **Last screen-reader sweep (heard):** weekly check-in (a disabled button's reason read once, muscles as tick boxes), Progress (the bodyweight chart is one stop that says its headline; recovery rows and the sets card say their figures), Train (plan day rows and exercise prescriptions), History and the summary (a set row says exercise, weight and reps), sign-in (an empty-field error is now announced), Appearance, and Welcome with animations off. Left: a sheet's title is read twice; swap picker rows do not say the muscle (pinned by a test); Plan library not heard; focus moves after sheets mostly untested.
 
+### 3.13 Sixth pass, 24 December 2026: bug hunts, coach, logger, sharing, videos
+
+Evidence is what each commit records. iOS build 19 (version 4.7.1, commit `5423e237d`) was submitted to TestFlight
+during the day (GitHub Actions run 51537047915). The rows marked "build 19" are in it; the rows marked "main" landed
+afterwards and need a new build. Nothing below was seen on an iPhone. "Tests only" means exactly that: not seen on a
+device. Phone steps: checklist 198 to 232.
+
+**Three bug hunts (workouts, data, food and weight; build 19)**
+
+| Found | Changed | Evidence |
+| --- | --- | --- |
+| A set saved while moving exercise could be filed under the wrong one; Finish dropped an open edit; Undo of a shortened workout lost later work; double taps wrote duplicates | Filed by slot; Finish saves the open edit; later work is kept; no duplicates | Tests only (logger paths were being walked on the emulator at the landing, no result recorded) |
+| Plan edits lost start weights and notes, and a day added while editing; the remaining-sets dialog did not convert kilograms | Kept; converted to the gym unit | Tests only |
+| Clear workout history left the cloud copy; a pull re-inserted rows queued for delete; a queued weigh-in could overwrite a later correction; a restore could land the plan before its sessions; a malformed link threw; Community lists stopped after a failed page | Each fixed; upgraded phones also take the five retagged exercises' muscle tags | Tests only |
+| A food weighed raw was remembered as the same grams cooked, so a one-tap repeat logged about a third too many calories; 0,125 was read as 125; a weigh-in saved within eight seconds of deleting that day's old one was removed; a recipe preview ignored 2,5 servings; stone users saw an unrounded kilogram figure; saving an unchanged pounds weigh-in rounded it; a failed diary Undo said nothing | Each fixed | Tests only |
+
+**The bug hunts' leftovers (main)**
+
+| Found | Changed | Evidence |
+| --- | --- | --- |
+| Restored sessions did not survive sign-out; failed pulls read as synced; pulls stopped at 1,000 rows; deletes did not cross phones; the progression week did not sync; deleting a record did not bring back the earlier one; the chosen next workout did not hold on Today | All seven fixed. The progression week uses migration 211 (`mesocycles.progression_anchor_week`, one nullable column, applied 24 December) | Tests only |
+
+**Exercise videos (build 19)**
+
+| Found | Changed | Evidence |
+| --- | --- | --- |
+| Seventeen videos were replaced under the same paths, so a phone holding the old file kept it | Each counts as one revision and is fetched again. All 923 library exercises match a manifest entry | Tests only |
+| 74 of the 923 carried the founder's own review note and were hidden | Founder ruling 24 December: a review note no longer hides a video. This reverses the "shows no flagged entry" clause of D246 | Tests only; the list is in `exercise-video-review-2026-12-24.md` |
+
+**Smaller fixes (build 19)**
+
+| Found | Changed | Evidence |
+| --- | --- | --- |
+| The meal builder's Raw and Cooked switch ran off the right edge | It fits | Emulator (checklist 196) |
+| Android Back left the logger's step bar over the navigation bar; the leave-out sheet could not scroll | Both fixed | Step bar: not re-seen after the fix (checklist 197) |
+
+**Engine review fixes and the safety gaps (main)**
+
+A review of the coaching engine (`engine-review-2026-12-24.md`) proved 22 bugs; 21 are fixed. The safety changes were
+made on the founder's go ("Yes, fix the safety system gaps too") and each only makes the system more protective.
+
+| Found | Changed | Evidence |
+| --- | --- | --- |
+| A sore-muscle tick silenced the eating-disorder check for a week; no easing after more than 45 days off; recovery weeks counted as failures; the plateau count ran past the last progress; macros did not add up to the calorie target; assisted machines progressed the wrong way; loads did not match real dumbbells and kettlebells; different screens gave different weigh-in counts | All fixed, with fat held at its floor, assisted wording of their own and one count (3) everywhere | Tests only |
+| Three early exits skipped the rapid-loss and detector checks; the rapid-loss increase was cut at low targets; one implausible weigh-in could open or close the hold; fast loss on maintenance or recomp got no response; no age or low-weight gate; joint pain did not hold the load; future-dated weigh-ins counted | The checks run on every path; the increase applies in full; a lone implausible weigh-in does neither; maintenance and recomp get the cut's response; no deficit under 18 or under BMI 18.5; the load is held; future dates are ignored | Tests only |
+| A proposed lean-mass floor change | Built, measured and removed: it took ordinary deficits away and the gap it claimed did not exist | Simulation and tests |
+
+**Best-coach rules and wording, D265 to D283 (main)**
+
+| Found | Changed | Evidence |
+| --- | --- | --- |
+| Calories moved on one noisy week; early cut weeks read as too fast; maintenance and recomp were never adjusted; tiny calorie changes were proposed; a weekday pattern, an illness or a changed week still cut calories; a plan bigger than the weeks actually trained; long breaks eased too little | Judged on three weeks; early cut weeks settle; maintenance and recomp move in 100 kcal steps; a change is at least 50 kcal in steps of 25; a reduction is held once for those three; the plan is offered at the frequency trained; longer breaks ease more | Tests and a simulation of 200 fixed seeds: correct plans changed on noise 7 to 1; still slow at week 14, 54 to 10. Not seen on a device |
+| Lines carried no figures, no next review, and a confidence label | Every line carries the person's figures and the next review; the label gives way to what the review is based on. All new lines are in `coach-copy-2026-12-24.md` and are withheld wherever figures are withheld | Tests only |
+
+**Logger, Guide, data and speed (main)**
+
+| Found | Changed | Evidence |
+| --- | --- | --- |
+| The swap sheet's last row on a fixed-list plan added at the end instead of swapping | Swaps in place | Tests only |
+| Warm-ups were hard to find | A "Smart warm-up" card with a ramp fitted to the lift and real loads | Tests only |
+| The exercise name, actions and headings scrolled away from the sets | They stay put while the sets scroll | Tests only |
+| Finish with an open edit could call the set unlogged | The edit is saved and never called unlogged; assisted machines speak of assistance | Tests only |
+| The Guide's first-time outline and its video | The outline depends only on the Guide having been opened; the Guide shows the logger's set count, drops the eased-after-a-break card, and the video starts by itself unless Volyume's own reduced motion is on (D284) | Tests only |
+| Clear workout history left ended-early marks and removed a workout in progress; a deleted workout left its mark; the chosen next workout was lost on relaunch | Marks go with their workouts, a running workout is kept, the choice survives a relaunch | Tests only |
+| A sync round sent every routine row; a plan-folder pull started another sync; the curated meal sheet read a meal after closing | Only changed rows are sent; neither happens | Sync time seen on the emulator: 111 s to about 24 s. The rest tests only |
+
+**Workout sharing (main)**
+
+| Found | Changed | Evidence |
+| --- | --- | --- |
+| Cards had no wordmark or chosen headline figure, tall formats wasted their height, no muscles or all-records card, stickers came one way, Share and Save scrolled away, choices were forgotten | Graphite cards with the wordmark and a chosen figure; tall formats use their height; a Muscles card and an All PRs card; stickers in light text, dark text or on a panel, transparent; Share and Save stay at the foot beside a small preview; last choices remembered, never weight progress. Calm mode or an open flag shows nothing withheld | Emulator: dark, light, kg and lb |
+
 ## 4. Journeys
 
 Six core journeys are now walked end to end by the render harness
@@ -462,35 +536,49 @@ account deletion, sign-in) were read in code and in single-screen frames; they a
 
 Recorded, not asked mid-work. None blocks anything.
 
+On 24 December the founder ruled that the lead makes these decisions and builds them (the standing delegation
+of D260 and D261, "the lead decides", and his go of the same day quoted in `TASKBOARD.md`). Each item below now ends
+with where it stands after that day's commits: "decided by the lead" where a commit carried it out, "still open"
+where none did.
+
 1. **Two "trend weight" figures.** The weekly check-in shows a trend worked out from the last 7 days of weigh-ins;
    Progress and Body metrics show one worked out from 90 days. On the same morning the two can differ, more so while
    weight is moving. The check-in's figure is the one the coaching decision uses, so changing either the sum or which
    one is shown is a coaching-engine and product decision, not a tidy-up. Options: (a) leave both and label the
    check-in's "this week's trend"; (b) show the Progress figure on the check-in and keep the engine's input as it
    is; (c) change the engine's window (not recommended without a review of every decision it feeds).
+   *24 December: still open. The two rows on the coaching decision became one "Weight trend" row (engine review P21, D283); the check-in and Progress figures are unchanged.*
 2. **Body weight on Nutrition targets is typed in kg only**, while the line above it prints stones or pounds. A code
    comment records this as your decision (D94). Flagged because a stone or pound user has to convert by hand.
+   *24 December: still open.*
 3. **Changing theme needs an app restart** (five taps and a reload). Most apps switch at once. Doing that means every
    screen reading its colours live, which is a large change across the app, not a fix.
+   *24 December: still open.*
 4. **A label can only be scanned after a barcode misses.** There is no direct "scan a label" door. Adding one would
    be a second door to the same job, which you have ruled against elsewhere, so it is left.
+   *24 December: still open.*
 5. **Sessions this week is worked out by two different sums** (one counts every finished session, one counts only
    the plan's). No case was found where a person sees them disagree; recorded in case one turns up on a phone.
+   *24 December: still open.*
 
 6. **One rounding for the weekly weight change.** Progress rounds it to what a scale can show ("about 0.9 lb a
    week", your ruling of 15 December); Body metrics prints two decimals ("about 0.88 lb a week") so the figure shown
    is exactly the one judged steady or not. Both are deliberate and they now agree on direction, but not on the last
    digit. Options: (a) leave it; (b) Body metrics adopts the Progress rounding; (c) Progress adopts two decimals.
+   *24 December: still open.*
 7. **Half-done check-in answers are now kept in the phone's secure store** (the same encrypted place as the
    database key) so closing the app does not lose them. They were memory-only before, by my own earlier ruling. They
    are deleted on submit, on sign-out, and when the week or the account changes. On an iPhone, secure-store items can
    outlive an uninstall, so a stale draft could sit there until the next install opens the check-in. If you would
    rather keep them memory-only, it is a one-commit revert (D256).
+   *24 December: still open for reversal; the earlier lead ruling (D256) stands.*
 8. **Features the research says rivals have, which this review may not add:** watch logging, iPhone widgets, sharing
    a plan with a web preview, a muscle diagram per exercise, measurement import and export, comment edit, reply and
    mention (needs a database change). Listed so the record is complete, not as recommendations.
+   *24 December: still open.*
 9. **Research gaps.** No timed, hands-on comparison against any rival exists, and the weigh-in comparison rests on
    the rivals' own pages. A session on a computer with both apps installed would settle more than further reading.
+   *24 December: still open.*
 
 **Added on the emulator pass (2026-12-23). Recorded, not asked.**
 
@@ -498,67 +586,98 @@ Recorded, not asked mid-work. None blocks anything.
     tick box is gone and it is one tap. The word "Agree" stays on the button because, for health data, the tap has
     to be the statement of agreement itself; a bare "Continue" under a paragraph is the pattern regulators reject.
     If you want different words, they must still say the person agrees (D257).
+    *24 December: still open for reversal; the ruling (D257) stands.*
 11. **Email must be confirmed before the app can be used.** A new person leaves the app for their inbox before
     seeing anything. Letting people in first and confirming later would be quicker; it is an account and security
     decision.
+    *24 December: still open.*
 12. **"How do you feel?" before every workout start.** One extra sheet each session. It can be switched off in
     Settings; whether it should start off is yours.
+    *24 December: still open.*
 13. **The Nutrition targets consent box.** It is now asked once instead of on every recalculation. Whether it is
     needed at all, given the health-data consent at sign-up, is yours (and worth a privacy read).
+    *24 December: still open.*
 14. **Setup asks everything with nothing preselected** (experience, session length, days, equipment, style, check-in
     day), by earlier rulings, so a new person makes about 31 taps and types 4 fields before Today. There is no "full
     gym" answer for equipment. Sensible defaults would cut it; the rulings chose honesty over speed.
+    *24 December: still open.*
 15. **Building the plan waits at least 3.7 seconds** by design, even when the plan is ready sooner.
+    *24 December: still open.*
 16. **Prompts that open by themselves:** the feedback sheet after workouts 1 and 10, the store rating prompt, "tell
     us why" on discard, the returning-after-a-break sheet, "one side at a time?", "Log the remaining sets?", the
     scan-within-a-week advice, and the 18+ tick on joining a challenge. Each was a decision; none was removed.
+    *24 December: still open.*
 17. **People who choose "Just track food and weight" are never asked their units.** Weigh-ins start in stone and
     pounds (the UK default) and the switch is in Settings, not in the weigh-in sheet.
+    *24 December: still open.*
 18. **The consent text names "Supabase", "row-level security" and "purged".** Accurate, but not plain English. The
     wording is locked, so it was left.
+    *24 December: still open.*
 19. **Community is step 4 of setup,** before the plan exists, with a long scroll to "Skip for now". Moving or
     shortening it changes the first-run structure.
+    *24 December: still open.*
 
 20. **The Goal lock page tells everyone they picked an aggressive cut.** "You picked a goal that involves an
     aggressive cut" shows whatever the goal is (seen with a lean-gain goal). It is safety-system wording, so it was
     not edited. Options: show the page only when the goal is a cut, or reword the first line.
+    *24 December: still open.*
 21. **Deleting today's workout leaves the routine "Completed, ended early".** The delete removes the workout and its
     sets but leaves the ended-early resolution, which the progression engine keeps honouring (`database.js`
     `deleteWorkoutAndSets`; `blockProgression.js` 276 to 285). Coaching-engine state, so not changed.
+    *24 December: decided by the lead and built (main, tests only): deleting a workout, or clearing history, now removes its ended-early mark.*
 22. **With stone chosen, the weight chart draws in kilos.** There is no existing conversion for the chart's axis.
+    *24 December: still open. An unrounded kilogram figure for stone users was fixed (build 19); the chart still draws in kilos.*
 23. **The X on an empty workout discards it in one tap,** no prompt, message or Undo, planned workouts included. The
     code comment calls it deliberate. Android Back no longer does this (it leaves the workout running).
+    *24 December: still open.*
 24. **Coach setup asks name, sex, age and height again** of someone who chose the quick start and already has a
     plan. Skipping what is known changes the setup's structure.
+    *24 December: still open.*
 25. **A new recipe shows the web import above the Name box.** Order of a screen's parts.
+    *24 December: still open.*
 26. **The exercise guide's "new demonstration" outline (D246)** is square on the tabs and rounded in the logger.
+    *24 December: still open.*
 27. **With the week complete, a workout picked through "Do another workout" returns to "Week complete"** after a few
     seconds. Seen once on the emulator; the cause is not confirmed (Today's reload around `HomeScreen.js` 1520).
+    *24 December: still open. The chosen workout now holds on Today and survives a relaunch (main, tests only); this symptom has not been re-seen and its cause was never confirmed.*
 28. **Signing out on the local test backend lost local data.** Sync timed out, "Sign out anyway" wiped local data,
     and the token wipe then failed on a key built from `localhost:54321`. Likely specific to a localhost address;
     not proved against production, where this review may not sign in.
+    *24 December: still open.*
 29. **One unexplained restart.** Once, the app reopened on "How do you want to start?" with a running workout gone.
     Thirteen later restarts, three swipe-away kills and the force-stop runs kept everything.
+    *24 December: still open.*
 30. **Lead rulings made on the founder's instruction to decide (D261)** that he may wish to reverse: Back on a tab
     goes to Today; "Done today" on Today; "workout" as the one word; the readiness question once a day; no question
     after a discard; the feedback pop-up after the summary, not over it; the alarm permission at the start.
+    *24 December: still open for reversal; the rulings stand.*
 31. **Your own followers-only post is missing from the default "Everyone" feed**, so the feed looks empty straight
     after posting. The feed's server query decides this; changing it is a database change, so it is recorded only.
+    *24 December: still open.*
 32. **Joining Community asks many optional questions** before the join button. Product shape, left as it is.
+    *24 December: still open.*
 33. **Avatar badges** (lead ruling, reversible): a shown avatar no longer draws the small category badge, because it
     covered the glyph at every size; the picker and the editable mark keep it, off the rim. This replaces an older
     rule that drew the badge at 40 dp and above.
+    *24 December: still open for reversal; the ruling stands.*
 34. **"No weekly review yet" after a first check-in.** True by the engine's rule (two weeks of data). A line saying
     when the first review arrives would be clearer; it is coach wording, so it is left for the founder.
+    *24 December: decided by the lead and built (D283 item 3, main, tests only): Coach home says "You have checked in this week" with the date the first review is due.*
 
 35. **Folders.** Nothing in the app creates a workout folder any more (since 58e179381), yet folder screens and the
     delete-folder path remain. Decide: bring back a way to make one, or retire the leftovers.
+    *24 December: still open.*
 36. (Closed: Nutrition and Today now roll over at midnight with the screen on, section 3.11.)
+    *24 December: closed (section 3.11).*
 37. (Closed: Sync now answers at once with no signal, section 3.11.)
+    *24 December: closed (section 3.11).*
 38. **Community wording left alone:** the versioned rules text says "session" twice (changing it means a new rules
     version everyone re-accepts); "Confirm it" shows on a gym you added yourself; Messages says "Connect with
     someone" when you already have a connection.
+    *24 December: the Messages line was fixed (section 3.12, `f62102ca2`); the rules text and "Confirm it" are still
+    open.*
 39. **Calm mode still shows the check-in weight question and Morning weight.** Safety system, not touched.
+    *24 December: still open.*
 
 40. **Found, not fixed** (not decisions; small, none blocks a release): a never-run plan cannot be told from a used
     one (no stamp is stored, so "Previous" stays); "Confirm it" shows on a gym you added yourself (the server does not
@@ -567,8 +686,10 @@ Recorded, not asked mid-work. None blocks anything.
     on the workout summary the volume row is three screen reader stops; chip rows say a stray "not checked";
     swap picker rows do not say the muscle (pinned by a test); a disabled button's reason is said as its hint and
     again as the line under it.
+    *24 December: still open.*
 41. **Light theme accent** is 1.5 to 2.0 to 1 on light surfaces. Dark is the default and passes; a darker accent for
     the light theme is a colour decision, so it is yours.
+    *24 December: still open.*
 42. **Open wellbeing flag (checklist 131, the half not run before), observed on a throwaway local account through the
     app's own Wellbeing check. Safety system: nothing was changed; these are for you.**
     The end screen is calm and suggests a GP or registered dietitian; it gives no helpline or link.
@@ -580,6 +701,7 @@ Recorded, not asked mid-work. None blocks anything.
     the goal lock's cut line, Nutrition targets still shows the calorie figure with "Lose weight (steady)", the
     check-in's second step still shows the weight trend figure and asks about the calorie target, and Body metrics
     still shows the weight. Whether (c) is intended is your call; (a) reads as a defect in a safety feature.
+    *24 December: still open. The engine safety gaps built today (section 3.13) are separate and do not address these three faults.*
 
 ## 6. What needs a real phone or an emulator
 
@@ -647,6 +769,10 @@ Still open, because an Android emulator on a PC cannot show it:
   134. Also not reached: the widget; Health Connect (not in the app's scope).
 
 ## 7. Coverage: every area against every angle
+
+The screen-by-screen matrix, its gaps and the device walks that would close them are in
+[`ux-review-coverage-2026-12-24.md`](ux-review-coverage-2026-12-24.md). It is stricter than the tables below: a cell
+counts only where a named screen was used on a device.
 
 Every one of the 109 screens is listed with its area and the states it has a frame for in
 [`ux-review-screens.md`](ux-review-screens.md). The table below says, for each area and each of the founder's 17
@@ -728,6 +854,10 @@ this table shows only what the emulator added.
 After the fifth pass (3.12): the Accessibility column is **E+** for every area for the screen reader (TalkBack heard, faults fixed and re-heard), reduced motion and contrast; it stays **P** for VoiceOver. Largest text is out of scope by ruling. "Entering and correcting" is **E+** again for Food and the Workout logger (the food sheet's Add button, the More sheet that would not scroll).
 
 After the fourth pass (3.11): Community "Feedback and states" and "Trust" are **E+** (offline and cold-start states seen on every Community list; Notifications, Members, Add gym fixed and seen); Plans "Trust" and "Feedback" are **E+** (archive and lift-target Undo); Settings "Trust" is **E+** (Sync now no longer says safe after a failed round); "Finding your way" for the shell is **E+** again (Back after a cross-tab open).
+
+After the sixth pass (3.13): no cell in these tables changes on the strength of it, except that the share screen was
+seen on the emulator in both palettes and both units. The rest of that day's changes are tests only or were not seen;
+the screen-by-screen position is in [`ux-review-coverage-2026-12-24.md`](ux-review-coverage-2026-12-24.md).
 
 What the E cells rest on: a new account taken from Welcome through consent, setup and the first workout, food and
 weigh-in; a lived-in account used across all five tabs for a day's worth of logging; an audit of every prompt,

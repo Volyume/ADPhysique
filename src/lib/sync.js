@@ -1544,22 +1544,29 @@ async function _pushCoachOutputs(sb, supabaseUserId, localUserId) {
 // Failures don't propagate, a single bad table doesn't stop the rest
 // of the bulk upload.
 
+function _exerciseNoteRow(supabaseUserId, n) {
+  return {
+    id: n.id, user_id: supabaseUserId,
+    exercise_id: n.exerciseId, note: n.note ?? '',
+    created_at: new Date(n.createdAt ?? Date.now()).toISOString(),
+    updated_at: new Date(n.updatedAt ?? n.createdAt ?? Date.now()).toISOString(),
+  };
+}
+
 async function _pushExerciseUserNotes(sb, supabaseUserId, localUserId) {
   try {
     const notes = await getAllExerciseUserNotesForUser(localUserId);
     if (!notes?.length) return;
-    const rows = notes.map(n => ({
-      id: n.id, user_id: supabaseUserId,
-      exercise_id: n.exerciseId, note: n.note ?? '',
-      created_at: new Date(n.createdAt ?? Date.now()).toISOString(),
-      updated_at: new Date(n.updatedAt ?? n.createdAt ?? Date.now()).toISOString(),
-    }));
-    for (let i = 0; i < rows.length; i += 200) {
-      const { error } = await sb.from('exercise_user_notes').upsert(
-        rows.slice(i, i + 200), { onConflict: 'user_id,id' },
-      );
+    // Only notes changed on this phone are sent. The push runs before the pull, so sending them all put this phone's
+    // old copy back over an edit made on another one.
+    const split = await _splitBySent(supabaseUserId, 'exercise_user_notes', notes.map((n) => _exerciseNoteRow(supabaseUserId, n)));
+    for (let i = 0; i < split.toSend.length; i += 200) {
+      const slice = split.toSend.slice(i, i + 200);
+      const { error } = await sb.from('exercise_user_notes').upsert(slice, { onConflict: 'user_id,id' });
       if (error) logPgErr('sync._pushExerciseUserNotes', error);
+      else split.accept(slice);
     }
+    await split.save();
   } catch (e) { logBulkWarn('sync._pushExerciseUserNotes', e?.message); }
 }
 
@@ -2957,6 +2964,13 @@ async function _pullExerciseUserNotes(sb, supabaseUserId) {
       try { await insertOrUpdateExerciseUserNoteFromCloud(supabaseUserId, row); n++; }
       catch (e) { failures++; logPullWarn('sync._pullExerciseUserNotes', 'insert failed', { id: row?.id, error: e?.message }); }
     }
+    // A note this phone just took from the cloud is already there: mark it sent, so the next push leaves it alone.
+    const cloudMs = new Map(data.map((row) => [row.id, timeToMs(row.updated_at)]));
+    const sent = await getSentRows(supabaseUserId, 'exercise_user_notes');
+    for (const local of (await getAllExerciseUserNotesForUser(supabaseUserId)) ?? []) {
+      if (cloudMs.get(local.id) === timeToMs(local.updatedAt)) sent[local.id] = rowSignature(_exerciseNoteRow(supabaseUserId, local));
+    }
+    await setSentRows(supabaseUserId, 'exercise_user_notes', sent);
     if (failures === 0) await setPullWatermark(supabaseUserId, 'exercise_user_notes', nextWatermark(wm, data));
     return n;
   } catch (e) { logPullWarn('sync._pullExerciseUserNotes', e?.message); return 0; }
@@ -3347,6 +3361,10 @@ async function _pullUserPrefs(sb, supabaseUserId) {
       try {
         await AsyncStorage.multiSet(entries);
         await _noteSharedPrefs(supabaseUserId, kept);
+        // The running app takes the restored profile now, not at the next launch.
+        const blob = entries.find(([k]) => k === `@volyume_user_profile_${supabaseUserId}`);
+        // eslint-disable-next-line global-require
+        if (blob) require('../store/useAppStore').default.getState().adoptPulledProfile?.(supabaseUserId, blob[1]);
       } catch (_) {}
     }
     if (tombstoned.length) { try { await AsyncStorage.multiRemove(tombstoned); } catch (_) {} }

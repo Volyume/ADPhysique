@@ -240,8 +240,8 @@ describe('D231: the Volyume Score lives on Progress photos, with its show rule',
   });
 
   test('the show rule is the shared fail-closed one: the hook, then the screen\'s own calm read', () => {
-    expect(SOURCE).toMatch(/import usePhotoSuppression from '\.\.\/hooks\/usePhotoSuppression'/);
-    expect(SOURCE).toMatch(/const photoSuppressed = usePhotoSuppression\(userId\);/);
+    expect(SOURCE).toMatch(/import usePhotoComparisonSuppression from '\.\.\/hooks\/usePhotoComparisonSuppression'/);
+    expect(SOURCE).toMatch(/const photoSuppressed = usePhotoComparisonSuppression\(userId\);/);
     expect(SOURCE).toMatch(/const suppressed = photoSuppressed \|\| calm;/);
     // LOC-1217: the cells are built through the contract under the same verdict and drawn only outside it.
     expect(SOURCE).toMatch(/buildScoreTierContract\(scan, \{ suppressed \}\)/);

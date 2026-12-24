@@ -384,3 +384,10 @@ describe('fuzzySearch performance (EL-20)', () => {
       + `(all: ${timings.map(t => `${t.q || '(empty)'}=${t.ms.toFixed(1)}ms`).join(', ')})`);
   });
 });
+
+describe('a name typed without its punctuation is that name', () => {
+  test('"push up" opens on Push-Up, not on a variant that sorts before it', () => {
+    const items = ['Archer Push-Up', 'Band-Resisted Push-Up', 'Push-Up', 'Push-Up (Deficit)'].map((name) => ({ name }));
+    expect(fuzzySearch(items, 'push up', (e) => e.name)[0].name).toBe('Push-Up');
+  });
+});

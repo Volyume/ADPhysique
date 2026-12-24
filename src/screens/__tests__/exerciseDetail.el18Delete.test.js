@@ -20,7 +20,8 @@ describe('Exercise detail (Guide tab) — EL-18 custom exercise delete', () => {
   });
 
   test('the delete Button is reachable ONLY for a custom exercise, never a canonical row', () => {
-    expect(source).toMatch(/\{exercise\.isCustom \? \(/);
+    // Re-pinned 2026-12-24: the Guide opened over the exercise picker (canDelete false) offers no delete.
+    expect(source).toMatch(/\{exercise\.isCustom && canDelete \? \(/);
     expect(source).toMatch(/title="Delete exercise"/);
     expect(source).toMatch(/variant="destructive"/);
   });

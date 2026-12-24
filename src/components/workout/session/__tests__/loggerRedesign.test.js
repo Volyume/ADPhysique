@@ -165,12 +165,13 @@ describe('set row: the check box, told apart by shape (item 9)', () => {
     expect(check.findAll((n) => typeof n.type === 'string' && /success|green/i.test(JSON.stringify(flat(n.props.style))))).toHaveLength(0);
   });
 
-  test('the set you are on is an empty box with a heavy ink outline and a muted tick', () => {
+  test('the set you are on is an empty box with a heavy amber outline and a muted tick', () => {
     const tree = renderPlain(<SetRow {...ROW} />);
     const check = checkOf(tree, 'Log set 2');
     const styles = viewsOf(check).map((n) => flat(n.props.style));
     const box = styles.find((s) => s.borderWidth === 2);
-    expect(box.borderColor).toBe(dt.color.ink);
+    // RE-PINNED (owner, 24 Dec 2026): the set you are on is lit in the accent.
+    expect(box.borderColor).toBe(dt.color.amberGraphic);
     expect(box.backgroundColor).toBe(dt.color.paper);
     // RE-PINNED (slice T2): every unlogged box holds a thin muted tick (this one slightly stronger).
     expect(one(tickOf(check)).props.stroke).toBe(dt.color.muted);

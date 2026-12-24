@@ -540,8 +540,8 @@ export default function MealPlanScreen({ navigation, route }) {
   const plan = record?.plan || null;
   // The date plan day i is added to: a day plan to the start date, a week plan to start + i.
   const bankedDeltaForIndex = useCallback(
-    (i) => (bankContext ? bankContext.deltaFor(shiftDate(planStartDate, i)) : 0),
-    [bankContext, planStartDate],
+    (i) => (bankContext && !figuresWithheld ? bankContext.deltaFor(shiftDate(planStartDate, i)) : 0),
+    [bankContext, planStartDate, figuresWithheld],
   );
   const planDayCount = plan?.days?.length ?? 0;
   const planKind = plan?.kind ?? null;

@@ -4,6 +4,7 @@ import { View, StyleSheet, Modal, ScrollView, Platform } from 'react-native';
 import Text from '../components/Text';
 import Press from '../components/Press';
 import Type from '../components/Type';
+import ExerciseThumb from '../components/ExerciseThumb';
 import Icon from '../components/Icon';
 import PeekMenu from '../components/PeekMenu';
 import { FlashList } from '@shopify/flash-list';
@@ -1559,8 +1560,11 @@ export default function RoutineDetailScreen({ navigation, route }) {
             accessibilityRole={isReordering ? 'text' : 'button'}
             label={isReordering ? `${exercise.name}` : (exercise.unresolved ? `Re-link ${exercise.name}` : `Edit ${exercise.name}. ${spokenPrescription(routineExercise, servedSets?.[routineExercise.id], supersetGroupOrder, units)}`)}
           >
+            <View style={styles.orderColumn}>
             <View style={[styles.orderBadge, live.orderBadge, exercise.unresolved && [styles.orderBadgeUnresolved, live.orderBadgeUnresolved]]}>
               <Type role="valueSmall" tone="muted">{index + 1}</Type>
+            </View>
+            <ExerciseThumb exercise={exercise} size="small" />
             </View>
             <View style={styles.exerciseInfo}>
               <View style={styles.exerciseTitleRow}>
@@ -2026,6 +2030,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
                 onPress={() => handleConfirmSwap(item.exercise)}
                 accessibilityLabel={`Swap in ${item.exercise.name}`}
               >
+                <ExerciseThumb exercise={item.exercise} />
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.swapItemName, live.swapItemName]}>{item.exercise.name}</Text>
                   {/* C9 Work 5: one short line, and only when the personal
@@ -2144,6 +2149,8 @@ const styles = StyleSheet.create({
   // that pre-dates deterministic canonical IDs + denormalised
   // exercise_name). The warning border tells the user this row
   // needs their attention; tapping opens the swap modal to re-link.
+  // The picture sits under the number, in room the row's lines of text already make, so the name keeps its width.
+  orderColumn: { alignItems: 'center', rowGap: spacing.xs },
   orderBadge: {
     width: 32,
     height: 32,

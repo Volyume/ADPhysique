@@ -51,7 +51,7 @@ import Button from './Button';
 import ModalHeader from './ModalHeader';
 import SectionLabel from './SectionLabel';
 import useAppStore from '../store/useAppStore';
-import usePhotoSuppression from '../hooks/usePhotoSuppression';
+import usePhotoComparisonSuppression from '../hooks/usePhotoComparisonSuppression';
 import { getPhotoMetaMap, upsertPhotoMeta } from '../lib/progressPhotoMeta';
 import { logError } from '../lib/errorLog';
 import { drawShareCard, cardHeight } from '../lib/shareCard/drawShareCard';
@@ -128,7 +128,7 @@ export default function BeforeAfterShareSheet({
   // The page token for the content's sides, so it shares the header's edge (LOC-975, D12).
   const side = useBodySide();
   const toast = useToast();
-  const suppressed = usePhotoSuppression();
+  const suppressed = usePhotoComparisonSuppression();
   const userId = useAppStore((s) => s.user?.id);
   const bodyWeightUnits = useAppStore((s) => s.bodyWeightUnits) || 'kg';
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);

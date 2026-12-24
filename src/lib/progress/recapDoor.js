@@ -6,13 +6,14 @@
  */
 import { format } from 'date-fns/format';
 import { DOT_JOIN } from '../format';
-import { formatDate } from '../displayFormat';
 
 // Recaps unlock after this many logged sessions (COMP-005, ~a fortnight); the
 // one number the door row, its toast and the recap invitation all read.
 export const RECAP_GATE = 10;
-// Year of lifts opens once the first session is a year old. F-240: the row is
-// always shown; until then it says when it opens.
+// Year of lifts opens on the same count as Recaps (lead ruling 2026-12-24; it
+// used to wait a year). Under a year it is "Your lifting so far"; a first
+// workout a year old opens it whatever the count, as before. F-240: the row is
+// always shown; until it opens it says what it waits for.
 export const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
 // COMP-005: which monthly recap the Recaps row opens. The last completed
@@ -77,17 +78,15 @@ export function recapDoorRows({ sessionsRead, sessionCount, earliestWorkoutAt, i
       : `Your first monthly recap is ready after ${RECAP_GATE} logged workouts.`,
   };
 
-  const yearUnlocked = !!earliestWorkoutAt && (now - earliestWorkoutAt) >= YEAR_MS;
+  const fullYear = !!earliestWorkoutAt && (now - earliestWorkoutAt) >= YEAR_MS;
+  const yearUnlocked = fullYear || recapUnlocked;
   let ySub = null;
-  let yMessage = 'Year of lifts opens once your first workout is a year old.';
-  if (!yearUnlocked && sessionsRead) {
-    if (earliestWorkoutAt) {
-      const opens = formatDate(new Date(earliestWorkoutAt + YEAR_MS), 'short-year');
-      ySub = `Opens on ${opens}`;
-      yMessage = `Year of lifts opens on ${opens}, a year after your first workout.`;
-    } else {
-      ySub = 'Opens after a year of training';
-    }
+  let yMessage = `Year of lifts opens after ${RECAP_GATE} finished workouts.`;
+  if (yearUnlocked) {
+    if (!fullYear) ySub = 'Your lifting so far';
+  } else if (sessionsRead) {
+    ySub = `${recapToGo} workout${recapToGo === 1 ? '' : 's'} to go`;
+    yMessage = `Year of lifts opens after ${RECAP_GATE} finished workouts. ${recapToGo} to go.`;
   }
   return { recap, year: { unlocked: yearUnlocked, sub: ySub, lockedMessage: yMessage } };
 }

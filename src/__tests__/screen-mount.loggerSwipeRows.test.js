@@ -170,7 +170,7 @@ describe('slice 2: set rows swipe and tap', () => {
   test('Delete on a logged row is the existing delete with its Undo toast', async () => {
     await withScreen(baseState(2, 4), async (tree) => {
       await pressAction(tree, 0, 'volyume-swipe-delete');
-      const call = mockToastShow.mock.calls.find((c) => c[0] === 'Set deleted.');
+      const call = mockToastShow.mock.calls.find((c) => c[0] === 'Set 1 deleted.');
       expect(call).toBeTruthy();
       expect(call[1].variant).toBe('undo');
     });

@@ -5,6 +5,7 @@ import {
 import KeyboardAvoid from '../components/KeyboardAvoid';
 import Text from '../components/Text';
 import Type from '../components/Type';
+import ExerciseThumb from '../components/ExerciseThumb';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
@@ -443,6 +444,7 @@ export default function BuildWorkoutScreen({ navigation, route }) {
               <View style={[styles.indexBadge, live.indexBadge]}>
                 <Type role="valueSmall" tone="muted">{index + 1}</Type>
               </View>
+              <ExerciseThumb exercise={item.exercise} />
               <View style={styles.exerciseInfo}>
                 <Text style={[styles.exerciseName, live.exerciseName]}>{item.exercise.name}</Text>
                 <Type role="detail" tone="muted" style={styles.exerciseMuscle}>

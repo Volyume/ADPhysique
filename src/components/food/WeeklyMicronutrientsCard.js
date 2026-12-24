@@ -22,6 +22,10 @@
  * side). Never fed to the coaching engine (no import here reaches
  * nutritionEngine.js / weeklyCoach.js / coachApply.js or any other engine
  * module — display layer only).
+ *
+ * 2026-12-24: sugars and salt sit in the same list under the same rules (the
+ * coverage floor, a weekly average, no limit, no reference figure beside them:
+ * their UK reference intakes are maximums, which this card never states).
  */
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
@@ -36,7 +40,9 @@ import { SkeletonRow } from '../Skeleton';
 import { getFoodEntriesForRange } from '../../lib/food/db';
 import { resolveFoodRefs } from '../../lib/food/sources/localCache';
 import { MICRONUTRIENTS } from '../../lib/food/micronutrients';
-import { computeWeeklyMicronutrientAverages } from '../../lib/food/micronutrientCoverage';
+import {
+  computeWeeklyMicronutrientAverages, computeWeeklyLabelAverages, LABEL_NUTRIENTS,
+} from '../../lib/food/micronutrientCoverage';
 import { logError } from '../../lib/errorLog';
 import { plural } from '../../lib/displayFormat';
 
@@ -44,14 +50,16 @@ import { plural } from '../../lib/displayFormat';
  * @param userId      current user id, or null/undefined while signed out
  * @param startDate   yyyy-mm-dd, first day of the fixed 7-day window
  * @param endDate     yyyy-mm-dd, last day of the fixed 7-day window
+ * @param showSugar   the person's own Display setting for the sugars line
+ * @param showSalt    the same for the salt line (both govern the food sheet too)
  */
-export default function WeeklyMicronutrientsCard({ userId, startDate, endDate }) {
+export default function WeeklyMicronutrientsCard({ userId, startDate, endDate, showSugar = true, showSalt = true }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  // { averages, loggedDays, hasEntries } | null
+  // { averages, labelAverages, loggedDays, hasEntries } | null
   const [result, setResult] = useState(null);
   // Stale-response guard (same idiom as the deleted diary panel / DiaryScreen's
   // loadGuardRef): a window-selector change elsewhere on this screen, or a
@@ -88,7 +96,8 @@ export default function WeeklyMicronutrientsCard({ userId, startDate, endDate })
       }));
       if (loadTokenRef.current !== token) return; // superseded, drop
       const averages = computeWeeklyMicronutrientAverages(items, loggedDayKeys.size);
-      setResult({ averages, loggedDays: loggedDayKeys.size, hasEntries: entries.length > 0 });
+      const labelAverages = computeWeeklyLabelAverages(items, loggedDayKeys.size);
+      setResult({ averages, labelAverages, loggedDays: loggedDayKeys.size, hasEntries: entries.length > 0 });
     } catch (e) {
       if (loadTokenRef.current !== token) return;
       logError('WeeklyMicronutrientsCard.load', e, { userId });
@@ -103,6 +112,10 @@ export default function WeeklyMicronutrientsCard({ userId, startDate, endDate })
   const included = result ? MICRONUTRIENTS.filter((n) => result.averages[n.key]?.included) : [];
   const includedVitamins = included.filter((n) => n.group === 'vitamin');
   const includedMinerals = included.filter((n) => n.group === 'mineral');
+
+  const labelShown = { sugars: showSugar, salt: showSalt };
+  const includedLabel = result
+    ? LABEL_NUTRIENTS.filter((n) => labelShown[n.key] && result.labelAverages[n.key]?.included) : [];
 
   return (
     <>
@@ -119,7 +132,7 @@ export default function WeeklyMicronutrientsCard({ userId, startDate, endDate })
           <Text style={[styles.emptyText, live.emptyText]}>
             Log food across the week to see a picture build here.
           </Text>
-        ) : included.length === 0 ? (
+        ) : included.length + includedLabel.length === 0 ? (
           <Text style={[styles.emptyText, live.emptyText]}>
             Not enough foods with known values yet to show an average.
           </Text>
@@ -141,6 +154,14 @@ export default function WeeklyMicronutrientsCard({ userId, startDate, endDate })
                 <SectionLabel inPanel style={styles.groupLabelSpacer}>Minerals</SectionLabel>
                 {includedMinerals.map((n) => (
                   <WeeklyRow key={n.key} nutrient={n} avg={result.averages[n.key].avgPerDay} />
+                ))}
+              </>
+            ) : null}
+            {includedLabel.length ? (
+              <>
+                <SectionLabel inPanel style={styles.groupLabelSpacer}>Sugars and salt</SectionLabel>
+                {includedLabel.map((n) => (
+                  <WeeklyRow key={n.key} nutrient={n} avg={result.labelAverages[n.key].avgPerDay} />
                 ))}
               </>
             ) : null}

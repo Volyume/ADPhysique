@@ -86,7 +86,7 @@ import {
 } from '../lib/progressCaptureGuide';
 import { formatProgressPhotoDay, formatProgressPhotoShortDay } from '../lib/progressPhotoDates';
 import { formatBodyWeight } from '../lib/units';
-import usePhotoSuppression from '../hooks/usePhotoSuppression';
+import usePhotoComparisonSuppression from '../hooks/usePhotoComparisonSuppression';
 import useReturnToTab from '../hooks/useReturnToTab';
 import ProgressPhotoViewer from '../components/ProgressPhotoViewer';
 import ProgressPhotoCompare from '../components/ProgressPhotoCompare';
@@ -184,7 +184,7 @@ export default function ProgressPhotosScreen({ navigation, route }) {
   // that withholds the NEW high-risk surfaces (comparison entry, the share
   // card). Additive to, and never a replacement for, the screen's own raw
   // wellbeing read below (which the wellbeingFailClosed guard pins byte-exact).
-  const photoSuppressed = usePhotoSuppression(userId);
+  const photoSuppressed = usePhotoComparisonSuppression(userId);
 
   // Owner marker: stamp whose photos these are, so a photos-ownership check
   // can later refuse the gallery to a DIFFERENT account on the same device.

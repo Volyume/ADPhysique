@@ -47,9 +47,10 @@ jest.mock('../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn(),
 jest.mock('../../lib/errorLog', () => ({ logError: jest.fn(), logWarn: jest.fn() }));
 jest.mock('../../lib/observability', () => ({ audit: jest.fn() }));
 jest.mock('../../hooks/usePhotoSuppression', () => ({ __esModule: true, default: jest.fn(() => false) }));
+let mockScoffScore;
 jest.mock('../../hooks/useSafetyState', () => ({
   __esModule: true,
-  default: () => require('../../lib/safetyState').deriveSafetyState({ mode: 'normal', edFlag: null }),
+  default: () => require('../../lib/safetyState').deriveSafetyState({ mode: 'normal', edFlag: null, scoffScore: mockScoffScore }),
 }));
 jest.mock('../../lib/progressScanStore', () => ({ getProgressScanCoachSummary: jest.fn(async () => null) }));
 jest.mock('../../lib/progressScanCoachResolver', () => ({ resolveProgressScanCoachNote: jest.fn(() => null) }));
@@ -181,6 +182,37 @@ preloadModuleGraph(require.resolve('../WeeklyCheckInScreen'));
 
 // LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
 require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
+// Founder ruling 24 Dec 2026: a concerning Wellbeing check score withholds the trend weight, as an open flag does.
+describe('a concerning Wellbeing check score', () => {
+  afterEach(() => { mockScoffScore = undefined; });
+  const toData = async (tree) => {
+    await press(tree, 'Normal, 3 of 5');
+    const next = tree.root.findAll((n) => n.props?.title === 'Next' && typeof n.props.onPress === 'function');
+    await act(async () => { next[0].props.onPress(); });
+    await flush();
+  };
+
+  test('quick card: no trend weight and no verdict word; the weigh-in count stays', async () => {
+    mockScoffScore = 2;
+    const text = textOf(await mount({ diaryDays: 7 }));
+    expect(text).toContain('Quick check-in');
+    expect(text).not.toMatch(/trend 80|Hit your target|Off target/);
+    expect(text).toMatch(/\d+ days? logged/);
+  });
+  test('full form: no trend weight and no calorie figure, and the food question the detector reads is still asked', async () => {
+    mockScoffScore = 2;
+    const tree = await mount({ sessions: { completed: 0, planned: 0 }, diaryDays: 7 });
+    await toData(tree);
+    const text = textOf(tree);
+    expect(text).toContain('Calorie target: how did you get on?');
+    expect(text).not.toMatch(/trend 80|kcal|averaging|under target/);
+  });
+  test('a score below the level withholds nothing', async () => {
+    mockScoffScore = 1;
+    expect(textOf(await mount({ diaryDays: 7 }))).toMatch(/trend 80/);
+  });
+});
 
 describe('F-076: the header and the heading say it once', () => {
   test('"Weekly check-in" once, "Quick check-in" once', async () => {
@@ -630,7 +662,7 @@ describe('F3-2: the trend sentence', () => {
     const text = textOf(tree);
     expect(count(text, 'Trend is your weight with the daily ups and downs smoothed out.')).toBe(1);
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'WeeklyCheckInScreen.js'), 'utf8');
-    expect(src).toMatch(/\{trendKg && !withholdWeight && weighInsThisWeek > 0 \? \(\s*<Type[^>]*testID="trend-explained"/);
+    expect(src).toMatch(/\{trendKg && !withholdTrend && weighInsThisWeek > 0 \? \(\s*<Type[^>]*testID="trend-explained"/);
   });
 });
 

@@ -106,7 +106,7 @@ describe('logger finish and save safety (audit 2026-10-17)', () => {
     // Re-pinned 2026-10-17: the old pin (a confirm, "no Undo is built") held
     // while the delete ran at once. The delete now waits for the toast to
     // close, so an Undo has nothing to withdraw.
-    const start = between('function handleDeleteSetWithUndo(target)', 'async function handleChangeLoggedSetType');
+    const start = between("function handleDeleteSetWithUndo(target, done = 'deleted')", 'async function handleChangeLoggedSetType');
     expect(start).not.toContain('deleteWorkoutSet(');
     expect(start).toContain("variant: 'undo'");
     expect(start).toContain('onTimeout: () => { commitPendingDelete(target.id, true); },');

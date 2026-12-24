@@ -182,7 +182,7 @@ describe('the second logger audit stays fixed', () => {
     // screen reader.
     // Re-pinned 2026-12-20: no bare text controls (lane T): the action carries kind: 'action'.
     expect(SRC).toContain("actions={[{ label: 'Cancel', kind: 'action', onPress: cancelCluster, accessibilityLabel: 'Cancel cluster' }]}");
-    expect(SRC).toContain("AccessibilityInfo.announceForAccessibility('Set deleted')");
+    expect(SRC).toContain('AccessibilityInfo.announceForAccessibility(`${what} ${done}`)');
     // RE-PINNED (logger enhancements, e73be72af): the live-set reseed goes through
     // nextEntrySeed, which keeps the engine's reps where it prefills and otherwise
     // inherits the preceding working set's reps (src/lib/workoutHelpers.js).

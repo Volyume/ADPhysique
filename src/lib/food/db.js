@@ -20,6 +20,7 @@ import { nativeGramsForRef } from './cookYield';
 import { serialisePortions } from './portions';
 import { cleanFoodNote } from './entryNote';
 import { todayLocalKey, localDayKey, parseLocalDay, addLocalCalendarDays } from '../dayKey';
+import { fullDaysOf } from './fullDays';
 // Single id generator (A2-036); aliased to keep the local uid() call sites.
 import { generateUUID as uid } from '../uuid';
 import { FOOD_SWAP_SCOPE, isFoodSwapScope } from './foodSwapScope';
@@ -1681,12 +1682,17 @@ export async function getRollupForDay(userId, entryDate) {
   );
 }
 
+// How many separate meals hold food on a rollup's day (fullDays.js reads it).
+const MEALS_LOGGED_SQL = `(SELECT COUNT(DISTINCT e.meal_slot) FROM food_entries e
+  WHERE e.user_id = r.user_id AND e.entry_date = r.entry_date
+    AND e.deleted_at IS NULL AND e.is_planned = 0 AND e.kcal > 0) AS meals_logged`;
+
 export async function getRollupsForRange(userId, startDate, endDate) {
   const d = await db();
   return d.getAllAsync(
-    `SELECT * FROM daily_intake_rollups
-     WHERE user_id = ? AND entry_date BETWEEN ? AND ?
-     ORDER BY entry_date`,
+    `SELECT r.*, ${MEALS_LOGGED_SQL} FROM daily_intake_rollups r
+     WHERE r.user_id = ? AND r.entry_date BETWEEN ? AND ?
+     ORDER BY r.entry_date`,
     [userId, startDate, endDate]
   );
 }
@@ -1698,7 +1704,9 @@ export async function getRollupsForRange(userId, startDate, endDate) {
  * across THOSE LOGGED DAYS (divided by daysLogged, not by 7) — so days the user
  * didn't log don't dilute the figure the floor gate sees (food review D-n3).
  *
- * Used by callers feeding weeklyCoach inputs.
+ * Those top-level figures count EVERY logged day, today and part-logged days included: they are what
+ * the safety system reads. `full` is what the coach judges by (fullDays.js): the same three figures
+ * over the last seven days that are over, from full days only.
  */
 export async function getRecentIntakeSummary(userId, asOfDate = null) {
   const d = await db();
@@ -1710,13 +1718,37 @@ export async function getRecentIntakeSummary(userId, asOfDate = null) {
   const startDate = parseLocalDay(asOf);
   startDate.setDate(startDate.getDate() - 6);
   const startStr = localDayKey(startDate.getTime());
-  const rows = await d.getAllAsync(
-    `SELECT entry_date, kcal_total
-     FROM daily_intake_rollups
-     WHERE user_id = ? AND entry_date BETWEEN ? AND ? AND entries_count > 0
-     ORDER BY entry_date`,
-    [userId, startStr, asOf]
+  const { todayKey, fullStart, fullEnd } = daysThatAreOver(asOf);
+  const allRows = await d.getAllAsync(
+    `SELECT r.entry_date, r.kcal_total, ${MEALS_LOGGED_SQL}
+     FROM daily_intake_rollups r
+     WHERE r.user_id = ? AND r.entry_date BETWEEN ? AND ? AND r.entries_count > 0
+     ORDER BY r.entry_date`,
+    [userId, fullStart < startStr ? fullStart : startStr, asOf]
   );
+  const target = await d.getFirstAsync(
+    'SELECT target_kcal FROM nutrition_targets WHERE user_id = ? LIMIT 1',
+    [userId]
+  );
+  const inFullWindow = allRows.filter((r) => r.entry_date >= fullStart && r.entry_date <= fullEnd);
+  return {
+    ...intakeFigures(allRows.filter((r) => r.entry_date >= startStr)),
+    full: {
+      ...intakeFigures(fullDaysOf(inFullWindow, { targetKcal: target?.target_kcal ?? null, todayKey })),
+      countsFullDays: true,
+    },
+  };
+}
+
+// The last seven days up to `asOf` that are over.
+function daysThatAreOver(asOf) {
+  const todayKey = todayLocalKey();
+  const back = (key, days) => localDayKey(addLocalCalendarDays(parseLocalDay(key), -days).getTime());
+  const fullEnd = asOf < todayKey ? asOf : back(todayKey, 1);
+  return { todayKey, fullStart: back(fullEnd, 6), fullEnd };
+}
+
+function intakeFigures(rows) {
   if (!rows.length) return { avgKcal: null, daysLogged: 0, days: [] };
   const totalKcal = rows.reduce((acc, r) => acc + r.kcal_total, 0);
   return {

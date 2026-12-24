@@ -32,7 +32,7 @@
  */
 import { buildCoachLedger, formatCheckinCountdown } from '../coachLedger';
 import { MIN_WEIGH_INS } from '../trialActivation';
-import { MIN_INTAKE_DAYS } from '../coachContext';
+import { MIN_FULL_INTAKE_DAYS } from '../coachContext';
 
 // Item 12: a row's marker. 'tick' is a GOOD outcome (a target met), 'neutral'
 // is "logged" (a count, no verdict), 'open' is not yet. `done` stays as
@@ -74,9 +74,8 @@ function plural(n, word) {
  * @param {number|null} [facts.sessionsSinceCheckin] - completed workouts
  *   since the last real check-in happened, or null when unknown (the row
  *   is omitted rather than guessed).
- * @param {number|null} [facts.foodDays7] - distinct local days with any
- *   food logged in the trailing 7 days (getRecentIntakeSummary's own
- *   count); row omitted at zero/null.
+ * @param {number|null} [facts.foodDays7] - full days of food in the last 7
+ *   that are over (food/fullDays.js, the coach's own count); row omitted at zero/null.
  * @param {string|null} [facts.todayWeightLabel] - the ALREADY-FORMATTED
  *   display weight logged this morning ("213 lbs"), or null when unlogged.
  * @param {number} [facts.now] - epoch ms, injectable for tests.
@@ -160,11 +159,11 @@ export function resolveEvidencePanel({
   // engine's own intake summary reads. Day count only, never amounts;
   // omitted entirely at zero and under the neutral variant above.
   if (Number.isFinite(foodDays7) && foodDays7 >= 1) {
-    // Item 12: five logged days is the coach's own bar (MIN_INTAKE_DAYS).
+    // Item 12: the coach's own bar (MIN_FULL_INTAKE_DAYS full days).
     // Below it the row is a plain count with a neutral marker and says so.
-    rows.push(foodDays7 >= MIN_INTAKE_DAYS
-      ? row('food', 'tick', `Food logged on ${foodDays7} of the last 7 days`)
-      : row('food', 'neutral', `Not enough food logged to judge (${foodDays7} of the last 7 days)`));
+    rows.push(foodDays7 >= MIN_FULL_INTAKE_DAYS
+      ? row('food', 'tick', `Food logged in full on ${foodDays7} of the last 7 days`)
+      : row('food', 'neutral', `Not enough food logged to judge (${foodDays7} full ${foodDays7 === 1 ? 'day' : 'days'} in the last 7)`));
   }
 
   return {

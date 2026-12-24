@@ -9,6 +9,7 @@ import {
 import { ageFromDateOfBirth } from '../ageFromDateOfBirth';
 import { deficitHoldReason } from '../nutritionEngine';
 import { getRecentIntakeSummary } from '../food/db';
+import { coachingIntake } from '../food/fullDays';
 import { isActivePlanAuthored } from '../library/authoredCoachIO';
 import { localDayKey, addLocalCalendarDays } from '../dayKey';
 import { intakePattern, PATTERN_WEEKS } from './weekdayPatterns';
@@ -22,7 +23,7 @@ const dayKeyBefore = (ms, days) => localDayKey(addLocalCalendarDays(ms, -days).g
 export async function readIntakePattern(userId, { targetKcal, endMs }) {
   try {
     const weeks = await Promise.all(Array.from({ length: PATTERN_WEEKS }, (_, i) => (
-      getRecentIntakeSummary(userId, dayKeyBefore(endMs, 1 + i * 7)).then((r) => r?.days ?? [])
+      getRecentIntakeSummary(userId, dayKeyBefore(endMs, 1 + i * 7)).then((r) => coachingIntake(r)?.days ?? [])
     )));
     return intakePattern({ weeks, targetKcal });
   } catch (_) { return null; }
@@ -63,7 +64,7 @@ export async function readWeekChangedDue(userId, { weekStart, withheld }) {
       getCoachOutputHistory(userId, 4),
       getNutritionTargets(userId),
       getUserBodyProfile(userId),
-      Promise.all([0, 7, 14].map((d) => getRecentIntakeSummary(userId, dayKeyBefore(weekStart, 1 + d)))),
+      Promise.all([0, 7, 14].map((d) => getRecentIntakeSummary(userId, dayKeyBefore(weekStart, 1 + d)).then(coachingIntake))),
     ]);
     const held = deficitHoldReason({
       ageYears: ageFromDateOfBirth(body?.dateOfBirth, weekStart), heightCm: body?.heightCm,

@@ -211,7 +211,7 @@ beforeEach(async () => {
   mockGetClip.mockResolvedValue(null);
   mockEngine.isAvailable.mockImplementation(() => true);
   mockEngine.exportShareVideo.mockImplementation(() => Promise.resolve({ uri: 'file:///cache/volyume-preview.mp4' }));
-  useAppStore.setState({ user: { id: 'u1' } });
+  useAppStore.setState({ user: { id: 'u1' }, userProfile: null });
 });
 
 describe('the order: options first, then the preview, then the actions', () => {
@@ -387,6 +387,18 @@ describe('safety', () => {
     expect(byTestID(tree.root, 'share-making-preview')).toHaveLength(0);
     expect(byTestID(tree.root, 'share-using-video')).toHaveLength(0);
   });
+
+  // Founder ruling 24 Dec 2026: a concerning Wellbeing check score suppresses this card as an open flag does, at once.
+  test('a Wellbeing check score raised while the card is up takes the video and Play away; a lower score does not', async () => {
+    const tree = await mountWithVideo();
+    await TestRenderer.act(async () => { useAppStore.setState({ userProfile: { scoffScore: 1 } }); });
+    expect(byLabel(tree.root, PLAY).length).toBeGreaterThan(0);
+    await TestRenderer.act(async () => { useAppStore.setState({ userProfile: { scoffScore: 2 } }); });
+    expect(byLabel(tree.root, PLAY)).toHaveLength(0);
+    expect(byTestID(tree.root, 'share-using-video')).toHaveLength(0);
+    await TestRenderer.act(async () => { useAppStore.setState({ userProfile: { scoffScore: 0 } }); });
+    expect(byLabel(tree.root, PLAY)).toHaveLength(0); // lowered: not until the card is opened again
+  }, 20000);
 
   test('the privacy line is still under What to include, before the preview', () => {
     expect(PAGE_SRC.indexOf('never included.')).toBeGreaterThan(PAGE_SRC.indexOf('<SectionLabel>What to include</SectionLabel>'));

@@ -138,13 +138,19 @@ export function buildFocus(output, checkin) {
  * of a "Confidence: low" label. `askForMore` is false whenever a prompt to weigh
  * in may not be made (calm mode, an open flag, a positive screener, a failed
  * read): the line then only states what the review was based on.
+ *
+ * `basisOnly` leaves out what a thin week does to the calorie target: in a week
+ * that does change it ("waits an extra week" beside "comes down by 150 kcal"
+ * contradicted itself), and wherever calorie figures are withheld.
  */
-export function buildConfidenceLine(level, weighIns = null, { askForMore = false } = {}) {
+export function buildConfidenceLine(level, weighIns = null, { askForMore = false, basisOnly = false, fullFoodDays = null } = {}) {
   const n = Number.isFinite(weighIns) ? weighIns : null;
+  // The full days of food the review used; the caller passes null when it used none or figures are withheld.
+  const food = fullFoodDays > 0 ? `, ${fullFoodDays} full days of food logging` : '';
   const basis = n == null
     ? 'Based on your morning weigh-ins and your check-in.'
-    : `Based on ${n} morning weigh-in${n === 1 ? '' : 's'} and your check-in.`;
-  if (level === 'high') return basis;
+    : `Based on ${n} morning weigh-in${n === 1 ? '' : 's'}${food} and your check-in.`;
+  if (level === 'high' || (basisOnly && (level === 'medium' || level === 'low'))) return basis;
   if (level === 'medium') {
     if (n != null && n < 5 && askForMore) return `${basis} With 5 or more, your coach can act a week sooner.`;
     return `${basis} That is less to go on than usual, so your coach waits an extra week before changing your calorie target.`;
@@ -266,7 +272,7 @@ export function buildWeekRows({
   if (!suppressed) {
     const coverage = context?.nutrition?.coverage ?? null;
     const days = finite(coverage?.value);
-    if (days != null) push('food', 'restaurant-outline', 'Food logged', `${days} of 7 days`);
+    if (days != null) push('food', 'restaurant-outline', 'Food logged', `${days} of 7 days${coverage.countsFullDays ? ' in full' : ''}`);
     const cals = checkin?.calsAdherence ?? null;
     if (cals && calorieAnswerWord(cals)) push('calories', 'flame-outline', 'Calories', calorieAnswerWord(cals));
   }

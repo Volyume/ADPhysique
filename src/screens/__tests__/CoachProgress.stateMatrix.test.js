@@ -1360,7 +1360,8 @@ describe('D214 lane 3 — the doors (plan 7.1 item 6)', () => {
     // the first year). Both doors are always visible now; with no workouts at all
     // the row says why it is not open yet.
     expect(text).toContain('Year of lifts');
-    expect(text).toContain('Opens after a year of training');
+    // Twice: the Recaps row and the Year row.
+    expect(text.match(/10 workouts to go/g)).toHaveLength(2);
     pressByLabel(tree, 'Consistency');
     expect(nav.navigate).toHaveBeenCalledWith('Consistency');
     expect(nav.navigate).not.toHaveBeenCalledWith('VolumeHeatmap');
@@ -1387,7 +1388,8 @@ describe('D214 lane 3 — the doors (plan 7.1 item 6)', () => {
 
   // F-240 (LOC-868): under a year the row is still there, says when it opens, and
   // a tap explains once in the toast instead of doing nothing.
-  test('under a year, Year of lifts shows "Opens on <date>" and a tap explains in a toast', async () => {
+  // RE-POINTED (lead ruling 2026-12-24): it waits for ten workouts, not a year.
+  test('under ten workouts, Year of lifts says how many to go and a tap explains in a toast', async () => {
     useAppStore.setState(PRO_USER);
     mockToastShow.mockClear();
     applyFixture({
@@ -1400,12 +1402,12 @@ describe('D214 lane 3 — the doors (plan 7.1 item 6)', () => {
     const nav = makeNav();
     const { tree } = await mountAnalytics({ navigation: nav });
     const text = flattenText(tree);
-    expect(text).toMatch(/Opens on \d{1,2} [A-Z][a-z]{2} \d{4}/);
+    expect(text.match(/workouts to go/g)).toHaveLength(2);
     expect(text.lastIndexOf('Year of lifts')).toBeGreaterThan(text.lastIndexOf('Recaps'));
     pressByLabel(tree, /^Year of lifts/);
     expect(nav.navigate).not.toHaveBeenCalledWith('YearOfLifts');
     expect(mockToastShow).toHaveBeenCalledTimes(1);
-    expect(mockToastShow.mock.calls[0][0]).toMatch(/^Year of lifts opens on \d{1,2} [A-Z][a-z]{2} \d{4}, a year after your first workout\.$/);
+    expect(mockToastShow.mock.calls[0][0]).toMatch(/^Year of lifts opens after 10 finished workouts\. \d+ to go\.$/);
   });
 
   test('Recaps is counted like the sessions milestone: completed workouts with at least one set (PR-12)', async () => {

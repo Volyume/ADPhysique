@@ -26,7 +26,7 @@
  * suppression contract — an open ED-pattern flag, calm mode, or a failed
  * safety read all suppress the body (weigh-in) chapter's numbers.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -50,18 +50,25 @@ import {
   getOpenEdPatternFlag,
 } from '../lib/database';
 import { getRecentIntakeSummary } from '../lib/food/db';
+import { coachingIntake } from '../lib/food/fullDays';
 import { localWeekStartMs } from '../lib/dayKey';
 import { buildWeeklyStory, weekRangeText } from '../lib/weeklyStory';
 import { WELLBEING_KEY } from '../lib/wellbeing';
 import { logError } from '../lib/errorLog';
 import { deriveSafetyState } from '../lib/safetyState';
+import useRaisedSafety from '../hooks/useRaisedSafety';
 
 const EMPTY = { weekLabel: null, chapters: [] };
 
 export default function WeeklyStoryScreen() {
   const { user } = useAppStore(useShallow(s => ({ user: s.user })));
   const t = useTheme();
-  const [story, setStory] = useState(EMPTY);
+  const [storyInput, setStoryInput] = useState(null);
+  // Item 42: a flag opened on this phone since the read withholds the numbers of the body chapter on this render.
+  // So does a concerning Wellbeing check score (founder ruling, 24 Dec 2026).
+  const raised = useRaisedSafety(user?.id);
+  const story = useMemo(() => (storyInput
+    ? buildWeeklyStory({ ...storyInput, suppress: storyInput.suppress || raised.edFlag || raised.scoffHeld }) : EMPTY), [storyInput, raised.edFlag, raised.scoffHeld]);
   const [loading, setLoading] = useState(true);
   // Chapters whose own read failed: they are not drawn (an empty sentence would
   // claim nothing was logged, D255), and one notice covers them.
@@ -69,7 +76,7 @@ export default function WeeklyStoryScreen() {
 
   const load = useCallback(async () => {
     if (!user?.id) {
-      setStory(EMPTY);
+      setStoryInput(null);
       setLoading(false);
       return;
     }
@@ -89,13 +96,13 @@ export default function WeeklyStoryScreen() {
         getOpenEdPatternFlag(user.id).catch(() => 'read_failed'),
         AsyncStorage.getItem(WELLBEING_KEY).then((v) => v || 'unspecified').catch(() => 'read_failed'),
       ]);
-      const intake = await getRecentIntakeSummary(user.id).catch(markFailed('eating'));
+      const intake = coachingIntake(await getRecentIntakeSummary(user.id).catch(markFailed('eating')));
 
       // D228 item 2: one composition (src/lib/safetyState.js); same verdict.
       const suppress = deriveSafetyState({ mode: wellbeing, edFlag }).suppressed;
       const isCurrentWeek = coachOutput?.weekStart != null && Number(coachOutput.weekStart) === weekStart;
 
-      setStory(buildWeeklyStory({
+      setStoryInput({
         weekLabel: weekRangeText(weekStart),
         sessionStats,
         prsThisWeek,
@@ -104,7 +111,7 @@ export default function WeeklyStoryScreen() {
         coachOutput,
         isCurrentWeek,
         suppress,
-      }));
+      });
       setFailedKeys(failed);
       setLoading(false);
     } catch (e) {
@@ -112,7 +119,7 @@ export default function WeeklyStoryScreen() {
       // Fail closed on an unexpected read error: no fabricated numbers, and
       // the body chapter reads as suppressed rather than risk showing a
       // number over an undetected open ED flag.
-      setStory(buildWeeklyStory({ weekLabel: weekRangeText(weekStart), suppress: true }));
+      setStoryInput({ weekLabel: weekRangeText(weekStart), suppress: true });
       setFailedKeys(['training', 'eating', 'body', 'decision']);
       setLoading(false);
     }

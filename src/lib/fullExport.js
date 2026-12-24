@@ -1,10 +1,11 @@
 /**
  * One "Export everything (CSV)" file: workouts, food and weight (F-005, owner
- * decision 11 Dec 2026: "a full CSV export (workouts, food, weight) exists").
+ * decision 11 Dec 2026: "a full CSV export (workouts, food, weight) exists"),
+ * then the person's other records (lib/ownDataExport.js).
  *
  * One file on purpose. The native share sheet takes a single file, and
- * handing three over in a row is unreliable on Android. Each section is a
- * title row, then its own header row, so it opens as three stacked tables in
+ * handing several over in a row is unreliable on Android. Each section is a
+ * title row, then its own header row, so it opens as stacked tables in
  * a spreadsheet; a blank row separates them. Every section reuses the
  * builder the single-purpose export already uses (formula-injection safe,
  * local dates), over ALL of the person's history.
@@ -16,6 +17,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { csvEscape, buildDiaryCsv, buildFoodLookup } from './food/csvExport';
 import { logError } from './errorLog';
+import { buildOwnDataSections, ownDataFoodRefs } from './ownDataExport';
+import { lengthUnitFor } from './units';
 
 export const WEIGHT_CSV_HEADERS = ['date', 'time', 'weight_kg', 'weight_lb', 'note'];
 
@@ -58,11 +61,12 @@ export function joinSections(sections) {
 /**
  * Reads every section for one person.
  * @returns {Promise<{ body: string, counts: { workouts: number, food: number, weight: number }, total: number }>}
+ *   `counts` also carries one entry per other section that has rows.
  */
 export async function buildFullExport(userId) {
   // Lazy requires: the pure builders above load without the database.
   // eslint-disable-next-line global-require
-  const { buildWorkoutCSV, getAllMorningWeightsForExport } = require('./database');
+  const { buildWorkoutCSV, getAllMorningWeightsForExport, getOwnDataForExport } = require('./database');
   // eslint-disable-next-line global-require
   const { getFoodEntriesForRange, getAllWaterDays } = require('./food/db');
 
@@ -75,6 +79,13 @@ export async function buildFullExport(userId) {
   const weights = await getAllMorningWeightsForExport(userId);
   const weightCsv = buildWeightCsv(weights);
 
+  const own = await getOwnDataForExport(userId);
+  const refs = ownDataFoodRefs(own);
+  const foodLookup = refs.length ? await buildFoodLookup(userId, refs) : new Map();
+  // Tape measurements and height in the person's own unit (the store's body
+  // unit, as on screen).
+  const sections = buildOwnDataSections(own, { lengthUnit: lengthUnitFor(), foodLookup });
+
   const counts = {
     workouts: workouts.rowCount ?? 0,
     food: rowCountOf(foodCsv),
@@ -84,8 +95,10 @@ export async function buildFullExport(userId) {
     { title: 'Workouts (one row per set)', csv: workouts.csv },
     { title: 'Food and water (one row per entry)', csv: foodCsv },
     { title: 'Morning weights', csv: weightCsv },
+    ...sections,
   ]);
-  return { body, counts, total: counts.workouts + counts.food + counts.weight };
+  for (const s of sections) if (s.count) counts[s.key] = s.count;
+  return { body, counts, total: Object.values(counts).reduce((a, b) => a + b, 0) };
 }
 
 /**

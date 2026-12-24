@@ -223,6 +223,29 @@ describe('Chip', () => {
 });
 
 describe('Stepper', () => {
+  test('holdToRepeat: a hold steps from the value on screen until it is let go, and stops at the limit', () => {
+    jest.useFakeTimers();
+    try {
+      let tree;
+      let now = 8;
+      const draw = () => <Stepper value={now} onChange={onChange} min={5} max={12} label="reps" holdToRepeat />;
+      const onChange = jest.fn((v) => { now = v; });
+      act(() => { tree = create(draw()); });
+      const less = tree.root.findAll((n) => n.props.accessibilityLabel === 'Decrease reps' && typeof n.props.onLongPress === 'function')[0];
+      act(() => { less.props.onLongPress(); });
+      const beat = () => { act(() => { jest.advanceTimersByTime(160); }); act(() => { tree.update(draw()); }); };
+      beat(); beat();
+      expect(now).toBe(6);
+      act(() => { less.props.onPressOut(); });
+      beat();
+      expect(now).toBe(6);
+      act(() => { less.props.onLongPress(); });
+      beat(); beat(); beat();
+      expect(now).toBe(5);
+      expect(onChange).toHaveBeenCalledTimes(3);
+    } finally { jest.useRealTimers(); }
+  });
+
   test('increments and decrements by step, clamped to range', () => {
     const onChange = jest.fn();
     let tree;

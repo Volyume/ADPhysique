@@ -50,3 +50,20 @@ test('nobody is taken below the calorie floor, or cut while eating at their ener
     }
   }
 }, 60000);
+
+test('a person who part-logs two days a week is coached like one who logs every day', () => {
+  // Eats the target every day; two days hold only a 300 kcal breakfast.
+  const inputs = (read) => ({ target, weekStart }) => {
+    const everyDay = { recentIntakeAvgKcal: Math.round((5 * target + 600) / 7), recentIntakeDaysLogged: 7 };
+    const checkin = (calsAdherence) => ({ energyScore: 3, sorenessScore: 2, calsAdherence, weekStart });
+    if (read === 'whole') return { recentIntakeAvgKcal: target, recentIntakeDaysLogged: 7, checkin: checkin('hit') };
+    if (read === 'everyDay') return { ...everyDay, checkin: checkin('under') };
+    return { ...everyDay, fullDayIntakeAvgKcal: target, fullDaysLogged: 5, checkin: checkin('hit') };
+  };
+  const bulk = { phase: 'mild_bulk', tdee: 3000, believedTdee: 2700, target0: 2900 };
+  const finalTargets = (read) => people(50, { ...bulk, inputsFor: inputs(read) }).map((x) => x.target);
+  expect(finalTargets('fullDays')).toEqual(finalTargets('whole'));
+  const raised = (read) => finalTargets(read).filter((t) => t > 2900).length;
+  expect(raised('everyDay')).toBeLessThan(35); // what the coach did before
+  expect(raised('fullDays')).toBe(50);
+}, 180000);

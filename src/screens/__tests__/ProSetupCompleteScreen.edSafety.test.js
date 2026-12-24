@@ -144,6 +144,19 @@ describe('ProSetupCompleteScreen ED-safety copy', () => {
     getOpenEdPatternFlag.mockResolvedValue(null);
   });
 
+  // ux-review item 42: a flag opened on this phone after the read above.
+  test('a flag opened while the page is up takes the dated line away at once', async () => {
+    const { markEdFlagOpened, markEdFlagClosed } = require('../../lib/safetyRaised');
+    let tree;
+    await act(async () => { tree = create(<ProSetupCompleteScreen navigation={{ navigate: jest.fn() }} />); });
+    await flush();
+    expect(flattenText(tree.toJSON())).toContain(DATED_COPY);
+    act(() => { markEdFlagOpened('u1'); });
+    expect(flattenText(tree.toJSON())).toContain(FALLBACK_COPY);
+    expect(flattenText(tree.toJSON())).not.toContain(DATED_COPY);
+    act(() => { markEdFlagClosed('u1'); });
+  });
+
   test('ED flag read failures keep coaching decision copy neutral', async () => {
     getOpenEdPatternFlag.mockRejectedValueOnce(new Error('read failed'));
 

@@ -27,8 +27,11 @@ describe('ExercisePickerModal filter rows keep their own height', () => {
     blocks.forEach((b) => expect(b).toMatch(/style=\{styles\.filterScroll\}/));
   });
 
-  it('the Recent rail stays wrapped in its own section view', () => {
-    expect(SRC).toMatch(/<View style=\{styles\.recentSection\}>\s*<SectionLabel[^>]*>Recent<\/SectionLabel>\s*<ScrollView\s+horizontal/);
+  // RE-PINNED 24 Dec 2026: the same exercises were shown twice, as a rail of chips and as the list's first section. The
+  // section stays (it has the picture, the muscle and the tick), so the rail cannot come back above the filters.
+  it('recent exercises are the first section of the list, and are not shown twice', () => {
+    expect(SRC).not.toContain('styles.recentSection');
+    expect(SRC).toContain('buildRecentAndFrequentIds(');
   });
 
   it('the muscle line is a spoken name, never a raw key', () => {

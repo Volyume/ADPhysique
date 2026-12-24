@@ -28,6 +28,7 @@ import { useDragAutoScrollBridge } from '../components/DragReorderList';
 import { colors, fontSize, spacing, radius, hitSlop, redesignTokens } from '../styles/theme';
 import { roleText } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
+import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 import {
   createProgramme, createRoutine, addExerciseToRoutine,
   activatePlanWithBlock, uid, getProgrammeById, getRoutinesForPlan,
@@ -312,6 +313,7 @@ function TargetStepper({
         step={step}
         onChange={onChange}
         size="compact"
+        holdToRepeat
         hitSlop={STEPPER_HIT_SLOP}
         label={label.toLowerCase()}
         formatValue={() => `${displayValue}`}
@@ -364,6 +366,8 @@ export default function ManualBuilderScreen({ navigation, route }) {
   // available on a plan someone comes back to later.
   const isEditMode = !!planId;
   const [loadingExisting, setLoadingExisting] = useState(isEditMode);
+  // The plan as it was opened, to tell a real edit from a look round.
+  const [loadedPlan, setLoadedPlan] = useState(null);
   // Existing routines removed locally during this edit session. Nothing here
   // writes until Save (matching the rest of this screen's model), so the
   // actual soft-delete happens in persistDays; Undo simply un-marks it.
@@ -422,6 +426,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
         setProgrammeId(planId);
         setEditableName(plan.name || '');
         setDayList(loadedDays);
+        setLoadedPlan(JSON.stringify([plan.name || '', loadedDays]));
         setPage(2);
       } catch (e) {
         if (cancelled) return;
@@ -446,9 +451,8 @@ export default function ManualBuilderScreen({ navigation, route }) {
   // exercises must ask before discarding them. Nothing has been written yet
   // at this point (the programme row is created by ensureProgramme on Save,
   // never before), so there is no row to clean up here -- this is purely
-  // the confirm a person who put in real work deserves. Edit mode is
-  // unchanged (S5): leaving an edit session was never gated like this and
-  // this build does not add it. Guards navigation.addListener defensively
+  // the confirm a person who put in real work deserves. An edited plan has
+  // its own check below (useUnsavedChangesGuard). Guards navigation.addListener defensively
   // (a test-mounted screen, or an isolated render, may hand in a
   // navigation object without it), the same tolerance BackHeader's own
   // useNavigation() try/catch carries.
@@ -469,6 +473,13 @@ export default function ManualBuilderScreen({ navigation, route }) {
     });
     return unsub;
   }, [navigation, isEditMode, page, days]);
+
+  // An edited plan asks too, once something in it has really changed: it used to be left without a word, edits and all.
+  const { allowLeave } = useUnsavedChangesGuard(
+    navigation,
+    isEditMode && loadedPlan != null && JSON.stringify([editablePlanName, days]) !== loadedPlan,
+    { message: 'What you changed in this plan will not be saved.' },
+  );
 
   // ── Page 1: move to page 2 (no write yet) ─────────────────────────────────
   // D139 (lead programme ruling): this used to write the programme row
@@ -1127,6 +1138,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
       // The plan's id, or a day added in this edit belongs to no plan and is never seen again.
       await persistDays(programmeId);
       toast.show('Plan updated', { variant: 'success' });
+      allowLeave();
       navigation.goBack();
     } catch (e) {
       logError('ManualBuilderScreen.handleSaveEdit', e);
@@ -1368,156 +1380,159 @@ export default function ManualBuilderScreen({ navigation, route }) {
                           : 'Tap to select for a superset, hold to remove'}
                         accessibilityState={{ selected: isSelected }}
                       >
-                        <Icon
-                          name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
-                          role="row"
-                          color={isSelected ? t.colors.primary : t.colors.textMuted}
-                        />
-                        <View style={styles.exRowLeft}>
-                          <View style={styles.exNameRow}>
-                            <Type role="label">{ex.name}</Type>
-                            {groupIdx >= 0 && (
-                              <View style={[styles.ssChip, live.ssChip]}>
-                                <Icon name={isCircuit ? 'repeat' : 'link'} role="inline" color={t.colors.primary} />
-                                <Type role="link">
-                                  {isCircuit ? 'Circuit' : 'Superset'} {String.fromCharCode(65 + groupIdx)}
-                                </Type>
-                              </View>
-                            )}
-                          </View>
-                          {/* EL-9: the group header, plus its rounds/round-rest
-                              steppers, shown once on the first member. */}
-                          {isCircuit && isFirstOfGroup && (
-                            <Type role="labelStrong">
-                              Circuit {String.fromCharCode(65 + groupIdx)} · {ex.sets} round{ex.sets === 1 ? '' : 's'} · {formatRest(ex.roundRestSeconds ?? DEFAULT_ROUND_REST)} between rounds
-                            </Type>
-                          )}
-                          {isCircuit && isFirstOfGroup && (
-                            <View style={styles.controls}>
-                              <TargetStepper
-                                label="Rounds"
-                                value={ex.sets}
-                                displayValue={ex.sets}
-                                valueLabel={`${ex.sets} rounds`}
-                                decreaseLabel="Decrease rounds"
-                                increaseLabel="Increase rounds"
-                                min={MIN_ROUNDS}
-                                max={MAX_ROUNDS}
-                                onChange={(next) => setGroupRounds(dayIdx, ex.supersetGroupId, next)}
-                              />
-                              <TargetStepper
-                                label="Between rounds"
-                                value={ex.roundRestSeconds ?? DEFAULT_ROUND_REST}
-                                displayValue={formatRest(ex.roundRestSeconds ?? DEFAULT_ROUND_REST)}
-                                valueLabel={`${formatRest(ex.roundRestSeconds ?? DEFAULT_ROUND_REST)} between rounds`}
-                                decreaseLabel="Decrease rest between rounds"
-                                increaseLabel="Increase rest between rounds"
-                                min={MIN_ROUND_REST}
-                                max={MAX_ROUND_REST}
-                                step={15}
-                                onChange={(next) => setGroupRoundRest(dayIdx, ex.supersetGroupId, next)}
-                              />
+                        <View style={styles.exHead}>
+                          <Icon
+                            name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
+                            role="row"
+                            color={isSelected ? t.colors.primary : t.colors.textMuted}
+                          />
+                          <View style={styles.exRowLeft}>
+                            <View style={styles.exNameRow}>
+                              <Type role="label">{ex.name}</Type>
+                              {groupIdx >= 0 && (
+                                <View style={[styles.ssChip, live.ssChip]}>
+                                  <Icon name={isCircuit ? 'repeat' : 'link'} role="inline" color={t.colors.primary} />
+                                  <Type role="link">
+                                    {isCircuit ? 'Circuit' : 'Superset'} {String.fromCharCode(65 + groupIdx)}
+                                  </Type>
+                                </View>
+                              )}
                             </View>
-                          )}
-                          <View style={styles.controls}>
-                            {!isCircuit && (
-                              <TargetStepper
-                                label="Sets"
-                                value={ex.sets}
-                                displayValue={ex.sets}
-                                valueLabel={`${ex.sets} sets`}
-                                decreaseLabel={`Decrease sets for ${ex.name}`}
-                                increaseLabel={`Increase sets for ${ex.name}`}
-                                min={1}
-                                max={20}
-                                onChange={(next) => setExerciseNumber(dayIdx, ex.localId, 'sets', next, 1, 20)}
-                              />
-                            )}
-                            <TargetStepper
-                              label="Reps min"
-                              value={ex.repsMin}
-                              displayValue={ex.repsMin}
-                              valueLabel={`${ex.repsMin} minimum reps`}
-                              decreaseLabel={`Decrease minimum reps for ${ex.name}`}
-                              increaseLabel={`Increase minimum reps for ${ex.name}`}
-                              min={1}
-                              max={50}
-                              onChange={(next) => setExerciseNumber(dayIdx, ex.localId, 'repsMin', next, 1, 50)}
-                            />
-                            <TargetStepper
-                              label="Reps max"
-                              value={ex.repsMax}
-                              displayValue={ex.repsMax}
-                              valueLabel={`${ex.repsMax} maximum reps`}
-                              decreaseLabel={`Decrease maximum reps for ${ex.name}`}
-                              increaseLabel={`Increase maximum reps for ${ex.name}`}
-                              min={1}
-                              max={50}
-                              onChange={(next) => setExerciseNumber(dayIdx, ex.localId, 'repsMax', next, 1, 50)}
-                            />
-                            {!isCircuit && (
-                              <TargetStepper
-                                label="Rest"
-                                value={ex.restSeconds ?? DEFAULT_REST}
-                                displayValue={formatRest(ex.restSeconds ?? DEFAULT_REST)}
-                                valueLabel={`Rest ${formatRest(ex.restSeconds ?? DEFAULT_REST)}`}
-                                decreaseLabel={`Decrease rest for ${ex.name}`}
-                                increaseLabel={`Increase rest for ${ex.name}`}
-                                min={30}
-                                max={600}
-                                step={15}
-                                onChange={(next) => setExerciseNumber(dayIdx, ex.localId, 'restSeconds', next, 30, 600)}
-                              />
+                            {/* EL-9: the group header, plus its rounds/round-rest
+                                steppers, shown once on the first member. */}
+                            {isCircuit && isFirstOfGroup && (
+                              <Type role="labelStrong">
+                                Circuit {String.fromCharCode(65 + groupIdx)} · {ex.sets} round{ex.sets === 1 ? '' : 's'} · {formatRest(ex.roundRestSeconds ?? DEFAULT_ROUND_REST)} between rounds
+                              </Type>
                             )}
                           </View>
-                        </View>
-                        <View style={styles.reorderCol}>
+                          <View style={styles.reorderCol}>
+                            <Press
+                              onPress={() => moveExercise(dayIdx, ex.localId, 'up')}
+                              disabled={isFirst}
+                              style={[styles.reorderStep, live.reorderStep, isFirst && styles.reorderStepDisabled]}
+                              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                              label={`Move ${ex.name} up`}
+                              accessibilityState={{ disabled: isFirst }}
+                            >
+                              <Icon name="chevron-up" role="inline" color={isFirst ? t.colors.border : t.colors.textMuted} />
+                            </Press>
+                            <Press
+                              onPress={() => moveExercise(dayIdx, ex.localId, 'down')}
+                              disabled={isLast}
+                              style={[styles.reorderStep, live.reorderStep, isLast && styles.reorderStepDisabled]}
+                              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                              label={`Move ${ex.name} down`}
+                              accessibilityState={{ disabled: isLast }}
+                            >
+                              <Icon name="chevron-down" role="inline" color={isLast ? t.colors.border : t.colors.textMuted} />
+                            </Press>
+                          </View>
+                          {groupIdx >= 0 && (
+                            <Press
+                              onPress={() => (isCircuit
+                                ? handleUngroupCircuit(dayIdx, ex.supersetGroupId)
+                                : handleUngroupSuperset(dayIdx, ex.supersetGroupId))}
+                              visual={16}
+                              label={`Ungroup ${isCircuit ? 'circuit' : 'superset'} ${String.fromCharCode(65 + groupIdx)}`}
+                            >
+                              <Icon name="close-circle-outline" role="inline" color={t.colors.textMuted} />
+                            </Press>
+                          )}
+                          {/* Phase 10 finding #1 (discoverability audit
+                              2026-08-10): removal was long-press-only with a
+                              screen-reader-only disclosure. Visible remove
+                              control, mirroring the day-level trash icon at
+                              :1006-1013. Reuses the same handler/undo-toast
+                              path as the long press below - no new state. */}
+                          {/* F-412: a 16 dp icon, 48 dp to press (Press grows the hit area to the minimum). */}
                           <Press
-                            onPress={() => moveExercise(dayIdx, ex.localId, 'up')}
-                            disabled={isFirst}
-                            style={[styles.reorderStep, live.reorderStep, isFirst && styles.reorderStepDisabled]}
-                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                            label={`Move ${ex.name} up`}
-                            accessibilityState={{ disabled: isFirst }}
-                          >
-                            <Icon name="chevron-up" role="inline" color={isFirst ? t.colors.border : t.colors.textMuted} />
-                          </Press>
-                          <Press
-                            onPress={() => moveExercise(dayIdx, ex.localId, 'down')}
-                            disabled={isLast}
-                            style={[styles.reorderStep, live.reorderStep, isLast && styles.reorderStepDisabled]}
-                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                            label={`Move ${ex.name} down`}
-                            accessibilityState={{ disabled: isLast }}
-                          >
-                            <Icon name="chevron-down" role="inline" color={isLast ? t.colors.border : t.colors.textMuted} />
-                          </Press>
-                        </View>
-                        {groupIdx >= 0 && (
-                          <Press
-                            onPress={() => (isCircuit
-                              ? handleUngroupCircuit(dayIdx, ex.supersetGroupId)
-                              : handleUngroupSuperset(dayIdx, ex.supersetGroupId))}
+                            onPress={() => handleLongPressExercise(dayIdx, ex.localId, ex.name)}
                             visual={16}
-                            label={`Ungroup ${isCircuit ? 'circuit' : 'superset'} ${String.fromCharCode(65 + groupIdx)}`}
+                            label={`Remove ${ex.name}`}
                           >
-                            <Icon name="close-circle-outline" role="inline" color={t.colors.textMuted} />
+                            <Icon name="trash-outline" role="inline" color={t.colors.error} />
                           </Press>
+                        </View>
+                        {/* The targets run the row's full width under the name, so they sit two to a line, not one. */}
+                        {isCircuit && isFirstOfGroup && (
+                          <View style={styles.controls}>
+                            <TargetStepper
+                              label="Rounds"
+                              value={ex.sets}
+                              displayValue={ex.sets}
+                              valueLabel={`${ex.sets} rounds`}
+                              decreaseLabel="Decrease rounds"
+                              increaseLabel="Increase rounds"
+                              min={MIN_ROUNDS}
+                              max={MAX_ROUNDS}
+                              onChange={(next) => setGroupRounds(dayIdx, ex.supersetGroupId, next)}
+                            />
+                            <TargetStepper
+                              label="Between rounds"
+                              value={ex.roundRestSeconds ?? DEFAULT_ROUND_REST}
+                              displayValue={formatRest(ex.roundRestSeconds ?? DEFAULT_ROUND_REST)}
+                              valueLabel={`${formatRest(ex.roundRestSeconds ?? DEFAULT_ROUND_REST)} between rounds`}
+                              decreaseLabel="Decrease rest between rounds"
+                              increaseLabel="Increase rest between rounds"
+                              min={MIN_ROUND_REST}
+                              max={MAX_ROUND_REST}
+                              step={15}
+                              onChange={(next) => setGroupRoundRest(dayIdx, ex.supersetGroupId, next)}
+                            />
+                          </View>
                         )}
-                        {/* Phase 10 finding #1 (discoverability audit
-                            2026-08-10): removal was long-press-only with a
-                            screen-reader-only disclosure. Visible remove
-                            control, mirroring the day-level trash icon at
-                            :1006-1013. Reuses the same handler/undo-toast
-                            path as the long press below - no new state. */}
-                        {/* F-412: a 16 dp icon, 48 dp to press (Press grows the hit area to the minimum). */}
-                        <Press
-                          onPress={() => handleLongPressExercise(dayIdx, ex.localId, ex.name)}
-                          visual={16}
-                          label={`Remove ${ex.name}`}
-                        >
-                          <Icon name="trash-outline" role="inline" color={t.colors.error} />
-                        </Press>
+                        <View style={styles.controls}>
+                          {!isCircuit && (
+                            <TargetStepper
+                              label="Sets"
+                              value={ex.sets}
+                              displayValue={ex.sets}
+                              valueLabel={`${ex.sets} sets`}
+                              decreaseLabel={`Decrease sets for ${ex.name}`}
+                              increaseLabel={`Increase sets for ${ex.name}`}
+                              min={1}
+                              max={20}
+                              onChange={(next) => setExerciseNumber(dayIdx, ex.localId, 'sets', next, 1, 20)}
+                            />
+                          )}
+                          <TargetStepper
+                            label="Reps min"
+                            value={ex.repsMin}
+                            displayValue={ex.repsMin}
+                            valueLabel={`${ex.repsMin} minimum reps`}
+                            decreaseLabel={`Decrease minimum reps for ${ex.name}`}
+                            increaseLabel={`Increase minimum reps for ${ex.name}`}
+                            min={1}
+                            max={50}
+                            onChange={(next) => setExerciseNumber(dayIdx, ex.localId, 'repsMin', next, 1, 50)}
+                          />
+                          <TargetStepper
+                            label="Reps max"
+                            value={ex.repsMax}
+                            displayValue={ex.repsMax}
+                            valueLabel={`${ex.repsMax} maximum reps`}
+                            decreaseLabel={`Decrease maximum reps for ${ex.name}`}
+                            increaseLabel={`Increase maximum reps for ${ex.name}`}
+                            min={1}
+                            max={50}
+                            onChange={(next) => setExerciseNumber(dayIdx, ex.localId, 'repsMax', next, 1, 50)}
+                          />
+                          {!isCircuit && (
+                            <TargetStepper
+                              label="Rest"
+                              value={ex.restSeconds ?? DEFAULT_REST}
+                              displayValue={formatRest(ex.restSeconds ?? DEFAULT_REST)}
+                              valueLabel={`Rest ${formatRest(ex.restSeconds ?? DEFAULT_REST)}`}
+                              decreaseLabel={`Decrease rest for ${ex.name}`}
+                              increaseLabel={`Increase rest for ${ex.name}`}
+                              min={30}
+                              max={600}
+                              step={15}
+                              onChange={(next) => setExerciseNumber(dayIdx, ex.localId, 'restSeconds', next, 30, 600)}
+                            />
+                          )}
+                        </View>
                       </Press>
                     );
                     }}
@@ -1802,15 +1817,16 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   exRow: {
-    flexDirection: 'row',
-    // flex-start, not center: the control row below the exercise name can
-    // wrap onto a second line, so the leading select icon stays pinned to
-    // the name rather than floating in the middle of a taller row.
-    alignItems: 'flex-start',
-    gap: spacing.sm,
+    gap: spacing.xs,
     paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.surface3,
+  },
+  exHead: {
+    flexDirection: 'row',
+    // flex-start, not center: a long name takes two lines, and the select icon stays with its first one.
+    alignItems: 'flex-start',
+    gap: spacing.sm,
   },
   exRowSelected: {
     backgroundColor: colors.primaryBg,
@@ -1823,7 +1839,7 @@ const styles = StyleSheet.create({
   // T7: up/down reorder controls, same reorderActions/reorderBtn look as
   // RoutineDetailScreen's existing exercise-reorder chevrons.
   reorderCol: {
-    flexDirection: 'column',
+    flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xxs,
   },

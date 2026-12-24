@@ -17,9 +17,12 @@ const mockWorkout = jest.fn();
 const mockWeights = jest.fn();
 const mockEntries = jest.fn();
 const mockWater = jest.fn();
+// The other sections have their own tests (export.ownData.test.js); here they are empty.
+const mockOwn = jest.fn();
 jest.mock('../database', () => ({
   buildWorkoutCSV: (...a) => mockWorkout(...a),
   getAllMorningWeightsForExport: (...a) => mockWeights(...a),
+  getOwnDataForExport: (...a) => mockOwn(...a),
 }));
 jest.mock('../food/db', () => ({
   getFoodEntriesForRange: (...a) => mockEntries(...a),
@@ -35,6 +38,7 @@ const WORKOUT_CSV = 'date,time,routine\n2026-12-01,07:00,Push';
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockOwn.mockResolvedValue({});
   mockWorkout.mockResolvedValue({ csv: WORKOUT_CSV, rowCount: 1 });
   mockWeights.mockResolvedValue([{ loggedAt: new Date(2026, 11, 2, 7, 5).getTime(), weightKg: 80, notes: '=cmd' }]);
   mockEntries.mockResolvedValue([{ entry_date: '2026-12-02', meal_slot: 'breakfast', food_ref: 'f1', quantity_g: 50, kcal: 190, protein_g: 7, carbs_g: 33, fat_g: 3 }]);
@@ -88,6 +92,27 @@ describe('exportEverythingCsv', () => {
     expect(FileSystem.writeAsStringAsync).not.toHaveBeenCalled();
     expect(Sharing.shareAsync).not.toHaveBeenCalled();
   });
+});
+
+describe('tape measurements in the file', () => {
+  const useAppStore = require('../../store/useAppStore').default;
+  test.each([['st', 'waist_in', ',32.5,'], ['kg', 'waist_cm', ',82.6,']])(
+    'a person with only measurements still gets a file, in their unit (%s)',
+    async (bodyWeightUnits, header, figure) => {
+      useAppStore.setState({ bodyWeightUnits });
+      mockWorkout.mockResolvedValue({ csv: 'h', rowCount: 0 });
+      mockWeights.mockResolvedValue([]);
+      mockEntries.mockResolvedValue([]);
+      mockWater.mockResolvedValue([]);
+      mockOwn.mockResolvedValue({ measurements: [{ logged_at: new Date(2026, 11, 2, 7, 5).getTime(), waist_cm: 82.55 }] });
+      const res = await exportEverythingCsv('u1');
+      expect(res.total).toBe(1);
+      const body = FileSystem.writeAsStringAsync.mock.calls[0][1];
+      expect(body).toContain('Body measurements and body fat\n');
+      expect(body).toContain(header);
+      expect(body).toContain(figure);
+    },
+  );
 });
 
 describe('wiring', () => {

@@ -60,7 +60,7 @@ describe('the rest strip does not move the sets (item 14)', () => {
     // RE-PINNED (owner review on the phone, 19 Dec 2026): idle with NO footer still draws nothing. Idle WITH a footer (the
     // "Up next" row) draws only that footer in the panel: no clock, no readout, no drain line, no controls.
     const rest = read('components/RestTimer.js');
-    const idle = rest.slice(rest.indexOf('if (!restTimerActive && restTimerRemaining === 0 && !showDone) {'));
+    const idle = rest.slice(rest.indexOf('if (!restTimerActive && !showDone) {'));
     const idleBranch = idle.slice(0, idle.indexOf('\n  }\n') + 4);
     // RE-PINNED again (owner review on the phone, 19 Dec 2026, "Why have we got rest under more"): idle, the panel's
     // only addition is the exercise's rest length row (rest's one home). Still no clock readout, drain line or controls.

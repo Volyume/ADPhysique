@@ -37,6 +37,8 @@ jest.mock('../database', () => ({
   getRoutineExercisesWithDetails: jest.fn(),
   getProgrammeById: jest.fn(),
   getProgrammePlanFacts: jest.fn(),
+  getActivePlan: jest.fn(),
+  getMesocycleWeeks: jest.fn(),
 }));
 jest.mock('../errorLog', () => ({ logError: jest.fn(), logWarn: jest.fn(), logInfo: jest.fn() }));
 
@@ -206,5 +208,37 @@ describe('a block week with no RIR target', () => {
     database.getMesocycleWeekById.mockImplementation(withTarget(0));
     const { rir } = await serve(0, 3);
     expect(rir?.[result.plan.sessions[0].exercises[0].id]).toBeUndefined();
+  });
+});
+
+describe('the planned climb is the change in the workouts\' own sets (24 Dec 2026)', () => {
+  // On the device the review said "adds 31 sets": the rise in every muscle's target, summed. That is not a number of
+  // sets anybody does. The number is now the sets the week's workouts serve, next week less this week.
+  const { getPlanWeekSetTotals } = require('../sessionAdjustments');
+  const ladderTotal = (w) => result.plan.sessions.reduce((a, s) => a + s.exercises.reduce((b, ex) => b + ex.weeks[w - 1].sets, 0), 0);
+  const ask = (weekIndex) => getPlanWeekSetTotals({ userId: 'u1', mesocycleId: 'mesocycle-1', weekIndex });
+  beforeEach(() => {
+    database.getActivePlan.mockResolvedValue({ id: 'programme-1' });
+    database.getMesocycleWeeks.mockResolvedValue([1, 2, 3, 4, 5, 6].map((w) => ({ id: `week-${w}`, week_index: w })));
+  });
+
+  test('every week: the sum of what each workout serves, not the sum of the muscle targets', async () => {
+    for (let w = 1; w <= 5; w += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      expect(await ask(w)).toEqual({ thisWeekSets: ladderTotal(w), nextWeekSets: ladderTotal(w + 1) });
+    }
+    // Bigger muscle targets on the same workouts change nothing.
+    database.getPlannedMuscleVolumeForBlock.mockResolvedValue(plannedRows().map((r) => ({ ...r, planned_sets: r.planned_sets * (1 + r.week_index) })));
+    expect(await ask(2)).toEqual({ thisWeekSets: ladderTotal(2), nextWeekSets: ladderTotal(3) });
+  });
+
+  test('no next week, no plan, or one session that cannot be resolved: no number', async () => {
+    expect(await ask(6)).toBeNull();
+    database.getRoutineExercisesWithDetails.mockImplementationOnce(async () => { throw new Error('read failed'); });
+    expect(await ask(2)).toBeNull();
+    database.getPlannedMuscleVolumeForBlock.mockResolvedValue([]);
+    expect(await ask(2)).toBeNull();
+    database.getActivePlan.mockResolvedValue(null);
+    expect(await ask(2)).toBeNull();
   });
 });

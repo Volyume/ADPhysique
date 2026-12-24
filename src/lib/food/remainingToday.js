@@ -37,7 +37,8 @@ import { logWarn } from '../errorLog';
 import { targetsForSurface } from '../ownTargets';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WELLBEING_KEY, isCalm } from '../wellbeing';
-import { deriveSafetyState, withholdsFiguresWiderChain } from '../safetyState';
+import { deriveSafetyState, higherScoffScore, raiseSafetyState, withholdsFiguresWiderChain } from '../safetyState';
+import { edFlagRaisedFor } from '../safetyRaised';
 
 /**
  * May a bank move a day? The single gate the Diary and Today share: a target,
@@ -98,9 +99,13 @@ export async function readDayBankContext({ userId, sex = null, calorieBank = nul
       floorKcal = safeDayFloorKcal({ sex, ffmFloorKcal: ffm?.floorKcal });
     } catch (_) { /* keep the sex floor, as the Diary does */ }
   }
-  const withheld = withholdsFiguresWiderChain(deriveSafetyState({ mode: calmRaw, edFlag, scoffScore }));
+  // Item 42: the caller's score can be from an older render, and a flag can open while these reads run.
+  const flagRaised = edFlagRaisedFor(userId);
+  const withheld = withholdsFiguresWiderChain(raiseSafetyState(
+    deriveSafetyState({ mode: calmRaw, edFlag, scoffScore: higherScoffScore(userId, scoffScore) }), { edFlag: flagRaised },
+  ));
   const gates = {
-    edFlagOpen: !!edFlag, calmOn: calmRaw === 'read_failed' || isCalm(calmRaw), figuresWithheld: withheld,
+    edFlagOpen: !!edFlag || flagRaised, calmOn: calmRaw === 'read_failed' || isCalm(calmRaw), figuresWithheld: withheld,
   };
   const bank = coachingSetUp ? calorieBank : null;
   const bankingAvailable = coachingSetUp && bankingAvailableFor(targets, gates);
@@ -109,6 +114,16 @@ export async function readDayBankContext({ userId, sex = null, calorieBank = nul
   });
   const effectiveFor = (dayKey) => effectiveTargetsForDay(targets, { calorieBank: bank, ...gates, floorKcal, dayKey });
   return { targets, ownOnly, floorKcal, withheld, bankingAvailable, deltaFor, effectiveFor };
+}
+
+/** What a withheld read answers: no figure at all. `target` (its reason, F-203) is carried as the read gave it. */
+export function withheldRemaining({ target = null } = {}) {
+  return { withheld: true, eatenKcal: null, targetKcal: null, remainingKcal: null, remainingProteinG: null, target, effective: null };
+}
+
+/** A loaded answer with anything raised since (useRaisedSafety) applied; the same object when nothing was. Pure. */
+export function raiseRemaining(loaded, { scoff = false, edFlag = false } = {}) {
+  return loaded && !loaded.withheld && (scoff || edFlag) ? withheldRemaining(loaded) : loaded;
 }
 
 /**
@@ -143,7 +158,7 @@ export async function readRemainingToday({ userId, dayKey, sex = null, calorieBa
       targetKcal: Number.isFinite(storedKcal) && storedKcal > 0 ? Math.round(storedKcal) : null,
       floored: targetWasFloored(targets),
     } : null;
-    if (withheld) return { withheld: true, eatenKcal: null, targetKcal: null, remainingKcal: null, remainingProteinG: null, target, effective: null };
+    if (withheld) return withheldRemaining({ target });
     // F3-12 (N-012): the protein still to eat today, from the same stored target and the same rollup row. Null with
     // no protein target. Under the withhold above it is null with every other figure.
     const storedProtein = Number(targets?.proteinG);

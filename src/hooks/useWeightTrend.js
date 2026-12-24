@@ -12,7 +12,7 @@
  * 'low'; this hook intentionally takes the wider window so the maintenance
  * estimate can firm up as COMP-026's prerequisite lands).
  */
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isCalm, WELLBEING_KEY } from '../lib/wellbeing';
@@ -21,19 +21,24 @@ import {
   getUserBodyProfile, getLatestBodyComposition,
 } from '../lib/database';
 import { getRecentIntakeSummary } from '../lib/food/db';
+import { coachingIntake } from '../lib/food/fullDays';
 import { computeEWMA, computeWeeklyWeightChange } from '../lib/nutritionEngine';
 import { resolveEffectiveMaintenanceForUser } from '../lib/effectiveMaintenanceService';
 import { deriveWeightTrend } from '../lib/weightTrend';
 import { deriveSafetyState } from '../lib/safetyState';
+import useRaisedSafety from './useRaisedSafety';
 import { buildMaintenanceInputs, latestWeighIn } from '../lib/maintenanceInputs';
 
 const EMPTY = { render: false, state: 0, ewmaData: [], rawData: [], loading: true };
 
 export default function useWeightTrend(userId) {
   const [result, setResult] = useState(EMPTY);
+  const [inputs, setInputs] = useState(null);
+  const raised = useRaisedSafety(userId);
 
   const load = useCallback(async () => {
     if (!userId) {
+      setInputs(null);
       setResult({ ...EMPTY, loading: false });
       return;
     }
@@ -160,12 +165,16 @@ export default function useWeightTrend(userId) {
         stepTrend,
         // C6 RD6-8 (D97-25): the label needs to know whether logged
         // food informed the estimate or intake was assumed at target.
-        intakeDaysLogged: recentIntake?.daysLogged ?? 0,
+        intakeDaysLogged: coachingIntake(recentIntake)?.daysLogged ?? 0,
         lastWeighInMs,
         nowMs,
       });
 
       setResult({ ...vm, ewmaData, rawData: weights || [], loading: false });
+      setInputs({
+        ewmaData, weeklyChange, adaptiveBurn, coachVerdict, edFlagOpen: !!edFlag, calm, stepTrend,
+        intakeDaysLogged: coachingIntake(recentIntake)?.daysLogged ?? 0, lastWeighInMs, nowMs,
+      });
     } catch (_e) {
       // D255: a read that failed is not an account with no weigh-ins; the surfaces draw nothing for it.
       setResult({ ...EMPTY, loading: false, readFailed: true });
@@ -174,5 +183,12 @@ export default function useWeightTrend(userId) {
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  return result;
+  // Item 42: a score or a flag raised since that read withholds on this render, through the same derivation.
+  return useMemo(() => {
+    if (!inputs || result.loading || result.readFailed) return result;
+    const edFlagOpen = inputs.edFlagOpen || raised.edFlag;
+    const calm = inputs.calm || (raised.scoff && !edFlagOpen);
+    if (edFlagOpen === inputs.edFlagOpen && calm === inputs.calm) return result;
+    return { ...deriveWeightTrend({ ...inputs, edFlagOpen, calm }), ewmaData: result.ewmaData, rawData: result.rawData, loading: false };
+  }, [result, inputs, raised]);
 }

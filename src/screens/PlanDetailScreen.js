@@ -68,7 +68,7 @@ import SectionLabel from '../components/SectionLabel';
 import DragReorderList from '../components/DragReorderList';
 import { useDragAutoScrollBridge } from '../components/DragReorderList';
 import * as haptics from '../lib/haptics';
-import { plural } from '../lib/displayFormat';
+import { formatRange, formatSetsByReps, plural } from '../lib/displayFormat';
 
 // Same reading order the enrollment reveal uses: how the week is structured,
 // then why the volume and progression, then exercise selection and the
@@ -76,7 +76,7 @@ import { plural } from '../lib/displayFormat';
 const WHY_ORDER = ['schedule', 'goal', 'experience', 'progression', 'equipment', 'recovery', 'nutrition', 'weakPoints'];
 
 /** The words of one workout row: its number (a figure, not a colour), name, exercise count and circuit lines. */
-function WorkoutRowBody({ routine, index, exerciseCounts, circuitGroups }) {
+function WorkoutRowBody({ routine, index, exerciseCounts, circuitGroups, open = null }) {
   const n = exerciseCounts[routine.id];
   return (
     <>
@@ -89,6 +89,7 @@ function WorkoutRowBody({ routine, index, exerciseCounts, circuitGroups }) {
           <Type key={group.groupId} role="detail" tone="muted">{formatCircuitPreviewLine(group)}</Type>
         ))}
       </View>
+      {open == null ? null : <Icon name={open ? 'chevron-up' : 'chevron-down'} role="inline" />}
     </>
   );
 }
@@ -129,6 +130,9 @@ export default function PlanDetailScreen({ navigation, route }) {
   // signal before someone committed to a circuit plan was the free-text
   // description. Keyed by routine id, one entry per circuit group.
   const [circuitGroups, setCircuitGroups] = useState({});
+  // A library plan is read before it is added: each workout opens in place on its exercises, sets and reps.
+  const [workoutLines, setWorkoutLines] = useState({});
+  const [openWorkout, setOpenWorkout] = useState(null);
   const [activePlan, setActivePlanData] = useState(null);
   const [whyThis, setWhyThis] = useState(null);
   // Owner ruling (LOC-1117 Q9): "Why this plan" is one row that opens its text.
@@ -221,6 +225,13 @@ export default function PlanDetailScreen({ navigation, route }) {
         if (groups.length) circuits[routine.id] = groups;
       }
       setCircuitGroups(circuits);
+      setWorkoutLines(Object.fromEntries(Object.entries(detailsByRoutine).map(([id, rows]) => [id, rows
+        .filter((row) => row?.exercise?.name)
+        .map(({ exercise, routineExercise: re }) => ({
+          key: re?.id ?? exercise.id,
+          name: exercise.name,
+          sets: re?.recommendedSets && re.recommendedRepsMin && re.recommendedRepsMax ? formatSetsByReps(re.recommendedSets, formatRange(re.recommendedRepsMin, re.recommendedRepsMax)) : null,
+        }))])));
       // D219: the same per-week sets the logger serves (sessionAdjustments),
       // only for the active plan and only when the new planner built it.
       // Best-effort: any failure leaves the stored counts, as before.
@@ -849,7 +860,16 @@ export default function PlanDetailScreen({ navigation, route }) {
                   {i > 0 ? <Divider /> : null}
                   <View style={styles.workoutRow}>
                     {isLibrary ? (
-                      <WorkoutRowBody routine={routine} index={i} exerciseCounts={exerciseCounts} circuitGroups={circuitGroups} />
+                      <Press
+                        style={styles.workoutBody}
+                        onPress={() => setOpenWorkout((id) => (id === routine.id ? null : routine.id))}
+                        disabled={!workoutLines[routine.id]?.length}
+                        accessibilityState={{ expanded: openWorkout === routine.id }}
+                        label={[routine.name, `Workout ${i + 1} of ${workouts.length}`, exerciseCounts[routine.id] ? `${exerciseCounts[routine.id]} ${plural(exerciseCounts[routine.id], 'exercise')}` : 'No exercises yet'].join('. ')}
+                        testID={`plan-detail-library-workout-${i}`}
+                      >
+                        <WorkoutRowBody routine={routine} index={i} exerciseCounts={exerciseCounts} circuitGroups={circuitGroups} open={workoutLines[routine.id]?.length ? openWorkout === routine.id : null} />
+                      </Press>
                     ) : (
                       <>
                         <Press
@@ -863,6 +883,16 @@ export default function PlanDetailScreen({ navigation, route }) {
                       </>
                     )}
                   </View>
+                  {isLibrary && openWorkout === routine.id ? (
+                    <View style={styles.workoutLines}>
+                      {workoutLines[routine.id].map((line) => (
+                        <View key={line.key} style={styles.workoutLine}>
+                          <Type role="sub" style={styles.workoutLineName}>{line.name}</Type>
+                          {line.sets ? <Type role="sub" tone="muted">{line.sets}</Type> : null}
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
                 </View>
               ))}
             </Card>
@@ -989,6 +1019,10 @@ const styles = StyleSheet.create({
   workoutRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },
   workoutBody: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
   workoutNumber: { width: 28 },
+  // Under the workout's name, in line with it (the number's width and the row's gap).
+  workoutLines: { paddingLeft: 28 + spacing.md, paddingBottom: spacing.md, gap: spacing.sm },
+  workoutLine: { flexDirection: 'row', gap: spacing.md },
+  workoutLineName: { flex: 1, minWidth: 0 },
   workoutInfo: { flex: 1, minWidth: 0, gap: spacing.xxs },
   workoutStart: { minHeight: 48, justifyContent: 'center', alignItems: 'flex-end', paddingLeft: spacing.sm },
   // Card owns background/radius/border here; overflow clips row dividers to

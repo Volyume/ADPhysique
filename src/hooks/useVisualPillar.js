@@ -23,6 +23,7 @@
 import { useState, useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import usePhotoSuppression from './usePhotoSuppression';
+import useRaisedSafety from './useRaisedSafety';
 import { getProgressScanCoachSummary } from '../lib/progressScanStore';
 import { countProgressPhotos } from '../lib/progressPhotos';
 import { resolveProgressScanCoachNote } from '../lib/progressScanCoachResolver';
@@ -40,7 +41,11 @@ export default function useVisualPillar(userId) {
   // Fail CLOSED (usePhotoSuppression's own contract): starts suppressed and
   // only lifts once both the wellbeing mode and open-ED-flag reads confirm a
   // safe state.
-  const suppressed = usePhotoSuppression(userId);
+  const photoSuppressed = usePhotoSuppression(userId);
+  // Founder ruling 24 Dec 2026: a concerning Wellbeing check score hides the photo comparison here too. Live, not held:
+  // this sits on a tab that is never closed.
+  const { scoff } = useRaisedSafety(userId);
+  const suppressed = photoSuppressed || scoff;
   const [data, setData] = useState({ ...EMPTY_DATA, loading: true });
 
   const load = useCallback(async () => {

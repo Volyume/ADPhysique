@@ -168,7 +168,7 @@ describe('L07-F2 contract 2: the screen wires edit/delete back into PR state', (
   // rule is the same: a deleted set leaves the session PR history and loses
   // its PR badge immediately, and an Undo restores both.
   test('handleDeleteSetWithUndo drops the deleted set from session PR history and clears its PR badge', () => {
-    const window = ACTIVE_WORKOUT.match(/function handleDeleteSetWithUndo\(target\)[\s\S]*?\n  \}/)?.[0] ?? '';
+    const window = ACTIVE_WORKOUT.match(/function handleDeleteSetWithUndo\(target, done = 'deleted'\)[\s\S]*?\n  \}/)?.[0] ?? '';
     expect(window).toContain('sessionSetsRef.current = sessionSetsRef.current.filter((x) => x.id !== target.id);');
     expect(window).toContain('setDetectedPRs((prev) => prev.filter((r) => r.setId !== target.id));');
   });

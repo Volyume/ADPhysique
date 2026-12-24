@@ -81,8 +81,11 @@ describe('item 23: the reminder offer is gated by the lib and drawn last', () =>
 
 describe('items 24 and 25: one offline design, one meal naming, one modal', () => {
   test('a search that found nothing offline has ONE empty state', () => {
-    expect(SEARCH.match(/You are offline, so live search cannot check the food library/g)).toHaveLength(1);
-    expect(SEARCH.match(/icon=\{searchOffline \? 'cloud-offline-outline' : 'search-outline'\}/g)).toHaveLength(1);
+    // Re-pinned 2026-12-24: the words and icon moved to lib/food/searchOutcome.js, beside the "could not load" state.
+    const OUTCOME = fs.readFileSync(path.resolve(__dirname, '../../lib/food/searchOutcome.js'), 'utf8');
+    expect(OUTCOME.match(/You are offline, so live search cannot check the food library/g)).toHaveLength(1);
+    expect(OUTCOME.match(/cloud-offline-outline/g)).toHaveLength(1);
+    expect(SEARCH).not.toMatch(/You are offline/);
   });
 
   test('the header names the meal through slotName (mealSlotLabel over foldedMealSlot) and never a fixed "Meal 2"', () => {

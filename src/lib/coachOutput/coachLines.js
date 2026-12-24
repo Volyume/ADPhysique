@@ -203,10 +203,54 @@ export function buildCalorieWords(output, {
   return { lead: null, changeNote: undefined, holdNote: line, covers: ['calories'] };
 }
 
+/**
+ * The calorie card's sentence when no figure may be drawn. "Nothing in your week
+ * calls for a change" sat under "Your weight trend is not at the rate your plan
+ * aims for yet", so a week that is being waited out only says how long it holds.
+ */
+export function calorieStaysNote(output) {
+  const waiting = output?.primary?.reasonKey === 'holding_off_target'
+    || (output?.heldDecisions ?? []).some((d) => d?.type === 'calories');
+  return waiting ? 'It stays the same until your next check-in.' : null;
+}
+
+/** The calorie line above already says the last change is still settling, so the follow-up does not say it again. */
+export function saysChangeIsSettling(words) {
+  return [words?.lead, words?.holdNote].some((l) => typeof l === 'string' && l.includes('A change takes about 2 weeks to show'));
+}
+
 /** The held rows still to draw once the lines above have covered the coded calorie holds. Safety and uncoded holds always stay. */
 export function heldRowsLeft(decisions, covers = []) {
   const list = Array.isArray(decisions) ? decisions : [];
   return list.filter((d) => !(d?.code && covers.includes(d.type)));
+}
+
+/**
+ * A training hold adds nothing on top of the plan; the plan's own climb still
+ * happens. "Training sets stay the same" beside "The planned climb adds 31 sets
+ * next week" said both, so in a week the plan climbs the hold names what it holds.
+ */
+export function heldRowsBesideClimb(decisions, { thisWeekSets = null, nextWeekSets = null } = {}) {
+  const now = num(thisWeekSets);
+  const next = num(nextWeekSets);
+  if (now == null || next == null || !(next > now)) return decisions;
+  return decisions.map((d) => (typeof d?.reason === 'string' && d.reason.startsWith('Training sets stay the same.')
+    ? { ...d, reason: d.reason.replace('Training sets stay the same.', 'No sets are added on top of your plan.') } : d));
+}
+
+/**
+ * The training card on a plan that already climbs by itself. A light step up is
+ * that climb, so the card's heading is "Next week stays as your plan has it" with
+ * nothing to apply, and "there is room for a small step up in sets" under it
+ * offered a step the card then did not make. `saidInNote` is the card's line the
+ * note has just said, so the card leaves it out. A recovery week, next or now,
+ * takes no step up either.
+ */
+export function plannedWeekWords(note, card, signal, { recoveryWeek = false } = {}) {
+  if (!recoveryWeek && (card?.kind !== 'hold' || card.showApply)) return { note, saidInNote: null };
+  if (typeof note !== 'string') return { note, saidInNote: null };
+  const words = signal > 0 ? note.replace(/, so there is room for a (small|bigger) step up in sets[^.]*\./, ', and your training carries on as planned.') : note;
+  return { note: words, saidInNote: words.includes('carries on as planned') ? 'Your plan carries on as planned.' : null };
 }
 
 /**
@@ -229,7 +273,7 @@ export function calorieFollowUpLine({
   // An old change stops being news; past eight weeks the plain line is enough.
   if (weeks > 8) return null;
   const verdict = outcome === 'improved'
-    ? 'That change did its job.'
+    ? (trendInBand(t) ? 'That is right where your plan aims.' : 'That is closer to where your plan aims.')
     : outcome === 'worsened' ? 'That is further from where your plan aims.' : 'That is not where your plan aims yet.';
   const moved = before === now ? `is still ${now}` : `has gone from ${before} to ${now}`;
   return `${weeksWord(weeks)} ago your calorie target ${record.direction < 0 ? 'came down' : 'went up'} by ${kcal(size, energyUnit)}. Since then your weight trend ${moved}. ${verdict}`;

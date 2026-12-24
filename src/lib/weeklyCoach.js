@@ -48,7 +48,7 @@ import { cycleTrendAnnotation } from './cyclePhase';
 import { deriveCorroborationDirectionAgainstTrend } from './progressScanCheckInEvidence';
 // Campaign 18: one shared reading of the week's evidence, and one shared
 // answer to what is actually limiting progress.
-import { buildCoachContext } from './coachContext';
+import { buildCoachContext, MIN_INTAKE_DAYS, MIN_FULL_INTAKE_DAYS } from './coachContext';
 import { classifyLimiters, LIMITER, coordinateChanges, conflictOutcome } from './coachPrecedence';
 import { stripAutoNotes } from './checkinDerive';
 import { weighInPlausibility } from './bodyMetricValidate';
@@ -913,8 +913,12 @@ export function runWeeklyCoach(inputs) {
     // reaches the context and confounds any volume outcome read against it.
     // Optional; an empty list leaves every existing caller byte-identical.
     manualVolumeMuscles = [],
+    // Every logged day, part-logged days included. Only the lean-mass floor reads these when the pair below is given.
     recentIntakeAvgKcal = null,
     recentIntakeDaysLogged = 0,
+    // Full days of food only (food/fullDays.js): what every coaching judgement reads. Left out, the pair above stands in.
+    fullDayIntakeAvgKcal = null,
+    fullDaysLogged = undefined,
     // Campaign 1 P0-7 D1: true when the intake read THREW (as opposed to a
     // genuinely empty diary). The FFM floor gate cannot evaluate without
     // intake, so a failed read holds any calorie CUT rather than letting
@@ -1045,6 +1049,14 @@ export function runWeeklyCoach(inputs) {
   // PIPE-001: stress (1 low … 5 very high) feeds recovery scoring below.
   const stressScore    = checkin?.stressScore    ?? null;
   const calsAdherence  = checkin?.calsAdherence  ?? 'untracked';
+  // What every coaching judgement below reads. The lean-mass floor keeps the every-logged-day pair as well.
+  const coachIntakeAvgKcal = fullDaysLogged === undefined ? recentIntakeAvgKcal : fullDayIntakeAvgKcal;
+  const coachIntakeDays = Number(fullDaysLogged === undefined ? recentIntakeDaysLogged : fullDaysLogged) || 0;
+  const coachIntakeBar = fullDaysLogged === undefined ? MIN_INTAKE_DAYS : MIN_FULL_INTAKE_DAYS;
+  const coachIntake = {
+    recentIntakeAvgKcal: coachIntakeAvgKcal, recentIntakeDaysLogged: coachIntakeDays,
+    countsFullDays: fullDaysLogged !== undefined,
+  };
   // PIPE-004 (kept by design): stepsAdherence is a legacy subjective chip the
   // current check-in no longer collects. It stays as an explicit fallback for
   // old rows that carry it (used in WHAT'S WORKING below); modern rows pass
@@ -1311,7 +1323,7 @@ export function runWeeklyCoach(inputs) {
       consecutivePoorRecoveryWeeks, lastCheckinAt,
     },
     nutrition: {
-      targetKcal: currentCalTarget, recentIntakeAvgKcal, recentIntakeDaysLogged,
+      targetKcal: currentCalTarget, ...coachIntake,
       intakeReadFailed, calsAdherence: checkin?.calsAdherence ?? null,
     },
     // No trend is claimed on these paths: `hasEnoughData` is false, or the
@@ -1463,7 +1475,7 @@ export function runWeeklyCoach(inputs) {
         lastCheckinAt,
       },
       nutrition: {
-        targetKcal: currentCalTarget, recentIntakeAvgKcal, recentIntakeDaysLogged,
+        targetKcal: currentCalTarget, ...coachIntake,
         intakeReadFailed, calsAdherence: checkin?.calsAdherence ?? null,
       },
       weight: { ratePctPerWeek: null, weighInCount: morningWeights.length, goalPhase, onTarget: null },
@@ -1673,8 +1685,8 @@ export function runWeeklyCoach(inputs) {
     && (checkin.energyScore != null || checkin.sorenessScore != null || checkin.calsAdherence != null);
   const checkinRecentEnough = checkinCompleted
     || (Number.isFinite(lastCheckinAt) && (nowMs - lastCheckinAt) <= 14 * 86400000);
-  const foodDiaryStandsIn = recentIntakeDaysLogged >= 5
-    && Number(recentIntakeAvgKcal) > 0
+  const foodDiaryStandsIn = coachIntakeDays >= coachIntakeBar
+    && Number(coachIntakeAvgKcal) > 0
     && checkinRecentEnough;
   // ── CAMPAIGN 18: THE WHOLE-ATHLETE CONTEXT ───────────────────────────────
   //
@@ -1701,7 +1713,7 @@ export function runWeeklyCoach(inputs) {
     },
     nutrition: {
       targetKcal: currentCalTarget,
-      recentIntakeAvgKcal, recentIntakeDaysLogged, intakeReadFailed,
+      ...coachIntake, intakeReadFailed,
       calsAdherence,
     },
     weight: {
@@ -1802,10 +1814,10 @@ export function runWeeklyCoach(inputs) {
       : calsAdherence === 'over' ? 1.1
       : 1.0; // 'hit'
     // F-081 (owner 11 Dec, register s7): cap the adherence-scaled cut when
-    // the diary holds fewer than 5 logged days. A thin diary cannot evidence
+    // the diary cannot judge the week. A thin diary cannot evidence
     // under-eating, so the factor may not fall below 1.0 (which would size a
     // larger cut). An 'over' week keeps its 1.1, which can only soften a cut.
-    const diaryDaysThin = !(Number(recentIntakeDaysLogged) >= 5);
+    const diaryDaysThin = !(coachIntakeDays >= coachIntakeBar);
     const adherenceFactor = diaryDaysThin
       ? Math.max(1.0, scaledAdherenceFactor)
       : scaledAdherenceFactor;
@@ -1836,12 +1848,12 @@ export function runWeeklyCoach(inputs) {
       prescribedKcal: currentCalTarget,
       currentTDEEEstimate: currentMaintenanceKcal,
       adherenceFactor,
-      // B1: with a real food diary (same >= 5-day evidentiary bar as the FFM
-      // floor context above) the model reads the ACTUAL 7-day intake average
+      // B1: with a real food diary (enough full days) the model reads
+      // the ACTUAL average of those days
       // instead of the prescribed x bucket guess. Null keeps the old estimate
       // byte-identically (replay-pinned).
-      actualIntakeKcal: (recentIntakeDaysLogged >= 5 && Number(recentIntakeAvgKcal) > 0)
-        ? Number(recentIntakeAvgKcal)
+      actualIntakeKcal: (coachIntakeDays >= coachIntakeBar && Number(coachIntakeAvgKcal) > 0)
+        ? Number(coachIntakeAvgKcal)
         : null,
       ffmFloorContext,
       rapidLossOverride,
@@ -2026,9 +2038,8 @@ export function runWeeklyCoach(inputs) {
   // This gate can only ever hold a change back, never create or enlarge one.
   // Whether the hold's copy may quote a measured average, or must speak only
   // of what the user reported. Never quote a number the diary cannot support.
-  const MIN_INTAKE_DAYS_FOR_COPY = 5;
-  const intakeDaysForCopy = (!intakeReadFailed && Number.isFinite(Number(recentIntakeAvgKcal)))
-    ? (Number(recentIntakeDaysLogged) || 0)
+  const intakeDaysForCopy = (!intakeReadFailed && Number.isFinite(Number(coachIntakeAvgKcal)))
+    ? coachIntakeDays
     : 0;
   let targetNotTestedHeld = false;
   if (
@@ -2111,11 +2122,17 @@ export function runWeeklyCoach(inputs) {
   // by two code paths agreeing, but by there being one path. A
   // 1-2-weigh-in user (no EWMA yet) still keeps floor protection through the
   // resolver's last-weigh-in step.
-  if (
-    ffmSafetyWeightKg != null &&
-    Number.isFinite(recentIntakeAvgKcal) &&
-    recentIntakeDaysLogged >= 5
-  ) {
+  // Two readings can hold: every logged day (5 or more, unchanged), and the full days the coach judged the week
+  // on (added when full days came in: it can only hold more). The lower one is compared and quoted.
+  const floorIntake = [
+    { recentIntakeAvgKcal, recentIntakeDaysLogged, enough: recentIntakeDaysLogged >= 5 },
+    {
+      recentIntakeAvgKcal: fullDayIntakeAvgKcal, recentIntakeDaysLogged: coachIntakeDays,
+      enough: fullDaysLogged !== undefined && coachIntakeDays >= coachIntakeBar,
+    },
+  ].filter((r) => r.enough && Number.isFinite(r.recentIntakeAvgKcal))
+    .sort((a, b) => a.recentIntakeAvgKcal - b.recentIntakeAvgKcal)[0] ?? null;
+  if (ffmSafetyWeightKg != null && floorIntake) {
     const floor = computeFFMFloor(ffmSafetyWeightKg, {
       bodyFatPercent,
       bodyFatSource,
@@ -2129,11 +2146,11 @@ export function runWeeklyCoach(inputs) {
       // "one run -> one weight -> one floor" is assertable from outside the
       // engine rather than only by reading the file.
       weightKg: ffmSafetyWeightKg,
-      recentIntakeAvgKcal,
-      recentIntakeDaysLogged,
+      recentIntakeAvgKcal: floorIntake.recentIntakeAvgKcal,
+      recentIntakeDaysLogged: floorIntake.recentIntakeDaysLogged,
     };
     if (
-      recentIntakeAvgKcal <= floor.floorKcal &&
+      floorIntake.recentIntakeAvgKcal <= floor.floorKcal &&
       calorieAdjustment != null &&
       calorieAdjustment.change < 0
     ) {
@@ -2400,8 +2417,8 @@ export function runWeeklyCoach(inputs) {
       type: 'target_not_tested',
       ...(cutSettleAllowed && intakePatternRead && offTargetDirection > 0 ? { pattern: intakePatternRead } : {}),
       reason: (cutSettleAllowed && intakePatternRead && offTargetDirection > 0) ? intakePatternReason(intakePatternRead, { held: false })
-        : intakeDaysForCopy >= MIN_INTAKE_DAYS_FOR_COPY
-        ? `Calorie target stays the same. You logged about ${Math.round(recentIntakeAvgKcal)} kcal a day against a ${currentCalTarget} kcal target, so this target has not really been tried yet. Your coach gives it a fair run before changing the number.`
+        : intakeDaysForCopy >= coachIntakeBar
+        ? `Calorie target stays the same. You logged about ${Math.round(coachIntakeAvgKcal)} kcal a day against a ${currentCalTarget} kcal target, so this target has not really been tried yet. Your coach gives it a fair run before changing the number.`
         : 'Calorie target stays the same. Your check-in says this week\'s eating was off the target, so the target has not had a fair run yet. Your coach gives it one before changing the number.',
     });
   }

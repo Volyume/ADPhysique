@@ -1,5 +1,5 @@
 import { appAlert } from '../../AppAlert';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, View, ScrollView, StyleSheet, Platform } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -12,12 +12,16 @@ import BottomSheet from '../../BottomSheet';
 import Button, { TextAction } from '../../Button';
 import TextBesideAction from '../../TextBesideAction';
 import Type from '../../Type';
+import ExerciseThumb from '../../ExerciseThumb';
 import Icon from '../../Icon';
 import Press from '../../Press';
-import { NavRow } from '../../NavRow';
+import SearchBar from '../../SearchBar';
 import { styleLabelFor } from '../../../lib/exercise/stylePools';
 import { GLOSSARY } from '../../../lib/coachGlossary';
-import { plural } from '../../../lib/displayFormat';
+import { joinSep, plural } from '../../../lib/displayFormat';
+import { exerciseMetaLine } from '../../../lib/exerciseDisplay';
+import { fuzzySearch } from '../../../lib/exerciseFuzzySearch';
+import { fitsEquipment, ruledOutLine } from '../../../lib/exercise/swapSheet';
 
 // LOC-1120 (D2, rows R89, R90, R216, R228, R233, R287, R289): the logger's
 // secondary surfaces on the approved kit. Every sheet here is a bottom sheet of
@@ -238,6 +242,7 @@ function SessionSheets({
   swapStyleShowAll,
   swapClosedList,
   swapCandidates,
+  swapLibrary = null,
   handleConfirmSwap,
   swapUnavailable,
   setPickerMode,
@@ -267,6 +272,63 @@ function SessionSheets({
     pickerPendingRef.current = setTimeout(openPendingPicker, 900);
   };
   useEffect(() => () => clearTimeout(pickerPendingRef.current), []);
+  // The swap sheet is one list: the suggestions, then every other exercise, with one search over all of them.
+  const [swapQuery, setSwapQuery] = useState('');
+  const [swapShowOut, setSwapShowOut] = useState(false);
+  const [swapPick, setSwapPick] = useState(null);
+  useEffect(() => { setSwapQuery(''); setSwapShowOut(false); setSwapPick(null); }, [showSwapModal]);
+  // A pick from outside a style plan's pool is the person's own choice, so the pool is lifted first and the pick follows
+  // on the next render (handleConfirmSwap records the reason from that flag).
+  function pickSwap(ex, fromLibrary) {
+    if (fromLibrary && swapStylePoolKey && !swapStyleShowAll) { setSwapStyleShowAll(true); setSwapPick(ex); return; }
+    handleConfirmSwap(ex);
+  }
+  useEffect(() => {
+    if (!swapPick || !swapStyleShowAll) return;
+    setSwapPick(null);
+    handleConfirmSwap(swapPick);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [swapPick, swapStyleShowAll]);
+  const swapRows = useMemo(() => {
+    if (!showSwapModal) return [];
+    const q = swapQuery.trim();
+    const rows = [];
+    const suggested = new Set(swapCandidates.map((c) => c.exercise.id));
+    if (!q) {
+      if (swapCandidates.length) {
+        rows.push({ kind: 'head', key: 'h-suggested', title: 'Suggested' });
+        swapCandidates.forEach((c) => rows.push({
+          kind: 'suggested', key: `s-${c.exercise.id}`, exercise: c.exercise, line: c.line || c.reason, figure: c.figure,
+          tag: c.line ? (c.line.startsWith(c.personal?.tag) ? null : c.personal?.tag) : c.personal?.tag,
+        }));
+      } else if (!swapClosedList || swapUnavailable) rows.push({ kind: 'none', key: 'none' });
+    }
+    const all = swapLibrary?.exercises ?? [];
+    if (!swapUnavailable && (all.length || swapClosedList)) {
+      const found = q ? fuzzySearch(all, q, (e) => e.name, { getAliases: (e) => e.aliases }) : all.filter((e) => !suggested.has(e.id));
+      // What cannot be picked, or needs other equipment, is counted under the heading with one tap to see it, never
+      // dropped in silence. A search shows what the plan rules out too, with the reason, since it was asked for.
+      const outOfKit = (e) => !fitsEquipment(e, swapLibrary?.equipment);
+      const held = (e) => !q && !!swapLibrary?.held?.has(e.id);
+      const open = found.filter((e) => !outOfKit(e) && !held(e));
+      const kit = found.filter(outOfKit);
+      const plan = found.filter((e) => !outOfKit(e) && held(e));
+      const outNote = [
+        kit.length ? `${kit.length.toLocaleString('en-GB')} not in your equipment` : null,
+        plan.length ? `${plan.length.toLocaleString('en-GB')} more, most ruled out by your plan's checks` : null,
+      ].filter(Boolean).join(', ');
+      rows.push({
+        kind: 'head',
+        key: 'h-all',
+        title: swapClosedList ? 'A different exercise for today' : 'All exercises',
+        note: q && !found.length ? 'Nothing matches that search.'
+          : swapClosedList ? "This plan sets the swaps for this exercise so your block stays balanced." : null,
+      });
+      if (outNote) rows.push({ kind: 'out', key: 'out', note: outNote });
+      (swapShowOut ? [...open, ...kit, ...plan] : open).forEach((e) => rows.push({ kind: 'any', key: `a-${e.id}`, exercise: e }));
+    }
+    return rows;
+  }, [showSwapModal, swapQuery, swapShowOut, swapCandidates, swapLibrary, swapClosedList, swapUnavailable]);
   const isUnilateral = exercise?.id != null && unilateralExercises.has(exercise.id);
   return (
     <>
@@ -662,83 +724,94 @@ function SessionSheets({
                 </TextBesideAction>
               ) : null}
             </View>
+            <SearchBar
+              value={swapQuery}
+              onChangeText={setSwapQuery}
+              placeholder="Search all exercises"
+              style={styles.swapSearch}
+              testID="volyume-swap-search"
+            />
             <FlashList
-              data={swapCandidates}
-              keyExtractor={(item) => item.exercise.id}
+              data={swapRows}
+              keyExtractor={(row) => row.key}
+              getItemType={(row) => row.kind}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              // A new search opens at its best match, not part-way down (FlashList 2 keeps the old top row in view otherwise).
+              maintainVisibleContentPosition={{ disabled: true }}
               contentContainerStyle={styles.swapListContent}
-              renderItem={({ item }) => {
+              renderItem={({ item: row }) => {
+                if (row.kind === 'head') {
+                  return (
+                    <View style={styles.swapHead}>
+                      <Type role="labelStrong" accessibilityRole="header">{row.title}</Type>
+                      {row.note ? <Type role="detail" tone="muted">{row.note}</Type> : null}
+                    </View>
+                  );
+                }
+                if (row.kind === 'out') {
+                  return (
+                    <View style={styles.swapItem}>
+                      <Type role="detail" tone="muted" style={styles.rowText}>{row.note}</Type>
+                      <TextAction label={swapShowOut ? 'Hide' : 'Show'} onPress={() => setSwapShowOut((on) => !on)} accessibilityLabel={`${swapShowOut ? 'Hide' : 'Show'} ${row.note}`} />
+                    </View>
+                  );
+                }
+                if (row.kind === 'none') {
+                  return (
+                    <View style={styles.swapEmpty}>
+                      {swapUnavailable || swapClosedList ? null : (
+                        <Type role="label">
+                          {swapNarrowedCount > 0 ? 'No close matches within your limitations.' : 'No close matches yet'}
+                        </Type>
+                      )}
+                      <Type role="sub" tone="muted" paragraph>
+                        {swapUnavailable
+                          ? 'Swaps are not available right now. Try again in a moment.'
+                          : 'Search the full library instead.'}
+                      </Type>
+                    </View>
+                  );
+                }
+                const ex = row.exercise;
+                const why = row.kind === 'any' ? swapLibrary?.why?.(ex) : null;
+                const outside = row.kind === 'any' && !fitsEquipment(ex, swapLibrary?.equipment);
+                // Said beside the exercise, so a pick is never refused after the tap.
+                const line = why ? ruledOutLine(why)
+                  : row.kind === 'any' ? joinSep(exerciseMetaLine(ex), outside ? 'Not in your equipment' : null) : row.line;
                 return (
                   <Press
                     style={styles.swapItem}
-                    onPress={() => handleConfirmSwap(item.exercise)}
-                    label={`Swap in ${item.exercise.name}`}
+                    onPress={() => pickSwap(ex, row.kind === 'any')}
+                    disabled={!!why}
+                    accessibilityState={{ disabled: !!why }}
+                    label={`Swap in ${[ex.name, row.figure, line].filter(Boolean).join('. ')}`}
                   >
+                    <ExerciseThumb exercise={ex} />
                     <View style={styles.rowText}>
-                      <Type role="label">{item.exercise.name}</Type>
-                      {/* C9 Work 5: why this one sits here, in one short line,
-                          and only when it is genuinely true of this user. */}
-                      {item.personal?.tag ? <Type role="detail" tone="muted">{item.personal.tag}</Type> : null}
-                      <Type role="detail" tone="muted">{item.reason}</Type>
+                      <Type role="label" tone={why ? 'muted' : 'ink'}>{ex.name}</Type>
+                      {row.tag ? <Type role="detail" tone="muted">{row.tag}</Type> : null}
+                      {line ? <Type role="detail" tone="muted">{line}</Type> : null}
+                      {row.figure ? <Type role="detail">{row.figure}</Type> : null}
                     </View>
-                    <Icon name="chevron" role="inline" />
                   </Press>
                 );
               }}
-              ListEmptyComponent={
-                <View style={styles.swapEmpty}>
-                  {swapUnavailable || swapClosedList ? null : (
-                    <Type role="label">
-                      {swapNarrowedCount > 0 ? 'No close matches within your limitations.' : 'No close matches yet'}
-                    </Type>
-                  )}
-                  {/* Usability round one (2026-12-20, A5 / U-008): a closed list's reason is said once, in the footer
-                      under the list, with the way out. */}
-                  {swapClosedList && !swapUnavailable ? null : (
-                    <Type role="sub" tone="muted" paragraph>
-                      {swapUnavailable
-                        ? 'Swaps are not available right now. Try again in a moment.'
-                        : 'Search the full library instead.'}
-                    </Type>
-                  )}
-                </View>
-              }
-              ListFooterComponent={swapClosedList ? (
-                // D227 F1: an authored plan's list is closed (the rule and the list are unchanged), so there is no
-                // way out to the full library from here. Usability round one (2026-12-20, A5 / U-008): the sheet is
-                // never a dead end. It says why in one plain line and ends with ONE way on: a different exercise for
-                // today only, through the normal picker. It opened in ADD mode until 24 Dec 2026, so the exercise being
-                // swapped stayed and the pick landed at the end of the workout (owner, at the gym): it is a swap.
-                // The plan is not changed.
-                swapUnavailable ? null : (
-                  <View style={styles.swapFooter} testID="volyume-swap-closed-footer">
-                    <Type role="sub" tone="muted" paragraph>This plan sets the swaps for this exercise so your block stays balanced.</Type>
-                    <NavRow
-                      label="Swap in a different exercise for today"
-                      onPress={() => { setPickerMode('swap'); openSwapPicker(); }}
-                    />
-                  </View>
-                )
-              ) : (
-                // Escape hatch from the ranked suggestions: search the whole
-                // library or add your own. Always present, so it works whether
-                // or not there were candidates.
+              ListFooterComponent={swapUnavailable ? null : (
+                // Not in the list at all: the picker, in swap mode, creates an exercise and shows the ones set aside.
                 <View style={styles.swapFooter}>
                   <TextAction
-                    label="Search exercise library"
-                    icon="search"
+                    label="Add your own exercise"
+                    icon="add"
                     onPress={() => {
-                      // F-13 / A15: leaving the ranked slate for the FULL
-                      // library is a deliberate choice from outside the style
-                      // pool, so the pool no longer applies to what comes
-                      // back. Without this the swap was still filed
-                      // causeOverride 'style' ("staying inside the pool is
-                      // not preference") and dropped from preference
-                      // learning, which is the opposite of what the user did.
+                      // F-13 / A15: a pick from the FULL library is a deliberate choice from outside the style pool, so
+                      // the pool no longer applies to what comes back, or it would be filed causeOverride 'style' and
+                      // dropped from preference learning.
                       setSwapStyleShowAll(true);
                       setPickerMode('swap');
                       openSwapPicker();
                     }}
-                    accessibilityLabel="Search exercise library"
+                    accessibilityLabel="Add your own exercise"
                   />
                 </View>
               )}
@@ -812,6 +885,8 @@ const styles = StyleSheet.create({
     borderTopColor: pv.color.rule,
     paddingVertical: pv.space.sm,
   },
+  swapSearch: { marginHorizontal: pv.space.xl, marginBottom: pv.space.sm },
+  swapHead: { paddingTop: pv.space.md, paddingBottom: pv.space.sm, gap: pv.space.hair },
   swapEmpty: { paddingVertical: pv.space.xl, gap: pv.space.sm },
   swapFooter: { paddingTop: pv.space.md },
 });

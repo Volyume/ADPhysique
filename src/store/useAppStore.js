@@ -929,6 +929,29 @@ const useAppStore = create((set, get) => ({
   // SQLite (Home) can re-read what the pull may have written. Deliberately NOT
   // markCloudSyncComplete: that drives the "restoring" banner.
   dataPulledVersion: 0,
+  // A pull that brings the person's own profile puts it into the running app as
+  // well as on disk. Before this, a sign-in on a new phone ran on the rebuilt
+  // defaults (stone, no goal start date) until the app was closed and reopened,
+  // and the next profile save would have pushed those defaults over the cloud copy.
+  adoptPulledProfile: (userId, raw) => {
+    if (!userId || get().user?.id !== userId) return;
+    let saved = null;
+    try { saved = JSON.parse(raw); } catch (_) { return; }
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return;
+    // Same fields as the start-up hydration in RootNavigator.
+    // eslint-disable-next-line global-require
+    const profile = require('../lib/coachingGoals').migrateProfileGoals(saved);
+    const gymUnit = gymUnitOfProfile(profile);
+    set({
+      userProfile: profile,
+      _profileBlobRebuilt: false,
+      units: gymUnit,
+      gymUnits: gymUnit,
+      barWeight: profile?.barWeight || get().barWeight,
+      bodyWeightUnits: profile?.bodyWeightUnits || get().bodyWeightUnits,
+    });
+  },
+
   markDataPulled: () => set(s => ({ dataPulledVersion: s.dataPulledVersion + 1 })),
 
   // T2 (world-class-audit-2026-07-03/05-cohesion.md #4), durability fix under

@@ -24,11 +24,10 @@
  *                row at once and offers Undo (a toast), so the delete is
  *                withdrawable instead of asked about.
  *   typeOptions  optional [{ value, label, description }]. With onChangeType,
- *                a "Set type" row shows the current type and opens the same
- *                options the next row's type picker offers, inside this sheet.
+ *                the types are chips with the current one chosen, so changing one is two taps from the set number.
  *   setType      the logged set's current type value (the checked option)
  *   onChangeType optional. Called with the chosen option's value, then onClose.
- *                Choosing the current type just closes the list.
+ *                Choosing the current type just closes the sheet.
  *   onAddSet     optional. "Add set": one more set on this exercise (the swipe's Add), then onClose
  *   onMarkNotDone optional, logged rows. "Mark as not done": the set is taken out of the log and its weight and reps wait in
  *                the next row to log again (the delete path, with its Undo), then onClose
@@ -51,6 +50,7 @@ import { useState } from 'react';
 import { View, StyleSheet, Keyboard } from 'react-native';
 import BottomSheet from '../../BottomSheet';
 import Button from '../../Button';
+import ChipRow from '../../ChipRow';
 import TextField from '../../TextField';
 import Type from '../../Type';
 import Icon from '../../Icon';
@@ -114,10 +114,6 @@ export default function SetRowSheet({
 
   const unchanged = draft.trim() === saved.trim();
 
-  // The type list opens in place of the rows and closes with the sheet, so a
-  // reopened sheet never starts on a stale list.
-  const [typeOpen, setTypeOpen] = useState(false);
-  if (!visible && typeOpen) setTypeOpen(false);
   const currentType = setType ?? 'straight';
   const currentTypeLabel = (typeOptions ?? []).find((o) => o.value === currentType)?.label ?? 'Working';
 
@@ -142,7 +138,6 @@ export default function SetRowSheet({
   }
 
   function handleChooseType(value) {
-    setTypeOpen(false);
     if (value !== currentType) onChangeType?.(value);
     onClose?.();
   }
@@ -205,33 +200,22 @@ export default function SetRowSheet({
         ) : null}
 
         {onChangeType && typeOptions?.length ? (
-          <>
-            <Row
-              icon="swap-vertical-outline"
-              label="Set type"
-              trailing={currentTypeLabel}
-              onPress={() => setTypeOpen((v) => !v)}
-              a11y={`Set type, ${currentTypeLabel}`}
-              accessibilityState={{ expanded: typeOpen }}
+          <View style={styles.typeBlock}>
+            <Type role="detail" tone="muted">Set type</Type>
+            <ChipRow
+              columns={3}
+              accessibilityLabel={`Set type, ${currentTypeLabel}`}
               testID="volyume-setrow-sheet-type"
+              options={typeOptions.map((opt) => ({
+                value: opt.value,
+                label: opt.label,
+                accessibilityLabel: `${opt.label}. ${opt.description ?? ''}`.trim(),
+                testID: `volyume-setrow-sheet-type-${opt.value}`,
+              }))}
+              value={currentType}
+              onChange={handleChooseType}
             />
-            {typeOpen ? (
-              <View accessibilityRole="radiogroup">
-                {typeOptions.map((opt) => (
-                  <Row
-                    key={opt.value}
-                    label={opt.label}
-                    detail={opt.description}
-                    selected={currentType === opt.value}
-                    accessibilityRole="radio"
-                    a11y={`${opt.label}. ${opt.description ?? ''}`.trim()}
-                    onPress={() => handleChooseType(opt.value)}
-                    testID={`volyume-setrow-sheet-type-${opt.value}`}
-                  />
-                ))}
-              </View>
-            ) : null}
-          </>
+          </View>
         ) : null}
 
         {onEdit ? (
@@ -265,6 +249,7 @@ export default function SetRowSheet({
 const styles = StyleSheet.create({
   sheet: { paddingHorizontal: pv.space.lg, paddingBottom: pv.space.lg },
   noteBlock: { gap: pv.space.sm, marginTop: pv.space.sm },
+  typeBlock: { gap: pv.space.sm, marginTop: pv.space.lg, marginBottom: pv.space.md },
   row: {
     minHeight: 56,
     flexDirection: 'row',

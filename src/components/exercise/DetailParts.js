@@ -81,7 +81,7 @@ export function StatPair({ items }) {
  * A tappable hairline row.
  * @param {{ title: string, detail?: string, label?: string, onPress?: Function, onPressWithLayout?: Function, testID?: string }} props
  */
-export function DetailRow({ title, detail, label, onPress, onPressWithLayout, testID }) {
+export function DetailRow({ title, detail, label, onPress, onPressWithLayout, testID, leading = null }) {
   const t = useTheme();
   const rule = useRule();
   return (
@@ -92,6 +92,7 @@ export function DetailRow({ title, detail, label, onPress, onPressWithLayout, te
       testID={testID}
       style={[styles.row, rule]}
     >
+      {leading}
       <View style={styles.copy}>
         <Type role="label">{title}</Type>
         {detail ? <Type role="detail" tone="muted" style={styles.detail}>{detail}</Type> : null}

@@ -200,3 +200,27 @@ export function usesImperialHeight(bodyWeightUnits) {
 export function ftInToCm(ft, inches) {
   return Math.round(((parseIntegerInput(ft) || 0) * 12 + (parseIntegerInput(inches) || 0)) * 2.54);
 }
+
+// ─── Tape measurements ───────────────────────────────────────────────────────
+//
+// Stored in centimetres. There is no length setting: it follows the same rule
+// as height (usesImperialHeight), so stone and pound users read inches.
+
+export const CM_PER_INCH = 2.54;
+
+/** @returns {'cm'|'in'} the unit tape measurements are shown and typed in. */
+export function lengthUnitFor(bodyWeightUnits) {
+  return usesImperialHeight(resolveBodyWeightUnit(bodyWeightUnits)) ? 'in' : 'cm';
+}
+
+/** Stored centimetres as a number in the shown unit, to one decimal place. */
+export function cmToLength(cm, unit) {
+  const value = unit === 'in' ? Number(cm) / CM_PER_INCH : Number(cm);
+  return Math.round(value * 10) / 10;
+}
+
+/** A figure in the shown unit as centimetres. Three decimals, so no float noise is stored. */
+export function lengthToCm(value, unit) {
+  const cm = unit === 'in' ? Number(value) * CM_PER_INCH : Number(value);
+  return Math.round(cm * 1000) / 1000;
+}

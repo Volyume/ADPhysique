@@ -3,7 +3,7 @@
  * numbers, and never where the safety system withholds them.
  */
 import {
-  coachFiguresWithheld, measuredAndPlanned, calorieChangeLine, calorieHoldLine, buildCalorieWords, heldRowsLeft,
+  coachFiguresWithheld, measuredAndPlanned, calorieChangeLine, calorieHoldLine, buildCalorieWords, heldRowsLeft, heldRowsBesideClimb, plannedWeekWords, saysChangeIsSettling, calorieStaysNote,
   calorieFollowUpLine, holdFollowUpLine, nextCheckinDateLabel, buildEarlyWarnings, buildCelebration, cutStartWeight,
   dietBreakLine, startingLineText, onTargetWeeks,
 } from '../coachOutput/coachLines';
@@ -107,6 +107,26 @@ describe('2.6: every hold and change carries the measured rate, the planned rate
     expect(heldRowsLeft(rows, ['calories'])).toEqual(rows.slice(1));
     expect(heldRowsLeft(rows, [])).toEqual(rows);
   });
+  test('a week that stays as planned does not offer a step up, and says so once', () => {
+    const card = { kind: 'hold', showApply: false, lines: ['Your plan carries on as planned.'] };
+    const up = 'Your recovery is solid, so there is room for a small step up in sets across each muscle group, shoulders and back included.';
+    expect(plannedWeekWords(`${up} One more thing.`, card, 1)).toEqual({ note: 'Your recovery is solid, and your training carries on as planned. One more thing.', saidInNote: card.lines[0] });
+    expect(plannedWeekWords(up, null, 1, { recoveryWeek: true }).note).toBe('Your recovery is solid, and your training carries on as planned.');
+    // A real step, a plan with no such card, and a note that says something else are left alone.
+    expect(plannedWeekWords(up, { kind: 'raise', showApply: true, lines: ['Chest, 1 more set a week.'] }, 2)).toEqual({ note: up, saidInNote: null });
+    expect(plannedWeekWords(up, null, 1)).toEqual({ note: up, saidInNote: null });
+    expect(plannedWeekWords('Your sets stay the same this week.', card, 0).saidInNote).toBeNull();
+  });
+  test('the settling line is recognised so the follow-up does not repeat it', () => {
+    const settling = { ...cut(), heldDecisions: [{ type: 'calories', code: 'last_change_settling' }], holdFacts: { ...cut().holdFacts, lastCalAdjustmentWeeksAgo: 1 } };
+    expect(saysChangeIsSettling({ lead: calorieHoldLine(settling, KG) })).toBe(true);
+    expect(saysChangeIsSettling({ lead: null, holdNote: null })).toBe(false);
+  });
+  test('a training hold does not say sets stay the same in a week the plan climbs', () => {
+    const rows = [{ type: 'one_change_at_a_time', reason: 'Training sets stay the same. Your calorie target is changing this week.' }, { type: 'calories', reason: 'Calorie target stays the same. It changed recently.' }, { type: 'ed_pattern_lockout' }];
+    expect(heldRowsBesideClimb(rows, { thisWeekSets: 45, nextWeekSets: 76 }).map((r) => r.reason)).toEqual(['No sets are added on top of your plan. Your calorie target is changing this week.', rows[1].reason, undefined]);
+    for (const w of [{ thisWeekSets: 45, nextWeekSets: 45 }, { thisWeekSets: 45, nextWeekSets: 30 }, { nextWeekSets: 30 }, {}]) expect(heldRowsBesideClimb(rows, w)).toEqual(rows);
+  });
   test('an old saved review without the facts keeps its saved sentences', () => {
     expect(buildCalorieWords({ ...cut(), holdFacts: undefined }, { ...KG, figuresWithheld: false }).lead).toBeNull();
   });
@@ -128,7 +148,10 @@ describe('2.2: last week\'s call, followed up', () => {
   const now = MON + 7 * DAY;
   test('a change that worked, in numbers', () => {
     expect(calorieFollowUpLine({ record: RECORD, outcome: 'improved', output: onTarget(), nowMs: now, figuresWithheld: false, ...KG }))
-      .toBe('2 weeks ago your calorie target came down by 100 kcal. Since then your weight trend has gone from down 0.1 kg a week to down 0.4 kg a week. That change did its job.');
+      .toBe('2 weeks ago your calorie target came down by 100 kcal. Since then your weight trend has gone from down 0.1 kg a week to down 0.4 kg a week. That is right where your plan aims.');
+  });
+  test('one that helped but is not there yet does not claim to be', () => {
+    expect(calorieFollowUpLine({ record: RECORD, outcome: 'improved', output: cut(), nowMs: now, figuresWithheld: false, ...KG })).toMatch(/That is closer to where your plan aims\.$/);
   });
   test('one that did not, without blame', () => {
     expect(calorieFollowUpLine({ record: RECORD, outcome: 'unchanged', output: cut(), nowMs: now, figuresWithheld: false, ...KG })).toMatch(/is still down 0\.1 kg a week\. That is not where your plan aims yet\.$/);
@@ -203,6 +226,9 @@ describe('the rest of the page', () => {
   test('2.12: the evidence, and what would raise it, in place of a label', () => {
     expect(buildConfidenceLine('medium', 3, { askForMore: true })).toBe('Based on 3 morning weigh-ins and your check-in. With 5 or more, your coach can act a week sooner.');
     expect(buildConfidenceLine('medium', 3)).not.toMatch(/5 or more/);
+    // A week that changes calories, or that may not speak of them, says only what it was based on.
+    for (const l of ['high', 'medium', 'low']) expect(buildConfidenceLine(l, 3, { askForMore: true, basisOnly: true })).toBe('Based on 3 morning weigh-ins and your check-in.');
+    expect(buildConfidenceLine('data_hold', 3, { basisOnly: true })).toBeNull();
     for (const l of ['high', 'medium', 'low']) expect(buildConfidenceLine(l, 4, { askForMore: true })).not.toMatch(/[Cc]onfidence/);
   });
   test('the next look has a date, and an old review promises none', () => {
@@ -265,5 +291,16 @@ describe('Coach home after a first check-in, before the first review', () => {
     for (const o of [{ suppressed: false }, { suppressed: true, checkedIn: true, firstReviewDate, now }]) {
       expect(buildCoachHomeCopy(null, o)).toMatchObject({ title: 'No weekly review yet', sub: STATUS_NONE_SUB });
     }
+  });
+});
+
+describe('the calorie card with its figures withheld', () => {
+  test('a week being waited out is not called a week with nothing in it', () => {
+    expect(calorieStaysNote(cut())).toBe('It stays the same until your next check-in.');
+    expect(calorieStaysNote(cut({ primary: { reasonKey: 'holding_low_data' }, heldDecisions: [{ type: 'calories', code: 'x' }] }))).toBe('It stays the same until your next check-in.');
+  });
+  test('an on-plan week keeps the card its own sentence', () => {
+    expect(calorieStaysNote(onTarget({ primary: { reasonKey: 'on_target_holding' } }))).toBeNull();
+    expect(calorieStaysNote(null)).toBeNull();
   });
 });

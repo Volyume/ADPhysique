@@ -44,9 +44,11 @@ describe('page 2 (create mode) confirms before discarding unsaved exercises', ()
     expect(src).toContain('navigation.dispatch(e.data.action)');
   });
 
-  test('edit mode is unchanged: no discard confirm was added for it', () => {
-    // The gate itself (isEditMode || page !== 2) is the pin: edit mode
-    // short-circuits before the listener is ever registered.
+  // RE-PINNED 24 Dec 2026: an edited plan was left without a word, edits lost. It now asks, through the shared guard,
+  // only when something changed since it was opened, and never after its own save.
+  test('edit mode has its own check: this listener stays out of it, the shared guard asks once something changed', () => {
+    expect(src).toMatch(/useUnsavedChangesGuard\(\s*navigation,\s*isEditMode && loadedPlan != null && JSON\.stringify\(\[editablePlanName, days\]\) !== loadedPlan/);
+    expect(src).toMatch(/allowLeave\(\);\s*navigation\.goBack\(\);/);
     const idx = src.indexOf("navigation.addListener('beforeRemove'");
     const guardLine = src.slice(Math.max(0, idx - 500), idx);
     expect(guardLine).toContain('if (isEditMode || page !== 2) return undefined;');

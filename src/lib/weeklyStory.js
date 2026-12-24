@@ -34,7 +34,7 @@
 // Campaign 18: the ONE definition of how many logged days it takes before an
 // intake reading may be compared to a target.
 import { trendInBand } from './trendInBand';
-import { MIN_INTAKE_DAYS } from './coachContext';
+import { MIN_INTAKE_DAYS, MIN_FULL_INTAKE_DAYS } from './coachContext';
 // Wave C item 2 (whole-app coherence campaign 24, 2026-08-17,
 // WAVE-C-FINDINGS.md DUPLICATION finding): the ONE adherence-band constant,
 // shared with WeeklyCheckInScreen's pre-fill (via deriveCalsAdherence). This
@@ -86,9 +86,9 @@ function buildEatingChapter({ intake, targetKcal }) {
   const daysLogged = intake?.daysLogged;
   const avgKcal = intake?.avgKcal;
   if (!Number.isFinite(daysLogged) || daysLogged <= 0 || !Number.isFinite(avgKcal)) {
-    return chapter('eating', 'nutrition', 'Eating', 'No meals logged in the last 7 days.', true);
+    return chapter('eating', 'nutrition', 'Eating', intake?.countsFullDays ? 'No full day of food logged in the last 7 days.' : 'No meals logged in the last 7 days.', true);
   }
-  let body = `You logged food on ${daysLogged} of the last 7 days, averaging ${formatCount(avgKcal)} kcal a day.`;
+  let body = `You logged food${intake.countsFullDays ? ' in full' : ''} on ${daysLogged} of the last 7 days, averaging ${formatCount(avgKcal)} kcal a day.`;
   // CAMPAIGN 18 JOB 20 (question 7: "is another consumer capable of saying the
   // opposite?"). It was. On two logged days this chapter said "that's below
   // your 3000 kcal target" while the coaching screen, reading the same week,
@@ -99,7 +99,7 @@ function buildEatingChapter({ intake, targetKcal }) {
   // WERE logged. What needs the coverage is the CONCLUSION drawn from it, so
   // the above/below verdict now uses the same MIN_INTAKE_DAYS the coaching
   // context uses. One idea of "enough", shared, rather than two.
-  const enoughToJudge = daysLogged >= MIN_INTAKE_DAYS;
+  const enoughToJudge = daysLogged >= (intake.countsFullDays ? MIN_FULL_INTAKE_DAYS : MIN_INTAKE_DAYS);
   if (!enoughToJudge) {
     body += ' That is not enough days to compare against your target yet.';
   } else if (Number.isFinite(targetKcal) && targetKcal > 0) {

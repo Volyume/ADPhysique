@@ -54,6 +54,7 @@ import {
   getCoachOutputHistory,
   getLatestCheckin,
   getMorningWeightsLast14Days,
+  getNutritionTargets,
   getOpenEdPatternFlag,
 } from '../lib/database';
 import { logError } from '../lib/errorLog';
@@ -63,10 +64,12 @@ import { completedDecisionsFrom, splitCoachDecisions } from '../lib/coachDecisio
 import { localWeekStartMs, localDayKey } from '../lib/dayKey';
 import { WELLBEING_KEY } from '../lib/wellbeing';
 import { deriveSafetyState } from '../lib/safetyState';
+import useRaisedSafety from '../hooks/useRaisedSafety';
+import { goalLockApplies } from '../lib/goalLockApplies';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { COACH_OFFERED_APPLY_KEY_FOR, readOfferedApplyKeys } from '../lib/home/unseenCoachChange';
 import {
-  buildCoachHomeCopy, decisionVerdictLine, decisionNumbersLine, checkinDueLine, limitationsLine,
+  buildCoachHomeCopy, decisionVerdictLine, decisionNumbersLine, decisionAsDrawn, checkinDueLine, limitationsLine,
   COMMUNITY_TARGET, PROFILE_ROW_LABEL, PROFILE_ROW_SUB,
   YOUR_WEEK_ROW_SUB, TARGETS_ROW_SUB, GOAL_LOCK_ROW_SUB, WELLBEING_ROW_SUB,
   CHECKIN_DONE_LINE,
@@ -208,7 +211,12 @@ export default function YouScreen({ navigation }) {
   const [pastDecision, setPastDecision] = useState(null);
   // A check-in saved before there was enough data for a review: its output is stored with hasEnoughData false.
   const [checkedInNoReview, setCheckedInNoReview] = useState(false);
-  const [coachReadiness, setCoachReadiness] = useState(null);
+  const [loadedReadiness, setCoachReadiness] = useState(null);
+  // Item 42 (founder 24 Dec 2026): a score or flag raised since the read below makes this neutral on the same render.
+  const raised = useRaisedSafety(user?.id);
+  const coachReadiness = loadedReadiness && (raised.scoff || raised.edFlag) ? { ...loadedReadiness, edSuppressed: true } : loadedReadiness;
+  // Item 20 (founder 24 Dec 2026): the Goal lock page speaks to an aggressive cut, so its row shows only for one.
+  const [goalLockShown, setGoalLockShown] = useState(false);
   // False until the first read settles (success or failure), so the This week
   // card never flashes a state ("First review not ready yet") that the read is
   // about to replace with this week's decision.
@@ -244,6 +252,7 @@ export default function YouScreen({ navigation }) {
           edFlagResult,
           wellbeingResult,
           offeredResult,
+          targetsResult,
         ] = await Promise.allSettled([
           getAllWorkouts(user.id),
           // D231: the latest outputs; the COMPLETED ones decide this week's
@@ -258,8 +267,15 @@ export default function YouScreen({ navigation }) {
           AsyncStorage.getItem(WELLBEING_KEY).then((v) => v || 'unspecified'),
           // F-071: the decision screen's offer record (what it drew an Apply for).
           AsyncStorage.getItem(COACH_OFFERED_APPLY_KEY_FOR(user.id)),
+          Promise.resolve().then(() => getNutritionTargets(user.id)),
         ]);
         if (!alive) return;
+        // A failed targets read cannot rule the cut out, so the row shows.
+        setGoalLockShown(goalLockApplies({
+          targets: targetsResult.status === 'fulfilled' ? targetsResult.value : null,
+          readFailed: targetsResult.status === 'rejected',
+          profileGoal: userProfile?.goal,
+        }));
         const history = historyResult.status === 'fulfilled' ? historyResult.value : [];
         // An output is a decision only once the check-in it was built from
         // exists for the same week (coachDecision.js, PM-06). A failed
@@ -347,6 +363,7 @@ export default function YouScreen({ navigation }) {
       } catch (e) {
         if (alive) {
           logError('YouScreen.load', e, { userId: user?.id, reloadKey });
+          setGoalLockShown(true);
           setLoadError(true);
           setLoaded(true);
         }
@@ -370,7 +387,10 @@ export default function YouScreen({ navigation }) {
   });
   // The latest decision in numbers (owner order 19 Dec 2026): the decision screen's own wording, absent whenever
   // the status verdict is neutral (calm mode, an open ED flag, a positive screening score, a failed read).
-  const decisionLine = decisionNumbersLine(latestDecision, { suppressed, energyUnit });
+  const drawn = (decision) => decisionAsDrawn(decision, {
+    autonomy: userProfile?.coachAutonomy ?? 'collaborative', offered: readOfferedApplyKeys(coachOfferedRaw, decision?.weekStart),
+  });
+  const decisionLine = decisionNumbersLine(drawn(latestDecision), { suppressed, energyUnit });
 
   // The one panel row under the status: this week's decision once it exists (and whether the plan
   // changed), else the weekly check-in with its real status or due day. Neutral under calm mode and
@@ -380,7 +400,7 @@ export default function YouScreen({ navigation }) {
   let panelDetail;
   if (thisWeekDecision) {
     panelLabel = THIS_WEEK_DECISION_TITLE;
-    panelDetail = decisionVerdictLine(thisWeekDecision, {
+    panelDetail = decisionVerdictLine(drawn(thisWeekDecision), {
       suppressed,
       autonomy: userProfile?.coachAutonomy ?? 'collaborative',
       liveWeekStartMs: localWeekStartMs(),
@@ -557,7 +577,8 @@ export default function YouScreen({ navigation }) {
 
         {/* LOC-882 D2 (R174, "Restore the approved compact grouping"): the safety section sits after the coaching
             setup, as the approved Coach frame draws it, with its two rows only. Calmer coaching is not a Coach
-            row; calm mode is unchanged and stays reachable from Settings, Coaching. The rows are ungated.
+            row; calm mode is unchanged and stays reachable from Settings, Coaching. The section and the Wellbeing
+            check row are ungated; Goal lock shows for an aggressive cut only (founder 24 Dec 2026, goalLockApplies.js).
             W-8 / C5-P7-07 (D96): this section is tier-blind and reachable without coaching set up: both rows
             are guardrail INPUTS (the SCOFF score the safety system reads, the ED-pattern threshold), and
             YouScreen is the ONLY route to WellbeingCheckScreen. No screen, question, score, threshold, flag
@@ -565,13 +586,16 @@ export default function YouScreen({ navigation }) {
         <View style={styles.section}>
           <SectionHeader title="Safety checks" />
           <NavGroup>
+          {goalLockShown ? (
+            <NavRow
+              first
+              label="Goal lock"
+              sub={GOAL_LOCK_ROW_SUB}
+              onPress={() => navigation.navigate('GoalLockConsent', { editMode: true })}
+            />
+          ) : null}
           <NavRow
-            first
-            label="Goal lock"
-            sub={GOAL_LOCK_ROW_SUB}
-            onPress={() => navigation.navigate('GoalLockConsent', { editMode: true })}
-          />
-          <NavRow
+            first={!goalLockShown}
             label="Wellbeing check"
             sub={WELLBEING_ROW_SUB}
             onPress={() => navigation.navigate('WellbeingCheck')}

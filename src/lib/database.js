@@ -6,6 +6,7 @@ import { pickBestLift } from './bestLift';
 import { logError, logWarn, logInfo } from './errorLog';
 import { localDayKey, localWeekStartMs, localWeekEndMs } from './dayKey';
 import { openEncryptedDb } from './dbCrypto';
+import { markEdFlagOpened, markEdFlagClosed, edFlagRaisedFor } from './safetyRaised';
 import { guardSqliteConnection } from './sqliteBoundary';
 import { recoverInterruptedSnapshotRestore } from './dbSnapshot';
 import { weekWindowsEndingAt as buildWeekWindowsEndingAt } from './weekWindows';
@@ -9929,6 +9930,15 @@ export async function getMorningWeights(userId, limit = 90) {
 
 // F-005: every logged morning weight, oldest first, for the full export.
 // Skips soft-deleted rows (unlike getAllMorningWeightsForUser, the sync reader).
+// "Export everything (CSV)": every other kind of record the person made
+// (measurements, steps, check-ins, notes, plans, own foods and the rest), by
+// section (lib/ownDataExport.js). A failed read throws.
+export async function getOwnDataForExport(userId) {
+  // eslint-disable-next-line global-require
+  const { readOwnData } = require('./ownDataExport');
+  return readOwnData(await db(), userId);
+}
+
 export async function getAllMorningWeightsForExport(userId) {
   const d = await db();
   const rows = await d.getAllAsync(
@@ -10055,14 +10065,14 @@ export async function saveWeeklyCheckin(userId, data) {
 async function _saveWeeklyCheckinOnce(userId, data) {
   const d = await db();
   const now = Date.now();
-  // Find this week's check-in by when it was made, not its stored
-  // week_start: created_at is an absolute instant, so a row written under
-  // the older UTC-Monday week_start convention is still matched and updated
-  // rather than duplicated. data.weekStart is the local Monday 00:00.
-  const weekEnd = localWeekEndMs(data.weekStart); // LS-06: DST-correct week end, not fixed 168h
+  // Find this week's check-in by the week it is for, within a day, so a row
+  // written under the older UTC-Monday week_start convention is still matched.
+  // Never by when it was made: after a restore every past check-in was made
+  // "this week", and a check-in made a day late is saved in the week after the
+  // one it is for. Either way this week's answers overwrote last week's row.
   const existing = await d.getFirstAsync(
-    'SELECT id FROM weekly_checkins WHERE user_id = ? AND created_at >= ? AND created_at < ? ORDER BY created_at DESC LIMIT 1',
-    [userId, data.weekStart, weekEnd],
+    'SELECT id FROM weekly_checkins WHERE user_id = ? AND week_start > ? AND week_start < ? ORDER BY created_at DESC LIMIT 1',
+    [userId, data.weekStart - 86400000, data.weekStart + 86400000],
   );
 
   // Column map: data key -> [column, coerce]. The write is PRESERVING: a field
@@ -10819,10 +10829,24 @@ export async function getYearOfLiftsData(userId, yearMs = null) {
     [userId, yearStart],
   );
 
+  // Under a year of history the period starts at the first workout and says
+  // so (`partial`); a year-on-year figure needs two whole years (`comparable`).
+  const firstRow = await d.getFirstAsync(
+    'SELECT MIN(started_at) AS first_at FROM workouts WHERE user_id = ? AND is_completed = 1',
+    [userId],
+  );
+  const firstAt = firstRow?.first_at ?? null;
+  const partial = firstAt != null && firstAt > yearStart;
+  const comparable = firstAt != null && firstAt <= yearStart - 365 * 86400000;
+  const weeks = partial ? (now - firstAt) / (7 * 86400000) : 52;
+
   const totalSessions = workouts.length;
   const totalSets = sets.length;
   const tonnage = Math.round(_rowsTonnage(sets));
-  const avgSessionsPerWeek = totalSessions > 0 ? Math.round((totalSessions / 52) * 10) / 10 : 0;
+  // Under a fortnight there is no weekly rate to speak of.
+  const avgSessionsPerWeek = partial && weeks < 2
+    ? null
+    : (totalSessions > 0 ? Math.round((totalSessions / weeks) * 10) / 10 : 0);
 
   // Top 3 exercises by set count
   const exerciseCounts = _recapExerciseCounts(sets);
@@ -10890,8 +10914,10 @@ export async function getYearOfLiftsData(userId, yearMs = null) {
     topMonth,
     monthlyBreakdown,
     topPRs: yearPRs.map(rowToCamel),
-    yearStart,
+    yearStart: partial ? firstAt : yearStart,
     yearEnd: now,
+    partial,
+    comparable,
   };
 }
 
@@ -11940,7 +11966,10 @@ export async function insertWeeklyCheckinFromCloud(userId, c) {
       c.joint_pain == null ? null : (c.joint_pain ? 1 : 0),
       c.sore_muscles ?? null,
       c.sleep_quality ?? null,
-      Date.now(),
+      // When it was made, not when it was pulled: the week counters step over a check-in made
+      // under six days before the next one (offTargetChain.js), so "now" on every pulled row
+      // cost a person with a new phone all their earlier weeks.
+      tsToMs(c.created_at) ?? tsToMs(c.updated_at) ?? Date.now(),
       tsToMs(c.updated_at) ?? Date.now(),
     ],
   );
@@ -12875,6 +12904,20 @@ export async function insertOrUpdateUserInsightFromCloud(userId, row) {
 export async function insertOrUpdateExerciseUserNoteFromCloud(userId, row) {
   if (!row?.id) return;
   const d = await db();
+  // eslint-disable-next-line global-require
+  const { survivorExerciseId } = require('./exercise/retiredIds');
+  const exerciseId = survivorExerciseId(row.exercise_id);
+  // Last write wins, as the exercise goals below: a note edited here and not yet pushed is not reverted by the pull.
+  // Another device may have written this exercise's note under its own id; the cloud's id is kept, since the cloud
+  // holds one row per exercise and would refuse a second.
+  const local = await d.getFirstAsync(
+    'SELECT id, updated_at FROM exercise_user_notes WHERE user_id = ? AND exercise_id = ?',
+    [userId, exerciseId],
+  );
+  if (local && local.updated_at > (_tsToMs(row.updated_at) ?? 0)) {
+    if (local.id !== row.id) await d.runAsync('UPDATE exercise_user_notes SET id = ? WHERE id = ?', [row.id, local.id]);
+    return;
+  }
   // C6 RC6-3 (D97-25): carry deleted_at, same rationale as the sibling
   // appliers (the local table has the column; INSERT OR REPLACE without
   // it resurrected a soft-deleted note on every pull).
@@ -12883,7 +12926,7 @@ export async function insertOrUpdateExerciseUserNoteFromCloud(userId, row) {
       (id, user_id, exercise_id, note, created_at, updated_at, deleted_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
     [
-      row.id, userId, row.exercise_id, row.note,
+      row.id, userId, exerciseId, row.note,
       _tsToMs(row.created_at) ?? Date.now(),
       _tsToMs(row.updated_at) ?? Date.now(),
       _tsToMs(row.deleted_at) ?? null,
@@ -13327,6 +13370,8 @@ export async function upsertEdPatternFlagFromCloud(userId, row) {
   // effort and lazy-required (the scheduler reaches back into this module);
   // the schedulers refuse to re-lay while the flag is open.
   const nowOpen = cloudCleared == null && !row.deleted_at;
+  if (nowOpen) markEdFlagOpened(userId); // item 42: mounted surfaces here withhold now
+  else if (edFlagRaisedFor(userId) && !(await getOpenEdPatternFlag(userId))) markEdFlagClosed(userId);
   if (nowOpen && !localOpen) {
     try {
       // eslint-disable-next-line global-require
@@ -13910,6 +13955,8 @@ export async function getAuthoredWeekSessions(userId, mesocycleWeekId) {
 }
 
 // ─── Exercise User Notes ──────────────────────────────────────────────────────
+// One note per exercise per person ("seat 4, pin 7"), shown every time the exercise comes up. An empty note IS
+// "no note": a removed one stays as an empty row, so the removal reaches the person's other devices.
 
 export async function saveExerciseUserNote(userId, exerciseId, note) {
   const d = await db();
@@ -13941,14 +13988,14 @@ export async function getExerciseUserNote(userId, exerciseId) {
     'SELECT note FROM exercise_user_notes WHERE user_id = ? AND exercise_id = ?',
     [userId, exerciseId],
   );
-  return row?.note ?? null;
+  return row?.note || null;
 }
 
 export async function deleteExerciseUserNote(userId, exerciseId) {
   const d = await db();
   await d.runAsync(
-    'DELETE FROM exercise_user_notes WHERE user_id = ? AND exercise_id = ?',
-    [userId, exerciseId],
+    "UPDATE exercise_user_notes SET note = '', updated_at = ? WHERE user_id = ? AND exercise_id = ?",
+    [Date.now(), userId, exerciseId],
   );
   _scheduleSync();
 }
@@ -14229,6 +14276,7 @@ export async function raiseEdPatternFlag(userId, { reason, signals }) {
       `UPDATE ed_pattern_flags SET reason = ?, signals_json = ?, updated_at = ? WHERE id = ?`,
       [reason, JSON.stringify(signals ?? {}), now, existing.id],
     );
+    markEdFlagOpened(userId);
     return existing.id;
   }
   const id = uid();
@@ -14238,6 +14286,7 @@ export async function raiseEdPatternFlag(userId, { reason, signals }) {
      VALUES (?, ?, 'raised', ?, ?, ?, ?)`,
     [id, userId, reason, JSON.stringify(signals ?? {}), now, now],
   );
+  markEdFlagOpened(userId); // item 42: every mounted surface withholds from here, not from its next read
   return id;
 }
 
@@ -14250,6 +14299,7 @@ export async function clearEdPatternFlag(userId) {
      WHERE user_id = ? AND cleared_at IS NULL AND deleted_at IS NULL`,
     [now, now, userId],
   );
+  markEdFlagClosed(userId);
 }
 
 // ─── Goal lock (Move #2) ─────────────────────────────────────────────────────

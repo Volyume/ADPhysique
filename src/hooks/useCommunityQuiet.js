@@ -17,6 +17,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { NavigationContext } from '@react-navigation/native';
 import { readEdOrCalmSuppressed } from './usePhotoSuppression';
 import useAppStore from '../store/useAppStore';
+import useRaisedSafety from './useRaisedSafety';
 
 // Same test-double guard as `usePhotoSuppression`: no context, no listener.
 const NoNavigationContext = createContext(null);
@@ -27,6 +28,7 @@ export default function useCommunityQuiet(explicitUserId) {
   const navigation = useContext(NavigationContext ?? NoNavigationContext);
   // Held with the id it was read for: one person's 'open' never serves another.
   const [verdict, setVerdict] = useState({ userId, state: 'unknown' });
+  const raised = useRaisedSafety(userId);
 
   useEffect(() => {
     let alive = true;
@@ -50,5 +52,6 @@ export default function useCommunityQuiet(explicitUserId) {
     };
   }, [userId, navigation]);
 
+  if (raised.edFlag) return 'quiet'; // a flag opened on this phone since the last read
   return verdict.userId === userId ? verdict.state : 'unknown';
 }

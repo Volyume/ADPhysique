@@ -509,6 +509,21 @@ describe('an open ED-pattern flag', () => {
     expect(all).not.toContain('estimated');
   });
 
+  // Founder ruling 24 Dec 2026: a concerning Wellbeing check score withholds exactly what the open flag does.
+  test('a concerning Wellbeing check score draws the same page as the flag; a lower score does not', async () => {
+    const flagged = await mount({ flagRead: () => Promise.resolve({ id: 'f1' }) });
+    const underFlag = visible(flagged.tree);
+    await act(async () => { flagged.tree.unmount(); });
+    const profile = DEFAULTS.userProfile;
+    const scored = await mount({ userProfile: { ...profile, scoffScore: 2 } });
+    const all = visible(scored.tree);
+    expect(all).toEqual(underFlag.filter((t) => t !== 'Progress photos' && t !== 'Private to this device'));
+    for (const pattern of WITHHELD) expect(all.filter((t) => pattern.test(t))).toEqual([]);
+    await act(async () => { scored.tree.unmount(); });
+    const low = await mount({ userProfile: { ...profile, scoffScore: 1 } });
+    expect(visible(low.tree)).not.toContain(BODY_METRICS_FLAG_LINE);
+  });
+
   test('the flag does not move the engine: the trend weight is the same figure as without it', async () => {
     const open = await mount({ flagRead: () => Promise.resolve({ id: 'f1' }) });
     const openHero = visible(open.tree).find((t) => /^\d+(\.\d)? kg$/.test(t));

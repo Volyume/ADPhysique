@@ -26,6 +26,8 @@ import { isCalm, WELLBEING_KEY } from '../lib/wellbeing';
 import { getOpenEdPatternFlag } from '../lib/database';
 import { deriveSafetyState } from '../lib/safetyState';
 import useAppStore from '../store/useAppStore';
+import { edFlagRaisedFor } from '../lib/safetyRaised';
+import useRaisedSafety from './useRaisedSafety';
 
 // The single canonical OR: suppressed when calm mode is on OR an open
 // ED-pattern flag exists. Both callers here already resolve their own inputs
@@ -69,7 +71,7 @@ export async function readEdOrCalmSuppressed(userId) {
     AsyncStorage.getItem(WELLBEING_KEY).then((v) => v || 'unspecified').catch(() => 'read_failed'),
     getOpenEdPatternFlag(userId).catch(() => 'read_failed'),
   ]);
-  return deriveSafetyState({ mode, edFlag }).suppressed;
+  return deriveSafetyState({ mode, edFlag }).suppressed || edFlagRaisedFor(userId);
 }
 
 // S7-5 (progress-tab audit second pass, 2026-09-25): a test double that
@@ -91,6 +93,7 @@ export default function usePhotoSuppression(explicitUserId) {
   // non-calm, unflagged state. A comparative / weight / share surface must
   // never flash before that confirmation resolves.
   const [suppressed, setSuppressed] = useState(true);
+  const raised = useRaisedSafety(userId);
 
   useEffect(() => {
     let alive = true;
@@ -125,5 +128,6 @@ export default function usePhotoSuppression(explicitUserId) {
     };
   }, [userId, navigation]);
 
-  return suppressed;
+  // Item 42: a flag opened on this phone withholds on this render (this gate has never read the screening score).
+  return suppressed || raised.edFlag;
 }

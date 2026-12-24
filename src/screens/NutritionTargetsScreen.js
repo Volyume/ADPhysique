@@ -56,6 +56,7 @@ import * as haptics from '../lib/haptics';
 import { isCalm, WELLBEING_KEY } from '../lib/wellbeing';
 import EnergySlider from '../components/EnergySlider';
 import { readEdOrCalmSuppressed } from '../hooks/usePhotoSuppression';
+import useRaisedSafety from '../hooks/useRaisedSafety';
 import { choicePosition, resolveChosenTarget, strictestBounds, floorInputsFromProfile } from '../lib/energyChoice';
 import { readChoiceRecord, writeChoiceRecord, enforceEnergyChoice } from '../lib/energyChoiceEnforce';
 import { applyChoiceToResults } from '../lib/energyChoiceView';
@@ -180,6 +181,11 @@ const GOALS = [
   { key: 'mild_cut',         label: 'Lose weight (steady)',  detail: '−13%' },
   { key: 'aggressive_cut',   label: 'Lose weight (fast)',    detail: '−22%' },
 ];
+
+/** Under a concerning Wellbeing check score a place below the engine's target (0) counts as the engine's; none moves down. */
+function raisedPosition(position, concerning) {
+  return concerning ? Math.max(0, position) : position;
+}
 
 function goalOptionsFor(experienceLevel) {
   return GOALS.map(g => {
@@ -474,6 +480,9 @@ export default function NutritionTargetsScreen({ navigation, route }) {
       : null;
     return () => { alive = false; if (typeof unsub === 'function') unsub(); };
   }, [user?.id, navigation]);
+  // Item 42: a flag opened on this phone while the page is up counts now, not at the next focus.
+  const raised = useRaisedSafety(user?.id);
+  useEffect(() => { if (raised.edFlag) { setSuppressed(true); setSuppressionKnown(true); } }, [raised.edFlag]);
 
   useEffect(() => {
     let alive = true;
@@ -669,9 +678,12 @@ export default function NutritionTargetsScreen({ navigation, route }) {
       maintenanceKcal: Number(rawResults.maintenanceKcal ?? rawResults.tdee),
     }, [savedFloorInputs, lastCalcInputs]);
   }, [rawResults, engineBase, savedFloorInputs, lastCalcInputs]);
-  const chooseActive = !suppressed && !!bounds?.canChoose;
+  // Founder ruling 24 Dec 2026: a concerning Wellbeing check score hides the slider and the status row as an open flag
+  // does. On the target itself it only ever raises: a chosen place below the engine's target goes back up to it, a place
+  // at or above it stays (raisedPosition here, the saved row in the effect below).
+  const chooseActive = !suppressed && !raised.scoffHeld && !!bounds?.canChoose;
   const committedKcal = engineBase
-    ? resolveChosenTarget({ position, suppressed, bounds, targetKcal: engineBase.targetKcal })
+    ? resolveChosenTarget({ position: raisedPosition(position, raised.scoffHeld), suppressed, bounds, targetKcal: engineBase.targetKcal })
     : null;
   const shownKcal = chooseActive && dragKcal != null ? dragKcal : committedKcal;
   const results = useMemo(
@@ -729,15 +741,17 @@ export default function NutritionTargetsScreen({ navigation, route }) {
   // when a flag is raised) saves the engine's target back; the screen shows it.
   const revertedRef = useRef(null);
   useEffect(() => {
-    if (!suppressionKnown || !suppressed || !engineBase || !rawResults || !user?.id) return;
+    if (!suppressionKnown || (!suppressed && !raised.scoffHeld) || !engineBase || !rawResults || !user?.id) return;
     if (Number(rawResults.targetKcal) === Number(engineBase.targetKcal)) return;
+    // A concerning score alone: raise only.
+    if (!suppressed && !(Number(rawResults.targetKcal) < Number(engineBase.targetKcal))) return;
     if (revertedRef.current === rawResults.targetKcal) return;
     revertedRef.current = rawResults.targetKcal;
     setResults(applyChoiceToResults(rawResults, engineBase, engineBase.targetKcal, effInputs, null));
     setPosition(0);
     enforceEnergyChoice(user.id).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [suppressionKnown, suppressed, engineBase, rawResults]);
+  }, [suppressionKnown, suppressed, raised.scoffHeld, engineBase, rawResults]);
 
   const handleTrainingStatus = useCallback(async (next) => {
     const prev = trainingStatus;
@@ -850,7 +864,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
         maintenanceKcal: Number(calculatedTargets.maintenanceKcal ?? calculatedTargets.tdee),
       }, [savedFloorInputs, inputsSnap]);
       const chosenNow = resolveChosenTarget({
-        position: storedPosition, suppressed: suppressedNow, bounds: boundsNow, targetKcal: engineBaseNow.targetKcal,
+        position: raisedPosition(storedPosition, raised.scoffHeld), suppressed: suppressedNow, bounds: boundsNow, targetKcal: engineBaseNow.targetKcal,
       });
       const finalTargets = applyChoiceToResults(targets, engineBaseNow, chosenNow, savedFloorInputs ?? inputsSnap, boundsNow);
       const appliedPosition = suppressedNow ? 0 : choicePosition(chosenNow, engineBaseNow.targetKcal);
@@ -1296,8 +1310,8 @@ export default function NutritionTargetsScreen({ navigation, route }) {
           </View>
 
           {/* D226: private training status. Shown nowhere else, and hidden
-              under calm mode or an open ED flag. */}
-          {!suppressed ? (
+              under calm mode, an open ED flag or a concerning Wellbeing check score. */}
+          {!suppressed && !raised.scoffHeld ? (
             <View style={styles.formGroup}>
               <Type role="label">Training status</Type>
               <PillGroup

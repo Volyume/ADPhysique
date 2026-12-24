@@ -23,6 +23,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import useReturnToTab from '../hooks/useReturnToTab';
 import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
+import useRaisedSafety from '../hooks/useRaisedSafety';
 import {
   View, StyleSheet, Keyboard,
   ActivityIndicator, ScrollView, useWindowDimensions,
@@ -76,6 +77,7 @@ import {
   SEARCH_TABS, selectTabRows, rankByPersonalHistory, mergePersonalMatches,
 } from '../lib/food/searchTabs';
 import { searchFoods } from '../lib/food/waterfall';
+import { searchNotice } from '../lib/food/searchOutcome';
 import NetInfo from '@react-native-community/netinfo';
 import { resolveFoodRefs } from '../lib/food/sources/localCache';
 // Campaign 17A job 6: the ONE exclusion predicate, at the food-ref level.
@@ -277,10 +279,21 @@ export default function FoodSearchScreen({ navigation, route }) {
   // The waterfall returns [] for both (live sources time out to [] silently),
   // so on an empty result we probe connectivity, mirroring ScanBarcodeScreen.
   const [searchOffline, setSearchOffline] = useState(false);
+  // null | 'online' (the online library did not answer) | 'error' (the search
+  // did not finish). Either way the list is not the whole answer (searchNotice).
+  const [searchFailure, setSearchFailure] = useState(null);
+  const [searchAttempt, setSearchAttempt] = useState(0); // bumped by Try again
   const [picker, setPicker] = useState(null);
   const [suggestions, setSuggestions] = useState([]);
   const [suggestLoading, setSuggestLoading] = useState(false);
-  const [suggestMeta, setSuggestMeta] = useState(null);
+  const [loadedMeta, setSuggestMeta] = useState(null);
+  // Item 42: a score or flag raised since these reads withholds what is left on this render.
+  const raised = useRaisedSafety(userId);
+  const raisedAny = raised.scoff || raised.edFlag;
+  const suggestMeta = useMemo(
+    () => (raisedAny && loadedMeta?.hasTargets ? { ...loadedMeta, figuresWithheld: true, remainingKcal: null } : loadedMeta),
+    [raisedAny, loadedMeta],
+  );
   const [loggingMealId, setLoggingMealId] = useState(null);
   const [savingMeal, setSavingMeal] = useState(false);
   const savingMealRef = useRef(false);
@@ -629,12 +642,15 @@ export default function FoodSearchScreen({ navigation, route }) {
     } finally {
       setSuggestLoading(false);
     }
-  }, [userId, userProfile, entryDate, mealSlot, suggestFoodCandidates, dislikeRefs]);
+  // raisedAny: sized and ordered again, without what is left, once something is raised.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, userProfile, entryDate, mealSlot, suggestFoodCandidates, dislikeRefs, raisedAny]);
 
   useFocusEffect(useCallback(() => { loadBrowse(); }, [loadBrowse]));
   // ED-safety: the Suggested tab is named for what is left only when the day's figures may show. It reads
   // "Meal ideas" until readRemainingToday says so, and stays that way on a withheld or failed read.
-  const [figuresShown, setFiguresShown] = useState(false);
+  const [loadedShown, setFiguresShown] = useState(false);
+  const figuresShown = loadedShown && !raisedAny;
   useFocusEffect(useCallback(() => {
     let active = true;
     (async () => {
@@ -676,19 +692,32 @@ export default function FoodSearchScreen({ navigation, route }) {
       setResults([]);
       setSearching(false);
       setSearchOffline(false);
+      setSearchFailure(null);
       return;
     }
     const requestId = searchRequestRef.current + 1;
     searchRequestRef.current = requestId;
     setSearching(true);
+    setSearchFailure(null);
+    // A newer query, or leaving the screen, cancels this one's online request.
+    const abort = new AbortController();
     debounceRef.current = setTimeout(async () => {
+      let failure = null;
+      let own = []; // the phone's matches, kept if the rest fails
       try {
-        const rows = await searchFoods(userId, q, { limit: 25 });
+        const rows = await searchFoods(userId, q, {
+          limit: 25,
+          signal: abort.signal,
+          typed: true,
+          onLocal: (rows) => { own = rows; if (rows.length > 0 && searchRequestRef.current === requestId) setResults(rows); },
+          onOnlineFailure: () => { failure = 'online'; },
+        });
         if (searchRequestRef.current !== requestId) return;
         setResults(rows);
-        // Only the no-hit case is ambiguous. A saved-food (local) hit means
-        // we answered without needing the network, so never flag offline then.
-        if (rows.length === 0) {
+        setSearchFailure(failure);
+        // Only a no-hit or failed search is ambiguous. A saved-food (local) hit
+        // that needed no network is never flagged offline.
+        if (rows.length === 0 || failure) {
           let offline = false;
           try {
             const state = await NetInfo.fetch();
@@ -703,8 +732,9 @@ export default function FoodSearchScreen({ navigation, route }) {
             // settled query, and only when the device was online. An empty
             // result with no network says nothing about the food database.
             // Length only, never text.
+            // Nor does one the online library did not answer.
             if (!offline) {
-              try { trackNow('food_search_empty', { query_length: toBucket('count', q.length) }); } catch (_) { /* telemetry never blocks search */ }
+              try { if (!failure) trackNow('food_search_empty', { query_length: toBucket('count', q.length) }); } catch (_) { /* telemetry never blocks search */ }
             }
           }
         } else if (searchRequestRef.current === requestId) {
@@ -713,14 +743,18 @@ export default function FoodSearchScreen({ navigation, route }) {
       } catch (e) {
         logError('FoodSearchScreen.search', e, { queryLength: q.length });
         if (searchRequestRef.current !== requestId) return;
-        setResults([]);
+        setResults(own);
         setSearchOffline(false);
+        setSearchFailure('error');
       } finally {
         if (searchRequestRef.current === requestId) setSearching(false);
       }
     }, 250);
-    return () => debounceRef.current && clearTimeout(debounceRef.current);
-  }, [query, userId]);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      abort.abort();
+    };
+  }, [query, userId, searchAttempt]);
 
   // LOC-865 (F-269): the search box is focused the moment the screen opens (so typing is
   // the first move), which means the keyboard can be up when a food is chosen. It is put
@@ -1654,6 +1688,27 @@ export default function FoodSearchScreen({ navigation, route }) {
     );
   }
 
+  const retrySearch = () => setSearchAttempt((n) => n + 1);
+
+  // Over the matches found when the online library could not be asked: the list
+  // stands, and says it may not be all of it. (With no rows, renderEmpty says so.)
+  function renderSearchNotice() {
+    if (query.trim().length < 2 || searching || listData.length === 0) return undefined;
+    const notice = searchNotice({ failure: searchFailure, offline: searchOffline, hasRows: true });
+    if (!notice) return undefined;
+    return (
+      <EmptyState
+        compact
+        icon={notice.icon}
+        title={notice.title}
+        text={notice.text}
+        actionLabel="Try again"
+        onAction={retrySearch}
+        actionAccessibilityLabel="Try the food search again"
+      />
+    );
+  }
+
   function renderEmpty() {
     // A live search with no hits: offer the custom-food fallback.
     if (query.trim().length >= 2) {
@@ -1673,12 +1728,27 @@ export default function FoodSearchScreen({ navigation, route }) {
           />
         );
       }
+      const notice = searchNotice({ failure: searchFailure, offline: searchOffline });
+      if (notice) {
+        return (
+          <EmptyState
+            icon={notice.icon}
+            title={notice.title}
+            text={notice.text}
+            actionLabel="Try again"
+            onAction={retrySearch}
+            actionAccessibilityLabel="Try the food search again"
+            secondaryLabel="Add custom food"
+            secondaryKind="action"
+            onSecondary={gotoCustomReplace}
+            secondaryAccessibilityLabel="Add custom food"
+          />
+        );
+      }
       return (
         <EmptyState
-          icon={searchOffline ? 'cloud-offline-outline' : 'search-outline'}
-          text={searchOffline
-            ? "You are offline, so live search cannot check the food library. Saved foods still work, or add a custom food."
-            : `No matches for "${query.trim()}".`}
+          icon="search-outline"
+          text={`No matches for "${query.trim()}".`}
           actionLabel="Add custom food"
           onAction={gotoCustomReplace}
           actionAccessibilityLabel="Add custom food"
@@ -2059,7 +2129,7 @@ export default function FoodSearchScreen({ navigation, route }) {
         renderItem={renderItem}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: spacing.xxxl, paddingHorizontal: side }}
-        ListHeaderComponent={aroundHeader}
+        ListHeaderComponent={aroundHeader ?? renderSearchNotice()}
         ListEmptyComponent={renderEmpty()}
         ListFooterComponent={
           activeTab !== 'custom' && query.trim().length >= 2 && results.length > 0 ? (

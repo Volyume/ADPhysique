@@ -394,9 +394,9 @@ export default function CoachProgress({ navigation, scrollRef, focusBody = false
               navigation.navigate('RecapStory', recentMonthRecapParams(earliestWorkoutAt));
             }}
           />
-          {/* Year of Lifts: the annual crown. F-240: always visible; until the
-              first session is a year old the row says when it opens
-              ("Opens on 3 Mar 2027") and a tap explains once in a toast. */}
+          {/* Year of Lifts: the annual crown. F-240: always visible; until it
+              opens (recapDoor.js) the row says how many workouts are left and
+              a tap explains once in a toast. */}
           <NavRow
             icon="calendar-outline"
             label="Year of lifts"

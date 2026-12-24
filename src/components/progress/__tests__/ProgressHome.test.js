@@ -239,14 +239,15 @@ describe('Strength, Personal best and the doors', () => {
     const rowByLabel = (r, label) => hosts(r, (n) => typeof n.props.onPress === 'function'
       && typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(label))[0];
 
-    test('under a year and under ten sessions: both rows show, with "N workouts to go" and "Opens on <date>"', () => {
+    test('under a year and under ten sessions: both rows show, each with "N workouts to go"', () => {
       const { r } = mount('normal', { sessionCount: 4, earliestWorkoutAt: NOW - 30 * DAY_MS });
       const text = allText(r);
       expect(text).toContain('Recaps');
       // lead ruling 2026-12-23: the screens say "workout".
       expect(text).toContain('6 workouts to go');
+      // lead ruling 2026-12-24: Year of lifts waits for ten workouts, not a year.
+      expect(text.match(/6 workouts to go/g)).toHaveLength(2);
       expect(text).toContain('Year of lifts');
-      expect(text).toMatch(/Opens on \d{1,2} [A-Z][a-z]{2} \d{4}/);
       expect(text.lastIndexOf('Year of lifts')).toBeGreaterThan(text.lastIndexOf('Recaps'));
     });
 
@@ -254,10 +255,10 @@ describe('Strength, Personal best and the doors', () => {
       expect(allText(mount('normal', { sessionCount: 9 }).r)).toContain('1 workout to go');
     });
 
-    test('no workouts at all: the Year row says "Opens after a year of training"', () => {
+    test('no workouts at all: the Year row says "10 workouts to go"', () => {
       const text = allText(mount('normal', { sessionCount: 0, earliestWorkoutAt: null, completedWorkoutCount: 0 }).r);
       expect(text).toContain('Year of lifts');
-      expect(text).toContain('Opens after a year of training');
+      expect(text.match(/10 workouts to go/g)).toHaveLength(2);
     });
 
     test('a locked Recaps or Year row is not tappable and draws no chevron', () => {

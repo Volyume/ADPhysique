@@ -12,7 +12,7 @@
  *   logged       the whole row filled (F-202), a filled ink box with a white
  *                tick, values in ink
  *   next         the set you are on: the row sits on the surface tint, its
- *                check is an empty box with a heavy ink outline and no tick
+ *                check is a box with a heavy amber outline and a muted tick
  *   pending      an empty box with the quiet outline (3:1 on white), not
  *                pressable
  * A value the coach prescribed and the person has not touched (a rep range
@@ -411,7 +411,7 @@ function CheckButton({ check, onPress, testID, label, busy, onMore }) {
       accessibilityActions={actions}
       onAccessibilityAction={onMore ? (e) => { if (e?.nativeEvent?.actionName === 'longpress') onMore(); } : undefined}
     >
-      {/* The check box: a filled ink box with a tick once logged, a heavy ink
+      {/* The check box: a filled ink box with a tick once logged, a heavy amber
           outline while it is the set you are on, the quiet outline while it is
           still to come. Shape and weight differ, so greyscale still tells them
           apart (F-188, F-189). */}
@@ -653,8 +653,10 @@ const styles = StyleSheet.create({
   checkDone: { backgroundColor: pv.color.doneFill, borderWidth: 2, borderColor: pv.color.doneFill },
   // The outstanding set's check box outline clears 3:1 (F-188).
   checkPending: { borderWidth: 1.5, borderColor: pv.color.outline },
-  // The active set's check box outline, heavier than the pending one (F-189).
-  checkNext: { borderWidth: 2, borderColor: pv.color.ink },
+  // The active set's check box outline: heavier than the pending one (F-189) and, by the owner's order of 24 Dec 2026, in
+  // the accent, so the set you are on is the one lit box. `amberGraphic` is the amber of the progress bar on dark and
+  // its 3:1 shade on light, where the bright amber is 1.9:1.
+  checkNext: { borderWidth: 2, borderColor: pv.color.amberGraphic },
   checkCol: { width: SET_COLUMNS.check, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   // Out of the row's flow, so a filmed set's row keeps the same columns as every other row.
   clipDot: { position: 'absolute', top: 2, right: SET_COLUMNS.check, alignItems: 'center', justifyContent: 'center' },

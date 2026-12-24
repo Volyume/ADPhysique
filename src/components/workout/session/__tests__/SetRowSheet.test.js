@@ -297,13 +297,10 @@ describe('SetRowSheet, Set type', () => {
     expect(byTestId(render({ onChangeType: jest.fn() }), 'volyume-setrow-sheet-type')).toBeUndefined();
   });
 
-  test('the row names the current type and the options stay hidden until it is tapped', () => {
+  // RE-PINNED 24 Dec 2026: the types were a list behind a row, three taps from the set number; they are chips now, two.
+  test('every type is there at once, the current one named and chosen', () => {
     const tree = render({ typeOptions: OPTIONS, setType: 'warmup', onChangeType: jest.fn() });
-    const row = byTestId(tree, 'volyume-setrow-sheet-type');
-    expect(row.props.accessibilityLabel).toBe('Set type, Warm-up');
-    expect(flat(row.props.style).minHeight).toBe(56);
-    expect(byTestId(tree, 'volyume-setrow-sheet-type-straight')).toBeUndefined();
-    press(tree, 'volyume-setrow-sheet-type');
+    expect(byTestId(tree, 'volyume-setrow-sheet-type').props.accessibilityLabel).toBe('Set type, Warm-up');
     OPTIONS.forEach((o) => expect(byTestId(tree, `volyume-setrow-sheet-type-${o.value}`)).toBeDefined());
   });
 
@@ -311,7 +308,6 @@ describe('SetRowSheet, Set type', () => {
     const onChangeType = jest.fn();
     const onClose = jest.fn();
     const tree = render({ typeOptions: OPTIONS, setType: 'straight', onChangeType, onClose });
-    press(tree, 'volyume-setrow-sheet-type');
     press(tree, 'volyume-setrow-sheet-type-warmup');
     expect(onChangeType).toHaveBeenCalledWith('warmup');
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -322,7 +318,6 @@ describe('SetRowSheet, Set type', () => {
     const onChangeType = jest.fn();
     const onClose = jest.fn();
     const tree = render({ typeOptions: OPTIONS, setType: 'straight', onChangeType, onClose });
-    press(tree, 'volyume-setrow-sheet-type');
     press(tree, 'volyume-setrow-sheet-type-straight');
     expect(onChangeType).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -330,13 +325,12 @@ describe('SetRowSheet, Set type', () => {
 
   test('the options are radios with the current one selected and a spoken description', () => {
     const tree = render({ typeOptions: OPTIONS, setType: 'dropset', onChangeType: jest.fn() });
-    press(tree, 'volyume-setrow-sheet-type');
     const drop = byTestId(tree, 'volyume-setrow-sheet-type-dropset');
     expect(drop.props.accessibilityRole).toBe('radio');
-    expect(drop.props.accessibilityState.selected).toBe(true);
+    expect(drop.props.accessibilityState.checked).toBe(true);
     expect(drop.props.accessibilityLabel).toBe('Drop set. Reduce the weight and keep going.');
-    expect(byTestId(tree, 'volyume-setrow-sheet-type-straight').props.accessibilityState.selected).toBe(false);
-    expect(flat(drop.props.style).minHeight).toBe(56);
+    expect(byTestId(tree, 'volyume-setrow-sheet-type-straight').props.accessibilityState.checked).toBe(false);
+    expect(flat(drop.props.style).minHeight).toBeGreaterThanOrEqual(48);
   });
 
   test('a missing setType reads as Working', () => {
@@ -344,15 +338,16 @@ describe('SetRowSheet, Set type', () => {
     expect(byTestId(tree, 'volyume-setrow-sheet-type').props.accessibilityLabel).toBe('Set type, Working');
   });
 
-  test('the list is closed again when the sheet reopens', () => {
-    const props = { typeOptions: OPTIONS, setType: 'straight', onChangeType: jest.fn() };
+  // RE-PINNED 24 Dec 2026 (was "the list is closed again when the sheet reopens"): with no list to close, what must not
+  // carry over is the previous row's choice.
+  test('reopened for another set, the sheet shows that set\'s own type', () => {
+    const props = { typeOptions: OPTIONS, setType: 'warmup', onChangeType: jest.fn() };
     let tree;
     act(() => { tree = create(sheet(props)); });
-    press(tree, 'volyume-setrow-sheet-type');
-    expect(byTestId(tree, 'volyume-setrow-sheet-type-warmup')).toBeDefined();
     act(() => tree.update(sheet({ ...props, visible: false })));
-    act(() => tree.update(sheet(props)));
-    expect(byTestId(tree, 'volyume-setrow-sheet-type-warmup')).toBeUndefined();
+    act(() => tree.update(sheet({ ...props, setType: 'straight' })));
+    expect(byTestId(tree, 'volyume-setrow-sheet-type-straight').props.accessibilityState.checked).toBe(true);
+    expect(byTestId(tree, 'volyume-setrow-sheet-type-warmup').props.accessibilityState.checked).toBe(false);
   });
 });
 

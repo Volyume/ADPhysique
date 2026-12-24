@@ -46,7 +46,7 @@ describe('wiring (source guards)', () => {
 
   test('the Diary withholds from the one helper, starts withheld, and passes it on', () => {
     const src = read('screens/DiaryScreen.js');
-    expect(src).toMatch(/const \[figuresWithheld, setFiguresWithheld\] = useState\(true\);/);
+    expect(src).toMatch(/const \[loadedWithheld, setFiguresWithheld\] = useState\(true\);\n\s+const figuresWithheld = loadedWithheld \|\| raised\.scoff \|\| raised\.edFlag;/);
     expect(src).toMatch(/setFiguresWithheld\(withholdsFiguresWiderChain\(deriveSafetyState\(\{ mode: calmRaw, edFlag, scoffScore \}\)\)\);/);
     expect(src).toMatch(/scoffScore: s\.userProfile\?\.scoffScore,/);
     expect(src).toMatch(/<NutritionSummary[\s\S]*?withheld=\{figuresWithheld\}[\s\S]*?\/>/);

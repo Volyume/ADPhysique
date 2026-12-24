@@ -61,6 +61,9 @@ function DragProbe({ drag, valueRef }) {
   return null;
 }
 
+// One row is open at a time: opening a second closes the first, as in the phone's own lists.
+let openRow = null;
+
 export default function SwipeableSetRow({ swipe, blockEdge, onLayout, animateIn = false, children }) {
   const t = useTheme();
   const reduceMotion = useAppStore((st) => st.accessibility?.reduceMotion);
@@ -94,13 +97,15 @@ export default function SwipeableSetRow({ swipe, blockEdge, onLayout, animateIn 
         onPress={() => closeThen(swipeRef.current?.onDelete)}
       >
         <Icon name="close" role="row" color={t.colors.onError} />
-        <Type role="detail" tone="onInk">Delete</Type>
+        <Type role="detail" style={{ color: t.colors.onError }}>Delete</Type>
       </Press>
     </View>
   ), [closeThen, t.colors.surface2, t.colors.errorFill, t.colors.onError]);
 
   // A swipe released past most of the row is the full swipe: the row opens, and the delete runs.
   const onWillOpen = useCallback(() => {
+    if (openRow && openRow !== ref.current) { try { openRow.close?.(); } catch (_) { /* best effort */ } }
+    openRow = ref.current;
     const width = widthRef.current;
     if (width > 0 && dragRef.current <= -(width * FULL_SWIPE_SHARE)) {
       closeThen(swipeRef.current?.onDelete);

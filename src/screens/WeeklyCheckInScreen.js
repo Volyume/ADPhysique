@@ -409,8 +409,14 @@ export default function WeeklyCheckInScreen({ navigation }) {
   // known) removes the judgement words; `withholdWeight` (an open flag, a
   // failed read, not yet known; never calm alone) removes the trend weight.
   const safety = useSafetyState(user?.id);
-  const quiet = safety.suppressed;
+  // Founder ruling 24 Dec 2026: a concerning Wellbeing check score takes away the same figures and judgement words. It
+  // does NOT join `withholdWeight`, which also drops the food question: that answer feeds the safety detector, so a
+  // person whose score is concerning is still asked it (with no calorie figure beside it).
+  const scoreWithheld = safety.scoffPositive === true;
+  const quiet = safety.suppressed || scoreWithheld;
   const withholdWeight = withholdsWeightFigures(safety);
+  const withholdTrend = withholdWeight || scoreWithheld;
+  const scanHidden = photoScanSuppressed || scoreWithheld;
   const [scanEvidencePacket, setScanEvidencePacket] = useState(null);
   // F-080: "Not now" is remembered for the check-in week it was said in (the
   // week's start time, per person, on this device), so the offer is not shown
@@ -1018,18 +1024,18 @@ export default function WeeklyCheckInScreen({ navigation }) {
   useEffect(() => {
     let cancelled = false;
     if (!user?.id) return undefined;
-    if (photoScanSuppressed) {
+    if (scanHidden) {
       setScanEvidencePacket(null);
       return undefined;
     }
     (async () => {
       try {
         const [scan, lastOutput, recentWeights] = await Promise.all([
-          getProgressScanCoachSummary(user.id, { suppressed: photoScanSuppressed }),
+          getProgressScanCoachSummary(user.id, { suppressed: scanHidden }),
           getLatestCoachOutput(user.id).catch(() => null),
           getMorningWeightsLast14Days(user.id).catch(() => []),
         ]);
-        const note = resolveProgressScanCoachNote({ scan, suppressed: photoScanSuppressed });
+        const note = resolveProgressScanCoachNote({ scan, suppressed: scanHidden });
         // Engine formula (weeklyCoach.js): ewma now vs ewma seven days ago,
         // >= 3 readings, rounded to 2 dp; null (classifier: 'unknown',
         // assessment 'inconclusive') when there is not enough weight data.
@@ -1052,7 +1058,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
       }
     })();
     return () => { cancelled = true; };
-  }, [user?.id, photoScanSuppressed]);
+  }, [user?.id, scanHidden]);
 
   // F-080: read which week's scan offer was dismissed. Best effort: a failed
   // read leaves the offer showing (it is optional and harmless), never blocks.
@@ -1114,7 +1120,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
   // the packet to resolve so the prompt cannot flash on then vanish once a
   // valid scan is discovered.
   const scanOfferDismissed = scanOfferDismissedWeek === String(weekStart.getTime());
-  const showScanPrompt = !photoScanSuppressed && scanOfferRead && !scanOfferDismissed
+  const showScanPrompt = !scanHidden && scanOfferRead && !scanOfferDismissed
     && !!scanEvidencePacket
     && (scanEvidencePacket.status === 'no_scan_ever' || scanEvidencePacket.status === 'no_recent_scan');
 
@@ -1542,7 +1548,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
                     promises days and the engine credits one weigh-in per
                     local day. */}
                 <Type role="body">
-                  {weightSummaryLine({ days: weighInsThisWeek, trendText: trendKg && !withholdWeight ? formatBodyWeightShort(trendKg, bwu) : null })}
+                  {weightSummaryLine({ days: weighInsThisWeek, trendText: trendKg && !withholdTrend ? formatBodyWeightShort(trendKg, bwu) : null })}
                 </Type>
                 {!alreadyLoggedToday && (
                   <Type role="detail" tone="muted" style={styles.hint}>Not yet today</Type>
@@ -1608,7 +1614,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
             the screen derived it, exactly as on the quick card. */}
         {hasNutritionTarget && withholdWeight ? null : hasNutritionTarget ? (
           <Question label="Calorie target: how did you get on?">
-            {autoDerived.calsMeta ? (
+            {autoDerived.calsMeta && !scoreWithheld ? (
               autoDerived.calsMeta.daysLogged > 0 ? (
                 <Type role="sub" tone="muted" style={styles.note}>
                   From your diary: {autoDerived.calsMeta.daysLogged} of 7 days logged,
@@ -1863,7 +1869,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
         label: 'Weight',
         // F-080: one line, days logged and the trend once each; the trend is
         // dropped when withholdWeight holds, exactly as before.
-        value: weightSummaryLine({ days: weighInsThisWeek, trendText: trendKg && !withholdWeight ? formatBodyWeightShort(trendKg, bwu) : null }),
+        value: weightSummaryLine({ days: weighInsThisWeek, trendText: trendKg && !withholdTrend ? formatBodyWeightShort(trendKg, bwu) : null }),
       },
       // Progress scan context row (integration-plan.md §5): read-only,
       // shown only when a valid packet exists for this window; absent
@@ -1897,7 +1903,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
           </Type>
           {/* F3-2 (N-020, 2026-12-20): the word "trend" is said once, here where the quick card first shows a trend
               figure. Not drawn when the figure is withheld (withholdWeight) or there is none. */}
-          {trendKg && !withholdWeight && weighInsThisWeek > 0 ? (
+          {trendKg && !withholdTrend && weighInsThisWeek > 0 ? (
             <Type role="detailSmall" tone="muted" style={styles.provenance} testID="trend-explained">
               Trend is your weight with the daily ups and downs smoothed out.
             </Type>

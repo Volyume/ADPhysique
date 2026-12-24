@@ -20,7 +20,7 @@
 // Comma-decimal tolerance on typed input (pre-release sweep 2026-07-27, B1).
 import { parseDecimalInput } from './parseDecimalInput';
 
-import { stoneLbsToKg, parseBodyWeightToKg, formatBodyWeight } from './units';
+import { stoneLbsToKg, parseBodyWeightToKg, formatBodyWeight, lengthToCm, cmToLength } from './units';
 import { formatWeightAmount } from './bodyMetricsDisplay';
 import { localDayKey } from './dayKey';
 // A7 (pre-release sweep 2026-07-27): explicit calendar-validity check for the
@@ -136,6 +136,24 @@ export const CIRCUMFERENCE_FIELDS = [
 ];
 
 /**
+ * An edit shows a stored measurement to one decimal in the person's unit. A box
+ * left as shown keeps the stored centimetres, so editing a note (or anything
+ * else) never moves a measurement by rounding.
+ * @param {object} data   validateBodyMetricForm's `data` (centimetres)
+ * @param {?object} entry the entry being edited, keyed by the form keys
+ * @returns {object} `data`, with untouched measurements restored
+ */
+export function keepStoredLengths(data, entry, lengthUnit = 'cm') {
+  if (!entry) return data;
+  const out = { ...data };
+  for (const { key, dbField } of CIRCUMFERENCE_FIELDS) {
+    if (out[dbField] == null || entry[key] == null) continue;
+    if (out[dbField] === lengthToCm(cmToLength(entry[key], lengthUnit), lengthUnit)) out[dbField] = entry[key];
+  }
+  return out;
+}
+
+/**
  * Pure save-gate for a body-metric form. Returns one of:
  *   { ok: true,  data }      — `data` is ready to hand to logBodyMetric()
  *   { ok: false, message }   — a calm, British-English reason for the toast
@@ -145,7 +163,7 @@ export const CIRCUMFERENCE_FIELDS = [
  * non-finite, non-positive or outside a realistic range fails the whole save,
  * so an impossible figure is never stored.
  */
-export function validateBodyMetricForm(form, { bwu, nowMs = Date.now() } = {}) {
+export function validateBodyMetricForm(form, { bwu, lengthUnit = 'cm', nowMs = Date.now() } = {}) {
   const f = form || {};
   const data = { notes: f.notes || null };
 
@@ -205,12 +223,12 @@ export function validateBodyMetricForm(form, { bwu, nowMs = Date.now() } = {}) {
     hasValidField = true;
   }
 
-  // Circumference measurements (cm).
+  // Circumference measurements, typed in `lengthUnit`, checked and kept in cm.
   for (const { key, dbField, label } of CIRCUMFERENCE_FIELDS) {
     if (f[key] !== '' && f[key] != null) {
-      const n = parseDecimalInput(f[key]);
+      const n = lengthToCm(parseDecimalInput(f[key]), lengthUnit);
       if (!isValidCircumferenceCm(n)) {
-        return { ok: false, message: `That ${label} measurement looks off. Enter a realistic figure in cm.` };
+        return { ok: false, message: `That ${label} measurement looks off. Enter a realistic figure in ${lengthUnit === 'in' ? 'inches' : 'cm'}.` };
       }
       data[dbField] = n;
       hasValidField = true;

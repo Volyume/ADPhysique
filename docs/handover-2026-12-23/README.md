@@ -2,6 +2,13 @@
 
 Everything the cloud session held that was not already in the repo is in this folder. Nothing here is live code.
 
+## 24 December
+
+Version 4.7.1 (iOS build 19) was submitted to TestFlight from `5423e237d`. `main` is ahead of that build
+(`a4382f3c0`, `1930df3fa`, `5c7e6c1c2`). Nothing has been seen on an iPhone. The live handover is
+`docs/ux-world-class-audit-2026-07-09/_HANDOVER-AND-RESUME.md`; the lines below are as they stood on 23 December,
+except the video count.
+
 ## Where the work stands
 
 - UX review of the whole app (D255, D256): every fix is on `main`, all project checks pass and Main CI is green.
@@ -25,7 +32,7 @@ Everything the cloud session held that was not already in the repo is in this fo
 
 - The videos live on the `exercise-loops` branch (never merge it into `main`). The app reads `manifest.json` and the
   files from that branch through `src/lib/exerciseLoops.js`; a new batch on the branch needs no import and no app
-  change. 296 are there; the other 627 arrive in batches from the founder's separate Claude chat.
+  change. All 923 are there (24 December), one for every library exercise.
 - Nothing is uploaded anywhere and nothing is paid for (founder: "No. We are not paying for storage").
 - Exercise text and tags already match the narration (`8224f106`). No weight plate equipment value (D253).
 - `import-exercise-videos.mjs.txt` and `import-exercise-videos.yml.txt` are the re-runnable import written in case

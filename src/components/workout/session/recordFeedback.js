@@ -130,6 +130,33 @@ export function recordSetText(record) {
 }
 
 /**
+ * What the record beat, in the figure it beat it in ("was 60 kg", "was 6 reps"), or '' when there was nothing to beat
+ * or the record's own words already compare another figure (a companion of the heaviest lift).
+ */
+export function recordWasText(record) {
+  const before = num(record?.previousValue);
+  if (before == null || Number(before) <= 0) return '';
+  const load = isPounds(record.displayUnits) ? showLoad(record.previousValue, 'lbs')
+    : kg(record.previousValue, { units: record.units || 'kg', maxDp: record.type === '1rm_estimate' ? 1 : undefined });
+  switch (record.type) {
+    case 'most_reps_at_weight': return `was ${before} ${before === '1' ? 'rep' : 'reps'}`;
+    case '1rm_estimate':
+    case 'heaviest_weight':
+    case 'least_assistance':
+    case 'best_weight_at_reps': return `was ${load}`;
+    default: return '';
+  }
+}
+
+/** Every record the set broke with what it beat, one line each, for the Records tab's own banner. */
+export function recordLinesWithBefore(record) {
+  return recordsOf(record).map((r) => {
+    const full = { displayUnits: record.displayUnits, units: record.units, ...r };
+    return [recordText(full), recordWasText(full)].filter(Boolean).join(', ');
+  }).filter(Boolean);
+}
+
+/**
  * The approved personal-best toast ("New personal best: 34 kg × 9", LOC-863): shown once a real record is
  * earned, never for a first lift (that stays quiet) and never under calm mode (the read fails closed: a
  * failed read shows nothing). `show` is the toast's own show(). `action` is the optional "Share" action
@@ -146,7 +173,8 @@ export function toastRecord(record, show, action = null) {
   getWellbeingMode()
     .then((m) => {
       if (isCalm(m)) return;
-      const message = `New personal best: ${text}`;
+      // It says what was beaten, so the record is understood without opening anything.
+      const message = [`New personal best: ${text}`, recordWasText(record)].filter(Boolean).join(', ');
       if (action) show(message, { action, duration: ACTION_HOLD_MS });
       else show(message);
     })

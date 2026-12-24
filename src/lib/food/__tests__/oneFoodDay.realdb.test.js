@@ -98,7 +98,11 @@ describe('one food on one day reads the same everywhere', () => {
     expect(r.trends[0].kcal_total).toBe(248);
 
     // Today (the 7 days ending that day): one logged day, the same figure.
-    expect(r.today).toEqual({ avgKcal: 248, daysLogged: 1, days: [{ entryDate: DAY, kcalTotal: 248 }] });
+    expect(r.today).toEqual({
+      avgKcal: 248, daysLogged: 1, days: [{ entryDate: DAY, kcalTotal: 248 }],
+      // One food is not a day's eating, so the coach's own figure leaves the day out (fullDays.js).
+      full: { avgKcal: null, daysLogged: 0, days: [], countsFullDays: true },
+    });
 
     // The weekly story (the 7 days ending 30 Nov): the same day, the same figure.
     expect(r.story.days).toEqual([{ entryDate: DAY, kcalTotal: 248 }]);

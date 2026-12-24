@@ -54,7 +54,10 @@ describe('Audit §15#1: WeeklyStoryScreen wiring', () => {
     // The catch-all error path must also suppress rather than risk a number
     // rendering over an undetected open flag.
     // LOC-872 (F-426): the label is the plain range (weekRangeText), not weekRangeLabel's "14 Sep to 20 Sep 2026".
-    expect(SCREEN).toMatch(/buildWeeklyStory\(\{ weekLabel: weekRangeText\(weekStart\), suppress: true \}\)/);
+    expect(SCREEN).toMatch(/setStoryInput\(\{ weekLabel: weekRangeText\(weekStart\), suppress: true \}\)/);
+    // RE-POINTED (ux-review item 42): the story is built at render, so a flag opened since the read suppresses at once,
+    // and so does a concerning Wellbeing check score (founder ruling 24 Dec 2026).
+    expect(SCREEN).toMatch(/buildWeeklyStory\(\{ \.\.\.storyInput, suppress: storyInput\.suppress \|\| raised\.edFlag \|\| raised\.scoffHeld \}\)/);
   });
 
   test('F-426: a plain subtitle, no "in one place", no old week label; the overline stays the shared SectionLabel', () => {

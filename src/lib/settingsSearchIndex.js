@@ -83,7 +83,7 @@ export const SETTINGS_SEARCH_INDEX = [
   { id: 'back-up-data', label: 'Back up your data to a file', words: 'backup back up json save copy export app data', route: 'SettingsData', where: 'Your data', icon: 'save-outline' },
   { id: 'restore-backup', label: 'Restore from backup', words: 'restore json file replace bring back', route: 'SettingsData', where: 'Your data', icon: 'cloud-upload-outline' },
   { id: 'restore-earlier-copy', label: 'Restore an earlier copy of your data', words: 'snapshot snapshots safety copies automatic update undo', route: 'Snapshots', where: 'Your data', icon: 'time-outline' },
-  { id: 'export-workouts', label: 'Export everything (CSV)', words: 'csv download spreadsheet sets food weight workouts export workout log', route: 'SettingsData', where: 'Your data', icon: 'download-outline' },
+  { id: 'export-workouts', label: 'Export everything (CSV)', words: 'csv download spreadsheet sets food weight workouts export workout log measurements body fat steps', route: 'SettingsData', where: 'Your data', icon: 'download-outline' },
   { id: 'handover-report', label: 'Coach handover report', words: 'pdf document gp doctor report share', route: 'SettingsData', where: 'Your data', icon: 'document-text-outline' },
   { id: 'import-app', label: 'Import from another app', words: 'hevy strong bring sessions over', route: 'Import', where: 'Your data', icon: 'swap-horizontal-outline' },
   { id: 'import-food', label: 'Import food history', words: 'myfitnesspal cronometer diary', route: 'SettingsData', where: 'Your data', icon: 'restaurant-outline' },

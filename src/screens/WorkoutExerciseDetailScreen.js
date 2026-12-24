@@ -44,6 +44,7 @@ import { exerciseNameFor, exerciseTypeOf, loadSemanticsOf } from '../lib/exercis
 import SegmentedControl from '../components/SegmentedControl';
 import useReturnToTab from '../hooks/useReturnToTab';
 import useTheme from '../hooks/useTheme';
+import useExerciseNote from '../hooks/useExerciseNote';
 import { redesignTokens as pv } from '../styles/theme';
 import SessionClock from '../components/workout/session/SessionClock';
 import GuideBody from '../components/workout/exerciseDetail/GuideBody';
@@ -188,6 +189,7 @@ export default function WorkoutExerciseDetailScreen() {
     return () => { cancelled = true; };
   }, [inWorkout, ctx?.exercise, exerciseId, userId, reloadKey]);
 
+  const { note: keptNote } = useExerciseNote(userId, exerciseId);
   const [tab, setTab] = useState(params.tab || 'history');
   const [focus, setFocus] = useState(params.focus || null);
   const [viewBefore, setViewBefore] = useState(!!params.viewBefore);
@@ -384,6 +386,7 @@ export default function WorkoutExerciseDetailScreen() {
       <GuideBody
         exercise={exercise}
         routineExercise={inWorkout ? ctx.routineExercise : null}
+        keptNote={keptNote}
         // The count the logger's header reads (Add set and Remove set included) when the logger publishes it.
         adjustedSetCount={inWorkout ? (ctx.targetSets ?? ctx.adjustedSetCount) : null}
         sessionAdjustment={inWorkout ? ctx.sessionAdjustment : null}

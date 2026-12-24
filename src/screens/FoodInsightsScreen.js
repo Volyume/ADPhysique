@@ -63,7 +63,8 @@ import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import {
   getRollupsForRange, getFoodEntriesForRange,
 } from '../lib/food/db';
-import { localDayKey, parseLocalDay } from '../lib/dayKey';
+import { localDayKey, parseLocalDay, todayLocalKey } from '../lib/dayKey';
+import { fullDaysOf } from '../lib/food/fullDays';
 import { getNutritionTargets } from '../lib/database';
 import { readDayBankContext } from '../lib/food/remainingToday';
 import { resolveEffectiveTargets } from '../lib/food/effectiveTargets';
@@ -81,6 +82,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { logError } from '../lib/errorLog';
 import * as haptics from '../lib/haptics';
 import useSafetyState from '../hooks/useSafetyState';
+import { withholdsFiguresWiderChain } from '../lib/safetyState';
 
 function isoDate(d) { return localDayKey(d.getTime()); } // TZ-1: local calendar day
 function shift(d, days) {
@@ -137,6 +139,9 @@ export default function FoodInsightsScreen({ navigation, route }) {
   useReturnToTab(navigation, route);
   const { user } = useAppStore(useShallow((s) => ({ user: s.user })));
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
+  // The person's own Display settings for these two lines, as the food sheet reads them.
+  const showSugar = useAppStore((s) => s.accessibility?.showSugar !== false);
+  const showSalt = useAppStore((s) => s.accessibility?.showSodium !== false);
   const energyWord = energyUnit === 'kj' ? 'kilojoules' : 'calories';
   const userId = user?.id;
   const userProfile = useAppStore((s) => s.userProfile);
@@ -146,6 +151,7 @@ export default function FoodInsightsScreen({ navigation, route }) {
   // OR a failed read OR not yet known, so it fails closed.
   const safety = useSafetyState(userId);
   const quiet = safety.suppressed;
+  const bankClosed = withholdsFiguresWiderChain(safety);
   // CP-10 batch E (2026-07-10): live theme (src/hooks/useTheme.js). This
   // screen renders its rows via plain .map() inside a ScrollView (no
   // FlatList/FlashList/SectionList), so an unmemoised call matches
@@ -255,12 +261,18 @@ export default function FoodInsightsScreen({ navigation, route }) {
     return out;
   }, [rollups]);
 
+  // Averages are of full days only, as the coach's are: not today, and not a day that is part logged.
+  const fullByDate = useMemo(() => new Map(
+    fullDaysOf(rollups, { targetKcal: targets?.targetKcal, todayKey: todayLocalKey() }).map((r) => [r.entry_date, r]),
+  ), [rollups, targets]);
+
   // D249/D252: anything that judges ONE day uses that day's own target (the
   // stored target plus the day's gated delta; calories and carbs move, protein
   // and fat do not). Weekly averages and the target lines stay on the stored one.
   const dayTargets = useCallback(
-    (dayKey) => resolveEffectiveTargets(targets, { bankedDelta: bankContext ? bankContext.deltaFor(dayKey) : 0 }),
-    [targets, bankContext],
+    // Item 42: no bank moves a day once a score or flag is raised, as the next read will answer.
+    (dayKey) => resolveEffectiveTargets(targets, { bankedDelta: bankContext && !bankClosed ? bankContext.deltaFor(dayKey) : 0 }),
+    [targets, bankContext, bankClosed],
   );
 
   const adherence = useMemo(() => {
@@ -287,9 +299,9 @@ export default function FoodInsightsScreen({ navigation, route }) {
   // window (no extra query); macro-level only (the rollup carries no
   // sodium/sugar, and micronutrients are decision-gated).
   const nutrientAverages = useMemo(() => {
-    const windowRollups = days.map((d) => rollupByDate.get(d)).filter(Boolean);
+    const windowRollups = days.map((d) => fullByDate.get(d)).filter(Boolean);
     return summariseNutrients(windowRollups);
-  }, [days, rollupByDate]);
+  }, [days, fullByDate]);
 
   // Campaign 17B job 7. Every figure below this point is drawn from the days
   // that were actually logged, so the screen has to say how many that was
@@ -319,13 +331,13 @@ export default function FoodInsightsScreen({ navigation, route }) {
       const chunk = days.slice(i, i + 7);
       let sum = 0, n = 0;
       for (const d of chunk) {
-        const r = rollupByDate.get(d);
+        const r = fullByDate.get(d);
         if (r && r.entries_count > 0) { sum += r.kcal_total ?? 0; n++; }
       }
       weeks.push({ key: chunk[0], label: weekLabel(chunk[0]), kcal: n > 0 ? Math.round(sum / n) : 0, logged: n > 0 });
     }
     return weeks;
-  }, [days, rollupByDate, isWeekly]);
+  }, [days, rollupByDate, fullByDate, isWeekly]);
 
   // Calorie line trend (COMP-019 / VolyumeChart): one point per day across the
   // whole window. Unlike the per-day bar list (which has to aggregate weekly
@@ -371,7 +383,7 @@ export default function FoodInsightsScreen({ navigation, route }) {
     const avgOf = (isoList) => {
       let sum = 0, n = 0;
       for (const iso of isoList) {
-        const r = rollupByDate.get(iso);
+        const r = fullByDate.get(iso);
         if (r && r.entries_count > 0) { sum += r.kcal_total ?? 0; n++; }
       }
       return n > 0 ? { avg: Math.round(sum / n), n } : null;
@@ -382,7 +394,7 @@ export default function FoodInsightsScreen({ navigation, route }) {
     if (!current) return null;
     const delta = previous ? current.avg - previous.avg : null;
     return { current, previous, delta };
-  }, [rollupByDate, windowDays]);
+  }, [fullByDate, windowDays]);
   const periodIsWeek = windowDays === 7;
   const periodPhrase = periodIsWeek ? 'this week' : `over the last ${windowDays} days`;
   const periodHeadline = periodIsWeek ? 'This week' : `Last ${windowDays} days`;
@@ -508,7 +520,7 @@ export default function FoodInsightsScreen({ navigation, route }) {
               <Type role="value" tone="muted">{unitLabel}/day</Type>
             </View>
             <Type role="detail" tone="muted" style={styles.tight}>
-              Average over {periodAvg.current.n} {periodAvg.current.n === 1 ? 'day' : 'days'} logged{periodIsWeek ? ' this week' : ` in the last ${windowDays} days`}.
+              Average over {periodAvg.current.n} full {periodAvg.current.n === 1 ? 'day' : 'days'} logged{periodIsWeek ? ' this week' : ` in the last ${windowDays} days`}.
             </Type>
             {quiet ? null : periodAvg.delta != null ? (
               <Type role="detail" tone="muted" style={styles.tight}>
@@ -517,7 +529,7 @@ export default function FoodInsightsScreen({ navigation, route }) {
                   : `${formatEnergy(Math.abs(periodAvg.delta), energyUnit)} ${unitLabel}/day ${periodAvg.delta > 0 ? 'more' : 'less'} than the ${periodIsWeek ? 'week' : `${windowDays} days`} before.`}
               </Type>
             ) : (
-              <Type role="detail" tone="muted" style={styles.tight}>No logged days before that to compare.</Type>
+              <Type role="detail" tone="muted" style={styles.tight}>No full days before that to compare.</Type>
             )}
           </Block>
         ) : null}
@@ -739,7 +751,7 @@ export default function FoodInsightsScreen({ navigation, route }) {
               {/* F-286: the "This week" card above already says how many days this covers. */}
               {periodAvg?.current.n === nutrientAverages.days ? null : (
                 <Type role="detail" tone="muted" style={styles.tight}>
-                  Average over {nutrientAverages.days} {nutrientAverages.days === 1 ? 'day' : 'days'} logged.
+                  Average over {nutrientAverages.days} full {nutrientAverages.days === 1 ? 'day' : 'days'} logged.
                 </Type>
               )}
             </>
@@ -752,7 +764,10 @@ export default function FoodInsightsScreen({ navigation, route }) {
 
         {/* Ultimate-Audit item 16 (MN-1), D22 16b secondary surface: 7-day
             average, coverage-floor gated, awareness register. */}
-        <WeeklyMicronutrientsCard userId={userId} startDate={weeklyMicroStart} endDate={weeklyMicroEnd} />
+        <WeeklyMicronutrientsCard
+          userId={userId} startDate={weeklyMicroStart} endDate={weeklyMicroEnd}
+          showSugar={showSugar} showSalt={showSalt}
+        />
 
         {/* F-289: the export actions are for a window that has something to export. Two equal
             quiet actions, so neither reads as the screen's main button. */}

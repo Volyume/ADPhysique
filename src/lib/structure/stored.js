@@ -420,6 +420,15 @@ export function swapAllowed(plan, ref, row, before = null) {
   return r.verdict === 'ok';
 }
 
+/** The faults that keep an exercise out of a slot (swapAllowed false), for the reason beside it; empty when allowed. */
+export function swapFaults(plan, ref, row, before = null) {
+  const at = findExercise(plan, ref);
+  if (!at) return [];
+  const e = structureExerciseFromRow(row);
+  if (!e) return [{ code: 'C3', detail: 'no rulebook pattern' }];
+  return applyChange(plan, { kind: 'replaceExercise', ref: { sessionIndex: at.si, exerciseIndex: at.ei }, exercise: e }, { auto: true, before }).faults;
+}
+
 // ── R72: the facts after a change ─────────────────────────────────────────
 
 /**

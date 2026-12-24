@@ -254,3 +254,44 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 195. Type in a sheet (workout note, weigh-in, target weight, food amount), then close it by the backdrop. Expect: the keyboard stays up while typing and goes away when the sheet closes. CHECK ON iPhone.
 196. Meal plan, a day's builder: the Raw / Cooked switch and its help line. Expect: both fit on screen. Seen on the Android emulator.
 197. Logger on Android: tap a weight box, then press Back to put the keyboard away. Expect: the step bar (minus, plus, Next, OK, Log set) sits above the navigation bar, not over it. Fixed; not re-seen on the emulator after the fix.
+
+## 24 December 2026: iOS build 19 (version 4.7.1, on TestFlight)
+
+198. Food added raw, then logged again from Recents with one tap. Expect: the same raw amount and the same calories as the first time.
+199. Type 0,125 and 2,5 in gram and serving boxes, and preview a recipe at 2,5 servings. Expect: read as 0.125 and 2.5, never 125.
+200. Body metrics: delete today's weigh-in and save a new one within 8 seconds. Expect: the new one stays.
+201. Body weight in pounds: open a weigh-in and save it unchanged; in stone, tap a point on the chart. Expect: the figure does not move and no long decimal appears.
+202. In a workout, delete a set and Undo, shorten and Undo, and double tap Log set. Expect: later work is kept and no set appears twice.
+203. Edit a plan that has start weights and notes, adding a day. Expect: weights, notes and the new day are all there after saving.
+204. Settings, Your data: Clear workout history, then Sync now and reopen the app. Expect: the workouts do not come back.
+205. Open the Guide for Face Pull (Rope) and for two other exercises listed in docs/exercise-video-review-2026-12-24.md. Expect: each video plays.
+206. Settings, About. Expect: version 4.7.1 (this replaces step 176, which names 4.6.0).
+
+## 24 December 2026: on main after build 19, needs a new build
+
+207. Sign out and sign in again, then use a second phone: delete a set, a workout and a food on one. Expect: gone on the other; the plan is on the same progression week.
+208. Delete the workout that set a record. Expect: the earlier record comes back.
+209. On an assisted machine exercise, finish a good session and open the next. Expect: the advice speaks of less assistance, never of adding weight.
+210. Open a workout on dumbbells and on kettlebells. Expect: every suggested load is one the rack really has.
+211. Nutrition targets: add up protein, carbs and fat. Expect: they match the calorie target within rounding.
+212. With a test profile under 18, or under a BMI of 18.5, choose to lose fat. Expect: no calorie deficit is set.
+213. Read a weekly coaching decision. Expect: your own figures, what changes or stays, and when the next review is; no "Confidence: low" label.
+214. The same with calm mode on. Expect: no weight, calorie or rate figure anywhere in the decision.
+215. Coach tab after a check-in with too little data. Expect: "You have checked in this week" with the date your first review is due, or that it needs more morning weigh-ins. This replaces the second half of step 193.
+216. On a plan with a fixed exercise list, swap an exercise from the last row of the swap sheet. Expect: swapped in place, nothing added at the end.
+217. Open an exercise with no sets yet. Expect: a "Smart warm-up" card above the table; one tap adds warm-up rows with real loads; the card goes.
+218. Log sets until the table scrolls. Expect: exercise name, actions, Best and Today and the column headings stay put.
+219. Edit a logged set and press Finish with the edit still open. Expect: the edit is saved and the set is not listed as unlogged.
+220. Turn the phone's Reduce Motion on and open an exercise Guide. Expect: the video starts by itself, muted. Turn Volyume's own reduced motion on: a play button instead (this replaces step 91).
+221. Open the Guide from the logger. Expect: the same set count as the logger and no eased-after-a-break card; the outline on the Guide button does not return.
+222. End a workout early, then delete it (and separately try Clear workout history with a workout running). Expect: no "ended early" mark left; the running workout is kept.
+223. On Today choose a different workout, close the app and reopen the same day. Expect: your choice is still shown.
+224. Settings, Your data, Sync now with a year of history. Expect: much faster than in build 19 (on the emulator a round went from 111 seconds to about 24).
+225. Finish a workout and share it: try each card, including Muscles and All PRs, in a square and a tall format. Expect: the wordmark and your chosen headline figure; nothing clipped or under the story interface.
+226. On the share screen scroll the choices, choose each sticker style, then save one. Expect: Share and Save stay at the foot; the saved sticker is transparent.
+227. Leave the share screen and come back; then turn calm mode on. Expect: your last choices are remembered (never weight progress), and calm mode shows nothing withheld.
+228. Weekly check-in. Expect: "Has anything changed in your week?" appears only rarely, is optional, and never in calm mode.
+229. After three weeks of missing more than a quarter of a plan's workouts, read the decision. Expect: an offer of a smaller plan; nothing changes unless you choose it.
+230. Log a set with a joint-pain answer after a workout, then open that exercise next time. Expect: the weight is held, not raised.
+231. Come back to an exercise after more than 45 days away. Expect: a lighter starting weight, not the old one.
+232. Clear workout history on one phone, then open a second phone on the same account. Expect: the workouts and their "ended early" marks are gone there too.

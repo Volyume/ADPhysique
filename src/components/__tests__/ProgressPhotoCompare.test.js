@@ -272,6 +272,17 @@ describe('ProgressPhotoCompare, suppression self-guard', () => {
     expect([...allTexts(tree), ...allLabels(tree)].join(' ')).not.toMatch(BANNED);
   });
 
+  // Founder ruling 24 Dec 2026: a concerning Wellbeing check score withholds the same, a lower one nothing.
+  test.each([[2, true], [1, false]])('a Wellbeing check score of %i: hidden is %s', async (scoffScore, hidden) => {
+    usePhotoSuppression.mockReturnValue(false);
+    useAppStore.mockImplementation((sel) => sel({ user: { id: 'u1' }, userProfile: { scoffScore }, accessibility: {} }));
+    let tree;
+    await act(async () => { tree = create(<ProgressPhotoCompare photos={[NEW, MID, OLD]} onClose={jest.fn()} />); });
+    await flush();
+    expect(flattenText(tree.toJSON()).includes('Comparison is hidden for now.')).toBe(hidden);
+    expect(paneImages(tree).length === 0).toBe(hidden);
+  });
+
   test('the close affordance is present in both states', async () => {
     const open = await render();
     expect(findByLabel(open, 'Close compare')).toBeDefined();

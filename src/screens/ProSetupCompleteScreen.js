@@ -36,6 +36,7 @@ import PlanExplainLines from '../components/PlanExplainLines';
 import { planReady } from '../lib/haptics';
 import { isCalm, WELLBEING_KEY } from '../lib/wellbeing';
 import { isPhotoSuppressed } from '../hooks/usePhotoSuppression';
+import useRaisedSafety from '../hooks/useRaisedSafety';
 import { BLOCK_START_SENTENCE } from '../lib/blockExplain';
 import { touchTarget } from '../styles/layout';
 
@@ -96,7 +97,10 @@ export default function ProSetupCompleteScreen({ navigation }) {
   // A3 (audit OB-4): the first review is 5 to 11 days away and this reveal used
   // to say only "end of your training week". Name the actual date, computed
   // with the same helper the check-in gate honours (kept-promise rule).
-  const [firstReviewLabel, setFirstReviewLabel] = useState(null);
+  const [loadedReviewLabel, setFirstReviewLabel] = useState(null);
+  // Item 42: a flag opened on this phone since the read below withholds the dated line and the motion on this render.
+  const raised = useRaisedSafety(user?.id);
+  const firstReviewLabel = raised.edFlag ? null : loadedReviewLabel;
   // MO-4/D7 (docs/design-usability-audit-2026-07-09/coverage-02-motion.md):
   // the staged reveal's motion (stage(), including the kcal-ring hero beat)
   // collapses to instant/static under calm mode or an open ED-pattern flag,
@@ -107,7 +111,8 @@ export default function ProSetupCompleteScreen({ navigation }) {
   // `entering` never replays after a later state flip. Every block after
   // the header stages at least motion.micro later, which is margin enough
   // for the read below (local SQLite + AsyncStorage) to land first.
-  const [motionSuppressed, setMotionSuppressed] = useState(false);
+  const [loadedMotionOff, setMotionSuppressed] = useState(false);
+  const motionSuppressed = loadedMotionOff || raised.edFlag;
   // T13 (comprehension-trust-audit-2026-08-06): the "Coach reminders set"
   // row used to render unconditionally, even when the user had declined the
   // OS notification permission (nothing was actually scheduled in that

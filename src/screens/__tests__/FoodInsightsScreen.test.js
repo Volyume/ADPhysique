@@ -413,7 +413,8 @@ describe('FoodInsightsScreen - quiet valence under the safety state (D228 item 2
     // (one text joins them with a no-break space and ran 114 px off a 360 px page at 2.0x; LOC-865 clip check).
     expect(text).toMatch(/2,400\s*kcal\/day/);
     expect(text).not.toMatch(/2,400\u00a0kcal\/day/);
-    expect(text).toContain('Average over 7 days logged this week.');
+    // Today is not over, so it is not in the average (fullDays.js).
+    expect(text).toContain('Average over 6 full days logged this week.');
     expect(text).toContain('Calories');
     expect(barRowCount(tree)).toBe(7);
     // RE-POINTED (LOC-862, F-207): the flag-on screen joins figure and unit with a

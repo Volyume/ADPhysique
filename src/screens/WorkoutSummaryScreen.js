@@ -78,6 +78,7 @@ import { useToast } from '../components/Toast';
 import { ToastSlot } from '../components/toastSlot';
 import useSessionOptions from '../hooks/useSessionOptions';
 import useCoachingPause from '../hooks/useCoachingPause';
+import useRaisedSafety from '../hooks/useRaisedSafety';
 import { syncWorkout } from '../lib/sync';
 import { incrementSessionCount, shouldPromptReview, requestReview } from '../lib/storeReview';
 import { workoutDayMs } from '../lib/workoutDate';
@@ -333,19 +334,28 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // live summary of a user's very first completed session. null = not the first
   // session, or suppressed under calmer experience / an open ED pattern flag
   // (the header's neutral "Workout complete" is acknowledgement enough; no push).
-  const [firstSessionLine, setFirstSessionLine] = useState(null);
+  // Item 42: a flag opened on this phone since the wellbeing read below withholds what that read would.
+  // Founder ruling 24 Dec 2026: a concerning Wellbeing check score withholds here exactly as an open flag does.
+  const raised = useRaisedSafety(user?.id);
+  const raisedAny = raised.edFlag || raised.scoffHeld;
+  const raisedAnyRef = useRef(raisedAny); // read after an await, by the loader and the Community post below
+  raisedAnyRef.current = raisedAny;
+  const [loadedFirstLine, setFirstSessionLine] = useState(null);
+  const firstSessionLine = raisedAny ? null : loadedFirstLine;
   // D1 (int-04 F1): the beginner early-win ladder. The single milestone rung
   // crossed by this session (first_week, 5/10/25/50/100 sessions), or null.
   // Claimed once per rung from local workout rows; inherits the same calm/ED
   // suppression as firstSessionLine. PRs are owned by PRCelebration and the
   // first session by COMP-013, so neither double-celebrates here.
-  const [milestone, setMilestone] = useState(null);
+  const [loadedMilestone, setMilestone] = useState(null);
+  const milestone = raisedAny ? null : loadedMilestone;
   // D2: the gold particle burst for the big rungs (50/100 sessions).
   const [milestoneBurst, setMilestoneBurst] = useState(false);
   // D2: calm-mode / open-ED suppression flag for the peak-surface celebratory
   // cards (the programme-arc strip + the phase-completion card). Set once from
   // the shared wellbeing read in loadVolumeAndHistory.
-  const [calmSuppressed, setCalmSuppressed] = useState(false);
+  const [loadedSuppressed, setCalmSuppressed] = useState(false);
+  const calmSuppressed = loadedSuppressed || raisedAny;
   // Communities revamp phase 3 (spec section 1, blueprint Q2): the
   // once-only "Show your gym you trained today?" offer. `shareOfferEligible`
   // is set inside loadVolumeAndHistory (the very first completed workout
@@ -354,7 +364,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // device-recorded seen flag and the Community profile), so a slow
   // Community read never blocks the rest of this screen's first paint.
   const [shareOfferEligible, setShareOfferEligible] = useState(false);
-  const [showShareOffer, setShowShareOffer] = useState(false);
+  const [shareOfferReady, setShowShareOffer] = useState(false);
+  const showShareOffer = shareOfferReady && !raisedAny;
   // F-453: null until the photo invitation's own gates have answered, then whether it is showing.
   const [photoPromptShown, setPhotoPromptShown] = useState(null);
   // The auto session item's own id and payload, once genuinely created
@@ -611,6 +622,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
         try {
           gateOpen = (await sessionShareGateState(user.id, share.share_sessions)).allowed === true;
         } catch (_e) { gateOpen = false; }
+        if (raisedAnyRef.current) gateOpen = false;
         if (!gateOpen) { setAmbientOutcome({ created: 0, queued: 0, skipped: 'gated' }); return; }
         if (!(await readFirstPostConfirmed(user.id))) {
           // Founder order 2026-10-17: no pop-up. Unconfirmed: nothing is
@@ -1107,6 +1119,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
       // A read that cannot even be started is a read that failed: withhold.
       calm = true;
     }
+    if (raisedAnyRef.current) calm = true; // withheld, and no milestone claimed, as under calm mode or a flag
     const suppressed = calm || !!edFlag;
     setCalmSuppressed(suppressed);
     setCalmKnown(true);
@@ -1741,7 +1754,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // event. Null on the read-only history view and when no competence win fired,
   // so ProgressPhotoPrompt renders nothing. The prompt re-gates on suppression /
   // opt-out / frequency itself.
-  const photoPromptMilestoneId = readOnly
+  const photoPromptMilestoneId = readOnly || raisedAny
     ? null
     : milestone?.key
       ? `milestone:${milestone.key}`
@@ -2858,7 +2871,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
       {/* D2: gold burst over the summary for the 50/100-session rungs. Set
           only inside the calm/ED-suppressed-free branch; renders nothing
           under reduce-motion; never blocks taps. */}
-      {milestoneBurst ? <MilestoneBurst onDone={() => setMilestoneBurst(false)} /> : null}
+      {milestoneBurst && !raisedAny ? <MilestoneBurst onDone={() => setMilestoneBurst(false)} /> : null}
       {/* D229: the video primer and the videos sheet (at three videos). */}
       {clipFlow.sheets}
       </>

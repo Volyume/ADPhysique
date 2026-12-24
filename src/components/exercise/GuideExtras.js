@@ -15,6 +15,7 @@ import Type from '../Type';
 import Button from '../Button';
 import SectionLabel from '../SectionLabel';
 import { appAlert } from '../AppAlert';
+import ExerciseThumb from '../ExerciseThumb';
 import { useToast } from '../Toast';
 import { redesignTokens } from '../../styles/theme';
 import { RowPanel, DetailRow, FactRow, Disclosure } from './DetailParts';
@@ -72,7 +73,7 @@ async function loadSubstitutes(ex) {
   }
 }
 
-export default function GuideExtras({ exercise, navigation }) {
+export default function GuideExtras({ exercise, navigation, canDelete = true }) {
   const toast = useToast();
   const user = useAppStore((s) => s.user);
   const [substitutes, setSubstitutes] = useState([]);
@@ -184,6 +185,7 @@ export default function GuideExtras({ exercise, navigation }) {
               return (
                 <DetailRow
                   key={sub.id}
+                  leading={<ExerciseThumb exercise={sub} />}
                   title={sub.name}
                   detail={sentenceCase(sub.equipment || subPrimary || '')}
                   label={`View ${sub.name}`}
@@ -216,7 +218,7 @@ export default function GuideExtras({ exercise, navigation }) {
         </RowPanel>
       </View>
 
-      {exercise.isCustom ? (
+      {exercise.isCustom && canDelete ? (
         <View style={styles.section}>
           <Button
             title="Delete exercise"

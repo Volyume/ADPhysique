@@ -1540,7 +1540,8 @@ describe('D231 Train: Manage plan (the approved list: one entry per destination,
     expect(mockStartWorkout).toHaveBeenCalledTimes(1);
     expect(mockStartWorkout.mock.calls[0][0]).toEqual(expect.objectContaining({ id: 'new-workout' }));
     expect(mockStartWorkout.mock.calls[0][1]).toEqual([]);
-    expect(nav.navigate).toHaveBeenCalledWith('ActiveWorkout');
+    // RE-PINNED 24 Dec 2026: the blank workout opens on the exercise picker, the one thing there is to do in it.
+    expect(nav.navigate).toHaveBeenCalledWith('ActiveWorkout', { pickFirst: true });
     expect(flattenText(tree)).not.toContain('How are you feeling today?');
   });
 

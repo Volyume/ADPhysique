@@ -13320,3 +13320,16 @@ The founder: the video "should start as soon as I go into guide".
 2. Volyume's own reduced motion setting still makes it wait, with the centre play button.
 3. A still placeholder holds its space while the file downloads.
 No other motion changes.
+
+## D285 (2026-12-24, lead ruling under the founder's "best coach" go; evidence in `docs/competitor-audit-2026-12-24/S2-standards-nutrition.md` job 20)
+
+A part-logged day is not a day's eating.
+
+1. Until now any day with one food entry, today included, was a full day in the coach's average. Five days at 2,300 kcal and two breakfasts of 300 read as 1,729.
+2. A day is full when it is over and has either 60% of the calorie target or food in three separate meals. Any other day is part logged: out of the average, not counted as logged, never scaled up. The last seven days that are over are read.
+3. Why two tests: 60% alone drops a real 1,200 kcal day of someone whose target is 2,200 (the line is 1,320); its three meals keep it. Three meals alone drops two big meals or a day added as one figure. At a 1,200 target the line is 720: days of 1,200 and 800 count, a 300 breakfast does not. Known limits: breakfast, a snack and lunch pass as a day; a very low day in one or two meals does not.
+4. Four full days judge the week. Fewer is a week not tracked, and the existing hold applies. The learned maintenance figure, D269 and D273 keep their five, now of full days.
+5. The safety system reads what it read. The eating-disorder detector, the check-in's stored food answer and the check-in screen stay on every logged day. The lean-mass floor keeps its reading of every logged day and can also hold on the full days, which only adds holds.
+6. Simulation, 200 fixed seeds, `tests/simulator/coachNoiseSim.js`, two days in seven holding only a 300 kcal breakfast. A gain with maintenance 300 kcal out put right by week 14: 89 to 200. A cut losing too fast given more food: 57 to 200. Both now equal a person who logs everything. Correct plans changed: cut 0 to 1, gain 8 to 8, as for a person who logs everything. A slow cut stays held (0 and 0, against 200): the floor still averages the part-logged days.
+7. The person sees "5 full days of food logging" in the review's basis line and one quiet line on a part-logged past day in the Diary, both withheld with calorie figures.
+Reversible. The detector, the screener, every safety threshold and the schema are unchanged.

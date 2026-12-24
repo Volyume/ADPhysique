@@ -27,6 +27,24 @@ const PERIOD = /^\d{1,2} [A-Z][a-z]{2} \d{4} to \d{1,2} [A-Z][a-z]{2} \d{4}
 const OCT_1 = new Date(2026, 9, 1).getTime();
 const NOV_1 = new Date(2026, 10, 1).getTime();
 
+// Founder ruling 24 Dec 2026: a flag, or a concerning Wellbeing check score, makes every deck neutral.
+describe('a concerning Wellbeing check score takes the comparisons out of the decks', () => {
+  const data = {
+    totalSessions: 5, totalSets: 40, tonnage: 20000, prs: [], topExercises: [], startMs: OCT_1, endMs: NOV_1,
+    yearStart: OCT_1, yearEnd: NOV_1, previous: { totalSessions: 2, tonnage: 10000 },
+  };
+  test.each([['year', buildCards], ['month', buildMonthCards], ['week', buildWeekCards]])('%s', (_n, build) => {
+    const shown = JSON.stringify(build(data, 'kg', { neutral: false }));
+    const neutral = JSON.stringify(build(data, 'kg', { neutral: true }));
+    expect(shown).not.toBe(neutral);
+    expect(neutral).not.toMatch(/100\s?%/);
+  });
+  test('the screen reads the live score into it', () => {
+    expect(SRC).toMatch(/const neutral = raised\.edFlag \|\| raised\.scoffHeld \|\| loadedNeutral;/);
+    expect(SRC).toMatch(/buildCards\(data, units, \{ neutral, lifetime \}\)/);
+  });
+});
+
 describe('the story date line is one date format on one unit', () => {
   test('year deck intro', () => {
     const cards = buildCards({

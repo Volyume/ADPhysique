@@ -26,7 +26,7 @@ import { contextFacts } from '../lib/coachContext';
 import { buildRampPositionLine } from '../lib/blockExplain';
 import { buildHoldReceipt } from '../lib/coachLedger';
 import {
-  coachFiguresWithheld, buildCalorieWords, heldRowsLeft, calorieFollowUpLine, holdFollowUpLine,
+  coachFiguresWithheld, buildCalorieWords, heldRowsLeft, heldRowsBesideClimb, plannedWeekWords, saysChangeIsSettling, calorieStaysNote, calorieFollowUpLine, holdFollowUpLine,
   nextCheckinDateLabel, buildEarlyWarnings, buildCelebration, cutStartWeight, dietBreakLine, startingLineText,
 } from '../lib/coachOutput/coachLines';
 import { trendInBand } from '../lib/trendInBand';
@@ -92,6 +92,7 @@ import { isCompetitionGoal } from '../lib/coachingGoals';
 import { getCycleTracking } from '../lib/cyclePrefs';
 import { contestCountdown, parseShowDate } from '../lib/contestCountdown';
 import { getRecentIntakeSummary } from '../lib/food/db';
+import { coachingIntake, coachFoodAnswer } from '../lib/food/fullDays';
 import { localWeekStartMs, localWeekEndMs, localDayKey, civilDayDifference } from '../lib/dayKey';
 import { track as trackEngineEvent } from '../lib/engineTelemetry';
 // NAV-4 (founder decision): the differential paywall no longer renders here.
@@ -210,6 +211,7 @@ import Page from '../components/Page';
 import { NavRow, NavGroup } from '../components/NavRow';
 import { deriveSafetyState, withholdsWeightFigures } from '../lib/safetyState';
 import useSafetyState from '../hooks/useSafetyState';
+import useRaisedSafety from '../hooks/useRaisedSafety';
 import { isOwnMarked } from '../lib/ownTargets';
 
 // Usability round two (F4, lead review 2026-12-20): this screen is only open to a person who has set coaching up.
@@ -492,7 +494,6 @@ function TrainingNextWeekCard({
 }) {
   const signal = output.volumeSignal ?? 0;
   const applied = isApplied(output, 'training');
-  const note = output.adjustments?.training?.note;
   const mag = Math.abs(signal);
   const setWord = mag === 1 ? 'set' : 'sets';
   // Stage 4: an upward apply never targets a recovery week's rows, and
@@ -505,7 +506,7 @@ function TrainingNextWeekCard({
   // C18: the shared state sentence, or null when there is nothing to say.
   const recoveryReviewLine = reviewRecoveryLine(currentRecoveryState);
   const label =
-    (upwardBlocked || upwardInRecovery) ? 'Sets stay the same through your recovery week'
+    (upwardBlocked || upwardInRecovery) ? 'No sets are added in your recovery week'
     : signal > 0 ? `Add ${mag} ${setWord} to each muscle group`
     : signal < 0 ? `Pull back ${mag} ${setWord} per muscle group`
     : 'Sets stay the same';
@@ -513,6 +514,9 @@ function TrainingNextWeekCard({
   // where each added set goes, shows Apply for a hold as well as a step (and not
   // for +1, which is the plan's own climb), and says what happens if it is left.
   const v2 = !applied && !deloadSuggested ? checkin : null;
+  const { note, saidInNote } = plannedWeekWords(
+    output.adjustments?.training?.note, v2, signal, { recoveryWeek: upwardBlocked || upwardInRecovery },
+  );
   const appliedHeading = applied ? (output.appliedAdjustments?.training?.checkinHeading ?? null) : null;
   const shownLabel = v2 ? v2.heading : (appliedHeading ?? label);
   const declined = isDeclined(output, 'training');
@@ -577,7 +581,7 @@ function TrainingNextWeekCard({
           <PanelRule />
           {v2 ? (
             <View style={styles.checkinLines}>
-              {[...v2.lines, ...v2.unplacedLines, v2.notRaisedLine, v2.ifLeft].filter(Boolean).map((line) => (
+              {[...v2.lines, ...v2.unplacedLines, v2.notRaisedLine, v2.ifLeft].filter(Boolean).filter((line) => line !== saidInNote).map((line) => (
                 <Type key={line} role="sub" tone="muted">{line}</Type>
               ))}
             </View>
@@ -1063,6 +1067,8 @@ export default function CoachOutputScreen({ navigation, route }) {
   // It decides only whether the weekly weight figures print in "Your week"
   // (below); the decision, its numbers and the apply rows are not read from it.
   const safety = useSafetyState(user?.id);
+  // Founder ruling 24 Dec 2026: a concerning Wellbeing check score withholds the scan card as an open flag does.
+  const { scoffHeld } = useRaisedSafety(user?.id);
 
   // Ultimate-Audit item 11 (D16, founder ruling 2026-07-10): apply-control
   // mode, read the same local-only way coachTone is read for register
@@ -1908,8 +1914,10 @@ export default function CoachOutputScreen({ navigation, route }) {
       // boundary, not in the DB, so the stored value and the frozen build are
       // untouched.
       const mapCals = (raw, avgKcal) => mapCalsAdherence(raw, avgKcal, nutrition?.targetKcal);
+      // The coach's reading only: the detector's history below maps the stored answer with every logged day.
+      const coachAnswer = (intakeSummary) => coachFoodAnswer(checkin.calsAdherence, intakeSummary, nutrition?.targetKcal);
       const mapCalsFor = (intakeSummary) => (checkin
-        ? { ...checkin, calsAdherence: mapCals(checkin.calsAdherence, intakeSummary.avgKcal) }
+        ? { ...checkin, calsAdherence: mapCals(coachAnswer(intakeSummary).answer, coachAnswer(intakeSummary).avgKcal) }
         : checkin);
       const engineCheckin = mapCalsFor(intake);
       // NU-1: the narration layer (buildOffItems/buildFocus and the registered
@@ -2050,7 +2058,7 @@ export default function CoachOutputScreen({ navigation, route }) {
       const openFlag = await getOpenEdPatternFlag(user.id).catch(() => 'read_failed');
       const edPatternOpen = !!openFlag;
       const scanCoachSummary = await getProgressScanCoachSummary(user.id, {
-        suppressed: isPhotoSuppressed(calmNow, edPatternOpen),
+        suppressed: isPhotoSuppressed(calmNow, edPatternOpen) || countdownScoffPositive || scoffHeld,
       }).catch(() => null);
 
 
@@ -2062,22 +2070,20 @@ export default function CoachOutputScreen({ navigation, route }) {
       // Stage 8 (§3.6): the ramp position for the training card's note.
       // Only for the CURRENT week (review #11: the block position is
       // always live, so attaching it to a past week's output mismatched
-      // the two), and carrying the WRITTEN planned totals for this and
-      // next week so the climb claim derives from the plan, not the
-      // week index (review #7). Totals are best-effort: without them the
+      // the two), and carrying the sets the plan's workouts serve in this
+      // week and in next so the climb claim derives from the plan, not the
+      // week index (review #7). Never the per-muscle targets: they are not
+      // the sets in the workouts. Totals are best-effort: without them the
       // line simply makes no climb claim.
       let rampWeek = null;
       if (viewingCurrentWeek && liveBlockWeek) {
         rampWeek = { weekIndex: liveBlockWeek.weekIndex, plannedWeeks: liveBlockWeek.plannedWeeks };
         try {
           // eslint-disable-next-line global-require
-          const { getPlannedMuscleVolumeForBlock } = require('../lib/database');
-          const planRows = await getPlannedMuscleVolumeForBlock(liveBlockWeek.mesocycleId);
-          const weekTotal = (wk) => planRows
-            .filter(r => (r.week_index ?? r.weekIndex) === wk)
-            .reduce((acc, r) => acc + (r.planned_sets ?? 0), 0);
-          rampWeek.thisWeekSets = weekTotal(liveBlockWeek.weekIndex);
-          rampWeek.nextWeekSets = weekTotal(liveBlockWeek.weekIndex + 1);
+          const { getPlanWeekSetTotals } = require('../lib/sessionAdjustments');
+          Object.assign(rampWeek, await getPlanWeekSetTotals({
+            userId: user.id, mesocycleId: liveBlockWeek.mesocycleId, weekIndex: liveBlockWeek.weekIndex,
+          }));
         } catch (_e) { /* climb claim simply stays silent */ }
       }
       setBlockWeekForRamp(rampWeek);
@@ -2236,6 +2242,9 @@ export default function CoachOutputScreen({ navigation, route }) {
         // Calorie safety + adherence sizing inputs (food log + body comp).
         recentIntakeAvgKcal: intake.avgKcal,
         recentIntakeDaysLogged: intake.daysLogged,
+        // What the coach judges the week by; the pair above stays for the lean-mass floor.
+        fullDayIntakeAvgKcal: coachingIntake(intake).avgKcal,
+        fullDaysLogged: coachingIntake(intake).daysLogged,
         // Campaign 1 P0-7 D1: the read-failure sentinel reaches the engine
         // so a food-DB error holds calorie cuts instead of bypassing the
         // FFM floor gate.
@@ -3022,9 +3031,13 @@ export default function CoachOutputScreen({ navigation, route }) {
   const lastOutcome = lastIntervention
     ? classifyOutcome(lastIntervention, {
       after: coachCtx,
+      // This line says what the weight did, which needs no food diary. Where figures are withheld it reads as before.
+      weightTrendAlone: !figuresWithheld,
       // LOC-866: a past week's follow-up is judged as of that week, not today.
+      // By the day, not the minute: a change applied on a Thursday at noon has had its two weeks at the
+      // check-in two Thursdays later, also when that one is made at nine.
       windowMet: observationWindowMet(lastIntervention, {
-        nowMs: weekStart === localWeekStartMs() ? Date.now() : localWeekEndMs(weekStart) - 1,
+        nowMs: weekStart === localWeekStartMs() ? new Date().setHours(23, 59, 59, 999) : localWeekEndMs(weekStart) - 1,
       }),
     })
     : null;
@@ -3066,7 +3079,8 @@ export default function CoachOutputScreen({ navigation, route }) {
   // every StatChip on this screen renders in one identical treatment; the
   // weight numeral itself is always textPrimary (set on the value below).
   const edPatternOpen = !!(heldDecisions?.some(d => d.type === 'ed_pattern_lockout'));
-  const canShowProgressScanCoachContext = !!progressScanCoachContext && !isPhotoSuppressed(calmMode, edPatternOpen);
+  const canShowProgressScanCoachContext = !!progressScanCoachContext && !isPhotoSuppressed(calmMode, edPatternOpen)
+    && !countdownScoffPositive && !scoffHeld;
   // v2 assessment receipt: dedupe the non-authority sentence against the
   // card body BEFORE render (see dedupeUsedSentence above), computed once
   // here rather than inline in JSX.
@@ -3253,7 +3267,11 @@ export default function CoachOutputScreen({ navigation, route }) {
   // photo-corroborated caption can never hide genuine data thinness.
   // Item 12: the line names its basis (weigh-ins and the check-in); the old
   // "Only N weigh-ins" clause is part of the same sentence now.
-  const confidenceLine = buildConfidenceLine(displayConfidence, weighInsThisWeek, { askForMore: !figuresWithheld });
+  const foodCoverage = output.context?.nutrition?.coverage ?? null;
+  const confidenceLine = buildConfidenceLine(displayConfidence, weighInsThisWeek, {
+    askForMore: !figuresWithheld, basisOnly: figuresWithheld || !!adjustments?.calories?.change,
+    fullFoodDays: !figuresWithheld && foodCoverage?.countsFullDays && foodCoverage.signal === 'good' ? foodCoverage.value : null,
+  });
   // Best coach 2.6: the calorie decision in the person's own numbers, said once.
   const calorieWords = buildCalorieWords(output, {
     figuresWithheld, bodyWeightUnits: bodyWeightUnits || 'st', energyUnit, checkinDayName,
@@ -3262,6 +3280,8 @@ export default function CoachOutputScreen({ navigation, route }) {
     floorHeld: caloriePreview?.kind === 'floor_hold',
     history: coachHistory, weekStart,
   });
+  const settlingSaidAbove = weeklyStory?.outcome?.text === lastOutcomeLine
+    && lastOutcome?.outcome === 'insufficient_evidence' && saysChangeIsSettling(calorieWords);
   const celebration = buildCelebration({
     output, history: coachHistory, weekStart, ...celebrationFacts, figuresWithheld,
     trainingSuppressed: safety.suppressed || calmMode || edPatternOpen,
@@ -3351,7 +3371,7 @@ export default function CoachOutputScreen({ navigation, route }) {
       {decisionReason ? <Type role="body">{decisionReason}</Type> : null}
       {/* CAMPAIGN 18 outcome follow-up: what came of the LAST accepted
           change, the thing the athlete has been waiting to hear. */}
-      {weeklyStory?.outcome ? (
+      {weeklyStory?.outcome ? (settlingSaidAbove ? null :
         <View style={styles.decisionOutcome}>
           <Type role="sub" tone="muted" style={styles.decisionOutcomeText}>{weeklyStory.outcome.text}</Type>
         </View>
@@ -3407,7 +3427,7 @@ export default function CoachOutputScreen({ navigation, route }) {
       caloriePreview={caloriePreview}
       calorieNotice={applyNotice.calories ?? null}
       changeNote={calorieWords.changeNote}
-      holdNoteText={calorieWords.holdNote}
+      holdNoteText={calorieWords.holdNote ?? calorieStaysNote(output)}
       hero={zones.heroKind === 'nutrition'}
       heroRow="calories"
       eyebrow={zones.heroKind === 'nutrition' ? decisionEyebrow : null}
@@ -3628,7 +3648,7 @@ export default function CoachOutputScreen({ navigation, route }) {
         {shownHeldDecisions.length > 0 ? (
           <View style={styles.section}>
             <SectionLabel variant="title" heading>{heldSectionLabel(shownHeldDecisions)}</SectionLabel>
-            <HeldDecisionsCard decisions={shownHeldDecisions} energyUnit={energyUnit} />
+            <HeldDecisionsCard decisions={heldRowsBesideClimb(shownHeldDecisions, blockWeekForRamp ?? {})} energyUnit={energyUnit} />
           </View>
         ) : null}
 

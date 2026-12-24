@@ -108,11 +108,11 @@ const LIFT_PROGRESS_SOURCE = require('fs').readFileSync(
   'utf8',
 );
 
-const store = { user: { id: 'user-1' }, units: 'kg' };
+const store = { user: { id: 'user-1' }, units: 'kg', userProfile: { sex: 'male' } };
 const nav = { navigate: jest.fn() };
 
 const EXERCISES = [
-  { id: 'bench', name: 'Barbell Bench Press', primaryMuscle: 'chest' },
+  { id: 'bench', name: 'Barbell Bench Press', equipment: 'barbell', primaryMuscle: 'chest' },
   { id: 'squat', name: 'Back Squat', primaryMuscle: 'quads' },
 ];
 
@@ -341,7 +341,7 @@ describe('LiftProgressScreen — metric-switcher headline (item 7, campaign 2026
   // each metric's max is a distinct, non-colliding number (no digit-string
   // shared with any other number the row renders), so a plain substring
   // assertion against the flattened row text is unambiguous.
-  const METRIC_EXERCISES = [{ id: 'bench', name: 'Barbell Bench Press', primaryMuscle: 'chest' }];
+  const METRIC_EXERCISES = [{ id: 'bench', name: 'Barbell Bench Press', equipment: 'barbell', primaryMuscle: 'chest' }];
   const METRIC_SETS = [
     set({ exerciseId: 'bench', workoutId: 'w1', weight: 60, reps: 8, at: 1000 }),
     set({ exerciseId: 'bench', workoutId: 'w2', weight: 97, reps: 3, at: 2000 }),
@@ -549,7 +549,7 @@ describe('LiftProgressScreen malformed restored/legacy data (EP-23/UI-11)', () =
 // "Heaviest weight" / "Total reps" left the 1RM-based percentage sitting
 // under a headline it no longer describes.
 describe('LiftProgressScreen -- badge follows the selected lens (B1, 2026-09-24)', () => {
-  const METRIC_EXERCISES = [{ id: 'bench', name: 'Barbell Bench Press', primaryMuscle: 'chest' }];
+  const METRIC_EXERCISES = [{ id: 'bench', name: 'Barbell Bench Press', equipment: 'barbell', primaryMuscle: 'chest' }];
   const METRIC_SETS = [
     set({ exerciseId: 'bench', workoutId: 'w1', weight: 60, reps: 8, at: 1000 }),
     set({ exerciseId: 'bench', workoutId: 'w2', weight: 97, reps: 3, at: 2000 }),
@@ -670,7 +670,7 @@ describe('LiftProgressScreen -- Weight lifted hero gate matches its own chart wi
 // slot at all -- add the calm third-state line without disturbing the two
 // existing branches.
 describe('LiftProgressScreen -- standing card third state (B3, 2026-09-24)', () => {
-  const THIRD_STATE_LINE = 'Your standing appears once you log a bench press, squat, deadlift, overhead press or barbell row.';
+  const THIRD_STATE_LINE = 'Your strength level appears once you log a barbell bench press, back squat, conventional deadlift, overhead press or bent-over row.';
 
   test('bodyweight set, lifts logged, none match a tracked standard -> the calm one-line card renders', async () => {
     getLatestBodyWeight.mockResolvedValue({ weightKg: 80 });
@@ -712,22 +712,58 @@ describe('LiftProgressScreen -- standing card third state (B3, 2026-09-24)', () 
   });
 });
 
+// Lead ruling, 24 Dec 2026: a machine has no strength level, and with no table for the person's sex nothing about a
+// level shows (no row, no "unknown", no promise of one).
+describe('LiftProgressScreen -- who and what has a strength level', () => {
+  afterEach(() => { store.userProfile = { sex: 'male' }; });
+
+  test('a hack squat machine heavier than the squat never sets the squat level', async () => {
+    getLatestBodyWeight.mockResolvedValue({ weightKg: 80 });
+    getCompletedWorkoutSets.mockResolvedValue([
+      set({ exerciseId: 'hack', workoutId: 'w1', weight: 200, reps: 1, at: 1000 }),
+      set({ exerciseId: 'squat', workoutId: 'w2', weight: 100, reps: 1, at: 2000 }),
+    ]);
+    getAllExercises.mockResolvedValue([
+      { id: 'hack', name: 'Hack Squat Machine', equipment: 'machine', primaryMuscle: 'quads' },
+      { id: 'squat', name: 'Barbell Back Squat', equipment: 'barbell', primaryMuscle: 'quads' },
+    ]);
+    await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
+    await flush();
+    const text = footerText();
+    expect(text).toContain('Novice overall, across 1 main lift');
+    expect(text).not.toContain('Hack Squat');
+    expect(text).not.toContain('Elite overall');
+  });
+
+  test.each([null, undefined, 'other'])('sex %s: no level, no prompt for one', async (sex) => {
+    store.userProfile = { sex };
+    for (const bodyWeight of [{ weightKg: 80 }, null]) {
+      getLatestBodyWeight.mockResolvedValue(bodyWeight);
+      // eslint-disable-next-line no-await-in-loop
+      await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
+      // eslint-disable-next-line no-await-in-loop
+      await flush();
+      expect(footerText()).not.toMatch(/strength level|overall, across|Add your body weight|Untrained|Elite/i);
+    }
+  });
+});
+
 // B4 (progress-tab audit 2026-09-24): strengthLevels used to be keyed by the
 // exercise's own name, so two variants of the same lift (both scored
 // against the SAME standard) produced two rows and counted as two "main
 // lifts" instead of one.
 describe('LiftProgressScreen -- strength standing collapses by category, not exercise name (B4, 2026-09-24)', () => {
-  test('two bench variants collapse to one row, naming the higher-ratio variant, and count as 1 main lift', async () => {
+  test('two back squats collapse to one row, naming the higher-ratio variant, and count as 1 main lift', async () => {
     getLatestBodyWeight.mockResolvedValue({ weightKg: 80 });
     getCompletedWorkoutSets.mockResolvedValue([
-      // Barbell Bench Press: 90kg/80kg = 1.125 ratio (the better of the two).
-      set({ exerciseId: 'bench', workoutId: 'w1', weight: 90, reps: 5, at: 1000 }),
-      // Close-Grip Bench Press: 70kg/80kg = 0.875 ratio.
-      set({ exerciseId: 'cgbench', workoutId: 'w2', weight: 70, reps: 5, at: 2000 }),
+      // Barbell Back Squat: 90kg/80kg = 1.125 ratio (the better of the two).
+      set({ exerciseId: 'squat', workoutId: 'w1', weight: 90, reps: 5, at: 1000 }),
+      // Low-Bar Back Squat: 70kg/80kg = 0.875 ratio.
+      set({ exerciseId: 'lowbar', workoutId: 'w2', weight: 70, reps: 5, at: 2000 }),
     ]);
     getAllExercises.mockResolvedValue([
-      { id: 'bench', name: 'Barbell Bench Press', primaryMuscle: 'chest' },
-      { id: 'cgbench', name: 'Close-Grip Bench Press', primaryMuscle: 'chest' },
+      { id: 'squat', name: 'Barbell Back Squat', equipment: 'barbell', primaryMuscle: 'quads' },
+      { id: 'lowbar', name: 'Low-Bar Back Squat', equipment: 'barbell', primaryMuscle: 'quads' },
     ]);
 
     await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
@@ -735,8 +771,8 @@ describe('LiftProgressScreen -- strength standing collapses by category, not exe
 
     const text = footerText();
     expect(text).toContain('overall, across 1 main lift');
-    expect(text).toContain('Barbell Bench Press');
-    expect(text).not.toContain('Close-Grip Bench Press');
+    expect(text).toContain('Barbell Back Squat');
+    expect(text).not.toContain('Low-Bar Back Squat');
   });
 });
 
@@ -754,6 +790,8 @@ describe('LiftProgressScreen -- relative strength under the safety state (D228 i
     flagReadFailed: deriveSafetyState({ mode: 'normal', edFlag: 'read_failed' }),
     wellbeingReadFailed: deriveSafetyState({ mode: 'read_failed', edFlag: null }),
     unknown: SAFETY_STATE_UNKNOWN,
+    score: deriveSafetyState({ mode: 'normal', edFlag: null, scoffScore: 2 }),
+    lowScore: deriveSafetyState({ mode: 'normal', edFlag: null, scoffScore: 1 }),
   };
 
   async function headerText() {
@@ -766,7 +804,8 @@ describe('LiftProgressScreen -- relative strength under the safety state (D228 i
     return footerText();
   }
 
-  test('not calm and not flagged: the body weight and the ratio print, as before', async () => {
+  test.each([['not calm and not flagged', 'normal'], ['a Wellbeing check score below the level', 'lowScore']])('%s: the body weight and the ratio print, as before', async (_l, key) => {
+    mockSafety.current = STATES[key];
     const text = await headerText();
     expect(text).toContain('Based on 80\u00a0kg body weight');
     expect(text).toMatch(/\d\.\d\dx your body weight/);
@@ -782,6 +821,7 @@ describe('LiftProgressScreen -- relative strength under the safety state (D228 i
     ['a failed flag read', 'flagReadFailed'],
     ['a failed wellbeing read', 'wellbeingReadFailed'],
     ['the unknown state', 'unknown'],
+    ['a concerning Wellbeing check score alone (founder ruling 24 Dec 2026)', 'score'],
   ])('%s: "Based on your body weight" with no figure, no ratio, and the level word stays', async (_l, key) => {
     mockSafety.current = STATES[key];
     const text = await headerText();
@@ -815,7 +855,7 @@ describe('LiftProgressScreen -- the distance to the next level on each lift (D23
     unknown: SAFETY_STATE_UNKNOWN,
   };
 
-  // Bench at 80 kg body weight: 90 x 5 is Advanced with Elite 15 kg away;
+  // Bench at 80 kg body weight: 90 x 5 is Intermediate with Advanced 15 kg away;
   // 140 x 5 is already Elite, so there is no next level to name.
   async function headerFor({ weight }) {
     getLatestBodyWeight.mockResolvedValue({ weightKg: 80 });
@@ -825,14 +865,14 @@ describe('LiftProgressScreen -- the distance to the next level on each lift (D23
     await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
     await flush();
     const row = capturedListProps.data.find((r) => r.name === 'Barbell Bench Press');
-    const level = getStrengthLevel('Barbell Bench Press', row.bestE1rm, 80);
+    const level = getStrengthLevel(EXERCISES[0], row.bestE1rm, 80, 'male');
     return { text: footerText(), row, level };
   }
 
   test('not calm and not flagged: the ratio, then the distance to the next level, on the lift\'s own line', async () => {
     const { text, row, level } = await headerFor({ weight: 90 });
     const distance = `${kg(level.nextTarget - row.bestE1rm, { units: 'kg', maxDp: 1 })} to ${level.nextLabel}`;
-    expect(level.nextLabel).toBe('Elite');
+    expect(level.nextLabel).toBe('Advanced');
     expect(text).toContain(`${level.ratio.toFixed(2)}x your body weight \u00B7 ${distance}`);
   });
 
@@ -851,6 +891,15 @@ describe('LiftProgressScreen -- the distance to the next level on each lift (D23
     expect(text).not.toMatch(/x your body weight|% of your body weight/);
     expect(text).not.toMatch(/Based on \d/);
     expect(text).toContain('Barbell Bench Press');
+    expect(text).toContain(level.label);
+  });
+
+  // Founder ruling 24 Dec 2026: a concerning Wellbeing check score alone withholds the same.
+  test.each([[2, true], [1, false]])('a Wellbeing check score of %i: the ratio goes is %s, the distance stays', async (scoffScore, withheld) => {
+    mockSafety.current = deriveSafetyState({ mode: 'normal', edFlag: null, scoffScore });
+    const { text, level } = await headerFor({ weight: 90 });
+    expect(/x your body weight/.test(text)).toBe(!withheld);
+    expect(text).toContain(`to ${level.nextLabel}`);
     expect(text).toContain(level.label);
   });
 

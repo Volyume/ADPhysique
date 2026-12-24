@@ -61,7 +61,7 @@ import Chip from './Chip';
 import TextField from './TextField';
 import * as haptics from '../lib/haptics';
 import useAppStore from '../store/useAppStore';
-import usePhotoSuppression from '../hooks/usePhotoSuppression';
+import usePhotoComparisonSuppression from '../hooks/usePhotoComparisonSuppression';
 import { getPhotoMetaMap, upsertPhotoMeta } from '../lib/progressPhotoMeta';
 import { formatBodyWeight } from '../lib/units';
 import { logError } from '../lib/errorLog';
@@ -131,7 +131,7 @@ export default function ProgressPhotoViewer({
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
   const userId = useAppStore((s) => s.user?.id);
   const bodyWeightUnits = useAppStore((s) => s.bodyWeightUnits);
-  const suppressed = usePhotoSuppression();
+  const suppressed = usePhotoComparisonSuppression();
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
   const toast = useToast();

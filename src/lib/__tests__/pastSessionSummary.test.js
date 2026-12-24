@@ -94,7 +94,7 @@ describe('comparisonCopy', () => {
 
   test('best and on-pace keep their sentences', () => {
     expect(comparisonCopy({ verdict: 'best', priorCount: 3, total: 4 }).headline).toBe('Strongest workout in 4 weeks');
-    expect(comparisonCopy({ verdict: 'on_pace', priorCount: 1 }).headline).toBe('On pace with your last 1 workout');
+    expect(comparisonCopy({ verdict: 'on_pace', priorCount: 1 }).headline).toBe('On pace with your last workout');
     expect(comparisonCopy({ verdict: 'on_pace', priorCount: 3 }).headline).toBe('On pace with your last 3 workouts');
   });
 

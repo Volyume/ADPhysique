@@ -171,7 +171,7 @@ describe('F-13 (d, e): the chip counts the CIRCUIT\'s round, and rotates rather 
 
 describe('F-13 (f) / A15: a full-library swap is not filed as a style cause', () => {
   test('the "search the full library" escape relaxes the style pool before the picker opens', () => {
-    const footer = SHEETS.slice(SHEETS.indexOf('ListFooterComponent={'), SHEETS.indexOf('accessibilityLabel="Search exercise library"'));
+    const footer = SHEETS.slice(SHEETS.indexOf('ListFooterComponent={'), SHEETS.indexOf('accessibilityLabel="Add your own exercise"'));
     expect(footer).toContain('setSwapStyleShowAll(true);');
     expect(footer).toContain("setPickerMode('swap');");
   });

@@ -12,6 +12,7 @@ import useAppStore from '../store/useAppStore';
 import { resolveCoachingPause, resumedProfile, PAUSE_COPY } from '../lib/coachingPause';
 import { useToast } from '../components/Toast';
 import { readCoachingPauseSafety } from '../lib/coachingPauseState';
+import useRaisedSafety from './useRaisedSafety';
 
 const NoNavigationContext = createContext(null);
 
@@ -21,6 +22,7 @@ export default function useCoachingPause() {
   const navigation = useContext(NavigationContext ?? NoNavigationContext);
   const flagged = resolveCoachingPause(profile, null).flagged;
   const [safety, setSafety] = useState(null);
+  const raised = useRaisedSafety(userId);
 
   useEffect(() => {
     if (!flagged) { setSafety(null); return undefined; }
@@ -39,7 +41,9 @@ export default function useCoachingPause() {
     };
   }, [flagged, userId, navigation]);
 
-  return resolveCoachingPause(profile, flagged ? safety : null);
+  // A flag opened on this phone since the last read ends the pause now, as that read would.
+  const live = safety && raised.edFlag && !safety.edFlag ? { ...safety, edFlag: true } : safety;
+  return resolveCoachingPause(profile, flagged ? live : null);
 }
 
 /**

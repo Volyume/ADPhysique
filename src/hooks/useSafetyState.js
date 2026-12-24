@@ -8,10 +8,11 @@
  * SCOFF score comes from the store's profile so Today and the You tab can
  * read `scoffPositive` without a read of their own.
  */
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { NavigationContext } from '@react-navigation/native';
 import useAppStore from '../store/useAppStore';
-import { readSafetyState, SAFETY_STATE_UNKNOWN } from '../lib/safetyState';
+import { readSafetyState, raiseSafetyState, SAFETY_STATE_UNKNOWN } from '../lib/safetyState';
+import useRaisedSafety from './useRaisedSafety';
 
 const NoNavigationContext = createContext(null);
 
@@ -38,5 +39,7 @@ export default function useSafetyState(explicitUserId) {
     };
   }, [userId, scoffScore, navigation]);
 
-  return state;
+  // Item 42: a raise withholds on this render, not when the next read lands.
+  const raised = useRaisedSafety(userId);
+  return useMemo(() => raiseSafetyState(state, raised), [state, raised]);
 }

@@ -504,7 +504,7 @@ describe('part 5: forward pull', () => {
 
   test('suppressed: a neutral, true anchor with no weight ask', () => {
     const r = build({ weighInsThisWeek: 2, edFlagOpen: true });
-    expect(r.forward).toBe('See you Sunday. The plan is reviewed again at the next weekly run.');
+    expect(r.forward).toBe('See you Sunday. The plan is reviewed again at your next weekly review.');
   });
 });
 

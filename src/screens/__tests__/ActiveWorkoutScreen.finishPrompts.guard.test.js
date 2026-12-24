@@ -192,14 +192,15 @@ describe('Delete set with Undo (item 7)', () => {
   });
 
   test('the row leaves the screen, the store and the PR lists at once; nothing is hard-deleted yet', () => {
-    const fn = between('function handleDeleteSetWithUndo(target)', 'async function handleChangeLoggedSetType');
+    const fn = between("function handleDeleteSetWithUndo(target, done = 'deleted')", 'async function handleChangeLoggedSetType');
     expect(fn).toContain('removeSetFromCurrentExercise(target.id);');
     expect(fn).toContain('setLoggedSets((prev) => prev.filter((x) => x.id !== target.id));');
     expect(fn).toContain('sessionSetsRef.current = sessionSetsRef.current.filter((x) => x.id !== target.id);');
     expect(fn).toContain('setDetectedPRs((prev) => prev.filter((r) => r.setId !== target.id));');
     expect(fn).not.toContain('await deleteWorkoutSet(');
     // the undo toast, with the exact copy, and the commit on close
-    expect(fn).toContain("toast.show('Set deleted.', {");
+    // RE-PINNED 24 Dec 2026: it names the set, and says "marked as not done" when that is what was asked.
+    expect(fn).toContain('toast.show(`${what} ${done}.`, {');
     expect(fn).toContain("variant: 'undo',");
     expect(fn).toContain("action: { label: 'Undo', onPress: () => undoDeleteSet(target.id) },");
     expect(fn).toContain('onTimeout: () => { commitPendingDelete(target.id, true); },');

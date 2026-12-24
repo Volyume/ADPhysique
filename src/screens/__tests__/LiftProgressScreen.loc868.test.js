@@ -80,14 +80,14 @@ import { getCompletedWorkoutSets, getAllExercises, getLatestBodyWeight } from '.
 import { getWeeklyLoadWindow, DEFAULT_LOAD_WEEKS } from '../../lib/progressSeries';
 import LiftProgressScreen from '../LiftProgressScreen';
 
-const store = { user: { id: 'user-1' }, units: 'kg' };
+const store = { user: { id: 'user-1' }, units: 'kg', userProfile: { sex: 'male' } };
 const nav = { navigate: jest.fn() };
 const DAY = 24 * 60 * 60 * 1000;
 const FIXED_NOW = new Date(2026, 8, 24, 12, 0, 0).getTime();
 
 const EXERCISES = [
-  { id: 'bench', name: 'Barbell Bench Press', primaryMuscle: 'chest' },
-  { id: 'ohp', name: 'Barbell Overhead Press', primaryMuscle: 'shoulders' },
+  { id: 'bench', name: 'Barbell Bench Press', equipment: 'barbell', primaryMuscle: 'chest' },
+  { id: 'ohp', name: 'Barbell Overhead Press', equipment: 'barbell', primaryMuscle: 'shoulders' },
   { id: 'hip', name: '45-Degree Hip Extension With Dumbbell Held At The Chest', primaryMuscle: 'glutes' },
 ];
 

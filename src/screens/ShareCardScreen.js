@@ -73,6 +73,7 @@ import { loadSharePrefs, rememberSharePref } from '../lib/shareCard/sharePrefs';
 import { musclesTrained } from '../lib/shareCard/musclesTrained';
 import { BODY_FIGURE } from '../components/BodyDiagramHeatmap';
 import usePhotoSuppression from '../hooks/usePhotoSuppression';
+import useRaisedSafety from '../hooks/useRaisedSafety';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import LookStrengthSlider from '../components/share/LookStrengthSlider';
 import VideoTrimBar from '../components/share/VideoTrimBar';
@@ -432,7 +433,10 @@ export default function ShareCardScreen({ navigation, route }) {
   // the sibling Pro surface (BeforeAfterShareSheet). OR-ed with the param so a
   // caller can still force suppression, never clear it.
   const suppressedLive = usePhotoSuppression();
-  const suppress = suppressParam || suppressedLive;
+  // Founder ruling 24 Dec 2026: a concerning Wellbeing check score suppresses this card as an open flag does. Read here,
+  // not in the shared photo gate, whose other surfaces keep their own rule.
+  const { scoffHeld } = useRaisedSafety();
+  const suppress = suppressParam || suppressedLive || scoffHeld;
   // Read after an await (a video share that finishes after the gate closed
   // is never handed on).
   const suppressRef = useRef(suppress);

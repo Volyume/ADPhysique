@@ -1032,6 +1032,30 @@ describe('State matrix — S16: check-in due on the scheduled day', () => {
     // The old bottom-of-screen nudge idiom is gone; this is the only mention.
     expect(flattenText(tree)).not.toMatch(/It's your check-in day/);
   });
+
+  test.each([['answered: the line goes, as the Coach home says Done this week', { energyScore: 3 }, false], ['a row holding sleep alone is not a check-in: the line stays', { energyScore: null, sleepHours: 7 }, true]])('this week\'s check-in %s', async (_l, row, shown) => {
+    useAppStore.setState(PRO_USER);
+    const today = new Date().getDay();
+    await AsyncStorage.setItem('@volyume_notification_prefs', JSON.stringify({ checkinDay: today }));
+    // 4 mornings spanning 6 days: >= MIN_WEIGH_INS (3) in the trailing 7
+    // days AND >= FIRST_CHECKIN_MIN_DAYS (5) days of data, so the nudge's
+    // own gate (which mirrors the WeeklyCheckIn screen's gate exactly) is
+    // genuinely satisfied, not just the day-of-week check.
+    const weights = [0, 1, 2, 6].map((d) => ({ loggedAt: Date.now() - d * 86400000, weightKg: 80 }));
+    applyFixture({
+      db: {
+        ...withPlan(),
+        getAllWorkouts: async () => [completedWorkout('w1', 1), completedWorkout('w2', 8), completedWorkout('w3', 15)],
+        getMorningWeightsLast14Days: async () => weights,
+        getLatestCheckin: async () => row,
+        getMorningWeightToday: async () => ({ weightKg: 80 }),
+      },
+      lib: { resolveProgrammePosition: programmePosition(null) },
+    });
+    const { tree, errors } = await mountHome({});
+    expect(errors).toEqual([]);
+    expect(flattenText(tree).includes("Your weekly check\u2011in is ready.")).toBe(shown);
+  });
 });
 
 // ─── S17 — brand-new user, plan not yet generated ──────────────────────────

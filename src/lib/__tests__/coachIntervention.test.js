@@ -140,6 +140,11 @@ describe('THE FIVE OUTCOMES', () => {
     const o = classifyOutcome(calorieRecord(), { after: ctx({ weight: 'poor', intake: 'unknown' }), ...met });
     expect(o.outcome).toBe(OUTCOME.CONFOUNDED);
     expect(o.because).toBe('diary_coverage_lost');
+    // The line the person reads is about the weight, which needs no diary (24 Dec 2026). Everything else still does.
+    const read = (after) => classifyOutcome(calorieRecord(), { after, ...met, weightTrendAlone: true }).outcome;
+    expect(read(ctx({ weight: 'good', intake: 'unknown' }))).toBe(OUTCOME.IMPROVED);
+    expect(read(ctx({ weight: 'poor', intake: 'unknown' }))).toBe(read(ctx({ weight: 'poor' })));
+    expect(read(ctx({ weight: 'unknown', intake: 'unknown' }))).toBe(OUTCOME.CONFOUNDED);
   });
 
   test('CONFOUNDED: the weight evidence itself disappeared', () => {

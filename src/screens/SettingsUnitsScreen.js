@@ -66,7 +66,7 @@ export default function SettingsUnitsScreen() {
       <View style={[styles.section, live.section]}>
         <View style={local.block}>
           <Text style={[local.sub, liveText.sub]}>
-            How your own body weight is shown.
+            How your own body weight is shown. Tape measurements follow it: centimetres with kg, inches with stone or lb.
           </Text>
           <ChipRow
             options={BODY_WEIGHT_UNIT_OPTIONS}

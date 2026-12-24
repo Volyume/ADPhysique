@@ -93,6 +93,21 @@ test('a positive SCOFF score in the store withholds when the profile read gives 
   expect(bodyweightSection(vm, 'kg').figure).toBeNull();
 });
 
+// ux-review item 42 (founder 24 Dec 2026): raised while the surface is mounted, with no second read.
+test('a score, then a flag, raised after the read withholds on the mounted surface', async () => {
+  const { markEdFlagOpened, markEdFlagClosed } = require('../../lib/safetyRaised');
+  expect((await mountAndSettle()).ewmaNow).not.toBeNull();
+  const reads = getMorningWeights.mock.calls.length;
+  act(() => { useAppStore.setState({ userProfile: { scoffScore: 2 } }); });
+  expect(latest.ewmaNow).toBeNull();
+  expect(latest.insight).toBe(CALM_INSIGHT);
+  act(() => { markEdFlagOpened('u1'); });
+  expect(latest.insight).toBe(BODY_METRICS_FLAG_LINE);
+  expect(bodyweightSection(latest, 'kg').figure).toBeNull();
+  expect(getMorningWeights.mock.calls.length).toBe(reads);
+  act(() => { markEdFlagClosed('u1'); });
+});
+
 test('an open flag with a positive score keeps the flag line', async () => {
   getUserBodyProfile.mockResolvedValue({ scoffScore: 4 });
   getOpenEdPatternFlag.mockResolvedValue({ id: 'f1' });

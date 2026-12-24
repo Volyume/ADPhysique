@@ -70,6 +70,7 @@ import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 import useAppStore from '../store/useAppStore';
 import usePhotoSuppression from '../hooks/usePhotoSuppression';
+import useRaisedSafety from '../hooks/useRaisedSafety';
 import {
   logBodyMetric, updateBodyMetric, deleteBodyMetric, getBodyMetricLog, getMorningWeights,
   getOpenEdPatternFlag, getWorkoutSetsSince, getExerciseLookup, updateMorningWeightById,
@@ -85,11 +86,14 @@ import {
 } from '../lib/chartWindows';
 import { track } from '../lib/engineTelemetry';
 import { getRecentIntakeSummary } from '../lib/food/db';
+import { coachingIntake } from '../lib/food/fullDays';
 import { syncAll } from '../lib/sync';
 import { computeEWMA, computeWeeklyWeightChange } from '../lib/nutritionEngine';
 import { resolveEffectiveMaintenanceForUser } from '../lib/effectiveMaintenanceService';
 import { readMaintenanceInputs } from '../lib/maintenanceInputs';
-import { formatBodyWeight, kgToStoneLbsStrings, kgToLbs } from '../lib/units';
+import {
+  formatBodyWeight, kgToStoneLbsStrings, kgToLbs, lengthUnitFor, cmToLength,
+} from '../lib/units';
 import { WELLBEING_HELPLINE, WELLBEING_KEY } from '../lib/wellbeing';
 import { bodyMetricsPolicy } from '../lib/bodyMetricsPolicy';
 // The shared derivation (the Progress root's own), so the verdict, the
@@ -108,7 +112,7 @@ import {
   BODY_FAT_METHOD_LABELS, readingChangeLine, MEASURE_HOW_INFO,
 } from '../lib/bodyMetricsDisplay';
 import {
-  validateBodyMetricForm, weighInPlausibility, plausibilityMessage,
+  validateBodyMetricForm, keepStoredLengths, weighInPlausibility, plausibilityMessage,
   BODY_FAT_METHODS, DEFAULT_BODY_FAT_METHOD, BODY_FAT_METHOD_CHOICE, CIRCUMFERENCE_FIELDS,
 } from '../lib/bodyMetricValidate';
 import {
@@ -176,7 +180,7 @@ function blankMetricForm(todayKey) {
 // person's own units (mirrors TodayStrip's kg -> st/lb prefill) so editing in
 // stones and pounds never shows a raw kilogram figure. The setup marker is
 // not a note the person wrote, so it is not put in the note field.
-function formFromEntry(entry, bwu, todayKey) {
+function formFromEntry(entry, bwu, lengthUnit, todayKey) {
   const form = blankMetricForm(todayKey);
   if (entry.body_weight) {
     if (bwu === 'st') {
@@ -194,7 +198,7 @@ function formFromEntry(entry, bwu, todayKey) {
     form.body_fat_source = BODY_FAT_METHODS.some((m) => m.value === entry.body_fat_source)
       ? entry.body_fat_source : DEFAULT_BODY_FAT_METHOD;
   }
-  for (const m of MEASUREMENTS) form[m.key] = entry[m.key] != null ? String(entry[m.key]) : '';
+  for (const m of MEASUREMENTS) form[m.key] = entry[m.key] != null ? String(cmToLength(entry[m.key], lengthUnit)) : '';
   form.metric_date = entry.metric_date || todayKey;
   form.notes = String(entry.notes || '').trim() === 'enrolment' ? '' : (entry.notes || '');
   return form;
@@ -299,7 +303,10 @@ export default function BodyMetricsScreen() {
   // under calm mode or an open ED flag. FAIL CLOSED: only an explicit false
   // from the shared gate shows it, so a pending or failed read keeps it shut.
   const photosSuppressed = usePhotoSuppression(user?.id);
+  const raised = useRaisedSafety(user?.id);
   const bwu = bodyWeightUnits || 'st';
+  // Tape measurements: inches for stone and pounds, centimetres for kg (stored in cm).
+  const lengthUnit = lengthUnitFor(bwu);
   const toast = useToast();
   // CP-10 batch G lane 1 (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
@@ -330,7 +337,10 @@ export default function BodyMetricsScreen() {
   // ── The two safety reads (ED-C). Both stay `undefined` until they return,
   // and nothing below the header renders until then; a failed read counts as
   // an open flag, or as calm mode, never the other way. ──
-  const [edFlag, setEdFlag] = useState(undefined);
+  const [readFlag, setEdFlag] = useState(undefined);
+  // Item 42: a flag opened on this phone since the read counts now (undefined stays: the page is not ready, nothing shows).
+  // Founder ruling 24 Dec 2026: a concerning Wellbeing check score withholds here exactly as an open flag does.
+  const edFlag = (raised.edFlag || raised.scoffHeld) && readFlag === null ? true : readFlag;
   const [wellbeingMode, setWellbeingMode] = useState(undefined);
   const policy = useMemo(() => bodyMetricsPolicy({ edFlag, wellbeingMode }), [edFlag, wellbeingMode]);
   // B14: Progress's "Log weight" arrives with `openNew: 'weight'` and lands on the entry form itself, the one this
@@ -458,7 +468,7 @@ export default function BodyMetricsScreen() {
         getExerciseLookup().catch(quiet('exercises', null)),
       ]);
       if (mountedRef.current) {
-        setIntake(summary);
+        setIntake(coachingIntake(summary));
         setCoachVerdict(coachVerdictFromOutput(lastCoach));
         setLiftSets(asRows(sets));
         setExercises(ex ?? null);
@@ -746,7 +756,7 @@ export default function BodyMetricsScreen() {
   }
 
   function openEdit(entry) {
-    setForm(formFromEntry(entry, bwu, localDayKey()));
+    setForm(formFromEntry(entry, bwu, lengthUnit, localDayKey()));
     setEditingEntry(entry);
     setShowMore(entry.source === 'body_metric_log' && READING_FIELDS.some((k) => entry[k] != null));
     setFormMode('edit');
@@ -894,7 +904,7 @@ export default function BodyMetricsScreen() {
   // Which box the shared save gate refused: it is asked again about one box at a time. A refusal no single box
   // causes ("enter at least...") belongs to the weight.
   function refusedField(message) {
-    const nothing = validateBodyMetricForm({}, { bwu }).message;
+    const nothing = validateBodyMetricForm({}, { bwu, lengthUnit }).message;
     const groups = [
       ['date', ['metric_date']],
       ['weight', ['body_weight', 'body_weight_st', 'body_weight_st_lbs']],
@@ -902,7 +912,7 @@ export default function BodyMetricsScreen() {
       ...MEASUREMENTS.map((m) => [m.key, [m.key]]),
     ];
     const hit = groups.find(([, keys]) => {
-      const one = validateBodyMetricForm(Object.fromEntries(keys.map((k) => [k, form[k]])), { bwu });
+      const one = validateBodyMetricForm(Object.fromEntries(keys.map((k) => [k, form[k]])), { bwu, lengthUnit });
       return !one.ok && one.message === message && message !== nothing;
     });
     return hit ? hit[0] : 'weight';
@@ -911,13 +921,13 @@ export default function BodyMetricsScreen() {
   function saveEntry() {
     // DATA-001: one shared, pure save-gate; impossible values and future dates
     // are refused with a calm toast rather than stored.
-    const result = validateBodyMetricForm(form, { bwu });
+    const result = validateBodyMetricForm(form, { bwu, lengthUnit });
     if (!result.ok) {
       setFormError({ field: refusedField(result.message), message: result.message });
       return;
     }
-    const data = result.data;
     const entry = formMode === 'edit' ? editingEntry : null;
+    const data = keepStoredLengths(result.data, entry, lengthUnit);
     // A weigh-in entry keeps its weight (closing review S3): clearing the field
     // and saving used to leave the morning row behind, so the weigh-in stayed in
     // the history and the trend as if nothing had happened. Removal is the
@@ -1333,8 +1343,8 @@ export default function BodyMetricsScreen() {
                   {unitField({
                     value: form[m.key],
                     onChangeText: (v) => setForm((f) => ({ ...f, [m.key]: v })),
-                    label: `${m.label} in centimetres`,
-                    unit: 'cm',
+                    label: `${m.label} in ${lengthUnit === 'in' ? 'inches' : 'centimetres'}`,
+                    unit: lengthUnit,
                     keyboardType: 'decimal-pad',
                     field: m.key,
                   })}
@@ -1537,7 +1547,7 @@ export default function BodyMetricsScreen() {
 
   function renderRecomposition() {
     if (!policy.show.recomposition || !recompVm.render) return null;
-    const lines = recompLines(recompVm, units);
+    const lines = recompLines(recompVm, units, lengthUnit);
     const shareParams = buildRecompShareParams(recompVm, units);
     return (
       <View style={styles.section}>
@@ -1594,11 +1604,11 @@ export default function BodyMetricsScreen() {
               key: s.key,
               first: !bodyFat.latest && i === 0,
               label: s.label,
-              value: String(Math.round(s.latest.value * 10) / 10),
-              unit: ' cm',
+              value: String(cmToLength(s.latest.value, lengthUnit)),
+              unit: ` ${lengthUnit}`,
               latest: s.latest,
               previous: s.previous,
-              changeUnit: 'cm',
+              changeUnit: lengthUnit,
               detail: shortDate(s.latest.metric_date),
             }))}
             {/* Design round 4 (2026-12-20, X-027): the add action is the panel's last row. */}
@@ -1623,7 +1633,7 @@ export default function BodyMetricsScreen() {
     // unit ("92.4 kg", "14 st 9 lb") when the row breaks at 2.0x text.
     const rawTitle = historyRowTitle(entry, bwu);
     const title = t.redesign ? keepFigureWithUnit(rawTitle) : rawTitle;
-    const detail = historyRowDetail(entry, SITE_LABELS);
+    const detail = historyRowDetail(entry, SITE_LABELS, 3, lengthUnit);
     const note = noteForDisplay(entry);
     // Swipe left: Edit and Delete, the row's own routes (the tap opens the form; Delete is the form's confirm). Delete has
     // no Undo, so a full swipe only opens the buttons. No haptic here (this weight screen has none). The swipe is only a
@@ -1702,7 +1712,7 @@ export default function BodyMetricsScreen() {
       <View style={styles.section}>
       <SectionHeader title="Photos and units" />
       <NavGroup>
-        {photosSuppressed === false ? (
+        {photosSuppressed === false && !raised.scoffHeld ? (
           <NavRow
             icon="camera-outline"
             label="Progress photos"

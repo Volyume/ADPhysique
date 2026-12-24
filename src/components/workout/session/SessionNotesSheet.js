@@ -13,6 +13,9 @@
  *            person cleared the note
  *   onClose  called after Save, by Cancel, and by the backdrop, a swipe down
  *            and hardware back
+ *   title, placeholder, hint, testID, onRemove  the same editor for one
+ *            exercise's kept note: its own words, a line under the title, and
+ *            a "Remove note" button while there is a saved note
  *
  * Save calls onSave and then onClose, so the caller only has to store the note
  * and flip its own visible flag. A swipe down, the backdrop and hardware back
@@ -30,13 +33,18 @@
 import { useMemo, useState } from 'react';
 import { View, StyleSheet, Keyboard } from 'react-native';
 import Text from '../../Text';
+import Type from '../../Type';
 import BottomSheet from '../../BottomSheet';
 import Button from '../../Button';
 import TextField from '../../TextField';
 import useTheme from '../../../hooks/useTheme';
 import { spacing } from '../../../styles/theme';
 
-export default function SessionNotesSheet({ visible, value, onSave, onClose }) {
+export default function SessionNotesSheet({
+  visible, value, onSave, onClose, onRemove = null,
+  title = 'Workout notes', placeholder = 'Add notes here', hint = null, testID = 'volyume-notes-sheet',
+}) {
+  const spoken = title.toLowerCase();
   const t = useTheme();
   const live = useMemo(() => ({
     title: { ...t.type.title, color: t.colors.textPrimary },
@@ -62,6 +70,12 @@ export default function SessionNotesSheet({ visible, value, onSave, onClose }) {
     onClose?.();
   }
 
+  function handleRemove() {
+    Keyboard.dismiss();
+    onRemove?.();
+    onClose?.();
+  }
+
   // A swipe down, the backdrop and hardware back keep what was typed, as Save does. Only Cancel drops it.
   function handleDismiss() {
     Keyboard.dismiss();
@@ -74,16 +88,17 @@ export default function SessionNotesSheet({ visible, value, onSave, onClose }) {
       visible={visible}
       onClose={handleDismiss}
       keyboardAvoiding
-      accessibilityLabel="Workout notes"
+      accessibilityLabel={title}
     >
-      <Text style={live.title} accessibilityRole="header">Workout notes</Text>
+      <Text style={live.title} accessibilityRole="header">{title}</Text>
+      {hint ? <Type role="sub" tone="muted">{hint}</Type> : null}
       <TextField
         value={draft}
         onChangeText={setDraft}
         multiline
-        placeholder="Add notes here"
-        accessibilityLabel="Workout notes"
-        testID="volyume-notes-sheet-input"
+        placeholder={placeholder}
+        accessibilityLabel={title}
+        testID={`${testID}-input`}
       />
       <View style={styles.actions}>
         <Button
@@ -92,18 +107,27 @@ export default function SessionNotesSheet({ visible, value, onSave, onClose }) {
           fullWidth={false}
           style={styles.action}
           onPress={handleCancel}
-          accessibilityLabel="Cancel workout notes"
-          testID="volyume-notes-sheet-cancel"
+          accessibilityLabel={`Cancel ${spoken}`}
+          testID={`${testID}-cancel`}
         />
         <Button
           title="Save"
           fullWidth={false}
           style={styles.action}
           onPress={handleSave}
-          accessibilityLabel="Save workout notes"
-          testID="volyume-notes-sheet-save"
+          accessibilityLabel={`Save ${spoken}`}
+          testID={`${testID}-save`}
         />
       </View>
+      {onRemove && value ? (
+        <Button
+          title="Remove note"
+          variant="tertiary"
+          onPress={handleRemove}
+          accessibilityLabel={`Remove ${spoken}`}
+          testID={`${testID}-remove`}
+        />
+      ) : null}
     </BottomSheet>
   );
 }

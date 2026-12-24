@@ -156,11 +156,13 @@ import { deriveDiaryDayViewModel } from '../lib/food/diaryViewModel';
 import { isSyncRef, trackerOfRef } from '../lib/food/trackerSync/sources';
 import SyncedMealSheet from '../components/food/SyncedMealSheet';
 import { parseLocalDay } from '../lib/dayKey';
+import { isFullDayOfEntries } from '../lib/food/fullDays';
 import { touchTarget } from '../styles/layout';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { getRecentIntakeSummary } from '../lib/food/db';
 import { WELLBEING_KEY, isCalm } from '../lib/wellbeing';
 import { deriveSafetyState, withholdsFiguresWiderChain } from '../lib/safetyState';
+import useRaisedSafety from '../hooks/useRaisedSafety';
 import { resolveMealReminderOfferEligible, MEAL_REMINDER_OFFER_DISMISSED_KEY_FOR } from '../lib/food/mealReminderOffer';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import { plural } from '../lib/displayFormat';
@@ -354,7 +356,10 @@ export default function DiaryScreen({ navigation, route }) {
   // F4-1 (R7): an own-marked row under a set-up profile is no targets here, never coached ones.
   const targets = useMemo(() => (coachingSetUp && isOwnMarked(storedTargets) ? null : storedTargets), [coachingSetUp, storedTargets]);
   // Open ED-pattern flag disables calorie banking (CB-1 safety carve-out).
-  const [edFlagOpen, setEdFlagOpen] = useState(false);
+  const [loadedFlagOpen, setEdFlagOpen] = useState(false);
+  // Item 42: anything raised since the last load() withholds on this render.
+  const raised = useRaisedSafety(userId);
+  const edFlagOpen = loadedFlagOpen || raised.edFlag;
   // s2 / F-256 (owner answer 11 Dec 2026): calm mode also closes banking, as
   // it already closes the meal-reminder offer. Fails CLOSED on a read error.
   const [calmOn, setCalmOn] = useState(false);
@@ -363,7 +368,8 @@ export default function DiaryScreen({ navigation, route }) {
   // meal's subtotal, each food's figures) are withheld under the wider chain
   // (calm, a positive SCOFF score, an open flag, a failed read). Starts
   // withheld, so nothing is drawn before the reads resolve (fail CLOSED).
-  const [figuresWithheld, setFiguresWithheld] = useState(true);
+  const [loadedWithheld, setFiguresWithheld] = useState(true);
+  const figuresWithheld = loadedWithheld || raised.scoff || raised.edFlag;
   const [bankSheetVisible, setBankSheetVisible] = useState(false);
   // The safe per-day floor banking must never breach: max(sex floor, FFM floor)
   // (CB-1 blueprint line 90). Computed on load from latest weight + body comp.
@@ -2168,6 +2174,10 @@ export default function DiaryScreen({ navigation, route }) {
       <Icon name="chevron" role="inline" color={t.colors.textMuted} />
     </Press>
   ) : null;
+  // A past day the coach leaves out of its average says so (food/fullDays.js). Withheld with the day's figures.
+  const partLogged = !figuresWithheld && coachingSetUp && !!targets?.targetKcal && selectedDate < todayIso
+    && viewEntries.some((e) => !e.is_planned && e.kcal > 0)
+    && !isFullDayOfEntries(selectedDate, viewEntries, { targetKcal: targets.targetKcal, todayKey: todayIso });
 
   // N7 round 2 (LOC-1074 review): at large text the row keeps "‹ date ›" and the tools on one line, so the calendar
   // glyph is dropped (the date is still the jump-to-date control) and the "Today" jump sits on its own line under
@@ -2317,6 +2327,9 @@ export default function DiaryScreen({ navigation, route }) {
               ) : null}
               withheld={figuresWithheld}
             />
+          ) : null}
+          {loaded && partLogged ? (
+            <Type role="detail" tone="muted" style={styles.partLogged}>Part logged, so your coach leaves this day out of your average.</Type>
           ) : null}
           {/* D138 item 4: a user with no nutrition targets sees rings with
               nothing to aim at and, until now, no way out of that state from
@@ -2938,6 +2951,7 @@ const styles = StyleSheet.create({
   // Audit item 6: the quiet coach-receipt chip, a full touch target on one row.
   targetsChangedRow: { flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.xs, minHeight: touchTarget.minimum },
   targetsChangedText: { flexShrink: 1 },
+  partLogged: { marginTop: redesignTokens.space.xs },
   // Two rows so a wide selection ("5 selected") and four labelled actions never
   // collide on a narrow screen the way a single row did: count + cancel on top,
   // the action set spread evenly beneath.

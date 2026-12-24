@@ -5,6 +5,7 @@ import {
   saveEffectiveMaintenanceMemo,
 } from './database';
 import { getRecentIntakeSummary } from './food/db';
+import { coachingIntake } from './food/fullDays';
 import { calculateFormulaMaintenance } from './nutritionEngine';
 import {
   canonicalWeightEvidence,
@@ -128,8 +129,8 @@ export async function learnEffectiveMaintenanceForUser(userId, authority, adapti
     formulaPriorKcal: authority.formula?.formulaPriorKcal,
     resolved: authority.resolved,
     adaptiveObservation,
-    actualIntakeKcal: authority.intake?.avgKcal,
-    foodDaysLogged: authority.intake?.daysLogged,
+    actualIntakeKcal: coachingIntake(authority.intake)?.avgKcal,
+    foodDaysLogged: coachingIntake(authority.intake)?.daysLogged,
     evidenceSignature: authority.evidenceSignature,
     weights: authority.weights,
     context: authority.context,

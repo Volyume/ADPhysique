@@ -201,6 +201,19 @@ export function decisionNumbersLine(decision, { suppressed = true, energyUnit = 
 }
 
 /**
+ * The decision as its own screen draws it. A light step up on a plan that climbs by itself is that climb, and a step
+ * up is not made into a recovery week: in both the decision screen says next week stays as planned and draws no Apply,
+ * so "Add 1 set to each muscle group" and "A change is suggested" here named a change that is not being made.
+ * `offered` is what that screen last offered for this decision; null (not drawn yet) and Manual mode change nothing.
+ */
+export function decisionAsDrawn(decision, { offered = null, autonomy } = {}) {
+  if (!decision || autonomy === 'manual' || !Array.isArray(offered) || offered.includes('training')) return decision;
+  if (decision.deloadSuggested || !(Number(decision.volumeSignal) > 0)) return decision;
+  if (decision.appliedAdjustments?.training || decision.declinedAdjustments?.training) return decision;
+  return { ...decision, volumeSignal: 0 };
+}
+
+/**
  * The line under "This week's decision": whether the plan changed (F-069), and whether a change is still
  * waiting for the person's Apply (F-071, owner answer 11 Dec 2026: the pending decision stays surfaced
  * until applied or dismissed). "Adjusted" is said only of a change that was applied; a change still

@@ -52,10 +52,15 @@ describe('section 9.4: the manual-conflict flows', () => {
   });
 });
 
-describe('the Recent rail asks the senior question (C section 10.9 upgrade)', () => {
-  test('recents filter through isEligibleExercise', () => {
-    const rail = src.slice(src.indexOf('const recentExercises'), src.indexOf(': [];'));
-    expect(rail).toMatch(/\.filter\(e => !intentState \|\| isEligibleExercise\(intentState, e\)\)/);
+// RE-PINNED 24 Dec 2026: the rail of recent chips is gone (the list's own Recent section showed the same exercises), and
+// that section is built from `base`, which has already asked all three questions.
+describe('Recent asks the senior question (C section 10.9 upgrade)', () => {
+  test('recents come from the list already filtered for intent, family and capability', () => {
+    const base = src.slice(src.indexOf('const base = useMemo('), src.indexOf('[allExercises, muscleFilter'));
+    expect(base).toContain('isEligible(intentState, e.id)');
+    expect(base).toContain('!isFamilyBlocked(intentState, movementFamilyOf(e))');
+    expect(base).toContain('capabilityBlockReason(intentState.capability, e) === null');
+    expect(src).toMatch(/buildEmptyQuerySections\(\{\s*base/);
   });
 });
 

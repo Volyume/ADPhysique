@@ -138,14 +138,16 @@ function CompactPlanRow({
         {meta ? <Type role="detail" tone="muted" numberOfLines={1}>{meta}</Type> : null}
       </Press>
       {onSetActive ? (
-        <Button
-          variant="secondary"
-          size="sm"
-          fullWidth={false}
-          title="Set active"
-          onPress={onSetActive}
-          accessibilityLabel={`Set ${name} as active plan`}
-        />
+        <View style={styles.setActive}>
+          <Button
+            variant="secondary"
+            size="sm"
+            fullWidth={false}
+            title="Set active"
+            onPress={onSetActive}
+            accessibilityLabel={`Set ${name} as active plan`}
+          />
+        </View>
       ) : null}
       <Press label={archived ? 'Archived plan options' : 'Plan options'} onPress={onOptions} visual={24} style={styles.moreControl}>
         <SectionLinkFace label="Options" />
@@ -1062,7 +1064,7 @@ export default function PlansScreen({ navigation, route }) {
       await commitBlankStart({
         userId: user.id,
         startWorkout,
-        openLogger: () => navigateInStackOrCrossTab(navigation, 'HomeTab', 'ActiveWorkout'),
+        openLogger: () => navigateInStackOrCrossTab(navigation, 'HomeTab', 'ActiveWorkout', { pickFirst: true }),
       });
     } catch (e) {
       logError('PlansScreen.handleStartBlankWorkout', e, { userId: user?.id });
@@ -2211,8 +2213,12 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   compactRowFirst: { borderTopWidth: 0 },
-  compactRowPress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
-  compactRowName: { flex: 1 },
+  // A hugging Button aligns itself to the top of a row (alignSelf flex-start), so it is centred in its own 48 tall box,
+  // on the row's one centre line with the name and "Options".
+  setActive: { minHeight: 48, justifyContent: 'center', flexShrink: 0 },
+  // The name takes the row's free width with the count under it: beside it, the count and the two controls starved it.
+  compactRowPress: { flex: 1, minWidth: 0, justifyContent: 'center', minHeight: 48, paddingVertical: spacing.xs },
+  compactRowName: { alignSelf: 'stretch' },
 
   // The sheets that open from Train (receipt, next-block review, folder name).
   // Type and colour come from the approved roles in buildLiveStyles (LOC-1117); these carry layout only.

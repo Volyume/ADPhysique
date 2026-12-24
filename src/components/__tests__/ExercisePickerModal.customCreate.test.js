@@ -380,7 +380,9 @@ describe('R1-1 picker header and R1-2 tick gutter', () => {
     let r;
     act(() => { r = create(list().props.renderItem({ item })); });
     const { StyleSheet } = require('react-native');
-    const boxes = r.root.findAll((n) => typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.width === 48 && StyleSheet.flatten(n.props.style)?.alignItems);
+    const boxes = r.root.findAll((n) => typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.width === 48 && StyleSheet.flatten(n.props.style)?.alignItems
+      // Re-pinned 2026-12-24: the "About" control is a second 48 dp box, after the row's press; the circle ends the press.
+      && n.props.accessibilityLabel == null);
     expect(boxes).toHaveLength(1);
     const flat = StyleSheet.flatten(boxes[0].props.style);
     expect(flat.alignItems).toBe('flex-end');

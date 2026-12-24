@@ -1,6 +1,9 @@
 # UX world-class audit — handover and resume note
 
 ===============================================================================
+## 2026-12-24 (PC, day) - BUILD 19 ON TESTFLIGHT; MAIN IS AHEAD OF IT
+**VERSION 4.7.1 (iOS build 19) SUBMITTED TO TESTFLIGHT FROM `5423e237d`** (Actions run 51537047915). **MAIN IS AHEAD OF THAT BUILD:** `a4382f3c0` (engine review fixes, safety gaps, bug-hunt leftovers), `1930df3fa` (workout sharing) and `5c7e6c1c2` (best-coach rules D265 to D283, Smart warm-up, swap in place, pinned logger header, Guide D284, Clear history, faster sync) need a new build on the founder's go. All 923 exercise videos are on the `exercise-loops` branch. **UNSEEN ON iPhone:** everything in the UX review and everything landed today. Evidence `docs/ux-review.md` 3.13; phone steps `docs/DEVICE-CHECKLIST-4.6.md` 198 to 232; screen-by-screen gaps and walks `docs/ux-review-coverage-2026-12-24.md`.
+===============================================================================
 ## 2026-12-24 (PC, before dawn) - FIFTH EMULATOR PASS: SCREEN READER, REDUCED MOTION, CONTRAST
 **ON MAIN. VERSION 4.6.0. NO BUILD STARTED.** TalkBack run with real speech across the app and Community; faults fixed and re-heard. The shared sheet changed (footer sizing, reduced motion, hidden from the reader as a control): CHECK SHEETS FIRST ON iPhone (checklist 188 to 190). Weigh-in wording, Coach and check-in copy, dropdown placeholder, blank workout. Evidence `docs/ux-review.md` 3.12; founder items 40 and 41; checklist 188 to 193; rulings D264. Not checked: iPhone, VoiceOver, a real phone.
 ===============================================================================

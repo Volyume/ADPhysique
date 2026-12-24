@@ -118,6 +118,91 @@ describe('energy slider visibility', () => {
   });
 });
 
+// Founder ruling 24 Dec 2026: a concerning Wellbeing check score hides what an open flag hides here, and on
+// the target itself only ever raises a choice that is below the engine's.
+describe('a concerning Wellbeing check score', () => {
+  const { saveNutritionTargets } = require('../../lib/database');
+  const originalGetState = useAppStore.getState;
+  afterEach(() => { useAppStore.getState = originalGetState; });
+  const withScore = (scoffScore) => useAppStore.mockImplementation((sel) => {
+    const s = { ...store, userProfile: { ...store.userProfile, scoffScore } };
+    useAppStore.getState = () => s;
+    return typeof sel === 'function' ? sel(s) : s;
+  });
+  const rerender = (tree) => act(async () => { tree.update(<NutritionTargetsScreen navigation={nav} route={{ params: {} }} />); });
+
+  // The Training status row is in the form, which is folded away once there are targets.
+  const openForm = (tree) => act(async () => {
+    tree.root.findAll((n) => typeof n.props?.onPress === 'function' && /^Adjust/.test(n.props.accessibilityLabel ?? n.props.label ?? ''))[0].props.onPress();
+  });
+
+  test('hides the slider and the training status row, and with nothing chosen writes nothing', async () => {
+    withScore(2);
+    const tree = await mount();
+    await openForm(tree);
+    expect(text(tree)).toContain('About you');
+    expect(sliders(tree)).toHaveLength(0);
+    expect(text(tree)).not.toContain('Training status');
+    expect(text(tree)).toContain('Estimated range');
+    expect(saveNutritionTargets).not.toHaveBeenCalled();
+  });
+  describe('a chosen target', () => {
+    const { ENERGY_CHOICE_KEY } = require('../../lib/energyChoiceEnforce');
+    const { choicePosition } = require('../../lib/energyChoice');
+    const { getNutritionTargets } = require('../../lib/database');
+    const originalTargets = getNutritionTargets.getMockImplementation();
+    afterEach(() => getNutritionTargets.mockImplementation(originalTargets));
+    // A chosen target is drawn from its rounded macros, so 4,000 reads 4,002.
+    const seed = (chosenKcal, engine) => {
+      getNutritionTargets.mockImplementation(async () => ({ ...(await originalTargets()), targetKcal: chosenKcal }));
+      const position = choicePosition(chosenKcal, engine.targetKcal);
+      const rec = JSON.stringify({ position, appliedPosition: position, chosenKcal, base: { proteinG: 180, fatG: 90, floorApplied: false, ...engine } });
+      AsyncStorage.getItem.mockImplementation((k) => Promise.resolve(k === ENERGY_CHOICE_KEY ? rec : null));
+    };
+    test('below the engine: shown and saved at the engine target, once', async () => {
+      seed(4000, { targetKcal: 4200, carbsG: 668 });
+      withScore(0);
+      const tree = await mount();
+      expect(sliders(tree)[0].props.value).toBe(4000);
+      expect(text(tree)).toContain('4,002');
+      expect(saveNutritionTargets).not.toHaveBeenCalled();
+      withScore(2);
+      await rerender(tree);
+      await rerender(tree);
+      expect(text(tree)).toContain('4,200');
+      expect(text(tree)).not.toContain('4,002');
+      expect(saveNutritionTargets).toHaveBeenCalledTimes(1);
+      expect(saveNutritionTargets.mock.calls[0][1]).toMatchObject({ targetKcal: 4200, carbsG: 668 });
+    });
+    test('above the engine: left alone', async () => {
+      seed(4100, { targetKcal: 3900, carbsG: 593 });
+      withScore(2);
+      const tree = await mount();
+      expect(text(tree)).toContain('4,102');
+      expect(saveNutritionTargets).not.toHaveBeenCalled();
+    });
+  });
+  test('a score below the level hides nothing', async () => {
+    withScore(1);
+    const tree = await mount();
+    expect(sliders(tree)).toHaveLength(1);
+    await openForm(tree);
+    expect(text(tree)).toContain('Training status');
+  });
+  test('raised while the page is up it applies on that render; lowered, it stays until the page is opened again', async () => {
+    withScore(0);
+    const tree = await mount();
+    expect(sliders(tree)).toHaveLength(1);
+    withScore(3);
+    await rerender(tree);
+    expect(sliders(tree)).toHaveLength(0);
+    withScore(0);
+    await rerender(tree);
+    expect(sliders(tree)).toHaveLength(0);
+    expect(sliders(await mount())).toHaveLength(1);
+  });
+});
+
 // Usability round one (R1-8, presentation only): the hero's "Estimated range" line and the slider's own Lowest / Highest ends were
 // two near-identical pairs. With the slider drawn the estimate line is not; with no slider the line is exactly as it was.
 describe('hero "Estimated range" line against the slider', () => {

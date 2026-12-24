@@ -1,7 +1,7 @@
 /**
  * recapDoor.rows.test.js - F-240. The Recaps and Year of lifts doors are both
- * always visible. A locked door says what it is waiting for: "N sessions to
- * go" and "Opens on <date>" (a year after the first session). Both producers
+ * always visible. A locked door says what it is waiting for: "N workouts to
+ * go". Both producers
  * (CoachProgress and ProgressHome) read ONE helper, so the wording cannot
  * drift between the Coach tab and the Progress tab.
  */
@@ -42,28 +42,31 @@ describe('Year of lifts door', () => {
     expect(rows().year.sub).toBeTruthy();
     expect(rows({ earliestWorkoutAt: null }).year.sub).toBeTruthy();
   });
-  test('locked: "Opens on" the date a year after the first session, in the app date format', () => {
+  // RE-POINTED (lead ruling 2026-12-24): opens at ten finished workouts, not after a year.
+  test('locked: says how many workouts are left, as the Recaps row does', () => {
     const y = rows().year;
     expect(y.unlocked).toBe(false);
-    expect(y.sub).toBe('Opens on 3 Mar 2027');
-    expect(y.lockedMessage).toBe('Year of lifts opens on 3 Mar 2027, a year after your first workout.');
+    expect(y.sub).toBe('6 workouts to go');
+    expect(y.lockedMessage).toBe('Year of lifts opens after 10 finished workouts. 6 to go.');
+    expect(rows({ sessionCount: RECAP_GATE - 1 }).year.sub).toBe('1 workout to go');
   });
-  test('the date is computed from earliestWorkoutAt + YEAR_MS', () => {
-    const at = new Date(2026, 5, 20, 9).getTime();
-    const d = new Date(at + YEAR_MS);
-    expect(rows({ earliestWorkoutAt: at }).year.sub).toBe(`Opens on ${d.getDate()} Jun ${d.getFullYear()}`);
+  test('ten workouts inside the first year: open, and named for the period', () => {
+    const y = rows({ sessionCount: RECAP_GATE }).year;
+    expect(y.unlocked).toBe(true);
+    expect(y.sub).toBe('Your lifting so far');
   });
-  test('no workouts at all: "Opens after a year of training"', () => {
+  test('no workouts at all: ten to go', () => {
     const y = rows({ earliestWorkoutAt: null, sessionCount: 0 }).year;
-    expect(y.sub).toBe('Opens after a year of training');
+    expect(y.sub).toBe('10 workouts to go');
     expect(y.unlocked).toBe(false);
   });
-  test('a failed or unfinished read claims no date', () => {
+  test('a failed or unfinished read claims no count', () => {
     const y = rows({ sessionsRead: false, earliestWorkoutAt: null }).year;
     expect(y.sub).toBeNull();
-    expect(y.lockedMessage).toBe('Year of lifts opens once your first workout is a year old.');
+    expect(y.unlocked).toBe(false);
+    expect(y.lockedMessage).toBe('Year of lifts opens after 10 finished workouts.');
   });
-  test('unlocked once the first workout is a year old: no sub line, no lock message', () => {
+  test('unlocked once the first workout is a year old, whatever the count: no sub line', () => {
     const y = rows({ earliestWorkoutAt: NOW - YEAR_MS - 1 }).year;
     expect(y.unlocked).toBe(true);
     expect(y.sub).toBeNull();

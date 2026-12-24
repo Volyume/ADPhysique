@@ -331,6 +331,18 @@ describe('F-226: a past session shows its records and how it compared, and the c
     expect(text(tree)).toContain('−13% vs your 4-week average');
   });
 
+  // Founder ruling 24 Dec 2026: a concerning Wellbeing check score withholds what an open flag does.
+  test.each([[2, false], [1, true]])('a Wellbeing check score of %i: comparison shown is %s, the records stay', async (scoffScore, shown) => {
+    const useAppStore = require('../../store/useAppStore').default;
+    const original = useAppStore.getMockImplementation();
+    useAppStore.mockImplementation((selector) => original((s) => selector({ ...s, userProfile: { scoffScore } })));
+    try {
+      const { tree } = await renderScreen(pastParams());
+      expect(/4-week average/.test(text(tree))).toBe(shown);
+      expect(text(tree)).toContain('Personal bests');
+    } finally { useAppStore.mockImplementation(original); }
+  });
+
   test('calm mode withholds the comparison and keeps the records', async () => {
     setUp({ wellbeing: 'calm' });
     const { tree } = await renderScreen(pastParams());
@@ -533,6 +545,28 @@ describe('the fresh finish', () => {
     community.publishAmbientItems.mockResolvedValue({ created: 1, queued: 0, skipped: null });
     await renderScreen(fresh());
     expect(community.publishAmbientItems).toHaveBeenCalledTimes(times);
+  });
+
+  // Founder ruling 24 Dec 2026: on a fresh finish the score closes what an open flag closes: no milestone is claimed or
+  // drawn, no offer, and nothing is posted to Community, even where the shared gate itself answers open.
+  test.each([[2, 0], [1, 1]])('a Wellbeing check score of %i: milestone claims and Community posts %i', async (scoffScore, times) => {
+    setUpFresh();
+    const useAppStore = require('../../store/useAppStore').default;
+    const original = useAppStore.getMockImplementation();
+    useAppStore.mockImplementation((selector) => original((s) => selector({ ...s, userProfile: { scoffScore } })));
+    require('../../lib/community/firstPost').readFirstPostConfirmed.mockResolvedValue(true);
+    community.readCachedMe.mockResolvedValue({ profile: { handle: 'rowan' } });
+    community.readShareSettings.mockResolvedValue({ share_sessions: true, consistency: false });
+    community.sessionShareGateState.mockResolvedValue({ allowed: true });
+    community.flushPendingAmbientItems.mockResolvedValue({});
+    community.publishAmbientItems.mockResolvedValue({ created: 1, queued: 0, skipped: null });
+    try {
+      const { tree } = await renderScreen(fresh());
+      expect(claimMilestones).toHaveBeenCalledTimes(times);
+      expect(community.publishAmbientItems).toHaveBeenCalledTimes(times);
+      expect(text(tree).includes('Five workouts')).toBe(times === 1);
+      expect(text(tree)).toContain('Total weight lifted');
+    } finally { useAppStore.mockImplementation(original); }
   });
 
   test('F-213: the first things are the total weight lifted and the record, then the milestone', async () => {

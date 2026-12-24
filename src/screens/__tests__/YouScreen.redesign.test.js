@@ -410,9 +410,12 @@ function weighIns() {
 const output = (weekStart, extra = {}) => ({ weekStart, hasEnoughData: true, ...extra });
 const checkin = (weekStart) => ({ weekStart, energyScore: 3 });
 
+// Item 20 (founder 24 Dec 2026): the Goal lock row shows only for the aggressive cut, so a test that pins it has one.
+const FAST_CUT = { goal: 'aggressive_cut', phase: 'Lose weight (fast)', targetKcal: 1900 };
+
 async function arrange({
   history = [], checkins = [], checkinDay = new Date().getDay(), wellbeing = null, edFlag = null,
-  profile = {}, readFails = false,
+  profile = {}, readFails = false, targets = null,
 } = {}) {
   useAppStore.setState({ ...USER, userProfile: { ...USER.userProfile, ...profile } });
   await AsyncStorage.setItem('@volyume_notification_prefs', JSON.stringify({ checkinDay }));
@@ -425,6 +428,7 @@ async function arrange({
   });
   patch(database, 'getMorningWeightsLast14Days', async () => weighIns());
   patch(database, 'getOpenEdPatternFlag', async () => edFlag);
+  patch(database, 'getNutritionTargets', async () => targets);
 }
 
 
@@ -468,7 +472,7 @@ describe('Coach home: no Progress shortcut and no Progress figures (owner brief 
 // ─── 1b. The row lines, one short line each (LOC-1118, R173 and R232) ─────
 describe('Coach home: the row lines are one short line each', () => {
   test('Your week, Nutrition targets, Goal lock and Wellbeing check carry the short sentences, not the long ones', async () => {
-    await arrange({});
+    await arrange({ targets: FAST_CUT });
     const { tree } = await mountCoach();
     const text = flat(tree);
     for (const line of [

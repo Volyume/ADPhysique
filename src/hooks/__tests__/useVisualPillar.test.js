@@ -109,6 +109,19 @@ describe('useVisualPillar fail-closed suppression', () => {
     act(() => { tree.unmount(); });
   });
 
+  test.each([[2, 0], [1, 1]])('a Wellbeing check score of %i: the scan store is read %i times', async (scoffScore, reads) => {
+    mockSuppressed = false;
+    mockGetProgressScanCoachSummary.mockClear();
+    mockGetProgressScanCoachSummary.mockResolvedValue(null);
+    const useAppStore = require('../../store/useAppStore').default;
+    const { userProfile } = useAppStore.getState();
+    useAppStore.setState({ userProfile: { ...userProfile, scoffScore } });
+    const { tree } = await renderHook('u1');
+    expect(mockGetProgressScanCoachSummary).toHaveBeenCalledTimes(reads);
+    act(() => { tree.unmount(); });
+    useAppStore.setState({ userProfile });
+  });
+
   test('no signed-in user: never queries the scan store even when not suppressed', async () => {
     mockSuppressed = false;
     const { ref, tree } = await renderHook(null);
@@ -123,7 +136,9 @@ describe('useVisualPillar source-level guard', () => {
 
   test('reads suppression through the shared usePhotoSuppression hook, not a local re-derivation', () => {
     expect(src).toMatch(/import usePhotoSuppression from '\.\/usePhotoSuppression';/);
-    expect(src).toMatch(/const suppressed = usePhotoSuppression\(userId\);/);
+    // RE-POINTED (founder ruling 24 Dec 2026): a concerning Wellbeing check score is added on top.
+    expect(src).toMatch(/const photoSuppressed = usePhotoSuppression\(userId\);/);
+    expect(src).toMatch(/const suppressed = photoSuppressed \|\| scoff;/);
   });
 
   test('the scan-store read is gated on suppression before any query runs', () => {

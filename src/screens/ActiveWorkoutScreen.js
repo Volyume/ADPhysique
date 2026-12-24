@@ -71,7 +71,7 @@ import { buildExerciseHistory } from '../lib/exerciseHistory';
 import { recordsFloor, setsSince } from '../lib/recordsResets';
 import { sessionRecordsFor } from '../lib/sessionRecords';
 import { loggedSetFields, editedSetFields } from '../lib/loggedSetFields';
-import { plateCaption } from '../lib/plateCaption';
+import { plateCaption, plateGap } from '../lib/plateCaption';
 import { gymUnitFor, kgToLb, lbToKg, kgToEntryText, entryTextToKg, kgToUnit, showLoad, showSet } from '../lib/gymLoad';
 import { advanceWarmupQueue, warmupAfterWorkingSet, lastSessionEntry, restoreWarmupQueue, loadWarmupRamp, startManualWarmup, barKgFor } from '../lib/warmupRamp';
 import { smartWarmup, warmupTarget, warmupReps, muscleAlreadyWorked, warmupStepsText, describeSmartWarmup } from '../lib/smartWarmup';
@@ -95,12 +95,15 @@ import { localDayKey } from '../lib/dayKey';
 import { styleKeyFromTags, stylePoolFor } from '../lib/exercise/stylePools';
 import {
   loadExerciseIntentState, rankPersonalised, movementFamilyOf, isFamilyBlocked,
-  intentFor, familyTargetKey,
+  intentFor, familyTargetKey, isEligibleExercise,
 } from '../lib/exercise/intent';
 import { familyLabel } from '../lib/exercise/movementFamily';
+import { demandConflicts } from '../lib/capability/resolve';
+import { rulePhrase } from '../lib/capability/phrase';
 import { useToast } from '../components/Toast';
 import { ToastSlot } from '../components/toastSlot';
 import { structureSwapFilter } from '../lib/structurePlanChange';
+import { fillSuggestions, orderLibrary, swapReasonLine, topSetOf } from '../lib/exercise/swapSheet';
 import { SWAP_BLOCKED } from '../lib/structure/messages';
 import { enqueueSyncOp } from '../lib/syncQueue';
 import { logError } from '../lib/errorLog';
@@ -185,6 +188,7 @@ import { parseDecimalInput } from '../lib/parseDecimalInput';
 // appearance is also the first moment a lock-screen rest countdown could
 // be delivered. Both helpers are non-prompting reads plus the single ask;
 // nothing here touches quiet hours, categories or suppression.
+import useExerciseNote from '../hooks/useExerciseNote';
 import { getNotificationPermissionStatus, requestNotificationPermissions } from '../lib/notifications/permissions';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import FeatureSeen from '../components/FeatureSeen';
@@ -710,6 +714,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const [showRestSheet, setShowRestSheet] = useState(false);
   const [showWhyTarget, setShowWhyTarget] = useState(false);
   const [showNotesSheet, setShowNotesSheet] = useState(false);
+  // The kept exercise note's sheet: { id, note } of the exercise it was opened on, or null.
+  const [exerciseNoteFor, setExerciseNoteFor] = useState(null);
   // LOC-863: the three sheets that hold what the approved layout takes off the main table.
   const [showLeaveSheet, setShowLeaveSheet] = useState(false);
   const [showExercisesSheet, setShowExercisesSheet] = useState(false);
@@ -762,6 +768,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const [showStaleModal, setShowStaleModal] = useState(false);
   const [showSwapModal, setShowSwapModal] = useState(false);
   const [swapCandidates, setSwapCandidates] = useState([]);
+  // Every other exercise, for the sheet's second section: { exercises, equipment, why } (why: the plan's reason against one).
+  const [swapLibrary, setSwapLibrary] = useState(null);
   // T2-08 (D112 R5, closes audit T2-08): how many structurally-valid
   // candidates the capability lane alone narrowed out of the ranked list
   // just built, so the sheet can say so instead of silently narrowing.
@@ -963,6 +971,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 
   const currentEntry = workoutExercises[currentExerciseIndex];
   const exercise = currentEntry?.exercise;
+  const { note: keptNote, save: saveKeptNote } = useExerciseNote(user?.id, exercise?.id);
   shareCtxRef.current = { exercise, clips: clipFlow.clips, suppressed: clipsSuppressed, workoutId: activeWorkout?.id, units, detectedPRs, navigation };
   const routineExercise = currentEntry?.routineExercise;
   // EL-7/EL-9 (docs/exercise-library-expansion-2026-09-05/05-DECISIONS.md):
@@ -1574,7 +1583,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const weight = noWeight ? '' : String(set.weight ?? '');
     const reps = set.actualReps ?? set.reps ?? '';
     const type = set.setType ?? set.set_type ?? 'straight';
-    handleDeleteSetWithUndo(set);
+    handleDeleteSetWithUndo(set, 'marked as not done');
     setCurrentSet((cs) => ({ ...cs, weight, reps, setType: type, isGhost: false }));
     confirmedSuggestionRef.current = { key: `${exercise?.id ?? ''}|${Math.max(0, loggedSets.length - 1)}`, weight, reps };
   }
@@ -1644,7 +1653,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // The "Personal best" row's tap (LOC-960 D4, ruled onto the row in LOC-1070): Records, with the record this set
   // earned highlighted and named. Only plain fields travel in the route params. A first lift is not a record.
   function openRecordRow(r) {
-    const plain = (x) => ({ type: x.type, weight: x.weight ?? null, reps: x.reps ?? null, value: x.value ?? null, units: x.units || 'kg', displayUnits: loadLb ? 'lbs' : null, label: x.label ?? null });
+    const plain = (x) => ({ type: x.type, weight: x.weight ?? null, reps: x.reps ?? null, value: x.value ?? null, previousValue: x.previousValue ?? null, units: x.units || 'kg', displayUnits: loadLb ? 'lbs' : null, label: x.label ?? null });
     // Every record the set broke travels, not only the one the row's marker is drawn for (LOC-1167).
     openExerciseDetail('records', {
       record: { ...plain(r), records: (Array.isArray(r.records) && r.records.length > 0 ? r.records : [r]).map(plain) },
@@ -1683,6 +1692,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       logError('ActiveWorkoutScreen.saveSessionNote', e, { workoutId: activeWorkout.id });
       toast.show('Could not save your note yet. Please try again.', { variant: 'error' });
     }
+  }
+
+  async function handleSaveExerciseNote(id, text) {
+    if (!id) return;
+    const saved = await saveKeptNote(id, text);
+    if (!saved) toast.show('Could not save your note yet. Please try again.', { variant: 'error' });
   }
 
   // Stage D (D220): the rest length for one exercise. This session's choice
@@ -2204,6 +2219,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     setSwapClosedList(closedPool != null);
     // The candidates themselves are narrowed, so the ranking below is exactly
     // the one every other plan runs (swapSheetCapabilityNarrowing guard).
+    const wholeLibrary = allExercises;
     if (closedPool) allExercises = allExercises.filter((e) => closedPool.has(e?.id));
     const stylePool = (styleKey && !relaxStyle) ? stylePoolFor(styleKey) : null;
     const ranked = rankSwaps(exercise, allExercises, {
@@ -2216,6 +2232,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // safe default (0 = say nothing) rather than a stale count from a
     // previous open.
     let narrowedCount = 0;
+    let intent = null;
     try {
       const block = user?.id ? await getActiveBlock(user.id) : null;
       const state = await loadExerciseIntentState(user?.id, {
@@ -2223,6 +2240,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         // Progression evidence is loaded only for the candidates on screen.
         progressionForIds: ranked.map((c) => c.exercise?.id).filter(Boolean),
       });
+      intent = state;
       ordered = rankPersonalised(state, ranked, {
         fromExerciseId: exercise?.id,
         routineId: activeWorkout?.routineId ?? null,
@@ -2267,6 +2285,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // question, not this exact exclusion, so this is the smallest filter
     // that expresses it directly). Adjacent = the immediate neighbours in
     // the group's cyclic rotation, wrapping round both ends.
+    let fitsGroup = () => true;
     if (isCircuitGroup && currentSGI != null) {
       const members = workoutExercises.filter(e => e.supersetGroupId === currentSGI);
       const selfIdx = members.findIndex(e => e === currentEntry);
@@ -2277,7 +2296,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             .filter(Boolean),
         );
         if (adjacentMuscles.size) {
-          ordered = ordered.filter(c => !adjacentMuscles.has((c.exercise?.primaryMuscle || '').toLowerCase()));
+          fitsGroup = (c) => !adjacentMuscles.has((c.exercise?.primaryMuscle || '').toLowerCase());
+          ordered = ordered.filter(fitsGroup);
         }
       }
     }
@@ -2297,7 +2317,40 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         ordered = ordered.filter((c) => allowed(c.exercise));
       }
     } catch (e) { logError('ActiveWorkoutScreen.structureSwapFilter', e, {}); }
-    setSwapCandidates(ordered);
+    // Fill the list from the same ranking over the whole library: the plan's check and the group's rule run after the
+    // first eight were taken, so on a plan they left a list of one or none while good matches stood further down.
+    const personalise = (list) => (intent ? rankPersonalised(intent, list, {
+      fromExerciseId: exercise?.id, routineId: activeWorkout?.routineId ?? null,
+    }) : list);
+    if (!closedPool) {
+      const wide = rankSwaps(exercise, allExercises, {
+        excludeIds: alreadyInWorkout, numResults: allExercises.length, excludeAssisted: !isBeginner, equipment: swapEquipment, stylePool,
+      });
+      ordered = fillSuggestions({ original: exercise, offered: ordered, wide: personalise(wide).filter(fitsGroup), allowed: swapStructureFilterRef.current });
+    }
+    const conflicts = intent?.capability ? demandConflicts(intent.capability, exercise).filter((c) => !c.unknown) : [];
+    const avoids = conflicts.length ? rulePhrase(conflicts[0]) : null;
+    const suggestions = await Promise.all(ordered.map(async (c, i) => {
+      const last = topSetOf((await getLastNWorkoutSets(c.exercise?.id, activeWorkout?.id ?? '', 1).catch(() => []))[0]);
+      const start = last ? null : swapCarryWeight({ loggedSets, entry: currentSet, from: exercise, to: c.exercise });
+      let figure = null;
+      if (last) figure = `Last: ${last.weight > 0 ? showSet(last.weight, last.reps, loadUnit) : `${last.reps} ${plural(last.reps, 'rep')}`}`;
+      else if (start != null) figure = `Starts at ${showLoad(start, loadUnit)}`;
+      return { ...c, figure, line: swapReasonLine(exercise, c.exercise, { avoids, lead: i === 0 ? (c.personal?.tag || 'Closest match') : null }) };
+    }));
+    // The second section: everything else, less what the person has set aside or keeps out (the picker shows those).
+    const blocked = swapStructureFilterRef.current;
+    const others = rankSwaps(exercise, wholeLibrary, { excludeIds: alreadyInWorkout, numResults: wholeLibrary.length })
+      .filter((c) => !intent || isEligibleExercise(intent, c.exercise));
+    setSwapLibrary(unavailable ? null : {
+      exercises: orderLibrary(others),
+      equipment: swapEquipment,
+      // On a plan with checks, the ones known to go in stay open and the rest wait behind one tap: the check is slow, so
+      // only the same muscle is checked here and each of the others as it comes into view.
+      held: new Set(blocked ? others.filter((c) => !(c.sameMuscle && blocked.known(c.exercise) && blocked(c.exercise))).map((c) => c.exercise.id) : []),
+      why: blocked ? blocked.why : null,
+    });
+    setSwapCandidates(suggestions);
     setSwapNarrowedCount(narrowedCount);
     setShowSwapModal(true);
   }
@@ -2545,6 +2598,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     setPickerMode('add');
     setShowExercisePicker(true);
   }
+
+  // A blank workout opens on the picker: choosing the first exercise is the only thing to do on the empty page. Closing
+  // it leaves that page and its Add exercise button.
+  useEffect(() => {
+    if (route?.params?.pickFirst && workoutExercises.length === 0) openAddExercisePicker();
+    // Once, as the screen opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // L07-F10: whether the CURRENT exercise has real unsaved work sitting in
   // the entry that a Cancel/Finish tap would silently drop -- a typed-but-
@@ -2875,6 +2936,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     if (acknowledgedSupersetsRef.current.has(currentSGI)) return;
     if (!pairedExerciseName) return; // safety
     if (unilateralSheetOpenRef.current) return; // C5-P37-02: defer, do not stack
+    // It explains what is about to happen, so once a set of the group is logged it has nothing left to say.
+    if (workoutExercises.some((e) => e.supersetGroupId === currentSGI && slotAllSets(e).length > 0)) return;
     // Tag as acknowledged immediately so navigating away+back doesn't re-fire
     // before the user dismisses.
     acknowledgedSupersetsRef.current.add(currentSGI);
@@ -3206,8 +3269,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     setAllTimeSets([]);
     historyLoadedRef.current = false;
     historyExerciseRef.current = null;
-    setCurrentSet({ ...DEFAULT_SET });
-    seededEntryRef.current = { weight: DEFAULT_SET.weight, reps: DEFAULT_SET.reps };
+    // The plan's own reps while the history is read, never a stock 8 that then changes under the thumb.
+    const openingReps = routineExercise?.recommendedRepsMin || DEFAULT_SET.reps;
+    setCurrentSet({ ...DEFAULT_SET, reps: openingReps });
+    seededEntryRef.current = { weight: DEFAULT_SET.weight, reps: openingReps };
     setGhostSet(null);
     // Campaign 20 Phase 2: the evidence packet and any user override are
     // exercise-scoped (design section 9.4/14) - clear immediately so a fast
@@ -4793,7 +4858,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // delete still inside its Undo window.
   useEffect(() => () => { flushPendingDeletesRef.current(); }, []);
 
-  function handleDeleteSetWithUndo(target) {
+  function handleDeleteSetWithUndo(target, done = 'deleted') {
     if (!target?.id || pendingDeletesRef.current.has(target.id)) return;
     const position = loggedSets.findIndex((x) => x.id === target.id);
     pendingDeletesRef.current.set(target.id, {
@@ -4821,8 +4886,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     if (editingSet?.id === target.id) closeEditSet();
     updateLastActivity();
     // Spoken like a log and an edit are (audit P5).
-    try { AccessibilityInfo.announceForAccessibility('Set deleted'); } catch (_) { /* best-effort */ }
-    toast.show('Set deleted.', {
+    // Named by the number on its row, so two quick deletes never read the same and Undo says which set it gives back.
+    const what = (target.setType ?? target.set_type) === 'warmup' ? 'Warm-up'
+      : `Set ${countProgressSets(position >= 0 ? loggedSets.slice(0, position) : loggedSets) + 1}`;
+    try { AccessibilityInfo.announceForAccessibility(`${what} ${done}`); } catch (_) { /* best-effort */ }
+    toast.show(`${what} ${done}.`, {
       key: `set-delete-${target.id}`,
       variant: 'undo',
       action: { label: 'Undo', onPress: () => undoDeleteSet(target.id) },
@@ -6808,7 +6876,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const platesLine = warmupBarbell && setTableKind === 'weight_reps'
     ? (entryUnit === 'lbs'
       ? plateCaption(kgToLb(warmupEntryWeight), kgToLb(barKgFor(barWeight, 'lbs')), 'lbs')
-      : plateCaption(warmupEntryWeight, barKgFor(barWeight, 'kg'), units))
+        ?? plateGap(Math.round(kgToLb(warmupEntryWeight) * 10) / 10, kgToLb(barKgFor(barWeight, 'lbs')), 'lbs')
+      : plateCaption(warmupEntryWeight, barKgFor(barWeight, 'kg'), units) ?? plateGap(warmupEntryWeight, barKgFor(barWeight, 'kg'), units))
     : null;
   // Slice W (2026-12-18): ONE visible warm-up action above the table on every weight and reps exercise, compound or not,
   // until the last working set is logged (or once Add set has armed another). Not where the queue cannot run: supersets,
@@ -7221,7 +7290,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     return parts.length ? `Logged before the swap. ${parts.join('. ')}` : null;
   })();
   // On an assisted machine the figure is the help, so more of it is easier: the line and the labels say so.
-  const firstTimeLine = rampFinished ? null : (!isWarmupEntry && workingLogged === 0 && prevWorkingSets.length === 0 && setTableKind === 'weight_reps')
+  // Only once the history has been read: until then "First time on this lift" was shown for a lift done many times.
+  const historyRead = historyLoadedRef.current && historyExerciseRef.current === exercise?.id;
+  const firstTimeLine = rampFinished || !historyRead ? null : (!isWarmupEntry && workingLogged === 0 && prevWorkingSets.length === 0 && setTableKind === 'weight_reps')
     ? (() => {
       const band = bandFor(0);
       if (warmupIsAssisted) {
@@ -7408,7 +7479,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // exercise, so a left swipe does nothing there (exerciseSwipeTarget, isLast).
   const exerciseSwipeBlocked = inputOpen || showExercisePicker || !!rowSheet || showRestLengthFor != null || !!durationOffer
     || !!structureOffer || showSetTypePicker || showOverflow || showRestSheet || showWhyTarget
-    || showNotesSheet || showLeaveSheet || showExercisesSheet || showStaleModal || showSwapModal || finishing;
+    || showNotesSheet || !!exerciseNoteFor || showLeaveSheet || showExercisesSheet || showStaleModal || showSwapModal || finishing;
   const exerciseSwipe = useExerciseSwipeGesture({
     onNext: () => { hapticsVocab.selection(); handleNextExercise(); },
     onPrevious: () => { hapticsVocab.selection(); handleJumpToExercise(currentExerciseIndex - 1); },
@@ -7488,6 +7559,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // with the handler, testID and words it had. Rest length is not among them: the rest panel is rest's one home.
   // Once a set is logged no ramp is suggested, so the row says what it does then: one empty warm-up.
   const warmupRowName = loggedSets.length > 0 ? 'Add a warm-up set' : 'Smart warm-up';
+  const openExerciseNote = () => setExerciseNoteFor({ id: exercise.id, note: keptNote });
   const moreExerciseRows = [
     // Slice W: "Smart warm-up" until warm-ups are lined up, then "Add another warm-up" (handleAddWarmups).
     // One door: while the card above the table shows, it is the door and this row is not drawn.
@@ -7514,6 +7586,16 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       : null,
     // Brief section 10 / decision 4: the explanation is on demand only, from this labelled row, never on the set card.
     // No packet yet (history still loading) means no row.
+    // The person's own note for this exercise, kept from one workout to the next in every plan (exercise_user_notes).
+    {
+      key: 'exercise-note',
+      label: keptNote ? 'Edit exercise note' : 'Add exercise note',
+      detail: 'Shows every time you do this exercise',
+      icon: 'create-outline',
+      onPress: openExerciseNote,
+      testID: 'volyume-btn-exercise-note',
+      a11y: `${keptNote ? 'Edit' : 'Add'} the note for ${exercise?.name ?? 'this exercise'}`,
+    },
     packet ? { key: 'why-target', label: 'Why this target', icon: 'help-circle-outline', onPress: () => setShowWhyTarget(true), testID: 'volyume-btn-why-target', a11y: `Why this target for ${exercise?.name ?? 'this exercise'}` } : null,
   ].filter(Boolean);
   // Built only while the sheet is open, from the same live packet the set card is prescribed from.
@@ -7610,6 +7692,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             onMore={handleOpenOverflow}
             guideExercise={exercise}
             compact={headerCompact}
+            note={keptNote}
+            onNote={openExerciseNote}
           />
         </View>
         <ScrollView
@@ -7839,7 +7923,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                         : 'Recovery week')}
                     text={blockFinished
                       ? 'Holding at recovery-week volume until you choose your next block'
-                      : (trainRecoveryDetail(recoveryState, recoveryDifferences)
+                      : /* The title above already says "Recovery week". */
+                        (trainRecoveryDetail(recoveryState, recoveryDifferences)?.replace(/^Recovery week\. /, '')
                         ?? 'Lighter on purpose. Full recovery, no PRs.')}
                     /* FB-05 (D96): "Skip" on the one banner telling the
                        user this week is deliberately lighter reads as
@@ -8156,6 +8241,18 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           onSave={handleSaveSessionNote}
           onClose={() => setShowNotesSheet(false)}
         />
+        {/* The kept exercise note. It saves to the exercise it was opened on, even if the page moves on meanwhile. */}
+        <SessionNotesSheet
+          visible={!!exerciseNoteFor}
+          value={exerciseNoteFor?.note ?? ''}
+          title="Exercise note"
+          hint="Shows every time you do this exercise, in any plan."
+          placeholder="Seat height, grip, pin setting"
+          testID="volyume-exercise-note-sheet"
+          onSave={(text) => handleSaveExerciseNote(exerciseNoteFor?.id, text)}
+          onRemove={() => handleSaveExerciseNote(exerciseNoteFor?.id, '')}
+          onClose={() => setExerciseNoteFor(null)}
+        />
         {/* LOC-863: what the approved layout takes off the main table. */}
         <LeaveSheet
           visible={showLeaveSheet}
@@ -8318,6 +8415,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           swapStyleShowAll={swapStyleShowAll}
           swapClosedList={swapClosedList}
           swapCandidates={swapCandidates}
+          swapLibrary={swapLibrary}
           activeWorkout={activeWorkout}
           handleConfirmSwap={handleConfirmSwap}
           swapUnavailable={swapUnavailable}

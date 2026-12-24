@@ -33,6 +33,7 @@ import Button from '../../Button';
 import DragReorderList from '../../DragReorderList';
 import { swapAdjacentBlocks } from '../../../lib/reorder';
 import Type from '../../Type';
+import ExerciseThumb from '../../ExerciseThumb';
 import Icon from '../../Icon';
 import Press from '../../Press';
 import { StatusMark } from '../../WorkoutMarks';
@@ -127,7 +128,9 @@ export function ExercisesSheet({ visible, onClose, sessionName, items, entries =
   // The sheet is capped to what the BottomSheet itself allows (92% of the window less its handle and bottom padding), the
   // list is the one part that gives way (flexShrink) and scrolls, and Add exercise is a footer that never shrinks, so
   // at any text size the button sits below the last visible row and never over one.
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
+  // Below 390 wide the picture would cut many names (75 of 923 at 360); at large text the move controls sit under, so there is room.
+  const showThumbs = stackControls || windowWidth >= 390;
   const sheetMaxHeight = Math.max(280, Math.round((Number(windowHeight) || 760) * 0.92) - 96);
   return (
     <BottomSheet visible={visible} onClose={onClose} accessibilityLabel="Exercises">
@@ -207,6 +210,7 @@ export function ExercisesSheet({ visible, onClose, sessionName, items, entries =
                       visual={56}
                       label={`Exercise ${index + 1}, ${name}, ${state}, ${status}`}
                     >
+                      {showThumbs ? <ExerciseThumb exercise={item.exercise} size="small" /> : null}
                       <View style={styles.text}>
                         {/* Two lines: at 360 wide one line cut most names to "Barbell Bench..." beside the move controls. */}
                         <Type role="label" tone="ink" numberOfLines={nameLines}>{`${index + 1}. ${name}`}</Type>
@@ -268,8 +272,8 @@ const styles = StyleSheet.create({
   dragRow: { minHeight: 56, borderTopWidth: 1, borderTopColor: pv.color.rule },
   dragContent: { flexDirection: 'row', alignItems: 'center' },
   dragContentStacked: { flexDirection: 'column', alignItems: 'stretch' },
-  dragMain: { flex: 1, minWidth: 0, minHeight: 56, justifyContent: 'center', paddingVertical: pv.space.sm },
-  dragMainStacked: { minHeight: 56, justifyContent: 'center', paddingVertical: pv.space.sm },
+  dragMain: { flex: 1, minWidth: 0, minHeight: 56, flexDirection: 'row', alignItems: 'center', columnGap: pv.space.sm, paddingVertical: pv.space.sm },
+  dragMainStacked: { minHeight: 56, flexDirection: 'row', alignItems: 'center', columnGap: pv.space.sm, paddingVertical: pv.space.sm },
   statusLine: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm },
   statusText: { flexShrink: 1 },
   chevrons: { flexDirection: 'row' },

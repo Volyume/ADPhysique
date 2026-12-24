@@ -119,7 +119,7 @@ export function comparisonCopy(comparison, { past = false, calmSuppressed = fals
   return {
     verdict,
     icon: 'analytics-outline',
-    headline: `On pace with your last ${priorCount} workout${priorCount !== 1 ? 's' : ''}`,
+    headline: priorCount === 1 ? 'On pace with your last workout' : `On pace with your last ${priorCount} workouts`,
     sub: 'Within about 10% of your 4-week average. Consistency is the goal.',
   };
 }

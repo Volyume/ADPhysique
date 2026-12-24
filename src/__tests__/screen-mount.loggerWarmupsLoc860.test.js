@@ -53,7 +53,7 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
   // the sheet's Set type row. These tests used to press the marker and land on the list.
   const openSetTypeList = async (tree) => {
     await actFlush(() => pressable(tree, 'volyume-set-type-btn').props.onPress());
-    await actFlush(() => pressable(tree, 'volyume-setrow-sheet-type').props.onPress());
+    // RE-PINNED 24 Dec 2026: the types are chips on the sheet itself, so there is no list to open.
   };
   // A control found by its spoken label (the sheets' rows carry no test ids).
   const pressableByLabel = (tree, test) => tree.root.findAll(

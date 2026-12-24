@@ -51,6 +51,7 @@ import { VolyumeMark } from '../components/BrandMark';
 import EmptyState from '../components/EmptyState';
 import { logError } from '../lib/errorLog';
 import { deriveSafetyState } from '../lib/safetyState';
+import useRaisedSafety from '../hooks/useRaisedSafety';
 import { joinDot, int, kg, loadTotal, unitLabel } from '../lib/format';
 
 // How long each story card holds before auto-advancing (Instagram-story feel).
@@ -93,12 +94,16 @@ export function buildCards(data, units, { neutral = false, lifetime = null } = {
   // (recapPayload.js:51, `const u = unitLabel(units === 'lbs' ? 'lbs' : 'kg');`).
   const u = unitLabel(units === 'lbs' ? 'lbs' : 'kg');
 
+  // Under a year of history (data.partial): the same cards, worded for the
+  // period there is, and none that needs a whole year.
+  const partial = !!data.partial;
+
   // 1. Intro: period framing
   cards.push({
     type: 'intro',
     icon: 'sparkles',
     tone: 'gold',
-    headline: 'Your year of lifts',
+    headline: partial ? 'Your lifting so far' : 'Your year of lifts',
     subline: periodLine(data.yearStart, data.yearEnd),
   });
 
@@ -110,9 +115,11 @@ export function buildCards(data, units, { neutral = false, lifetime = null } = {
       tone: 'primary',
       value: data.totalSessions.toLocaleString('en-GB'),
       unit: data.totalSessions === 1 ? 'workout' : 'workouts',
-      caption: data.avgSessionsPerWeek >= 3
-        ? `That's roughly ${data.avgSessionsPerWeek} workouts a week, week in and week out.`
-        : `That's roughly ${data.avgSessionsPerWeek} workouts a week.`,
+      caption: data.avgSessionsPerWeek == null
+        ? 'Every one since your first workout.'
+        : (data.avgSessionsPerWeek >= 3 && !partial
+          ? `That's roughly ${data.avgSessionsPerWeek} workouts a week, week in and week out.`
+          : `That's roughly ${data.avgSessionsPerWeek} workouts a week.`),
     });
   }
 
@@ -127,12 +134,12 @@ export function buildCards(data, units, { neutral = false, lifetime = null } = {
     // Round first and only surface the relative line when it reads as at least
     // 1%: a sub-0.5% rise rounds to 0, and "Up 0% on the year before." is neither
     // factual nor the intended generic fallback.
-    const pct = (!neutral && prev && prev.tonnage > 0 && data.tonnage > prev.tonnage)
+    const pct = (!neutral && !partial && prev && prev.tonnage > 0 && data.tonnage > prev.tonnage)
       ? Math.round(((data.tonnage - prev.tonnage) / prev.tonnage) * 100)
       : 0;
     const caption = pct >= 1
       ? `That's ${pct}% more than the year before.`
-      : 'That\'s every set you logged this year, added together.';
+      : (partial ? 'That\'s every set you have logged, added together.' : 'That\'s every set you logged this year, added together.');
     cards.push({
       type: 'stat',
       icon: 'trending-up',
@@ -158,7 +165,7 @@ export function buildCards(data, units, { neutral = false, lifetime = null } = {
   }
 
   // 5. Busiest month
-  if (data.topMonth) {
+  if (data.topMonth && !partial) {
     cards.push({
       type: 'stat',
       icon: 'calendar',
@@ -176,7 +183,7 @@ export function buildCards(data, units, { neutral = false, lifetime = null } = {
       icon: 'flame',
       tone: 'warning',
       headline: 'Your top lifts',
-      subline: 'Most-trained exercises this year',
+      subline: partial ? 'Most-trained exercises so far' : 'Most-trained exercises this year',
       rows: data.topExercises.slice(0, 5).map(ex => ({
         primary: ex.name,
         secondary: `${ex.sets.toLocaleString('en-GB')} sets`,
@@ -190,8 +197,9 @@ export function buildCards(data, units, { neutral = false, lifetime = null } = {
       type: 'list',
       icon: 'trophy',
       tone: 'gold',
-      headline: 'Personal records',
-      subline: 'Estimated max lifts logged this year',
+      // A first few months' best lifts are not records over anything yet.
+      headline: partial ? 'Your best lifts' : 'Personal records',
+      subline: partial ? 'Estimated max lifts logged so far' : 'Estimated max lifts logged this year',
       rows: data.topPRs.slice(0, 5).map(pr => ({
         primary: pr.exerciseName ?? pr.exercise_name,
         secondary: kg(pr.value, { units, maxDp: 1 }),
@@ -204,7 +212,8 @@ export function buildCards(data, units, { neutral = false, lifetime = null } = {
   // year -- it is the whole account's running total). No comparison, no
   // rank, just the running totals, same as the retired panel. Own totals
   // only; distinct from the year-scoped stat cards above.
-  if (lifetime?.sessions > 0) {
+  // Under a year the lifetime figures are the cards above over again.
+  if (lifetime?.sessions > 0 && !partial) {
     cards.push({
       type: 'stat',
       icon: 'infinite',
@@ -220,7 +229,7 @@ export function buildCards(data, units, { neutral = false, lifetime = null } = {
     type: 'outro',
     icon: 'checkmark-circle',
     tone: 'gold',
-    headline: 'Here\'s to the year ahead.',
+    headline: partial ? 'Plenty more to come.' : 'Here\'s to the year ahead.',
     subline: 'Keep turning up, keep adding a little, and the rest takes care of itself.',
   });
 
@@ -570,7 +579,10 @@ export default function YearOfLiftsScreen({ navigation, route }) {
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const [data, setData] = useState(null);
   const [lifetime, setLifetime] = useState(null);
-  const [neutral, setNeutral] = useState(false);
+  const [loadedNeutral, setNeutral] = useState(false);
+  // Item 42, and the founder ruling of 24 Dec 2026: a flag, or a concerning Wellbeing check score, is neutral at once.
+  const raised = useRaisedSafety(user?.id);
+  const neutral = raised.edFlag || raised.scoffHeld || loadedNeutral;
   const [loading, setLoading] = useState(true);
   // EP-09/P-06 (Codex end-user-polish audit): whether the most recent load
   // attempt failed. Previously the catch here was `catch (_e) { /* leave
@@ -617,7 +629,7 @@ export default function YearOfLiftsScreen({ navigation, route }) {
         const [mode, edFlag, recap, lifetimeTonnage, lifetimeStats] = await Promise.all([
           AsyncStorage.getItem(WELLBEING_KEY).then(v => v || 'unspecified').catch(() => 'read_failed'),
           getOpenEdPatternFlag(user.id).catch(() => 'read_failed'),
-          (yd && yd.tonnage > 0 && yd.yearStart != null)
+          (yd && yd.comparable !== false && yd.tonnage > 0 && yd.yearStart != null)
             ? getRecapData(user.id, { startMs: yd.yearStart, endMs: yd.yearEnd, compare: true }).catch(() => null)
             : Promise.resolve(null),
           // Campaign 23 (§27): the rehomed Lifetime totals panel's data,
@@ -778,7 +790,7 @@ export default function YearOfLiftsScreen({ navigation, route }) {
 
       {loading && (
         <View style={styles.loadingWrap}>
-          <Text style={[styles.loadingText, live.loadingText]}>{variant === 'month' ? 'Building your recap...' : variant === 'week' ? 'Building your week...' : variant === 'block' ? 'Building your block story...' : 'Building your year...'}</Text>
+          <Text style={[styles.loadingText, live.loadingText]}>{variant === 'month' ? 'Building your recap...' : variant === 'week' ? 'Building your week...' : variant === 'block' ? 'Building your block story...' : 'Building your story...'}</Text>
         </View>
       )}
 

@@ -195,6 +195,24 @@ describe('Q3 double submit', () => {
     expect(all('SELECT energy_score FROM weekly_checkins WHERE user_id = ?', user2)).toEqual([{ energy_score: 4 }]);
   });
 
+  test('24 Dec 2026: a restored check-in keeps the time it was made, and this week\'s answers never land on another week\'s row', async () => {
+    const week = (n) => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7 * n); d.setHours(0, 0, 0, 0); return d.getTime(); };
+    const rowsOf = (u) => all('SELECT week_start, energy_score, created_at FROM weekly_checkins WHERE user_id = ? ORDER BY week_start', u);
+    const u = 'u-s2-restored';
+    const made = week(1) + 3 * 86400000;
+    await dbm.insertWeeklyCheckinFromCloud(u, { id: 'wc-old', week_start: week(1), energy_score: 2, created_at: new Date(made).toISOString(), updated_at: new Date().toISOString() });
+    expect(rowsOf(u)[0].created_at).toBe(made);
+    // A row with no made-at time falls back to its edit time, never to "now".
+    await dbm.insertWeeklyCheckinFromCloud('u-s2-restored-2', { id: 'wc-old-2', week_start: week(1), energy_score: 2, updated_at: new Date(made).toISOString() });
+    expect(rowsOf('u-s2-restored-2')[0].created_at).toBe(made);
+    // Last week's check-in made late, inside this week: this week's save is its own row, and a second save of last week's updates it.
+    const late = 'u-s2-late';
+    await dbm.saveWeeklyCheckin(late, { weekStart: week(1), energyScore: 2 });
+    await dbm.saveWeeklyCheckin(late, { weekStart: week(0), energyScore: 5 });
+    await dbm.saveWeeklyCheckin(late, { weekStart: week(1), energyScore: 1 });
+    expect(rowsOf(late).map((r) => [r.week_start, r.energy_score])).toEqual([[week(1), 1], [week(0), 5]]);
+  });
+
   test('PASS: two overlapping Save food calls are two rows by design (each tap is a log); the Add button disables on state only', async () => {
     const u = 'u-s2-food-dbl';
     const e = { entryDate: '2026-12-10', mealSlot: 'meal_1', foodRef: 'custom:x', quantityG: 100, kcal: 200, proteinG: 10, carbsG: 20, fatG: 5 };

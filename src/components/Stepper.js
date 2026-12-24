@@ -22,8 +22,12 @@
  * being one adjustable (an adjustable hides its children from a screen
  * reader, which would hide the field): the two buttons keep their own
  * labels and the field is reached as itself. Absent, nothing changes.
+ *
+ * `holdToRepeat`: holding a button keeps stepping until it is let go (as the rest timer's buttons do), so a far value
+ * is one press, not eight. Absent, a hold does what it did.
  */
 
+import { useEffect, useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -59,6 +63,7 @@ export default function Stepper({
   onValuePress,
   valuePressLabel,
   centre = null,
+  holdToRepeat = false,
   // LOC-882 D5 (R262): the approved water control draws its two buttons outlined on the page's paper, not grey-filled.
   outlined = false,
 }) {
@@ -74,6 +79,21 @@ export default function Stepper({
   const clamp = (n) => Math.max(min, Math.min(max, n));
   const dec = () => onChange?.(clamp(value - step));
   const inc = () => onChange?.(clamp(value + step));
+  // Read at each beat, so a hold steps from the value on screen and not from the one it started at.
+  const liveRef = useRef({ value, onChange, clamp });
+  liveRef.current = { value, onChange, clamp };
+  const holdRef = useRef(null);
+  const stopHold = () => { if (holdRef.current) { clearInterval(holdRef.current); holdRef.current = null; } };
+  const startHold = (by) => () => {
+    stopHold();
+    holdRef.current = setInterval(() => {
+      const live = liveRef.current;
+      const next = live.clamp(live.value + by);
+      if (next === live.value) { stopHold(); return; }
+      live.onChange?.(next);
+    }, 160);
+  };
+  useEffect(() => stopHold, []);
   const atMin = value <= min;
   const atMax = value >= max;
   const display = formatValue ? formatValue(value) : `${value}${unit ? ` ${unit}` : ''}`;
@@ -127,7 +147,8 @@ export default function Stepper({
     >
       <PressableCard
         onPress={dec}
-        onLongPress={onDecreaseLongPress}
+        onLongPress={holdToRepeat ? startHold(-step) : onDecreaseLongPress}
+        onPressOut={holdToRepeat ? stopHold : undefined}
         disabled={atMin}
         hitSlop={effectiveHitSlop}
         accessibilityRole="button"
@@ -155,7 +176,8 @@ export default function Stepper({
       ) : valueText}
       <PressableCard
         onPress={inc}
-        onLongPress={onIncreaseLongPress}
+        onLongPress={holdToRepeat ? startHold(step) : onIncreaseLongPress}
+        onPressOut={holdToRepeat ? stopHold : undefined}
         disabled={atMax}
         hitSlop={effectiveHitSlop}
         accessibilityRole="button"

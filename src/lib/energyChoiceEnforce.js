@@ -9,12 +9,13 @@
  * body fat) and follows the person across devices through the prefs sync, so
  * every device can tell a chosen target from the engine's.
  *
- * enforceEnergyChoice runs when the app comes to the foreground, when calm
+ * enforceEnergyChoice runs once the saved profile has loaded at launch, when the app comes to the foreground, when calm
  * mode is switched on, when an ED flag is raised, and when Nutrition targets
  * gains focus. Suppressed (calm, an open flag, or either read failing): if the
  * saved target is the chosen one, the engine's target and macros are saved
  * back. A target changed elsewhere (a coach adjustment) is the coach's, not a
- * choice, and is left as it is. Never lowers anything: the engine's target is
+ * choice, and is left as it is. A concerning Wellbeing check score alone (founder ruling, 24 Dec 2026) only ever raises:
+ * a chosen target below the engine's goes back up to it, one at or above it is left alone. Never lowers anything: the engine's target is
  * the higher-safety number by construction (the slider is hidden under
  * suppression, so nothing new can be chosen).
  */
@@ -67,13 +68,34 @@ export async function isEnergyChoiceSuppressed(userId) {
   }
 }
 
+/** The signed-in person's saved Wellbeing check score is concerning, at the level every gate uses. */
+function scoreIsConcerning(userId) {
+  try {
+    // eslint-disable-next-line global-require
+    const { deriveSafetyState, higherScoffScore } = require('./safetyState');
+    return deriveSafetyState({ scoffScore: higherScoffScore(userId) }).scoffPositive;
+  } catch (_) {
+    return false;
+  }
+}
+
+// One at a time: at launch two callers can arrive together, and the second must see what the first wrote.
+let queue = Promise.resolve();
+
 /**
  * Put the engine's target back when suppressed and the saved target is a choice.
  * @returns {Promise<'not_suppressed'|'no_choice'|'nothing_to_revert'|'reverted'|'failed'>}
  */
-export async function enforceEnergyChoice(userId) {
+export function enforceEnergyChoice(userId) {
+  const run = queue.then(() => enforceNow(userId));
+  queue = run.catch(() => {});
+  return run;
+}
+
+async function enforceNow(userId) {
   if (!userId) return 'no_choice';
-  if (!(await isEnergyChoiceSuppressed(userId))) return 'not_suppressed';
+  const raiseOnly = !(await isEnergyChoiceSuppressed(userId));
+  if (raiseOnly && !scoreIsConcerning(userId)) return 'not_suppressed';
   const rec = await readChoiceRecord();
   if (!rec) return 'no_choice';
   try {
@@ -82,6 +104,7 @@ export async function enforceEnergyChoice(userId) {
     const saved = await getNutritionTargets(userId);
     const chosen = Number(rec.chosenKcal);
     if (!saved || Number(saved.targetKcal) !== chosen || chosen === Number(rec.base.targetKcal)) return 'nothing_to_revert';
+    if (raiseOnly && !(Number(rec.base.targetKcal) > chosen)) return 'nothing_to_revert';
     const engine = {
       ...saved,
       targetKcal: rec.base.targetKcal,

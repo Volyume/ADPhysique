@@ -288,13 +288,14 @@ describe('SetRow set states (F-188, F-189)', () => {
     expect(pv.color.onInk.toUpperCase()).toBe('#FFFFFF');
   });
 
-  test('next: no fill, a 2 dp ink outline and NO glyph (the active set shows no tick, F-189)', () => {
+  test('next: no fill, a 2 dp amber outline and NO glyph (the active set shows no tick, F-189)', () => {
     const tree = withCheck({ check: 'next' });
     const box = flat(checkBox(tree).props.style);
     expect(box.backgroundColor).not.toBe(pv.color.ink);
     expect(box.backgroundColor).toBe(pv.color.paper);
     expect(box.borderWidth).toBe(2);
-    expect(box.borderColor).toBe(pv.color.ink);
+    // RE-PINNED (owner, 24 Dec 2026): lit in the accent; the heavier stroke stays, so it is not colour alone.
+    expect(box.borderColor).toBe(pv.color.amberGraphic);
     // RE-PINNED (slice T2, 2026-12-18; was F-189 "no tick"): the empty box said nothing, so every unlogged box holds a
     // muted tick; the set you are on has the slightly stronger one, with its heavy outline.
     const ticks = thinTicksIn(one(byId(tree, 'c')));

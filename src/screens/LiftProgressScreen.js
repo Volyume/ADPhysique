@@ -29,10 +29,10 @@ import SetLockup from '../components/SetLockup';
 import { Divider, PageSideContext, usePageSide } from '../components/Page';
 import { SkeletonRow } from '../components/Skeleton';
 import VolyumeChart from '../components/VolyumeChart';
-import { getCompletedWorkoutSets, getExerciseLookup, getLatestBodyWeight } from '../lib/database';
+import { getCompletedWorkoutSets, getExerciseLookup, getLatestBodyWeight, getUserBodyProfile } from '../lib/database';
 import { buildLiftProgressRows, buildExerciseMetricSeries, seriesDeltaPct } from '../lib/liftProgress';
 import { buildLoadSemanticsById } from '../lib/algorithms';
-import { getStrengthLevel, summariseStrengthStanding, matchStandardKey } from '../lib/strengthStandards';
+import { getStrengthLevel, hasStandardsForSex, summariseStrengthStanding, matchStandardKey } from '../lib/strengthStandards';
 import { describeSet } from '../lib/sessionSetFormat';
 import { buildWeeklyLoadSeries, getWeeklyLoadWindow, DEFAULT_LOAD_WEEKS } from '../lib/progressSeries';
 import { formatNumber, isPoundUnit, kg, loadIn, loadTotal, unitLabel } from '../lib/format';
@@ -157,16 +157,18 @@ function trendColor(t, deltaPct) {
 export default function LiftProgressScreen({ navigation, route }) {
   useReturnToTab(navigation, route);
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
-  const { user, units } = useAppStore(useShallow(s => ({
+  const { user, units, storeSex } = useAppStore(useShallow(s => ({
     user: s.user,
     units: s.units,
+    storeSex: s.userProfile?.sex ?? null,
   })));
   // D228 item 2, tier c (founder 2026-10-15): under an open ED flag, a failed
   // read or the unknown state (never calm alone) the relative-strength card
   // says "Based on your body weight" with no figure, and each lift keeps its
   // level word and drops its "N x your body weight" line.
   const safety = useSafetyState(user?.id);
-  const withholdWeight = withholdsWeightFigures(safety);
+  // A concerning Wellbeing check score withholds the same (founder ruling, 24 Dec 2026).
+  const withholdWeight = withholdsWeightFigures(safety) || safety.scoffPositive === true;
   // s4 / F-119 (owner answer 11 Dec 2026): the strength standing is a verdict
   // built on a body-weight ratio, so calm mode softens it too. Calm joins the
   // tier above for this card only: no body-weight figure, no ratio; the level
@@ -175,6 +177,8 @@ export default function LiftProgressScreen({ navigation, route }) {
   const [rows, setRows] = useState([]);
   const [bodyWeight, setBodyWeight] = useState(null);
   const [strengthLevels, setStrengthLevels] = useState({});
+  // The sex the standards are read for: the stored body profile's, else the store's (as the coach reads it).
+  const [sex, setSex] = useState(null);
   // LOC-742 Step 6 (review items 48 and 55): the same pass the Progress tab's
   // Strength headline reads, so the "Getting stronger" count and its list agree.
   // Campaign 23 (§20/§27): the Training Load hero + its 8-week chart demoted
@@ -208,7 +212,7 @@ export default function LiftProgressScreen({ navigation, route }) {
     loadData({ quiet: loadedForRef.current != null && loadedForRef.current === user?.id });
     loadedForRef.current = user?.id ?? null;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]));
+  }, [user?.id, storeSex]));
 
   async function loadData({ quiet = false } = {}) {
     const requestId = loadRequestRef.current + 1;
@@ -242,6 +246,10 @@ export default function LiftProgressScreen({ navigation, route }) {
         getLatestBodyWeight(user.id),
       ]);
       if (!isCurrentRequest()) return false;
+      let standardsSex = storeSex;
+      try { standardsSex = (await getUserBodyProfile(user.id))?.sex ?? storeSex; } catch (_) { /* the store's answer stands */ }
+      if (!isCurrentRequest()) return false;
+      setSex(standardsSex);
       const exercises = lookup?.rows ?? [];
       const builtRows = buildLiftProgressRows(sets, lookup);
       setRows(builtRows);
@@ -302,17 +310,18 @@ export default function LiftProgressScreen({ navigation, route }) {
         setBodyWeight(bwValue);
         // B4 (progress-tab audit 2026-09-24): the STANDARD's category
         // (bench/squat/deadlift/ohp/row) is the identity, not the exercise's
-        // own name -- two variants of the same lift (e.g. "Barbell Bench
-        // Press" and "Close-Grip Bench Press") are both scored against the
-        // SAME standard and must collapse to one row, keyed by category,
+        // own name -- two variants of the same lift (the high-bar and the
+        // low-bar back squat) are both scored against the SAME standard and
+        // must collapse to one row, keyed by category,
         // keeping whichever variant currently has the best ratio and naming
         // the row after that variant.
         const levels = {};
         for (const r of builtRows) {
           if (!r.bestE1rm) continue;
-          const key = matchStandardKey(r.name);
+          const exercise = lookup?.get(r.exerciseId);
+          const key = matchStandardKey(exercise);
           if (!key) continue;
-          const lvl = getStrengthLevel(r.name, r.bestE1rm, bwValue);
+          const lvl = getStrengthLevel(exercise, r.bestE1rm, bwValue, standardsSex);
           if (!lvl) continue;
           if (!levels[key] || lvl.ratio > levels[key].level.ratio) {
             levels[key] = { name: r.name, level: lvl, bestE1rm: r.bestE1rm };
@@ -437,7 +446,9 @@ export default function LiftProgressScreen({ navigation, route }) {
   // B3: bodyweight is set and lifts exist, but none of them matched any of
   // the five tracked standards (e.g. only isolation/machine work logged so
   // far) -- the prior render left this slot blank instead of saying so.
-  const noMatchingStandard = bodyWeight && rows.length > 0 && Object.keys(strengthLevels).length === 0;
+  // With no table for this person's sex there is no level to promise, so neither prompt shows.
+  const standardsApply = hasStandardsForSex(sex);
+  const noMatchingStandard = standardsApply && bodyWeight && rows.length > 0 && Object.keys(strengthLevels).length === 0;
   const tabRows = filter === 'best' ? rows.filter(isRecentBest) : rows;
   // C1: substring match on name, case-insensitive; an empty query is a no-op
   // so clearing the box restores the tab's full, already-sorted list.
@@ -481,7 +492,7 @@ export default function LiftProgressScreen({ navigation, route }) {
         units={units}
         hasStanding={!!hasStanding}
         noMatchingStandard={!!noMatchingStandard}
-        showBodyWeightDoor={!bodyWeight && rows.length > 0}
+        showBodyWeightDoor={standardsApply && !bodyWeight && rows.length > 0}
         onAddBodyWeight={() => navigation.navigate('BodyMetrics')}
       />
       {weeklyLoadSessionCount >= 3 && (
@@ -736,7 +747,7 @@ function StandingSection({
             <View style={styles.relativeHead}>
               <SectionLabel>Relative strength</SectionLabel>
               <InfoTooltip
-                text={'How your best estimated lifts compare to your own body weight.\n\nEach lift has its own thresholds: pressing movements sit lower, squats and deadlifts higher, so the same ratio can mean different levels on different lifts.\n\nBeginner > Novice > Intermediate > Advanced > Elite'}
+                text={'How your best estimated lifts compare to your own body weight, for five barbell lifts. Men and women have separate thresholds.\n\nEach lift has its own thresholds: pressing movements sit lower, squats and deadlifts higher, so the same ratio can mean different levels on different lifts.\n\nBeginner > Novice > Intermediate > Advanced > Elite'}
               />
             </View>
             <Type role="detail" tone="muted" style={styles.basedOn}>
@@ -775,7 +786,7 @@ function StandingSection({
     return (
       <View style={[styles.standing, { backgroundColor: t.colors.surface }]}>
         <Type role="sub" tone="muted" style={styles.standingLine}>
-          Your standing appears once you log a bench press, squat, deadlift, overhead press or barbell row.
+          Your strength level appears once you log a barbell bench press, back squat, conventional deadlift, overhead press or bent-over row.
         </Type>
       </View>
     );

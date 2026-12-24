@@ -10,13 +10,14 @@
  */
 import { format } from 'date-fns/format';
 import { parseISO } from 'date-fns/parseISO';
-import { kgToLbs, lbsToKg, kgToStoneLbs, formatBodyWeight } from './units';
+import { kgToLbs, lbsToKg, kgToStoneLbs, formatBodyWeight, cmToLength } from './units';
 import { localDayKey, parseLocalDay } from './dayKey';
 import { formatNumber, formatWithUnit, toEnergy, energyUnitLabel } from './format';
 import {
   trendDirection, STEADY_RATE_KG_PER_WEEK, DIRECTION_MIN_POINTS, DIRECTION_MIN_SPAN_DAYS, twoWeekWindowPhrase,
 } from './weightTrend';
 import { STEADY_AMOUNT_KG } from './chartWindows';
+import { coachingIntake } from './food/fullDays';
 
 // ─── A1: WeightTrendChart's value/label unit mapping ──────────────────────────
 //
@@ -403,7 +404,7 @@ export function maintenanceModel(authority, { energyUnit = 'kcal', nowMs = Date.
   const resolved = authority?.resolved ?? null;
   const memo = authority?.memo ?? null;
   const weights = Array.isArray(authority?.weights) ? authority.weights : [];
-  const intake = authority?.intake ?? null;
+  const intake = coachingIntake(authority?.intake);
   const remembered = resolved
     && resolved.source !== 'formula_prior'
     && Number.isFinite(resolved.effectiveMaintenanceKcal)
@@ -458,13 +459,14 @@ export function maintenanceModel(authority, { energyUnit = 'kcal', nowMs = Date.
   // understandable English): "Working out your maintenance calories needs ...".
   const weighMet = !stale && weighDays >= MAINTENANCE_MIN_WEIGH_IN_DAYS;
   const foodMet = foodDays >= MAINTENANCE_MIN_FOOD_DAYS;
+  const inFull = intake?.countsFullDays ? ' in full' : '';
   const needs = 'Working out your maintenance calories needs';
-  const foodNeeds = `food logged on ${MAINTENANCE_MIN_FOOD_DAYS} of the last ${MAINTENANCE_FOOD_WINDOW_DAYS} days`;
-  const foodSoFar = `${plural(foodDays, 'day', 'days')} of logged food`;
+  const foodNeeds = `food logged${inFull} on ${MAINTENANCE_MIN_FOOD_DAYS} of the last ${MAINTENANCE_FOOD_WINDOW_DAYS} days`;
+  const foodSoFar = `${inFull ? plural(foodDays, 'full day', 'full days') : plural(foodDays, 'day', 'days')} of logged food`;
   const weighSoFar = plural(weighDays, 'weigh-in', 'weigh-ins');
   let line;
   if (weighMet && foodMet) {
-    line = `Not ready yet. You have the ${MAINTENANCE_MIN_WEIGH_IN_DAYS} weigh-ins and the food logged on ${MAINTENANCE_MIN_FOOD_DAYS} of the last ${MAINTENANCE_FOOD_WINDOW_DAYS} days; your maintenance calories are worked out the next time your coaching runs.`;
+    line = `Not ready yet. You have the ${MAINTENANCE_MIN_WEIGH_IN_DAYS} weigh-ins and the food logged${inFull} on ${MAINTENANCE_MIN_FOOD_DAYS} of the last ${MAINTENANCE_FOOD_WINDOW_DAYS} days; your maintenance calories are worked out the next time your coaching runs.`;
   } else if (weighMet) {
     line = `Not ready yet. ${needs} ${foodNeeds}. So far you have ${foodSoFar}; your ${weighSoFar} are enough.`;
   } else if (foodMet) {
@@ -486,7 +488,7 @@ export function maintenanceModel(authority, { energyUnit = 'kcal', nowMs = Date.
 export function intakeLine(intake, energyUnit = 'kcal') {
   const days = Number(intake?.daysLogged) || 0;
   if (days < 1 || !Number.isFinite(Number(intake?.avgKcal))) return null;
-  return `Over the last ${MAINTENANCE_FOOD_WINDOW_DAYS} days you logged food on ${plural(days, 'day', 'days')}, averaging ${energyText(intake.avgKcal, energyUnit)}.`;
+  return `Over the last ${MAINTENANCE_FOOD_WINDOW_DAYS} days you logged food${intake.countsFullDays ? ' in full' : ''} on ${plural(days, 'day', 'days')}, averaging ${energyText(intake.avgKcal, energyUnit)}.`;
 }
 
 // ── History ──
@@ -519,11 +521,11 @@ export function historyRowTitle(entry, bwu = 'st') {
  * The figures a row carries beside its weight: body fat and the sites, with
  * their units, the first three and a count of the rest.
  */
-export function historyRowDetail(entry, siteLabels = {}, max = 3) {
+export function historyRowDetail(entry, siteLabels = {}, max = 3, lengthUnit = 'cm') {
   const parts = [];
   if (Number(entry?.body_fat) > 0) parts.push(`Body fat ${trimDecimals(entry.body_fat, 1)}%`);
   for (const [key, label] of Object.entries(siteLabels)) {
-    if (Number(entry?.[key]) > 0) parts.push(`${label} ${trimDecimals(entry[key], 1)} cm`);
+    if (Number(entry?.[key]) > 0) parts.push(`${label} ${trimDecimals(cmToLength(entry[key], lengthUnit), 1)} ${lengthUnit}`);
   }
   if (parts.length <= max) return parts.join(', ');
   return `${parts.slice(0, max).join(', ')} and ${parts.length - max} more`;
@@ -564,20 +566,24 @@ export const BODY_FAT_METHOD_LABELS = Object.freeze({
  * previous reading.
  * @param {{ value: number, metric_date: string }} latest
  * @param {?{ value: number, metric_date: string }} previous
- * @param {string} unit '%' (percentage points) or 'cm'
+ * @param {string} unit '%' (percentage points), 'cm' or 'in'. The readings are
+ *   always centimetres; 'in' converts them, and the change is the difference of
+ *   the two figures as shown.
  */
 export function readingChangeLine(latest, previous, unit) {
   if (!latest || !previous) return null;
-  const diff = latest.value - previous.value;
+  const length = unit === '%' ? null : unit;
+  const before = length ? cmToLength(previous.value, length) : previous.value;
+  const diff = length ? cmToLength(latest.value, length) - before : latest.value - previous.value;
   const when = `on ${shortDate(previous.metric_date)}`;
   if (unit === '%') {
     const pts = Math.abs(Math.round(diff * 10) / 10);
     if (pts === 0) return `Level with ${trimDecimals(previous.value, 1)}% ${when}.`;
     return `${diff < 0 ? 'Down' : 'Up'} from ${trimDecimals(previous.value, 1)}% ${when}.`;
   }
-  const cm = Math.abs(Math.round(diff * 10) / 10);
-  if (cm === 0) return `Level with ${trimDecimals(previous.value, 1)} cm ${when}.`;
-  return `${diff < 0 ? 'Down' : 'Up'} ${trimDecimals(cm, 1)} cm from ${trimDecimals(previous.value, 1)} cm ${when}.`;
+  const size = Math.abs(Math.round(diff * 10) / 10);
+  if (size === 0) return `Level with ${trimDecimals(before, 1)} ${length} ${when}.`;
+  return `${diff < 0 ? 'Down' : 'Up'} ${trimDecimals(size, 1)} ${length} from ${trimDecimals(before, 1)} ${length} ${when}.`;
 }
 
 /** The (i) behind the measurement sites: how each is measured, so readings stay comparable. */

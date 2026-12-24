@@ -29,6 +29,8 @@ import {
   getRoutineExercisesWithDetails,
   getProgrammeById,
   getProgrammePlanFacts,
+  getActivePlan,
+  getMesocycleWeeks,
 } from './database';
 import {
   buildSessionAdjustmentInput,
@@ -564,6 +566,54 @@ export async function getCurrentWeekPlanSets({ userId, routineId, rows, planCont
     return Object.keys(bySlot).length ? bySlot : null;
   } catch (e) {
     logWarn('sessionAdjustments.currentWeekPlanSets', e?.message);
+    return null;
+  }
+}
+
+/**
+ * The working sets the plan's workouts serve in one block week and in the
+ * next, every session added up: the number the weekly review gives for the
+ * planned climb. It is the logger's own resolver run on each routine's stored
+ * rows, so the review and the workouts cannot disagree (the weekly rows'
+ * per-muscle targets are not sets in a workout and must not be summed for it).
+ * A row the resolver has no figure for, and a circuit's rounds, count as
+ * stored. Any session that cannot be resolved in either week gives null: no
+ * number rather than a partial one. Never throws.
+ *
+ * @param {{ userId: string, mesocycleId: string, weekIndex: number }} args
+ * @returns {Promise<{ thisWeekSets: number, nextWeekSets: number } | null>}
+ */
+export async function getPlanWeekSetTotals({ userId, mesocycleId, weekIndex }) {
+  try {
+    if (!userId || !mesocycleId) return null;
+    const plan = await getActivePlan(userId);
+    const routines = plan?.id ? await getRoutinesForPlan(plan.id) : [];
+    const weeks = await getMesocycleWeeks(mesocycleId);
+    const ids = [weekIndex, weekIndex + 1]
+      .map((n) => (weeks || []).find((w) => Number(w.week_index ?? w.weekIndex) === n)?.id);
+    if (!routines?.length || !ids[0] || !ids[1]) return null;
+    const totals = [0, 0];
+    for (const routine of routines) {
+      // eslint-disable-next-line no-await-in-loop
+      const rows = await getRoutineExercisesWithDetails(routine.id);
+      if (!rows?.length) continue;
+      // eslint-disable-next-line no-await-in-loop
+      const planContext = await getPlanServeContextForRoutine(routine.id);
+      for (let i = 0; i < 2; i += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        const { allocation } = await getSessionWeeklyAllocation({
+          workout: { mesocycleWeekId: ids[i], routineId: routine.id }, exercises: rows, planContext,
+        });
+        if (!allocation) return null;
+        for (const { routineExercise, exercise } of rows) {
+          const served = routineExercise?.groupKind === 'circuit' ? null : allocation[exercise?.id];
+          totals[i] += Number(served ?? routineExercise?.recommendedSets) || 0;
+        }
+      }
+    }
+    return totals[0] > 0 && totals[1] > 0 ? { thisWeekSets: totals[0], nextWeekSets: totals[1] } : null;
+  } catch (e) {
+    logWarn('sessionAdjustments.planWeekSetTotals', e?.message);
     return null;
   }
 }

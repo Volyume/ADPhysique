@@ -682,7 +682,7 @@ export default function SettingsDataScreen({ navigation, route }) {
         <SettingRow
           icon="download-outline"
           label={busyData === 'export' ? 'Exporting...' : 'Export everything (CSV)'}
-          sub="Workouts, food and weight in one file"
+          sub="Workouts, food and weight in one file, with measurements and your other records"
           onPress={busyData ? null : exportData}
           showArrow={!busyData}
         />

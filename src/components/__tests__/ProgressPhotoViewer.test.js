@@ -163,6 +163,15 @@ test('withholds the bodyweight line entirely when suppressed (fail-closed gate)'
   expect(allText(tree)).not.toContain('72.4');
 });
 
+// Founder ruling 24 Dec 2026: a concerning Wellbeing check score withholds the same, a lower one nothing.
+test.each([[2, false], [1, true]])('a Wellbeing check score of %i: the bodyweight line shows is %s', async (scoffScore, shown) => {
+  const { userProfile } = useAppStore.getState();
+  act(() => { useAppStore.setState({ userProfile: { ...userProfile, scoffScore } }); });
+  const tree = await mount(baseProps());
+  expect(allText(tree).includes('72.4')).toBe(shown);
+  act(() => { useAppStore.setState({ userProfile }); });
+});
+
 test('withholds the bodyweight line when the parent scan context hides exact numbers', async () => {
   usePhotoSuppression.mockReturnValue(false);
   const tree = await mount(baseProps({ hideWeight: true }));

@@ -55,7 +55,7 @@ import useTheme from '../hooks/useTheme';
 import ProgressPhotoImage from './ProgressPhotoImage';
 import { logError } from '../lib/errorLog';
 import { getPhotoMetaMap } from '../lib/progressPhotoMeta';
-import usePhotoSuppression from '../hooks/usePhotoSuppression';
+import usePhotoComparisonSuppression from '../hooks/usePhotoComparisonSuppression';
 import useAppStore from '../store/useAppStore';
 import { formatProgressPhotoDay } from '../lib/progressPhotoDates';
 // S7-6 (progress-tab audit second pass, D200 item 7): the pose preference
@@ -354,7 +354,7 @@ function seededPairFor(initialName, enriched, fallback) {
 export default function ProgressPhotoCompare({ photos, onClose, initialName = null }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
-  const suppressed = usePhotoSuppression();
+  const suppressed = usePhotoComparisonSuppression();
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
   const insets = useSafeAreaInsets();
 
