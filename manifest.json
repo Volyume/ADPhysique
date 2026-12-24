@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 759,
+ "count": 776,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -4176,6 +4176,15 @@
    "seconds": 22.83,
    "review": null
   },
+  "landmine-twist": {
+   "kind": "video",
+   "dark": "v2/landmine-twist-dark.mp4",
+   "light": "v2/landmine-twist-light.mp4",
+   "audio": "v2/landmine-twist.m4a",
+   "cues": "v2/landmine-twist.json",
+   "seconds": 19.53,
+   "review": null
+  },
   "landmine-zercher-squat": {
    "kind": "video",
    "dark": "v2/landmine-zercher-squat-dark.mp4",
@@ -4183,6 +4192,15 @@
    "audio": "v2/landmine-zercher-squat.m4a",
    "cues": "v2/landmine-zercher-squat.json",
    "seconds": 21.2,
+   "review": null
+  },
+  "larsen-press": {
+   "kind": "video",
+   "dark": "v2/larsen-press-dark.mp4",
+   "light": "v2/larsen-press-light.mp4",
+   "audio": "v2/larsen-press.m4a",
+   "cues": "v2/larsen-press.json",
+   "seconds": 21.47,
    "review": null
   },
   "lat-pulldown-close-grip": {
@@ -4347,6 +4365,15 @@
    "seconds": 22.77,
    "review": null
   },
+  "lying-cable-curl": {
+   "kind": "video",
+   "dark": "v2/lying-cable-curl-dark.mp4",
+   "light": "v2/lying-cable-curl-light.mp4",
+   "audio": "v2/lying-cable-curl.m4a",
+   "cues": "v2/lying-cable-curl.json",
+   "seconds": 21.13,
+   "review": null
+  },
   "lying-dumbbell-leg-curl": {
    "kind": "video",
    "dark": "v2/lying-dumbbell-leg-curl-dark.mp4",
@@ -4437,6 +4464,15 @@
    "seconds": 20.43,
    "review": null
   },
+  "machine-pullover": {
+   "kind": "video",
+   "dark": "v2/machine-pullover-dark.mp4",
+   "light": "v2/machine-pullover-light.mp4",
+   "audio": "v2/machine-pullover.m4a",
+   "cues": "v2/machine-pullover.json",
+   "seconds": 21.33,
+   "review": null
+  },
   "machine-rear-delt-fly": {
    "kind": "video",
    "dark": "v2/machine-rear-delt-fly-dark.mp4",
@@ -4500,6 +4536,33 @@
    "seconds": 22.5,
    "review": null
   },
+  "machine-y-raise": {
+   "kind": "video",
+   "dark": "v2/machine-y-raise-dark.mp4",
+   "light": "v2/machine-y-raise-light.mp4",
+   "audio": "v2/machine-y-raise.m4a",
+   "cues": "v2/machine-y-raise.json",
+   "seconds": 22.43,
+   "review": null
+  },
+  "manual-resistance-neck-extension": {
+   "kind": "video",
+   "dark": "v2/manual-resistance-neck-extension-dark.mp4",
+   "light": "v2/manual-resistance-neck-extension-light.mp4",
+   "audio": "v2/manual-resistance-neck-extension.m4a",
+   "cues": "v2/manual-resistance-neck-extension.json",
+   "seconds": 21.37,
+   "review": null
+  },
+  "manual-resistance-neck-flexion": {
+   "kind": "video",
+   "dark": "v2/manual-resistance-neck-flexion-dark.mp4",
+   "light": "v2/manual-resistance-neck-flexion-light.mp4",
+   "audio": "v2/manual-resistance-neck-flexion.m4a",
+   "cues": "v2/manual-resistance-neck-flexion.json",
+   "seconds": 20.47,
+   "review": null
+  },
   "marching-glute-bridge-alternating": {
    "kind": "video",
    "dark": "v2/marching-glute-bridge-alternating-dark.mp4",
@@ -4509,6 +4572,15 @@
    "seconds": 21.9,
    "review": null
   },
+  "meadows-row": {
+   "kind": "video",
+   "dark": "v2/meadows-row-dark.mp4",
+   "light": "v2/meadows-row-light.mp4",
+   "audio": "v2/meadows-row.m4a",
+   "cues": "v2/meadows-row.json",
+   "seconds": 22.73,
+   "review": null
+  },
   "mixed-grip-pull-up": {
    "kind": "video",
    "dark": "v2/mixed-grip-pull-up-dark.mp4",
@@ -4516,6 +4588,42 @@
    "audio": "v2/mixed-grip-pull-up.m4a",
    "cues": "v2/mixed-grip-pull-up.json",
    "seconds": 20.83,
+   "review": null
+  },
+  "mixed-kettlebell-carry": {
+   "kind": "video",
+   "dark": "v2/mixed-kettlebell-carry-dark.mp4",
+   "light": "v2/mixed-kettlebell-carry-light.mp4",
+   "audio": "v2/mixed-kettlebell-carry.m4a",
+   "cues": "v2/mixed-kettlebell-carry.json",
+   "seconds": 21.47,
+   "review": null
+  },
+  "monster-walk": {
+   "kind": "video",
+   "dark": "v2/monster-walk-dark.mp4",
+   "light": "v2/monster-walk-light.mp4",
+   "audio": "v2/monster-walk.m4a",
+   "cues": "v2/monster-walk.json",
+   "seconds": 20.8,
+   "review": null
+  },
+  "mountain-climber": {
+   "kind": "video",
+   "dark": "v2/mountain-climber-dark.mp4",
+   "light": "v2/mountain-climber-light.mp4",
+   "audio": "v2/mountain-climber.m4a",
+   "cues": "v2/mountain-climber.json",
+   "seconds": 19.6,
+   "review": null
+  },
+  "neck-bridge": {
+   "kind": "video",
+   "dark": "v2/neck-bridge-dark.mp4",
+   "light": "v2/neck-bridge-light.mp4",
+   "audio": "v2/neck-bridge.m4a",
+   "cues": "v2/neck-bridge.json",
+   "seconds": 23.1,
    "review": null
   },
   "neck-bridge-front": {
@@ -4552,6 +4660,24 @@
    "audio": "v2/neck-flexion-machine.m4a",
    "cues": "v2/neck-flexion-machine.json",
    "seconds": 19.97,
+   "review": null
+  },
+  "neck-harness-extension": {
+   "kind": "video",
+   "dark": "v2/neck-harness-extension-dark.mp4",
+   "light": "v2/neck-harness-extension-light.mp4",
+   "audio": "v2/neck-harness-extension.m4a",
+   "cues": "v2/neck-harness-extension.json",
+   "seconds": 20.87,
+   "review": null
+  },
+  "neck-harness-flexion": {
+   "kind": "video",
+   "dark": "v2/neck-harness-flexion-dark.mp4",
+   "light": "v2/neck-harness-flexion-light.mp4",
+   "audio": "v2/neck-harness-flexion.m4a",
+   "cues": "v2/neck-harness-flexion.json",
+   "seconds": 20.17,
    "review": null
   },
   "neck-lateral-flexion": {
@@ -4626,6 +4752,24 @@
    "seconds": 23.73,
    "review": null
   },
+  "nordic-glute-curl": {
+   "kind": "video",
+   "dark": "v2/nordic-glute-curl-dark.mp4",
+   "light": "v2/nordic-glute-curl-light.mp4",
+   "audio": "v2/nordic-glute-curl.m4a",
+   "cues": "v2/nordic-glute-curl.json",
+   "seconds": 19.3,
+   "review": null
+  },
+  "oblique-v-up": {
+   "kind": "video",
+   "dark": "v2/oblique-v-up-dark.mp4",
+   "light": "v2/oblique-v-up-light.mp4",
+   "audio": "v2/oblique-v-up.m4a",
+   "cues": "v2/oblique-v-up.json",
+   "seconds": 21.83,
+   "review": null
+  },
   "overhead-cable-rope-extension": {
    "kind": "video",
    "dark": "v2/overhead-cable-rope-extension-dark.mp4",
@@ -4633,6 +4777,15 @@
    "audio": "v2/overhead-cable-rope-extension.m4a",
    "cues": "v2/overhead-cable-rope-extension.json",
    "seconds": 20.53,
+   "review": null
+  },
+  "overhead-cable-tricep-extension-bar": {
+   "kind": "video",
+   "dark": "v2/overhead-cable-tricep-extension-bar-dark.mp4",
+   "light": "v2/overhead-cable-tricep-extension-bar-light.mp4",
+   "audio": "v2/overhead-cable-tricep-extension-bar.m4a",
+   "cues": "v2/overhead-cable-tricep-extension-bar.json",
+   "seconds": 20.13,
    "review": null
   },
   "pallof-press": {
