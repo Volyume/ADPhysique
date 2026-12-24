@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 823,
+ "count": 825,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -160,7 +160,7 @@
    "audio": "v2/assisted-dip-machine.m4a",
    "cues": "v2/assisted-dip-machine.json",
    "seconds": 22.87,
-   "review": null
+   "review": "At the bottom the shoulders are level with the elbows, not clearly below them as the Watch text says."
   },
   "assisted-pistol-squat-chair-assisted": {
    "kind": "video",
@@ -1456,7 +1456,7 @@
    "audio": "v2/cable-hip-flexion-standing.m4a",
    "cues": "v2/cable-hip-flexion-standing.json",
    "seconds": 19.5,
-   "review": null
+   "review": "An upright post was added for balance. The text does not mention one."
   },
   "cable-incline-curl": {
    "kind": "video",
@@ -2284,7 +2284,7 @@
    "audio": "v2/dip-machine.m4a",
    "cues": "v2/dip-machine.json",
    "seconds": 19.83,
-   "review": null
+   "review": "The text does not say which machine. Shown as a bodyweight dip station, because Seated Dip Machine already exists."
   },
   "donkey-calf-raise": {
    "kind": "video",
@@ -2302,7 +2302,7 @@
    "audio": "v2/donkey-calf-raise-barbell.m4a",
    "cues": "v2/donkey-calf-raise-barbell.json",
    "seconds": 22.33,
-   "review": null
+   "review": "A chest pad was added so the position is stable. The approved text mentions it."
   },
   "donkey-calf-raise-machine": {
    "kind": "video",
@@ -2536,7 +2536,7 @@
    "audio": "v2/dumbbell-pullover-chest.m4a",
    "cues": "v2/dumbbell-pullover-chest.json",
    "seconds": 22.33,
-   "review": null
+   "review": "Same movement as Dumbbell Pullover."
   },
   "dumbbell-rear-delt-fly": {
    "kind": "video",
@@ -2617,7 +2617,7 @@
    "audio": "v2/dumbbell-single-leg-rdl.m4a",
    "cues": "v2/dumbbell-single-leg-rdl.json",
    "seconds": 22.93,
-   "review": null
+   "review": "Same movement as Single-Leg Romanian Deadlift."
   },
   "dumbbell-skull-crusher": {
    "kind": "video",
@@ -2635,7 +2635,7 @@
    "audio": "v2/dumbbell-spellcaster.m4a",
    "cues": "v2/dumbbell-spellcaster.json",
    "seconds": 19.7,
-   "review": null
+   "review": "The text is loose, so the path of the dumbbells was interpreted."
   },
   "dumbbell-squeeze-press": {
    "kind": "video",
@@ -2833,7 +2833,7 @@
    "audio": "v2/fat-grip-curl.m4a",
    "cues": "v2/fat-grip-curl.json",
    "seconds": 19.13,
-   "review": null
+   "review": "Looks almost the same as Thick Bar Curl. Only the grip differs."
   },
   "floor-fly-dumbbell": {
    "kind": "video",
@@ -2869,7 +2869,7 @@
    "audio": "v2/flutter-kick.m4a",
    "cues": "v2/flutter-kick.json",
    "seconds": 21.77,
-   "review": null
+   "review": "The red lower-back highlight is small, because the figure is lying down."
   },
   "frog-pump": {
    "kind": "video",
@@ -3085,7 +3085,7 @@
    "audio": "v2/hand-gripper.m4a",
    "cues": "v2/hand-gripper.json",
    "seconds": 21.3,
-   "review": null
+   "review": "Small movement at full-body framing."
   },
   "hanging-knee-raise": {
    "kind": "video",
@@ -3166,7 +3166,7 @@
    "audio": "v2/hex-bar-shrug.m4a",
    "cues": "v2/hex-bar-shrug.json",
    "seconds": 18.77,
-   "review": null
+   "review": "Same movement and text as Trap Bar Shrug."
   },
   "high-cable-curl": {
    "kind": "video",
@@ -3229,7 +3229,7 @@
    "audio": "v2/hollow-body-hold.m4a",
    "cues": "v2/hollow-body-hold.json",
    "seconds": 20.93,
-   "review": null
+   "review": "The red lower-back highlight is small, because the figure is lying down."
   },
   "horizontal-back-extension": {
    "kind": "video",
@@ -3526,7 +3526,7 @@
    "audio": "v2/jefferson-squat.m4a",
    "cues": "v2/jefferson-squat.json",
    "seconds": 19.63,
-   "review": null
+   "review": "Check the bar stays clear of the thighs at the top."
   },
   "jm-press": {
    "kind": "video",
@@ -3940,7 +3940,7 @@
    "audio": "v2/kneeling-cable-crunch.m4a",
    "cues": "v2/kneeling-cable-crunch.json",
    "seconds": 18.63,
-   "review": null
+   "review": "Same movement as Cable Crunch."
   },
   "kneeling-dumbbell-press": {
    "kind": "video",
@@ -4111,7 +4111,7 @@
    "audio": "v2/landmine-rotation.m4a",
    "cues": "v2/landmine-rotation.json",
    "seconds": 19.17,
-   "review": null
+   "review": "Same movement as Landmine Twist."
   },
   "landmine-row": {
    "kind": "video",
@@ -4183,7 +4183,7 @@
    "audio": "v2/landmine-twist.m4a",
    "cues": "v2/landmine-twist.json",
    "seconds": 19.53,
-   "review": null
+   "review": "Same movement as Landmine Rotation."
   },
   "landmine-zercher-squat": {
    "kind": "video",
@@ -4543,7 +4543,7 @@
    "audio": "v2/machine-y-raise.m4a",
    "cues": "v2/machine-y-raise.json",
    "seconds": 22.43,
-   "review": null
+   "review": "The machine design is generic. Check it looks like one you know."
   },
   "manual-resistance-neck-extension": {
    "kind": "video",
@@ -4615,7 +4615,7 @@
    "audio": "v2/mountain-climber.m4a",
    "cues": "v2/mountain-climber.json",
    "seconds": 19.6,
-   "review": null
+   "review": "Fast movement, so check it at full speed."
   },
   "neck-bridge": {
    "kind": "video",
@@ -4624,7 +4624,7 @@
    "audio": "v2/neck-bridge.m4a",
    "cues": "v2/neck-bridge.json",
    "seconds": 23.1,
-   "review": null
+   "review": "Check the head contact with the mat."
   },
   "neck-bridge-front": {
    "kind": "video",
@@ -4633,7 +4633,7 @@
    "audio": "v2/neck-bridge-front.m4a",
    "cues": "v2/neck-bridge-front.json",
    "seconds": 22.2,
-   "review": null
+   "review": "The mistake is only slightly bigger than the correct rep."
   },
   "neck-curl": {
    "kind": "video",
@@ -4705,7 +4705,7 @@
    "audio": "v2/neck-rotation-resistance.m4a",
    "cues": "v2/neck-rotation-resistance.json",
    "seconds": 21.17,
-   "review": null
+   "review": "Shows one side only. The text says to repeat on the other side."
   },
   "negative-pull-up-eccentric-only": {
    "kind": "video",
@@ -4912,7 +4912,7 @@
    "audio": "v2/pinch-grip-carry.m4a",
    "cues": "v2/pinch-grip-carry.json",
    "seconds": 19.9,
-   "review": null
+   "review": "The mistake (plates pulled into the palm) is subtle on a phone."
   },
   "pistol-squat": {
    "kind": "video",
@@ -5074,7 +5074,7 @@
    "audio": "v2/plate-loaded-rear-delt.m4a",
    "cues": "v2/plate-loaded-rear-delt.json",
    "seconds": 21.57,
-   "review": null
+   "review": "The machine design is generic. Check it looks like one you know."
   },
   "plate-loaded-row": {
    "kind": "video",
@@ -5452,7 +5452,7 @@
    "audio": "v2/rice-bucket.m4a",
    "cues": "v2/rice-bucket.json",
    "seconds": 21.53,
-   "review": null
+   "review": "The hand works under the rice, so only the forearm turning shows."
   },
   "ring-chin-up": {
    "kind": "video",
@@ -5569,7 +5569,7 @@
    "audio": "v2/rotary-torso-machine.m4a",
    "cues": "v2/rotary-torso-machine.json",
    "seconds": 21.1,
-   "review": null
+   "review": "The machine design is generic. Check it looks like one you know."
   },
   "rotational-landmine-press": {
    "kind": "video",
@@ -5632,7 +5632,7 @@
    "audio": "v2/sandbag-get-up.m4a",
    "cues": "v2/sandbag-get-up.json",
    "seconds": 19.8,
-   "review": null
+   "review": "Fast movement, so check it at full speed."
   },
   "sandbag-lunge-bear-hug": {
    "kind": "video",
@@ -5677,7 +5677,7 @@
    "audio": "v2/scissor-kick.m4a",
    "cues": "v2/scissor-kick.json",
    "seconds": 19.73,
-   "review": null
+   "review": "The red lower-back highlight is small, because the figure is lying down."
   },
   "seal-row": {
    "kind": "video",
@@ -6687,6 +6687,15 @@
    "seconds": 23.33,
    "review": null
   },
+  "stir-the-pot": {
+   "kind": "video",
+   "dark": "v2/stir-the-pot-dark.mp4",
+   "light": "v2/stir-the-pot-light.mp4",
+   "audio": "v2/stir-the-pot.m4a",
+   "cues": "v2/stir-the-pot.json",
+   "seconds": 20.43,
+   "review": null
+  },
   "straight-arm-dumbbell-pullover": {
    "kind": "video",
    "dark": "v2/straight-arm-dumbbell-pullover-dark.mp4",
@@ -6703,6 +6712,15 @@
    "audio": "v2/straight-bar-dip-chest-lean.m4a",
    "cues": "v2/straight-bar-dip-chest-lean.json",
    "seconds": 19.7,
+   "review": null
+  },
+  "suitcase-carry": {
+   "kind": "video",
+   "dark": "v2/suitcase-carry-dark.mp4",
+   "light": "v2/suitcase-carry-light.mp4",
+   "audio": "v2/suitcase-carry.m4a",
+   "cues": "v2/suitcase-carry.json",
+   "seconds": 20.57,
    "review": null
   },
   "sumo-deadlift": {
@@ -6811,7 +6829,7 @@
    "audio": "v2/thick-bar-curl.m4a",
    "cues": "v2/thick-bar-curl.json",
    "seconds": 19.17,
-   "review": null
+   "review": "Looks almost the same as Fat Grip Curl. Only the bar differs."
   },
   "tib-bar-raise-machine": {
    "kind": "video",
@@ -6919,7 +6937,7 @@
    "audio": "v2/trap-bar-shrug.m4a",
    "cues": "v2/trap-bar-shrug.json",
    "seconds": 18.77,
-   "review": null
+   "review": "Same movement and text as Hex Bar Shrug."
   },
   "tricep-dip-parallel-bars": {
    "kind": "video",
@@ -7207,7 +7225,7 @@
    "audio": "v2/v-squat-machine.m4a",
    "cues": "v2/v-squat-machine.json",
    "seconds": 20.63,
-   "review": null
+   "review": "The machine design is generic. Check it looks like one you know."
   },
   "v-up": {
    "kind": "video",

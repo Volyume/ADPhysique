@@ -2,6 +2,7 @@ import os,shutil,json,subprocess,time,re
 w='/home/claude/w/';p=w+'pub/';ls=os.listdir
 for d in ('v1','v2','kit/ex','kit/v/ex'): os.makedirs(p+d,exist_ok=True)
 rev=json.load(open(w+'review.json'));rv2=json.load(open(w+'review2.json')) if os.path.exists(w+'review2.json') else {}
+rv3=json.load(open(w+'review3.json'))
 def put(a,b):
     if not os.path.exists(b) or os.path.getmtime(a)>os.path.getmtime(b): shutil.copy2(a,b)
 for f in ls(w+'loops'):
@@ -20,7 +21,7 @@ loops={f[:-9] for f in ls(p+'v1') if f.endswith('-dark.mp4')};E={}
 for i in sorted(loops|set(vids)):
     if i in vids:
         c=json.load(open(w+f'v2/{i}.json'));au=os.path.exists(w+f'v2/{i}.m4a')
-        E[i]={"kind":"video","dark":f"v2/{i}-dark.mp4","light":f"v2/{i}-light.mp4","audio":f"v2/{i}.m4a" if au else None,"cues":f"v2/{i}.json","seconds":c['watch'][1],"review":rv2.get(i) or rev.get(i)}
+        E[i]={"kind":"video","dark":f"v2/{i}-dark.mp4","light":f"v2/{i}-light.mp4","audio":f"v2/{i}.m4a" if au else None,"cues":f"v2/{i}.json","seconds":c['watch'][1],"review":rv2.get(i) or rv3.get(i) or rev.get(i)}
     else: E[i]={"kind":"loop","dark":f"v1/{i}-dark.mp4","light":f"v1/{i}-light.mp4","audio":None,"cues":None,"seconds":5.2,"review":rev.get(i)}
 json.dump({"version":2,"width":720,"height":720,"fps":30,"background":{"dark":"#252522","light":"#F4F4F4"},"count":len(E),"exercises":E},open(p+'manifest.json','w'),indent=1)
 open(p+'README.md','w').write(f"""# Exercise loops and videos
