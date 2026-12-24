@@ -9,7 +9,7 @@
       }
     },
     "scheme": "volyume",
-    "version": "4.7.0",
+    "version": "4.7.1",
     "runtimeVersion": {
       "policy": "fingerprint"
     },
@@ -30,7 +30,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "app.volyume",
-      "buildNumber": "18",
+      "buildNumber": "19",
       "requireFullScreen": true,
       "usesAppleSignIn": true,
       "entitlements": {
@@ -41,6 +41,7 @@
         "ITSAppUsesNonExemptEncryption": false,
         "NSSupportsLiveActivities": true,
         "NSHealthShareUsageDescription": "Volyume reads the calories, protein, carbohydrate, fat and food names you log in MyFitnessPal or Cronometer from Apple Health, so your food diary keeps itself up to date. Volyume never writes to Apple Health.",
+        "NSHealthUpdateUsageDescription": "Volyume does not save anything to Apple Health. It only reads the food you log in MyFitnessPal or Cronometer so your food diary keeps itself up to date.",
         "NSCameraUsageDescription": "Volyume uses the camera to scan barcodes, read nutrition labels, take progress photos, and record short workout videos. Progress photos and videos stay on this device and are never uploaded.",
         "NSMotionUsageDescription": "Volyume uses motion sensing for the shake-to-send-feedback gesture.",
         "NSLocationWhenInUseUsageDescription": "Volyume uses your approximate location only when you tap Use my location, to list gyms near you. It is never stored and never shared.",
@@ -75,7 +76,7 @@
         "monochromeImage": "./assets/adaptive-icon-monochrome.png"
       },
       "package": "app.volyume",
-      "versionCode": 3365,
+      "versionCode": 3366,
       "allowBackup": false,
       "permissions": [
         "android.permission.CAMERA",
