@@ -231,6 +231,16 @@ export function ToastProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current, reduceMotion, screenReaderEnabled]);
 
+  // Say an Undo or a failure out loud. The live region on the toast only speaks when an existing node changes, and each
+  // toast is a new one, so TalkBack said nothing when a food was deleted. Other toasts are left alone: several screens
+  // already announce their own success.
+  useEffect(() => {
+    if (!current || (current.variant !== 'undo' && current.variant !== 'error')) return;
+    const offer = current.action?.label ? `${current.action.label} is available.` : '';
+    const said = /[.!?]$/.test(current.message) ? current.message : `${current.message}.`;
+    AccessibilityInfo?.announceForAccessibility?.([said, offer].filter(Boolean).join(' '));
+  }, [current]);
+
   function dismiss(opts = {}) {
     if (dismissTimer.current) {
       clearTimeout(dismissTimer.current);

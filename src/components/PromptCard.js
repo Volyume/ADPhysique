@@ -64,7 +64,13 @@ export default function PromptCard({
   const line_ = designRole(title ? 'detail' : 'sub', title ? muted : t.colors.textPrimary);
   const spoken = accessibilityLabel || [title, line].filter(Boolean).join('. ');
   const copy = (
-    <View style={[styles.copy, stackedBody && styles.copyStacked]}>
+    <View
+      style={[styles.copy, stackedBody && styles.copyStacked]}
+      // A button card is not one press target, so its words are grouped here: a label on the outer box made a
+      // screen reader say the whole prompt and then each line of it again.
+      accessible={actionKind === 'button' ? true : undefined}
+      accessibilityLabel={actionKind === 'button' ? spoken : undefined}
+    >
       {title ? <Text maxFontSizeMultiplier={title_.maxFontSizeMultiplier} style={title_.style}>{title}</Text> : null}
       {line ? (
         <Text
@@ -100,7 +106,7 @@ export default function PromptCard({
     </PressableCard>
   );
   const buttonBody = (
-    <View style={[styles.body, stackedBody && styles.bodyStacked]} testID={testID} accessibilityLabel={spoken}>
+    <View style={[styles.body, stackedBody && styles.bodyStacked]} testID={testID}>
       {head}
       {actionLabel ? (
         <View style={[styles.actions, stackedBody && styles.under, stacked && styles.actionsStacked]}>

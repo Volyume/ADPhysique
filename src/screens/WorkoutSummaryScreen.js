@@ -185,7 +185,8 @@ function RatingRow({ label, field, value, max, onChange, hint }) {
         accessibilityLabel={label}
       />
       {!stacked && first && last ? (
-        <View style={styles.ratingEnds}>
+        // Sighted anchors only: each chip already says its own word.
+        <View style={styles.ratingEnds} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           <Type role="detail" tone="muted">{first}</Type>
           <Type role="detail" tone="muted">{last}</Type>
         </View>
@@ -2929,7 +2930,9 @@ export function StatBox({ value, label, tooltip, animateOrder = 0, stacked = fal
       style={[styles.statCell, stacked && styles.statCellStacked, { opacity, transform: [{ translateY }] }]}
     >
       {parsed ? (
-        <View style={styles.figureRow}>
+        // The box above says the label and the figure. The counting number is a read-only input underneath, which a
+        // screen reader announced a second time as a disabled edit box.
+        <View style={styles.figureRow} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           <RollingNumber
             value={parsed.num}
             from={0}

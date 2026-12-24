@@ -57,7 +57,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, createContext } from
 export const InsideBottomSheetContext = createContext(false);
 import { BackHandler, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import {
-  BottomSheetModal, BottomSheetView, BottomSheetScrollView, BottomSheetBackdrop,
+  BottomSheetModal, BottomSheetView, BottomSheetScrollView, BottomSheetBackdrop, BottomSheetHandle,
 } from '@gorhom/bottom-sheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import useAppStore from '../store/useAppStore';
@@ -420,7 +420,8 @@ export default function BottomSheet({
       onChange={handleChange}
       onAnimate={handleAnimate}
       backdropComponent={renderBackdrop}
-      handleComponent={showHandle ? undefined : NoHandle}
+      backgroundComponent={QuietBackground}
+      handleComponent={showHandle ? QuietHandle : NoHandle}
       handleIndicatorStyle={[styles.handleIndicator, live.handleIndicator]}
       handleStyle={styles.handleWrap}
       backgroundStyle={[styles.sheetBackground, live.sheetBackground, sheetStyle]}
@@ -436,7 +437,11 @@ export default function BottomSheet({
       android_keyboardInputMode="adjustPan"
       // A sheet lifted by the keyboard stops under the status bar, never behind the clock.
       topInset={insets.top}
-      accessibilityLabel={accessibilityLabel}
+      // The library makes the sheet and its grab bar "adjustable" controls by default, so a screen reader stopped on
+      // "Bottom Sheet, slider" and "Bottom sheet handle, slider" before reaching anything in the sheet. Neither is one.
+      accessible={false}
+      accessibilityRole="none"
+      accessibilityLabel={accessibilityLabel ?? null}
     >
       {scroll && footer ? (
         <BottomSheetView>
@@ -472,6 +477,24 @@ export default function BottomSheet({
 // this returns (null, here), which is why `topPadding` above compensates on
 // the content side rather than relying on `handleStyle` in this branch.
 function NoHandle() { return null; }
+
+// The panel's surface is paint only. The library's own marks itself an adjustable control called "Bottom Sheet".
+function QuietBackground({ style, pointerEvents }) {
+  return <View pointerEvents={pointerEvents} style={style} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden />;
+}
+
+// The drawn grab bar only: dragging it is not something a screen reader user does (Close is the backdrop and Back).
+function QuietHandle(props) {
+  return (
+    <BottomSheetHandle
+      {...props}
+      accessible={false}
+      accessibilityRole="none"
+      accessibilityLabel={null}
+      accessibilityHint={null}
+    />
+  );
+}
 
 const styles = StyleSheet.create({
   sheetBackground: {

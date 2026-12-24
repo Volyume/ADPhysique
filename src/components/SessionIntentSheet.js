@@ -107,7 +107,7 @@ export default function SessionIntentSheet({ visible, onClose, onConfirm }) {
       accessibilityLabel="How are you feeling today"
       scroll
     >
-      <Text style={[styles.intentTitle, live.intentTitle]}>How are you feeling today?</Text>
+      <Text accessibilityRole="header" style={[styles.intentTitle, live.intentTitle]}>How are you feeling today?</Text>
       {/* C10C: the old line said the answers "shape how your sessions are
           read" without ever saying WHICH WAY. The direction is the part that
           matters to a user deciding whether to answer honestly: a rough night

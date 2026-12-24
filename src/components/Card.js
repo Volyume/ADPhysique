@@ -49,6 +49,7 @@ export default function Card({
   onPressWithLayout,
   onLongPressWithLayout,
   style,
+  accessible,
   accessibilityLabel,
   accessibilityHint,
   accessibilityRole,
@@ -152,6 +153,8 @@ export default function Card({
     <View
       style={cardStyle}
       testID={testID}
+      // A card that asks to be read as one thing is grouped; without this its label was said and then each line again.
+      accessible={accessible}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityRole={accessibilityRole}

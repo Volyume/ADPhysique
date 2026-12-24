@@ -82,9 +82,17 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
         onPress={onPress}
         accessibilityRole={onPress ? 'button' : 'none'}
         accessibilityLabel={accessibilityLabel ?? (value ? `${label}: ${value}` : label)}
+        // A row that is not a button is not a stop of its own: its words and its control are (below).
+        importantForAccessibility={onPress ? undefined : 'no'}
       >
         <View style={[styles.designHead, stacked && styles.designHeadStacked]}>
-          <View style={styles.designText}>
+          {/* A row that is not itself pressable reads its name and detail as one stop, then the control. A label on the
+              outer box made a screen reader say the name, then the name again, then the detail. */}
+          <View
+            style={styles.designText}
+            accessible={onPress ? undefined : true}
+            accessibilityLabel={onPress ? undefined : [accessibilityLabel ?? label, sub && !accessibilityLabel?.includes(sub) ? sub : null].filter(Boolean).join('. ')}
+          >
             <Text maxFontSizeMultiplier={label_.maxFontSizeMultiplier} style={label_.style}>{holdHyphens(label)}</Text>
             {sub ? <Text maxFontSizeMultiplier={detail_.maxFontSizeMultiplier} style={[detail_.style, styles.designSub]}>{sub}</Text> : null}
           </View>
