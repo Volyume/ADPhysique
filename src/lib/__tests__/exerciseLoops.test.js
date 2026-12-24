@@ -79,11 +79,11 @@ test('paths with a scheme, a parent step, another root or the wrong type are ref
   expect(await lib.ensureNarration(EX, 'dark')).toBeNull();
 });
 
-test('a flagged entry is hidden', async () => {
+// Founder ruling 2026-12-24: a review note is his own note about the film and never hides it.
+test('an entry with a review note still plays', async () => {
   load(2, video({ review: 'check the grip' }));
-  expect(await lib.ensureLoop(EX, 'dark')).toBeNull();
-  expect(await lib.getDemonstration(EX, 'dark')).toBeNull();
-  expect(downloads()).toEqual([]);
+  expect(await lib.ensureLoop(EX, 'dark')).not.toBeNull();
+  expect(await lib.getDemonstration(EX, 'dark')).not.toBeNull();
 });
 
 test('a step owns its start and not its end', () => {

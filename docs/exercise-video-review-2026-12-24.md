@@ -2,13 +2,9 @@
 
 From `manifest.json` on the `exercise-loops` branch at `d42b4d4ed` (923 videos).
 
-**These 74 do not play in the app at present.** The app hides any video whose `review` field is filled
-(D246), so the Guide shows the written steps only. Watch them with the links below. To make one show in the app,
-clear its `review` to `null` in `manifest.json` on the branch; phones pick that up within 12 hours.
-
-There is also no link that opens one exercise inside the app.
-Once a note is cleared, the video is in the exercise's Guide: during a workout, add or open the exercise and tap
-"Guide" above the sets.
+**All 74 play in the app** (founder ruling 2026-12-24: a review note no longer hides a video). To watch one in the
+app: during a workout, add or open the exercise and tap "Guide" above the sets; or open the exercise from the
+exercise library. There is no link that opens one exercise inside the app, so each row also links the file on GitHub.
 
 - The links open the file on GitHub. If no player appears, tap "View raw" or download it.
 - The video has no sound. The narration is the separate "Sound" link. "Light" is the light theme video.

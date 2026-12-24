@@ -152,10 +152,13 @@ function loadManifest() {
   return manifestJob;
 }
 
-/** A listed, unflagged entry with a playable file for the theme; null otherwise. */
+/**
+ * A listed entry with a playable file for the theme; null otherwise. A `review` note on an entry is the founder's
+ * own note about the film and does not hide it (founder ruling 2026-12-24: every exercise shows its video).
+ */
 function listedEntry(manifest, slug, theme) {
   const entry = manifest?.exercises[slug];
-  if (!isObject(entry) || entry.review) return null;
+  if (!isObject(entry)) return null;
   const videoPath = entry[themeKey(theme)];
   if (!validPath(videoPath)) return null;
   const video = entry.kind === 'video';
