@@ -49,7 +49,7 @@ export function earlyCheckinNote(reason, { dayName, minWeighIns, firstCheckinMin
     case 'off_day':
       return `Your usual check-in day is ${dayName}. You can check in now, and it is saved as an early check-in.`;
     case 'first_week':
-      return `Your first check-in usually waits for ${firstCheckinMinDays} days of data. You can check in now, and your coach will keep your targets the same until there is enough to go on. That first review sets your starting point, so your coach may keep your targets the same rather than change them.`;
+      return `Your first check-in usually waits for ${firstCheckinMinDays} days of data. You can check in now, and your coach will keep your targets the same until there is enough to go on. That first review sets your starting point.`;
     case 'few_weights':
       return `There are fewer than ${minWeighIns} morning weights this week. You can check in now, and your coach will keep your calorie target the same until there are enough readings.`;
     case 'day_late':

@@ -3,6 +3,7 @@ import Type from '../Type';
 import Icon from '../Icon';
 import Press from '../Press';
 import Button, { TextAction } from '../Button';
+import { usePageSide } from '../Page';
 import { redesignTokens } from '../../styles/theme';
 import { useSessionClock, formatClock } from './session/SessionClock';
 import { plural } from '../../lib/displayFormat';
@@ -17,9 +18,10 @@ export default function EmptyExerciseView({ onAdd, onFinish, onCancel, startTime
   // Stage A of the logger rebuild (D220): the screen no longer ticks once a
   // second, so this view keeps its own clock from the store's start time.
   const elapsed = formatClock(useSessionClock(startTime));
+  const side = usePageSide();
   return (
     <View style={styles.view}>
-      <View style={styles.top}>
+      <View style={[styles.top, { paddingHorizontal: side }]}>
         <Press style={styles.topSide} onPress={onCancel} label="Cancel workout" visual={24}>
           <Icon name="close" role="control" />
         </Press>
@@ -33,7 +35,7 @@ export default function EmptyExerciseView({ onAdd, onFinish, onCancel, startTime
       </View>
 
       {workoutExercises.length > 0 && (
-        <ScrollView style={styles.exerciseList} contentContainerStyle={styles.exerciseListBody}>
+        <ScrollView style={styles.exerciseList} contentContainerStyle={{ paddingHorizontal: side }}>
           {workoutExercises.map((entry, i) => {
             const count = entry.sets?.length ?? 0;
             const name = entry.exercise?.name || `Exercise ${i + 1}`;
@@ -77,12 +79,11 @@ export default function EmptyExerciseView({ onAdd, onFinish, onCancel, startTime
 // Layout only. Type, colour and glyph sizes come from the shared parts above.
 const styles = StyleSheet.create({
   view: { flex: 1, backgroundColor: pv.color.paper },
-  top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: pv.space.pageSide, paddingVertical: pv.space.sm },
+  top: { flexDirection: 'row', alignItems: 'center', paddingVertical: pv.space.sm },
   topSide: { minWidth: 56, minHeight: 48, alignItems: 'flex-start', justifyContent: 'center' },
   topEnd: { alignItems: 'flex-end' },
   topMid: { flex: 1, alignItems: 'center' },
   exerciseList: { maxHeight: 240 },
-  exerciseListBody: { paddingHorizontal: pv.space.pageSide },
   exerciseRow: {
     minHeight: 56,
     flexDirection: 'row',

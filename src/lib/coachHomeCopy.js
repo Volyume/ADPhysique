@@ -61,6 +61,8 @@ export const STATUS_EYEBROW_NEUTRAL = 'Coaching';
 export const STATUS_TITLE = 'Latest weekly review';
 export const STATUS_NONE_TITLE = 'No weekly review yet';
 export const STATUS_NONE_SUB = 'Your first one follows your first check-in.';
+/** A check-in is saved but there was not yet enough data for a review, so the line says what is still waited for. */
+export const STATUS_NONE_CHECKED_IN_SUB = 'Your coach needs a bit more data before your first one.';
 /** The review's row to the decision: the Coach home card's own title for this week, a neutral one for a completed earlier week. */
 export const REVIEW_DECISION_THIS_WEEK = "This week's decision \u00B7 See why";
 export const REVIEW_DECISION_EARLIER = 'Coaching decision \u00B7 See why';
@@ -124,10 +126,10 @@ const VERDICT_TITLE = {
  * @param {{ weekStart?: number, createdAt?: number }|null} decision this week's or the latest earlier decision (createdAt: when it was made)
  * @param {{ suppressed?: boolean, now?: number }} [opts] defaults to suppressed so nothing is judged until the state is known
  */
-export function buildCoachHomeCopy(decision, { suppressed = true, now = Date.now() } = {}) {
+export function buildCoachHomeCopy(decision, { suppressed = true, now = Date.now(), checkedIn = false } = {}) {
   const date = reviewDateLabel(decision?.createdAt, now);
   if (!decision) {
-    return { eyebrow: STATUS_EYEBROW_NEUTRAL, title: STATUS_NONE_TITLE, sub: STATUS_NONE_SUB, action: REVIEW_BUTTON_LABEL };
+    return { eyebrow: STATUS_EYEBROW_NEUTRAL, title: STATUS_NONE_TITLE, sub: checkedIn && !suppressed ? STATUS_NONE_CHECKED_IN_SUB : STATUS_NONE_SUB, action: REVIEW_BUTTON_LABEL };
   }
   const verdict = suppressed ? null : trainingVerdict(decision);
   if (!verdict) {

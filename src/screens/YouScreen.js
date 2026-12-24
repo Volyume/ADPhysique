@@ -201,6 +201,8 @@ export default function YouScreen({ navigation }) {
   const [thisWeekDecision, setThisWeekDecision] = useState(null);
   const [coachOfferedRaw, setCoachOfferedRaw] = useState(null);
   const [pastDecision, setPastDecision] = useState(null);
+  // A check-in saved before there was enough data for a review: its output is stored with hasEnoughData false.
+  const [checkedInNoReview, setCheckedInNoReview] = useState(false);
   const [coachReadiness, setCoachReadiness] = useState(null);
   // False until the first read settles (success or failure), so the This week
   // card never flashes a state ("First review not ready yet") that the read is
@@ -314,6 +316,7 @@ export default function YouScreen({ navigation }) {
           const split = splitCoachDecisions(decisions);
           setThisWeekDecision(split.thisWeek);
           setPastDecision(split.past);
+          setCheckedInNoReview((history || []).some((row) => row?.hasEnoughData === false));
         }
         setCoachReadiness({
           ledger,
@@ -355,7 +358,7 @@ export default function YouScreen({ navigation }) {
   // and the Progress row used). Until then nothing here judges the person's training or weight.
   const suppressed = !coachReadiness || !!coachReadiness.edSuppressed || loadError;
   const latestDecision = thisWeekDecision || pastDecision;
-  const homeCopy = buildCoachHomeCopy(latestDecision, { suppressed });
+  const homeCopy = buildCoachHomeCopy(latestDecision, { suppressed, checkedIn: checkedInNoReview });
   // The latest decision in numbers (owner order 19 Dec 2026): the decision screen's own wording, absent whenever
   // the status verdict is neutral (calm mode, an open ED flag, a positive screening score, a failed read).
   const decisionLine = decisionNumbersLine(latestDecision, { suppressed, energyUnit });

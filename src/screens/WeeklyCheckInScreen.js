@@ -2054,7 +2054,8 @@ export default function WeeklyCheckInScreen({ navigation }) {
            targets may hold rather than that they will. */
         <Type role="sub" tone="muted" style={styles.intro}>
           {hasPriorReview === false
-            ? "Four short sections. Volyume combines them with what you have logged, then shows what your coach makes of the week. Your first review sets the starting point future weeks are measured against, so your coach may keep your targets the same rather than change them."
+            // The early first-week note above already says both things, so neither is said twice.
+            ? `Four short sections. Volyume combines them with what you have logged, then shows what your coach makes of the week.${earlyReason === 'first_week' ? '' : ' Your first review sets the starting point future weeks are measured against, so your coach may keep your targets the same rather than change them.'}`
             : "Four short sections. Volyume combines them with what you have logged, then shows the weekly coaching decision straight away."}
         </Type>
       )}
