@@ -234,7 +234,7 @@ describe('BottomSheet', () => {
       );
     });
     const modal = findModal(tree);
-    expect(modal.props.animateOnMount).toBe(false);
+    expect(modal.props.animateOnMount).toBe(true);
     expect(modal.props.animationConfigs).toEqual({ duration: 0 });
   });
 

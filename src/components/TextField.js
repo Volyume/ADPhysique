@@ -9,6 +9,7 @@ import Press from './Press';
 import Type from './Type';
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import { keyboardTouched, keyboardReleased } from '../lib/keyboardIdle';
+import filledFieldHint from '../lib/filledFieldName';
 import { InsideBottomSheetContext } from './BottomSheet';
 import { touchTarget } from '../styles/layout';
 import { roleText } from '../styles/designRole';
@@ -210,6 +211,8 @@ const TextField = forwardRef(function TextField({
           keyboardType={keyboardType}
           {...numericAccessory}
           {...inputProps}
+          // A sheet's input is not ours to wrap, so the name a filled box needs is given here; ours would add it itself.
+          {...(insideSheet ? { accessibilityHint: filledFieldHint({ value, accessibilityLabel: accessibilityLabel || label, ...inputProps }) } : null)}
         />
         {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
       </View>

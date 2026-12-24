@@ -130,6 +130,15 @@ export const ROUTE_LABELS = Object.freeze({
   ProSetupComplete: 'Setup complete',
 });
 
+/** A tab by the words on its button: what a screen opened from another tab (`returnToTab`) goes back to. */
+export const TAB_LABELS = Object.freeze({
+  HomeTab: 'Today',
+  PlansTab: 'Train',
+  DiaryTab: 'Nutrition',
+  ProgressTab: 'Progress',
+  ProfileTab: 'Coach',
+});
+
 /** The label a route is named by when it is the screen a back control returns to; null for an unregistered route. */
 export function routeLabel(routeName) {
   if (!routeName) return null;
@@ -142,9 +151,14 @@ export function routeLabel(routeName) {
  * in its own stack, and the plain word is the honest label there) or the previous route has no label.
  * @param {{ routes?: Array<{ key: string, name: string }> }|null|undefined} state
  * @param {string|undefined} routeKey
+ * A screen opened from another tab (`returnToTab`, not the tab it sits in) is named by that tab instead: Back goes
+ * there (useReturnToTab), not to the screen under it in this tab's stack. The diary's "Set dietary needs" said
+ * "Coach" and then went to Nutrition.
+ * @param {{ returnToTab?: string, currentTab?: string|null }} [from]
  * @returns {string}
  */
-export function backLabelFor(state, routeKey) {
+export function backLabelFor(state, routeKey, { returnToTab, currentTab } = {}) {
+  if (returnToTab && returnToTab !== currentTab && TAB_LABELS[returnToTab]) return TAB_LABELS[returnToTab];
   const routes = state && Array.isArray(state.routes) ? state.routes : [];
   const at = routes.findIndex((r) => r.key === routeKey);
   const previous = at > 0 ? routes[at - 1] : null;

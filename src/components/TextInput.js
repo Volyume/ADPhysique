@@ -13,6 +13,7 @@ import { forwardRef, useEffect, useRef } from 'react';
 import { TextInput as RNTextInput } from 'react-native';
 import { fontScaleCaps } from '../styles/theme';
 import { keyboardTouched, keyboardReleased } from '../lib/keyboardIdle';
+import filledFieldHint from '../lib/filledFieldName';
 
 const TextInput = forwardRef(function TextInput({ maxFontSizeMultiplier, idleDismiss, onFocus, onBlur, onChangeText, ...props }, ref) {
   const field = useRef({}).current;
@@ -23,6 +24,7 @@ const TextInput = forwardRef(function TextInput({ maxFontSizeMultiplier, idleDis
       ref={ref}
       maxFontSizeMultiplier={maxFontSizeMultiplier == null ? fontScaleCaps.reading : maxFontSizeMultiplier}
       {...props}
+      accessibilityHint={filledFieldHint(props)}
       onFocus={(e) => { if (timed) keyboardTouched(field); onFocus?.(e); }}
       onChangeText={(text) => { if (timed) keyboardTouched(field); onChangeText?.(text); }}
       onBlur={(e) => { keyboardReleased(field); onBlur?.(e); }}

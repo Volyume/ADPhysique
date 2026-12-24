@@ -15,7 +15,7 @@
  *   onValueChange, disabled
  *   accessibilityLabel  overrides the title as the switch's label
  */
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Pressable } from 'react-native';
 import Switch from '../Switch';
 import Text from '../Text';
 import useTheme from '../../hooks/useTheme';
@@ -39,6 +39,10 @@ export default function SwitchRow({
   const gutter = inPage || inPanel ? 0 : spacing.lg;
   // Large text (L-026): the switch drops under its text, left aligned, so the text keeps the row's full width.
   const stacked = useStackAtLargeText();
+  // The switch is 27 dp high, so a touch anywhere on the row flips it. Not a screen-reader stop of its own.
+  const flips = !disabled && typeof onValueChange === 'function';
+  const Row = flips ? Pressable : View;
+  const flipProps = flips ? { accessible: false, onPress: () => onValueChange(!value) } : null;
   const iconNode = icon ? <Icon name={icon} role="row" color={t.colors.textMuted} /> : null;
   const titleNode = info ? (
     // Design round 5 (V5-008): `info` keeps the long explanation one tap away, beside the title, so the line under it stays short.
@@ -73,25 +77,25 @@ export default function SwitchRow({
     // Large text (L-026, LQ8-002 2026-12-20): the switch stays on the title's line (the title wraps beside it); the
     // subtitle takes the row's full width under them.
     return (
-      <View style={[styles.row, styles.rowStacked, rule, { paddingHorizontal: gutter, minHeight: subtitle ? ROW_TWO_LINES : ROW_ONE_LINE }]}>
+      <Row {...flipProps} style={[styles.row, styles.rowStacked, rule, { paddingHorizontal: gutter, minHeight: subtitle ? ROW_TWO_LINES : ROW_ONE_LINE }]}>
         <View style={styles.headRow}>
           {iconNode ? <View style={styles.headIcon}>{iconNode}</View> : null}
           <View style={styles.text}>{titleNode}</View>
           {switchNode}
         </View>
         {subtitleNode}
-      </View>
+      </Row>
     );
   }
   return (
-    <View style={[styles.row, rule, { paddingHorizontal: gutter, minHeight: subtitle ? ROW_TWO_LINES : ROW_ONE_LINE }]}>
+    <Row {...flipProps} style={[styles.row, rule, { paddingHorizontal: gutter, minHeight: subtitle ? ROW_TWO_LINES : ROW_ONE_LINE }]}>
       {iconNode}
       <View style={styles.text}>
         {titleNode}
         {subtitleNode}
       </View>
       {switchNode}
-    </View>
+    </Row>
   );
 }
 

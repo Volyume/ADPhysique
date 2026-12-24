@@ -55,11 +55,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, createContext } from
 // keyboard dismisses after every keystroke (founder-reported, 2026-07-10).
 // TextField consumes this context to pick the right input primitive.
 export const InsideBottomSheetContext = createContext(false);
-import { BackHandler, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BackHandler, Keyboard, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import {
   BottomSheetModal, BottomSheetView, BottomSheetScrollView, BottomSheetBackdrop, BottomSheetHandle,
 } from '@gorhom/bottom-sheet';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+// The house input, for its `State` (which field is being typed in).
+import TextInput from './TextInput';
 import useAppStore from '../store/useAppStore';
 import { incrementOpenSheets, decrementOpenSheets } from '../lib/sheetA11yIsolation';
 import { colors, spacing, radius, motion, redesignTokens } from '../styles/theme';
@@ -71,6 +74,8 @@ import { useBodySide } from './Page';
 // A near-zero duration collapses them all to instant, matching the old
 // component's reduce-motion branch (synchronous mount/unmount, no tween).
 const REDUCE_MOTION_CONFIG = { duration: 0 };
+// The phone's own "remove animations" setting. Read through a guard because the unit tests' stand-ins lack the hook.
+const useSystemReducedMotion = typeof useReducedMotion === 'function' ? useReducedMotion : () => false;
 
 // The library's own INITIAL modal status (BottomSheetModal/constants.ts,
 // @gorhom/bottom-sheet 5.2.x), read through the ref's `status`: "the library
@@ -102,7 +107,8 @@ export default function BottomSheet({
   sheetStyle,
   contentContainerStyle,
   // A pinned footer (large-text audit L-010): drawn under the scroll area, always on screen, so a sheet's main action
-  // never sits below the fold at 200% text. Only with `scroll`; the scroll area gives up the footer's measured height.
+  // never sits below the fold at 200% text. Only with `scroll`; the scroll area keeps the footer's measured height free
+  // at its foot and the footer is drawn over that space.
   footer,
   accessibilityLabel,
 }) {
@@ -115,7 +121,9 @@ export default function BottomSheet({
   // The body's side gutter is the page token with the redesign on (the approved sheet pads 24), so the header a
   // sheet bleeds to this gutter and the rows under it share one edge (LOC-975, D12).
   const gutter = useBodySide();
-  const reduceMotion = useAppStore(s => s.accessibility?.reduceMotion);
+  const appReduceMotion = useAppStore(s => s.accessibility?.reduceMotion);
+  const systemReduceMotion = useSystemReducedMotion();
+  const reduceMotion = appReduceMotion || systemReduceMotion;
   const { height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const modalRef = useRef(null);
@@ -125,6 +133,39 @@ export default function BottomSheet({
   const maxDynamicContentSize = Math.max(360, Math.round((Number(windowHeight) || 760) * 0.92));
   const numericScrollMaxHeight = Math.max(280, maxDynamicContentSize - 96);
   const bottomPadding = Math.max(spacing.xxl + spacing.md, insets.bottom + spacing.lg);
+
+  // A footer sits at the foot of the sheet, which is where the keyboard comes up: the library lifts the sheet only as
+  // far as the status bar, so a tall sheet's action went behind the keyboard. While it is up, the body is kept short
+  // enough for the whole sheet, footer included, to fit above it.
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const hasFooter = Boolean(footer);
+  useEffect(() => {
+    if (!hasFooter || !visible) return undefined;
+    const shown = Keyboard.addListener('keyboardDidShow', (e) => setKeyboardHeight(e?.endCoordinates?.height ?? 0));
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboardHeight(0));
+    return () => { shown.remove(); hidden.remove(); setKeyboardHeight(0); };
+  }, [hasFooter, visible]);
+  const footerBodyMaxHeight = !hasFooter ? numericScrollMaxHeight : keyboardHeight > 0
+    // spacing.xxl + spacing.md stands for the handle above the body.
+    ? Math.max(160, Math.min(numericScrollMaxHeight, windowHeight - keyboardHeight - insets.top - spacing.xxl - spacing.md))
+    // A long body with a footer fills the sheet to its cap, less the handle, so no blank strip is left under it.
+    : maxDynamicContentSize - spacing.xl;
+  // The shorter body can leave the field being typed in below the fold (a note near the foot of a long sheet), so it
+  // is brought up to sit just above the footer. Nothing moves when the field is already above that line.
+  const bodyRef = useRef(null);
+  useEffect(() => {
+    if (!keyboardHeight) return undefined;
+    const timer = setTimeout(() => {
+      const field = TextInput.State?.currentlyFocusedInput?.();
+      const content = bodyRef.current?.getInnerViewRef?.();
+      if (!field?.measureLayout || !content) return;
+      field.measureLayout(content, (x, y, width, height) => {
+        const target = y + height + spacing.md - (footerBodyMaxHeight - footerHeight);
+        if (target > 0) bodyRef.current?.scrollTo?.({ y: target, animated: false });
+      }, () => {});
+    }, CLOSE_GRACE_MS);
+    return () => clearTimeout(timer);
+  }, [keyboardHeight, footerBodyMaxHeight, footerHeight]);
 
   // Tracks the PREVIOUS `visible` value so present()/dismiss() are only
   // called on a genuine transition, never redundantly on first mount when
@@ -394,10 +435,13 @@ export default function BottomSheet({
   const Body = scroll ? BottomSheetScrollView : BottomSheetView;
   const bodyProps = scroll
     ? {
-      style: [styles.scroll, { maxHeight: Math.max(160, numericScrollMaxHeight - (footer ? footerHeight : 0)) }],
+      style: [styles.scroll, { maxHeight: footerBodyMaxHeight }],
       contentContainerStyle: [
         styles.scrollContent,
-        { paddingHorizontal: gutter, paddingTop: topPadding, paddingBottom: footer ? spacing.md : bottomPadding },
+        // With a footer the room for it is part of the scrolled content, so the one height the library takes from
+        // this scroll view (it sizes the sheet from it, whatever the view around it measured) includes the footer.
+        // Sized without it, the footer sat below the bottom of the screen.
+        { paddingHorizontal: gutter, paddingTop: topPadding, paddingBottom: footer ? footerHeight + spacing.md : bottomPadding },
         contentContainerStyle,
       ],
       showsVerticalScrollIndicator: true,
@@ -414,7 +458,12 @@ export default function BottomSheet({
       enableDynamicSizing
       maxDynamicContentSize={maxDynamicContentSize}
       enablePanDownToClose
-      animateOnMount={!reduceMotion}
+      // Reduced motion is the zero-length config above, and the library is told never to apply the phone's setting
+      // itself: left to it (or with the mount not animated) a sheet opens without ever reporting that it did, so the
+      // close asked for by `visible` was skipped or lost and the sheet stayed on screen over the next one (Finish
+      // workout with animations off, seen on the emulator 2026-12-24).
+      animateOnMount
+      overrideReduceMotion="never"
       animationConfigs={animationConfigs}
       onDismiss={handleDismiss}
       onChange={handleChange}
@@ -444,8 +493,10 @@ export default function BottomSheet({
       accessibilityLabel={accessibilityLabel ?? null}
     >
       {scroll && footer ? (
-        <BottomSheetView>
-          <Body {...bodyProps}>
+        // A plain View: the library's BottomSheetView registers itself as what the sheet scrolls, over the scroll view
+        // inside it, so a long body could not be scrolled by touch at all (seen on the emulator, 2026-12-24).
+        <View>
+          <Body ref={bodyRef} {...bodyProps}>
             <InsideBottomSheetContext.Provider value>
               {children}
             </InsideBottomSheetContext.Provider>
@@ -453,13 +504,20 @@ export default function BottomSheet({
           <View
             testID="sheet-footer"
             onLayout={(e) => setFooterHeight(Math.round(e.nativeEvent.layout.height))}
-            style={{ paddingLeft: gutter, paddingRight: gutter, paddingBottom: bottomPadding, paddingTop: spacing.sm }}
+            style={[styles.footer, {
+              paddingLeft: gutter,
+              paddingRight: gutter,
+              paddingBottom: bottomPadding,
+              paddingTop: spacing.sm,
+              // Opaque: the body scrolls underneath it.
+              backgroundColor: StyleSheet.flatten([live.sheetBackground, sheetStyle])?.backgroundColor,
+            }]}
           >
             <InsideBottomSheetContext.Provider value>
               {footer}
             </InsideBottomSheetContext.Provider>
           </View>
-        </BottomSheetView>
+        </View>
       ) : (
         <Body {...bodyProps}>
           <InsideBottomSheetContext.Provider value>
@@ -524,6 +582,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     gap: spacing.md,
   },
+  footer: { position: 'absolute', left: 0, right: 0, bottom: 0 },
 });
 
 // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live

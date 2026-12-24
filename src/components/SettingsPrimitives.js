@@ -1,5 +1,5 @@
 import { cloneElement, isValidElement } from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
+import { View, StyleSheet, ScrollView, Pressable } from 'react-native';
 import Text from './Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from './Icon';
@@ -34,7 +34,12 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
   // One press feel app-wide: tappable rows use the PressableCard spring.
   // Rows that are just a label + a Switch (rightElement, no onPress) render
   // as a static View so the row itself isn't "pressable", the Switch is.
-  const Wrapper = onPress ? PressableCard : View;
+  // A switch is 27 dp high, so on a switch row a touch anywhere on the row flips it. The row stays out of the screen
+  // reader's order (accessible false): the words and the switch are what it stops on, as before.
+  const flips = !onPress && typeof rightElement?.props?.onValueChange === 'function' && !rightElement.props.disabled;
+  const Wrapper = onPress ? PressableCard : (flips ? Pressable : View);
+  const press = flips ? () => rightElement.props.onValueChange(!rightElement.props.value) : onPress;
+  const flipProps = flips ? { accessible: false } : null;
   if (t.redesign) {
     // LOC-742 Step 10 (kit RowLink inside a Panel): a hairline row on the grey
     // panel, the label, its muted detail, the value and chevron. No leading
@@ -60,7 +65,8 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
       return (
         <Wrapper
           style={[styles.designRow, styles.designRowSwitch, { borderTopColor: redesignTokens.color.lineInPanel }]}
-          onPress={onPress}
+          onPress={press}
+          {...flipProps}
           accessibilityRole={onPress ? 'button' : 'none'}
           accessibilityLabel={accessibilityLabel ?? label}
         >
@@ -79,7 +85,8 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
     return (
       <Wrapper
         style={[styles.designRow, stacked && styles.designRowStacked, { borderTopColor: redesignTokens.color.lineInPanel }]}
-        onPress={onPress}
+        onPress={press}
+        {...flipProps}
         accessibilityRole={onPress ? 'button' : 'none'}
         accessibilityLabel={accessibilityLabel ?? (value ? `${label}: ${value}` : label)}
         // A row that is not a button is not a stop of its own: its words and its control are (below).
@@ -113,7 +120,8 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
   return (
     <Wrapper
       style={[styles.settingRow, { borderBottomColor: t.colors.borderSubtle }]}
-      onPress={onPress}
+      onPress={press}
+      {...flipProps}
       accessibilityRole={onPress ? 'button' : 'none'}
       // CC33 R2-13: a pressable row is an accessibility container, so its
       // child Text (the sub) is never spoken - callers whose meaning

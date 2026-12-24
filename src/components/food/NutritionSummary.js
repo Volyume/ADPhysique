@@ -246,14 +246,14 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
           onPress={onOpenBreakdown}
           style={styles.compactPress}
         >
-          <View style={styles.fullTop}>
+          <View style={styles.fullTop} importantForAccessibility="no-hide-descendants">
             <Ring value={0} max={0} size={loggedAnything ? 32 : 70} startTick={!loggedAnything} />
             <View style={styles.fullCopy}>
               <DisplayFigure role={loggedAnything ? 'bigCompact' : 'big'} testID="summary-hero">{eatenFigure}</DisplayFigure>
               <Label role="label" muted style={styles.tight}>{loggedAnything ? `${unit} eaten` : `${unit} · nothing logged yet`}</Label>
             </View>
           </View>
-          <View style={styles.cells} testID="summary-totals-cells">
+          <View style={styles.cells} testID="summary-totals-cells" importantForAccessibility="no-hide-descendants">
             {macros.map((m) => (
               <View key={m.key} style={styles.cell} accessible accessibilityLabel={`${m.label}, ${formatGrams(formatCount(m.value))}`}>
                 <Label muted>{m.label}</Label>
@@ -324,7 +324,9 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
         style={styles.compactPress}
       >
         {dayTypeLabel ? <Label muted style={styles.dayType} testID="summary-day-type">{dayTypeLabel}</Label> : null}
-        <View style={styles.compactTop}>
+        {/* The row is one button with its own spoken sentence: its figures are not stops of their own as well (heard
+            twice on the emulator, 2026-12-24). */}
+        <View style={styles.compactTop} importantForAccessibility="no-hide-descendants">
           <Ring value={kcal} max={kcalTarget} size={32} />
           <View style={styles.compactHero}>
             <DisplayFigure role="bigCompact" testID="summary-hero">{hero.value}</DisplayFigure>
@@ -338,7 +340,7 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
             {macros.map((m) => <MacroBar key={m.key} label={m.label} figures={m.remaining} value={m.value} max={m.max} barless={!(m.max > 0)} />)}
           </View>
         ) : (
-          <View style={styles.cells} testID="summary-macros-cells">
+          <View style={styles.cells} testID="summary-macros-cells" importantForAccessibility="no-hide-descendants">
             {macros.map((m) => (
               <View key={m.key} style={styles.cell} accessible accessibilityLabel={`${m.label}, ${m.remaining}`}>
                 <Label muted>{m.label}</Label>

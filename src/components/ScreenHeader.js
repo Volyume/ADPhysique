@@ -45,6 +45,7 @@ import { designRole } from '../styles/designRole';
 import { holdHyphens } from '../lib/displayFormat';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { backLabelFor } from '../navigation/backLabel';
+import { currentTabName } from '../hooks/useReturnToTab';
 
 // The approved BackBar draws its own left chevron at 20 (the kit's `chevron` points right and its icon roles are
 // 16/22/24/32), muted, stroke 1.7, beside the muted `link` label (loc742-samples parts.js BackChevron/BackBar).
@@ -112,7 +113,11 @@ function useBackLabel() {
   // throw outside a navigation container.
   // eslint-disable-next-line react-hooks/rules-of-hooks
   try { navigation = useNavigation(); route = useRoute(); } catch (_) { navigation = null; route = null; }
-  try { return backLabelFor(navigation?.getState?.(), route?.key); } catch (_) { return 'Back'; }
+  try {
+    return backLabelFor(navigation?.getState?.(), route?.key, {
+      returnToTab: route?.params?.returnToTab, currentTab: currentTabName(navigation),
+    });
+  } catch (_) { return 'Back'; }
 }
 
 // The one back link: muted 20 px chevron and the `link` label in a 48 dp row.
