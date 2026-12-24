@@ -13,6 +13,7 @@
  * route RootNavigator registers without an entry, and for a route whose literal header title differs from its
  * label. Pure: no navigation import, so a test can read it without mounting a navigator.
  */
+import { getShellTabs } from './shellTabs';
 
 /** Every registered route, named by what that screen prints (or, where it prints a run-time title, its kind). */
 export const ROUTE_LABELS = Object.freeze({
@@ -131,13 +132,8 @@ export const ROUTE_LABELS = Object.freeze({
 });
 
 /** A tab by the words on its button: what a screen opened from another tab (`returnToTab`) goes back to. */
-export const TAB_LABELS = Object.freeze({
-  HomeTab: 'Today',
-  PlansTab: 'Train',
-  DiaryTab: 'Nutrition',
-  ProgressTab: 'Progress',
-  ProfileTab: 'Coach',
-});
+// Read from the shell's own tab list, the one place a tab's route and words are paired.
+export const TAB_LABELS = Object.freeze(Object.fromEntries(getShellTabs(true).map((tab) => [tab.name, tab.title])));
 
 /** The label a route is named by when it is the screen a back control returns to; null for an unregistered route. */
 export function routeLabel(routeName) {

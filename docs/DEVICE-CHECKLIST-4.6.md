@@ -250,3 +250,5 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 191. TalkBack or VoiceOver: open any sheet. Expect: no "Bottom Sheet, slider" stop. Delete a food: "Undo is available" is spoken. A filled weight box says its name. Heard with TalkBack on the emulator; VoiceOver not heard.
 192. Settings, any switch row. Expect: touching anywhere on the row flips it once. Seen on the Android emulator.
 193. Today, the week tiles. Expect: the weigh-in tile reads "Days weighed". Coach after a first check-in with little data: "Your coach needs a bit more data before your first one." Seen on the Android emulator.
+194. In a running workout tap More on an exercise. Expect: the list scrolls to its last row ("This workout" rows included). Open the Exercises list: it scrolls, and holding a handle still drags a row to a new place. Today, Workout options: scrolls if long. CHECK ON iPhone. Seen on the Android emulator.
+195. Type in a sheet (workout note, weigh-in, target weight, food amount), then close it by the backdrop. Expect: the keyboard stays up while typing and goes away when the sheet closes. CHECK ON iPhone.

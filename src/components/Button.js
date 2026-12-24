@@ -409,11 +409,8 @@ export default function Button({
   return (
     <View style={fullWidth ? styles.reasonWrap : styles.reasonWrapFit}>
       {button}
-      {/* The button already says this as its hint, so the line under it is not a second stop. */}
       <Text
         testID="button-disabled-reason"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
         maxFontSizeMultiplier={reasonRole.maxFontSizeMultiplier}
         style={[reasonRole.style, styles.reason]}
       >

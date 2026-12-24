@@ -6216,6 +6216,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // The listener is registered once, so it cannot read the edit; it counts
   // the leave and the effect below, which reads the current edit, settles it.
   const [editLeftTick, setEditLeftTick] = useState(0);
+  // Android Back puts the keyboard away but leaves the well focused, so the step bar stays, now at the very bottom
+  // of the screen: it then needs the safe inset the keyboard was covering (seen over the navigation bar, 2026-12-24).
+  const [keyboardUp, setKeyboardUp] = useState(false);
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => setKeyboardUp(true));
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboardUp(false));
+    return () => { shown.remove(); hidden.remove(); };
+  }, []);
   useEffect(() => {
     const sub = Keyboard.addListener('keyboardDidHide', () => {
       if (!inputOpenRef.current) return;
@@ -7846,7 +7854,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
               doneLabel={editingSet ? 'Done' : barLogLabel}
               onDismiss={editingSet ? undefined : handleInputOk}
               onNote={editingSet || activeField === 'weight' ? undefined : handleInputNote}
-              safeBottom={0}
+              safeBottom={keyboardUp ? 0 : safeBottom}
             />
           </View>
         ) : null}

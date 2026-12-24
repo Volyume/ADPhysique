@@ -429,6 +429,8 @@ Passed with TalkBack and left alone: Today, Train, Progress, Coach, Settings roo
 
 **Reduced motion (phone animations off):** tabs, the logger, the rest timer and sheets all draw and close.
 
+Step 125, the remaining halves: Today has no link to Photos and the diary offered no reminders card on the test accounts, so those two routes in the step do not exist as written; dietary needs from the diary and an exercise from the summary both return correctly.
+
 Not reproduced, so not changed: the keyboard covering Password on sign-in, and the Coach tab ignoring taps after a cold start (each tried several times on the second emulator).
 
 **Sheets, after the shared sheet changed:** fifteen sheets were opened, scrolled and closed by drag, backdrop and Back, five of them again with the phone's animations off and three with the app's Reduce motion on. All passed except one, which was a separate fault already in the app: the workout "More" sheet would not scroll, so the rows under "Workout note" could not be reached (a plain list inside a sheet lost every drag to the sheet). Fixed for every sheet built that way (More, Exercises with drag-reorder, Today's Workout options, shopping list, set type, swap meal and food, repeat day, plate); the first four were seen scrolling to their last row, and drag-reorder still works. A sheet now also puts the keyboard away when it closes.
@@ -561,7 +563,10 @@ Recorded, not asked mid-work. None blocks anything.
 40. **Found, not fixed** (not decisions; small, none blocks a release): a never-run plan cannot be told from a used
     one (no stamp is stored, so "Previous" stays); "Confirm it" shows on a gym you added yourself (the server does not
     say who added it); in calm mode Body metrics titles a group "Photos and units" with only units in it (safety
-    system); a sheet's name is read and then its heading; Community hub's back button says only "Go back".
+    system); a sheet's name is read and then its heading; Community hub's back button says only "Go back";
+    on the workout summary the volume row is three screen reader stops; chip rows say a stray "not checked";
+    swap picker rows do not say the muscle (pinned by a test); a disabled button's reason is said as its hint and
+    again as the line under it.
 41. **Light theme accent** is 1.5 to 2.0 to 1 on light surfaces. Dark is the default and passes; a darker accent for
     the light theme is a colour decision, so it is yours.
 
@@ -623,8 +628,8 @@ Still open, because an Android emulator on a PC cannot show it:
   on his iPhone; the fix is shared code and is seen only on Android. Checklist 154 says to check there first.
 - **A real phone:** haptics, one-handed reach, real launch and scrolling speed, a real poor signal, a release build
   (the Welcome V's file has only been served by the development server).
-- **Screen readers.** TalkBack and VoiceOver were not run. Labels and roles were checked in code and in the
-  accessibility dump the emulator gives.
+- **Screen readers.** TalkBack was then run on the emulator with its real speech read back (section 3.12).
+  VoiceOver was not run: no iPhone.
 - **Out of scope by founder ruling (D260):** the largest text size and very small screens.
 - **Checklist 118 to 134 were then run on the emulator (section 3.11).** Left from them: the folder part of 119
   (nothing creates a folder), the open-flag half of 131, 132 (out of scope), the feel half of 133, a slow phone for
@@ -708,6 +713,8 @@ this table shows only what the emulator added.
 | Coach and the weekly check-in | E | E+ | E | E+ | E+ | E+ | E+ | E | E | P | P | E+ | P | P | E | E | E |
 | Community and sharing | E | E+ | E | E+ | E | E | E | E | E | P | P | E | P | P | E+ | E | E |
 | Settings | E | E | E | E+ | E | E+ | E+ | E+ | E | P | P | E | P | P | E+ | E+ | E+ |
+
+After the fifth pass (3.12): the Accessibility column is **E+** for every area for the screen reader (TalkBack heard, faults fixed and re-heard), reduced motion and contrast; it stays **P** for VoiceOver. Largest text is out of scope by ruling. "Entering and correcting" is **E+** again for Food and the Workout logger (the food sheet's Add button, the More sheet that would not scroll).
 
 After the fourth pass (3.11): Community "Feedback and states" and "Trust" are **E+** (offline and cold-start states seen on every Community list; Notifications, Members, Add gym fixed and seen); Plans "Trust" and "Feedback" are **E+** (archive and lift-target Undo); Settings "Trust" is **E+** (Sync now no longer says safe after a failed round); "Finding your way" for the shell is **E+** again (Back after a cross-tab open).
 
