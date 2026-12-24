@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 883,
+ "count": 900,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -3213,6 +3213,15 @@
    "seconds": 19.3,
    "review": null
   },
+  "full-planche-hold": {
+   "kind": "video",
+   "dark": "v2/full-planche-hold-dark.mp4",
+   "light": "v2/full-planche-hold-light.mp4",
+   "audio": "v2/full-planche-hold.m4a",
+   "cues": "v2/full-planche-hold.json",
+   "seconds": 22.87,
+   "review": null
+  },
   "get-up-to-elbow": {
    "kind": "video",
    "dark": "v2/get-up-to-elbow-dark.mp4",
@@ -3229,6 +3238,15 @@
    "audio": "v2/ghd-hip-extension.m4a",
    "cues": "v2/ghd-hip-extension.json",
    "seconds": 21.67,
+   "review": null
+  },
+  "ghd-sit-up": {
+   "kind": "video",
+   "dark": "v2/ghd-sit-up-dark.mp4",
+   "light": "v2/ghd-sit-up-light.mp4",
+   "audio": "v2/ghd-sit-up.m4a",
+   "cues": "v2/ghd-sit-up.json",
+   "seconds": 21.23,
    "review": null
   },
   "gironda-sternum-chin-up": {
@@ -3319,6 +3337,15 @@
    "audio": "v2/gripper-walks.m4a",
    "cues": "v2/gripper-walks.json",
    "seconds": 18.93,
+   "review": null
+  },
+  "guillotine-press": {
+   "kind": "video",
+   "dark": "v2/guillotine-press-dark.mp4",
+   "light": "v2/guillotine-press-light.mp4",
+   "audio": "v2/guillotine-press.m4a",
+   "cues": "v2/guillotine-press.json",
+   "seconds": 20.97,
    "review": null
   },
   "hack-squat-machine": {
@@ -3562,6 +3589,24 @@
    "audio": "v2/horizontal-leg-press.m4a",
    "cues": "v2/horizontal-leg-press.json",
    "seconds": 21.6,
+   "review": null
+  },
+  "hs-iso-high-row": {
+   "kind": "video",
+   "dark": "v2/hs-iso-high-row-dark.mp4",
+   "light": "v2/hs-iso-high-row-light.mp4",
+   "audio": "v2/hs-iso-high-row.m4a",
+   "cues": "v2/hs-iso-high-row.json",
+   "seconds": 21.9,
+   "review": null
+  },
+  "human-flag": {
+   "kind": "video",
+   "dark": "v2/human-flag-dark.mp4",
+   "light": "v2/human-flag-light.mp4",
+   "audio": "v2/human-flag.m4a",
+   "cues": "v2/human-flag.json",
+   "seconds": 25.8,
    "review": null
   },
   "human-flag-tuck-progression": {
@@ -3852,6 +3897,24 @@
    "seconds": 19.37,
    "review": null
   },
+  "jump-lunge-alternating": {
+   "kind": "video",
+   "dark": "v2/jump-lunge-alternating-dark.mp4",
+   "light": "v2/jump-lunge-alternating-light.mp4",
+   "audio": "v2/jump-lunge-alternating.m4a",
+   "cues": "v2/jump-lunge-alternating.json",
+   "seconds": 22.1,
+   "review": null
+  },
+  "jump-squat": {
+   "kind": "video",
+   "dark": "v2/jump-squat-dark.mp4",
+   "light": "v2/jump-squat-light.mp4",
+   "audio": "v2/jump-squat.m4a",
+   "cues": "v2/jump-squat.json",
+   "seconds": 20.53,
+   "review": null
+  },
   "keg-carry": {
    "kind": "video",
    "dark": "v2/keg-carry-dark.mp4",
@@ -3888,6 +3951,15 @@
    "seconds": 19.07,
    "review": null
   },
+  "kettlebell-clean-and-jerk": {
+   "kind": "video",
+   "dark": "v2/kettlebell-clean-and-jerk-dark.mp4",
+   "light": "v2/kettlebell-clean-and-jerk-light.mp4",
+   "audio": "v2/kettlebell-clean-and-jerk.m4a",
+   "cues": "v2/kettlebell-clean-and-jerk.json",
+   "seconds": 22.17,
+   "review": null
+  },
   "kettlebell-clean-and-press": {
    "kind": "video",
    "dark": "v2/kettlebell-clean-and-press-dark.mp4",
@@ -3913,6 +3985,15 @@
    "audio": "v2/kettlebell-deadlift.m4a",
    "cues": "v2/kettlebell-deadlift.json",
    "seconds": 19.47,
+   "review": null
+  },
+  "kettlebell-double-snatch": {
+   "kind": "video",
+   "dark": "v2/kettlebell-double-snatch-dark.mp4",
+   "light": "v2/kettlebell-double-snatch-light.mp4",
+   "audio": "v2/kettlebell-double-snatch.m4a",
+   "cues": "v2/kettlebell-double-snatch.json",
+   "seconds": 19.73,
    "review": null
   },
   "kettlebell-farmer-s-carry": {
@@ -4005,6 +4086,15 @@
    "seconds": 18.93,
    "review": null
   },
+  "kettlebell-hang-clean-double-alternating": {
+   "kind": "video",
+   "dark": "v2/kettlebell-hang-clean-double-alternating-dark.mp4",
+   "light": "v2/kettlebell-hang-clean-double-alternating-light.mp4",
+   "audio": "v2/kettlebell-hang-clean-double-alternating.m4a",
+   "cues": "v2/kettlebell-hang-clean-double-alternating.json",
+   "seconds": 22.3,
+   "review": "Fast movement, so check it at full speed."
+  },
   "kettlebell-high-pull": {
    "kind": "video",
    "dark": "v2/kettlebell-high-pull-dark.mp4",
@@ -4021,6 +4111,15 @@
    "audio": "v2/kettlebell-jerk.m4a",
    "cues": "v2/kettlebell-jerk.json",
    "seconds": 19.23,
+   "review": null
+  },
+  "kettlebell-jerk-double": {
+   "kind": "video",
+   "dark": "v2/kettlebell-jerk-double-dark.mp4",
+   "light": "v2/kettlebell-jerk-double-light.mp4",
+   "audio": "v2/kettlebell-jerk-double.m4a",
+   "cues": "v2/kettlebell-jerk-double.json",
+   "seconds": 19.47,
    "review": null
   },
   "kettlebell-overhead-carry": {
@@ -4165,6 +4264,15 @@
    "audio": "v2/kettlebell-sumo-deadlift.m4a",
    "cues": "v2/kettlebell-sumo-deadlift.json",
    "seconds": 21.43,
+   "review": null
+  },
+  "kettlebell-sumo-deadlift-high-pull": {
+   "kind": "video",
+   "dark": "v2/kettlebell-sumo-deadlift-high-pull-dark.mp4",
+   "light": "v2/kettlebell-sumo-deadlift-high-pull-light.mp4",
+   "audio": "v2/kettlebell-sumo-deadlift-high-pull.m4a",
+   "cues": "v2/kettlebell-sumo-deadlift-high-pull.json",
+   "seconds": 18.93,
    "review": null
   },
   "kettlebell-swing": {
@@ -4328,6 +4436,15 @@
    "cues": "v2/landmine-chest-supported-row.json",
    "seconds": 23.27,
    "review": null
+  },
+  "landmine-clean": {
+   "kind": "video",
+   "dark": "v2/landmine-clean-dark.mp4",
+   "light": "v2/landmine-clean-light.mp4",
+   "audio": "v2/landmine-clean.m4a",
+   "cues": "v2/landmine-clean.json",
+   "seconds": 21.57,
+   "review": "Fast movement, so check it at full speed."
   },
   "landmine-floor-press": {
    "kind": "video",
@@ -4644,6 +4761,15 @@
    "seconds": 22.27,
    "review": null
   },
+  "log-press": {
+   "kind": "video",
+   "dark": "v2/log-press-dark.mp4",
+   "light": "v2/log-press-light.mp4",
+   "audio": "v2/log-press.m4a",
+   "cues": "v2/log-press.json",
+   "seconds": 22.3,
+   "review": null
+  },
   "long-lever-plank": {
    "kind": "video",
    "dark": "v2/long-lever-plank-dark.mp4",
@@ -4895,6 +5021,33 @@
    "cues": "v2/meadows-row.json",
    "seconds": 22.73,
    "review": null
+  },
+  "medicine-ball-chest-pass": {
+   "kind": "video",
+   "dark": "v2/medicine-ball-chest-pass-dark.mp4",
+   "light": "v2/medicine-ball-chest-pass-light.mp4",
+   "audio": "v2/medicine-ball-chest-pass.m4a",
+   "cues": "v2/medicine-ball-chest-pass.json",
+   "seconds": 23.27,
+   "review": "Fast movement, so check it at full speed."
+  },
+  "medicine-ball-overhead-throw": {
+   "kind": "video",
+   "dark": "v2/medicine-ball-overhead-throw-dark.mp4",
+   "light": "v2/medicine-ball-overhead-throw-light.mp4",
+   "audio": "v2/medicine-ball-overhead-throw.m4a",
+   "cues": "v2/medicine-ball-overhead-throw.json",
+   "seconds": 21.47,
+   "review": null
+  },
+  "medicine-ball-rotational-throw": {
+   "kind": "video",
+   "dark": "v2/medicine-ball-rotational-throw-dark.mp4",
+   "light": "v2/medicine-ball-rotational-throw-light.mp4",
+   "audio": "v2/medicine-ball-rotational-throw.m4a",
+   "cues": "v2/medicine-ball-rotational-throw.json",
+   "seconds": 23.97,
+   "review": "Fast movement, so check it at full speed."
   },
   "mixed-grip-pull-up": {
    "kind": "video",
