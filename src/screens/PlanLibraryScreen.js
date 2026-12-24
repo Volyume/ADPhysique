@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+import usePendingDeleteIds from '../hooks/usePendingDeleteIds';
 import useReturnToTab from '../hooks/useReturnToTab';
 import { View, StyleSheet, RefreshControl, useWindowDimensions } from 'react-native';
 import Text from '../components/Text';
@@ -326,7 +327,17 @@ export default function PlanLibraryScreen({ navigation, route }) {
   const [collectionSheet, setCollectionSheet] = useState(false);
   const [divisionSheet, setDivisionSheet] = useState(false);
   // The frame's "Your plans": the active plan, then the plans used before.
-  const [yourPlans, setYourPlans] = useState({ active: null, previous: [] });
+  const [yourPlansRaw, setYourPlans] = useState({ active: null, previous: [] });
+  // A plan archived from its page leaves this list at once (its Undo window is still open) and returns on Undo.
+  const pendingIds = usePendingDeleteIds();
+  const yourPlans = useMemo(() => ({ active: yourPlansRaw.active, previous: yourPlansRaw.previous.filter(p => !pendingIds.has(p.id)) }), [yourPlansRaw, pendingIds]);
+  const pendingSeen = useRef(pendingIds);
+  useEffect(() => {
+    if (pendingSeen.current === pendingIds) return;
+    pendingSeen.current = pendingIds;
+    loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingIds]);
   const listRef = useRef(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loaded, setLoaded] = useState(false);

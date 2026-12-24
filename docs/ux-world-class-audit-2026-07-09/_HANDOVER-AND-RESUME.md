@@ -1,6 +1,9 @@
 # UX world-class audit — handover and resume note
 
 ===============================================================================
+## 2026-12-24 (PC, small hours) - FOURTH EMULATOR PASS, CHECKLIST 118 TO 134 RUN
+**ON MAIN. VERSION 4.6.0 (iOS build 17). NO BUILD STARTED.** Every remaining Community screen walked with a joined account (Moderation excepted, moderator-only). Checklist 118 to 134 run on the Android emulator and recorded in `docs/ux-review.md` 3.11. Fixed and seen: lift target and plan archive wait for Undo and leave the list at once; toast clears the Android keyboard; Back after a cross-tab open returns to the caller; Sync now never says safe after a failed round; Coach block drops its Loading label. Founder items 35 to 40 in section 5; checklist 177 to 184. Lead rulings D263. Not checked: iPhone, a real phone, screen readers; the open-flag half of 131; nutrition at midnight with the screen on still fails (item 36).
+===============================================================================
 ## 2026-12-23 (PC, night) - COMMUNITY JOINED PASS, CHECK-IN FINISH, VERSION 4.6.0
 **NIGHT PASS, 23 DEC 2026 - ON MAIN; VERSION 4.6.0 BUMPED (iOS build 17, Android 3364, empty What's new). NO BUILD STARTED.** Community with a joined account (comment, group chat, direct message, Write a post and Edit profile boxes above the keyboard; disabled controls dim; avatar badge off the glyph; toast clear of the box), weekly check-in (a submitted check-in leaves with no warning; steps open at the top; tests only), force-stop mid-workout three times (nothing lost), chip rows checked on a dozen screens. Evidence `docs/ux-review.md` 3.10, founder items 31 to 34, checklist 170 to 176. Founder-side: give the go for a build when ready. Not checked: iPhone, a real phone, screen readers.
 

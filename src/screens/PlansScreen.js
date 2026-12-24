@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+import usePendingDeleteIds from '../hooks/usePendingDeleteIds';
 import { appAlert } from '../components/AppAlert';
 import {
   View, StyleSheet, ScrollView, RefreshControl,
@@ -189,7 +190,17 @@ export default function PlansScreen({ navigation, route }) {
   // The y of the Manage programme section, so "Switch programme" in the programme options can bring the list into view.
   const manageYRef = useRef(0);
   const [activePlan, setActivePlanData] = useState(null);
-  const [myPlans, setMyPlans] = useState([]);
+  const [myPlansRaw, setMyPlans] = useState([]);
+  // A plan archived from its page leaves this list at once (its Undo window is still open) and returns on Undo.
+  const pendingIds = usePendingDeleteIds();
+  const myPlans = useMemo(() => myPlansRaw.filter(p => !pendingIds.has(p.id)), [myPlansRaw, pendingIds]);
+  const pendingSeen = useRef(pendingIds);
+  useEffect(() => {
+    if (pendingSeen.current === pendingIds) return;
+    pendingSeen.current = pendingIds;
+    loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingIds]);
   // Plan folders (Hevy teardown R1): organise the My plans list. FREE, no Pro gate.
   const [storedFolders, setFolders] = useState([]);
   const [collapsedFolders, setCollapsedFolders] = useState({});

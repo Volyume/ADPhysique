@@ -13131,3 +13131,14 @@ Follows the second half of D257 (the founder: "Consider any points of contention
 - **Community typed-in screens use KeyboardAvoid** (comment, group chat, direct message, Write a post, Edit profile). Write a post and Edit profile had none before, so iPhone gets padding there for the first time: first iPhone check.
 - **A submitted check-in is clean:** no leave warning and no draft saved after "Got it". Tests only.
 - **Left for the founder:** a followers-only post missing from the default feed (server query); the number of optional questions on Join; "No weekly review yet" after a first check-in (engine rule, coach wording).
+
+## D263 (2026-12-24, lead rulings under D260; evidence in `docs/ux-review.md` section 3.11)
+
+1. Removing a lift target is held for the eight-second Undo window (as a saved workout is) instead of deleting at once
+   and re-creating on Undo. A kill inside the window keeps the target.
+2. A plan archived from its page leaves the Plan library and Train lists at once; the write still waits for Undo.
+3. Sync now says "Could not sync. It retries automatically." after a failed round and "Could not check sync just now."
+   when it could not check; "Everything is backed up and safe." only after a round that worked.
+4. The tab history trim reads the navigator state after the opened screen has joined its stack, so Back after a
+   cross-tab open returns to the caller. The D261 Back-to-Today rule is unchanged.
+All reversible. None touches the coaching engine, the safety system, the screener or the schema.

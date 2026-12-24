@@ -354,6 +354,7 @@ Community screens walked with the joined account: Hub, Feed, People, Groups, a g
 and its comments, Write a post, own profile, another person's profile, Edit profile, Privacy, Search, Join, training
 profile, New group, messages. Not opened with a joined account (covered only by the earlier render pass, 3.6):
 Activity, Appeal, Moderation, Add gym, Dimension, Rules, Followers, Connections, Find people, group members.
+(Superseded by 3.11: all of these were then walked except Moderation, which is moderator-only.)
 
 For sections 6.1 and 7.1: this pass moves Community's entering-data, feedback and platform (keyboard) cells to seen
 on the Android emulator. iPhone gains keyboard padding on Write a post and Edit profile for the first time and has
@@ -376,21 +377,23 @@ Android emulator, debug build, local backend, test accounts. iPhone, a real phon
 
 | Step | Result |
 | --- | --- |
-| 118 offline | Pass for the local pages (Plans, a saved workout, Sessions, Records, Progress, Nutrition targets, Coach): content shown, no stuck placeholder. |
-| 119 delete and Undo | Saved workout and weigh-in pass. A lift target was deleted at once with Undo re-creating it; now it waits for the Undo window like the others (fixed, seen). Folder could not be checked: nothing in the app creates one now (section 5 item 35). Archive not tried. |
+| 118 offline | Pass for the local pages (Plans, a saved workout, Sessions, Records, Progress, Nutrition targets, Coach): content shown, no stuck placeholder. These pages read the phone's own store, so the error and Try again state could not be reached there; it was seen on the Community pages (above). |
+| 119 delete and Undo | Saved workout and weigh-in pass. A lift target was deleted at once with Undo re-creating it; now it waits for the Undo window like the others (fixed, seen). Folder could not be checked: nothing in the app creates one now (section 5 item 35). Archive from a plan's page: the Undo message showed but the plan stayed in "Your plans" until the screen was left; fixed, and seen on the emulator (leaves at once, Undo returns it in place, stays gone after the window). Undo passes. |
 | 120, 121, 123, 128, 129 | Passed in the earlier passes. |
 | 122 check-in kept across a kill | Pass, and "Got it" now leaves with no warning and no step 4 on reopening (seen). |
 | 124 message above the keyboard | The toast sat half behind the Android keyboard: fixed (the navigation bar height was missing), seen. |
 | 125 Back returns where you came from | Dietary needs opened from another tab went Back to Today: fixed in the tab history trim, seen. Summary to exercise passes. Photos, decision and reminders not checked. |
 | 126 midnight | Did not move to the new day at 00:00 with the screen on; correct after sleep and wake. Section 5 item 36. |
-| 127 Your data | Back up twice gives one backup; Export passes. Sync now offline said "Everything is backed up and safe": fixed, now "Could not sync. It retries automatically." (seen offline and online). |
+| 127 Your data | Back up twice gives one backup; Export passes. Sync now offline said "Everything is backed up and safe": fixed, now "Could not sync. It retries automatically." (seen offline and online). The "Backing up..." label was too brief to see. |
 | 130 fresh install | Pass, including Back on the plan-fit step. |
-| 131 calm mode (app switch only) | Check-in answers kept; scan prompt, photos row and weight trend hidden. The open-flag half was not run (the flag is never raised by a back door). |
+| 131 calm mode (app switch only) | Check-in answers kept across a force-stop, no praise or pressure wording, "Got it" leaves with no warning; calm mode survives sign-out and sign-in; scan prompt, photos row and weight trend hidden, so the photos half (129) cannot be reached in calm mode, which is the intent. The open-flag half was NOT run: the flag is raised only by the screener, and the screener was not completed on a test account for the sake of a check. |
 | 132 largest text | Skipped by the founder ruling. |
 | 133 feel and speed | Cold start 9.2 to 9.5 s on a debug build on an emulator (not a release figure); search about 2 s. Haptics and scrolling feel need a phone. |
-| 134 slow phone | Cold-start placeholders seen above; not timed on a slow phone. |
+| 134 straight after a cold start | Coach, Settings then Your data and Community privacy opened straight after a force-stop and start: real content each time, no false empty claim seen (a flash shorter than a screenshot cannot be ruled out). Not run on a slow phone. |
 
-Also fixed and seen: the Coach block kept a "Loading" label for TalkBack after it had answered. Sign-out failed when the backend address carried a port (local only; the live address is unaffected).
+After the tab history change (step 125) the shell was walked again: Back from Train, Progress and Coach goes to Today and the next Back leaves the app; tapping a tab you are deep in pops to its home; eight quick tab switches, no blank screen. A removed lift target stays gone after the window closes and comes back on Undo.
+
+Also fixed and seen: the Coach block kept a "Loading" label for TalkBack after it had answered. Sign-out is slow against a local backend whose address carries a port; that is a test-rig matter, the live address is unaffected, and the wipe code is pinned byte-for-byte by a guard test, so it was left exactly as it was.
 
 ## 4. Journeys
 
@@ -517,6 +520,15 @@ Recorded, not asked mid-work. None blocks anything.
     someone" when you already have a connection.
 39. **Calm mode still shows the check-in weight question and Morning weight.** Safety system, not touched.
 
+40. **Noticed on the last walk and left** (small, none blocks a release): a never-run saved plan is labelled
+    "Previous" in the Plan library; after a first check-in Coach still says the first review "follows your first
+    check-in" (with item 34); the check-in intro says "keep your targets the same" twice; on sign-in the keyboard
+    covers Password while the email is typed (it scrolls); sign-out takes about eight seconds; a blank workout shows
+    the rest timer at 1:30 before any set and its Add exercise button sits off-centre; the Undo bar can sit over
+    "Return to workout"; in calm mode Body metrics still titles a group "Photos and units" with only units in it;
+    straight after a cold start the Coach tab ignored the first taps; the focus box round an unselected "Guide" tab
+    on an exercise page is the emulator's keyboard focus ring.
+
 ## 6. What needs a real phone or an emulator
 
 The same list as numbered steps with the expected result for each is in
@@ -578,8 +590,9 @@ Still open, because an Android emulator on a PC cannot show it:
 - **Screen readers.** TalkBack and VoiceOver were not run. Labels and roles were checked in code and in the
   accessibility dump the emulator gives.
 - **Out of scope by founder ruling (D260):** the largest text size and very small screens.
-- **Not reached on the emulator:** checklist 122, 124, 126, 130, 131, 133, 134; the widget; Health Connect (not in
-  the app's scope).
+- **Checklist 118 to 134 were then run on the emulator (section 3.11).** Left from them: the folder part of 119
+  (nothing creates a folder), the open-flag half of 131, 132 (out of scope), the feel half of 133, a slow phone for
+  134. Also not reached: the widget; Health Connect (not in the app's scope).
 
 ## 7. Coverage: every area against every angle
 
@@ -659,6 +672,8 @@ this table shows only what the emulator added.
 | Coach and the weekly check-in | E | E+ | E | E+ | E+ | E+ | E+ | E | E | P | P | E+ | P | P | E | E | E |
 | Community and sharing | E | E+ | E | E+ | E | E | E | E | E | P | P | E | P | P | E+ | E | E |
 | Settings | E | E | E | E+ | E | E+ | E+ | E+ | E | P | P | E | P | P | E+ | E+ | E+ |
+
+After the fourth pass (3.11): Community "Feedback and states" and "Trust" are **E+** (offline and cold-start states seen on every Community list; Notifications, Members, Add gym fixed and seen); Plans "Trust" and "Feedback" are **E+** (archive and lift-target Undo); Settings "Trust" is **E+** (Sync now no longer says safe after a failed round); "Finding your way" for the shell is **E+** again (Back after a cross-tab open).
 
 What the E cells rest on: a new account taken from Welcome through consent, setup and the first workout, food and
 weigh-in; a lived-in account used across all five tabs for a day's worth of logging; an audit of every prompt,

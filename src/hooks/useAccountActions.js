@@ -463,7 +463,7 @@ export default function useAccountActions() {
       // here is a logged warning, not a blocker.
       try {
         const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
-        const projectRef = url.replace(/^https?:\/\//, '').split(/[./:]/)[0];
+        const projectRef = url.replace(/^https?:\/\//, '').split('.')[0];
         if (projectRef) {
           await SecureStore.deleteItemAsync(`sb-${projectRef}-auth-token`).catch(() => {});
         }
