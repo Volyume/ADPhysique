@@ -2001,7 +2001,13 @@ export default function DiaryScreen({ navigation, route }) {
           label: 'Undo',
           onPress: async () => {
             haptics.selection();
-            await restoreFoodEntry(entry.id, userId);
+            try {
+              await restoreFoodEntry(entry.id, userId);
+            } catch (e) {
+              logError('DiaryScreen.undoSwipeDelete', e, { mealSlot: entry.meal_slot ?? 'unknown' });
+              toast.show('That entry was not brought back. Try again in a moment.', { variant: 'error' });
+              return;
+            }
             applyInPlace(selectedDate, (rows) => insertEntry(rows, entry));
             reconcileInBackground();
           },

@@ -128,6 +128,19 @@ export function curatedKeyOfRef(ref) {
 }
 
 /**
+ * The whole grams of a food_ref on its own basis, for places that keep grams
+ * without a weight state (the remembered portions, a recipe's ingredients):
+ * 200 g of chicken weighed raw is kept as 150 g. Grams that are already on the
+ * food's basis, or of a food with no pair, come back exactly as given.
+ */
+export function nativeGramsForRef(ref, grams, state) {
+  const key = curatedKeyOfRef(ref);
+  if (!key || !Number.isFinite(grams) || grams <= 0) return grams;
+  const g = gramsOnNativeBasis(key, grams, state);
+  return g === grams ? grams : Math.max(1, Math.round(g));
+}
+
+/**
  * scaleMacros for grams weighed in `weightState`: the food's per-100g values
  * apply to the same amount of food on its own basis, so 200 g of chicken
  * weighed raw carries the macros of the 150 g it cooks to. Any food without

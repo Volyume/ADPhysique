@@ -111,7 +111,7 @@ import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { mealSlotLabel, foldedMealSlot, buildMealSlots, inferMealSlotForHour, DEFAULT_MEALS_PER_DAY } from '../lib/food/mealSlots';
 import { mealSlotChoices } from '../components/food/useMealSlotChoices';
 import { scaleMacros, resolveServingG } from '../lib/food/macros';
-import { scaleMacrosAsWeighed } from '../lib/food/cookYield';
+import { nativeGramsForRef, scaleMacrosAsWeighed } from '../lib/food/cookYield';
 import { buildFoodEntryPayload, buildSlotRecentPayload } from '../lib/food/loggingPayloads';
 import { parseFoodLine, isFoodLine, portionFor, matchFoodLineParts } from '../lib/food/foodLine';
 import useScreenReady from '../lib/telemetry/useScreenReady';
@@ -870,6 +870,7 @@ export default function FoodSearchScreen({ navigation, route }) {
           mealSlot: slotOf(it),
           foodRef: it.food.food_ref,
           quantityG: it.quantityG,
+          weightState: it.weightState,
         }).catch((e) => { logError('FoodSearchScreen.logPlate.slotRecent', e, { mealSlot }); }); // derived memory only; never fail the log
       }
       const where = slots.length === 1 ? ` to ${slotName(slots[0])}` : '';
@@ -1009,11 +1010,13 @@ export default function FoodSearchScreen({ navigation, route }) {
   // The food's own sheet changed this row's amount: the row takes it. The
   // sheet's meal and day choices do not apply here, the whole line goes to
   // the meal this screen is logging to.
-  async function onLineEditSave({ quantityG }) {
+  // The row holds grams with no raw or cooked choice, so grams weighed the
+  // other way are kept as the same amount on the food's own basis.
+  async function onLineEditSave({ quantityG, weightState }) {
     const editing = lineEdit;
     if (!editing) return;
     setLineReview((rows) => (rows || []).map((r) => (
-      r.key === editing.key ? { ...r, grams: quantityG, basis: 'typed_g' } : r
+      r.key === editing.key ? { ...r, grams: nativeGramsForRef(r.food?.food_ref, quantityG, weightState), basis: 'typed_g' } : r
     )));
   }
 
@@ -1136,7 +1139,8 @@ export default function FoodSearchScreen({ navigation, route }) {
         addedIngredient: {
           food_ref: food.food_ref,
           name: food.name,
-          quantity_g: quantityG,
+          // An ingredient has no raw or cooked choice: grams on the food's own basis.
+          quantity_g: nativeGramsForRef(food.food_ref, quantityG, weightState),
           food,
         },
       });
@@ -1169,6 +1173,7 @@ export default function FoodSearchScreen({ navigation, route }) {
       mealSlot: chosenSlot,
       foodRef: food.food_ref,
       quantityG,
+      weightState,
     })).catch((e) => { logError('FoodSearchScreen.confirmLog.slotRecent', e, { mealSlot: chosenSlot }); }); // derived memory only; never fail the log
     // A2 (first-week trust): the FIRST food log (and every log after) gets the
     // same success + Undo toast as a re-log or a diary "usual", previously

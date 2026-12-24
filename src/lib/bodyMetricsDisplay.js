@@ -39,7 +39,8 @@ export function weightChartValue(kg, bodyWeightUnits) {
 }
 
 export function weightChartTooltipTitle(kg, bodyWeightUnits) {
-  return `${weightChartValue(kg, bodyWeightUnits)} ${weightChartUnitLabel(bodyWeightUnits)}`;
+  // One decimal: a weigh-in typed in stones is stored as 82.100152 kg.
+  return `${trimDecimals(weightChartValue(kg, bodyWeightUnits), 1)} ${weightChartUnitLabel(bodyWeightUnits)}`;
 }
 
 // ─── A2: snapshot header date label ─────────────────────────────────────────

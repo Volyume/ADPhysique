@@ -855,10 +855,23 @@ export default function BodyMetricsScreen() {
     for (const id of entry.morningIds) await deleteMorningWeightById(user.id, id);
   }
 
+  // A delete waiting out its Undo holds the day's morning-weight row, and a
+  // weigh-in saved for that day would be written onto that same row and then
+  // deleted with it. So the delete happens first and the new one is its own row.
+  async function commitPendingDeletesOn(dayKey) {
+    for (const [id, held] of [...pendingDeletesRef.current]) {
+      if (held.entry.metric_date !== dayKey) continue;
+      clearTimeout(held.timer);
+      pendingDeletesRef.current.delete(id);
+      await deleteEntry(held.entry);
+    }
+  }
+
   async function runSave(data, entry) {
     setSaving(true);
     try {
       const dayKey = localDayKey(data.loggedAt);
+      await commitPendingDeletesOn(dayKey);
       if (entry) await saveEdit(data, entry, dayKey);
       else await saveNew(data, dayKey);
       syncNow();

@@ -16,6 +16,7 @@ import { resolveFoodRef, resolveFoodRefs } from './sources/localCache';
 import { microSqlColumns, microSqlPlaceholders, microSqlUpsertExcluded, microValuesFromRow, microValuesFromInput } from './micronutrients';
 import { isValidEntryGrams } from './servingEntry';
 import { MAX_RECIPE_NOTES } from './recipeMethod';
+import { nativeGramsForRef } from './cookYield';
 import { serialisePortions } from './portions';
 import { cleanFoodNote } from './entryNote';
 import { todayLocalKey, localDayKey, parseLocalDay, addLocalCalendarDays } from '../dayKey';
@@ -484,14 +485,15 @@ async function _rebuildSlotRecentFromActuals(d, userId, mealSlot, foodRef) {
   if (!userId || !mealSlot || !foodRef || foodRef.startsWith('quick:')) return;
   const row = await d.getFirstAsync(
     `WITH live AS (
-       SELECT quantity_g, logged_at
+       SELECT quantity_g, weight_state, logged_at
        FROM food_entries
        WHERE user_id = ? AND meal_slot = ? AND food_ref = ?
          AND deleted_at IS NULL AND is_planned = 0
      )
      SELECT COUNT(*) AS log_count,
             MAX(logged_at) AS last_logged_at,
-            (SELECT quantity_g FROM live ORDER BY logged_at DESC LIMIT 1) AS last_quantity_g
+            (SELECT quantity_g FROM live ORDER BY logged_at DESC LIMIT 1) AS last_quantity_g,
+            (SELECT weight_state FROM live ORDER BY logged_at DESC LIMIT 1) AS last_weight_state
      FROM live`,
     [userId, mealSlot, foodRef],
   );
@@ -511,7 +513,8 @@ async function _rebuildSlotRecentFromActuals(d, userId, mealSlot, foodRef) {
        log_count = excluded.log_count,
        last_logged_at = excluded.last_logged_at,
        last_quantity_g = excluded.last_quantity_g`,
-    [userId, mealSlot, foodRef, count, Number(row.last_logged_at) || 0, Number(row.last_quantity_g)],
+    [userId, mealSlot, foodRef, count, Number(row.last_logged_at) || 0,
+      nativeGramsForRef(foodRef, Number(row.last_quantity_g), row.last_weight_state)],
   );
 }
 
@@ -1101,8 +1104,8 @@ export async function getFoodEntriesForRange(userId, startDate, endDate) {
 export async function getEntriesForClockWindow(userId, { fromDate, toDate } = {}) {
   if (!userId || !fromDate || !toDate) return [];
   const d = await db();
-  return d.getAllAsync(
-    `SELECT food_ref, eaten_at, quantity_g, entry_date
+  const rows = await d.getAllAsync(
+    `SELECT food_ref, eaten_at, quantity_g, entry_date, weight_state
      FROM food_entries
      WHERE user_id = ? AND entry_date BETWEEN ? AND ?
        AND deleted_at IS NULL
@@ -1111,6 +1114,11 @@ export async function getEntriesForClockWindow(userId, { fromDate, toDate } = {}
      ORDER BY entry_date, eaten_at, id`,
     [userId, fromDate, toDate]
   );
+  // The ranker offers these grams for a one-tap log, which reads them on the
+  // food's own basis, so grams weighed raw or cooked are put on it here.
+  return rows.map(({ weight_state: state, ...row }) => ({
+    ...row, quantity_g: nativeGramsForRef(row.food_ref, row.quantity_g, state),
+  }));
 }
 
 // ─── food_frequents (GAP row 28, server-computed cache) ──────────────────
@@ -1183,7 +1191,9 @@ export async function getLocalFoodFrequents(userId, { days = 30, limit = 20 } = 
 // every food log from the picker and read by the slot-aware "Add again"
 // tab. Never synced: derived data that rebuilds itself as the user logs.
 
-export async function upsertSlotRecent(userId, { mealSlot, foodRef, quantityG }) {
+// The table holds grams with no weight state and its readers take them on the
+// food's own basis, so `weightState` (what the grams were weighed as) converts.
+export async function upsertSlotRecent(userId, { mealSlot, foodRef, quantityG, weightState }) {
   // Quick-adds aren't foods (no resolvable record) so they never earn a
   // slot-recent row.
   if (!userId || !mealSlot || !foodRef || foodRef.startsWith('quick:')) return;
@@ -1196,7 +1206,8 @@ export async function upsertSlotRecent(userId, { mealSlot, foodRef, quantityG })
        log_count = log_count + 1,
        last_logged_at = excluded.last_logged_at,
        last_quantity_g = excluded.last_quantity_g`,
-    [userId, mealSlot, foodRef, Date.now(), Number.isFinite(quantityG) ? quantityG : 0],
+    [userId, mealSlot, foodRef, Date.now(),
+      Number.isFinite(quantityG) ? nativeGramsForRef(foodRef, quantityG, weightState) : 0],
   );
 }
 

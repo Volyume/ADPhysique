@@ -215,7 +215,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
   }, [incoming]);
 
   const macros = useMemo(
-    () => computeRecipeMacros(ingredients, Number(totalServings)),
+    () => computeRecipeMacros(ingredients, parseDecimalInput(totalServings)),
     [ingredients, totalServings],
   );
 

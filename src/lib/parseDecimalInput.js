@@ -52,8 +52,10 @@ export function parseDecimalInput(value) {
     // -- exactly three digits follow it and it is not the sole separator of a
     // short value. "82,5" is 82.5; "1,234" is 1234.
     const after = s.length - lastComma - 1;
+    // A leading zero is never a thousands group, so "0,125" is 0.125, not 125.
     const multiple = (s.match(/,/g) || []).length > 1;
-    if (multiple || after === 3) s = s.replace(/,/g, '');
+    const zeroPoint = /^[-+]?0,/.test(s);
+    if (multiple || (after === 3 && !zeroPoint)) s = s.replace(/,/g, '');
     else s = s.replace(',', '.');
   }
 

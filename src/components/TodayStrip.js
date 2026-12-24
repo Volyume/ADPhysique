@@ -163,7 +163,7 @@ export default function TodayStrip({
       setWeightInputSt(stoneStr);
       setWeightInputStLbs(lbsStr);
     } else if (bwu === 'lbs') {
-      setWeightInput(String(Math.round(kgToLbs(kg))));
+      setWeightInput(String(Math.round(kgToLbs(kg) * 10) / 10));
     } else {
       setWeightInput(String(Math.round(kg * 10) / 10));
     }

@@ -20,10 +20,12 @@ export function buildFoodEntryPayload({ entryDate, mealSlot, foodRef, quantityG,
   };
 }
 
-export function buildSlotRecentPayload({ mealSlot, foodRef, quantityG }) {
+export function buildSlotRecentPayload({ mealSlot, foodRef, quantityG, weightState }) {
   return {
     mealSlot,
     foodRef,
     quantityG,
+    // Only when the sheet recorded one: upsertSlotRecent converts with it.
+    ...(weightState ? { weightState } : null),
   };
 }
