@@ -165,9 +165,11 @@ export function celebrateRecord(record, { reduceMotion = false } = {}) {
   if (!record) return;
   const isFirstLift = record.type === 'first_lift';
   const text = recordTexts(record).join('. ');
+  // The first lift's words already open with "First lift logged", so the opening is said once.
+  const firstSet = isFirstLift ? text.replace(new RegExp(`^First lift logged( ${MIDDLE_DOT} )?`), '') : '';
   try {
     AccessibilityInfo.announceForAccessibility(
-      isFirstLift ? `First lift logged. ${text}.` : `Personal record. ${text}.`,
+      isFirstLift ? `First lift logged${firstSet ? `. ${firstSet}` : ''}.` : `Personal record. ${text}.`,
     );
   } catch (_) { /* best-effort */ }
   if (isFirstLift || reduceMotion) {

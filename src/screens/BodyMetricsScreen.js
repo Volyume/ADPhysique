@@ -609,7 +609,7 @@ export default function BodyMetricsScreen() {
     const axisMax = weightChartValue(axisKg.max, bwu);
     const yTicks = niceAxisTicks(axisMin, axisMax);
     const gutter = axisGutterWidth(yTicks.map((v) => `${v} ${weightChartUnitLabel(bwu)}`));
-    const takeaway = weightTakeaway({
+    const takeawayArgs = {
       coversAll,
       from: first.dayKey,
       to: last.dayKey,
@@ -623,7 +623,9 @@ export default function BodyMetricsScreen() {
       formatRate: (kgPerWeek) => formatWeightRatePerWeek(kgPerWeek, bwu),
       formatDate: fmtDate,
       edFlagOpen: policy.edFlagOpen,
-    });
+    };
+    const takeaway = weightTakeaway(takeawayArgs);
+    const takeawayAfterShortfall = weightTakeaway({ ...takeawayArgs, shortfallSaid: true });
     return {
       win,
       count,
@@ -632,6 +634,7 @@ export default function BodyMetricsScreen() {
       first,
       last,
       takeaway,
+      takeawayAfterShortfall,
       fmtDay,
       axis: { min: axisMin, max: axisMax },
       yTicks,
@@ -1046,6 +1049,10 @@ export default function BodyMetricsScreen() {
 
   // The approved frame's top: "Trend weight" as the eyebrow, the figure, one verdict, one line of context and how
   // many mornings were weighed. It sits on the page, in no card (LOC-867, piece 10).
+  // Set by renderHero, which draws above the chart: whether it has already said why there is no direction yet.
+  let shortfallSaid = false;
+  const saysShortfall = (line) => /to show which way your weight is going/.test(line ?? '');
+
   function renderHero() {
     if (entriesStatus === 'loading') return <SkeletonCard height={190} />;
     if (entriesStatus === 'error') return renderReadError();
@@ -1066,6 +1073,7 @@ export default function BodyMetricsScreen() {
     let body;
     if (!dayZero && hasTrend) {
       const noise = policy.show.noiseLine ? noiseLine(swing, bwu) : null;
+      shortfallSaid = saysShortfall(verdict);
       body = (
         <>
           {policy.show.trendWeight ? (
@@ -1091,6 +1099,7 @@ export default function BodyMetricsScreen() {
           ? lapsedInsight(lastWeighIn.ms, clock)
           : notEnoughForDirectionLine({ count: 0 });
       }
+      shortfallSaid = saysShortfall(lapsed);
       body = (
         <>
           {policy.show.trendWeight ? (
@@ -1387,9 +1396,10 @@ export default function BodyMetricsScreen() {
     if (entriesStatus === 'error') return null;
     const unit = weightChartUnitLabel(bwu);
     const chartWidth = windowWidth - t.screenPadding * 2 - pv.space.lg * 2;
+    const takeaway = shortfallSaid ? chart.takeawayAfterShortfall : chart.takeaway;
     const summary = chart.ready
-      ? (policy.show.takeaway && chart.takeaway
-        ? `${heading}. ${chart.takeaway}`
+      ? (policy.show.takeaway && takeaway
+        ? `${heading}. ${takeaway}`
         : `${heading}. ${chart.count} weigh-ins from ${shortDate(chart.first.dayKey)} to ${shortDate(chart.last.dayKey)}.`)
       : heading;
     const note = chartUnitNote(bwu);
@@ -1450,7 +1460,7 @@ export default function BodyMetricsScreen() {
               ]}
             />
             {note ? <Role role="detail" muted>{note}</Role> : null}
-            {policy.show.takeaway && chart.takeaway ? <Role role="body" muted>{chart.takeaway}</Role> : null}
+            {policy.show.takeaway && takeaway ? <Role role="body" muted>{takeaway}</Role> : null}
             {policy.show.actions && formMode !== 'weight' ? <NavRow inPanel icon="plus" label="Log weight" chevron={false} onPress={() => openNew('weight')} /> : null}
             </View>
           </>

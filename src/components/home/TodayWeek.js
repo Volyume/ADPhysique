@@ -30,7 +30,7 @@ export function TodayWeekStats({ sessions, weighIns, foodDays = null, onViewProg
   const items = [
     // weeklyWorkoutCount's own figure (value, label, ring), the same one Progress draws.
     sessions ? { key: 'sessions', value: sessions.value, label: sessions.label, ring: sessions.ring } : null,
-    weighIns ? { key: 'weighIns', value: `${weighIns.done} of ${weighIns.of}`, label: 'Weigh-ins', ring: [weighIns.done, weighIns.of] } : null,
+    weighIns ? { key: 'weighIns', value: `${weighIns.done} of ${weighIns.of}`, label: 'Days weighed', ring: [weighIns.done, weighIns.of] } : null,
     // Track-only Today (F4-4, R4): days with any food logged this week, the same "N of M" and ring as the weigh-ins.
     foodDays ? { key: 'foodDays', value: `${foodDays.done} of ${foodDays.of}`, label: 'Days logged', ring: [foodDays.done, foodDays.of] } : null,
   ].filter(Boolean);

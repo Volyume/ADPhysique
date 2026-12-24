@@ -146,7 +146,8 @@ export default function PersonRow({
       onPressWithLayout={onPressWithLayout}
       disabled={!onPress && !onPressWithLayout}
       accessibilityRole="button"
-      accessibilityLabel={a11yParts.join('. ')}
+      // With a trailing control the group inside says the row; a label here too was read a second time by TalkBack.
+      accessibilityLabel={trailing ? undefined : a11yParts.join('. ')}
       accessible={trailing ? false : undefined}
       style={isOwn && !inPage ? [inBand ? null : styles.own, { backgroundColor: withAlpha(t.colors.textPrimary, alpha.ghost) }] : null}
     >

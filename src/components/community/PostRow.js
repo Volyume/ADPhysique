@@ -252,16 +252,13 @@ export default function PostRow({
     showNote ? noteRest : null,
     timeLabel || null,
   ].filter(Boolean).join('. ');
-  const a11yLabel = [
-    readOut,
-    respects > 0 ? `Respect ${respects}` : null,
-    comments > 0 ? plural(comments, 'comment', 'comments') : null,
-  ].filter(Boolean).join('. ');
   // The post is read out as a labelled group; the avatar, heart and comment
   // glyph are separate controls that carry their own labels (round 3R, SF2).
+  // The card itself carries no label: TalkBack stopped on a labelled card and then read the same words again.
   // The group is a button only when the post opens (N8: the post's own page
   // is not a dimmed button).
   const opens = !!(onPress || onPressWithLayout);
+  const CommentsTag = onPress ? Pressable : View;
 
   return (
     <PressableCard
@@ -269,7 +266,6 @@ export default function PostRow({
       onPressWithLayout={onPressWithLayout}
       disabled={!opens}
       accessibilityRole={opens ? 'button' : 'none'}
-      accessibilityLabel={a11yLabel}
       accessible={false}
       style={{ backgroundColor: t.colors.surface }}
     >
@@ -284,6 +280,9 @@ export default function PostRow({
             hitSlop={spacing.sm}
             accessibilityRole="button"
             accessibilityLabel={`Open ${name}'s profile`}
+            // Where there is no profile to open (the person is already on it), a screen reader skips the avatar.
+            importantForAccessibility={onOpenPerson ? 'auto' : 'no-hide-descendants'}
+            accessibilityElementsHidden={!onOpenPerson}
           >
             <ProfileAvatarMark presetKey={author?.avatar_preset} displayName={name} size={AVATAR} />
             {isToday(post.created_at) ? (
@@ -355,6 +354,7 @@ export default function PostRow({
             accessibilityRole="button"
             accessibilityState={{ selected: mine }}
             accessibilityLabel={mine ? 'Remove your Respect' : 'Give this post Respect'}
+            accessibilityValue={respects > 0 ? { text: String(respects) } : undefined}
           >
             <Reanimated.View style={heartStyle}>
               <Ionicons name={mine ? 'heart' : 'heart-outline'} size={iconSize.md} color={mine ? t.colors.primary : t.colors.textMuted} />
@@ -362,16 +362,17 @@ export default function PostRow({
             {respects > 0 ? <Text style={[t.type.num('label'), { color: t.colors.textMuted }]}>{respects}</Text> : null}
             {detail ? <Text style={[t.type.label, { color: t.colors.textMuted }]}>Respect</Text> : null}
           </Pressable>
-          <Pressable
+          {/* On the post's own page there is nothing to open: the count is read as words, not a dimmed button. */}
+          <CommentsTag
             onPress={onPress}
-            disabled={!onPress}
+            accessible
             style={styles.reaction}
-            accessibilityRole="button"
+            accessibilityRole={onPress ? 'button' : 'text'}
             accessibilityLabel={comments > 0 ? `Comments, ${comments}` : 'Comments'}
           >
             <Ionicons name="chatbubble-outline" size={iconSize.md} color={t.colors.textMuted} />
             {comments > 0 ? <Text style={[t.type.num('label'), { color: t.colors.textMuted }]}>{comments}</Text> : null}
-          </Pressable>
+          </CommentsTag>
         </View>
       </View>
       {last ? null : <View style={[styles.divider, { backgroundColor: t.colors.borderSubtle }]} />}

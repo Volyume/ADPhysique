@@ -88,7 +88,8 @@ export default function ActivityRow({ item, onPress, inBand = false }) {
   return (
     <PressableCard
       onPress={onPress}
-      accessibilityLabel={when ? `${line}. ${when}` : line}
+      // The unread dot is said in words too, as a conversation row says it.
+      accessibilityLabel={[line, when, item.seen ? null : 'Unread'].filter(Boolean).join('. ')}
     >
       <View style={[styles.row, inBand && styles.inBand]}>
         <ProfileAvatarMark

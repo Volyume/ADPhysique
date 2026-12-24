@@ -74,7 +74,7 @@ export default function EntryRow({
       disabled={disabled || (!onPress && !onPressWithLayout)}
       accessibilityRole="button"
       accessibilityState={disabled ? { disabled: true } : undefined}
-      accessibilityLabel={label}
+      accessibilityLabel={actions ? undefined : label}
       accessible={actions ? false : undefined}
       style={[
         styles.row,

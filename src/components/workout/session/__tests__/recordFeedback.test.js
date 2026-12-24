@@ -62,7 +62,8 @@ describe('the feedback the moment a record is earned', () => {
   test('a first lift is the honest first: light tick, no record wording', async () => {
     celebrateRecord(FIRST, { reduceMotion: false });
     await flush();
-    expect(announce).toHaveBeenCalledWith(`First lift logged. ${FIRST_TEXT}.`);
+    // The opening is said once: the record words already start with it.
+    expect(announce).toHaveBeenCalledWith(`${FIRST_TEXT.replace(' \u00B7 ', '. ')}.`);
     expect(announce.mock.calls.join(' ')).not.toMatch(/record/i);
     expect(haptics.selection).toHaveBeenCalledTimes(1);
     expect(haptics.prAchieved).not.toHaveBeenCalled();

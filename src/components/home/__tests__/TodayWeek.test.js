@@ -39,7 +39,7 @@ describe('Your week (C2)', () => {
     expect(text(r)).toContain('2 of 4');
     expect(text(r)).toContain('3 of 5');
     expect(hosts(r, (n) => n.props.testID === 'today-week-sessions')[0].props.accessibilityLabel).toBe('2 of 4. Workouts');
-    expect(hosts(r, (n) => n.props.testID === 'today-week-weighIns')[0].props.accessibilityLabel).toBe('3 of 5. Weigh-ins');
+    expect(hosts(r, (n) => n.props.testID === 'today-week-weighIns')[0].props.accessibilityLabel).toBe('3 of 5. Days weighed');
     act(() => hosts(r, (n) => n.props.accessibilityLabel === 'View progress')[0].props.onPress());
     expect(onView).toHaveBeenCalled();
   });

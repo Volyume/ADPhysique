@@ -58,7 +58,9 @@ export function conversationsErrorLine(code) {
 export default function CommunityConversationsScreen({ navigation }) {
   const t = useTheme();
   const side = usePageSide();
-  const { refresh: refreshMe } = useCommunityMe();
+  const { me, refresh: refreshMe } = useCommunityMe();
+  // Already on the own profile card; unknown reads as none, so the first-connection words stay.
+  const connected = Number(me?.profile?.connection_count) > 0;
 
   const [rows, setRows] = useState([]);
   const [cursor, setCursor] = useState(null);
@@ -133,7 +135,9 @@ export default function CommunityConversationsScreen({ navigation }) {
   ) : (
     <EmptyState
       icon="chatbubbles-outline"
-      text="Connect with someone from Find people to message them."
+      text={connected
+        ? "No messages yet. Open a connection's profile to message them."
+        : 'Connect with someone from Find people to message them.'}
       actionLabel="Find people"
       onAction={() => navigation.navigate('CommunityFindPeople')}
       actionAccessibilityLabel="Find people to connect with"

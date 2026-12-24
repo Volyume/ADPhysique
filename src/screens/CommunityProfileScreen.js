@@ -348,11 +348,14 @@ export default function CommunityProfileScreen({ navigation, route }) {
     <Band>
     <View style={styles.hero}>
       <View style={styles.heroRow}>
-        <ProfileAvatarMark
-          presetKey={card.avatar_preset}
-          displayName={card.display_name || card.handle}
-          size={56}
-        />
+        {/* The name beside it says who this is; the glyph alone read as a blank stop to a screen reader. */}
+        <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+          <ProfileAvatarMark
+            presetKey={card.avatar_preset}
+            displayName={card.display_name || card.handle}
+            size={56}
+          />
+        </View>
         {/* Founder defect 2026-09-14: the name sat beside the avatar
             while every line under it started back at the page gutter, so
             the header had two competing left edges. Identity is now ONE

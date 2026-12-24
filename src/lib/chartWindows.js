@@ -171,6 +171,8 @@ export function weightTakeaway({
   coversAll, from, to, count, averageKg, trendStartKg, trendEndKg, spanDays,
   formatWeight, formatAmount, formatRate, formatDate, steadyAmountKg = STEADY_AMOUNT_KG,
   edFlagOpen = false,
+  // The screen already says why there is no direction yet, so it is not said twice.
+  shortfallSaid = false,
 }) {
   // Under an open ED flag the takeaway is withheld here as well as by the
   // screen's policy gate (defence in depth, lane 7 review N3).
@@ -178,6 +180,9 @@ export function weightTakeaway({
   if (!(count >= 2) || !Number.isFinite(averageKg)) return '';
   const prefix = `${coversAll ? 'Everything you have logged, ' : ''}${formatDate(from)} to ${formatDate(to)}: `;
   const head = `${prefix}your weigh-ins averaged ${formatWeight(averageKg)}`;
+  if (shortfallSaid && (count < DIRECTION_MIN_POINTS || !(spanDays >= DIRECTION_MIN_SPAN_DAYS))) {
+    return `${head}.`;
+  }
   if (count < DIRECTION_MIN_POINTS) {
     return `${head}; not enough weigh-ins yet to show which way your weight is going: ${count} of ${DIRECTION_MIN_POINTS}.`;
   }
