@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 847,
+ "count": 855,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -71,6 +71,15 @@
    "cues": "v2/adductor-squeeze-ball.json",
    "seconds": 18.87,
    "review": null
+  },
+  "agility-ladder-drills": {
+   "kind": "video",
+   "dark": "v2/agility-ladder-drills-dark.mp4",
+   "light": "v2/agility-ladder-drills-light.mp4",
+   "audio": "v2/agility-ladder-drills.m4a",
+   "cues": "v2/agility-ladder-drills.json",
+   "seconds": 18.07,
+   "review": "Fast movement, so check it at full speed."
   },
   "alternating-dumbbell-bench-press": {
    "kind": "video",
@@ -702,6 +711,15 @@
    "seconds": 18.83,
    "review": null
   },
+  "band-upright-row": {
+   "kind": "video",
+   "dark": "v2/band-upright-row-dark.mp4",
+   "light": "v2/band-upright-row-light.mp4",
+   "audio": "v2/band-upright-row.m4a",
+   "cues": "v2/band-upright-row.json",
+   "seconds": 19.5,
+   "review": null
+  },
   "band-w-raise": {
    "kind": "video",
    "dark": "v2/band-w-raise-dark.mp4",
@@ -792,6 +810,24 @@
    "seconds": 19.57,
    "review": null
   },
+  "barbell-clean-and-jerk": {
+   "kind": "video",
+   "dark": "v2/barbell-clean-and-jerk-dark.mp4",
+   "light": "v2/barbell-clean-and-jerk-light.mp4",
+   "audio": "v2/barbell-clean-and-jerk.m4a",
+   "cues": "v2/barbell-clean-and-jerk.json",
+   "seconds": 21.83,
+   "review": "Fast movement, so check it at full speed."
+  },
+  "barbell-clean-high-pull": {
+   "kind": "video",
+   "dark": "v2/barbell-clean-high-pull-dark.mp4",
+   "light": "v2/barbell-clean-high-pull-light.mp4",
+   "audio": "v2/barbell-clean-high-pull.m4a",
+   "cues": "v2/barbell-clean-high-pull.json",
+   "seconds": 21.67,
+   "review": null
+  },
   "barbell-curl": {
    "kind": "video",
    "dark": "v2/barbell-curl-dark.mp4",
@@ -855,6 +891,24 @@
    "seconds": 18.97,
    "review": null
   },
+  "barbell-hang-power-clean": {
+   "kind": "video",
+   "dark": "v2/barbell-hang-power-clean-dark.mp4",
+   "light": "v2/barbell-hang-power-clean-light.mp4",
+   "audio": "v2/barbell-hang-power-clean.m4a",
+   "cues": "v2/barbell-hang-power-clean.json",
+   "seconds": 20.5,
+   "review": null
+  },
+  "barbell-hang-snatch": {
+   "kind": "video",
+   "dark": "v2/barbell-hang-snatch-dark.mp4",
+   "light": "v2/barbell-hang-snatch-light.mp4",
+   "audio": "v2/barbell-hang-snatch.m4a",
+   "cues": "v2/barbell-hang-snatch.json",
+   "seconds": 22.33,
+   "review": "Fast movement, so check it at full speed."
+  },
   "barbell-hip-thrust": {
    "kind": "video",
    "dark": "v2/barbell-hip-thrust-dark.mp4",
@@ -871,6 +925,15 @@
    "audio": "v2/barbell-lunge.m4a",
    "cues": "v2/barbell-lunge.json",
    "seconds": 19.93,
+   "review": null
+  },
+  "barbell-muscle-snatch": {
+   "kind": "video",
+   "dark": "v2/barbell-muscle-snatch-dark.mp4",
+   "light": "v2/barbell-muscle-snatch-light.mp4",
+   "audio": "v2/barbell-muscle-snatch.m4a",
+   "cues": "v2/barbell-muscle-snatch.json",
+   "seconds": 22.2,
    "review": null
   },
   "barbell-overhead-press": {
@@ -7630,6 +7693,15 @@
    "audio": "v2/zottman-curl.m4a",
    "cues": "v2/zottman-curl.json",
    "seconds": 20.0,
+   "review": null
+  },
+  "zottman-preacher-curl": {
+   "kind": "video",
+   "dark": "v2/zottman-preacher-curl-dark.mp4",
+   "light": "v2/zottman-preacher-curl-light.mp4",
+   "audio": "v2/zottman-preacher-curl.m4a",
+   "cues": "v2/zottman-preacher-curl.json",
+   "seconds": 19.43,
    "review": null
   }
  }
