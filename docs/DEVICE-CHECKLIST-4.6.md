@@ -252,3 +252,5 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 193. Today, the week tiles. Expect: the weigh-in tile reads "Days weighed". Coach after a first check-in with little data: "Your coach needs a bit more data before your first one." Seen on the Android emulator.
 194. In a running workout tap More on an exercise. Expect: the list scrolls to its last row ("This workout" rows included). Open the Exercises list: it scrolls, and holding a handle still drags a row to a new place. Today, Workout options: scrolls if long. CHECK ON iPhone. Seen on the Android emulator.
 195. Type in a sheet (workout note, weigh-in, target weight, food amount), then close it by the backdrop. Expect: the keyboard stays up while typing and goes away when the sheet closes. CHECK ON iPhone.
+196. Meal plan, a day's builder: the Raw / Cooked switch and its help line. Expect: both fit on screen. Seen on the Android emulator.
+197. Logger on Android: tap a weight box, then press Back to put the keyboard away. Expect: the step bar (minus, plus, Next, OK, Log set) sits above the navigation bar, not over it. Fixed; not re-seen on the emulator after the fix.

@@ -386,7 +386,7 @@ Android emulator, debug build, local backend, test accounts. iPhone, a real phon
 | 126 midnight | Did not move to the new day at 00:00 with the screen on. Fixed: the diary and Today now notice the new day while open (a chosen past day stays where it is). Seen on both, clock run from 23 to 24 December. |
 | 127 Your data | Back up twice gives one backup; Export passes. Sync now offline said "Everything is backed up and safe": fixed, now "Could not sync. It retries automatically." (seen offline and online). It then took about 160 seconds to answer with no signal: fixed, it answers at once (seen). A tap while a round is already running now says "Already syncing. This will finish on its own." (tests only). The "Backing up..." label was too brief to see. |
 | 130 fresh install | Pass, including Back on the plan-fit step. |
-| 131 calm mode (app switch only) | Check-in answers kept across a force-stop, no praise or pressure wording, "Got it" leaves with no warning; calm mode survives sign-out and sign-in; scan prompt, photos row and weight trend hidden, so the photos half (129) cannot be reached in calm mode, which is the intent. The open-flag half was NOT run: the flag is raised only by the screener, and the screener was not completed on a test account for the sake of a check. |
+| 131 calm mode (app switch only) | Check-in answers kept across a force-stop, no praise or pressure wording, "Got it" leaves with no warning; calm mode survives sign-out and sign-in; scan prompt, photos row and weight trend hidden, so the photos half (129) cannot be reached in calm mode, which is the intent. The open-flag half was run later on a throwaway local account through the app's own Wellbeing check, observing only: section 5 item 42. |
 | 132 largest text | Skipped by the founder ruling. |
 | 133 feel and speed | Cold start 9.2 to 9.5 s on a debug build on an emulator (not a release figure); search about 2 s. Haptics and scrolling feel need a phone. |
 | 134 straight after a cold start | Coach, Settings then Your data and Community privacy opened straight after a force-stop and start: real content each time, no false empty claim seen (a flash shorter than a screenshot cannot be ruled out). Not run on a slow phone. |
@@ -569,6 +569,17 @@ Recorded, not asked mid-work. None blocks anything.
     again as the line under it.
 41. **Light theme accent** is 1.5 to 2.0 to 1 on light surfaces. Dark is the default and passes; a darker accent for
     the light theme is a colour decision, so it is yours.
+42. **Open wellbeing flag (checklist 131, the half not run before), observed on a throwaway local account through the
+    app's own Wellbeing check. Safety system: nothing was changed; these are for you.**
+    The end screen is calm and suggests a GP or registered dietitian; it gives no helpline or link.
+    Working as intended: the weekly check-in keeps its answers across a force-stop; the flag survives a restart and a
+    fresh sign-in; Nutrition sets the day's numbers aside; Progress replaces the weight trend.
+    Faults seen: (a) the flag is not applied at once: after "Got it", Today still showed body weight, calories,
+    protein and Days weighed until the app was restarted, and the same again for over a minute after a fresh sign-in;
+    (b) with the numbers hidden, Today's week card has an empty right half; (c) Coach still shows "Lose fat (cut)" and
+    the goal lock's cut line, Nutrition targets still shows the calorie figure with "Lose weight (steady)", the
+    check-in's second step still shows the weight trend figure and asks about the calorie target, and Body metrics
+    still shows the weight. Whether (c) is intended is your call; (a) reads as a defect in a safety feature.
 
 ## 6. What needs a real phone or an emulator
 

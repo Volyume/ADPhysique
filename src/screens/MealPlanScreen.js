@@ -2216,7 +2216,8 @@ const styles = StyleSheet.create({
   // Raw and Cooked sit side by side under their label (they stacked one per line, design audit 2026-12-19 round 2).
   weightRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.sm },
   // Round 2 (M-002): the day's "Show weights" label sits above its chips, so the chips keep the whole row at large text.
-  weightRowDay: { flexDirection: 'column', alignItems: 'stretch' },
+  // nowrap: a wrapping column sizes its line to the longest unwrapped child, which pushed the switch and its help line off the right edge.
+  weightRowDay: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch' },
   // F2-7: the pinned primary under the page.
   footer: { paddingTop: S.md, paddingBottom: S.md },
   weightLabel: { flexBasis: '100%' },
