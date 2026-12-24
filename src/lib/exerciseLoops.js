@@ -10,6 +10,8 @@
  * that one exercise is rendered again under the same paths, and its files alone
  * are fetched again. The manifest's `version` is in every file's name, so
  * raising it fetches every file again: keep it for a change of layout only.
+ * A file replaced on the branch with no `rev` is invisible to a phone that
+ * already holds it: see REPLACED_WITHOUT_REV.
  *
  * Downloaded once and played from the phone's cache. Everything here degrades
  * to "no loop" (or "muted"): no manifest, no entry, a flagged entry, no network or a custom
@@ -42,6 +44,19 @@ export function loopSlug(name) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '') || null;
 }
+
+// Exercises whose files were replaced on the branch under the same paths without
+// the manifest raising `rev` (found by comparing git blob ids across the branch
+// history up to d42b4d4ed, 923 videos). Each counts as one revision on top of the
+// manifest's own, so a phone holding the old file fetches the new one. A later
+// replacement should raise `rev` in manifest.json instead of being added here.
+export const REPLACED_WITHOUT_REV = new Set([
+  'adductor-rock-back-kneeling', 'band-y-raise', 'barbell-bench-press', 'cable-front-raise',
+  'cable-shoulder-press-standing', 'cheat-curl', 'dumbbell-lateral-raise', 'hanging-leg-raise',
+  'hyperextension-back-extension', 'incline-board-sit-up', 'lat-pulldown-wide-grip', 'leg-press',
+  'romanian-deadlift-barbell', 'rope-jump', 'sissy-squat', 'sissy-squat-machine',
+  'sumo-squat-glute-focus',
+]);
 
 const themeKey = (theme) => (theme === 'light' ? 'light' : 'dark');
 
@@ -151,7 +166,7 @@ function listedEntry(manifest, slug, theme) {
     cuesPath: video && validPath(entry.cues, 'json') ? entry.cues : null,
     seconds: Number.isFinite(entry.seconds) && entry.seconds > 0 ? entry.seconds : null,
     // The entry's own revision: raised when this one exercise is rendered again under the same paths.
-    rev: Number.isInteger(entry.rev) && entry.rev > 0 ? entry.rev : 0,
+    rev: (Number.isInteger(entry.rev) && entry.rev > 0 ? entry.rev : 0) + (REPLACED_WITHOUT_REV.has(slug) ? 1 : 0),
   };
 }
 

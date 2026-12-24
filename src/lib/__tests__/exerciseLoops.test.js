@@ -140,3 +140,29 @@ describe('a per-exercise revision', () => {
     }
   });
 });
+
+// Files replaced on the branch under the same names, with no `rev` in the manifest.
+describe('a file replaced without a manifest revision', () => {
+  test('is asked for again by a new address, and the old copy is removed', async () => {
+    load(2, video());
+    const old = '/cache/exercise-loops/hanging-leg-raise--dark--2--v2_a-dark.mp4';
+    FS.__files.set(old, 'old bytes');
+    global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ version: 2, exercises: { 'hanging-leg-raise': video() } }) }));
+    expect(await lib.ensureLoop({ name: 'Hanging Leg Raise' }, 'dark')).toMatch(/--2--r1--v2_a-dark\.mp4$/);
+    expect(downloads()).toEqual(['/v2/a-dark.mp4?rev=1', '/v2/a.json?rev=1']);
+    expect(FS.__files.has(old)).toBe(false);
+  });
+
+  test('every listed name is a built-in exercise, so none is a typo', () => {
+    load(2, video());
+    const slugs = new Set([...CORPUS_BY_NAME.values()].map((e) => lib.loopSlug(e.name)));
+    expect([...lib.REPLACED_WITHOUT_REV].filter((s) => !slugs.has(s))).toEqual([]);
+  });
+
+  test('a manifest revision still counts on top', async () => {
+    load(2, video());
+    global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ version: 2, exercises: { 'sissy-squat': video({ rev: 1 }) } }) }));
+    await lib.ensureLoop({ name: 'Sissy Squat' }, 'dark');
+    expect(downloads()).toEqual(['/v2/a-dark.mp4?rev=2', '/v2/a.json?rev=2']);
+  });
+});
