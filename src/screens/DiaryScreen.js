@@ -85,6 +85,7 @@ import {
 // uses, so a chip-logged entry and a sheet-logged entry are byte-identical.
 import { buildFoodEntryPayload, buildSlotRecentPayload } from '../lib/food/loggingPayloads';
 import { isoDate, shiftDate, weekDatesMon, weekdayShort, friendlyDate, shortDateLabel } from '../lib/food/diaryDates';
+import useLocalDayChange from '../hooks/useLocalDayChange';
 import {
   entryRowFromPayload, insertEntry, removeEntry, patchEntry, rollupFromEntries,
   emptySlotKey, emptySlotKeysFromKey,
@@ -316,17 +317,22 @@ export default function DiaryScreen({ navigation, route }) {
   // other date) stays put.
   const todaySeenRef = useRef(isoDate(new Date()));
   useEffect(() => { todaySeenRef.current = isoDate(new Date()); }, [selectedDate]);
+  // The calendar day last drawn: a chosen day's "Yesterday" or "Tomorrow" changes with it.
+  const [, setCalendarDay] = useState(() => isoDate(new Date()));
+  const rollOver = useCallback(() => {
+    const today = isoDate(new Date());
+    const seen = todaySeenRef.current;
+    todaySeenRef.current = today;
+    setCalendarDay(today);
+    if (seen !== today) setSelectedDate((day) => (day === seen ? today : day));
+  }, []);
+  // Midnight can also pass with the screen on and this tab open.
+  useLocalDayChange(rollOver);
   useFocusEffect(useCallback(() => {
-    const rollOver = () => {
-      const today = isoDate(new Date());
-      const seen = todaySeenRef.current;
-      todaySeenRef.current = today;
-      if (seen !== today) setSelectedDate((day) => (day === seen ? today : day));
-    };
     rollOver();
     const sub = AppState.addEventListener('change', (state) => { if (state === 'active') rollOver(); });
     return () => { sub?.remove?.(); };
-  }, []));
+  }, [rollOver]));
   const [entries, setEntries] = useState([]);
   // Whether the first load for the current day has resolved. Until then we show
   // a skeleton instead of the empty state, so a day that DOES have food never

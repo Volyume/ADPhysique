@@ -38,6 +38,16 @@ import { spacing } from '../styles/theme';
 // null outside a ToastProvider: a slot then draws nothing.
 export const ToastSlotContext = createContext(null);
 
+// A bar that sits above the tab bar (the "return to workout" bar) says how tall
+// it is, so the root layer's toast is drawn above it rather than over it.
+export function useToastClearance(height) {
+  const clearBottom = useContext(ToastSlotContext)?.clearBottom;
+  useEffect(() => {
+    if (!clearBottom || !height) return undefined;
+    return clearBottom(height);
+  }, [clearBottom, height]);
+}
+
 export function ToastSlot({ inline = false, navigation = null }) {
   const slot = useContext(ToastSlotContext);
   const owner = useRef({}).current;

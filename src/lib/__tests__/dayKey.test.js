@@ -6,7 +6,7 @@
  * Jest runs in UTC by default (process.env.TZ unset -> UTC), so we assert the
  * UTC-equivalent behaviour and the relationship to getFullYear/Month/Date.
  */
-import { localDayKey, todayLocalKey, localWeekStartMs } from '../dayKey';
+import { localDayKey, todayLocalKey, localWeekStartMs, msToNextDayCheck } from '../dayKey';
 
 describe('localDayKey', () => {
   test('formats as zero-padded YYYY-MM-DD', () => {
@@ -77,5 +77,14 @@ describe('localWeekStartMs (local Monday week boundary)', () => {
   test('a non-finite input falls back to now without throwing', () => {
     expect(() => localWeekStartMs(NaN)).not.toThrow();
     expect(Number.isFinite(localWeekStartMs(NaN))).toBe(true);
+  });
+});
+
+describe('msToNextDayCheck (midnight with the app left open)', () => {
+  test('lands just past the next local midnight', () => {
+    expect(msToNextDayCheck(new Date(2026, 11, 23, 23, 59, 40).getTime())).toBe(20250);
+  });
+  test('looks again within a minute otherwise, so a changed clock is noticed', () => {
+    expect(msToNextDayCheck(new Date(2026, 11, 23, 12, 0).getTime())).toBe(60000);
   });
 });

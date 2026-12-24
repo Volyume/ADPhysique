@@ -506,8 +506,11 @@ export default function RestTimer({ controlsHidden = false, footer = null, onRes
     );
   }
 
-  const mins = Math.floor(restTimerRemaining / 60);
-  const secs = restTimerRemaining % 60;
+  // Before the first rest the store holds a fixed 90: show this exercise's rest length instead.
+  const readoutSeconds = !restTimerActive && restTimerRemaining > 0 && restLengthSeconds != null
+    ? restLengthSeconds : restTimerRemaining;
+  const mins = Math.floor(readoutSeconds / 60);
+  const secs = readoutSeconds % 60;
   const timeStr = `${mins}:${secs.toString().padStart(2, '0')}`;
 
   if (showDone && !restTimerActive) {

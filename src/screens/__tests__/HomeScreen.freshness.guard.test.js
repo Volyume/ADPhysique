@@ -3,7 +3,8 @@
  * refresh right or not take the weight or ask for it"). Source-level guards,
  * each written to FAIL on the old code:
  *  1. Home reloads when the app returns to the foreground on a new local day
- *     or after five minutes (an AppState 'active' check, no ticking timer).
+ *     or after five minutes (an AppState 'active' check). Midnight with the app
+ *     left open is useLocalDayChange's timer; no interval lives in Home.
  *  2. Overlapping loads: a request id drops a stale run's weight results, and
  *     a successful weigh-in re-reads the weight AND the first-review facts
  *     (recent weights, "ever weighed in", this week's weigh-in count).
@@ -34,6 +35,10 @@ describe('Home reloads on resume', () => {
   test('an AppState active listener consults shouldReloadHomeOnResume with the day key', () => {
     expect(HS).toMatch(/shouldReloadHomeOnResume\(\{[\s\S]{0,200}loadedDayKey: loadedDayKeyRef\.current[\s\S]{0,200}todayKey: todayLocalKey\(\)/);
     expect(HS).toMatch(/AppState\.addEventListener\('change'[\s\S]{0,200}state !== 'active'[\s\S]{0,600}loadDataRef\.current/);
+  });
+  test('Home and the food diary both move on when midnight passes with the app open', () => {
+    expect(HS).toMatch(/useLocalDayChange\(\(\) => \{[\s\S]{0,120}loadDataRef\.current/);
+    expect(read('src/screens/DiaryScreen.js')).toMatch(/useLocalDayChange\(rollOver\)/);
   });
   test('loadData records the day and time it loaded for', () => {
     const b = body(HS, 'async function loadData()');

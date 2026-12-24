@@ -383,8 +383,8 @@ Android emulator, debug build, local backend, test accounts. iPhone, a real phon
 | 122 check-in kept across a kill | Pass, and "Got it" now leaves with no warning and no step 4 on reopening (seen). |
 | 124 message above the keyboard | The toast sat half behind the Android keyboard: fixed (the navigation bar height was missing), seen. |
 | 125 Back returns where you came from | Dietary needs opened from another tab went Back to Today: fixed in the tab history trim, seen. Summary to exercise passes. Photos, decision and reminders not checked. |
-| 126 midnight | Did not move to the new day at 00:00 with the screen on; correct after sleep and wake. Section 5 item 36. |
-| 127 Your data | Back up twice gives one backup; Export passes. Sync now offline said "Everything is backed up and safe": fixed, now "Could not sync. It retries automatically." (seen offline and online). The "Backing up..." label was too brief to see. |
+| 126 midnight | Did not move to the new day at 00:00 with the screen on. Fixed: the diary and Today now notice the new day while open (a chosen past day stays where it is). Seen on both, clock run from 23 to 24 December. |
+| 127 Your data | Back up twice gives one backup; Export passes. Sync now offline said "Everything is backed up and safe": fixed, now "Could not sync. It retries automatically." (seen offline and online). It then took about 160 seconds to answer with no signal: fixed, it answers at once (seen). A tap while a round is already running now says "Already syncing. This will finish on its own." (tests only). The "Backing up..." label was too brief to see. |
 | 130 fresh install | Pass, including Back on the plan-fit step. |
 | 131 calm mode (app switch only) | Check-in answers kept across a force-stop, no praise or pressure wording, "Got it" leaves with no warning; calm mode survives sign-out and sign-in; scan prompt, photos row and weight trend hidden, so the photos half (129) cannot be reached in calm mode, which is the intent. The open-flag half was NOT run: the flag is raised only by the screener, and the screener was not completed on a test account for the sake of a check. |
 | 132 largest text | Skipped by the founder ruling. |
@@ -393,7 +393,9 @@ Android emulator, debug build, local backend, test accounts. iPhone, a real phon
 
 After the tab history change (step 125) the shell was walked again: Back from Train, Progress and Coach goes to Today and the next Back leaves the app; tapping a tab you are deep in pops to its home; eight quick tab switches, no blank screen. A removed lift target stays gone after the window closes and comes back on Undo.
 
-Also fixed and seen: the Coach block kept a "Loading" label for TalkBack after it had answered. Sign-out is slow against a local backend whose address carries a port; that is a test-rig matter, the live address is unaffected, and the wipe code is pinned byte-for-byte by a guard test, so it was left exactly as it was.
+Also fixed and seen: the Coach block kept a "Loading" label for TalkBack after it had answered. Sign-out misbehaves against a local backend whose address carries a port. That is the test rig only: the live address is unaffected, and the wipe code is pinned byte-for-byte by a guard test, so it was left exactly as it was.
+
+Last small faults from the walk, fixed and seen: a blank workout showed a rest time of 1:30 whatever the rest length was set to (it now shows the real length); its Add exercise button sat off-centre; a toast could sit over the "Return to workout" bar (seen clear with the sync toast, not with Undo).
 
 ## 4. Journeys
 
@@ -511,21 +513,18 @@ Recorded, not asked mid-work. None blocks anything.
 
 35. **Folders.** Nothing in the app creates a workout folder any more (since 58e179381), yet folder screens and the
     delete-folder path remain. Decide: bring back a way to make one, or retire the leftovers.
-36. **Nutrition across midnight.** With the screen left on, the tab stays on yesterday until the app is backgrounded
-    and reopened. Small; a timer at midnight would close it.
-37. **Sync now with no signal** spins for about 160 seconds before it answers, and a tap while a background round is
-    running says "Could not check sync just now". The answer is now honest; the wait is the network timeout.
+36. (Closed: Nutrition and Today now roll over at midnight with the screen on, section 3.11.)
+37. (Closed: Sync now answers at once with no signal, section 3.11.)
 38. **Community wording left alone:** the versioned rules text says "session" twice (changing it means a new rules
     version everyone re-accepts); "Confirm it" shows on a gym you added yourself; Messages says "Connect with
     someone" when you already have a connection.
 39. **Calm mode still shows the check-in weight question and Morning weight.** Safety system, not touched.
 
-40. **Noticed on the last walk and left** (small, none blocks a release): a never-run saved plan is labelled
+40. **Found, not fixed** (not decisions; small, none blocks a release): a never-run saved plan is labelled
     "Previous" in the Plan library; after a first check-in Coach still says the first review "follows your first
     check-in" (with item 34); the check-in intro says "keep your targets the same" twice; on sign-in the keyboard
-    covers Password while the email is typed (it scrolls); sign-out takes about eight seconds; a blank workout shows
-    the rest timer at 1:30 before any set and its Add exercise button sits off-centre; the Undo bar can sit over
-    "Return to workout"; in calm mode Body metrics still titles a group "Photos and units" with only units in it;
+    covers Password while the email is typed (it scrolls); a never-run plan cannot be told from a used one (no
+    stamp is stored, so "Previous" stays); the blank workout's header sits at the screen edges; in calm mode Body metrics still titles a group "Photos and units" with only units in it;
     straight after a cold start the Coach tab ignored the first taps; the focus box round an unselected "Guide" tab
     on an exercise page is the emulator's keyboard focus ring.
 

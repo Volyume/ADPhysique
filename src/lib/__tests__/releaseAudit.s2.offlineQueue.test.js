@@ -209,5 +209,7 @@ describe('Sync now never says safe when it could not check (checklist 127)', () 
     expect(body).toMatch(/const round = await syncAll\(/);
     expect(body).toMatch(/round\?\.status === 'skipped'/);
     expect(body).toMatch(/round\?\.errored_count > 0/);
+    expect(body).toMatch(/round\?\.reason === 'already_running'/);
+    expect(body).toMatch(/if \(offline\) \{[\s\S]{0,160}return;[\s\S]{0,80}setSyncingNow\(true\)/);
   });
 });

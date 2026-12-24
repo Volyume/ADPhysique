@@ -63,6 +63,17 @@ export function todayLocalKey() {
 }
 
 /**
+ * How long to wait before looking again for a new local day: just past the next
+ * local midnight, but never more than a minute, because a timer counts elapsed
+ * time and would miss a changed clock or time zone.
+ */
+export function msToNextDayCheck(nowMs) {
+  const next = new Date(nowMs);
+  next.setHours(24, 0, 0, 0);
+  return Math.min(next.getTime() - nowMs + 250, 60 * 1000);
+}
+
+/**
  * Ordinal for a user's civil calendar day. Unlike subtracting epoch
  * milliseconds, this remains exactly one day across DST transitions. Exact
  * YYYY-MM-DD storage keys are interpreted directly and are timezone-travel

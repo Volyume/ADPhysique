@@ -33,6 +33,7 @@ import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
 import { getSessionWeeklyAllocation } from '../lib/sessionAdjustments';
 import PressableCard from './PressableCard';
+import { useToastClearance } from './toastSlot';
 import { openLiveWorkout } from '../navigation/navigateCrossTab';
 import { colors, spacing, fontSize, fontWeight, circle, shadow, motion, type, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
@@ -141,6 +142,9 @@ export default function ActiveSessionMiniBar({ navigation }) {
       reduceMotion: !!s.accessibility?.reduceMotion,
     };
   }));
+
+  // A toast (the Undo one) is drawn above this bar, not over it.
+  useToastClearance(hasActiveWorkout ? BAR_HEIGHT : 0);
 
   if (!hasActiveWorkout) return null;
 

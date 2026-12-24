@@ -104,6 +104,12 @@ export function ToastProvider({ children }) {
       setHasSlot(slotOwnersRef.current.size > 0);
     };
   }, []);
+  // The height of a bar docked on the tab bar, while one is mounted (toastSlot.js).
+  const [dockHeight, setDockHeight] = useState(0);
+  const clearBottom = useCallback((height) => {
+    setDockHeight(height);
+    return () => setDockHeight(0);
+  }, []);
   // Memoized on t.colors (itself stable across unrelated re-renders — see
   // useTheme.js) so `show`'s useCallback dep below stays stable too, and F7's
   // "one show() for the app's life" optimisation only breaks (deliberately)
@@ -394,6 +400,7 @@ export function ToastProvider({ children }) {
   // only consumers are the mounted slots.
   const slotValue = {
     attach: attachSlot,
+    clearBottom,
     element: current ? renderToast([styles.slotHost, { paddingHorizontal: sideMargin }]) : null,
   };
 
@@ -407,7 +414,7 @@ export function ToastProvider({ children }) {
         { paddingHorizontal: sideMargin },
         // D2: clear the real tab bar plus a small visible gap, rather
         // than the fixed `bottom: 80` that used to sit inside it.
-        { bottom: (keyboardHeight > 0 ? keyboardHeight + keyboardInset : TAB_BAR_CONTENT_HEIGHT + insets.bottom) + spacing.sm },
+        { bottom: (keyboardHeight > 0 ? keyboardHeight + keyboardInset : TAB_BAR_CONTENT_HEIGHT + insets.bottom + dockHeight) + spacing.sm },
       ]) : null}
     </ToastContext.Provider>
   );

@@ -95,5 +95,6 @@ const styles = StyleSheet.create({
   exerciseText: { flex: 1, minWidth: 0 },
   emptyContent: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', paddingTop: pv.space.xl, gap: pv.space.md, paddingHorizontal: pv.space.xl },
   center: { textAlign: 'center' },
-  addFirst: { marginTop: pv.space.sm },
+  // A button that is not full width aligns itself left unless told otherwise.
+  addFirst: { marginTop: pv.space.sm, alignSelf: 'center' },
 });

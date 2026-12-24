@@ -20,6 +20,7 @@ import { getQueueStats, retryFailedOps } from '../lib/syncQueue';
 import { formatLastSynced } from '../lib/syncStatusLabel';
 import { withAlpha, alpha } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import useIsOffline from '../hooks/useIsOffline';
 import { SettingsPage, SettingRow, SectionHeader, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
 import ChipRow from '../components/ChipRow';
 import PanelFootnote from '../components/PanelFootnote';
@@ -57,6 +58,7 @@ export default function SettingsDataScreen({ navigation, route }) {
   // syncingNow tracks the manual "tap to sync" so the row shows progress.
   const [syncSnapshot, setSyncSnapshot] = useState(null);
   const [syncingNow, setSyncingNow] = useState(false);
+  const offline = useIsOffline();
   const [syncReadFailed, setSyncReadFailed] = useState(false);
   const [refreshingFood, setRefreshingFood] = useState(false);
   const [buildingReport, setBuildingReport] = useState(false);
@@ -226,6 +228,11 @@ export default function SettingsDataScreen({ navigation, route }) {
   async function handleSyncNow() {
     if (syncingNow) return;
     haptics.selection();
+    // With no network the round only times out, so answer at once.
+    if (offline) {
+      toast.show('Could not sync. It retries automatically.', { variant: 'warning' });
+      return;
+    }
     setSyncingNow(true);
     try {
       let supabaseUserId = null;
@@ -249,6 +256,9 @@ export default function SettingsDataScreen({ navigation, route }) {
           `${failed} ${plural(failed, 'change')} could not be saved online. ${failed === 1 ? 'It is' : 'They are'} safe on this phone.`,
           { variant: 'warning' },
         );
+      } else if (round?.status === 'skipped' && round?.reason === 'already_running') {
+        // Changes still waiting are expected while that other round is under way.
+        toast.show('Already syncing. This will finish on its own.', { variant: 'info' });
       } else if (pending > 0) {
         toast.show(`${pending} ${plural(pending, 'change')} still waiting to be saved online.`, { variant: 'info' });
       } else if (!supabaseUserId || round?.status === 'skipped') {

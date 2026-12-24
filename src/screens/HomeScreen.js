@@ -104,6 +104,7 @@ import { heroPlanLabel, weekCompleteLine } from '../lib/planDisplay';
 import { resolveActivationNudge, activationBannerLine, NUDGE_STAGE, NUDGE_WINDOW_GRACE_MS } from '../lib/activationNudge';
 import { navigateCrossTab, openLiveWorkout } from '../navigation/navigateCrossTab';
 import { localWeekStartMs, localDayKey, todayLocalKey } from '../lib/dayKey';
+import useLocalDayChange from '../hooks/useLocalDayChange';
 import { shouldReloadHomeOnResume } from '../lib/home/homeReload';
 import { nutritionPhaseLabel } from '../lib/nutritionEngine';
 import { readRemainingToday } from '../lib/food/remainingToday';
@@ -343,7 +344,8 @@ export default function HomeScreen({ navigation, route }) {
   // Coming back to the foreground on the same screen fires no focus event, so a
   // phone left overnight would keep yesterday's data and never ask for today's
   // weigh-in. Reload when the local day has changed since the last load, or the
-  // data is more than five minutes old. A check on 'active' only; no timer.
+  // data is more than five minutes old. Midnight passing with the app open is
+  // useLocalDayChange's job, below.
   useEffect(() => {
     if (!user?.id) return undefined;
     const sub = AppState.addEventListener('change', (state) => {
@@ -359,6 +361,9 @@ export default function HomeScreen({ navigation, route }) {
     });
     return () => { sub?.remove?.(); };
   }, [user?.id]);
+  useLocalDayChange(() => {
+    if (user?.id) loadDataRef.current?.().catch(() => { /* best-effort: the next focus reloads */ });
+  });
   const bwu = bodyWeightUnits || 'st';
 
   const [activePlan, setActivePlanData] = useState(null);
