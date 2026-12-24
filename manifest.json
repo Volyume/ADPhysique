@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 915,
+ "count": 923,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -7047,6 +7047,15 @@
    "seconds": 21.0,
    "review": null
   },
+  "snatch-grip-deadlift": {
+   "kind": "video",
+   "dark": "v2/snatch-grip-deadlift-dark.mp4",
+   "light": "v2/snatch-grip-deadlift-light.mp4",
+   "audio": "v2/snatch-grip-deadlift.m4a",
+   "cues": "v2/snatch-grip-deadlift.json",
+   "seconds": 20.97,
+   "review": null
+  },
   "snatch-grip-romanian-deadlift": {
    "kind": "video",
    "dark": "v2/snatch-grip-romanian-deadlift-dark.mp4",
@@ -7145,6 +7154,15 @@
    "cues": "v2/staggered-hands-push-up.json",
    "seconds": 20.37,
    "review": null
+  },
+  "stair-running": {
+   "kind": "video",
+   "dark": "v2/stair-running-dark.mp4",
+   "light": "v2/stair-running-light.mp4",
+   "audio": "v2/stair-running.m4a",
+   "cues": "v2/stair-running.json",
+   "seconds": 19.33,
+   "review": "Fast movement, so check it at full speed."
   },
   "standing-barbell-overhead-tricep-extension": {
    "kind": "video",
@@ -7542,6 +7560,15 @@
    "seconds": 22.3,
    "review": null
   },
+  "trap-bar-deadlift-low-handle": {
+   "kind": "video",
+   "dark": "v2/trap-bar-deadlift-low-handle-dark.mp4",
+   "light": "v2/trap-bar-deadlift-low-handle-light.mp4",
+   "audio": "v2/trap-bar-deadlift-low-handle.m4a",
+   "cues": "v2/trap-bar-deadlift-low-handle.json",
+   "seconds": 19.83,
+   "review": null
+  },
   "trap-bar-floor-press": {
    "kind": "video",
    "dark": "v2/trap-bar-floor-press-dark.mp4",
@@ -7848,6 +7875,24 @@
    "seconds": 19.43,
    "review": null
   },
+  "tuck-jump": {
+   "kind": "video",
+   "dark": "v2/tuck-jump-dark.mp4",
+   "light": "v2/tuck-jump-light.mp4",
+   "audio": "v2/tuck-jump.m4a",
+   "cues": "v2/tuck-jump.json",
+   "seconds": 21.17,
+   "review": null
+  },
+  "tuck-planche-hold": {
+   "kind": "video",
+   "dark": "v2/tuck-planche-hold-dark.mp4",
+   "light": "v2/tuck-planche-hold-light.mp4",
+   "audio": "v2/tuck-planche-hold.m4a",
+   "cues": "v2/tuck-planche-hold.json",
+   "seconds": 21.47,
+   "review": null
+  },
   "turkish-get-up": {
    "kind": "video",
    "dark": "v2/turkish-get-up-dark.mp4",
@@ -7884,6 +7929,15 @@
    "seconds": 24.27,
    "review": null
   },
+  "tyre-flip": {
+   "kind": "video",
+   "dark": "v2/tyre-flip-dark.mp4",
+   "light": "v2/tyre-flip-light.mp4",
+   "audio": "v2/tyre-flip.m4a",
+   "cues": "v2/tyre-flip.json",
+   "seconds": 22.5,
+   "review": "Fast movement, so check it at full speed."
+  },
   "underhand-lat-pulldown": {
    "kind": "video",
    "dark": "v2/underhand-lat-pulldown-dark.mp4",
@@ -7891,6 +7945,15 @@
    "audio": "v2/underhand-lat-pulldown.m4a",
    "cues": "v2/underhand-lat-pulldown.json",
    "seconds": 20.57,
+   "review": null
+  },
+  "upright-row": {
+   "kind": "video",
+   "dark": "v2/upright-row-dark.mp4",
+   "light": "v2/upright-row-light.mp4",
+   "audio": "v2/upright-row.m4a",
+   "cues": "v2/upright-row.json",
+   "seconds": 21.1,
    "review": null
   },
   "v-bar-pulldown": {
@@ -7936,6 +7999,15 @@
    "audio": "v2/vertical-leg-press.m4a",
    "cues": "v2/vertical-leg-press.json",
    "seconds": 21.4,
+   "review": null
+  },
+  "viking-press": {
+   "kind": "video",
+   "dark": "v2/viking-press-dark.mp4",
+   "light": "v2/viking-press-light.mp4",
+   "audio": "v2/viking-press.m4a",
+   "cues": "v2/viking-press.json",
+   "seconds": 21.77,
    "review": null
   },
   "w-raise": {
