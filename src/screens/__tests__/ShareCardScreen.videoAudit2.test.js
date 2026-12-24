@@ -332,6 +332,8 @@ const sheet = (tree) => tree.root.findAll((n) => n.props && n.props.accessibilit
 const RICH = {
   sessionData: {
     ...SESSION.sessionData,
+    // 2026-12-24 (sharing review): the Plan name switch shows only when there is a plan to name.
+    planName: 'Upper Lower',
     liftOptions: [
       { exerciseName: 'Bench press', weight: 80, reps: 5 },
       { exerciseName: 'Squat', weight: 120, reps: 3 },

@@ -43,7 +43,7 @@
  * the FILTERED photo, not the untouched one. params.theme picks 'dark' (the
  * default, unchanged) or 'light', which swaps the text palette, the ground,
  * the outline colour and the wordmark asset -- never the photo look's own
- * colours, and never the sticker, which stays dark regardless of theme.
+ * colours, and never the sticker, which has its own style.
  *
  * THE BACKDROP AND THE FIT (register D229 addendum 6, founder: "the share
  * is actually not full screen on most mobiles ... Can we, like, extend it
@@ -91,22 +91,23 @@ const CLAMP = 0;
 
 // The share card's own palette. DESIGN_SYSTEM.md whitelists this offline canvas
 // to hold its own values (it is not a screen/component bound by the no-hardcoded-
-// hex rule); every value tracks src/styles/theme.js: the near-black background,
-// the surface ladder, amber for the one key number, and textPrimary/secondary/
-// muted for everything else.
+// hex rule); every value tracks src/styles/theme.js's Graphite dark: the page
+// (paper), the surface ladder, amber for the one key object, and the warm ink
+// and its muted tone for everything else. Until 2026-12-24 these still held
+// the near-black and pure white the app wore before Graphite, so a shared card
+// no longer looked like the app it came from.
 export const DARK_PALETTE = {
-  bg0: '#0D0D0D', bg1: '#141413', bg2: '#191917',
-  surface: '#222220', surface2: '#2A2A27',
-  // `border` tracks theme.js `border` (#6E6E6E), chosen for 3:1 WCAG 1.4.11.
-  border: '#6E6E6E', divider: 'rgba(255,255,255,0.06)',
+  bg0: '#1B1B19', bg1: '#21211E', bg2: '#262623',
+  surface: '#262623', surface2: '#3A3A35',
+  // `border` tracks the control outline (#8A867B), over 3:1 WCAG 1.4.11.
+  border: '#8A867B', divider: 'rgba(255,255,255,0.06)',
   // The hairline between a card's sections, the card-scale twin of theme.js
   // `borderSubtle`: white at a low alpha rather than a flat grey, so the same
   // rule reads on the dark ground and over a scrimmed photo.
   rule: 'rgba(255,255,255,0.16)',
   accent: '#F5A623',
-  // textSecondary tracks theme.js `textSecondary`; textMuted tracks theme.js
-  // `textMuted` (#9C9C9C).
-  text: '#FFFFFF', textSecondary: '#9E9E9E', textMuted: '#9C9C9C',
+  // The ink, and the one muted tone Graphite uses for both quieter roles.
+  text: '#EAE6DD', textSecondary: '#ADA89C', textMuted: '#ADA89C',
 };
 
 // The light share theme (founder, 2026-09-27: "different share themes (light
@@ -129,8 +130,8 @@ export const LIGHT_PALETTE = {
 // The active TEXT palette, chosen per render at the top of drawShareCard:
 // light theme with no photo draws LIGHT_PALETTE; every other combination
 // (dark theme, or any theme over a photo, where the text stays light on the
-// dark scrim) draws DARK_PALETTE. drawSticker never reads this binding -- the
-// sticker stays dark regardless of theme.
+// dark scrim) draws DARK_PALETTE. drawSticker sets its own (params.stickerStyle)
+// and puts this back: the card's theme never reaches it.
 let PALETTE = DARK_PALETTE;
 
 // The card's ground, shown wherever a zoomed-out photo leaves the canvas
@@ -189,7 +190,7 @@ function withUnit(value, unit) {
 // 0.26 since 2026-09-26 (founder: "the logo etc at the bottom a bit bigger too
 // it's very difficult to see what it is"); it was 0.16.
 const MARK_WIDTH_RATIO = 0.26;
-const STICKER_MARK_WIDTH_RATIO = 0.15;
+const STICKER_MARK_WIDTH_RATIO = 0.2;
 // Story 9:16 platform-chrome safe zones (ELITE-SHARE-SPEC pillar 3): nothing
 // meaningful renders in the top 14% (platform header/controls) or the bottom
 // 20% (reply bar / actions).
@@ -600,14 +601,18 @@ function drawPhotoScrim(canvas, Skia, W, H, tone, bands) {
   const bright = t.luminance > SCRIM_LEGIBILITY_LUMINANCE_FLOOR;
   const brightTop = (t.topLuminance != null ? t.topLuminance : t.luminance) > SCRIM_LEGIBILITY_LUMINANCE_FLOOR;
   const deepHex = darkenRgb(t.r, t.g, t.b, (bright || brightTop) ? 0.86 : 0.65);
-  const topAlpha = brightTop ? 0.74 : 0.52;
+  // Deep enough for the small print, not only the title: over a white wall
+  // the date still clears 4.5:1 (worked out from these tones, 2026-12-24).
+  const topAlpha = brightTop ? 0.88 : 0.66;
   const maxAlpha = bright ? 0.9 : 0.8;
   const frac = (v, d) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v / H)) : d);
   const headEnd = frac(bands && bands.headBottom, 0.3);
   const bodyStart = Math.max(headEnd, frac(bands && bands.bodyTop, 0.5));
   const topClear = Math.min(1, headEnd + 0.1);
-  const bottomFrom = Math.min(1, Math.max(topClear, bodyStart - 0.14));
-  const bottomFull = Math.min(1, Math.max(bottomFrom, bodyStart + 0.04));
+  // At full strength by the first line of the numbers, so none of them sits
+  // in the fade.
+  const bottomFrom = Math.min(1, Math.max(topClear, bodyStart - 0.18));
+  const bottomFull = Math.min(1, Math.max(bottomFrom, bodyStart - 0.01));
   const shader = Skia.Shader.MakeLinearGradient(
     { x: W / 2, y: 0 }, { x: W / 2, y: H },
     [
@@ -945,7 +950,8 @@ function drawTitle(cv, Skia, x, w, y, str, size, maxLines, s, font) {
   const f = font(size, 'display');
   const lines = wrapTextCapped(f, str, w, maxLines);
   const lineH = Math.round(size * 1.08 * s);
-  let baseline = y + Math.round(size * 0.98 * s);
+  // A clear step under the label row, so the two never read as one block.
+  let baseline = y + Math.round(size * 1.12 * s);
   lines.forEach((l, i) => {
     text(cv, Skia, l, x, baseline, f, PALETTE.text, 'left');
     if (i < lines.length - 1) baseline += lineH;
@@ -1006,13 +1012,15 @@ function drawRule(cv, Skia, x, w, y, s) {
 
 // Up to four numbers in equal columns, each a value (with its unit) over a
 // plain caption. No boxes, no icons: the columns and the hairlines around
-// the row are the structure.
+// the row are the structure. A caption marked `wrap` takes a second line
+// rather than shrinking out of step with its neighbours.
 function drawStatRow(cv, Skia, x, w, y, stats, valSize, capSize, s, font) {
   const shown = (stats || []).filter((st) => st && st.value !== '' && st.value != null).slice(0, 4);
   if (!shown.length) return y;
   const colW = w / shown.length;
   const valBaseline = y + Math.round(valSize * 0.74 * s);
   const capBaseline = valBaseline + Math.round(valSize * 0.22 * s) + Math.round(capSize * 1.15 * s);
+  let lastBaseline = capBaseline;
   shown.forEach((st, i) => {
     const cx = x + i * colW;
     const maxW = colW - Math.round(20 * s);
@@ -1020,10 +1028,21 @@ function drawStatRow(cv, Skia, x, w, y, stats, valSize, capSize, s, font) {
     let sz = valSize;
     while (valueRunsWidth(font, runs, sz, 'display') > maxW && sz > 20) sz -= 2;
     drawValueRuns(cv, Skia, cx, valBaseline, runs, sz, 'display', PALETTE.text, font);
+    if (st.wrap) {
+      const f = font(capSize, 'regular');
+      const label = String(st.label || '');
+      // Two even lines, never one word left alone on the second.
+      wrapTextCapped(f, label, measure(f, label) > maxW ? Math.min(maxW, measure(f, label) * 0.62) : maxW, 2).forEach((line, k) => {
+        const b = capBaseline + Math.round(capSize * 1.2 * s) * k;
+        text(cv, Skia, line, cx, b, f, PALETTE.textSecondary, 'left');
+        lastBaseline = Math.max(lastBaseline, b);
+      });
+      return;
+    }
     const capFont = fitFont(null, String(st.label || ''), maxW, capSize, (px) => font(px, 'regular'), 12);
     text(cv, Skia, String(st.label || ''), cx, capBaseline, capFont, PALETTE.textSecondary, 'left');
   });
-  return capBaseline + Math.round(capSize * 0.3 * s);
+  return lastBaseline + Math.round(capSize * 0.3 * s);
 }
 
 // One lift as a row, the way the app lists a set: the section label (and an
@@ -1031,7 +1050,9 @@ function drawStatRow(cv, Skia, x, w, y, stats, valSize, capSize, s, font) {
 // the left and the set on the right. A name too long to sit beside the set
 // takes its own line (two at most) with the set under it, so the name the
 // athlete chose is never cut to fit.
-function drawLiftRow(cv, Skia, x, w, y, label, marker, name, value, ovSize, nameSize, valSize, s, font) {
+// With `oneLine` (a list of records, whose rows must keep one height) a name
+// still too long is ended with an ellipsis instead.
+function drawLiftRow(cv, Skia, x, w, y, label, marker, name, value, ovSize, nameSize, valSize, s, font, oneLine = false) {
   let by = y;
   if (label) {
     const baseline = by + Math.round(ovSize * 0.8 * s);
@@ -1052,9 +1073,10 @@ function drawLiftRow(cv, Skia, x, w, y, label, marker, name, value, ovSize, name
   for (let px = nameSize - 1; measure(lineFont, name) > nameMax && px >= minNamePx; px -= 1) {
     lineFont = font(px, 'semibold');
   }
-  if (measure(lineFont, name) <= nameMax) {
+  const line = oneLine && measure(lineFont, name) > nameMax ? withEllipsis(lineFont, name, nameMax) : name;
+  if (measure(lineFont, line) <= nameMax) {
     const baseline = by + Math.round(valSize * 0.76 * s);
-    text(cv, Skia, name, x, baseline, lineFont, PALETTE.text, 'left');
+    text(cv, Skia, line, x, baseline, lineFont, PALETTE.text, 'left');
     text(cv, Skia, value, x + w, baseline, valFont, PALETTE.text, 'right');
     return baseline + Math.round(valSize * 0.26 * s);
   }
@@ -1170,7 +1192,18 @@ function cardSizes(fmt, photo) {
     : fmt === 'portrait'
       ? { overline: 24, title: 58, quote: 32, hero: 138, heroCap: 32, statVal: 60, statCap: 27, liftName: 32, liftVal: 36, gap: 38, headGap: 60 }
       : { overline: 26, title: 64, quote: 34, hero: 160, heroCap: 34, statVal: 64, statCap: 28, liftName: 34, liftVal: 39, gap: 44, headGap: 76 };
-  if (!photo) return base;
+  if (!photo) {
+    // A tall card with no photo has height to spare (founder: "We don't want
+    // to encourage too much blank space"): the small print and the air
+    // between sections take some of it, and layoutCard opens the sections out
+    // over the rest. The title and the lifts keep the sizes the founder set.
+    // The main number is larger here, where it has a whole screen to stand
+    // on, and still well under the 230 he called too large (2026-09-26).
+    // sweep-allow off-token-spacing: pixels on the 1080-wide exported canvas, not screen spacing
+    return fmt === 'story'
+      ? { ...base, overline: 29, hero: 200, heroCap: 40, statVal: 80, statCap: 33, gap: 52, headGap: 80 }
+      : base;
+  }
   return {
     ...base,
     title: Math.round(base.title * 0.86),
@@ -1199,7 +1232,9 @@ function bodyFormat(p) {
  * Without a photo the head, body and footer sit together as one outlined
  * panel, centred and inside the band (frameBand), so no format ends on an empty band
  * above the footer (the dead zone the share-card audit measured on the
- * square). With a photo the head stays at the top of the panel and the body
+ * square). On a tall format that panel is the height between the parts of the
+ * screen Instagram and Snapchat cover: the title at its top, the mark at its
+ * foot, and the numbers opened out (`air`) and centred between them. With a photo the head stays at the top of the panel and the body
  * and footer at the bottom, so the middle of the photo stays clear for what
  * the athlete framed there; the scrim is then drawn from where the text
  * actually is. The hero numeral is the one flexible element: when the
@@ -1207,12 +1242,18 @@ function bodyFormat(p) {
  * the title drop to one line. `fitsFull` says whether it fitted without the
  * title losing a line, which is what a further top lift must keep.
  */
+const TALL_AIR_MAX = 2.2; // how far a tall card's sections open out
 function layoutCard(W, H, s, p, drawHead, drawBody, wordmark) {
   const fmt = bodyFormat(p);
   const photo = hasPhoto();
   const pad = Math.round(W * 0.074);
   const inset = frameInset(pad);
-  const band = frameBand(W, H, p.isSquare, pad);
+  const tall = fmt === 'story' && !photo;
+  const safe = frameBand(W, H, p.isSquare, pad);
+  const band = tall ? {
+    top: Math.max(safe.top, Math.round(H * STORY_TOP_SAFE_RATIO)),
+    bottom: Math.min(safe.bottom, H - Math.round(H * STORY_SAFE_BOTTOM_RATIO)),
+  } : safe;
   const z = cardSizes(fmt, photo);
   const gap = Math.round(z.headGap * s);
   // The footer's hairline sits one section gap under the body, like the
@@ -1236,10 +1277,25 @@ function layoutCard(W, H, s, p, drawHead, drawBody, wordmark) {
     compact = true;
     headH = drawHead(noop, 0, compact);
   }
+  let air = 1;
+  while (tall && fitsFull && air < TALL_AIR_MAX) {
+    const next = Math.round((air + 0.1) * 10) / 10;
+    const h = drawBody(noop, 0, scale, next);
+    if (headH + gap + h > available) break;
+    air = next;
+    bodyH = h;
+  }
   let top;
   let bodyY;
   let footerY;
-  if (photo) {
+  if (tall) {
+    top = band.top;
+    footerY = band.bottom - inset - footBlock;
+    const from = top + inset + headH;
+    // The numbers sit in the middle of what is left, never closer to the
+    // title than its own gap.
+    bodyY = Math.max(from + gap, from + Math.round((footerY - from - bodyH) / 2));
+  } else if (photo) {
     top = band.top;
     footerY = band.bottom - inset - footBlock;
     bodyY = Math.max(top + inset + headH + gap, footerY - footGap - bodyH);
@@ -1258,6 +1314,7 @@ function layoutCard(W, H, s, p, drawHead, drawBody, wordmark) {
     headH,
     bodyY,
     scale,
+    air,
     compact,
     fitsFull,
     footerY,
@@ -1270,7 +1327,7 @@ function composeCard(canvas, Skia, W, H, s, p, drawHead, drawBody, font, wordmar
   const L = layoutCard(W, H, s, p, drawHead, drawBody, wordmark);
   drawBackground(canvas, Skia, W, H, { headBottom: L.headY + L.headH, bodyTop: L.bodyY }, L.frame, s);
   drawHead(canvas, L.headY, L.compact);
-  drawBody(canvas, L.bodyY, L.scale);
+  drawBody(canvas, L.bodyY, L.scale, L.air);
   drawFooter(canvas, Skia, W, H, L.pad, p.isSquare, s, font, wordmark, L.footerY);
   return L.frame;
 }
@@ -1283,18 +1340,43 @@ function composeCard(canvas, Skia, W, H, s, p, drawHead, drawBody, font, wordmar
 // which is bestPRPerExercise's output - one entry per LIFT, not one per
 // record - so the label says what it counts. "Total lifted" is the workout
 // summary's own label for the same number.
+//
+// `mainNumber` is the person's own choice on the share screen ('total',
+// 'bests' or 'sets'): a lone "1" is a real fact but says nothing at the size
+// a friend first sees it, so the screen opens on the total lifted and the new
+// bests move to the row beneath. A choice this workout has no number for, or
+// a caller that sends none, falls through the order the card has always used.
 function sessionHeroInfo(p, unit) {
-  if (p.prCount > 0) {
-    return {
-      value: String(p.prCount),
-      unit: '',
-      label: p.prCount === 1 ? 'Lift with a new best' : 'Lifts with a new best',
-    };
+  const bests = p.prCount > 0 ? {
+    kind: 'bests',
+    value: String(p.prCount),
+    unit: '',
+    label: p.prCount === 1 ? 'Lift with a new best' : 'Lifts with a new best',
+  } : null;
+  const total = p.showVolume && (p.tonnage || 0) > 0 ? {
+    kind: 'total', value: Math.round(p.tonnage).toLocaleString('en-GB'), unit: unitWord(unit), label: 'Total lifted',
+  } : null;
+  const sets = { kind: 'sets', value: String(p.workingSets || 0), unit: '', label: 'Working sets' };
+  if (p.mainNumber === 'total' && total) return total;
+  if (p.mainNumber === 'sets' && p.workingSets > 0) return sets;
+  return bests || total || sets;
+}
+
+// The row of numbers under (or beside) the hero, never repeating it. Below
+// one minute there is no honest time to show, so the column is omitted rather
+// than faked as "0 min".
+function sessionStats(p, unit, heroKind) {
+  const stats = [];
+  if (heroKind !== 'sets') stats.push({ label: 'Sets', value: String(p.workingSets || 0) });
+  if ((p.duration || 0) >= 1) stats.push({ label: 'Time', value: String(p.duration), unit: 'min' });
+  if (heroKind !== 'total' && p.showVolume && (p.tonnage || 0) > 0) {
+    stats.push({ label: 'Total lifted', value: Math.round(p.tonnage).toLocaleString('en-GB'), unit: unitWord(unit) });
   }
-  if (p.showVolume && (p.tonnage || 0) > 0) {
-    return { value: Math.round(p.tonnage).toLocaleString('en-GB'), unit: unitWord(unit), label: 'Total lifted' };
+  if (heroKind !== 'bests' && p.prCount > 0) {
+    stats.push({ label: p.prCount === 1 ? 'Lift with a new best' : 'Lifts with a new best', value: String(p.prCount), wrap: true });
   }
-  return { value: String(p.workingSets || 0), unit: '', label: 'Working sets' };
+  if (stats.length < 3 && p.exerciseCount > 0) stats.push({ label: 'Exercises', value: String(p.exerciseCount) });
+  return stats.slice(0, 3);
 }
 
 // A lifted weight as the app writes it: "1,002.5 kg". The one weight producer
@@ -1326,13 +1408,14 @@ export function setString(weight, reps, unit) {
 // off, the reps alone.
 export function prHeroRuns(weight, reps, unit, showWeight) {
   if (!showWeight) return [{ t: String(reps || '-'), ratio: 1 }, { t: 'reps', ratio: 0.3 }];
-  const full = setString(weight || '-', reps, unit);
-  const nb = full.indexOf(NBSP);
-  const times = reps ? full.indexOf(TIMES, nb) : -1;
-  const fig = full.slice(0, nb);
-  const unitRun = full.slice(nb, times === -1 ? undefined : times);
-  const runs = [{ t: fig, ratio: 1 }, { t: unitRun, ratio: 0.3, glued: true }];
-  if (times !== -1) runs.push({ t: full.slice(times), ratio: 0.56, glued: true });
+  return setRuns(weightString(weight || '-', unit), reps);
+}
+
+// A weight weightString has already written, and its reps, as those runs.
+function setRuns(written, reps) {
+  const nb = written.indexOf(NBSP);
+  const runs = [{ t: written.slice(0, nb), ratio: 1 }, { t: written.slice(nb), ratio: 0.3, glued: true }];
+  if (reps) runs.push({ t: `${TIMES}${reps}`, ratio: 0.56, glued: true });
   return runs;
 }
 
@@ -1346,12 +1429,7 @@ function sessionParts(Skia, W, p, s, font) {
   const unit = p.units || 'kg';
   const hero = sessionHeroInfo(p, unit);
 
-  const stats = [{ label: 'Sets', value: String(p.workingSets || 0) }];
-  // Below one minute there is no honest time to show, so the column is
-  // omitted rather than faked as "0 min".
-  if ((p.duration || 0) >= 1) stats.push({ label: 'Time', value: String(p.duration), unit: 'min' });
-  if (p.showVolume && (p.tonnage || 0) > 0 && p.prCount > 0) stats.push({ label: 'Total lifted', value: Math.round(p.tonnage).toLocaleString('en-GB'), unit: unitWord(unit) });
-  else if (p.exerciseCount > 0) stats.push({ label: 'Exercises', value: String(p.exerciseCount) });
+  const stats = sessionStats(p, unit, hero.kind);
 
   // The lifts the athlete chose on the share screen, in the screen's order
   // (none when they chose none). There is no exercise-name line any more:
@@ -1367,8 +1445,8 @@ function sessionParts(Skia, W, p, s, font) {
   // One label over the lifts: "TOP LIFT" for one, "TOP LIFTS" for more
   // (founder, 2026-09-26: "Top Lift if only one selected Top Lifts if they
   // select more than one").
-  const bodyWith = (lifts) => (cv, y, scale) => {
-    const gap = Math.round(z.gap * s);
+  const bodyWith = (lifts) => (cv, y, scale, air = 1) => {
+    const gap = Math.round(z.gap * air * s);
     let by = drawHero(cv, Skia, pad, cw, y, [{ t: hero.value, ratio: 1 }, { t: hero.unit, ratio: 0.3 }], hero.label, Math.round(z.hero * scale), z.heroCap, p.isSquare, s, font);
     if (p.highlights && p.highlights.length) by = drawHighlights(cv, Skia, pad, cw, by + Math.round(gap * 0.5), p.highlights.map((l) => highlightUnderHero(l, hero.label)), z.heroCap, s, font);
     by = drawRule(cv, Skia, pad, cw, by + gap, s) + gap;
@@ -1415,6 +1493,163 @@ function liftsThatFit(W, H, s, p, drawHead, bodyWith, lifts, wordmark) {
   let n = Math.min(1, lifts.length);
   while (n < lifts.length && layoutCard(W, H, s, p, drawHead, bodyWith(lifts.slice(0, n + 1)), wordmark).fitsFull) n += 1;
   return n;
+}
+
+// ── the muscles trained ─────────────────────────────────────────────────────
+
+// The app's own front and back figure (BodyDiagramHeatmap's paths, handed in
+// as `p.figure` so this file stays import-free), the trained muscles in the
+// card's one amber: full strength for the most trained, quieter for the rest.
+// Drawn from (x, y) at `h` tall. `bare` (a sticker with nothing behind it)
+// draws the body in the lettering's own tone, so it shows on any photo the
+// words show on; so does a card over a photo.
+const FIGURE_GAP = 22; // between the two views, in figure units
+const FIGURE_SIDE = 24; // the empty margin each side of a view, trimmed off
+function figureWidth(figure, h) {
+  if (!figure || !(figure.height > 0)) return 0;
+  return Math.round((((figure.width - FIGURE_SIDE * 2) * 2 + FIGURE_GAP) * h) / figure.height);
+}
+function drawFigure(cv, Skia, x, y, h, figure, muscles, bare = false) {
+  if (!figure || !(figure.height > 0) || !Skia.Path || typeof Skia.Path.MakeFromSVGString !== 'function') return;
+  const k = h / figure.height;
+  const share = {};
+  (muscles || []).forEach((m) => { share[m.key] = Math.min(1, Math.max(0, Number(m.share) || 0)); });
+  const accent = PALETTE.accent === LIGHT_PALETTE.accent ? LIGHT_OUTLINE : PALETTE.accent;
+  const body = paintFor(Skia, bare ? rgba(PALETTE.text, 0.3) : PALETTE.surface2, FILL);
+  const quiet = paintFor(Skia, bare ? rgba(PALETTE.text, 0.26) : PALETTE.rule, FILL);
+  [figure.front, figure.back].forEach((view, i) => {
+    cv.save();
+    try {
+      cv.translate(x + (i * (figure.width - FIGURE_SIDE * 2 + FIGURE_GAP) - FIGURE_SIDE) * k, y);
+      cv.scale(k, k);
+      view.silhouette.forEach((d) => {
+        const path = Skia.Path.MakeFromSVGString(d);
+        if (path) cv.drawPath(path, body);
+      });
+      view.muscles.forEach(([key, d]) => {
+        const path = Skia.Path.MakeFromSVGString(d);
+        if (!path) return;
+        cv.drawPath(path, share[key] > 0 ? paintFor(Skia, rgba(accent, 0.38 + 0.62 * share[key]), FILL) : quiet);
+      });
+    } finally { cv.restore(); }
+  });
+}
+
+// The muscles as rows, most trained first: the name on the left, its sets on
+// the right and, with `bars`, a thin line under both for its share of the
+// most trained. The rows open out to fill `h`, growing by a third at most, and
+// a list too short to fill it sits in the middle of it. Never more than
+// LIST_ROWS_MAX; the rest are counted in a last quiet line.
+const LIST_ROWS_MAX = 6;
+function drawMuscleRows(cv, Skia, x, w, y, h, muscles, size, s, font, { bars = false, heading = '', headingSize = 0 } = {}) {
+  const headH = heading ? Math.round(headingSize * 1.9 * s) : 0;
+  const least = Math.round(size * (bars ? 1.6 : 1.4) * s);
+  const slots = Math.max(1, Math.floor((h - headH) / least));
+  const all = muscles.length;
+  let n = Math.min(LIST_ROWS_MAX, all, slots);
+  if (n < all && n > 1 && n + 1 > slots) n -= 1; // room for the count
+  const lines = n + (n < all ? 1 : 0);
+  const rowH = Math.min(Math.round((h - headH) / lines), Math.round(size * (bars ? 2.7 : 1.72) * s));
+  const px = Math.max(size, Math.min(Math.round(size * 1.3), Math.round((rowH / s) * 0.5)));
+  const used = headH + rowH * lines;
+  let top = y + (bars ? Math.max(0, Math.round((h - used) / 2)) : 0);
+  if (heading) {
+    const f = fitOverline(font, heading, w, headingSize, s);
+    textTracked(cv, Skia, f.label, x, top + Math.round(headingSize * 0.8 * s), f.font, PALETTE.textSecondary, 'left', f.tracking);
+    top += headH;
+  }
+  const accent = PALETTE.accent === LIGHT_PALETTE.accent ? LIGHT_OUTLINE : PALETTE.accent;
+  const barH = Math.max(1, Math.round(5 * s));
+  muscles.slice(0, n).forEach((m, i) => {
+    const baseline = top + rowH * i + Math.round(rowH * (bars ? 0.5 : 0.66));
+    const vf = font(px, 'display');
+    const v = String(m.sets);
+    text(cv, Skia, v, x + w, baseline, vf, PALETTE.text, 'right');
+    const nameMax = w - measure(vf, v) - Math.round(14 * s);
+    const nf = fitFont(null, m.name, nameMax, px, (q) => font(q, 'medium'), 20);
+    text(cv, Skia, wrapTextCapped(nf, m.name, nameMax, 1)[0], x, baseline, nf, PALETTE.text, 'left');
+    if (bars) {
+      const by = baseline + Math.round(px * 0.42 * s);
+      const share = Math.min(1, Math.max(0.04, Number(m.share) || 0));
+      fillRRect(cv, Skia, x, by, w, barH, barH / 2, PALETTE.rule);
+      fillRRect(cv, Skia, x, by, Math.max(barH, Math.round(w * share)), barH, barH / 2, rgba(accent, 0.38 + 0.62 * share));
+    }
+  });
+  if (n < all) {
+    text(cv, Skia, `and ${all - n} more`, x, top + rowH * n + Math.round(rowH * (bars ? 0.5 : 0.66)), font(Math.round(size * 0.9), 'regular'), PALETTE.textSecondary, 'left');
+  }
+}
+
+function drawMuscles(canvas, Skia, W, H, p, s, font, wordmark) {
+  const fmt = bodyFormat(p);
+  const photo = hasPhoto();
+  const pad = Math.round(W * 0.074);
+  const cw = W - pad * 2;
+  const z = cardSizes(fmt, photo);
+  const unit = p.units || 'kg';
+  const muscles = (p.muscles || []).filter((m) => m && m.sets > 0);
+  const stats = sessionStats(p, unit, null);
+  const { drawHead } = sessionParts(Skia, W, p, s, font);
+  const baseH = (fmt === 'square' ? 440 : fmt === 'portrait' ? 600 : 740) * (photo ? 0.58 : 1);
+  const drawBody = (cv, y, scale, air = 1) => {
+    const gap = Math.round(z.gap * air * s);
+    const figH = Math.round(baseH * scale * s);
+    const figW = figureWidth(p.figure, figH);
+    drawFigure(cv, Skia, pad, y, figH, p.figure, muscles, photo);
+    const colGap = Math.round(44 * s);
+    const rx = pad + figW + colGap;
+    const rw = cw - figW - colGap;
+    drawMuscleRows(cv, Skia, rx, rw, y, figH, muscles, photo ? z.liftName - 4 : z.liftName, s, font, {
+      bars: true, heading: 'Sets by muscle', headingSize: z.overline,
+    });
+    let by = y + figH;
+    if (stats.length) {
+      by = drawRule(cv, Skia, pad, cw, by + gap, s) + gap;
+      by = drawStatRow(cv, Skia, pad, cw, by, stats, z.statVal, z.statCap, s, font);
+    }
+    return by;
+  };
+  return composeCard(canvas, Skia, W, H, s, p, drawHead, drawBody, font, wordmark);
+}
+
+// ── every new best of the session ─────────────────────────────────────────────
+
+function recordsParts(Skia, W, p, s, font) {
+  const pad = Math.round(W * 0.074);
+  const cw = W - pad * 2;
+  const z = cardSizes(bodyFormat(p), hasPhoto());
+  const unit = p.units || 'kg';
+  const records = (p.records || []).filter((r) => r && r.exerciseName);
+  const n = records.length;
+  const { drawHead } = sessionParts(Skia, W, p, s, font);
+  const bodyWith = (shown) => (cv, y, scale, air = 1) => {
+    const gap = Math.round(z.gap * air * s);
+    let by = drawHero(cv, Skia, pad, cw, y, [{ t: String(n), ratio: 1 }], n === 1 ? 'Lift with a new best' : 'Lifts with a new best', Math.round(z.hero * scale), z.heroCap, p.isSquare, s, font);
+    by = drawRule(cv, Skia, pad, cw, by + gap, s) + gap;
+    records.slice(0, shown).forEach((r, i) => {
+      const value = p.showPRWeight === false ? `${r.reps || '-'} reps` : setString(r.weight, r.reps, unit);
+      by = drawLiftRow(cv, Skia, pad, cw, i > 0 ? by + Math.round(gap * 0.6) : by, '', '', r.exerciseName, value, z.overline, z.liftName, z.liftVal, s, font, true);
+    });
+    if (shown < n) by = drawParagraph(cv, Skia, pad, cw, by + Math.round(gap * 0.5), `and ${n - shown} more`, z.heroCap - 4, 1, s, font);
+    return by;
+  };
+  return { records, drawHead, bodyWith };
+}
+
+// How many of the records the card has room for, decided at the 1080 design
+// width like the top lifts, so the preview and the saved image always agree.
+function recordCount(Skia, typefaces, wordmark, p) {
+  const W = 1080;
+  const H = cardHeight(W, p.isSquare, p.aspect, p.fullAspect);
+  const { records, drawHead, bodyWith } = recordsParts(Skia, W, p, 1, makeFonts(Skia, typefaces, 1));
+  let n = Math.min(LIST_ROWS_MAX, records.length);
+  while (n > 1 && !layoutCard(W, H, 1, p, drawHead, bodyWith(n), wordmark).fitsFull) n -= 1;
+  return n;
+}
+
+function drawRecords(canvas, Skia, W, H, p, s, font, wordmark, shown) {
+  const { drawHead, bodyWith } = recordsParts(Skia, W, p, s, font);
+  return composeCard(canvas, Skia, W, H, s, p, drawHead, bodyWith(shown), font, wordmark);
 }
 
 function drawPR(canvas, Skia, W, H, p, s, font, wordmark) {
@@ -1731,6 +1966,9 @@ export function drawShareCard(canvas, {
   THEME = params.theme === 'light' ? 'light' : 'dark';
   WORDMARK_DARK = wordmarkDark || null;
   PALETTE = (THEME === 'light' && !hasPhoto()) ? LIGHT_PALETTE : DARK_PALETTE;
+  // Over a photo the quiet lines take the ink at a high alpha: the muted tone
+  // was chosen for the app's own dark ground, not for a scrimmed picture.
+  if (hasPhoto()) PALETTE = { ...PALETTE, textSecondary: rgba(PALETTE.text, 0.86), textMuted: rgba(PALETTE.text, 0.86) };
   // Every card type drives its own aspect presets ('square' | 'portrait' |
   // 'story' | 'full') via params.aspect (ELITE-SHARE-SPEC pillar 3/#4);
   // callers that pass no aspect keep the legacy isSquare boolean untouched.
@@ -1753,6 +1991,8 @@ export function drawShareCard(canvas, {
     if (params.cardType === 'pr') frame = drawPR(canvas, Skia, W, H, p, s, font, wordmark);
     else if (params.cardType === 'milestone') frame = drawMilestone(canvas, Skia, W, H, p, s, font, wordmark);
     else if (params.cardType === 'weekly') frame = drawWeeklyRecap(canvas, Skia, W, H, p, s, font, wordmark);
+    else if (params.cardType === 'muscles') frame = drawMuscles(canvas, Skia, W, H, p, s, font, wordmark);
+    else if (params.cardType === 'records') frame = drawRecords(canvas, Skia, W, H, p, s, font, wordmark, recordCount(Skia, typefaces, wordmark, p));
     else if (params.cardType === 'beforeAfter') frame = drawBeforeAfter(canvas, Skia, W, H, p, s, font, wordmark, photos);
     else frame = drawSession(canvas, Skia, W, H, p, s, font, wordmark, sessionLiftCount(Skia, typefaces, wordmark, p));
   } catch (e) {
@@ -1831,13 +2071,13 @@ function drawMinimalFallbackCard(canvas, Skia, W, H, p, s, font, wordmark) {
 
 // ── sticker export (ELITE-SHARE-SPEC pillar 3, Strava Sticker Stats) ──────
 //
-// A transparent-background PNG carrying just the compact stat block + a small
-// trailing mark, meant to be pasted onto the user's OWN story/photo rather
-// than shared as a full card. It is deliberately small in scope: no
-// background, no template picker -- just the strongest single number the
-// moment has, drawn once, the same way every time. The 2026-09-26 restyle
-// gives it the app's card material (the dark surface with a hairline edge)
-// in place of the amber outline and amber side rail.
+// A transparent-background PNG meant to be pasted onto the person's OWN story
+// or photo rather than shared as a full card. params.stickerStyle picks how it
+// sits there: 'light' (light lettering, nothing behind it, for a dark photo),
+// 'dark' (dark lettering, for a bright one) or 'panel' (the app's dark card
+// surface behind it, for a busy one). A caller that sends none gets the panel,
+// which is what the sticker always was. Its choice of colours is its own: the
+// card's light/dark theme never touches it.
 //
 // SUPPRESSION LAW: a sticker has NO data path of its own. `stickerContentFor`
 // reads ONLY fields already present on the caller's `params` object -- the
@@ -1856,73 +2096,72 @@ function drawMinimalFallbackCard(canvas, Skia, W, H, p, s, font, wordmark) {
 function stickerContentFor(cardType, p) {
   const unit = p.units || 'kg';
   if (cardType === 'pr') {
-    const value = p.showPRWeight
-      ? weightString(p.weight || '-', p.units || 'kg')
-      : `${p.reps || '-'} reps`;
-    return { value, label: 'Personal record', sub: p.exerciseName || '' };
+    return {
+      title: p.exerciseName || '',
+      label: 'Personal record',
+      runs: p.showPRWeight === false ? prHeroRuns('', p.reps, unit, false) : setRuns(weightString(p.weight || '-', p.units || 'kg'), p.reps),
+      note: p.showPrevBest && p.previousBest ? `Previous best: ${weightString(p.previousBest, unit)}` : '',
+    };
   }
   if (cardType === 'milestone') {
-    if (p.heroValue) {
-      return { value: String(p.heroValue), label: (p.heroUnit || p.eyebrow || 'Milestone'), sub: p.title || '' };
-    }
-    if (p.title) return { value: p.title, label: p.eyebrow || 'Milestone', sub: '', plain: true };
+    if (p.heroValue) return { title: p.title || '', label: p.heroUnit || p.eyebrow || 'Milestone', runs: [{ t: String(p.heroValue), ratio: 1 }] };
+    if (p.title) return { title: '', label: p.eyebrow || 'Milestone', runs: [{ t: String(p.title), ratio: 1 }], plain: true };
     return null;
   }
   if (cardType === 'weekly') {
     if (p.hero && p.hero.value) {
       const label = [p.hero.heading, p.hero.context].filter(Boolean).join(' · ') || 'This week';
-      return { value: p.hero.value, label, sub: p.tierLabel || '' };
+      return { title: p.tierLabel || '', label, runs: [{ t: String(p.hero.value), ratio: 1 }] };
     }
     if (p.bestLift && p.bestLift.weight) {
       const bl = p.bestLift;
-      return { value: weightString(bl.weight, bl.units || 'kg'), label: 'Best lift', sub: bl.exerciseName || '' };
+      return { title: bl.exerciseName || '', label: 'Best lift', runs: [{ t: weightString(bl.weight, bl.units || 'kg'), ratio: 1 }] };
     }
     const stats = p.stats || [];
     if (stats.length && stats[0].value) {
-      return { value: String(stats[0].value), label: String(stats[0].label || ''), sub: p.tierLabel || '' };
+      return { title: p.tierLabel || '', label: String(stats[0].label || ''), runs: [{ t: String(stats[0].value), ratio: 1 }] };
     }
     return null;
   }
   if (cardType === 'beforeAfter') {
     if (!p.elapsedLabel) return null;
-    return { value: String(p.elapsedLabel), label: 'Progress', sub: '' };
+    return { title: '', label: 'Progress', runs: [{ t: String(p.elapsedLabel), ratio: 1 }] };
   }
-  // session (and any unrecognised type, matching drawShareCard's own default).
-  const heroInfo = sessionHeroInfo(p, unit);
-  if (!heroInfo.value || heroInfo.value === '0') return null;
-  return { value: heroInfo.value, unit: heroInfo.unit, label: heroInfo.label, sub: p.sessionName || '' };
+  if (cardType === 'muscles') {
+    const muscles = (p.muscles || []).filter((m) => m && m.sets > 0);
+    return muscles.length ? { title: p.sessionName || '', muscles } : null;
+  }
+  // session, records (and any unrecognised type, matching drawShareCard's own
+  // default). The records sticker leads with the new bests.
+  const hero = sessionHeroInfo(cardType === 'records' ? { ...p, mainNumber: 'bests' } : p, unit);
+  if (!hero.value || hero.value === '0') return null;
+  return {
+    title: p.sessionName || '', label: hero.label, runs: [{ t: hero.value, ratio: 1 }, { t: hero.unit, ratio: 0.34 }],
+    stats: sessionStats(p, unit, hero.kind),
+  };
 }
 
-// A small trailing mark, proportioned like the main footer's but smaller
-// again -- the sticker's own quiet signature (D109-1 "small trailing mark",
-// keeping MARK_WIDTH_RATIO-style proportionality on a second, sticker-scaled
-// ratio).
-function drawStickerMark(canvas, Skia, width, panelH, pad, s, font, wordmark) {
+// The sticker's one quiet signature line: the mark, and the address beside it.
+// Returns the line's top.
+function drawStickerMark(canvas, Skia, x, bottom, width, s, font, mark) {
   const markW = width * STICKER_MARK_WIDTH_RATIO;
-  const hasMark = !!(wordmark && wordmark.width && wordmark.height && wordmark.width() && wordmark.height());
-  const markH = hasMark ? Math.round(markW / (wordmark.width() / wordmark.height())) : Math.round(16 * s);
-  const urlFont = font(15, 'regular');
-  const urlStr = 'volyume.app';
-  const gap = Math.round(8 * s);
-  const totalW = (hasMark ? markW + gap : 0) + measure(urlFont, urlStr);
-  const x0 = width - pad - totalW;
-  const y0 = panelH - Math.round(pad * 0.55) - markH;
+  const hasMark = !!(mark && mark.width && mark.height && mark.width() && mark.height());
+  const markH = hasMark ? Math.round(markW / (mark.width() / mark.height())) : Math.round(18 * s);
+  const urlFont = font(18, 'regular');
   if (hasMark) {
-    const p = Skia.Paint(); p.setAntiAlias(true); p.setAlphaf(0.72);
+    const p = Skia.Paint(); p.setAntiAlias(true);
     canvas.drawImageRect(
-      wordmark,
-      Skia.XYWHRect(0, 0, wordmark.width(), wordmark.height()),
-      Skia.XYWHRect(x0, y0, markW, markH),
+      mark,
+      Skia.XYWHRect(0, 0, mark.width(), mark.height()),
+      Skia.XYWHRect(x, bottom - markH, markW, markH),
       p,
     );
   }
-  const urlX = x0 + (hasMark ? markW + gap : 0);
-  // The sticker stays dark regardless of theme, so it reads DARK_PALETTE
-  // directly rather than the mutable, theme-aware PALETTE binding.
-  text(canvas, Skia, urlStr, urlX, y0 + markH * 0.82, urlFont, DARK_PALETTE.textMuted, 'left');
+  text(canvas, Skia, 'volyume.app', x + (hasMark ? markW + Math.round(14 * s) : 0), bottom - markH / 2 + urlFont.getSize() * 0.34, urlFont, PALETTE.textMuted, 'left');
+  return bottom - markH;
 }
 
-/** The sticker panel's pixel height for a given width (fixed compact ratio). */
+/** The sticker's pixel height for a given width (fixed compact ratio). */
 export function stickerHeight(width) {
   return Math.round(width * 0.56);
 }
@@ -1937,48 +2176,81 @@ export function stickerHeight(width) {
  *   would receive (buildParams output) -- already gated upstream
  * @param deps.typefaces { regular, bold } SkTypeface (plus the optional Inter faces)
  * @param deps.wordmark SkImage logo, or null
+ * @param deps.wordmarkDark SkImage dark-lettered logo for the dark lettering,
+ *   or null (falls back to deps.wordmark)
  */
 export function drawSticker(canvas, {
-  Skia, width, params, typefaces, wordmark,
+  Skia, width, params, typefaces, wordmark, wordmarkDark = null,
 }) {
   const s = width / 700;
   const H = stickerHeight(width);
   const font = makeFonts(Skia, typefaces, s);
-  const pad = Math.round(width * 0.08);
-  const r = Math.round(28 * s);
-
-  // No drawBackground call: an untouched offscreen Surface starts fully
-  // transparent on both the device and CanvasKit-in-Node runtimes, and the
-  // rounded panel below is the ONLY opaque content, so the sticker can sit
-  // directly on the user's own photo.
-  // The sticker stays dark regardless of theme (it is pasted onto the
-  // athlete's own photo/story, not a card the theme picker touches), so
-  // every colour below reads DARK_PALETTE directly, never the mutable,
-  // theme-aware PALETTE binding.
-  fillRRect(canvas, Skia, 0, 0, width, H, r, rgba(DARK_PALETTE.bg0, 0.84));
-  strokeRRect(canvas, Skia, 0, 0, width, H, r, DARK_PALETTE.rule, Math.max(1, 1.5 * s));
-
-  const content = stickerContentFor(params.cardType, params);
-  const textX = pad;
-  const maxW = width - pad * 2;
-  if (content && content.value) {
-    const labelY = Math.round(H * 0.3);
-    if (content.label) {
-      const lf = fitOverline(font, content.label, maxW, 17, s);
-      textTracked(canvas, Skia, lf.label, textX, labelY, lf.font, DARK_PALETTE.textSecondary, 'left', lf.tracking);
+  const style = params.stickerStyle === 'light' || params.stickerStyle === 'dark' ? params.stickerStyle : 'panel';
+  const panel = style === 'panel';
+  // With nothing behind it the lettering runs to the picture's edge, so the
+  // person places the words themselves, not a margin round them.
+  const pad = Math.round(width * (panel ? 0.055 : 0.02));
+  const savedPalette = PALETTE;
+  PALETTE = style === 'dark' ? LIGHT_PALETTE : DARK_PALETTE;
+  // Straight on a photo there is no ground to promise the muted tone its
+  // contrast, so the small print takes the full lettering colour.
+  if (!panel) PALETTE = { ...PALETTE, textSecondary: PALETTE.text, textMuted: PALETTE.text };
+  try {
+    // No drawBackground call: an untouched offscreen Surface starts fully
+    // transparent on both the device and CanvasKit-in-Node runtimes.
+    if (panel) {
+      const r = Math.round(28 * s);
+      fillRRect(canvas, Skia, 0, 0, width, H, r, rgba(DARK_PALETTE.bg0, 0.84));
+      strokeRRect(canvas, Skia, 0, 0, width, H, r, DARK_PALETTE.rule, Math.max(1, 1.5 * s));
     }
-    const runs = [{ t: String(content.value), ratio: 1 }, { t: content.unit || '', ratio: 0.34 }];
-    let sz = 84;
-    const weight = content.plain ? 'display' : 'displayHeavy';
-    while (valueRunsWidth(font, runs, sz, weight) > maxW && sz > 34) sz -= 4;
-    const valY = labelY + Math.round(sz * 0.9 * s);
-    drawValueRuns(canvas, Skia, textX, valY, runs, sz, weight, content.plain ? DARK_PALETTE.text : DARK_PALETTE.accent, font);
-    if (content.sub) {
-      const subFont = font(19, 'medium');
-      const subLine = wrapTextCapped(subFont, content.sub, maxW * 0.62, 1)[0];
-      text(canvas, Skia, subLine, textX, valY + Math.round(40 * s), subFont, DARK_PALETTE.textSecondary, 'left');
+    const w = width - pad * 2;
+    const content = stickerContentFor(params.cardType, params);
+    const markTop = drawStickerMark(canvas, Skia, pad, H - pad, width, s, font, style === 'dark' && wordmarkDark ? wordmarkDark : wordmark);
+    if (!content) return { width, height: H };
+    const room = markTop - pad;
+
+    if (content.muscles) {
+      const figH = H - pad * 2;
+      const figW = figureWidth(params.figure, figH);
+      drawFigure(canvas, Skia, width - pad - figW, pad, figH, params.figure, content.muscles, !panel);
+      const cw = w - figW - Math.round(36 * s);
+      const tf = font(28, 'display');
+      const lines = wrapTextCapped(tf, content.title, cw, 2);
+      lines.forEach((l, i) => text(canvas, Skia, l, pad, pad + Math.round((24 + i * 32) * s), tf, PALETTE.text, 'left'));
+      const top = pad + Math.round((lines.length * 32 + 8) * s);
+      drawMuscleRows(canvas, Skia, pad, cw, top, markTop - Math.round(16 * s) - top, content.muscles, 24, s, font);
+      return { width, height: H };
     }
+
+    // Measured first on the no-op canvas, then centred in the room above the
+    // mark, so a sticker with less to say has no empty band.
+    const heroFace = content.plain ? 'display' : 'displayHeavy';
+    const stats = content.stats || [];
+    let heroSize = stats.length ? (panel ? 82 : 92) : 112;
+    while (valueRunsWidth(font, content.runs, heroSize, heroFace) > w && heroSize > 34) heroSize -= 4;
+    const drawBody = (cv, top) => {
+      let y = top;
+      if (content.title) {
+        const f = fitFont(null, content.title, w, 32, (px) => font(px, 'display'), 26);
+        text(cv, Skia, wrapTextCapped(f, content.title, w, 1)[0], pad, y + Math.round(27 * s), f, PALETTE.text, 'left');
+        y += Math.round(52 * s);
+      }
+      const base = y + Math.round(heroSize * 0.74 * s);
+      drawValueRuns(cv, Skia, pad, base, content.runs, heroSize, heroFace, content.plain ? PALETTE.text : PALETTE.accent, font);
+      const lf = fitFont(null, content.label, w, 24, (px) => font(px, 'medium'), 14);
+      y = base + Math.round(42 * s);
+      text(cv, Skia, content.label, pad, y, lf, PALETTE.text, 'left');
+      if (content.note) {
+        y += Math.round(32 * s);
+        text(cv, Skia, content.note, pad, y, font(20, 'regular'), PALETTE.text, 'left');
+      }
+      if (stats.length) y = drawStatRow(cv, Skia, pad, w, y + Math.round(22 * s), stats, 38, 19, s, font);
+      return y;
+    };
+    const h = drawBody(makeNoopCanvas(), 0);
+    drawBody(canvas, pad + Math.max(0, Math.round((room - Math.round(14 * s) - h) / 2)));
+  } finally {
+    PALETTE = savedPalette;
   }
-  drawStickerMark(canvas, Skia, width, H, pad, s, font, wordmark);
   return { width, height: H };
 }

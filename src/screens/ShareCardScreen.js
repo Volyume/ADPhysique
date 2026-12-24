@@ -56,7 +56,7 @@ import { logError } from '../lib/errorLog';
 import { trackNow } from '../lib/telemetry/growth';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import {
-  drawShareCard, cardHeight, drawSticker, stickerHeight, sessionLiftsThatFit,
+  drawShareCard, cardHeight, drawSticker, stickerHeight, sessionLiftsThatFit, DARK_PALETTE, LIGHT_PALETTE,
 } from '../lib/shareCard/drawShareCard';
 import { buildWeeklyRecapParams } from '../lib/shareCard/greatWeek';
 import { loadWordmarkImage } from '../lib/shareCard/wordmarkImage';
@@ -69,6 +69,9 @@ import {
   SHARE_LINES, SHARE_QUOTES, MAX_CAPTION_LENGTH, cleanCaption,
 } from '../lib/shareCard/shareQuotes';
 import { defaultLiftIndex } from '../lib/sessionShareData';
+import { loadSharePrefs, rememberSharePref } from '../lib/shareCard/sharePrefs';
+import { musclesTrained } from '../lib/shareCard/musclesTrained';
+import { BODY_FIGURE } from '../components/BodyDiagramHeatmap';
 import usePhotoSuppression from '../hooks/usePhotoSuppression';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import LookStrengthSlider from '../components/share/LookStrengthSlider';
@@ -333,6 +336,8 @@ const WORDMARK_DARK = require('../../assets/volyume-wordmark-dark.png');
 const FONT_FAMILY = Platform.select({ ios: 'Helvetica Neue', android: 'sans-serif', default: 'sans-serif' });
 const PREVIEW_RENDER_W = 640; // render crisp, display scaled down
 const PREVIEW_DISPLAY_W = 300;
+// The small preview beside Share: as tall as the two buttons.
+const DOCK_PREVIEW_MAX = 116;
 // The photo the positioning view shows: the same pixels the card draws,
 // scaled to at most this edge (enough for a 300dp frame at 4x zoom on a
 // dense screen) and encoded once, so the view and the card cannot disagree
@@ -483,6 +488,12 @@ export default function ShareCardScreen({ navigation, route }) {
   const [showProgress, setShowProgress] = useState(false);
   // The best-lift feature is opt-in too (also force-stripped under suppress).
   const [showBestLift, setShowBestLift] = useState(true);
+  // The one large number on a workout's card: the total lifted, the lifts
+  // with a new best, or the working sets.
+  const [mainNumber, setMainNumber] = useState('total');
+  // How the sticker's words sit on the person's own photo: 'light', 'dark' or
+  // on a dark 'panel'.
+  const [stickerStyle, setStickerStyle] = useState('light');
   // Optional gym photo background (SkImage), available on every card type,
   // and which Background source it came from (BACKGROUND_SOURCES).
   const [bgPhoto, setBgPhoto] = useState(null);
@@ -583,6 +594,75 @@ export default function ShareCardScreen({ navigation, route }) {
   // dark)"). Dark is the card's long-standing look, so it stays the default.
   const [shareTheme, setShareTheme] = useState('dark');
 
+  // The choices remembered between shares (lib/shareCard/sharePrefs.js, which
+  // also says what is never remembered). Each is stored only when the person
+  // makes it, and a choice made before the stored ones arrive is kept.
+  // "Weight progress" is not here: it starts off on every share (D228 item 3).
+  const chosenRef = useRef(new Set());
+  const wantedCardRef = useRef(null);
+  const [prefsRead, setPrefsRead] = useState(false);
+  const choose = useMemo(() => {
+    const keep = (key, set) => (value) => {
+      chosenRef.current.add(key);
+      set(value);
+      rememberSharePref(key, value);
+    };
+    return {
+      format: keep('format', setFormat),
+      theme: keep('theme', setShareTheme),
+      card: (value) => {
+        chosenRef.current.add('sessionCard');
+        setCardType(value);
+        rememberSharePref('sessionCard', value); // only a workout's own designs are kept
+      },
+      mainNumber: keep('mainNumber', setMainNumber),
+      stickerStyle: keep('stickerStyle', setStickerStyle),
+      showDate: keep('showDate', setShowDate),
+      showPlanName: keep('showPlanName', setShowPlanName),
+      showVolume: keep('showVolume', setShowVolume),
+      showPRWeight: keep('showPRWeight', setShowPRWeight),
+      showPrevBest: keep('showPrevBest', setShowPrevBest),
+      showBestLift: keep('showBestLift', setShowBestLift),
+    };
+  }, []);
+  useEffect(() => {
+    let cancelled = false;
+    const setters = {
+      format: setFormat, theme: setShareTheme, mainNumber: setMainNumber, stickerStyle: setStickerStyle,
+      showDate: setShowDate, showPlanName: setShowPlanName, showVolume: setShowVolume,
+      showPRWeight: setShowPRWeight, showPrevBest: setShowPrevBest, showBestLift: setShowBestLift,
+    };
+    loadSharePrefs().then((prefs) => {
+      if (cancelled || !Object.keys(prefs).length) return;
+      for (const key of Object.keys(setters)) {
+        if (prefs[key] !== undefined && !chosenRef.current.has(key)) setters[key](prefs[key]);
+      }
+      wantedCardRef.current = prefs.sessionCard || null;
+      setPrefsRead(true);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  // The muscles this workout trained, for the Muscles design: the summary
+  // hands over the sets, and the exercises are looked up here.
+  const muscleRows = sessionData?.muscleRows;
+  const [muscles, setMuscles] = useState([]);
+  useEffect(() => {
+    if (!Array.isArray(muscleRows) || !muscleRows.length) { setMuscles([]); return undefined; }
+    let cancelled = false;
+    (async () => {
+      try {
+        // eslint-disable-next-line global-require
+        const { getExerciseLookup } = require('../lib/database');
+        const lookup = await getExerciseLookup();
+        if (!cancelled) setMuscles(musclesTrained(muscleRows, lookup));
+      } catch (e) {
+        logError('ShareCardScreen.muscles', e); // the other designs stand
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [muscleRows]);
+
   // The PRs available to feature on a PR card. A caller can pass a whole
   // session's PRs (prList) so the user picks which one; otherwise it is just the
   // single prData. selectedPrIndex drives which PR the card renders.
@@ -657,6 +737,8 @@ export default function ShareCardScreen({ navigation, route }) {
   const selectedPrDetail = prDetail(selectedPr);
 
   const isSession = cardType === 'session';
+  // The three designs of one workout: its numbers, its muscles, its records.
+  const isWorkout = isSession || cardType === 'muscles' || cardType === 'records';
   const isWeekly = cardType === 'weekly';
 
   // Community entry point 7: which story kind (if any) this card can also be
@@ -666,7 +748,7 @@ export default function ShareCardScreen({ navigation, route }) {
   // one. `weekly` and `beforeAfter` are never offered (SD-04).
   const communityKind = (cardType === 'pr' && prs.length) ? 'pr'
     : (cardType === 'milestone' && milestoneData) ? 'milestone'
-      : (isSession && workoutId) ? 'session' : null;
+      : (isWorkout && workoutId) ? 'session' : null;
   const communityComposeParams = communityKind === 'pr'
     ? { kind: 'pr', pr: prs[Math.min(selectedPrIndex, Math.max(0, prs.length - 1))] ?? prData }
     : communityKind === 'milestone'
@@ -798,7 +880,7 @@ export default function ShareCardScreen({ navigation, route }) {
   const buildParamsFor = useCallback((forType) => {
     const isWeekly = forType === 'weekly';
     const isMilestone = forType === 'milestone';
-    const isSession = forType === 'session';
+    const isWorkout = forType === 'session' || forType === 'muscles' || forType === 'records';
     if (isWeekly) {
       const o = weeklyRecapData || {};
       // The hero is the real weight progress (greatWeek.js); it + all progress
@@ -823,13 +905,13 @@ export default function ShareCardScreen({ navigation, route }) {
       // on every card type alike, so the preview, the export, the overlay and
       // the template thumbnails can never disagree on them.
       return {
-        ...recap, showDate, date: recap.dateFormatted, photoLook, photoLookStrength, theme: shareTheme,
+        ...recap, stickerStyle, showDate, date: recap.dateFormatted, photoLook, photoLookStrength, theme: shareTheme,
       };
     }
     if (isMilestone) {
       const m = milestoneData || {};
       return {
-        cardType: 'milestone', isSquare, showDate, photoLook, photoLookStrength, theme: shareTheme,
+        cardType: 'milestone', stickerStyle, isSquare, showDate, photoLook, photoLookStrength, theme: shareTheme,
         // R11/M4 (share-card audit 2026-07-27): the extra `&& m.date` check
         // made the Date toggle dead on any milestone whose caller doesn't
         // carry its own timestamp (the streak/perfect-month/tonnage/training-
@@ -846,10 +928,18 @@ export default function ShareCardScreen({ navigation, route }) {
         stats: Array.isArray(m.stats) ? m.stats.slice(0, 3) : [],
       };
     }
-    if (isSession) {
+    if (isWorkout) {
       const s = sessionData || {};
       return {
-        cardType: 'session', isSquare, showVolume, showDate, showPlanName, photoLook, photoLookStrength, theme: shareTheme,
+        cardType: forType, mainNumber, stickerStyle,
+        ...(forType === 'muscles' ? { muscles, figure: BODY_FIGURE } : {}),
+        ...(forType === 'records' ? {
+          showPRWeight,
+          records: prs.map((r) => ({
+            exerciseName: prName(r), weight: r.weight ? loadIn(r.weight, units) : '', reps: r.reps || '',
+          })),
+        } : {}),
+        isSquare, showVolume, showDate, showPlanName, photoLook, photoLookStrength, theme: shareTheme,
         date: showDate ? formatLongDate(s.date) : '',
         planName: showPlanName ? (s.planName || '') : '',
         sessionName: s.sessionName || 'Workout complete',
@@ -874,7 +964,7 @@ export default function ShareCardScreen({ navigation, route }) {
     }
     const p = prs[Math.min(selectedPrIndex, Math.max(0, prs.length - 1))] || prData || {};
     return {
-      cardType: 'pr', isSquare, showDate, showPRWeight, showPrevBest, photoLook, photoLookStrength, theme: shareTheme,
+      cardType: 'pr', stickerStyle, isSquare, showDate, showPRWeight, showPrevBest, photoLook, photoLookStrength, theme: shareTheme,
       date: showDate ? formatLongDate(p.date) : '',
       exerciseName: p.exerciseName || 'Exercise',
       weight: p.weight ? loadIn(p.weight, units) : '',
@@ -883,7 +973,7 @@ export default function ShareCardScreen({ navigation, route }) {
       previousBest: p.previousBest ? loadIn(p.previousBest, units) : '',
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSquare, showDate, showVolume, showPlanName, showPRWeight, showPrevBest, showProgress, showBestLift, suppress, units, bodyWeightUnits, sessionData, prData, prs, selectedPrIndex, milestoneData, weeklyRecapData, bestLift, chosenLifts, chosenHighlights, photoLook, photoLookStrength, shareTheme]);
+  }, [isSquare, showDate, showVolume, showPlanName, showPRWeight, showPrevBest, showProgress, showBestLift, suppress, units, bodyWeightUnits, sessionData, prData, prs, selectedPrIndex, milestoneData, weeklyRecapData, bestLift, chosenLifts, chosenHighlights, photoLook, photoLookStrength, shareTheme, mainNumber, stickerStyle, muscles]);
 
   // The selected card's params: the per-type build plus the chosen aspect
   // preset (the renderer's cardHeight/draw both key off params.aspect), and
@@ -978,7 +1068,7 @@ export default function ShareCardScreen({ navigation, route }) {
         return null;
       }
       if (isSticker) {
-        drawSticker(surface.getCanvas(), { Skia, width, params, typefaces, wordmark });
+        drawSticker(surface.getCanvas(), { Skia, width, params, typefaces, wordmark, wordmarkDark });
       } else {
         drawShareCard(surface.getCanvas(), {
           Skia, width, params, typefaces, wordmark, wordmarkDark, bgPhoto, photoCrop,
@@ -1006,10 +1096,22 @@ export default function ShareCardScreen({ navigation, route }) {
   // and export above. Re-renders when the underlying data/toggles change.
   const availableTypes = useMemo(() => [
     sessionData && { type: 'session', label: 'Workout' },
+    sessionData && muscles.length > 0 && { type: 'muscles', label: 'Muscles' },
+    sessionData && prs.length > 1 && { type: 'records', label: 'All PRs' },
     (prData || prs.length) && { type: 'pr', label: 'New PR' },
     milestoneData && { type: 'milestone', label: 'Milestone' },
     weeklyRecapData && { type: 'weekly', label: 'Weekly' },
-  ].filter(Boolean), [sessionData, prData, prs.length, milestoneData, weeklyRecapData]);
+  ].filter(Boolean), [sessionData, prData, prs.length, milestoneData, weeklyRecapData, muscles.length]);
+  // The design last shared, once this workout is known to have it, unless one
+  // was chosen since or a video (whose own set leads) came in.
+  useEffect(() => {
+    const wanted = wantedCardRef.current;
+    if (!wanted || !sessionData || chosenRef.current.has('sessionCard') || clipRef.current) return;
+    if (availableTypes.some(({ type: a }) => a === wanted)) {
+      wantedCardRef.current = null;
+      setCardType((now) => (now === 'session' ? wanted : now));
+    }
+  }, [availableTypes, sessionData, prefsRead]);
   const thumbs = useMemo(() => {
     if (!Skia || !typefaces || availableTypes.length < 2) return {};
     const out = {};
@@ -2172,7 +2274,7 @@ export default function ShareCardScreen({ navigation, route }) {
     // Growth telemetry: surface = what is being shared (a video is a clip),
     // audience = 'external' (the OS share sheet). Never blocks the share.
     const shareSurface = video ? 'clip'
-      : cardType === 'session' ? 'workout'
+      : isWorkout ? 'workout'
         : cardType === 'weekly' ? 'week'
           : cardType === 'pr' ? 'pr' : 'other';
     const trackShare = (event) => {
@@ -2282,6 +2384,12 @@ export default function ShareCardScreen({ navigation, route }) {
   // The column pads `t.screenPadding` (the page token), so a width laid out inside it takes that number, not a typed 16 (LOC-975, D12).
   const previewW = Math.min(PREVIEW_DISPLAY_W, windowWidth - 2 * t.screenPadding);
   const previewH = isSticker ? stickerHeight(previewW) : cardHeight(previewW, isSquare, cardAspect, fullAspect);
+  // The same shape, small, beside Share (DOCK_PREVIEW_MAX on its longer side).
+  const dockScale = DOCK_PREVIEW_MAX / Math.max(previewW, previewH);
+  const dockPreviewW = Math.round(previewW * dockScale);
+  const dockPreviewH = Math.round(previewH * dockScale);
+  const pageRef = useRef(null);
+  const previewYRef = useRef(0);
 
   // The preview sits UNDER the options (founder 2026-10-17: "You change the
   // settings and then see what it looks like"), in the page itself, after
@@ -2293,6 +2401,13 @@ export default function ShareCardScreen({ navigation, route }) {
   // a video under the card, safe to show; the hint while the framer is live.
   const showPlay = !!liveClip && !suppress && !!AvVideo && (livePhoto || playingPreview);
   const showPhotoHint = livePhoto && !playingPreview;
+  // The numbers this workout can lead with; one alone is no choice.
+  const mainNumbers = isSession ? [
+    showVolume && (sessionData?.tonnage || 0) > 0 && { label: 'Total lifted', value: 'total' },
+    (sessionData?.prCount || 0) > 0 && { label: 'New bests', value: 'bests' },
+    (sessionData?.workingSets || 0) > 0 && { label: 'Sets', value: 'sets' },
+  ].filter(Boolean) : [];
+  const mainNumberShown = mainNumbers.some((o) => o.value === mainNumber) ? mainNumber : mainNumbers.find((o) => o.value === 'bests')?.value || mainNumbers[0]?.value;
   // Under Sticker only what changes the sticker stays on screen (render
   // audit 2026-10-16, lead ruling 4), so nothing there is dead; every value
   // is kept and the rest comes back with any other format. The sticker
@@ -2308,7 +2423,8 @@ export default function ShareCardScreen({ navigation, route }) {
   const stickerToggles = useMemo(() => {
     if (!isSticker) return null;
     const s = sessionData || {};
-    const out = { volume: isSession && !((s.prCount || 0) > 0) && (s.tonnage || 0) > 0, progress: false, best: false };
+    // The workout sticker carries its row of numbers, so the total is always on it.
+    const out = { volume: (isSession || cardType === 'records') && (s.tonnage || 0) > 0, progress: false, best: false };
     if (isWeekly && !suppress) {
       const heroWith = (includeProgress, lift) => JSON.stringify(buildWeeklyRecapParams(weeklyRecapData || {}, {
         suppress, includeProgress, units, bodyWeightUnits, bestLift: lift,
@@ -2318,15 +2434,15 @@ export default function ShareCardScreen({ navigation, route }) {
       out.best = !!bestLift && heroWith(showProgress, bestLift) !== heroWith(showProgress, null);
     }
     return out;
-  }, [isSticker, isSession, isWeekly, suppress, sessionData, weeklyRecapData, units, bodyWeightUnits, bestLift, showBestLift, showProgress]);
+  }, [isSticker, isSession, cardType, isWeekly, suppress, sessionData, weeklyRecapData, units, bodyWeightUnits, bestLift, showBestLift, showProgress]);
   const includeRows = [
-    !isSticker && { label: 'Date', value: showDate, onChange: setShowDate },
-    isSession && !isSticker && { label: 'Plan name', value: showPlanName, onChange: setShowPlanName },
-    isSession && (!isSticker || stickerToggles.volume) && { label: 'Total weight lifted', value: showVolume, onChange: setShowVolume },
-    cardType === 'pr' && { label: 'PR weight', value: showPRWeight, onChange: setShowPRWeight },
-    cardType === 'pr' && !isSticker && { label: 'Previous best', value: showPrevBest, onChange: setShowPrevBest },
+    !isSticker && { label: 'Date', value: showDate, onChange: choose.showDate },
+    isWorkout && !isSticker && !!sessionData?.planName && { label: 'Plan name', value: showPlanName, onChange: choose.showPlanName },
+    (isSession || (cardType === 'muscles' && !isSticker) || (cardType === 'records' && isSticker)) && (!isSticker || stickerToggles.volume) && { label: 'Total weight lifted', value: showVolume, onChange: choose.showVolume },
+    (cardType === 'pr' || (cardType === 'records' && !isSticker)) && { label: 'PR weight', value: showPRWeight, onChange: choose.showPRWeight },
+    cardType === 'pr' && { label: 'Previous best', value: showPrevBest, onChange: choose.showPrevBest },
     isWeekly && !suppress && (!isSticker || stickerToggles.progress) && { label: 'Weight progress', value: showProgress, onChange: setShowProgress },
-    isWeekly && !suppress && !!bestLift && (!isSticker || stickerToggles.best) && { label: 'Best lift of the week', value: showBestLift, onChange: setShowBestLift },
+    isWeekly && !suppress && !!bestLift && (!isSticker || stickerToggles.best) && { label: 'Best lift of the week', value: showBestLift, onChange: choose.showBestLift },
   ].filter(Boolean);
   // While the share's video is being made, nothing that changes what is
   // shared can be changed (audit item 2): every such control is disabled,
@@ -2351,6 +2467,7 @@ export default function ShareCardScreen({ navigation, route }) {
       <GestureDetector gesture={scrollGesture}>
       <ScrollView
         contentContainerStyle={[styles.content, live.content]}
+        ref={pageRef}
       >
 
         {/* Card type (pillar 5): live template thumbnails when more than one
@@ -2365,7 +2482,7 @@ export default function ShareCardScreen({ navigation, route }) {
           // that one control is now the kit chip row's face (equal chips, the thin selected edge and tick).
           <View style={styles.segmentRow} accessibilityLabel="Card type">
             {availableTypes.map(({ type: tType, label }) => (
-              <SegmentBtn key={tType} disabled={locked} label={label} active={cardType === tType} onPress={() => setCardType(tType)} />
+              <SegmentBtn key={tType} disabled={locked} label={label} active={cardType === tType} onPress={() => choose.card(tType)} />
             ))}
           </View>
         )}
@@ -2383,7 +2500,7 @@ export default function ShareCardScreen({ navigation, route }) {
                   key={tType}
                   label={label}
                   style={[styles.templateTile, choice.box, locked && styles.lockedControl]}
-                  onPress={() => setCardType(tType)}
+                  onPress={() => choose.card(tType)}
                   disabled={locked}
                   accessibilityState={lockedA11y({ selected: active })}
                 >
@@ -2620,12 +2737,26 @@ export default function ShareCardScreen({ navigation, route }) {
               { label: 'Sticker', value: 'sticker', disabled: locked },
             ]}
             value={format}
-            onChange={setFormat}
+            onChange={choose.format}
           />
           {isSticker ? (
             <Type role="detail" tone="muted">
-              A small transparent panel to place on your own story photo.
+              {stickerStyle === 'panel' ? 'A small dark panel to place on your own story photo.' : 'Just the words, with nothing behind them, to place on your own story photo.'}
             </Type>
+          ) : null}
+          {isSticker ? (
+            <ChipRow
+              accessibilityLabel="Sticker style"
+              columns={3}
+              fillLast={bgStacked}
+              options={[
+                { label: 'Light text', value: 'light', disabled: locked },
+                { label: 'Dark text', value: 'dark', disabled: locked },
+                { label: 'On a panel', value: 'panel', disabled: locked },
+              ]}
+              value={stickerStyle}
+              onChange={choose.stickerStyle}
+            />
           ) : null}
           {isSticker && clip ? (
             <Type role="detail" tone="muted" testID="share-sticker-video-hint">
@@ -2647,14 +2778,14 @@ export default function ShareCardScreen({ navigation, route }) {
               disabled={locked}
               label="Dark"
               active={shareTheme === 'dark'}
-              onPress={() => setShareTheme('dark')}
+              onPress={() => choose.theme('dark')}
               icon={<Icon name="moon-outline" role="inline" scale={textIconScale(fontScale)} color={shareTheme === 'dark' ? t.colors.textPrimary : t.colors.textMuted} />}
             />
             <SegmentBtn
               disabled={locked}
               label="Light"
               active={shareTheme === 'light'}
-              onPress={() => setShareTheme('light')}
+              onPress={() => choose.theme('light')}
               icon={<Icon name="sunny-outline" role="inline" scale={textIconScale(fontScale)} color={shareTheme === 'light' ? t.colors.textPrimary : t.colors.textMuted} />}
             />
           </View>
@@ -2819,6 +2950,25 @@ export default function ShareCardScreen({ navigation, route }) {
           </View>
         ) : null}
 
+        {/* Main number: which figure leads the card. A lone "1" for one new
+            best says little at the size a friend first sees it, so the total
+            leads unless the person picks another. */}
+        {mainNumbers.length > 1 ? (
+          <View style={styles.section}>
+            <SectionHeader title="Main number" />
+            <View style={[styles.togglesCard, live.togglesCard, styles.chipPanel]}>
+              <ChipRow
+                accessibilityLabel="Main number"
+                columns={mainNumbers.length}
+                fillLast={bgStacked}
+                options={mainNumbers.map((o) => ({ ...o, disabled: locked }))}
+                value={mainNumberShown}
+                onChange={choose.mainNumber}
+              />
+            </View>
+          </View>
+        ) : null}
+
         {/* What to include */}
         <View style={styles.section}>
           {cardType === 'pr' && prs.length > 1 ? (
@@ -2867,9 +3017,9 @@ export default function ShareCardScreen({ navigation, route }) {
             with a photo or a video under the card (moved and resized right
             here). Then Play with your look (OFF the card, so it never covers
             the card's footer in any format) and the hint. */}
-        <View style={styles.previewSection} testID="share-preview-section">
+        <View style={styles.previewSection} testID="share-preview-section" onLayout={(e) => { previewYRef.current = e.nativeEvent.layout.y; }}>
         <View
-          style={[styles.previewCard, { width: previewW, height: previewH }]}
+          style={[styles.previewCard, isSticker && { backgroundColor: stickerStyle === 'dark' ? LIGHT_PALETTE.surface2 : DARK_PALETTE.surface2 }, { width: previewW, height: previewH }]}
           testID="share-preview-card"
         >
           {playingPreview && AvVideo ? (
@@ -2931,6 +3081,7 @@ export default function ShareCardScreen({ navigation, route }) {
               <ActivityIndicator color={t.colors.primary} />
             </View>
           )}
+          {previewStatus === 'ready' ? <View style={[styles.previewEdge, live.previewEdge]} pointerEvents="none" /> : null}
           {/* A video's frame on its way (the first frame of a newly chosen
               video, or the still at a new start): the preview says so and
               the rest of the screen keeps working. */}
@@ -3007,61 +3158,8 @@ export default function ShareCardScreen({ navigation, route }) {
         ) : null}
 
 
-        {/* Share: the ONE amber action on the screen (D229 addendum 5 item
-            7), Save to gallery and Post to Community beneath it. It opens the
-            system share sheet with the image, carrying the Instagram and
-            Facebook icons (founder 2026-06-30: present it as a Story share
-            for Instagram/Facebook, but route through the normal share screen
-            rather than a direct-composer intent, so no extra dependency or
-            Facebook App ID is needed). The user picks Instagram or Facebook
-            from the sheet; both let you post the image to a Story. R9/M9
-            (share-card audit 2026-07-27): the visible label standardises on
-            "Share image" with every other action button in the family; the
-            Instagram/Facebook framing still comes through the icons and the
-            pinned accessibility label below, so the 2026-06-30 decision (OS
-            share sheet, not a direct-composer intent) is unaffected. */}
-        {makingVideo ? (
-          <View style={styles.makingRow} testID="share-making-video">
-            <ActivityIndicator color={t.colors.primary} />
-            <Type role="detail" tone="muted" style={[styles.hintCentre, styles.makingText]}>
-              {`Making your video, ${Math.round(Math.max(0, Math.min(1, videoProgress)) * 100)}%. Keep Volyume open.`}
-            </Type>
-            <Button title="Cancel" variant="tertiary" size="sm" fullWidth={false} onPress={cancelVideo} accessibilityLabel="Cancel making the video" />
-          </View>
-        ) : null}
-        {/* While that row says it, Share and Save show disabled, not a
-            spinner of their own (lead ruling 6: one indicator per place). */}
-        {/* The one filled button on the page. The two brand glyphs are off its
-            face (F-347): the spoken name still says Instagram or Facebook Story.
-            While it cannot be pressed it says why, under it (F-353). */}
-        <Button
-          title={liveClip ? 'Share video' : 'Share image'}
-          onPress={handleShareToStories}
-          disabled={sharingToStories || !cardReady || makingVideo || makingPreview}
-          disabledReason={shareReason}
-          loading={(sharingToStories || waitingFor === 'share') && !makingVideo}
-          accessibilityLabel={liveClip ? 'Share your video to Instagram or Facebook Story' : 'Share to Instagram or Facebook Story'}
-          variant="emphatic"
-          size="lg"
-        />
-
-        {/* Everything else is outlined and quiet, in one column under it. */}
+        {/* The other places it can go, outlined and quiet, in one column. */}
         <View style={styles.secondaryColumn}>
-        {/* Save to gallery: writes the image straight to the device
-            gallery. Only shown when the media-library package is in the build. */}
-        {MediaLibrary ? (
-        <Button
-          title="Save to gallery"
-          icon="download-outline"
-          onPress={handleSaveToGallery}
-          disabled={savingToGallery || !cardReady || makingVideo || makingPreview}
-          loading={(savingToGallery || waitingFor === 'save') && !makingVideo}
-          accessibilityLabel="Save to gallery"
-          variant="secondary"
-          size="lg"
-        />
-        ) : null}
-
         {/* Set as wallpaper (D229 addendum 6, level-up 2), under Full screen
             only: on Android when the video module can set the lock screen;
             on iOS, where no app can, the line that says how. */}
@@ -3104,6 +3202,82 @@ export default function ShareCardScreen({ navigation, route }) {
         </View>
       </ScrollView>
       </GestureDetector>
+      </View>
+
+      {/* Share and Save, docked under the page so they are in reach from the
+          moment the screen opens: a workout is shared in two taps with nothing
+          to scroll. The page keeps the founder's order above them (options,
+          then the preview); the design tiles at the top show the card itself.
+          Share is the ONE emphatic action (D229 addendum 5 item 7). It opens
+          the system share sheet with the image (founder 2026-06-30: a Story
+          share for Instagram or Facebook through the normal share screen, not
+          a direct-composer intent, so no extra dependency or Facebook App ID).
+          The label reads "Share image" with the rest of the family; the spoken
+          name still says Instagram or Facebook Story (F-347). While it cannot
+          be pressed it says why, under it (F-353). */}
+      <View style={[styles.dock, live.dock]} testID="share-dock">
+        {/* While this row says it, Share and Save show disabled, not a
+            spinner of their own (lead ruling 6: one indicator per place). */}
+        {makingVideo ? (
+          <View style={styles.makingRow} testID="share-making-video">
+            <ActivityIndicator color={t.colors.primary} />
+            <Type role="detail" tone="muted" style={[styles.hintCentre, styles.makingText]}>
+              {`Making your video, ${Math.round(Math.max(0, Math.min(1, videoProgress)) * 100)}%. Keep Volyume open.`}
+            </Type>
+            <Button title="Cancel" variant="tertiary" size="sm" fullWidth={false} onPress={cancelVideo} accessibilityLabel="Cancel making the video" />
+          </View>
+        ) : null}
+        <View style={styles.dockRow}>
+          {/* The image as it stands, small, beside its buttons: the page
+              keeps the founder's order (the options, then the preview), and
+              every choice still shows its effect the moment it is made. The
+              same render as the preview, so the two can never differ. A tap
+              goes down to the full one. */}
+          {previewStatus === 'ready' && previewB64 ? (
+            <Press
+              label="Your image so far. Go to the full preview"
+              onPress={() => pageRef.current?.scrollTo({ y: previewYRef.current, animated: true })}
+              style={[
+                styles.dockPreview,
+                isSticker && { backgroundColor: stickerStyle === 'dark' ? LIGHT_PALETTE.surface2 : DARK_PALETTE.surface2 },
+                { width: dockPreviewW, height: dockPreviewH },
+              ]}
+              testID="share-dock-preview"
+            >
+              <Image source={{ uri: `data:image/png;base64,${previewB64}` }} style={{ width: dockPreviewW, height: dockPreviewH }} resizeMode="cover" />
+              <View style={[styles.previewEdge, live.previewEdge, styles.dockPreviewEdge]} pointerEvents="none" />
+            </Press>
+          ) : null}
+          <View style={styles.dockSide}>
+          <View>
+            <Button
+              title={liveClip ? 'Share video' : 'Share image'}
+              onPress={handleShareToStories}
+              disabled={sharingToStories || !cardReady || makingVideo || makingPreview}
+              disabledReason={shareReason}
+              loading={(sharingToStories || waitingFor === 'share') && !makingVideo}
+              accessibilityLabel={liveClip ? 'Share your video to Instagram or Facebook Story' : 'Share to Instagram or Facebook Story'}
+              variant="emphatic"
+              size="lg"
+            />
+          </View>
+          {/* Writes the image straight to the gallery. Only shown when the
+              media-library package is in the build. */}
+          {MediaLibrary ? (
+            <View>
+              <Button
+                title="Save to gallery"
+                onPress={handleSaveToGallery}
+                disabled={savingToGallery || !cardReady || makingVideo || makingPreview}
+                loading={(savingToGallery || waitingFor === 'save') && !makingVideo}
+                accessibilityLabel="Save to gallery"
+                variant="secondary"
+                size="lg"
+              />
+            </View>
+          ) : null}
+          </View>
+        </View>
       </View>
 
       {/* The top-lifts list: every lift from the session with its best set,
@@ -3344,7 +3518,11 @@ const styles = StyleSheet.create({
   // small size as the page scrolls; the card scales towards the top, and
   // the back target covers the small preview.
   previewSection: { alignItems: 'center' },
-  previewCard: { alignSelf: 'center' },
+  // The tone the sticker, which has nothing behind it, is read on shows here.
+  previewCard: { alignSelf: 'center', borderRadius: radius.lg },
+  // A hairline round the preview, so the picture's own edge shows on a page of
+  // the same tone. It is on the screen only, never in the image.
+  previewEdge: { ...StyleSheet.absoluteFillObject, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   content: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl },
   section: { gap: spacing.md },
   // Template strip (Campaign 30 pillar 5): live card thumbnails as the
@@ -3357,6 +3535,13 @@ const styles = StyleSheet.create({
   tileLabel: { textAlign: 'center' },
   hintCentre: { textAlign: 'center' },
   secondaryColumn: { gap: spacing.md },
+  // Share and Save, always in reach under the page (the workout summary's
+  // own footer): nobody scrolls to share.
+  dock: { paddingTop: spacing.md, paddingBottom: spacing.md, gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
+  dockRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  dockSide: { flex: 1, gap: spacing.sm },
+  dockPreview: { overflow: 'hidden', borderRadius: radius.sm },
+  dockPreviewEdge: { borderRadius: radius.sm },
   retryWrap: { alignSelf: 'center' },
   sheetTitle: { marginBottom: spacing.xs },
   sheetSub: { marginBottom: spacing.lg },
@@ -3482,6 +3667,8 @@ const styles = StyleSheet.create({
 function buildLiveStyles(t) {
   return {
     sheetRow: { borderBottomColor: t.colors.borderSubtle },
+    previewEdge: { borderColor: t.colors.border },
+    dock: { backgroundColor: t.colors.background, borderTopColor: t.colors.borderSubtle, paddingHorizontal: t.screenPadding },
     previewVideoFrame: { backgroundColor: t.colors.surface },
     previewBusy: { backgroundColor: withAlpha(t.colors.surface, alpha.half) },
     thumbBusy: { backgroundColor: withAlpha(t.colors.surface, alpha.half) },

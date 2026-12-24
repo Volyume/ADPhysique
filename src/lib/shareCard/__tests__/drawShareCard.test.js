@@ -323,7 +323,9 @@ describe('lead render-review pins (source guards)', () => {
     // (the restyle's split layout) the top band always carries a scrim, and
     // a bright top gets the deeper one.
     expect(SRC).toMatch(/topLuminance/);
-    expect(SRC).toMatch(/const topAlpha = brightTop \? 0\.74 : 0\.52;/);
+    // 2026-12-24 (sharing review, round 2): both deepened, so the date clears
+    // 4.5:1 over a white wall, not only the title.
+    expect(SRC).toMatch(/const topAlpha = brightTop \? 0\.88 : 0\.66;/);
   });
 });
 

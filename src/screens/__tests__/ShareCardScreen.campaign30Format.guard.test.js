@@ -33,7 +33,8 @@ describe('Campaign 30 format system (D108/D109-1)', () => {
 
   test('the sticker draws via drawSticker with the shared buildParams output (suppression inherits)', () => {
     expect(SRC).toMatch(/const params = buildParams\(shape\);/);
-    expect(SRC).toMatch(/drawSticker\(surface\.getCanvas\(\), \{ Skia, width, params, typefaces, wordmark \}\)/);
+    // 2026-12-24 (sharing review): the dark-lettered mark goes too, for the sticker's dark text.
+    expect(SRC).toMatch(/drawSticker\(surface\.getCanvas\(\), \{ Skia, width, params, typefaces, wordmark, wordmarkDark \}\)/);
     // No separate params construction for the sticker: exactly one
     // buildParams() call inside renderCardBase64 feeds both paths.
     const renderFn = SRC.slice(SRC.indexOf('const renderCardBase64'), SRC.indexOf('// Template-strip thumbnails'));

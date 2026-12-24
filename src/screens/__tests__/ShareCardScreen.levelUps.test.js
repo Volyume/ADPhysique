@@ -183,8 +183,10 @@ const SESSION = {
 };
 const FORMATS = ['Story', 'Full screen', 'Feed', 'Square', 'Sticker'];
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  // 2026-12-24 (sharing review): the screen remembers choices between opens, so each test starts with none stored.
+  await require('@react-native-async-storage/async-storage').default.clear();
   mockEngine.isAvailable.mockImplementation(() => true);
   mockEngine.setLockScreenWallpaper.mockImplementation(() => Promise.resolve());
   mockSharing.isAvailableAsync.mockResolvedValue(true);
@@ -306,12 +308,14 @@ describe('the text link when sharing', () => {
 });
 
 describe('the one amber action', () => {
-  test('Share image is the one emphatic button, with Save to gallery then Post to Community beneath it as secondary', async () => {
+  test('Share image is the one emphatic button, with Save to gallery beside it and Post to Community in the page, as secondary', async () => {
     const tree = await mount(SESSION);
     await waitFor(() => tree.root.findAll((n) => n.type === Button && n.props.title === 'Save to gallery').length > 0);
     const actions = tree.root.findAll((n) => n.type === Button && ['Share image', 'Save to gallery', 'Post to Community'].includes(n.props.title));
-    expect(actions.map((b) => b.props.title)).toEqual(['Share image', 'Save to gallery', 'Post to Community']);
-    expect(actions.map((b) => b.props.variant)).toEqual(['emphatic', 'secondary', 'secondary']);
+    // 2026-12-24 (sharing review): Share and Save are docked under the page, so they come after its last row.
+    expect(actions.map((b) => b.props.title)).toEqual(['Post to Community', 'Share image', 'Save to gallery']);
+    expect(actions.map((b) => b.props.variant)).toEqual(['secondary', 'emphatic', 'secondary']);
+    actions.shift();
     // LOC-871 (F-347): the two brand glyphs are off the button face; the spoken
     // name still says Instagram or Facebook Story.
     expect(actions[0].props.icon).toBeUndefined();

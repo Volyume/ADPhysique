@@ -202,8 +202,10 @@ async function mountWithVideo() {
   return tree;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  // 2026-12-24 (sharing review): the screen remembers choices between opens, so each test starts with none stored.
+  await require('@react-native-async-storage/async-storage').default.clear();
   mockSkiaState.snapshotOk = true;
   mockSuppress.value = false;
   mockGetClip.mockResolvedValue(null);
@@ -215,7 +217,10 @@ beforeEach(() => {
 describe('the order: options first, then the preview, then the actions', () => {
   // Re-pinned 2026-12-20 (design round 6, V6-001): the group names are the kit SectionHeader, not SectionLabel.
   test('source: Background, Format, Theme, Look, Quote, What to include, THEN the preview, THEN Share and Save', () => {
-    const at = (needle) => { const i = PAGE_SRC.indexOf(needle); expect({ needle, found: i >= 0 }).toEqual({ needle, found: true }); return i; };
+    // 2026-12-24 (sharing review): Share and Save are docked right after the page (always in reach), so the order is read
+    // from the page's start to the dock's end; Post to Community, the page's last row, comes before the dock.
+    const FROM_PAGE = SCREEN.slice(SCREEN.indexOf('<GestureDetector gesture={scrollGesture}>'));
+    const at = (needle) => { const i = FROM_PAGE.indexOf(needle); expect({ needle, found: i >= 0 }).toEqual({ needle, found: true }); return i; };
     const order = [
       at('<SectionHeader title=\"Background\" />'),
       at('<SectionHeader title=\"Format\" />'),
@@ -225,9 +230,9 @@ describe('the order: options first, then the preview, then the actions', () => {
       at('<SectionHeader title=\"What to include\" />'),
       at('testID="share-preview-card"'),
       at('testID="share-play-control"'),
+      at('title="Post to Community"'),
       at('onPress={handleShareToStories}'),
       at('onPress={handleSaveToGallery}'),
-      at('title="Post to Community"'),
     ];
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });

@@ -172,8 +172,10 @@ const TWO_TYPES = {
   prData: { exerciseName: 'Bench Press', weight: '100', reps: '1', units: 'kg' },
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  // 2026-12-24 (sharing review): the screen remembers choices between opens, so each test starts with none stored.
+  await require('@react-native-async-storage/async-storage').default.clear();
   global.__shareFontsOk = true;
   mockEngine.isAvailable.mockImplementation(() => true);
   mockSharing.isAvailableAsync.mockResolvedValue(true);
@@ -267,9 +269,11 @@ describe('F-347 (5) and F-353: the foot of the page', () => {
     const rest = tree.root.findAll((n) => n.type === Button && ['Save to gallery', 'Post to Community'].includes(n.props.title));
     expect(rest.map((b) => b.props.variant)).toEqual(['secondary', 'secondary']);
     expect(rest.every((b) => b.props.style === undefined)).toBe(true);
-    // One column: both share a parent that lays them out with a gap.
-    expect(rest[0].parent).toBe(rest[1].parent);
-    expect(rest[0].parent.props.style).toMatchObject({ gap: 12 });
+    // 2026-12-24 (sharing review): Save sits with Share in the dock, always in reach; Post to Community keeps the page's column.
+    const dock = tree.root.findAll((n) => n.type === 'View' && n.props.testID === 'share-dock')[0];
+    expect(dock.findAll((n) => n.type === Button).map((b) => b.props.title)).toEqual(['Share image', 'Save to gallery']);
+    const community = rest.find((b) => b.props.title === 'Post to Community');
+    expect(community.parent.props.style).toMatchObject({ gap: 12 });
   });
 
   test('a disabled Share image says why on a line under it', async () => {

@@ -171,8 +171,10 @@ const SESSION = {
   },
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  // 2026-12-24 (sharing review): the screen remembers choices between opens, so each test starts with none stored.
+  await require('@react-native-async-storage/async-storage').default.clear();
   mockMedia.requestPermissionsAsync.mockResolvedValue({ granted: true });
   mockMedia.saveToLibraryAsync.mockResolvedValue(undefined);
   mockSharing.isAvailableAsync.mockResolvedValue(true);

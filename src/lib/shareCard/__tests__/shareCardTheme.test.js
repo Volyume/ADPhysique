@@ -156,7 +156,8 @@ describe('dark theme is unchanged', () => {
     const b = record(SESSION({ theme: 'dark' }));
     [a, b].forEach(({ rects, rrects, texts }) => {
       expect(rects[0].paint.color).toBe(DARK_PALETTE.bg0);
-      expect(rects[0].paint.color).toBe('#0D0D0D');
+      // 2026-12-24 (sharing review): the card's ground follows the app's Graphite page (theme.js paper).
+      expect(rects[0].paint.color).toBe('#1B1B19');
       const hero = texts.find((t) => t.str === '9,340');
       expect(hero.paint.color).toBe('#F5A623');
       expect(rrects[0].paint.color).toBe('#F5A623');

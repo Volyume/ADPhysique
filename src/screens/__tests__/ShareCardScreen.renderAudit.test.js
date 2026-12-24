@@ -67,6 +67,12 @@ jest.mock('react-native-safe-area-context', () => {
     useSafeAreaFrame: () => ({ x: 0, y: 0, width: 375, height: 812 }),
   };
 });
+// Each test's screen is closed when it ends (2026-12-24): one left open drew
+// again when its fonts came late, into the next test.
+const mockOpenScreens = [];
+afterEach(async () => {
+  await TestRenderer.act(async () => { mockOpenScreens.splice(0).forEach((tree) => tree.unmount()); });
+});
 // A render that can be made to fail (the error box) or succeed.
 const mockSkiaState = { snapshotOk: true };
 const FAKE_IMG = { width: () => 800, height: () => 600, encodeToBase64: () => 'AAAA', dispose: () => {} };
@@ -130,6 +136,7 @@ async function mount(params) {
   await TestRenderer.act(async () => {
     tree = TestRenderer.create(React.createElement(ShareCardScreen, { route: { params, name: 'ShareCard' } }));
   });
+  mockOpenScreens.push(tree);
   await flush();
   return tree;
 }
@@ -177,8 +184,10 @@ const WEEK = (goalPhase, delta) => ({
 });
 const BEST = { exerciseName: 'Deadlift', weight: 180, reps: 3, units: 'kg' };
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  // 2026-12-24 (sharing review): the screen remembers choices between opens, so each test starts with none stored.
+  await require('@react-native-async-storage/async-storage').default.clear();
   mockSkiaState.snapshotOk = true;
   mockSuppress.value = false;
   mockEngine.isAvailable.mockImplementation(() => true);
@@ -201,7 +210,7 @@ describe('3: Retry in the error box is centred', () => {
 });
 
 describe('4: under Sticker, only what changes the sticker', () => {
-  test('a session with new bests: Top lift, Highlight, Quote, Date, Plan name and Total weight lifted all go; the type picker and Format stay; all back, values kept, with any other format', async () => {
+  test('a session with new bests: Top lift, Highlight, Quote, Date and Plan name all go; the type picker and Format stay; all back, values kept, with any other format', async () => {
     const tree = await mount({ ...SESSION, sessionData: { ...SESSION.sessionData, prCount: 2 } });
     expect(headings(tree)).toEqual(expect.arrayContaining(['Top lift', 'Highlight', 'Quote or caption', 'What to include']));
     expect(toggles(tree)).toEqual(expect.arrayContaining(['Date', 'Plan name', 'Total weight lifted', 'Your most volume in 4 weeks']));
@@ -209,10 +218,12 @@ describe('4: under Sticker, only what changes the sticker', () => {
     await flip(tree, 'Plan name');
     expect(toggle(tree, 'Plan name').props.value).toBe(false);
     await format(tree, 'Sticker');
-    for (const gone of ['Top lift', 'Top lifts', 'Highlight', 'Highlights', 'Quote or caption', 'What to include', 'Theme', 'Background']) {
+    for (const gone of ['Top lift', 'Top lifts', 'Highlight', 'Highlights', 'Quote or caption', 'Theme', 'Background']) {
       expect({ gone, shown: headings(tree).includes(gone) }).toEqual({ gone, shown: false });
     }
-    expect(toggles(tree)).toEqual([]);
+    // 2026-12-24 (sharing review): the sticker now carries its row of numbers, the total among them, so this toggle changes
+    // the sticker with new bests too and stays, as it does without them.
+    expect(toggles(tree)).toEqual(['Total weight lifted']);
     expect(headings(tree)).toContain('Format');
     // The privacy line is a promise, not a control: it stays.
     expect(tree.root.findAll((n) => host(n) && n.type === 'Text'
@@ -244,11 +255,12 @@ describe('4: under Sticker, only what changes the sticker', () => {
     expect(toggles(tree)).toEqual([]);
   });
 
-  test('a PR: PR weight stays (weight or reps); Date and Previous best go, and come back', async () => {
+  test('a PR: PR weight and Previous best stay (both are on the sticker); Date goes, and comes back', async () => {
     const tree = await mount({ prData: PR });
     expect(toggles(tree)).toEqual(['Date', 'PR weight', 'Previous best']);
     await format(tree, 'Sticker');
-    expect(toggles(tree)).toEqual(['PR weight']);
+    // 2026-12-24 (sharing review): the PR sticker prints the previous best, so its toggle stays.
+    expect(toggles(tree)).toEqual(['PR weight', 'Previous best']);
     await format(tree, 'Square');
     expect(toggles(tree)).toEqual(['Date', 'PR weight', 'Previous best']);
   });
@@ -278,5 +290,51 @@ describe('4: under Sticker, only what changes the sticker', () => {
     expect(toggles(tree)).toEqual(['Date']);
     await format(tree, 'Sticker');
     expect(toggles(tree)).toEqual([]);
+  });
+});
+
+// 2026-12-24 (sharing review): the screen opens on the choices last made.
+describe('the remembered choices never change what a card may show', () => {
+  const { drawShareCard } = require('../../lib/shareCard/drawShareCard');
+  const store = (prefs) => require('@react-native-async-storage/async-storage').default
+    .setItem('@volyume_share_card_choices', JSON.stringify(prefs));
+  const drawn = () => drawShareCard.mock.calls.map(([, o]) => o.params);
+  const previewed = () => drawShareCard.mock.calls.filter(([, o]) => o.params.aspect !== 'square').map(([, o]) => o.params).pop();
+  const EVERYTHING = {
+    format: 'full', theme: 'light', sessionCard: 'records', mainNumber: 'bests', stickerStyle: 'dark', showBestLift: true, showProgress: true,
+  };
+
+  test('under calm mode or an open flag a weekly card opens with no weight progress, phase or lift, whatever is stored', async () => {
+    await store(EVERYTHING);
+    mockSuppress.value = true;
+    const tree = await mount({ weeklyRecapData: { ...WEEK('mild_cut', -0.6), weekLabel: 'Mild cut' }, bestLift: BEST });
+    expect(toggles(tree)).toEqual(['Date']);
+    expect(drawn().length).toBeGreaterThan(0);
+    for (const p of drawn()) {
+      expect(p.cardType).toBe('weekly');
+      expect(JSON.stringify(p)).not.toMatch(/0\.6|Mild cut|Deadlift|180/);
+    }
+  });
+
+  test('weight progress starts off on a weekly card even if something stored it', async () => {
+    await store(EVERYTHING);
+    const tree = await mount({ weeklyRecapData: WEEK('mild_cut', -0.6), bestLift: BEST });
+    expect(toggle(tree, 'Weight progress').props.value).toBe(false);
+  });
+
+  test('a stored design this workout does not have falls back to the workout card', async () => {
+    await store(EVERYTHING);
+    await mount(SESSION);
+    expect(previewed().cardType).toBe('session');
+    expect(previewed().theme).toBe('light');
+  });
+
+  test('a PR or a milestone opens as itself, never as a stored workout design', async () => {
+    await store(EVERYTHING);
+    await mount({ prData: PR });
+    expect(previewed().cardType).toBe('pr');
+    drawShareCard.mockClear();
+    await mount({ milestoneData: { title: '100 workouts', heroValue: 100 } });
+    expect(previewed().cardType).toBe('milestone');
   });
 });
