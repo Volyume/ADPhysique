@@ -111,6 +111,18 @@ describe('rederiveExerciseMetadataIfNeeded', () => {
     expect(crunchMeta.equipmentProfiles).toContain('full_gym');
   });
 
+  test('rewrites muscle tags for the corrected exercises only', async () => {
+    getAllExercises.mockResolvedValue([
+      { id: 'reverse', name: 'Reverse Plank', primaryMuscle: 'abs', equipment: 'bodyweight', isCustom: 0 },
+      { id: 'pullup', name: 'Pull-Up', primaryMuscle: 'back', equipment: 'bodyweight', isCustom: 0 },
+    ]);
+    await rederiveExerciseMetadataIfNeeded();
+    const metaFor = (id) => updateExerciseMetadata.mock.calls.find(c => c[0] === id)[1];
+    expect(metaFor('reverse')).toMatchObject({ primaryMuscle: 'glutes', secondaryMuscles: ['hamstrings', 'abs'] });
+    expect(metaFor('pullup')).not.toHaveProperty('primaryMuscle');
+    expect(metaFor('pullup')).not.toHaveProperty('secondaryMuscles');
+  });
+
   test('is idempotent: the guard flag short-circuits a second run', async () => {
     getAllExercises.mockResolvedValue([
       { id: 'pullup', name: 'Pull-Up', primaryMuscle: 'back', equipment: 'bodyweight', movementPattern: 'pull', compoundIsolation: 'compound', isCustom: 0, equipmentCategory: 'bodyweight' },

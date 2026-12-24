@@ -203,7 +203,7 @@ export default function CommunityGroupScreen({ navigation, route }) {
         setCursor(null);
       }
     } catch (_e) {
-      setCursor(null);
+      // The cursor stays, so the next scroll to the end asks for the page again.
     } finally {
       setPaging(false);
     }

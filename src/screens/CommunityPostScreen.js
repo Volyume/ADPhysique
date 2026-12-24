@@ -154,13 +154,19 @@ export default function CommunityPostScreen({ navigation, route }) {
     }
   }, [id]);
 
+  // One page request at a time: the list can ask twice before the first answers,
+  // and the same page would be added twice.
+  const moreBusyRef = useRef(false);
   const loadMoreComments = useCallback(async () => {
-    if (!cursor || !id) return;
+    if (!cursor || !id || moreBusyRef.current) return;
+    moreBusyRef.current = true;
     try {
       const page = await listComments('post', id, { cursor });
       setComments((prev) => [...prev, ...(Array.isArray(page?.comments) ? page.comments : [])]);
       setCursor(page?.cursor ?? null);
-    } catch (_e) { /* best effort: the page the reader already has stays */ }
+    } catch (_e) { /* best effort: the page the reader already has stays */ } finally {
+      moreBusyRef.current = false;
+    }
   }, [cursor, id]);
 
   const post = data?.post ?? null;

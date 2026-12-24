@@ -70,7 +70,7 @@ import { buildExerciseHistory } from '../lib/exerciseHistory';
 import { recordsFloor, setsSince } from '../lib/recordsResets';
 import { loggedSetFields, editedSetFields } from '../lib/loggedSetFields';
 import { plateCaption } from '../lib/plateCaption';
-import { gymUnitFor, kgToLb, lbToKg, kgToEntryText, entryTextToKg, kgToUnit, showLoad, showSet, unitWord } from '../lib/gymLoad';
+import { gymUnitFor, kgToLb, lbToKg, kgToEntryText, entryTextToKg, kgToUnit, showLoad, showSet } from '../lib/gymLoad';
 import { warmupRamp, advanceWarmupQueue, warmupAfterWorkingSet, lastSessionEntry, restoreWarmupQueue, loadWarmupRamp, startManualWarmup, barKgFor } from '../lib/warmupRamp';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
@@ -103,6 +103,7 @@ import { enqueueSyncOp } from '../lib/syncQueue';
 import { logError } from '../lib/errorLog';
 import { audit } from '../lib/observability';
 import { swapAdjacentBlocks } from '../lib/reorder';
+import { appendSetToSlot, isSameSlot, restoreShortened, slotIndex } from '../lib/loggerSlots';
 import {
   detectPR,
   detectSetRecords,
@@ -183,7 +184,7 @@ import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { getNotificationPermissionStatus, requestNotificationPermissions } from '../lib/notifications/permissions';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import FeatureSeen from '../components/FeatureSeen';
-import { joinDot, kgByReps, unitLabel, formatWithUnit, weightFigure } from '../lib/format';
+import { joinDot, kgByReps, unitLabel } from '../lib/format';
 
 // FQ-3 (D96): rir defaults to NULL. The per-set RIR picker is permanently
 // removed (D14/D19), so no set carries a genuine per-set effort rating, and
@@ -1736,8 +1737,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       if (setTableKind === 'distance') return `${e.weight || 0} ${units === 'kg' ? 'm' : 'yd'}, ${formatSeconds(Number(e.reps))}`;
       const repsWord = `${e.reps} ${plural(Number(e.reps), 'rep')}`;
       if (setTableKind === 'reps_only') return repsWord;
-      // e.weight is the typed text, already in the entry unit: written, not converted.
-      return `${formatWithUnit(weightFigure(parseDecimalInput(e.weight), 1), unitWord(entryUnit))} for ${repsWord}`;
+      // e.weight is kilograms, as the whole entry is: shown in the gym unit, as the rows show it.
+      return `${showLoad(parseDecimalInput(e.weight), entryUnit)} for ${repsWord}`;
     };
     const phrases = plan.map(phrase);
     const same = phrases.every((x) => x === phrases[0]);
@@ -3138,8 +3139,15 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   useEffect(() => {
     if (!exercise || !activeWorkout) return;
     sessionSetsRef.current = [];
-    // Clear immediately so the UI never shows a previous exercise's data
-    setLoggedSets([]);
+    // Swap at once so the UI never shows a previous exercise's data: this
+    // slot's own sets come from the store, not from the reads below, so a set
+    // logged while they run is numbered after them, and a failed read never
+    // hides sets that are stored.
+    const liveSlotSets = () => {
+      const entry = useAppStore.getState().workoutExercises[currentExerciseIndex];
+      return entry?.exercise?.id === exercise.id ? (entry.sets || []) : [];
+    };
+    setLoggedSets(liveSlotSets());
     setPrevSets([]);
     setAllTimeSets([]);
     historyLoadedRef.current = false;
@@ -3226,8 +3234,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       const lastTs = (rawHistory[0]?.sets || []).reduce((m, s) => Math.max(m, s.createdAt ?? s.created_at ?? 0), 0);
       const layoffDays = lastTs > 0 ? Math.floor((Date.now() - lastTs) / (24 * 60 * 60 * 1000)) : null;
 
-      const allLoggedForExercise = workoutExercises[currentExerciseIndex]?.sets || [];
-      setLoggedSets(allLoggedForExercise);
+      // Read now, not from the render that started this load: a set may have
+      // been logged since.
+      setLoggedSets(liveSlotSets());
 
       // Warm-up sets are no longer forced on the first set of every
       // exercise. Forcing every exercise to start with a warm-up that
@@ -3393,6 +3402,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // logged for this exercise earlier in the session (a superset
       // jump-back), so the resolver's own current-session evidence rule
       // (Law B) already applies here, not just after the next log.
+      const allLoggedForExercise = liveSlotSets();
       const localPacket = assembleEvidencePacket({
         exercise: base.exercise,
         prescription: base.prescription,
@@ -3480,7 +3490,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           const draft = JSON.parse(raw);
           // The same count the save uses (countProgressSets), and a draft with
           // reps alone restores too (D220 addendum 30, audit C15).
-          const nextCount = countProgressSets(workoutExercises[currentExerciseIndex]?.sets || []);
+          const nextCount = countProgressSets(liveSlotSets());
           const draftHasValue = draft && ((draft.weight !== '' && draft.weight != null) || (draft.reps !== '' && draft.reps != null));
           if (draft && draft.workingCount === nextCount && draftHasValue) {
             // A draft that says pounds is converted to the kilograms the logger holds; one with no unit (written
@@ -3711,6 +3721,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // up for correction.
     Keyboard.dismiss();
     setSaving(true);
+    // The slot this set is for. The save takes a moment, and the person can
+    // move to another exercise before it ends.
+    const slot = { slotId: routineExercise?.id ?? null, exerciseId: exercise.id, exercise };
+    const stillOnSlot = () => {
+      const st = useAppStore.getState();
+      return isSameSlot(st.workoutExercises[st.currentExerciseIndex], slot);
+    };
     // True once createWorkoutSet has resolved: from then on the set IS stored,
     // so a throw in the work after it must never claim the set was not stored.
     let setPersisted = false;
@@ -3814,6 +3831,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // so has the confirmation of the numbers that were just logged.
       swapCarryRef.current = null;
       confirmedSuggestionRef.current = null;
+      overrides.onStored?.();
       // A1: a delete still inside its Undo window is hidden on screen but
       // stored. Commit it now the new set is stored (never before the save:
       // nothing may be awaited between the tap and createWorkoutSet), so an
@@ -3845,8 +3863,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       };
 
       const newLoggedSets = [...loggedSets, setData];
-      setLoggedSets(newLoggedSets);
-      addSetToCurrentExercise(setData);
+      if (stillOnSlot()) {
+        setLoggedSets(newLoggedSets);
+        addSetToCurrentExercise(setData);
+      } else {
+        // Moved on while it saved: the set goes to its own exercise, never
+        // to the one now on screen.
+        useAppStore.getState().setWorkoutExercises((list) => appendSetToSlot(list, slot, setData));
+      }
       // C5-P13-03 (D96): logging a set used to extinguish the info pulse and
       // write the once-ever seen flag, whether or not the user had ever
       // opened the menu behind it. So the ONE cue pointing at the only place
@@ -4013,7 +4037,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // felt behaviour IS carry-forward; it only differs where the resolver
       // has a genuine reason (back-off position, fatigue adjust, overshoot
       // add, senior recovery), and the provenance line then explains why.
-      if (currentSet.setType !== 'warmup') {
+      if (!stillOnSlot()) {
+        // Another exercise is on screen: its entry is not this one's to seed.
+      } else if (currentSet.setType !== 'warmup') {
         // LOC-1197 (R116, R250): logging a working set does NOT end lined-up
         // warm-ups. They stay until each is logged or the person skips them
         // (handleSkipWarmups); a new exercise still drops them (effect above).
@@ -4191,6 +4217,18 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 
       // Update last activity timestamp
       updateLastActivity();
+
+      // Everything below moves the screen on from THIS exercise. With another exercise already on screen, only the rest is
+      // still owed (none between the two halves of a superset).
+      if (!stillOnSlot()) {
+        if (autoStartRestTimer && supersetPartnerIdx < 0) {
+          const owed = isCircuitGroup
+            ? (routineExercise?.roundRestSeconds || defaultRestSeconds || 90)
+            : restSecondsForEntry(currentEntry);
+          startRestTimer(overrides.perSideCompound ? halfRestSeconds(owed) : owed);
+        }
+        return;
+      }
 
       // Superset auto-jump: if this exercise is paired with another, jump to the
       // pair WITHOUT starting the rest timer. The rest happens after BOTH halves
@@ -4569,9 +4607,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // entries and the PR-history row it carried come back with it.
   function restoreRemovedSet(p) {
     useAppStore.getState().setWorkoutExercises((list) => {
-      let at = p.entryIndex;
-      if (list[at]?.exercise?.id !== p.exerciseId) at = list.findIndex((e) => e?.exercise?.id === p.exerciseId);
+      const at = slotIndex(list, p);
       if (at < 0) return list;
+      // Swapped since the delete: the set goes back to the exercise it was done on.
+      if (!isSameSlot(list[at], p)) return appendSetToSlot(list, p, p.set);
       return list.map((e, i) => {
         if (i !== at || (e.sets || []).some((x) => x.id === p.set.id)) return e;
         const sets = [...(e.sets || [])];
@@ -4580,7 +4619,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       });
     });
     const st = useAppStore.getState();
-    if (st.currentExerciseIndex === p.entryIndex && st.workoutExercises[p.entryIndex]?.exercise?.id === p.exerciseId) {
+    if (slotIndex(st.workoutExercises, p) === st.currentExerciseIndex && isSameSlot(st.workoutExercises[st.currentExerciseIndex], p)) {
       setLoggedSets((prev) => {
         if (prev.some((x) => x.id === p.set.id)) return prev;
         const next = [...prev];
@@ -4611,10 +4650,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // delete (a finish, the screen flush, another set action), the Undo
     // toast must not stay up offering a restore that no longer exists.
     if (!fromToast) { try { toast.hide?.(`set-delete-${setId}`); } catch (_) { /* best-effort */ } }
+    let removed = false;
     try {
       // false = the row is already gone from this device, which is what was
       // asked; the cloud delete below still runs so it cannot be resurrected.
       await deleteWorkoutSet(p.userId, setId);
+      removed = true;
       // Pair the cloud delete exactly like WorkoutHistoryScreen: remove the
       // cloud row, queueing a retry op on failure so a restore cannot
       // resurrect it.
@@ -4635,6 +4676,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         workoutId: p.workoutId,
         setId,
       });
+      // The set is gone and only the renumber failed: putting its row back
+      // would show a set that no longer exists.
+      if (removed) return;
       // Nothing was removed: the row comes back rather than hiding a set that
       // is still stored.
       restoreRemovedSet(p);
@@ -4657,8 +4701,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     pendingDeletesRef.current.set(target.id, {
       set: target,
       position: position >= 0 ? position : loggedSets.length,
-      entryIndex: currentExerciseIndex,
+      slotId: routineExercise?.id ?? null,
       exerciseId: exercise?.id,
+      exercise,
       workoutId: activeWorkout?.id,
       userId: user?.id,
       supabaseUserId: session?.user?.id ?? null,
@@ -4872,7 +4917,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   }
 
   async function finishCluster() {
-    if (!cluster) return;
+    // One save at a time, as completeSetPress: a double tap wrote two rows.
+    if (!cluster || saving || completeSetInFlightRef.current) return;
     // A mini-set typed but not yet added is still a mini-set done (audit
     // D6): it folds into the cluster rather than being dropped silently.
     const pending = parseInt(clusterReps, 10);
@@ -4880,7 +4926,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const summary = summariseCluster(cluster.setType, reps);
     if (!summary) { setCluster(null); setClusterReps(''); return; }
     const notes = mergeClusterNote(noteText, summary.notes);
-    await handleCompleteSet({ actualReps: summary.totalReps, notes });
+    completeSetInFlightRef.current = true;
+    let stored = false;
+    try {
+      await handleCompleteSet({ actualReps: summary.totalReps, notes, onStored: () => { stored = true; } });
+    } finally { completeSetInFlightRef.current = false; }
+    // A refused or failed save keeps the mini-sets, so the retry it asks for has them.
+    if (!stored) return;
     setCluster(null);
     setClusterReps('');
   }
@@ -4956,19 +5008,26 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // SAME reps prescribed at the start for both sides - never a lower/higher
   // comparison, there is only ever one number.
   async function finishPerSide() {
-    if (!perSide) return;
+    // One save at a time, as completeSetPress: a double tap wrote two rows.
+    if (!perSide || completeSetInFlightRef.current) return;
+    completeSetInFlightRef.current = true;
+    let stored = false;
     // perSideCompound tells handleCompleteSet's post-set rest (below) to
     // halve the normal rest too (D9 amendment 2: compound halves EVERY
     // pause, between sides AND after the second side); isolation gets the
     // ordinary full rest there, its rest-class difference is only the
     // between-sides "switch sides" prompt handled in advancePerSideToSideTwo
     // above.
-    await handleCompleteSet({
-      actualReps: perSide.reps,
-      sideReps: perSide.reps,
-      perSideCompound: exercise?.compoundIsolation === 'compound',
-    });
-    setPerSide(null);
+    try {
+      await handleCompleteSet({
+        actualReps: perSide.reps,
+        sideReps: perSide.reps,
+        perSideCompound: exercise?.compoundIsolation === 'compound',
+        onStored: () => { stored = true; },
+      });
+    } finally { completeSetInFlightRef.current = false; }
+    // A refused or failed save keeps the pair, so the retry it asks for has it.
+    if (stored) setPerSide(null);
   }
 
   function cancelPerSide() {
@@ -4977,7 +5036,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 
   function handleRevertTimeCrunch() {
     if (!preCrunchSnapshot) return;
-    store.setWorkoutExercises(preCrunchSnapshot);
+    // Only what the shortening took is given back; the work since stays.
+    store.setWorkoutExercises((live) => restoreShortened(live, preCrunchSnapshot));
     if (preCrunchRestOverrides) setRestOverrides(preCrunchRestOverrides);
     setPreCrunchRestOverrides(null);
     setTimeCrunchActive(false);
@@ -5273,6 +5333,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // a moment later, when the save ends.
     if (saving) return;
     if (finishingRef.current) return; // double-tap guard
+    // A logged set still open with a changed number is saved first, as every
+    // other way of leaving an edit does. A refusal shows its own reason and
+    // the finish waits.
+    if (editingSet && editIsDirty()) {
+      setFinishingFlag(true);
+      const saved = await handleSaveEditedSet();
+      if (!saved) { setFinishingFlag(false); return; }
+    }
     // A removed exercise's held effects are written before the session closes.
     flushPendingRemovalEffects();
     // A "Finish anyway" has already been confirmed once; read the flag and
@@ -5525,6 +5593,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         .map(a => ({ muscle: a.muscle, setDelta: a.setDelta }));
       // The session's records, captured BEFORE endWorkout clears the slice -
       // the same shape of guard finishedAdjustments above already needs.
+      // Read fresh: an edit saved by this same tap may have changed them.
+      const { sessionPRs: detectedPRs } = useAppStore.getState();
       const finishedPRs = detectedPRs;
       // Finishing mid-rest: endWorkout() clears the rest timer in the store
       // but is not one of the Live Activity lifecycle call sites, so stop it

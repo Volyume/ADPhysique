@@ -5,6 +5,7 @@ import { USAGE_DATA_CONSENT_KEY, loadPrivacyPrefs, usageDataConsentValue } from 
 import { safeIntInRange } from '../lib/nativeSafe';
 import { clampBarKg } from '../lib/warmupRamp';
 import { gymUnitFor, gymUnitOfProfile } from '../lib/gymLoad';
+import { entryIndexOfSet } from '../lib/loggerSlots';
 
 // Auto-instrumentation lives in observability.js. Wrapping the store
 // once at module evaluation means every action call gets a
@@ -1797,13 +1798,15 @@ const useAppStore = create((set, get) => ({
   // Edit an already-logged set in the current exercise in place (the screen
   // pairs this with database.updateWorkoutSet). Merges camelCase `fields` onto
   // the set with the matching id; bumps lastSetLoggedAt so live aggregates
-  // refresh. No-op if the id isn't found.
+  // refresh. No-op if the id isn't found. The set is found by its id, current
+  // exercise first: the person may have moved on while the edit was saving.
   updateSetInCurrentExercise: (setId, fields) => {
     set((state) => {
-      const entry = state.workoutExercises[state.currentExerciseIndex];
-      if (!entry || !setId) return { lastSetLoggedAt: Date.now() };
+      const at = setId ? entryIndexOfSet(state.workoutExercises, setId, state.currentExerciseIndex) : -1;
+      const entry = state.workoutExercises[at];
+      if (!entry) return { lastSetLoggedAt: Date.now() };
       const updated = state.workoutExercises.slice();
-      updated[state.currentExerciseIndex] = {
+      updated[at] = {
         ...entry,
         sets: (entry.sets || []).map((s) => (s.id === setId ? { ...s, ...fields } : s)),
       };
@@ -1817,10 +1820,11 @@ const useAppStore = create((set, get) => ({
   // session receipt + live aggregates recompute. No-op if the id isn't found.
   removeSetFromCurrentExercise: (setId) => {
     set((state) => {
-      const entry = state.workoutExercises[state.currentExerciseIndex];
-      if (!entry || !setId) return { lastSetLoggedAt: Date.now() };
+      const at = setId ? entryIndexOfSet(state.workoutExercises, setId, state.currentExerciseIndex) : -1;
+      const entry = state.workoutExercises[at];
+      if (!entry) return { lastSetLoggedAt: Date.now() };
       const updated = state.workoutExercises.slice();
-      updated[state.currentExerciseIndex] = {
+      updated[at] = {
         ...entry,
         sets: (entry.sets || []).filter((s) => s.id !== setId),
       };

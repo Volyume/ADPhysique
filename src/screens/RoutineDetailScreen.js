@@ -617,6 +617,11 @@ export default function RoutineDetailScreen({ navigation, route }) {
               captured.startingWeight ?? null,
               captured.restSeconds ?? null,
               captured.supersetGroupId ?? null,
+              true,
+              captured.selectionReason ?? null,
+              // A circuit station comes back as one, with its round rest.
+              captured.groupKind ?? null,
+              captured.roundRestSeconds ?? null,
             );
             // Close-review fix (R9): a reorder inside the undo window
             // renumbers the list densely, so the captured slot may now be
@@ -1169,6 +1174,8 @@ export default function RoutineDetailScreen({ navigation, route }) {
     const originalId = swapState.exercise?.id;
     const originalName = swapState.exercise?.name || 'exercise';
     const rowId = swapState.routineExerciseId;
+    // The swap clears the start weight and may change the rest: Undo gives both back.
+    const rowBefore = exercises.find((row) => row.routineExercise?.id === rowId)?.routineExercise ?? null;
     haptics.selection();
     // Re-linking a broken row repairs the plan, so it is always permanent.
     const toPlan = !!swapState.exercise?.unresolved || swapScopeRef.current === SWAP_SCOPE.PROGRAMME;
@@ -1261,6 +1268,11 @@ export default function RoutineDetailScreen({ navigation, route }) {
           try {
             if (originalId) {
               await updateRoutineExerciseExercise(rowId, originalId);
+              if (rowBefore) {
+                await updateRoutineExercise(rowId, {
+                  startingWeight: rowBefore.startingWeight ?? null, restSeconds: rowBefore.restSeconds ?? null,
+                });
+              }
               await loadRoutine();
             }
           } catch (_) { /* best effort */ }

@@ -75,17 +75,33 @@ export async function getPullWatermark(userId, table) {
   if (!userId || !table) return 0;
   try {
     const raw = await AsyncStorage.getItem(key(userId, table));
-    return toMs(raw ? Number(raw) : 0);
+    return usableCursor(toMs(raw ? Number(raw) : 0));
   } catch {
     return 0;
   }
+}
+
+/**
+ * A cursor must never sit in this phone's future. A row stamped by a fast clock
+ * (another phone's, or this one before its clock was corrected) would carry the
+ * cursor past every change made until that time arrives, and none of them would
+ * travel. A future value is stored a little before now instead; the few rows
+ * inside the margin go again, which is idempotent.
+ */
+const CLOCK_MARGIN_MS = 10 * 60 * 1000;
+export function clampCursor(ms, now = Date.now()) {
+  return ms > now ? now - CLOCK_MARGIN_MS : ms;
+}
+/** A stored cursor already in the future is unusable: start again from none. */
+export function usableCursor(ms, now = Date.now()) {
+  return ms > now ? 0 : ms;
 }
 
 /** Persist the pull watermark (ms) for a table. Never throws. */
 export async function setPullWatermark(userId, table, ms) {
   if (!userId || !table || !Number.isFinite(ms) || ms <= 0) return;
   try {
-    await AsyncStorage.setItem(key(userId, table), String(ms));
+    await AsyncStorage.setItem(key(userId, table), String(clampCursor(ms)));
   } catch { /* tolerate */ }
 }
 
@@ -105,7 +121,7 @@ export async function getPushWatermark(userId, table) {
   if (!userId || !table) return 0;
   try {
     const raw = await AsyncStorage.getItem(pushKey(userId, table));
-    return toMs(raw ? Number(raw) : 0);
+    return usableCursor(toMs(raw ? Number(raw) : 0));
   } catch {
     return 0;
   }
@@ -115,7 +131,7 @@ export async function getPushWatermark(userId, table) {
 export async function setPushWatermark(userId, table, ms) {
   if (!userId || !table || !Number.isFinite(ms) || ms <= 0) return;
   try {
-    await AsyncStorage.setItem(pushKey(userId, table), String(ms));
+    await AsyncStorage.setItem(pushKey(userId, table), String(clampCursor(ms)));
   } catch { /* tolerate */ }
 }
 
@@ -138,6 +154,21 @@ export async function clearWatermarksForUser(userId) {
   const push = `${PUSH_WM_PREFIX}${userId}_`;
   const keys = await AsyncStorage.getAllKeys();
   const mine = (keys ?? []).filter((k) => typeof k === 'string' && (k.startsWith(pull) || k.startsWith(push)));
+  if (mine.length > 0) await AsyncStorage.multiRemove(mine);
+  return mine.length;
+}
+
+/**
+ * After a backup restore: forget what this user has pushed, so every restored
+ * row is offered to the cloud once (the cloud still refuses an older write).
+ * The food push keeps its own cursor key (sync/tables/foodDomain.js).
+ */
+export async function clearPushWatermarksForUser(userId) {
+  if (!userId) return 0;
+  const push = `${PUSH_WM_PREFIX}${userId}_`;
+  const food = `@volyume_food_last_pushed_${userId}`;
+  const keys = await AsyncStorage.getAllKeys();
+  const mine = (keys ?? []).filter((k) => typeof k === 'string' && (k.startsWith(push) || k === food));
   if (mine.length > 0) await AsyncStorage.multiRemove(mine);
   return mine.length;
 }

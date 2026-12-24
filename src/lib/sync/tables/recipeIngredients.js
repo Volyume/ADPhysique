@@ -65,6 +65,7 @@ import { logSyncError } from '../telemetry';
 import { getPushWatermark, setPushWatermark, toMs } from '../watermark';
 import { logWarn } from '../../errorLog';
 import { FOOD_REF_SOURCE_PUSH } from '../featureFlags';
+import { recipesPushFailedThisRun } from './foodDomain';
 
 // A separate cursor once the pair is sent, so rows pushed before it go again once.
 const WATERMARK_TABLE = FOOD_REF_SOURCE_PUSH ? 'recipe_ingredients_src' : 'recipe_ingredients';
@@ -164,8 +165,10 @@ export async function pushRecipeIngredients(sb, { userId, localUserId } = {}) {
     }
     // Advance only after a clean push, so a failed batch is sent again. Rows
     // the cloud refused for a missing parent recipe (D2) do not count as a
-    // failure: the watermark moves past them.
-    if (errors === 0) {
+    // failure: the watermark moves past them, unless the recipes themselves
+    // failed to push this run. The parent is then only late, and moving on would
+    // leave the recipe without its ingredients in the cloud for good.
+    if (errors === 0 && !(refused > 0 && recipesPushFailedThisRun())) {
       let maxMs = wm;
       for (const r of due) maxMs = Math.max(maxMs, changedMs(r));
       if (maxMs > wm) await setPushWatermark(userId, WATERMARK_TABLE, maxMs);

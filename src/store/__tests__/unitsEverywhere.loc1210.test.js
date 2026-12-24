@@ -177,7 +177,9 @@ describe('F-174: the typed boxes convert, and the logger keeps its storage unit'
     const logger = read('screens/ActiveWorkoutScreen.js');
     expect(logger).toMatch(/const units = 'kg';/);
     expect(logger).not.toMatch(/showLoad\(parseDecimalInput\(e\.weight\), units\)/);
-    expect(logger).toMatch(/unitWord\(entryUnit\)\)\} for \$\{repsWord\}/);
+    // The entry holds kilograms (see the logger's own note above entryUnit), so the line converts into the
+    // gym unit. It used to print the kilogram figure with the gym unit's word: 100 kg read as "100 lb".
+    expect(logger).toMatch(/showLoad\(parseDecimalInput\(e\.weight\), entryUnit\)\} for \$\{repsWord\}/);
   });
   test('the strength ratio is kilograms over kilograms (bodyweight is not converted against kg lifts)', () => {
     expect(read('lib/athleteProfileSummary.js')).not.toMatch(/kgToLbs/);

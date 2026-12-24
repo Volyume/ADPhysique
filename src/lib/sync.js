@@ -477,6 +477,63 @@ export async function deleteWorkoutFromCloud(supabaseUserId, workoutId) {
 }
 
 /**
+ * deleteWorkoutFromCloud for many sessions at once ("Clear workout history").
+ * Same contract: sets first, then the workout tombstone; false on a refusal,
+ * throws on a network failure, safe to run again.
+ */
+export async function deleteWorkoutsFromCloud(supabaseUserId, workoutIds) {
+  const sb = getClient();
+  if (!sb || !supabaseUserId || !Array.isArray(workoutIds)) return false;
+  if (await _blockedByDeadSession('sync.deleteWorkoutsFromCloud')) return false;
+  const CHUNK = 100;
+  try {
+    for (let i = 0; i < workoutIds.length; i += CHUNK) {
+      const ids = workoutIds.slice(i, i + CHUNK);
+      const { error: setsErr } = await sb.from('workout_sets')
+        .delete().eq('user_id', supabaseUserId).in('workout_id', ids);
+      if (setsErr) { logPgErr('sync.deleteWorkoutsFromCloud.sets', setsErr); return false; }
+      const nowIso = new Date().toISOString();
+      const { error: wErr } = await sb.from('workouts')
+        .update({ deleted_at: nowIso, updated_at: nowIso })
+        .eq('user_id', supabaseUserId).in('id', ids);
+      if (wErr) { logPgErr('sync.deleteWorkoutsFromCloud.workouts', wErr); return false; }
+    }
+    return true;
+  } catch (e) {
+    logWarn('sync.deleteWorkoutsFromCloud', e?.message, { count: workoutIds.length });
+    throw e;
+  }
+}
+
+/**
+ * Lift the cloud's deleted mark from sessions a backup restore brought back.
+ * Rows that are not deleted are left alone; their content travels with the
+ * ordinary workouts push. Same return contract as deleteWorkoutsFromCloud.
+ */
+export async function undeleteWorkoutsInCloud(supabaseUserId, workoutIds, restoredAtMs) {
+  const sb = getClient();
+  if (!sb || !supabaseUserId || !Array.isArray(workoutIds)) return false;
+  if (await _blockedByDeadSession('sync.undeleteWorkoutsInCloud')) return false;
+  const CHUNK = 100;
+  const restoredIso = msToISO(restoredAtMs) ?? new Date().toISOString();
+  try {
+    for (let i = 0; i < workoutIds.length; i += CHUNK) {
+      const { error } = await sb.from('workouts')
+        .update({ deleted_at: null, updated_at: restoredIso })
+        .eq('user_id', supabaseUserId)
+        .in('id', workoutIds.slice(i, i + CHUNK))
+        // Only a deletion older than the restore: one made since stands.
+        .lte('deleted_at', restoredIso);
+      if (error) { logPgErr('sync.undeleteWorkoutsInCloud', error); return false; }
+    }
+    return true;
+  } catch (e) {
+    logWarn('sync.undeleteWorkoutsInCloud', e?.message, { count: workoutIds.length });
+    throw e;
+  }
+}
+
+/**
  * Remove a single hard-deleted set from the cloud so a later restore pull
  * cannot resurrect it. The local row is already gone (database.deleteWorkoutSet);
  * this is the cloud half. Returns true on success; on failure the caller
@@ -756,7 +813,9 @@ export async function syncMorningWeight(supabaseUserId, entry, { rethrow = false
       weight_kg: entry.weightKg,
       logged_at: msToISO(entry.loggedAt),
       notes: entry.notes ?? null,
-      updated_at: new Date().toISOString(),
+      // When the weight was saved, not when it is sent: a queued replay must
+      // lose to a correction made since (the cloud refuses the older write).
+      updated_at: msToISO(entry.updatedAt) ?? new Date().toISOString(),
     }, { onConflict: 'user_id,id' });
     if (error) { logPgErr('sync.syncMorningWeight', error); throw error; }
   } catch (e) {
@@ -2469,9 +2528,12 @@ export async function pullFromCloud(supabaseUserId) {
       // mis-read. The durable propagation evidence for THIS device's own
       // deletes lives in pending_sync_ops ('workout_delete'), not in the row,
       // so removing the row destroys nothing the sync layer still needs.
+      // eslint-disable-next-line global-require
+      const pendingDeletes = await require('./syncQueue').getPendingDeletedIds(supabaseUserId);
       const tombstoned = cloudWorkouts.filter(w => w?.deleted_at);
       const liveWorkouts = cloudWorkouts.filter(w => !w?.deleted_at);
       for (const w of tombstoned) {
+        if (pendingDeletes.restored.has(w?.id)) continue; // a backup brought it back
         try {
           // eslint-disable-next-line global-require
           const { deleteWorkoutAndSets } = require('./database');
@@ -2484,6 +2546,7 @@ export async function pullFromCloud(supabaseUserId) {
       // First pass: insert every LIVE workout shell. Don't fetch sets per
       // workout (that was N+1 round-trips); batch them after.
       for (const w of liveWorkouts) {
+        if (pendingDeletes.workouts.has(w?.id)) continue; // deleted here, not yet in the cloud
         try { await insertWorkoutFromCloud(supabaseUserId, w); workoutCount++; }
         catch (e) { workoutFailures++; logWarn('sync.pullFromCloud', 'workout insert failed', { workoutId: w?.id, error: e?.message }); }
       }
@@ -2495,6 +2558,7 @@ export async function pullFromCloud(supabaseUserId) {
         'sync.pullFromCloud.sets', 'workout_sets', 'workout_id', workoutIds,
       );
       for (const s of allSets) {
+        if (pendingDeletes.sets.has(s?.id) || pendingDeletes.workouts.has(s?.workout_id)) continue;
         try { await insertWorkoutSetFromCloud(supabaseUserId, s); setCount++; }
         catch (setErr) {
           setFailures++;
@@ -2521,7 +2585,11 @@ export async function pullFromCloud(supabaseUserId) {
     // The wipe guard is re-checked between helpers (each is bounded, so
     // per-helper granularity closes the realistic race window).
     if (bailForWipe('pro_state')) return workoutCount;
-    const programmeCount = await _pullProgrammes(sb, supabaseUserId);
+    // The plan row lands LAST of the plan tables (_pullProgrammes below), after
+    // its sessions and its block. Home reads this database while a restore is
+    // running, and a plan whose sessions had not arrived yet read as "no
+    // workouts yet" and, worse, could be rebuilt from the part that had
+    // (planRebuild.js). null = the read failed.
     const routineCount = await _pullRoutinesAndExercises(sb, supabaseUserId);
     if (bailForWipe('mesocycles')) return workoutCount;
     const mesoCount = await _pullMesocycles(sb, supabaseUserId);
@@ -2560,6 +2628,9 @@ export async function pullFromCloud(supabaseUserId) {
     const goalCount = await _pullExerciseGoals(sb, supabaseUserId);
     const peakWeekCount = await _pullPeakWeekPlans(sb, supabaseUserId);
     const plannedVolCount = await _pullPlannedMuscleVolume(sb, supabaseUserId);
+    // Without its sessions or its block the plan waits for the next pull.
+    const programmeCount = routineCount === null || mesoCount === null
+      ? 0 : await _pullProgrammes(sb, supabaseUserId);
     const adaptCount = await _pullAdaptationEvents(sb, supabaseUserId);
     const customExerciseCount = await _pullCustomExercises(sb, supabaseUserId);
     // Prefs write straight into AsyncStorage — the exact store the wipe is
@@ -3254,7 +3325,7 @@ async function _pullRoutinesAndExercises(sb, supabaseUserId) {
       await setPullWatermark(supabaseUserId, 'routines', nextWatermark(wm, routines ?? []));
     }
     return n;
-  } catch (e) { logWarn('sync._pullRoutinesAndExercises', e?.message); return 0; }
+  } catch (e) { logWarn('sync._pullRoutinesAndExercises', e?.message); return null; }
 }
 
 async function _pullMesocycles(sb, supabaseUserId) {
@@ -3298,7 +3369,7 @@ async function _pullMesocycles(sb, supabaseUserId) {
       await setPullWatermark(supabaseUserId, 'mesocycles', nextWatermark(wm, mesos ?? []));
     }
     return n;
-  } catch (e) { logWarn('sync._pullMesocycles', e?.message); return 0; }
+  } catch (e) { logWarn('sync._pullMesocycles', e?.message); return null; }
 }
 
 async function _pullSessionResolutions(sb, supabaseUserId) {

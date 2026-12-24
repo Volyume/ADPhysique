@@ -1894,7 +1894,8 @@ describe('WEIGH-IN: day 0 never claims a weigh-in the user did not take (C5-P22-
     expect(repo).toMatch(/logMorningWeight\(userId, \{ weightKg: kg, loggedAt: data\.loggedAt \?\? fallbackMs, preserveNotes: true \}\)/);
     const db = read('lib/database.js');
     expect(db).toMatch(/if \(preserveNotes && notes == null && existing\.notes != null\) finalNotes = existing\.notes;/);
-    expect(db).toMatch(/syncMorningWeight\(userId, \{ id: savedId, weightKg, loggedAt, notes: finalNotes \}\)/);
+    // The push also carries the row's own edit time, so a queued weigh-in cannot overwrite a later correction.
+    expect(db).toMatch(/syncMorningWeight\(userId, \{ id: savedId, weightKg, loggedAt, notes: finalNotes, updatedAt: now \}\)/);
   });
 
   test('a typed enrolment figure does not read as "weighed today" to the check-in, but Today shows it', () => {

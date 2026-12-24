@@ -4046,6 +4046,13 @@ export async function updateExerciseMetadata(id, meta) {
   // (Single-Arm Cable Lateral Raise's lateral_raise) reaches an existing
   // install at the next re-derive. Only a row that carries the field writes it.
   if (meta.subregion !== undefined) { sets.push('subregion = ?'); args.push(meta.subregion ?? null); }
+  // The muscle tags, handed over only for a corrected exercise (seedExercises
+  // RETAGGED_MUSCLES), stored the way insertExerciseWithId stores them.
+  if (meta.primaryMuscle !== undefined) { sets.push('primary_muscle = ?'); args.push(meta.primaryMuscle || null); }
+  if (meta.secondaryMuscles !== undefined) {
+    sets.push('secondary_muscles = ?');
+    args.push(meta.secondaryMuscles ? JSON.stringify(meta.secondaryMuscles) : null);
+  }
   sets.push('updated_at = ?');
   args.push(Date.now(), id);
   await d.runAsync(`UPDATE exercises SET ${sets.join(', ')} WHERE id = ?`, args);
@@ -5948,7 +5955,7 @@ async function moveSlotSetsInBlock(d, { from, to, weeks }) {
 
 export async function getAllRoutineExerciseCounts() {
   const d = await db();
-  const rows = await d.getAllAsync('SELECT routine_id, COUNT(*) as cnt FROM routine_exercises GROUP BY routine_id');
+  const rows = await d.getAllAsync('SELECT routine_id, COUNT(*) as cnt FROM routine_exercises WHERE deleted_at IS NULL GROUP BY routine_id');
   return Object.fromEntries(rows.map(r => [r.routine_id, r.cnt]));
 }
 
@@ -5957,7 +5964,7 @@ export async function getAllRoutineExerciseCounts() {
 // rather than assuming a flat 3 sets per exercise.
 export async function getAllRoutineSetCounts() {
   const d = await db();
-  const rows = await d.getAllAsync('SELECT routine_id, SUM(COALESCE(recommended_sets, 3)) as total FROM routine_exercises GROUP BY routine_id');
+  const rows = await d.getAllAsync('SELECT routine_id, SUM(COALESCE(recommended_sets, 3)) as total FROM routine_exercises WHERE deleted_at IS NULL GROUP BY routine_id');
   return Object.fromEntries(rows.map(r => [r.routine_id, r.total]));
 }
 
@@ -8576,11 +8583,28 @@ export async function saveRecordsResets(resets, userId) {
   return next;
 }
 
+// entity_id of the one queued 'workout_delete' op that carries a list of ids.
+export const CLEAR_HISTORY_OP_ID = 'clear_history';
+
 export async function clearWorkoutHistory(userId) {
   const d = await db();
   // Atomic, was two separate runAsync calls; an interruption between
   // them would orphan workout rows whose sets had already been deleted.
   await runInTransaction(d, async () => {
+    // The cloud copies must go too, or the next pull (and every later sign-in)
+    // brings back what the screen said was permanently deleted. One queued
+    // 'workout_delete' op carries every id, written in this transaction so the
+    // clear can never commit without it; the drain and the sign-out gate treat
+    // it like any other queued delete.
+    const cleared = await d.getAllAsync('SELECT id FROM workouts WHERE user_id = ?', [userId]);
+    if (cleared?.length) {
+      const queuedAt = Date.now();
+      await d.runAsync(
+        `INSERT INTO pending_sync_ops (id, op_type, entity_id, user_id, payload, created_at, retries, next_attempt_at, last_error)
+         VALUES (?, 'workout_delete', ?, ?, ?, ?, 0, ?, NULL)`,
+        [uid(), CLEAR_HISTORY_OP_ID, userId, JSON.stringify({ workoutIds: cleared.map((w) => w.id) }), queuedAt, queuedAt],
+      );
+    }
     await d.runAsync('DELETE FROM workout_sets WHERE user_id = ?', [userId]);
     await d.runAsync('DELETE FROM workouts WHERE user_id = ?', [userId]);
     // Round 13 (R13-3): the THIRD workout-delete path - the settings
@@ -8602,6 +8626,13 @@ export async function clearWorkoutHistory(userId) {
   // (this clear, deleteWorkoutAndSets, deleteIncompleteWorkout), so no
   // effects tombstone waits for an unrelated write before travelling.
   _scheduleSync();
+  try {
+    // Try the cloud delete now; if it fails the queued op retries.
+    // eslint-disable-next-line global-require
+    const sb = require('./supabase').getSupabaseClient?.();
+    // eslint-disable-next-line global-require
+    if (sb) require('./syncQueue').drainSyncQueue(sb, userId).catch(() => {});
+  } catch (_) { /* the queue drains on the next foreground */ }
   // D229: every session is gone, so every clip kept with one goes too. Same
   // best-effort rule as _removeWorkoutClips: it never blocks the clear.
   try {
@@ -9467,6 +9498,7 @@ export async function restoreAllTablesIntoDb(d, dump, userId) {
   // Tracker sync's links describe the rows being replaced (and are not in a
   // backup): drop them and have the next run check every day.
   const trackerInfo = await d.getAllAsync('PRAGMA table_info(tracker_links)');
+  const queueInfo = await d.getAllAsync('PRAGMA table_info(pending_sync_ops)');
 
   await runInTransaction(d, async () => {
     if (Array.isArray(trackerInfo) && trackerInfo.length > 0) {
@@ -9501,6 +9533,39 @@ export async function restoreAllTablesIntoDb(d, dump, userId) {
         await d.runAsync(
           `INSERT OR REPLACE INTO ${t} (${cols.join(', ')}) VALUES (${placeholders})`,
           values,
+        );
+      }
+    }
+
+    // A restored session may have been deleted since the backup was made. Its
+    // queued cloud delete is dropped (a delete of anything not in the backup
+    // stands), and one queued op lifts the cloud's deleted mark, or the next
+    // pull would delete the session again.
+    if (Array.isArray(queueInfo) && queueInfo.length > 0) {
+      const restoredIds = new Set([...tables.workouts, ...tables.workout_sets].map((r) => r.id));
+      const queued = await d.getAllAsync(
+        "SELECT id, op_type, entity_id, payload FROM pending_sync_ops WHERE user_id = ? AND op_type IN ('workout_delete', 'workout_set_delete', 'workouts_restored')",
+        [userId],
+      );
+      for (const op of queued ?? []) {
+        let drop = op.op_type === 'workouts_restored' || restoredIds.has(op.entity_id);
+        if (op.entity_id === CLEAR_HISTORY_OP_ID) {
+          let ids = null;
+          try { ids = JSON.parse(op.payload)?.workoutIds; } catch (_) { ids = null; }
+          if (Array.isArray(ids)) {
+            const left = ids.filter((id) => !restoredIds.has(id));
+            drop = left.length === 0;
+            if (!drop) await d.runAsync('UPDATE pending_sync_ops SET payload = ? WHERE id = ?', [JSON.stringify({ workoutIds: left }), op.id]);
+          }
+        }
+        if (drop) await d.runAsync('DELETE FROM pending_sync_ops WHERE id = ?', [op.id]);
+      }
+      if (tables.workouts.length > 0) {
+        const restoredAt = Date.now();
+        await d.runAsync(
+          `INSERT INTO pending_sync_ops (id, op_type, entity_id, user_id, payload, created_at, retries, next_attempt_at, last_error)
+           VALUES (?, 'workouts_restored', 'restore_backup', ?, ?, ?, 0, ?, NULL)`,
+          [uid(), userId, JSON.stringify({ workoutIds: tables.workouts.map((w) => w.id) }), restoredAt, restoredAt],
         );
       }
     }
@@ -9727,7 +9792,7 @@ export async function logMorningWeight(userId, { weightKg, loggedAt = Date.now()
   try {
     // eslint-disable-next-line global-require
     const { syncMorningWeight } = require('./sync');
-    syncMorningWeight(userId, { id: savedId, weightKg, loggedAt, notes: finalNotes }).catch(() => {});
+    syncMorningWeight(userId, { id: savedId, weightKg, loggedAt, notes: finalNotes, updatedAt: now }).catch(() => {});
   } catch (_) { /* sync module unavailable, bulk upload will catch up later */ }
   // D215 (founder order 2026-10-02): the weigh-in is in, so today's morning
   // and evening prompts stand down. Best-effort and subtractive only; a
@@ -12050,7 +12115,7 @@ export async function insertMesocycleFromCloud(userId, m) {
   // pushed by an older build). The ledger is NOT derivable, so preserve
   // the local value when the cloud carries none.
   const existing = await d.getFirstAsync(
-    'SELECT block_ledger, updated_at, created_at FROM mesocycles WHERE id = ?', [m.id],
+    'SELECT block_ledger, progression_anchor_week, updated_at, created_at FROM mesocycles WHERE id = ?', [m.id],
   ).catch(() => null);
   // Campaign 1 P0-8 D1: last-write-wins. A stale device's echo of an old
   // mesocycle row (old is_active, no ledger) must never overwrite a newer
@@ -12095,8 +12160,8 @@ export async function insertMesocycleFromCloud(userId, m) {
     `INSERT OR REPLACE INTO mesocycles
       (id, user_id, name, start_date, end_date, duration_weeks, planned_weeks,
        focus, block_type, rir_ladder, is_active, auto_regulation_enabled,
-       deload_week, block_ledger, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       deload_week, block_ledger, created_at, updated_at, progression_anchor_week)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       m.id, userId, m.name ?? null,
       m.start_date ?? null, m.end_date ?? null,
@@ -12122,6 +12187,9 @@ export async function insertMesocycleFromCloud(userId, m) {
       // LEDGER_VERSION keeps local; a different version replaces.
       ledgerToStore,
       createdAt, updatedAt,
+      // The cloud has no such column: a newer cloud row must not wipe the
+      // anchor the next-workout position is worked out from.
+      m.progression_anchor_week ?? existing?.progression_anchor_week ?? null,
     ],
   );
 }
@@ -12809,6 +12877,11 @@ export async function insertOrUpdateExerciseGoalFromCloud(userId, row) {
 export async function insertOrUpdatePeakWeekPlanFromCloud(userId, row) {
   if (!row?.id) return;
   const d = await db();
+  // Last write wins, as insertWorkoutFromCloud: an edit not yet pushed is newer
+  // than the cloud row and must not be reverted by the pull.
+  const existing = await d.getFirstAsync('SELECT updated_at FROM peak_week_plans WHERE id = ?', [row.id]);
+  const cloudMs = _tsToMs(row.updated_at);
+  if (existing?.updated_at && cloudMs && existing.updated_at >= cloudMs) return;
   await d.runAsync(
     // D95 (Campaign 4, AUDIT-PEAKWEEK-SYNC): carry deleted_at through the
     // applier like the sibling appliers do - INSERT OR REPLACE without it

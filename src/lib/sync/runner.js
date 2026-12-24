@@ -330,6 +330,11 @@ export async function syncAll({ userId, localUserId, triggeredBy = 'manual' } = 
             });
           }
         }
+        // A sign-in restore can take a minute or more in step 4. Let the open
+        // screen read what step 3 restored (its safety and consent-bound rows
+        // among them) now, not only at the end.
+        if (migratedRowsPulled && !dbDeferred && !isSignOutWiping()
+          && (triggeredBy === 'sign_in' || triggeredBy === 'manual')) _markDataPulled();
         // 4. Legacy bulk pull for everything else. Skip entirely if a sign-out
         // wipe is committing — pulling here would repopulate the DB being wiped.
         if (!dbDeferred && !isSignOutWiping() && typeof sync.pullFromCloud === 'function') {

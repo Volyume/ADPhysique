@@ -149,7 +149,7 @@ export default function CommunityActivityScreen({ navigation }) {
         setCursor(null);
       }
     } catch (_e) {
-      setCursor(null);
+      // The cursor stays, so the next scroll to the end asks for the page again.
     } finally {
       setPaging(false);
     }

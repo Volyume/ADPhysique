@@ -36,6 +36,7 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logSyncError } from '../telemetry';
+import { clampCursor, usableCursor } from '../watermark';
 import { logError } from '../../errorLog';
 import { FOOD_ENTRY_NOTE_PUSH, CUSTOM_FOOD_PORTIONS_PUSH, RECIPE_COOKED_WEIGHT_PUSH, FOOD_REF_SOURCE_PUSH } from '../featureFlags';
 import { parsePortions } from '../../food/portions';
@@ -100,6 +101,14 @@ export function beginRun() {
   _pullResult = null;
   _pushPromise = null;
   _pullPromise = null;
+}
+
+/**
+ * True when this run's push did not land every recipe, so the cloud refusing an
+ * ingredient for a missing parent may only mean "not yet" (recipeIngredients.js).
+ */
+export function recipesPushFailedThisRun() {
+  return !!_pushPromise && (!_pushResult || !!_pushResult.errorsByTable?.recipes);
 }
 
 function _bucketFoodRow(r) {
@@ -343,7 +352,7 @@ async function _doPushAll(sb, { userId, localUserId }) {
     }
   } catch (_) { /* best effort: retried on the next push */ }
   const sinceStr = await AsyncStorage.getItem(key);
-  const sinceMs = sinceStr ? Number(sinceStr) : 0;
+  const sinceMs = sinceStr ? usableCursor(Number(sinceStr)) : 0;
 
   const [entries, customs, meals, recipesRows, favs, water] = await Promise.all([
     food.getAllFoodEntriesSince(localUserId, sinceMs),
@@ -442,7 +451,7 @@ async function _doPushAll(sb, { userId, localUserId }) {
     // the RPC round-trip, or coarse-clock same-ms writes). Backing the
     // watermark off by 1 ms re-includes any same-ms row next cycle; the
     // boundary rows that re-push are idempotent via the RPC's ON CONFLICT.
-    try { await AsyncStorage.setItem(key, String(latestTsMs - 1)); } catch (_) { /* tolerate */ }
+    try { await AsyncStorage.setItem(key, String(clampCursor(latestTsMs) - 1)); } catch (_) { /* tolerate */ }
   }
 
   return { counts, errorsByTable, errors: anyError ? 1 : 0 };

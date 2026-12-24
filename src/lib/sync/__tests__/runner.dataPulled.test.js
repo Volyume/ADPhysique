@@ -88,4 +88,13 @@ describe('syncAll signals a finished pull to the store', () => {
     await run();
     expect(mockMarkDataPulled).not.toHaveBeenCalled();
   });
+
+  test('a sign-in restore also bumps after the migrated tables, before the long legacy pull', async () => {
+    pullTable.mockImplementation(async () => ({ count: 3, errors: 0 }));
+    let bumpsBeforeLegacy = -1;
+    pullFromCloud.mockImplementation(async () => { bumpsBeforeLegacy = mockMarkDataPulled.mock.calls.length; return 0; });
+    await syncAll({ userId: 'u1', localUserId: 'u1', triggeredBy: 'sign_in' });
+    expect(bumpsBeforeLegacy).toBe(1);
+    expect(mockMarkDataPulled).toHaveBeenCalledTimes(2);
+  });
 });

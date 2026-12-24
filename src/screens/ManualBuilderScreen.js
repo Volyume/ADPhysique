@@ -410,6 +410,11 @@ export default function ManualBuilderScreen({ navigation, route }) {
               // loses the group's own setting for the rest.
               groupKind: routineExercise.groupKind ?? null,
               roundRestSeconds: routineExercise.roundRestSeconds ?? null,
+              // Not shown here, but the save rebuilds every row, so what it
+              // does not carry is lost from the plan.
+              startingWeight: routineExercise.startingWeight ?? null,
+              notes: routineExercise.notes ?? null,
+              selectionReason: routineExercise.selectionReason ?? null,
             })),
           };
         }));
@@ -544,17 +549,13 @@ export default function ManualBuilderScreen({ navigation, route }) {
     // Captures the removed exercise so Undo can put it back at its
     // original index, not the end.
     haptics.commit();
-    let removed = null;
-    let removedIndex = -1;
-    setDayList(prev => prev.map((d, i) => {
-      if (i !== dayIndex) return d;
-      const idx = d.exercises.findIndex(e => e.localId === exLocalId);
-      if (idx === -1) return d;
-      removed = d.exercises[idx];
-      removedIndex = idx;
-      return { ...d, exercises: d.exercises.filter(e => e.localId !== exLocalId) };
-    }));
-    if (!removed) return;
+    // Read before the update: React may run the updater later, and the Undo
+    // was then never offered.
+    const removedIndex = (days[dayIndex]?.exercises ?? []).findIndex(e => e.localId === exLocalId);
+    if (removedIndex === -1) return;
+    const removed = days[dayIndex].exercises[removedIndex];
+    setDayList(prev => prev.map((d, i) => (i === dayIndex
+      ? { ...d, exercises: d.exercises.filter(e => e.localId !== exLocalId) } : d)));
     toast.show(`Removed ${exName}`, {
       variant: 'undo',
       action: {
@@ -946,6 +947,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
   // on the setProgrammeId state update to land.
   async function persistDays(pid) {
     const d = await db();
+    const savedIds = new Map();
     // Atomic: the edit path clear-and-reinserts a day's routine_exercises, so an
     // interruption between the delete (removeExerciseFromRoutine) and the
     // reinsert (addExerciseToRoutine) would otherwise leave a previously
@@ -979,13 +981,14 @@ export default function ManualBuilderScreen({ navigation, route }) {
           pid,
         );
         routineId = routine.id;
+        savedIds.set(day.localId, routineId);
       }
       for (let j = 0; j < day.exercises.length; j++) {
         const ex = day.exercises[j];
         await addExerciseToRoutine(
-          routineId, ex.id, j, ex.repsMin, ex.repsMax, null, ex.sets,
-          null, ex.restSeconds ?? null, ex.supersetGroupId ?? null,
-          true, null, ex.groupKind ?? null, ex.roundRestSeconds ?? null,
+          routineId, ex.id, j, ex.repsMin, ex.repsMax, ex.notes ?? null, ex.sets,
+          ex.startingWeight ?? null, ex.restSeconds ?? null, ex.supersetGroupId ?? null,
+          true, ex.selectionReason ?? null, ex.groupKind ?? null, ex.roundRestSeconds ?? null,
         );
       }
     }
@@ -996,6 +999,11 @@ export default function ManualBuilderScreen({ navigation, route }) {
       await softDeleteRoutine(routineId);
     }
     });
+    // Stored: a retry after a later step failed (the activation) must update
+    // these days, not add every one of them to the plan again.
+    if (savedIds.size) {
+      setDayList(prev => prev.map(x => (savedIds.has(x.localId) ? { ...x, routineId: savedIds.get(x.localId) } : x)));
+    }
   }
 
   // D139: the programme row is created here, on the FIRST save, using page
@@ -1058,7 +1066,8 @@ export default function ManualBuilderScreen({ navigation, route }) {
   }
 
   async function handleSaveDraft() {
-    if (!validate(false)) return;
+    if (!validate(false) || activatingRef.current) return;
+    activatingRef.current = true; // two quick taps made two plans
     setSaving(true);
     try {
       // Persist any rename made on the builder page (persistDays writes only
@@ -1080,6 +1089,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
       logError('ManualBuilderScreen.handleSaveDraft', e);
       toast.show("Could not save your draft. Please try again.", { variant: 'error' });
     } finally {
+      activatingRef.current = false;
       setSaving(false);
     }
   }
@@ -1107,19 +1117,22 @@ export default function ManualBuilderScreen({ navigation, route }) {
   // already-active plan should never touch that. Saves are lenient (matches
   // Save Draft), an edit session can leave a day empty and be finished later.
   async function handleSaveEdit() {
-    if (!validate(false)) return;
+    if (!validate(false) || activatingRef.current) return;
+    activatingRef.current = true; // one save at a time, as Save and activate
     setSaving(true);
     try {
       // Persist the (possibly renamed) plan name too: persistDays only writes
       // the routines/day names, never the programme row.
       await updateProgrammeName(programmeId, editablePlanName.trim() || 'My Plan');
-      await persistDays();
+      // The plan's id, or a day added in this edit belongs to no plan and is never seen again.
+      await persistDays(programmeId);
       toast.show('Plan updated', { variant: 'success' });
       navigation.goBack();
     } catch (e) {
       logError('ManualBuilderScreen.handleSaveEdit', e);
       toast.show("Could not save your changes. Please try again.", { variant: 'error' });
     } finally {
+      activatingRef.current = false;
       setSaving(false);
     }
   }

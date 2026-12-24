@@ -183,6 +183,20 @@ describe('D2: rows of a recipe the cloud no longer holds', () => {
     expect(next.calls.flat()).not.toContain('orphan-1');
   });
 
+  test('the recipe push itself failed this run: the refused rows are kept for the next cycle', async () => {
+    db.getTombstonedRecipeIdsForUser.mockResolvedValue([]);
+    db.getAllRecipeIngredientsForUser.mockResolvedValue([ing('new-1', 'r-late', 5000)]);
+    const food = require('../tables/foodDomain');
+    food.beginRun();
+    await food.foodPushFor('recipes')({ rpc: async () => { throw new Error('Network request failed'); } }, { userId: 'u', localUserId: 'u' });
+    await pushRecipeIngredients(makeCloud({ gone: new Set(['r-late']) }), { userId: 'u', localUserId: 'u' });
+    expect(await getPushWatermark('u', 'recipe_ingredients_src')).toBe(0);
+    food.beginRun();
+    const next = makeCloud();
+    await pushRecipeIngredients(next, { userId: 'u', localUserId: 'u' });
+    expect(next.stored).toEqual(['new-1']);
+  });
+
   test('any other error keeps today\'s behaviour: no row-by-row retry, no advance', async () => {
     db.getTombstonedRecipeIdsForUser.mockResolvedValue([]);
     db.getAllRecipeIngredientsForUser.mockResolvedValue([ing('a', 'r', 5000), ing('b', 'r', 6000)]);

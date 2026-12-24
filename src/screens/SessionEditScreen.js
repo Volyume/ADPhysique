@@ -52,6 +52,7 @@ import {
   draftFromRows, validateSessionDraft, removeExerciseFromDraft, applySessionCorrection, logPastWorkout, SESSION_SET_TYPES,
 } from '../lib/sessionCorrection';
 import { logError } from '../lib/errorLog';
+import { parseDecimalInput } from '../lib/parseDecimalInput';
 import useGlyphScale from '../hooks/useGlyphScale';
 import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 
@@ -79,8 +80,11 @@ function setTypeIn(s, lookup) {
 function draftSetsToEntry(sets, lookup, unit) {
   return sets.map((s) => (isLoadType(setTypeIn(s, lookup)) ? { ...s, weight: kgToEntryText(s.weight, unit) } : s));
 }
-function draftSetsToStored(sets, lookup, unit, openedKg = new Map()) {
-  return sets.map((s) => {
+export function draftSetsToStored(sets, lookup, unit, openedKg = new Map()) {
+  return sets.map((typed) => {
+    // A comma is a decimal point, as in the logger: the checks and the save read the text up to it ("62,5" as 62).
+    const s = String(typed.weight ?? '').includes(',') && Number.isFinite(parseDecimalInput(typed.weight))
+      ? { ...typed, weight: String(parseDecimalInput(typed.weight)) } : typed;
     if (!isLoadType(setTypeIn(s, lookup)) || unit !== 'lbs' || String(s.weight ?? '').trim() === '') return s;
     const kgValue = entryTextToStoredKg(s.weight, unit, openedKg.get(s.key));
     return Number.isFinite(kgValue) ? { ...s, weight: String(kgValue) } : s;
@@ -124,6 +128,7 @@ export default function SessionEditScreen({ navigation, route }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false); // set before the first await: two quick taps logged the workout twice
   const [retryTick, setRetryTick] = useState(0);
 
   useEffect(() => {
@@ -256,10 +261,11 @@ export default function SessionEditScreen({ navigation, route }) {
   }
 
   async function save() {
-    if (saving) return;
+    if (saving || savingRef.current) return;
     const draft = { startedAt, notes, sets: draftSetsToStored(sets, lookup, entryUnit, openedKgRef.current), durationMinutes: durationText };
     const check = validateSessionDraft(draft, { lookup, units: 'kg' });
     if (!check.ok) { appAlert(check.title, check.message); return; }
+    savingRef.current = true;
     setSaving(true);
     try {
       const supabaseUserId = session?.user?.id ?? null;
@@ -276,6 +282,7 @@ export default function SessionEditScreen({ navigation, route }) {
       logError('SessionEdit.save', e, { workoutId, mode });
       appAlert('Could not save', 'Your changes were not saved. Try Save again. If it keeps happening, tell us from Settings, under Help and about.');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }

@@ -46,7 +46,17 @@ export const METADATA_BACKFILL_KEY = '@volyume_exercise_metadata_backfilled_v1';
 // v8 (register D227, 2026-10-12, spec A3): Single-Arm Cable Lateral Raise
 // takes its lateral_raise subregion. updateExerciseMetadata now writes the
 // subregion it is handed, so an existing install takes the fix once.
-export const METADATA_REDERIVE_KEY = '@volyume_exercise_metadata_rederived_v8';
+// v9 (2026-12-24, the founder's approved tag changes that match the
+// demonstration videos, corpus commit 8224f106): the re-worded instructions,
+// the two medicine ball equipment fixes and the muscle tags of the exercises
+// in RETAGGED_MUSCLES reach existing installs once.
+export const METADATA_REDERIVE_KEY = '@volyume_exercise_metadata_rederived_v9';
+// The only rows whose muscle tags the re-derive rewrites; every other row keeps
+// the muscles it has.
+const RETAGGED_MUSCLES = new Set([
+  'Band Clamshell', 'Band Fire Hydrant (Kneeling)', 'Cable Internal Rotation',
+  'Reverse Plank', 'Toe Walk',
+]);
 // Bumped when exercises are added to the corpus so the top-up scans for the
 // new canonical IDs once on installs that already seeded an earlier list.
 // v4 (EL-14/EL-15, exercise-library-expansion-2026-09-05): the corpus
@@ -269,7 +279,10 @@ export async function rederiveExerciseMetadataIfNeeded() {
       if (ex.isCustom === 1 || ex.isCustom === true) continue;
       const entry = CORPUS_BY_NAME.get(ex.name);
       if (entry && !entry.retiredInto) {
-        await updateExerciseMetadata(ex.id, corpusEntryToSeedRow(entry));
+        const { primaryMuscle, secondaryMuscles, ...row } = corpusEntryToSeedRow(entry);
+        await updateExerciseMetadata(ex.id, RETAGGED_MUSCLES.has(entry.name)
+          ? { ...row, primaryMuscle, secondaryMuscles }
+          : row);
       } else {
         await updateExerciseMetadata(ex.id, deriveExerciseMetadata(ex));
       }

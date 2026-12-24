@@ -590,6 +590,15 @@ export async function importBackup(currentUserId) {
     throw error;
   }
 
+  // The push cursors describe the rows just replaced. Left in place, a restored
+  // row older than its cursor is never sent, and is lost at the next sign-out.
+  try {
+    // eslint-disable-next-line global-require
+    await require('./sync/watermark').clearPushWatermarksForUser(currentUserId);
+  } catch (e) {
+    logInfo('dataBackup.importBackup.pushCursors', 'could not clear the push cursors', { message: e?.message });
+  }
+
   // Counts report what was actually RESTORED, not what the file contained,
   // so nothing downstream can tell the user an image came back when it did
   // not. `dropped` states the difference plainly for the same reason.

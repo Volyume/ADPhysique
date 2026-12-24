@@ -23,6 +23,8 @@ import { db } from './database';
 import { logWarn, logError, logInfo } from './errorLog';
 import { generateUUID } from './uuid';
 
+// 'clear_history' (database.CLEAR_HISTORY_OP_ID): the one delete op that carries a list.
+const CLEAR_HISTORY_OP_ID = 'clear_history';
 const MAX_RETRIES = 6;
 const BACKOFFS_MS = [0, 60_000, 5 * 60_000, 30 * 60_000, 2 * 60 * 60_000, 8 * 60 * 60_000];
 
@@ -195,12 +197,26 @@ async function _runOp(supabaseClient, row) {
       await safeCall(sync.syncWorkout, row.user_id, row.entity_id, { rethrow: true });
       return true;
     case 'workout_delete': {
+      // "Clear workout history" queues one op for every session it removed. A
+      // payload that cannot be read throws (retry), never a false success.
+      if (row.entity_id === CLEAR_HISTORY_OP_ID) {
+        const { workoutIds } = JSON.parse(row.payload ?? '{}') ?? {};
+        if (!Array.isArray(workoutIds)) return false;
+        return (await safeCall(sync.deleteWorkoutsFromCloud, row.user_id, workoutIds)) === true;
+      }
       // Cloud-side removal of a locally deleted workout. Unlike the upsert
       // ops this returns the worker's real outcome: a failed delete MUST
       // retry (returning true would strand the cloud copy, and a later
       // restore pull would resurrect the session the user deleted).
       const ok = await safeCall(sync.deleteWorkoutFromCloud, row.user_id, row.entity_id);
       return ok === true;
+    }
+    case 'workouts_restored': {
+      // A backup restore brought these sessions back: lift the cloud's deleted
+      // mark, stamped with the restore time.
+      const { workoutIds } = JSON.parse(row.payload ?? '{}') ?? {};
+      if (!Array.isArray(workoutIds)) return false;
+      return (await safeCall(sync.undeleteWorkoutsInCloud, row.user_id, workoutIds, row.created_at)) === true;
     }
     case 'workout_set_delete': {
       // Cloud-side removal of a single locally deleted set (in-session set
@@ -225,6 +241,10 @@ async function _runOp(supabaseClient, row) {
     case 'morning_weight': {
       const payload = row.payload ? JSON.parse(row.payload) : null;
       if (!payload) return true;
+      // The replay keeps the time the weight was SAVED, so it can never beat a
+      // later correction. Ops queued by older builds have no updatedAt; the op's
+      // own created_at is the nearest honest time.
+      if (payload.updatedAt == null) payload.updatedAt = row.created_at;
       // bulkUploadLocalData is the canonical path for morning weights;
       // a queued row falls back to that so a missing dedicated sync
       // function doesn't strand the row forever.
@@ -364,6 +384,41 @@ export async function getPendingDeleteOpCount(userId) {
     logError('syncQueue.getPendingDeleteOpCount', e, { userId });
     return { ok: false, count: null };
   }
+}
+
+/**
+ * The workouts and sets this phone has deleted whose cloud delete is still
+ * queued. The pull skips them: the cloud still holds the rows, so applying them
+ * would bring back what the user removed (and, for a set, keep it for good,
+ * because the queued delete then only removes the cloud copy). `restored` is the
+ * reverse: sessions a backup restore brought back, whose cloud deleted mark is
+ * not lifted yet, so the pull must not delete them again.
+ *
+ * Throws when the queue cannot be read, so the pull fails rather than guess.
+ *
+ * @param {string} userId
+ * @returns {Promise<{ workouts: Set<string>, sets: Set<string>, restored: Set<string> }>}
+ */
+export async function getPendingDeletedIds(userId) {
+  const workouts = new Set();
+  const sets = new Set();
+  const restored = new Set();
+  if (!userId) return { workouts, sets, restored };
+  const d = await db();
+  const rows = await d.getAllAsync(
+    `SELECT op_type, entity_id, payload FROM pending_sync_ops
+      WHERE user_id = ? AND op_type IN ('workout_delete', 'workout_set_delete', 'workouts_restored')`,
+    [userId],
+  );
+  for (const row of rows ?? []) {
+    if (row.op_type === 'workout_set_delete') { sets.add(row.entity_id); continue; }
+    if (row.op_type === 'workout_delete' && row.entity_id !== CLEAR_HISTORY_OP_ID) { workouts.add(row.entity_id); continue; }
+    const into = row.op_type === 'workouts_restored' ? restored : workouts;
+    try {
+      for (const id of JSON.parse(row.payload)?.workoutIds ?? []) into.add(id);
+    } catch (_) { /* unreadable payload: the drain reports and retries it */ }
+  }
+  return { workouts, sets, restored };
 }
 
 /**

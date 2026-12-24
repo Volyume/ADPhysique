@@ -111,4 +111,9 @@ describe('safeGetStateFromPath', () => {
   test('returns undefined for a valid but unmatched route', () => {
     expect(safeGetStateFromPath('not-a-route?value=ok', config)).toBeUndefined();
   });
+
+  test('a malformed escape in the path opens nothing instead of throwing', () => {
+    expect(safeGetStateFromPath('diary/%E0%A4%A', config)).toBeUndefined();
+    expect(safeGetStateFromPath('diary/2026-09-02', config)?.routes[0]).toMatchObject({ name: 'Diary' });
+  });
 });

@@ -27,6 +27,7 @@ export default function useSessionStart({ navigation, userId, startWorkout, setS
     setShowSheet(false);
     const pending = pendingRef.current;
     if (!pending) return;
+    pendingRef.current = null; // taken once: two quick taps on the sheet started two workouts
     setStarting(true);
     // Answered (or passed over) on the sheet: not asked again today.
     if (showSheet) await rememberTodaysReadiness(userId, intent, readiness);

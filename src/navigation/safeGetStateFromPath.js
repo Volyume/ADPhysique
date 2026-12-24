@@ -11,25 +11,14 @@ export function safeGetStateFromPath(path, options) {
     return undefined;
   }
 
+  // React Navigation decodes the path segments as well as the query, and throws
+  // on a malformed escape in either (a link like volyume://c/%E0%A4%A).
   const queryStart = path.indexOf('?');
-  if (queryStart !== -1) {
-    // React Navigation 6 obtains its query with `path.split('?')[1]` and
-    // therefore sends the fragment through query-string as well. Validate and
-    // bound that exact parser input. Stopping at `#` leaves a bypass where a
-    // short valid query is followed by a malformed fragment, allowing the
-    // fragment to reach decode-uri-component's super-linear recovery path.
-    const query = path.slice(queryStart + 1);
-
-    if (query.length > MAX_DEEP_LINK_QUERY_LENGTH) return undefined;
-
-    try {
-      // This native decoder performs a linear validation pass and rejects
-      // incomplete or invalid UTF-8 percent encodings before the vulnerable
-      // dependency can attempt recovery.
-      decodeURIComponent(query);
-    } catch {
-      return undefined;
-    }
+  if (queryStart !== -1 && path.length - queryStart - 1 > MAX_DEEP_LINK_QUERY_LENGTH) return undefined;
+  try {
+    decodeURIComponent(path);
+  } catch {
+    return undefined;
   }
 
   return getNavigationStateFromPath(path, options);
