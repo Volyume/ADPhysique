@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 806,
+ "count": 823,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -6093,6 +6093,24 @@
    "seconds": 18.87,
    "review": null
   },
+  "single-arm-dumbbell-skull-crusher": {
+   "kind": "video",
+   "dark": "v2/single-arm-dumbbell-skull-crusher-dark.mp4",
+   "light": "v2/single-arm-dumbbell-skull-crusher-light.mp4",
+   "audio": "v2/single-arm-dumbbell-skull-crusher.m4a",
+   "cues": "v2/single-arm-dumbbell-skull-crusher.json",
+   "seconds": 20.47,
+   "review": null
+  },
+  "single-arm-farmer-carry": {
+   "kind": "video",
+   "dark": "v2/single-arm-farmer-carry-dark.mp4",
+   "light": "v2/single-arm-farmer-carry-light.mp4",
+   "audio": "v2/single-arm-farmer-carry.m4a",
+   "cues": "v2/single-arm-farmer-carry.json",
+   "seconds": 20.73,
+   "review": null
+  },
   "single-arm-high-pulley-seated-cable-row": {
    "kind": "video",
    "dark": "v2/single-arm-high-pulley-seated-cable-row-dark.mp4",
@@ -6100,6 +6118,24 @@
    "audio": "v2/single-arm-high-pulley-seated-cable-row.m4a",
    "cues": "v2/single-arm-high-pulley-seated-cable-row.json",
    "seconds": 20.2,
+   "review": null
+  },
+  "single-arm-inverted-row": {
+   "kind": "video",
+   "dark": "v2/single-arm-inverted-row-dark.mp4",
+   "light": "v2/single-arm-inverted-row-light.mp4",
+   "audio": "v2/single-arm-inverted-row.m4a",
+   "cues": "v2/single-arm-inverted-row.json",
+   "seconds": 20.1,
+   "review": null
+  },
+  "single-arm-landmine-row": {
+   "kind": "video",
+   "dark": "v2/single-arm-landmine-row-dark.mp4",
+   "light": "v2/single-arm-landmine-row-light.mp4",
+   "audio": "v2/single-arm-landmine-row.m4a",
+   "cues": "v2/single-arm-landmine-row.json",
+   "seconds": 22.77,
    "review": null
   },
   "single-arm-lat-pulldown": {
@@ -6127,6 +6163,15 @@
    "audio": "v2/single-arm-overhead-dumbbell-tricep-extension.m4a",
    "cues": "v2/single-arm-overhead-dumbbell-tricep-extension.json",
    "seconds": 21.07,
+   "review": null
+  },
+  "single-arm-push-up": {
+   "kind": "video",
+   "dark": "v2/single-arm-push-up-dark.mp4",
+   "light": "v2/single-arm-push-up-light.mp4",
+   "audio": "v2/single-arm-push-up.m4a",
+   "cues": "v2/single-arm-push-up.json",
+   "seconds": 21.63,
    "review": null
   },
   "single-leg-calf-raise-bodyweight": {
@@ -6246,6 +6291,24 @@
    "seconds": 20.77,
    "review": null
   },
+  "skater-squat": {
+   "kind": "video",
+   "dark": "v2/skater-squat-dark.mp4",
+   "light": "v2/skater-squat-light.mp4",
+   "audio": "v2/skater-squat.m4a",
+   "cues": "v2/skater-squat.json",
+   "seconds": 20.87,
+   "review": null
+  },
+  "sled-lateral-drag": {
+   "kind": "video",
+   "dark": "v2/sled-lateral-drag-dark.mp4",
+   "light": "v2/sled-lateral-drag-light.mp4",
+   "audio": "v2/sled-lateral-drag.m4a",
+   "cues": "v2/sled-lateral-drag.json",
+   "seconds": 20.73,
+   "review": null
+  },
   "sled-reverse-drag": {
    "kind": "video",
    "dark": "v2/sled-reverse-drag-dark.mp4",
@@ -6298,6 +6361,15 @@
    "audio": "v2/smith-machine-close-grip-press.m4a",
    "cues": "v2/smith-machine-close-grip-press.json",
    "seconds": 21.27,
+   "review": null
+  },
+  "smith-machine-front-squat": {
+   "kind": "video",
+   "dark": "v2/smith-machine-front-squat-dark.mp4",
+   "light": "v2/smith-machine-front-squat-light.mp4",
+   "audio": "v2/smith-machine-front-squat.m4a",
+   "cues": "v2/smith-machine-front-squat.json",
+   "seconds": 19.6,
    "review": null
   },
   "smith-machine-hip-thrust": {
@@ -6381,6 +6453,24 @@
    "seconds": 21.83,
    "review": null
   },
+  "snatch-grip-shrug": {
+   "kind": "video",
+   "dark": "v2/snatch-grip-shrug-dark.mp4",
+   "light": "v2/snatch-grip-shrug-light.mp4",
+   "audio": "v2/snatch-grip-shrug.m4a",
+   "cues": "v2/snatch-grip-shrug.json",
+   "seconds": 18.67,
+   "review": null
+  },
+  "spanish-squat": {
+   "kind": "video",
+   "dark": "v2/spanish-squat-dark.mp4",
+   "light": "v2/spanish-squat-light.mp4",
+   "audio": "v2/spanish-squat.m4a",
+   "cues": "v2/spanish-squat.json",
+   "seconds": 22.17,
+   "review": null
+  },
   "spider-curl": {
    "kind": "video",
    "dark": "v2/spider-curl-dark.mp4",
@@ -6462,6 +6552,24 @@
    "seconds": 19.6,
    "review": null
   },
+  "standing-cable-chest-press-single-arm": {
+   "kind": "video",
+   "dark": "v2/standing-cable-chest-press-single-arm-dark.mp4",
+   "light": "v2/standing-cable-chest-press-single-arm-light.mp4",
+   "audio": "v2/standing-cable-chest-press-single-arm.m4a",
+   "cues": "v2/standing-cable-chest-press-single-arm.json",
+   "seconds": 22.93,
+   "review": null
+  },
+  "standing-cable-crunch": {
+   "kind": "video",
+   "dark": "v2/standing-cable-crunch-dark.mp4",
+   "light": "v2/standing-cable-crunch-light.mp4",
+   "audio": "v2/standing-cable-crunch.m4a",
+   "cues": "v2/standing-cable-crunch.json",
+   "seconds": 21.7,
+   "review": null
+  },
   "standing-cable-row-single-arm": {
    "kind": "video",
    "dark": "v2/standing-cable-row-single-arm-dark.mp4",
@@ -6478,6 +6586,24 @@
    "audio": "v2/standing-calf-raise-barbell.m4a",
    "cues": "v2/standing-calf-raise-barbell.json",
    "seconds": 19.47,
+   "review": null
+  },
+  "standing-calf-raise-bodyweight": {
+   "kind": "video",
+   "dark": "v2/standing-calf-raise-bodyweight-dark.mp4",
+   "light": "v2/standing-calf-raise-bodyweight-light.mp4",
+   "audio": "v2/standing-calf-raise-bodyweight.m4a",
+   "cues": "v2/standing-calf-raise-bodyweight.json",
+   "seconds": 19.7,
+   "review": null
+  },
+  "standing-calf-raise-cable": {
+   "kind": "video",
+   "dark": "v2/standing-calf-raise-cable-dark.mp4",
+   "light": "v2/standing-calf-raise-cable-light.mp4",
+   "audio": "v2/standing-calf-raise-cable.m4a",
+   "cues": "v2/standing-calf-raise-cable.json",
+   "seconds": 21.47,
    "review": null
   },
   "standing-calf-raise-machine": {
@@ -6498,6 +6624,15 @@
    "seconds": 21.23,
    "review": null
   },
+  "step-up-barbell": {
+   "kind": "video",
+   "dark": "v2/step-up-barbell-dark.mp4",
+   "light": "v2/step-up-barbell-light.mp4",
+   "audio": "v2/step-up-barbell.m4a",
+   "cues": "v2/step-up-barbell.json",
+   "seconds": 20.27,
+   "review": null
+  },
   "step-up-dumbbell": {
    "kind": "video",
    "dark": "v2/step-up-dumbbell-dark.mp4",
@@ -6516,6 +6651,15 @@
    "seconds": 19.77,
    "review": null
   },
+  "step-up-weighted": {
+   "kind": "video",
+   "dark": "v2/step-up-weighted-dark.mp4",
+   "light": "v2/step-up-weighted-light.mp4",
+   "audio": "v2/step-up-weighted.m4a",
+   "cues": "v2/step-up-weighted.json",
+   "seconds": 20.23,
+   "review": null
+  },
   "stiff-leg-deadlift": {
    "kind": "video",
    "dark": "v2/stiff-leg-deadlift-dark.mp4",
@@ -6532,6 +6676,15 @@
    "audio": "v2/stiff-leg-deadlift-dumbbell.m4a",
    "cues": "v2/stiff-leg-deadlift-dumbbell.json",
    "seconds": 22.67,
+   "review": null
+  },
+  "stiff-leg-deadlift-single-leg": {
+   "kind": "video",
+   "dark": "v2/stiff-leg-deadlift-single-leg-dark.mp4",
+   "light": "v2/stiff-leg-deadlift-single-leg-light.mp4",
+   "audio": "v2/stiff-leg-deadlift-single-leg.m4a",
+   "cues": "v2/stiff-leg-deadlift-single-leg.json",
+   "seconds": 23.33,
    "review": null
   },
   "straight-arm-dumbbell-pullover": {
