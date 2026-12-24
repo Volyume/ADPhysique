@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 863,
+ "count": 883,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -1152,6 +1152,24 @@
    "seconds": 19.97,
    "review": null
   },
+  "behind-the-neck-lat-pulldown": {
+   "kind": "video",
+   "dark": "v2/behind-the-neck-lat-pulldown-dark.mp4",
+   "light": "v2/behind-the-neck-lat-pulldown-light.mp4",
+   "audio": "v2/behind-the-neck-lat-pulldown.m4a",
+   "cues": "v2/behind-the-neck-lat-pulldown.json",
+   "seconds": 23.93,
+   "review": null
+  },
+  "behind-the-neck-press": {
+   "kind": "video",
+   "dark": "v2/behind-the-neck-press-dark.mp4",
+   "light": "v2/behind-the-neck-press-light.mp4",
+   "audio": "v2/behind-the-neck-press.m4a",
+   "cues": "v2/behind-the-neck-press.json",
+   "seconds": 22.6,
+   "review": null
+  },
   "belt-squat": {
    "kind": "video",
    "dark": "v2/belt-squat-dark.mp4",
@@ -1332,6 +1350,15 @@
    "seconds": 19.2,
    "review": null
   },
+  "box-jump": {
+   "kind": "video",
+   "dark": "v2/box-jump-dark.mp4",
+   "light": "v2/box-jump-light.mp4",
+   "audio": "v2/box-jump.m4a",
+   "cues": "v2/box-jump.json",
+   "seconds": 21.2,
+   "review": "Fast movement, so check it at full speed."
+  },
   "box-squat": {
    "kind": "video",
    "dark": "v2/box-squat-dark.mp4",
@@ -1357,6 +1384,15 @@
    "audio": "v2/bradford-press.m4a",
    "cues": "v2/bradford-press.json",
    "seconds": 20.13,
+   "review": null
+  },
+  "broad-jump": {
+   "kind": "video",
+   "dark": "v2/broad-jump-dark.mp4",
+   "light": "v2/broad-jump-light.mp4",
+   "audio": "v2/broad-jump.m4a",
+   "cues": "v2/broad-jump.json",
+   "seconds": 22.13,
    "review": null
   },
   "bulgarian-split-squat": {
@@ -1863,6 +1899,15 @@
    "seconds": 20.27,
    "review": null
   },
+  "cable-upright-row": {
+   "kind": "video",
+   "dark": "v2/cable-upright-row-dark.mp4",
+   "light": "v2/cable-upright-row-light.mp4",
+   "audio": "v2/cable-upright-row.m4a",
+   "cues": "v2/cable-upright-row.json",
+   "seconds": 20.73,
+   "review": null
+  },
   "cable-upright-row-traps": {
    "kind": "video",
    "dark": "v2/cable-upright-row-traps-dark.mp4",
@@ -2007,6 +2052,15 @@
    "seconds": 20.43,
    "review": null
   },
+  "cheat-curl": {
+   "kind": "video",
+   "dark": "v2/cheat-curl-dark.mp4",
+   "light": "v2/cheat-curl-light.mp4",
+   "audio": "v2/cheat-curl.m4a",
+   "cues": "v2/cheat-curl.json",
+   "seconds": 20.27,
+   "review": null
+  },
   "chest-press-machine-single-arm": {
    "kind": "video",
    "dark": "v2/chest-press-machine-single-arm-dark.mp4",
@@ -2068,6 +2122,24 @@
    "audio": "v2/clamshell-side-lying.m4a",
    "cues": "v2/clamshell-side-lying.json",
    "seconds": 21.0,
+   "review": null
+  },
+  "clap-push-up": {
+   "kind": "video",
+   "dark": "v2/clap-push-up-dark.mp4",
+   "light": "v2/clap-push-up-light.mp4",
+   "audio": "v2/clap-push-up.m4a",
+   "cues": "v2/clap-push-up.json",
+   "seconds": 20.2,
+   "review": "Fast movement, so check it at full speed."
+  },
+  "clean-pull": {
+   "kind": "video",
+   "dark": "v2/clean-pull-dark.mp4",
+   "light": "v2/clean-pull-light.mp4",
+   "audio": "v2/clean-pull.m4a",
+   "cues": "v2/clean-pull.json",
+   "seconds": 21.07,
    "review": null
   },
   "close-grip-barbell-curl": {
@@ -2277,6 +2349,15 @@
    "seconds": 20.27,
    "review": null
   },
+  "cycling-stationary": {
+   "kind": "video",
+   "dark": "v2/cycling-stationary-dark.mp4",
+   "light": "v2/cycling-stationary-light.mp4",
+   "audio": "v2/cycling-stationary.m4a",
+   "cues": "v2/cycling-stationary.json",
+   "seconds": 19.73,
+   "review": null
+  },
   "cyclist-squat": {
    "kind": "video",
    "dark": "v2/cyclist-squat-dark.mp4",
@@ -2376,6 +2457,15 @@
    "seconds": 20.57,
    "review": null
   },
+  "deficit-deadlift": {
+   "kind": "video",
+   "dark": "v2/deficit-deadlift-dark.mp4",
+   "light": "v2/deficit-deadlift-light.mp4",
+   "audio": "v2/deficit-deadlift.m4a",
+   "cues": "v2/deficit-deadlift.json",
+   "seconds": 20.3,
+   "review": null
+  },
   "deficit-dumbbell-calf-raise-standing": {
    "kind": "video",
    "dark": "v2/deficit-dumbbell-calf-raise-standing-dark.mp4",
@@ -2402,6 +2492,15 @@
    "cues": "v2/deficit-reverse-lunge-glute-focus.json",
    "seconds": 19.93,
    "review": null
+  },
+  "depth-jump": {
+   "kind": "video",
+   "dark": "v2/depth-jump-dark.mp4",
+   "light": "v2/depth-jump-light.mp4",
+   "audio": "v2/depth-jump.m4a",
+   "cues": "v2/depth-jump.json",
+   "seconds": 20.07,
+   "review": "Fast movement, so check it at full speed."
   },
   "diamond-push-up": {
    "kind": "video",
@@ -2520,6 +2619,15 @@
    "seconds": 19.67,
    "review": null
   },
+  "dumbbell-clean": {
+   "kind": "video",
+   "dark": "v2/dumbbell-clean-dark.mp4",
+   "light": "v2/dumbbell-clean-light.mp4",
+   "audio": "v2/dumbbell-clean.m4a",
+   "cues": "v2/dumbbell-clean.json",
+   "seconds": 19.97,
+   "review": null
+  },
   "dumbbell-curl": {
    "kind": "video",
    "dark": "v2/dumbbell-curl-dark.mp4",
@@ -2536,6 +2644,15 @@
    "audio": "v2/dumbbell-dead-bug.m4a",
    "cues": "v2/dumbbell-dead-bug.json",
    "seconds": 23.97,
+   "review": null
+  },
+  "dumbbell-devil-s-press": {
+   "kind": "video",
+   "dark": "v2/dumbbell-devil-s-press-dark.mp4",
+   "light": "v2/dumbbell-devil-s-press-light.mp4",
+   "audio": "v2/dumbbell-devil-s-press.m4a",
+   "cues": "v2/dumbbell-devil-s-press.json",
+   "seconds": 22.37,
    "review": null
   },
   "dumbbell-drag-curl": {
@@ -2592,6 +2709,15 @@
    "seconds": 19.93,
    "review": null
   },
+  "dumbbell-hang-clean": {
+   "kind": "video",
+   "dark": "v2/dumbbell-hang-clean-dark.mp4",
+   "light": "v2/dumbbell-hang-clean-light.mp4",
+   "audio": "v2/dumbbell-hang-clean.m4a",
+   "cues": "v2/dumbbell-hang-clean.json",
+   "seconds": 19.3,
+   "review": null
+  },
   "dumbbell-hip-thrust": {
    "kind": "video",
    "dark": "v2/dumbbell-hip-thrust-dark.mp4",
@@ -2599,6 +2725,15 @@
    "audio": "v2/dumbbell-hip-thrust.m4a",
    "cues": "v2/dumbbell-hip-thrust.json",
    "seconds": 19.4,
+   "review": null
+  },
+  "dumbbell-jump-squat": {
+   "kind": "video",
+   "dark": "v2/dumbbell-jump-squat-dark.mp4",
+   "light": "v2/dumbbell-jump-squat-light.mp4",
+   "audio": "v2/dumbbell-jump-squat.m4a",
+   "cues": "v2/dumbbell-jump-squat.json",
+   "seconds": 22.73,
    "review": null
   },
   "dumbbell-lateral-raise": {
@@ -2763,6 +2898,15 @@
    "seconds": 20.1,
    "review": null
   },
+  "dumbbell-snatch-single-arm": {
+   "kind": "video",
+   "dark": "v2/dumbbell-snatch-single-arm-dark.mp4",
+   "light": "v2/dumbbell-snatch-single-arm-light.mp4",
+   "audio": "v2/dumbbell-snatch-single-arm.m4a",
+   "cues": "v2/dumbbell-snatch-single-arm.json",
+   "seconds": 20.17,
+   "review": null
+  },
   "dumbbell-spellcaster": {
    "kind": "video",
    "dark": "v2/dumbbell-spellcaster-dark.mp4",
@@ -2797,6 +2941,15 @@
    "audio": "v2/dumbbell-tibialis-raise-seated.m4a",
    "cues": "v2/dumbbell-tibialis-raise-seated.json",
    "seconds": 19.77,
+   "review": null
+  },
+  "dumbbell-upright-row": {
+   "kind": "video",
+   "dark": "v2/dumbbell-upright-row-dark.mp4",
+   "light": "v2/dumbbell-upright-row-light.mp4",
+   "audio": "v2/dumbbell-upright-row.m4a",
+   "cues": "v2/dumbbell-upright-row.json",
+   "seconds": 20.47,
    "review": null
   },
   "dumbbell-waiter-s-carry": {
@@ -3006,6 +3159,24 @@
    "seconds": 21.77,
    "review": "The red lower-back highlight is small, because the figure is lying down."
   },
+  "freestanding-handstand-hold": {
+   "kind": "video",
+   "dark": "v2/freestanding-handstand-hold-dark.mp4",
+   "light": "v2/freestanding-handstand-hold-light.mp4",
+   "audio": "v2/freestanding-handstand-hold.m4a",
+   "cues": "v2/freestanding-handstand-hold.json",
+   "seconds": 22.67,
+   "review": null
+  },
+  "freestanding-handstand-push-up": {
+   "kind": "video",
+   "dark": "v2/freestanding-handstand-push-up-dark.mp4",
+   "light": "v2/freestanding-handstand-push-up-light.mp4",
+   "audio": "v2/freestanding-handstand-push-up.m4a",
+   "cues": "v2/freestanding-handstand-push-up.json",
+   "seconds": 21.27,
+   "review": null
+  },
   "frog-pump": {
    "kind": "video",
    "dark": "v2/frog-pump-dark.mp4",
@@ -3013,6 +3184,15 @@
    "audio": "v2/frog-pump.m4a",
    "cues": "v2/frog-pump.json",
    "seconds": 19.23,
+   "review": null
+  },
+  "front-lever-full": {
+   "kind": "video",
+   "dark": "v2/front-lever-full-dark.mp4",
+   "light": "v2/front-lever-full-light.mp4",
+   "audio": "v2/front-lever-full.m4a",
+   "cues": "v2/front-lever-full.json",
+   "seconds": 22.8,
    "review": null
   },
   "front-lever-tuck": {
