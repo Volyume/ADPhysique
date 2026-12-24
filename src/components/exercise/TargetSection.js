@@ -178,7 +178,7 @@ export default function TargetSection({ exercise, exerciseId, priorSets, records
   async function save() {
     const typed = parseDecimalInput(weightInput);
     const unit = gymUnitFor(units);
-    const w = unit === 'kg' ? typed : entryTextToStoredKg(weightInput, unit, shownGoal?.targetWeight);
+    const w = unit === 'kg' ? typed : entryTextToStoredKg(weightInput, unit, goal?.targetWeight);
     if (!w || !(w > 0)) return;
     const targetDate = parseLooseDate(dateInput);
     // A date that cannot be read is said, never dropped in silence.
