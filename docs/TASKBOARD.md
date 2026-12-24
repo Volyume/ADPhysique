@@ -621,3 +621,24 @@ Landed: lift target waits for Undo; toast clears the Android keyboard; Back afte
 ## FIFTH PASS 2026-12-24 (screen reader, reduced motion, contrast)
 
 Landed: TalkBack faults across the app and Community fixed and re-heard; food sheet Add button on screen; sheets close with animations off; switch rows; weigh-in wording; Coach and check-in copy; dropdown placeholder. Evidence docs/ux-review.md 3.12, checklist 188 to 193, D264. First iPhone check: sheets (188 to 190). Not done from this PC: iPhone, VoiceOver, a real phone.
+
+## BEST COACH BUILD (founder go 2026-12-24: "Build all. We don't sideline improvements that then get forgotten about")
+
+Source: docs/engine-review-2026-12-24.md. Every line below is to be BUILT, not parked. Tick only when on main with tests.
+The safety system, calm mode, the detector and the screener stay untouched; anything about weight loss is withheld by
+the existing safety rules. Deterministic, no AI, no schema change (a rule that needs one is listed under Blocked).
+
+Proven bugs (section 3, founder go given first): [ ] 3.1 to 3.22
+Best coach rules (section 2):
+- [ ] 2.1 trailing three weeks  - [ ] 2.2 follow up last week's call  - [ ] 2.3 weekday patterns
+- [ ] 2.4 offer the plan at the trained frequency  - [ ] 2.5 early warnings (recovery week, plateau forming, holiday weeks, diet length)
+- [ ] 2.6 every hold and change carries numbers and the next review date  - [ ] 2.7 settling weeks at the start of a cut
+- [ ] 2.8 coach maintenance and recomp  - [ ] 2.9 sleep, energy and performance over weeks
+- [ ] 2.10 illness, injury, time off (easing past 45 days; pain holds load)  - [ ] 2.11 celebrate the right things
+- [ ] 2.12 evidence line in place of the confidence label  - [ ] 2.13 the one question the data cannot answer
+Coaching quality (section 5): [ ] 5.1 nutrition items 1 to 8  [ ] 5.2 training items 1 to 10
+Presentation (section 6): [ ] P1 to P32 and the one-term table
+No-rule-change improvements (section 7): [ ] 1 to 10
+Test coverage gaps (section 8): [ ] 1 to 21
+Founder rulings still needed (section 4, safety observations 4.1 to 4.7): NOT built, his decision only.
+Blocked on a schema or server change: progression_anchor_week sync; cross-phone weigh-in delete; clear-history RPC.
