@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 825,
+ "count": 847,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -6750,6 +6750,15 @@
    "seconds": 19.8,
    "review": null
   },
+  "sumo-squat": {
+   "kind": "video",
+   "dark": "v2/sumo-squat-dark.mp4",
+   "light": "v2/sumo-squat-light.mp4",
+   "audio": "v2/sumo-squat.m4a",
+   "cues": "v2/sumo-squat.json",
+   "seconds": 21.87,
+   "review": null
+  },
   "sumo-squat-adductor-focus": {
    "kind": "video",
    "dark": "v2/sumo-squat-adductor-focus-dark.mp4",
@@ -6766,6 +6775,24 @@
    "audio": "v2/sumo-squat-glute-focus.m4a",
    "cues": "v2/sumo-squat-glute-focus.json",
    "seconds": 19.3,
+   "review": null
+  },
+  "svend-press": {
+   "kind": "video",
+   "dark": "v2/svend-press-dark.mp4",
+   "light": "v2/svend-press-light.mp4",
+   "audio": "v2/svend-press.m4a",
+   "cues": "v2/svend-press.json",
+   "seconds": 21.93,
+   "review": null
+  },
+  "swiss-ball-leg-curl": {
+   "kind": "video",
+   "dark": "v2/swiss-ball-leg-curl-dark.mp4",
+   "light": "v2/swiss-ball-leg-curl-light.mp4",
+   "audio": "v2/swiss-ball-leg-curl.m4a",
+   "cues": "v2/swiss-ball-leg-curl.json",
+   "seconds": 20.73,
    "review": null
   },
   "swiss-bar-bench-press": {
@@ -7029,6 +7056,24 @@
    "seconds": 19.6,
    "review": null
   },
+  "trx-chest-press-single-arm": {
+   "kind": "video",
+   "dark": "v2/trx-chest-press-single-arm-dark.mp4",
+   "light": "v2/trx-chest-press-single-arm-light.mp4",
+   "audio": "v2/trx-chest-press-single-arm.m4a",
+   "cues": "v2/trx-chest-press-single-arm.json",
+   "seconds": 20.0,
+   "review": null
+  },
+  "trx-curl": {
+   "kind": "video",
+   "dark": "v2/trx-curl-dark.mp4",
+   "light": "v2/trx-curl-light.mp4",
+   "audio": "v2/trx-curl.m4a",
+   "cues": "v2/trx-curl.json",
+   "seconds": 21.73,
+   "review": null
+  },
   "trx-face-pull": {
    "kind": "video",
    "dark": "v2/trx-face-pull-dark.mp4",
@@ -7063,6 +7108,15 @@
    "audio": "v2/trx-hip-press.m4a",
    "cues": "v2/trx-hip-press.json",
    "seconds": 21.8,
+   "review": null
+  },
+  "trx-i-raise": {
+   "kind": "video",
+   "dark": "v2/trx-i-raise-dark.mp4",
+   "light": "v2/trx-i-raise-light.mp4",
+   "audio": "v2/trx-i-raise.m4a",
+   "cues": "v2/trx-i-raise.json",
+   "seconds": 19.63,
    "review": null
   },
   "trx-knee-tuck": {
@@ -7126,6 +7180,15 @@
    "audio": "v2/trx-reverse-fly.m4a",
    "cues": "v2/trx-reverse-fly.json",
    "seconds": 20.4,
+   "review": null
+  },
+  "trx-row": {
+   "kind": "video",
+   "dark": "v2/trx-row-dark.mp4",
+   "light": "v2/trx-row-light.mp4",
+   "audio": "v2/trx-row.m4a",
+   "cues": "v2/trx-row.json",
+   "seconds": 22.87,
    "review": null
   },
   "trx-row-feet-elevated": {
@@ -7200,6 +7263,24 @@
    "seconds": 23.43,
    "review": "Setup text changed and approved by Al on 22 Dec 2026. The app text must be updated to match, see copy-changes.json."
   },
+  "typewriter-pull-up": {
+   "kind": "video",
+   "dark": "v2/typewriter-pull-up-dark.mp4",
+   "light": "v2/typewriter-pull-up-light.mp4",
+   "audio": "v2/typewriter-pull-up.m4a",
+   "cues": "v2/typewriter-pull-up.json",
+   "seconds": 19.13,
+   "review": null
+  },
+  "typewriter-push-up": {
+   "kind": "video",
+   "dark": "v2/typewriter-push-up-dark.mp4",
+   "light": "v2/typewriter-push-up-light.mp4",
+   "audio": "v2/typewriter-push-up.m4a",
+   "cues": "v2/typewriter-push-up.json",
+   "seconds": 24.27,
+   "review": null
+  },
   "underhand-lat-pulldown": {
    "kind": "video",
    "dark": "v2/underhand-lat-pulldown-dark.mp4",
@@ -7216,6 +7297,15 @@
    "audio": "v2/v-bar-pulldown.m4a",
    "cues": "v2/v-bar-pulldown.json",
    "seconds": 21.93,
+   "review": null
+  },
+  "v-sit": {
+   "kind": "video",
+   "dark": "v2/v-sit-dark.mp4",
+   "light": "v2/v-sit-light.mp4",
+   "audio": "v2/v-sit.m4a",
+   "cues": "v2/v-sit.json",
+   "seconds": 21.4,
    "review": null
   },
   "v-squat-machine": {
@@ -7245,6 +7335,24 @@
    "seconds": 21.4,
    "review": null
   },
+  "w-raise": {
+   "kind": "video",
+   "dark": "v2/w-raise-dark.mp4",
+   "light": "v2/w-raise-light.mp4",
+   "audio": "v2/w-raise.m4a",
+   "cues": "v2/w-raise.json",
+   "seconds": 19.9,
+   "review": null
+  },
+  "waiter-curl": {
+   "kind": "video",
+   "dark": "v2/waiter-curl-dark.mp4",
+   "light": "v2/waiter-curl-light.mp4",
+   "audio": "v2/waiter-curl.m4a",
+   "cues": "v2/waiter-curl.json",
+   "seconds": 20.9,
+   "review": null
+  },
   "walking-lunge": {
    "kind": "video",
    "dark": "v2/walking-lunge-dark.mp4",
@@ -7261,6 +7369,33 @@
    "audio": "v2/walking-lunge-glute-focus.m4a",
    "cues": "v2/walking-lunge-glute-focus.json",
    "seconds": 19.57,
+   "review": null
+  },
+  "wall-ball-squat": {
+   "kind": "video",
+   "dark": "v2/wall-ball-squat-dark.mp4",
+   "light": "v2/wall-ball-squat-light.mp4",
+   "audio": "v2/wall-ball-squat.m4a",
+   "cues": "v2/wall-ball-squat.json",
+   "seconds": 23.2,
+   "review": null
+  },
+  "wall-handstand-hold": {
+   "kind": "video",
+   "dark": "v2/wall-handstand-hold-dark.mp4",
+   "light": "v2/wall-handstand-hold-light.mp4",
+   "audio": "v2/wall-handstand-hold.m4a",
+   "cues": "v2/wall-handstand-hold.json",
+   "seconds": 23.13,
+   "review": null
+  },
+  "wall-handstand-push-up": {
+   "kind": "video",
+   "dark": "v2/wall-handstand-push-up-dark.mp4",
+   "light": "v2/wall-handstand-push-up-light.mp4",
+   "audio": "v2/wall-handstand-push-up.m4a",
+   "cues": "v2/wall-handstand-push-up.json",
+   "seconds": 19.43,
    "review": null
   },
   "wall-sit": {
@@ -7308,6 +7443,15 @@
    "seconds": 19.67,
    "review": null
   },
+  "weighted-frog-pump": {
+   "kind": "video",
+   "dark": "v2/weighted-frog-pump-dark.mp4",
+   "light": "v2/weighted-frog-pump-light.mp4",
+   "audio": "v2/weighted-frog-pump.m4a",
+   "cues": "v2/weighted-frog-pump.json",
+   "seconds": 19.83,
+   "review": null
+  },
   "weighted-plank-plate-on-back": {
    "kind": "video",
    "dark": "v2/weighted-plank-plate-on-back-dark.mp4",
@@ -7324,6 +7468,15 @@
    "audio": "v2/weighted-pull-up.m4a",
    "cues": "v2/weighted-pull-up.json",
    "seconds": 20.47,
+   "review": null
+  },
+  "weighted-russian-twist-medicine-ball": {
+   "kind": "video",
+   "dark": "v2/weighted-russian-twist-medicine-ball-dark.mp4",
+   "light": "v2/weighted-russian-twist-medicine-ball-light.mp4",
+   "audio": "v2/weighted-russian-twist-medicine-ball.m4a",
+   "cues": "v2/weighted-russian-twist-medicine-ball.json",
+   "seconds": 20.63,
    "review": null
   },
   "weighted-sit-up": {
@@ -7389,6 +7542,24 @@
    "seconds": 21.13,
    "review": null
   },
+  "windmill": {
+   "kind": "video",
+   "dark": "v2/windmill-dark.mp4",
+   "light": "v2/windmill-light.mp4",
+   "audio": "v2/windmill.m4a",
+   "cues": "v2/windmill.json",
+   "seconds": 22.87,
+   "review": null
+  },
+  "windshield-wiper-hanging": {
+   "kind": "video",
+   "dark": "v2/windshield-wiper-hanging-dark.mp4",
+   "light": "v2/windshield-wiper-hanging-light.mp4",
+   "audio": "v2/windshield-wiper-hanging.m4a",
+   "cues": "v2/windshield-wiper-hanging.json",
+   "seconds": 22.1,
+   "review": null
+  },
   "wrist-roller": {
    "kind": "video",
    "dark": "v2/wrist-roller-dark.mp4",
@@ -7396,6 +7567,24 @@
    "audio": "v2/wrist-roller.m4a",
    "cues": "v2/wrist-roller.json",
    "seconds": 21.87,
+   "review": null
+  },
+  "ytw": {
+   "kind": "video",
+   "dark": "v2/ytw-dark.mp4",
+   "light": "v2/ytw-light.mp4",
+   "audio": "v2/ytw.m4a",
+   "cues": "v2/ytw.json",
+   "seconds": 21.07,
+   "review": null
+  },
+  "z-press": {
+   "kind": "video",
+   "dark": "v2/z-press-dark.mp4",
+   "light": "v2/z-press-light.mp4",
+   "audio": "v2/z-press.m4a",
+   "cues": "v2/z-press.json",
+   "seconds": 21.47,
    "review": null
   },
   "z-press-dumbbell": {
@@ -7414,6 +7603,15 @@
    "audio": "v2/zercher-deadlift.m4a",
    "cues": "v2/zercher-deadlift.json",
    "seconds": 24.57,
+   "review": null
+  },
+  "zercher-squat": {
+   "kind": "video",
+   "dark": "v2/zercher-squat-dark.mp4",
+   "light": "v2/zercher-squat-light.mp4",
+   "audio": "v2/zercher-squat.m4a",
+   "cues": "v2/zercher-squat.json",
+   "seconds": 20.2,
    "review": null
   },
   "zercher-sumo-squat-adductor-focus": {
