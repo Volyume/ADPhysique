@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 776,
+ "count": 788,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -4815,6 +4815,15 @@
    "seconds": 19.7,
    "review": null
   },
+  "pause-squat": {
+   "kind": "video",
+   "dark": "v2/pause-squat-dark.mp4",
+   "light": "v2/pause-squat-light.mp4",
+   "audio": "v2/pause-squat.m4a",
+   "cues": "v2/pause-squat.json",
+   "seconds": 19.97,
+   "review": null
+  },
   "paused-bench-press": {
    "kind": "video",
    "dark": "v2/paused-bench-press-dark.mp4",
@@ -4887,6 +4896,15 @@
    "seconds": 21.8,
    "review": null
   },
+  "pin-squat": {
+   "kind": "video",
+   "dark": "v2/pin-squat-dark.mp4",
+   "light": "v2/pin-squat-light.mp4",
+   "audio": "v2/pin-squat.m4a",
+   "cues": "v2/pin-squat.json",
+   "seconds": 24.33,
+   "review": null
+  },
   "pinch-grip-carry": {
    "kind": "video",
    "dark": "v2/pinch-grip-carry-dark.mp4",
@@ -4896,6 +4914,24 @@
    "seconds": 19.9,
    "review": null
   },
+  "pistol-squat": {
+   "kind": "video",
+   "dark": "v2/pistol-squat-dark.mp4",
+   "light": "v2/pistol-squat-light.mp4",
+   "audio": "v2/pistol-squat.m4a",
+   "cues": "v2/pistol-squat.json",
+   "seconds": 21.03,
+   "review": null
+  },
+  "planche-lean": {
+   "kind": "video",
+   "dark": "v2/planche-lean-dark.mp4",
+   "light": "v2/planche-lean-light.mp4",
+   "audio": "v2/planche-lean.m4a",
+   "cues": "v2/planche-lean.json",
+   "seconds": 20.07,
+   "review": null
+  },
   "plank": {
    "kind": "video",
    "dark": "v2/plank-dark.mp4",
@@ -4903,6 +4939,15 @@
    "audio": "v2/plank.m4a",
    "cues": "v2/plank.json",
    "seconds": 21.37,
+   "review": null
+  },
+  "plank-row": {
+   "kind": "video",
+   "dark": "v2/plank-row-dark.mp4",
+   "light": "v2/plank-row-light.mp4",
+   "audio": "v2/plank-row.m4a",
+   "cues": "v2/plank-row.json",
+   "seconds": 20.03,
    "review": null
   },
   "plank-shoulder-tap": {
@@ -4921,6 +4966,15 @@
    "audio": "v2/plank-to-push-up-walk-up.m4a",
    "cues": "v2/plank-to-push-up-walk-up.json",
    "seconds": 19.8,
+   "review": null
+  },
+  "plate-front-raise": {
+   "kind": "video",
+   "dark": "v2/plate-front-raise-dark.mp4",
+   "light": "v2/plate-front-raise-light.mp4",
+   "audio": "v2/plate-front-raise.m4a",
+   "cues": "v2/plate-front-raise.json",
+   "seconds": 20.0,
    "review": null
   },
   "plate-lateral-raise": {
@@ -5130,6 +5184,24 @@
    "seconds": 21.4,
    "review": null
   },
+  "prone-incline-t-raise": {
+   "kind": "video",
+   "dark": "v2/prone-incline-t-raise-dark.mp4",
+   "light": "v2/prone-incline-t-raise-light.mp4",
+   "audio": "v2/prone-incline-t-raise.m4a",
+   "cues": "v2/prone-incline-t-raise.json",
+   "seconds": 19.9,
+   "review": null
+  },
+  "prone-incline-y-raise": {
+   "kind": "video",
+   "dark": "v2/prone-incline-y-raise-dark.mp4",
+   "light": "v2/prone-incline-y-raise-light.mp4",
+   "audio": "v2/prone-incline-y-raise.m4a",
+   "cues": "v2/prone-incline-y-raise.json",
+   "seconds": 20.2,
+   "review": null
+  },
   "prone-leg-curl": {
    "kind": "video",
    "dark": "v2/prone-leg-curl-dark.mp4",
@@ -5146,6 +5218,15 @@
    "audio": "v2/prone-reverse-fly.m4a",
    "cues": "v2/prone-reverse-fly.json",
    "seconds": 20.73,
+   "review": null
+  },
+  "pseudo-planche-push-up": {
+   "kind": "video",
+   "dark": "v2/pseudo-planche-push-up-dark.mp4",
+   "light": "v2/pseudo-planche-push-up-light.mp4",
+   "audio": "v2/pseudo-planche-push-up.m4a",
+   "cues": "v2/pseudo-planche-push-up.json",
+   "seconds": 20.87,
    "review": null
   },
   "pull-up": {
@@ -5175,6 +5256,15 @@
    "seconds": 19.83,
    "review": null
   },
+  "push-up-plus": {
+   "kind": "video",
+   "dark": "v2/push-up-plus-dark.mp4",
+   "light": "v2/push-up-plus-light.mp4",
+   "audio": "v2/push-up-plus.m4a",
+   "cues": "v2/push-up-plus.json",
+   "seconds": 20.93,
+   "review": null
+  },
   "rack-pull": {
    "kind": "video",
    "dark": "v2/rack-pull-dark.mp4",
@@ -5182,6 +5272,24 @@
    "audio": "v2/rack-pull.m4a",
    "cues": "v2/rack-pull.json",
    "seconds": 19.37,
+   "review": null
+  },
+  "rack-pull-traps": {
+   "kind": "video",
+   "dark": "v2/rack-pull-traps-dark.mp4",
+   "light": "v2/rack-pull-traps-light.mp4",
+   "audio": "v2/rack-pull-traps.m4a",
+   "cues": "v2/rack-pull-traps.json",
+   "seconds": 19.2,
+   "review": null
+  },
+  "renegade-row": {
+   "kind": "video",
+   "dark": "v2/renegade-row-dark.mp4",
+   "light": "v2/renegade-row-light.mp4",
+   "audio": "v2/renegade-row.m4a",
+   "cues": "v2/renegade-row.json",
+   "seconds": 20.03,
    "review": null
   },
   "reverse-cable-crossover": {
