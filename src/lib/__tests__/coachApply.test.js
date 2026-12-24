@@ -24,23 +24,24 @@ describe('computeCalorieTargets', () => {
     expect(computeCalorieTargets({ targetKcal: 0 }, -150)).toBeNull();
   });
 
-  test('lowers calories and scales fat + carbs, holds protein', () => {
+  // Engine review 2026-12-24 (3.7): carbs are the calories left after protein and fat, so the macros add up to the target.
+  test('lowers calories and scales fat, carbs take the rest, holds protein', () => {
     const result = computeCalorieTargets(base, -240);
     expect(result.newKcal).toBe(2160); // 2400 - 240
     const ratio = 2160 / 2400; // 0.9
     expect(result.targets.targetKcal).toBe(2160);
     expect(result.targets.proteinG).toBe(180); // held
     expect(result.targets.fatG).toBe(Math.round(70 * ratio));   // 63
-    expect(result.targets.carbsG).toBe(Math.round(250 * ratio)); // 225
+    expect(result.targets.carbsG).toBe(218); // (2160 - 720 - 567) / 4
     expect(result.targets.maintenanceKcal).toBe(2600);
   });
 
-  test('raises calories and scales fat + carbs up', () => {
+  test('raises calories and scales fat up, carbs take the rest', () => {
     const result = computeCalorieTargets(base, 150);
     expect(result.newKcal).toBe(2550);
     const ratio = 2550 / 2400;
     expect(result.targets.fatG).toBe(Math.round(70 * ratio));
-    expect(result.targets.carbsG).toBe(Math.round(250 * ratio));
+    expect(result.targets.carbsG).toBe(291); // (2550 - 720 - 666) / 4
     expect(result.targets.proteinG).toBe(180);
   });
 
@@ -120,7 +121,7 @@ describe('computeDietBreakTargets', () => {
     expect(result.targets.proteinG).toBe(180); // held
     const ratio = 2600 / 2000;
     expect(result.targets.fatG).toBe(Math.round(60 * ratio));
-    expect(result.targets.carbsG).toBe(Math.round(200 * ratio));
+    expect(result.targets.carbsG).toBe(295); // (2600 - 720 - 702) / 4
     expect(result.targets.tdee).toBe(2600); // preserved
   });
 

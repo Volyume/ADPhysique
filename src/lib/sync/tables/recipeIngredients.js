@@ -62,6 +62,7 @@
  */
 
 import { logSyncError } from '../telemetry';
+import { fetchAllUserRows } from './_paginate';
 import { getPushWatermark, setPushWatermark, toMs } from '../watermark';
 import { logWarn } from '../../errorLog';
 import { FOOD_REF_SOURCE_PUSH } from '../featureFlags';
@@ -183,10 +184,9 @@ export async function pushRecipeIngredients(sb, { userId, localUserId } = {}) {
 export async function pullRecipeIngredients(sb, { userId } = {}) {
   if (!sb || !userId) return { count: 0, errors: 0 };
   try {
-    const { data, error } = await sb
-      .from('recipe_ingredients')
-      .select('*')
-      .eq('user_id', userId);
+    const { data, error } = await fetchAllUserRows(
+      () => sb.from('recipe_ingredients').select('*').eq('user_id', userId),
+    );
     if (error) {
       logSyncError('sync.tables.recipeIngredients.pull', error);
       return { count: 0, errors: 1 };

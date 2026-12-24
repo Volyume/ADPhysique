@@ -23,6 +23,7 @@
  *   r*_t  = sign(r_t) · min(|r_t|, knee)
  *   m_t   = m_{t-1} + alpha · r*_t
  */
+import { localDayKey } from './dayKey';
 
 // Founder-approved constants (§12). Tunable at review; kept conservative.
 export const ROBUST_DEFAULTS = Object.freeze({
@@ -185,7 +186,18 @@ export function robustTrackingEwma(weights, opts = {}) {
   // F3 (EN-6): drop non-positive weights, matching computeEWMA/robustEwma.
   const clean = weights.filter((w) => w && Number.isFinite(Number(w.weightKg)) && Number(w.weightKg) > 0);
   if (clean.length === 0) return [];
-  const sorted = [...clean].sort((a, b) => a.loggedAt - b.loggedAt);
+  // Engine review 2026-12-24 (3.20): one weight truth per local day, the latest
+  // reading of the day, exactly as computeEWMA collapses them; six saves of one
+  // morning are one reading. Rows with no usable time cannot be collapsed.
+  const byDay = new Map();
+  const untimed = [];
+  for (const w of clean) {
+    if (w.loggedAt == null || !Number.isFinite(Number(w.loggedAt))) { untimed.push(w); continue; }
+    const key = localDayKey(Number(w.loggedAt));
+    const prev = byDay.get(key);
+    if (!prev || Number(w.loggedAt) > Number(prev.loggedAt)) byDay.set(key, w);
+  }
+  const sorted = [...untimed, ...byDay.values()].sort((a, b) => a.loggedAt - b.loggedAt);
 
   const result = [];
   const residuals = [];

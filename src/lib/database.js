@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite';
+import { keepWeighIn } from './heldWeighInDeletes';
 import { generateInsights } from './insightsEngine';
-import { calculate1RM, allocateExerciseVolume, isE1rmEligibleRow, isBallisticEvidenceRow, calculateTonnage, isEstimatedMaxRow } from './algorithms';
+import { calculate1RM, allocateExerciseVolume, isE1rmEligibleRow, isBallisticEvidenceRow, calculateTonnage, isEstimatedMaxRow, withoutMistypedLoads } from './algorithms';
 import { pickBestLift } from './bestLift';
 import { logError, logWarn, logInfo } from './errorLog';
 import { localDayKey, localWeekStartMs, localWeekEndMs } from './dayKey';
@@ -3676,6 +3677,16 @@ function queuedWrite(fn) {
   return run;
 }
 
+/**
+ * Several set writes as one: all of them land, or none does. The task is given
+ * a handle to pass to createWorkoutSet, shiftWorkoutSetTimes and
+ * renumberWorkoutSets, which then write inside this transaction; without it they
+ * would queue behind it and deadlock (see queuedWrite above).
+ */
+export async function runWorkoutSetsTransaction(task) {
+  return runInTransaction(await db(), () => task({ write: (fn) => fn() }));
+}
+
 // ─── Exercises ───────────────────────────────────────────────────────────────────────────────────
 
 // HP-9: the exercise library (~400 rows) is read on nearly every analysis
@@ -3707,6 +3718,16 @@ export async function getAllExercises() {
   );
   _allExercisesCache = rows.map(rowToCamel);
   return _allExercisesCache;
+}
+
+// The custom exercises the person deleted. Only the cloud push reads these, so
+// the deletion reaches the cloud and a reinstall cannot bring them back.
+export async function getDeletedCustomExercises() {
+  const d = await db();
+  const rows = await d.getAllAsync(
+    'SELECT * FROM exercises WHERE is_custom = 1 AND deleted_at IS NOT NULL',
+  );
+  return rows.map(rowToCamel);
 }
 
 // D218 (founder order 2026-10-03, "ensure all exercises are logged and
@@ -3916,15 +3937,11 @@ export async function insertExerciseWithId(id, data) {
 // when the join misses (:4622 area) - a routine that still references a
 // deleted exercise keeps displaying it either way, but tombstoning (row
 // stays, `deleted_at` set) keeps its full metadata (equipment, muscle) for
-// that join, rather than degrading to name-only. Second: no deletion sync
-// path exists for exercises today (`sync.syncExercises` only ever
-// upserts whatever the local `exercises` table currently holds; there is
-// no push-a-tombstone step, unlike `deleteWorkoutFromCloud`'s pattern) -
-// this is LOCAL-ONLY. A hard delete would just silently stop being
-// re-pushed and never actually remove the cloud `custom_exercises` row
-// (which itself carries a `deleted_at` per migrate_020, but nothing
-// writes it), so a soft delete is not a downgrade from the old hard
-// delete's cloud behaviour - neither ever removed the cloud copy. Scoped
+// that join, rather than degrading to name-only. Second: the
+// tombstone is what `sync.syncExercises` uploads (as `deleted_at` on the
+// cloud `custom_exercises` row); a hard delete would simply stop being
+// pushed, the cloud copy would stay live, and the next restore would bring
+// the exercise back. Scoped
 // to is_custom = 1 exactly as the old hard delete was: a canonical row is
 // never reachable here.
 export async function deleteExercise(id) {
@@ -4653,7 +4670,9 @@ export async function getRecentlyUsedExerciseIds(userId, limit = 8) {
 export async function getWorkoutSetsForWorkout(workoutId) {
   const d = await db();
   const rows = await d.getAllAsync(
-    'SELECT * FROM workout_sets WHERE workout_id = ? ORDER BY set_number ASC',
+    // Set numbers restart per exercise, so ties go by when each was logged:
+    // a pull rewrites rows, and Repeat takes its exercise order from here.
+    'SELECT * FROM workout_sets WHERE workout_id = ? ORDER BY set_number ASC, created_at ASC',
     [workoutId],
   );
   return rows.map(rowToCamel);
@@ -4885,7 +4904,7 @@ function boundSetNumber(value, { max, field, setId = null }) {
   return n;
 }
 
-export async function createWorkoutSet(input) {
+export async function createWorkoutSet(input, tx = null) {
   // D217: a set never records a retired exercise id; a routine row that
   // still carries one (pulled before the launch repair ran) logs against
   // the exercise it became.
@@ -4916,7 +4935,7 @@ export async function createWorkoutSet(input) {
   }
   // Queued (R2-11): set logging fires while plan/coach transactions can hold
   // the connection; riding the write queue removes that contention entirely.
-  await queuedWrite(() => d.runAsync(
+  await (tx?.write ?? queuedWrite)(() => d.runAsync(
     `INSERT INTO workout_sets
       (id, user_id, workout_id, exercise_id, exercise_name, set_number, set_type,
        target_reps_min, target_reps_max, actual_reps, weight, rir, rpe,
@@ -4993,11 +5012,11 @@ export async function createCompletedWorkout(
 // by the same distance, so each set still sits inside the session's day for
 // every reader that orders or windows by a set's own time. updated_at is bumped
 // so the per-set push carries the move. Returns the number of rows moved.
-export async function shiftWorkoutSetTimes(workoutId, deltaMs) {
+export async function shiftWorkoutSetTimes(workoutId, deltaMs, tx = null) {
   if (!workoutId || !Number.isFinite(deltaMs) || deltaMs === 0) return 0;
   const d = await db();
   const now = Date.now();
-  const res = await queuedWrite(() => d.runAsync(
+  const res = await (tx?.write ?? queuedWrite)(() => d.runAsync(
     'UPDATE workout_sets SET created_at = created_at + ?, updated_at = ? WHERE workout_id = ?',
     [deltaMs, now, workoutId],
   ));
@@ -5102,7 +5121,7 @@ export async function deleteWorkoutSet(userId, setId) {
 // Only a row whose number actually changes is written, with updated_at bumped
 // so the per-set sync pushes it. Idempotent and additive (no schema change);
 // returns the { id, setNumber } list of the rows it changed.
-export async function renumberWorkoutSets(workoutId, exerciseId) {
+export async function renumberWorkoutSets(workoutId, exerciseId, tx = null) {
   if (!workoutId || !exerciseId) return [];
   const d = await db();
   const rows = await d.getAllAsync(
@@ -5118,7 +5137,7 @@ export async function renumberWorkoutSets(workoutId, exerciseId) {
   });
   if (!changed.length) return [];
   const now = Date.now();
-  await queuedWrite(async () => {
+  await (tx?.write ?? queuedWrite)(async () => {
     for (const c of changed) {
       await d.runAsync(
         'UPDATE workout_sets SET set_number = ?, updated_at = ? WHERE id = ?',
@@ -5473,9 +5492,10 @@ export async function copyRoutineFromLibrary(routineId, userId) {
   if (!original) throw new Error('Routine not found');
   const newRoutine = await duplicateRoutine(routineId, userId, original.name);
   await (await db()).runAsync(
-    'UPDATE routines SET source_routine_id = ?, is_library = 0 WHERE id = ?',
-    [routineId, newRoutine.id],
+    'UPDATE routines SET source_routine_id = ?, is_library = 0, updated_at = ? WHERE id = ?',
+    [routineId, Date.now(), newRoutine.id],
   );
+  _scheduleSync();
   return { ...newRoutine, sourceRoutineId: routineId, isLibrary: 0 };
 }
 
@@ -6649,10 +6669,11 @@ export async function duplicatePlan(planId, userId) {
     // position createRoutine assigned while the copy briefly had no
     // programme_id.
     await d.runAsync(
-      'UPDATE routines SET programme_id = ?, is_library = 0, position = ? WHERE id = ?',
-      [newPlan.id, i, newRoutine.id],
+      'UPDATE routines SET programme_id = ?, is_library = 0, position = ?, updated_at = ? WHERE id = ?',
+      [newPlan.id, i, Date.now(), newRoutine.id],
     );
   }
+  _scheduleSync();
 
   return newPlan;
 }
@@ -8177,6 +8198,7 @@ async function _logBodyMetricOnce(userId, data) {
       [userId, dayStart, dayEnd],
     );
     if (row?.id) {
+      keepWeighIn(row.id); // a delete still in its Undo window must not take this save with it
       const keep = (k, col) => (data[k] != null ? data[k] : row[col]);
       const hasBf = data.bodyFatPercent != null;
       const merged = {
@@ -9773,10 +9795,14 @@ export async function logMorningWeight(userId, { weightKg, loggedAt = Date.now()
   let savedId = id;
   let finalNotes = notes;
   if (existing?.id) {
+    // The day's weigh-in may be waiting out its delete's Undo on Body metrics:
+    // it now holds this new weight, so that delete must leave it alone.
+    keepWeighIn(existing.id);
     if (preserveNotes && notes == null && existing.notes != null) finalNotes = existing.notes;
     await d.runAsync(
-      'UPDATE morning_weights SET weight_kg = ?, notes = ?, updated_at = ? WHERE id = ?',
-      [weightKg, finalNotes, now, existing.id],
+      // The time goes in too: the cloud push below sends it, so both copies must agree.
+      'UPDATE morning_weights SET weight_kg = ?, notes = ?, logged_at = ?, updated_at = ? WHERE id = ?',
+      [weightKg, finalNotes, loggedAt, now, existing.id],
     );
     savedId = existing.id;
   } else {
@@ -10478,7 +10504,8 @@ export async function getPRCountInWindow(userId, sinceMs, untilMs) {
      LEFT JOIN custom_exercises ce ON ce.id = ws.exercise_id AND ce.user_id = ws.user_id
      WHERE ws.user_id = ? AND w.is_completed = 1
        AND w.started_at >= ? AND w.started_at < ?
-       AND ws.weight IS NOT NULL AND ws.weight > 0
+       AND ws.weight IS NOT NULL
+       AND (ws.weight > 0 OR (ws.weight = 0 AND COALESCE(ce.load_semantics, e.load_semantics, 'total') = 'assisted'))
        AND (ws.set_type IS NULL OR ws.set_type != 'warmup')
        AND COALESCE(ce.exercise_type, e.exercise_type, 'weight_reps') NOT IN ('distance', 'duration')`,
     [userId, sinceMs, untilMs],
@@ -10496,7 +10523,8 @@ export async function getPRCountInWindow(userId, sinceMs, untilMs) {
      LEFT JOIN custom_exercises ce ON ce.id = ws.exercise_id AND ce.user_id = ws.user_id
      WHERE ws.user_id = ? AND w.is_completed = 1
        AND w.started_at < ?
-       AND ws.weight IS NOT NULL AND ws.weight > 0
+       AND ws.weight IS NOT NULL
+       AND (ws.weight > 0 OR (ws.weight = 0 AND COALESCE(ce.load_semantics, e.load_semantics, 'total') = 'assisted'))
        AND (ws.set_type IS NULL OR ws.set_type != 'warmup')
        AND COALESCE(ce.exercise_type, e.exercise_type, 'weight_reps') NOT IN ('distance', 'duration')`,
     [userId, sinceMs],
@@ -10508,8 +10536,11 @@ export async function getPRCountInWindow(userId, sinceMs, untilMs) {
     const e1rm = calculate1RM(r.weight, r.reps);
     if (e1rm > (bestInWindow.get(r.exerciseId) ?? 0)) bestInWindow.set(r.exerciseId, e1rm);
   }
+  // Engine review 2026-12-24 (4.7): a mistyped load never blocks a later record.
+  const priorByExercise = new Map();
+  for (const r of priorRows ?? []) priorByExercise.set(r.exerciseId, [...(priorByExercise.get(r.exerciseId) ?? []), r]);
   const bestPrior = new Map();
-  for (const r of priorRows ?? []) {
+  for (const r of [...priorByExercise.values()].flatMap((rows) => withoutMistypedLoads(rows, rows[0]))) {
     if (!isEstimatedMaxRow(r, r.exerciseType, r.loadSemantics)) continue;
     const e1rm = calculate1RM(r.weight, r.reps);
     if (e1rm > (bestPrior.get(r.exerciseId) ?? 0)) bestPrior.set(r.exerciseId, e1rm);
@@ -10534,7 +10565,8 @@ export async function getPRCountInWindow(userId, sinceMs, untilMs) {
 // exercise; a first-ever assisted exercise has no bar and claims nothing.
 function _assistedRecordCount(windowRows, priorRows) {
   const eligible = (r) => (r?.loadSemantics ?? r?.load_semantics) === 'assisted'
-    && isE1rmEligibleRow(r) && Number(r.weight) > 0 && Number(r.reps ?? r.actual_reps) > 0;
+    // A logged 0 is no help at all, the best there is (detectPR); an empty weight stays unknown.
+    && isE1rmEligibleRow(r) && r.weight != null && r.weight !== '' && Number(r.weight) >= 0 && Number(r.reps ?? r.actual_reps) > 0;
   const lowest = new Map();
   for (const r of priorRows) {
     if (!eligible(r)) continue;
@@ -11806,6 +11838,8 @@ export async function insertMorningWeightFromCloud(userId, w) {
   // keep the local row rather than clobber a possibly-newer un-pushed local edit
   // (preserves the old non-destructive behaviour until 060 enables real LWW).
   if (existing && (cloudMs == null || (localMs != null && localMs >= cloudMs))) return;
+  // A deletion from another phone only has something to do when this phone holds the row.
+  if (!existing && w.deleted_at != null) return;
   const createdAt = toMs(w.created_at) ?? Date.now();
   // C6 RC6-3 (D97-25): carry deleted_at through the applier like the
   // sibling appliers do (peak_week_plans under D95, workout_notes) -
@@ -12571,8 +12605,12 @@ export async function insertOrUpdateExerciseFromCloud(e) {
   // DIFFERENT id. If so, rewrite local refs from the local id to the
   // cloud id, then update the exercise row in place. This is how two
   // devices' canonical IDs merge cleanly into one source of truth.
-  const sameName = await d.getFirstAsync(
-    'SELECT id FROM exercises WHERE LOWER(name) = LOWER(?) AND id != ? LIMIT 1',
+  // A deleted custom exercise never merges in either direction: it comes back
+  // only to name and credit old sets, and must not swallow a live exercise the
+  // person has since made with the same name.
+  const deletedAt = _tsToMs(e.deleted_at);
+  const sameName = deletedAt != null ? null : await d.getFirstAsync(
+    'SELECT id FROM exercises WHERE LOWER(name) = LOWER(?) AND id != ? AND deleted_at IS NULL LIMIT 1',
     [e.name, e.id],
   );
   if (sameName?.id) {
@@ -12665,6 +12703,12 @@ export async function insertOrUpdateExerciseFromCloud(e) {
       _boolToInt(e.weight_bearing_hands),
     ],
   );
+  if (deletedAt != null) {
+    await d.runAsync(
+      'UPDATE exercises SET deleted_at = ? WHERE id = ? AND is_custom = 1 AND deleted_at IS NULL',
+      [deletedAt, e.id],
+    );
+  }
   _invalidateExercisesCache();
 }
 

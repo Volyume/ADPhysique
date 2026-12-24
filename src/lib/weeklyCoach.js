@@ -19,6 +19,8 @@ import {
   computeStepTrendModifier,
   computeEWMA as nutritionComputeEWMA,
   surplusExperienceFactor,
+  deficitHoldReason,
+  SAFE_MINIMUM_LINE,
 } from './nutritionEngine';
 import { localDayKey } from './dayKey';
 // LOC-872 (F-165): the weight labels below are written in the one number
@@ -42,6 +44,7 @@ import { deriveCorroborationDirectionAgainstTrend } from './progressScanCheckInE
 import { buildCoachContext } from './coachContext';
 import { classifyLimiters, LIMITER, coordinateChanges, conflictOutcome } from './coachPrecedence';
 import { stripAutoNotes } from './checkinDerive';
+import { weighInPlausibility } from './bodyMetricValidate';
 import {
   wouldReverseRecent, doseEscalation, holdReinforcement, volumeDecisionMemory,
 } from './coachIntervention';
@@ -105,6 +108,41 @@ export function getLatestEwma(weights, alpha = 0.1) {
 }
 
 /**
+ * Engine review 2026-12-24 (4.3): the weigh-ins every trend reads, without the
+ * one reading that cannot be real. PURE; the stored rows are untouched.
+ *
+ * A reading is left out only when all of this holds: it is further from BOTH of
+ * its two nearest readings than the app's own "Save it anyway?" rule allows
+ * (weighInPlausibility: more than 5% or 5 kg), those two agree with each other,
+ * the nearest is within three days and the other within seven. So it takes two
+ * other days to overrule one. A second reading that agrees with it keeps it, and
+ * so does a gap: a large change over a week or more is never dropped, and a loss
+ * the other days show is measured from those days. Rows with no usable time or
+ * weight are left for the readers' own filters.
+ */
+export function withoutImplausibleWeighIns(weights) {
+  if (!Array.isArray(weights)) return weights;
+  const usable = weights
+    .filter((w) => w && w.loggedAt != null && Number.isFinite(Number(w.loggedAt)) && Number(w.weightKg) > 0)
+    .map((w) => ({ row: w, at: Number(w.loggedAt), kg: Number(w.weightKg) }))
+    .sort((a, b) => a.at - b.at);
+  if (usable.length < 3) return weights;
+  const far = (a, b) => weighInPlausibility(a, b).implausible && weighInPlausibility(b, a).implausible;
+  const DAY = 86400000;
+  const dropped = new Set();
+  usable.forEach((x, i) => {
+    const near = usable
+      .slice(Math.max(0, i - 2), i + 3)
+      .filter((y) => y !== x)
+      .sort((a, b) => Math.abs(a.at - x.at) - Math.abs(b.at - x.at));
+    const [a, b] = near;
+    if (Math.abs(a.at - x.at) <= 3 * DAY && Math.abs(b.at - x.at) <= 7 * DAY
+      && far(x.kg, a.kg) && far(x.kg, b.kg) && !weighInPlausibility(a.kg, b.kg).implausible) dropped.add(x.row);
+  });
+  return dropped.size ? weights.filter((w) => !dropped.has(w)) : weights;
+}
+
+/**
  * Signed weekly trend in % of body weight per week. -1.5 means the
  * EWMA has dropped 1.5% in the last 7 days. Returns null when
  * there aren't enough readings to compute a meaningful trend.
@@ -121,6 +159,9 @@ export function computeWeeklyTrendPct(morningWeights, currentBodyweightKg = null
     (w) => Number(w?.loggedAt) <= nowMs,
   );
   if (morningWeights.length < 4) return null;
+  // Engine review 2026-12-24 (4.3): after the count, so leaving a mistyped
+  // reading out never turns a loss the other days show into "no trend".
+  morningWeights = withoutImplausibleWeighIns(morningWeights);
   // C10A RB6-2 (founder-commissioned): the comparator can be a pre-gap
   // point, so the raw difference can describe months of change. This
   // returns a PER-WEEK rate, which is what every consumer's threshold is
@@ -663,6 +704,9 @@ export function mapCalsAdherence(raw, avgKcal = null, targetKcal = null) {
  *   phase with a saved weekly run, caller-derived. Bounds CLAIM copy only (week label, diet-break
  *   wording); never the phase clock, gates or triggers. Null = claims behave as before.
  * @param {number}        inputs.consecutiveOffTargetWeeks  - weeks trend has been off-target same direction
+ * @param {number|null}   inputs.lastOffTargetDirection     - the previous review's trend.offTargetDirection
+ *   (1 above the planned rate, -1 below it, null unknown). When it is the opposite of this week's, the
+ *   run above is not the same direction and restarts at 0.
  * @param {number}        inputs.consecutivePoorRecoveryWeeks
  * @param {number}        inputs.consecutiveExceededWeeks   - D15 (founder ruling 2026-07-09): consecutive
  *   PRIOR weeks whose check-in trainingPerformance verdict was 'exceeded' (checkinDerive.js's
@@ -719,7 +763,7 @@ export function runWeeklyCoach(inputs) {
     // caller-supplied, a pure input. Only 'aggressive_cut' on a cut phase
     // changes anything; null / unknown / missing is byte-identical to before.
     nutritionGoal = null,
-    morningWeights = [],
+    morningWeights: _loggedWeights = [],
     sessionsCompleted: _sessionsCompletedRaw = 0,
     sessionsPlanned: _sessionsPlannedRaw = 3,
     prsThisWeek: _prsThisWeekRaw = 0,
@@ -735,7 +779,8 @@ export function runWeeklyCoach(inputs) {
     // caller) keeps claims byte-identical to before.
     evidencedWeeksInPhase: _evidencedWeeksRaw = null,
     goalStartDate = null,
-    consecutiveOffTargetWeeks = 0,
+    consecutiveOffTargetWeeks: _consecutiveOffTargetWeeks = 0,
+    lastOffTargetDirection = null,
     consecutivePoorRecoveryWeeks = 0,
     // D15 (founder ruling 2026-07-09, plan-G section 3): sustained
     // over-performance counter, threaded in exactly like the two counters
@@ -819,6 +864,10 @@ export function runWeeklyCoach(inputs) {
     bodyFatPercent = null,
     bodyFatSource = null,
     sex = null,
+    // Engine review 2026-12-24 (4.5): with these known, a person under 18 or
+    // under a BMI of 18.5 is never taken further under maintenance. Null = unknown.
+    ageYears = null,
+    heightCm = null,
     // C10D: cycle awareness is an EXTRA opt-in above Article 9 consent and
     // defaults OFF. Defaulting false here means any caller that has not
     // explicitly passed it gets no cycle-specific interpretation - the
@@ -910,6 +959,12 @@ export function runWeeklyCoach(inputs) {
   const phaseClaimGap = evidencedWeeksInPhase != null && evidencedWeeksInPhase < weeksInPhase - 1;
   const claimedWeeksInPhase = phaseClaimGap ? evidencedWeeksInPhase : weeksInPhase;
 
+  // Engine review 2026-12-24 (3.21, 4.3): one set of weigh-ins for the whole
+  // run. A future-dated row is not evidence for anything, the rapid-loss read
+  // included, and one implausible reading cannot decide a week on its own.
+  const pastWeights = _loggedWeights.filter((w) => !(Number(w?.loggedAt) > nowMs));
+  const morningWeights = withoutImplausibleWeighIns(pastWeights);
+
   // ── DATA CONFIDENCE ───────────────────────────────────────────────────────
   // F10 (EN-8): "this week's weigh-ins" counts DISTINCT local calendar days,
   // not raw rows. morningWeights spans ~14 days and can carry same-day
@@ -922,7 +977,7 @@ export function runWeeklyCoach(inputs) {
   // always <= the old row count, so this gate can only ever HOLD more than
   // before — never adjust more.
   const weighInDayCount = (() => {
-    const rows = (Array.isArray(morningWeights) ? morningWeights : []).filter(Boolean);
+    const rows = (Array.isArray(pastWeights) ? pastWeights : []).filter(Boolean);
     const timed = rows.filter((w) => Number.isFinite(Number(w.loggedAt)));
     const untimed = rows.length - timed.length;
     if (!timed.length) return untimed;
@@ -949,69 +1004,12 @@ export function runWeeklyCoach(inputs) {
     weigh_ins: weighInDayCount,
     adherenceKnown: checkin?.calsAdherence !== 'untracked' && checkin?.calsAdherence != null,
     weeksInPhase,
-    hasUnusualEvent: !!(checkin?.notes?.trim()),
+    // Engine review 2026-12-24 (3.4): only the person's own words can flag an
+    // unusual week. The check-in screen appends its own "Joint pain flagged
+    // this week." and "Sore: ..." sentences to the note, and those are the
+    // same structured answers the engine already reads (PD-3, noteFlags below).
+    hasUnusualEvent: !!stripAutoNotes(checkin?.notes),
   });
-
-  if (confidence.level === 'data_hold') {
-    const ewmaNow = morningWeights.length ? getLatestEwma(morningWeights) : null;
-    // CAMPAIGN 18. The context exists on THIS path too, and that is the point
-    // rather than a formality: the data-hold return is precisely the week
-    // where a consumer most needs to be told what is unknown and why. Leaving
-    // it off here would force every reader to special-case the one case job 8
-    // is about, and a missing context would read as an absent problem rather
-    // than as an unanswerable question. The weight and nutrition readings
-    // resolve to UNKNOWN by construction here, because there is not enough to
-    // say - which is the correct answer, not a degraded one.
-    const holdContext = buildCoachContext({
-      nowMs,
-      training: { sessionsCompleted, sessionsPlanned, prsThisWeek },
-      recovery: {
-        hasCheckin: !!checkin && (checkin.energyScore != null || checkin.sorenessScore != null
-          || checkin.calsAdherence != null),
-        energyScore: checkin?.energyScore ?? null,
-        sorenessScore: checkin?.sorenessScore ?? null,
-        lastCheckinAt,
-      },
-      nutrition: {
-        targetKcal: currentCalTarget, recentIntakeAvgKcal, recentIntakeDaysLogged,
-        intakeReadFailed, calsAdherence: checkin?.calsAdherence ?? null,
-      },
-      weight: { ratePctPerWeek: null, weighInCount: morningWeights.length, goalPhase, onTarget: null },
-      intent: { goalPhase, trainingGoal, manualVolumeMuscles },
-    });
-    return {
-      hasEnoughData: false,
-      context: holdContext,
-      limiters: classifyLimiters(holdContext),
-      dataNote: confidence.holdMessage,
-      confidence: confidence.level,
-      // D18/D99: a data hold is a safety hold — corroboration can never
-      // lift it (this return runs before the corroboration block is ever
-      // reached, so no basis input can move this level).
-      weekLabel: `Week ${Number.isFinite(claimedWeeksInPhase) ? Math.round(claimedWeeksInPhase) : 1} · ${phaseConfig(goalPhase).label}`,
-      trend: { ewma7: ewmaNow, delta: null, onTarget: false, deltaLabel: 'Log morning weight', rateLabel: null },
-      whatWorking: ['Check-in saved.'],
-      adjustments: { training: { signal: 'hold', note: appendWeeklyAnswerSuggestion('Plan unchanged. A few more weigh-ins needed to act on.', physicalConstraint) }, calories: null, steps: null },
-      whyThisWeek: confidence.holdMessage,
-      deloadSuggested: false, deloadNote: null, dietBreakSuggested: false, dietBreakNote: null,
-      heldDecisions: [],
-      rapidWeightLossFlag: false,
-      ffmFloorHeld: false,
-      ffmFloorContext: null,
-      adherenceNote: null, prsThisWeek, sessionsCompleted, sessionsPlanned,
-      volumeSignal: 0, loadSignal: 'hold', recoveryFlag: 'normal', goalPhase,
-      exceededEscalationApplied: false,
-      peakWeekContextApplied: false,
-      // D16: no adjustments exist on this path (all null above), so there is
-      // nothing an autonomous mode could auto-apply either way.
-      autoApplyHoldActive: false,
-      effectiveMaintenance: {
-        authority: maintenanceAuthority,
-        adaptiveObservation: null,
-        learningStatus: 'held_for_insufficient_coach_data',
-      },
-    };
-  }
 
   // E3 P3: calm mode and an open ED flag keep today's judgement exactly (the fast-cut rate is not applied).
   const phase = phaseConfig(goalPhase, experienceLevel, (calmMode || edPatternOpen) ? null : nutritionGoal);
@@ -1125,9 +1123,11 @@ export function runWeeklyCoach(inputs) {
   const comparatorWeeks = elapsedWeeksSinceComparator(
     weeklyComparatorMs(morningWeights, nowMs), nowMs,
   ) ?? 1;
-  const actualRatePct = (weightDelta != null && bwRef)
+  const plainRatePct = (weightDelta != null && bwRef)
     ? ((weightDelta / bwRef) * 100) / comparatorWeeks
     : null;
+  // A corrupt weight can overflow the sum; "Infinity%" is not a rate.
+  const actualRatePct = Number.isFinite(plainRatePct) ? plainRatePct : null;
 
   // COMP-024 decision-promotion: the off-target DECISION reads (onTarget /
   // offTargetDirection) use the cycle-robust TREND-TRACKING trend
@@ -1214,7 +1214,17 @@ export function runWeeklyCoach(inputs) {
     ? Math.sign(decisionRatePct - phase.goalRatePct)
     : 0;
 
-  const enoughWeightData = morningWeights.length >= 4;
+  // Engine review 2026-12-24 (3.6): the counter means weeks off target in the
+  // SAME direction (see the parameter note above). A week off target the other
+  // way starts a new run, so the earlier weeks stop counting. The effective
+  // count and this week's direction are emitted so the next review can chain.
+  const offTargetSide = onTarget === false ? offTargetDirection : null;
+  const directionFlipped = !!offTargetSide && !!lastOffTargetDirection
+    && Math.sign(lastOffTargetDirection) === -offTargetSide;
+  const consecutiveOffTargetWeeks = directionFlipped ? 0 : _consecutiveOffTargetWeeks;
+
+  // Counted before an implausible reading is left out: it was still a weigh-in.
+  const enoughWeightData = pastWeights.length >= 4;
   const hasEnoughData = weeksInPhase >= 2 && enoughWeightData;
 
   // ── Format trend labels ───────────────────────────────────────────────────
@@ -1276,12 +1286,197 @@ export function runWeeklyCoach(inputs) {
     intent: { goalPhase, trainingGoal, manualVolumeMuscles },
   });
 
+  // ── SAFETY READS, BEFORE ANY EARLY RETURN ─────────────────────────────────
+  // Engine review 2026-12-24 (4.1): the rapid-loss read and the eating-disorder
+  // detector run here, ahead of the three thin-evidence returns below, so a week
+  // of missed sessions, a new phase or few weigh-ins never skips them. One set
+  // of values: the early returns and the full review read the same ones.
+  // ── RAPID WEIGHT LOSS SAFETY FLAG ────────────────────────────────────────
+  // F3 (EN-9): `<=` so this flag agrees with the correction gate above
+  // (rapidLossOverride) and the ED detector (isRapidLoss) at exactly -1.5%.
+  // Previously the correction fired at the boundary while this flag reported
+  // false — two consumers of the same sacred threshold disagreeing.
+  const rapidWeightLossFlag = !!(
+    actualRatePct !== null &&
+    actualRatePct <= -1.5 &&
+    energyScore !== null && energyScore <= 2 &&
+    !cycleOverride
+  );
+
+  // Move #3 rapid-loss compression: when the safety condition fires
+  // (weekly loss <= -1.5% AND energy_score <= 2 AND not cycle-flagged)
+  // the coach bypasses the two-week cooldown AND the
+  // consecutiveOffTargetWeeks gate to add calories immediately. Upward-only
+  // by design -- the same condition during a bulk does not compress the
+  // downward gate. Locked in MOVE_3_UPWARD_GATE_COMPRESSION.md.
+  // Engine review 2026-12-24 (4.4): maintenance and recomp get the same
+  // protective increase as a cut. A building phase keeps its own increase.
+  const rapidLossOverride = rapidWeightLossFlag && !phase.isBulk;
+  // Magnitude scales with how far past -1.5% the actual rate
+  // sits. Base +125 (matches the existing fast-loss adjustment),
+  // +150 per additional 1.0% of weekly loss, capped at +300 per
+  // MOVE_3_UPWARD_GATE_COMPRESSION.md.
+  const rapidLossChange = rapidLossOverride
+    ? Math.min(300, Math.round(125 + Math.max(0, -1.5 - actualRatePct) * 150))
+    : 0;
+  const RAPID_LOSS_NOTE = "Weight is dropping faster than the target rate and energy is low. Adding calories straight away to protect recovery.";
+  const rapidLossHeldDecision = (calorieAdjustment) => ({
+    type: 'rapid_loss_corrected',
+    reason: `Calorie target raised by ${calorieAdjustment.change} kcal. Weight dropped ${Math.abs(actualRatePct).toFixed(1)}% this week with low energy; the standard two-week wait is bypassed.`,
+    kcalDelta: calorieAdjustment.change,
+    weeklyLossPct: parseFloat(actualRatePct.toFixed(2)),
+    energyScore,
+  });
+
+  // ── ED-PATTERN DETECTOR (Move #2) ─────────────────────────────────────────
+  // Multi-signal harm-prevention check. Reads recent weight trend +
+  // weekly history and decides whether to raise an ED-pattern flag
+  // or, if one is already open, whether to clear it. The output is
+  // attached to the coach output so the caller (DB layer) can write
+  // the state machine transition. A raised flag also injects an
+  // ed_pattern_lockout held decision so the held-decisions card
+  // renders the locked copy with CTAs.
+  const weightTrendPctPerWeek = computeWeeklyTrendPct(pastWeights, bodyweightKg, nowMs);
+  let edPatternResult = null;
+  let edPatternClearedThisWeek = false;
+  if (recentWeeklyHistory) {
+    if (edPatternOpen) {
+      const cleared = hasEdPatternCleared({ weightTrendPctPerWeek }, recentWeeklyHistory);
+      if (cleared) {
+        edPatternClearedThisWeek = true;
+      }
+    } else {
+      const result = detectEdPatternFlag(
+        { weightTrendPctPerWeek },
+        recentWeeklyHistory,
+        goalLockAdvanced,
+      );
+      if (result.fired) {
+        edPatternResult = result;
+      }
+    }
+  }
+
+  // E3 P3, lead review 2026-12-20: the fast-cut rate never applies in a week the
+  // detector fires. Today a person losing faster than the steady rate in such a
+  // week is given calories back; the fast-cut judgement would have held instead.
+  // So the week is judged again exactly as before the rule existed (the key
+  // dropped), which is the same pure function on the same inputs: deterministic,
+  // one extra pass at most, and identical to the pre-rule output byte for byte.
+  if (edPatternResult?.fired && nutritionGoal != null) {
+    return runWeeklyCoach({ ...inputs, nutritionGoal: null, nowMs: inputs.nowMs });
+  }
+
+  const edPatternHeld = !!(edPatternResult?.fired || edPatternOpen);
+  const edLockoutDecision = {
+    type: 'ed_pattern_lockout',
+    reason: 'Calorie cut held. Multiple safety signals are active. See the held-decision card for details.',
+    signals: edPatternResult?.signals ?? null,
+    goalLockAdvanced: !!goalLockAdvanced,
+  };
+
+  // 4.1: puts those reads on a thin-evidence review. Nothing found leaves the
+  // review as it was. Something found makes it a full review, because the screen
+  // shows the safety card, the alert and the Apply row on full reviews only. An
+  // open flag is never cleared here: a thin week is not evidence that it settled.
+  const withSafety = (output) => {
+    const raise = rapidLossOverride && !scoffPositive && currentCalTarget != null;
+    if (!edPatternHeld && !rapidWeightLossFlag) return output;
+    const why = raise ? pickWhy(['rapid_loss_corrected'], weekSeed) : output.whyThisWeek;
+    return {
+      ...output,
+      hasEnoughData: true,
+      dataNote: null,
+      adjustments: raise
+        ? { ...output.adjustments, calories: { change: rapidLossChange, note: RAPID_LOSS_NOTE } }
+        : output.adjustments,
+      whyThisWeek: why,
+      primary: { domain: null, reasonKey: raise ? 'rapid_loss_corrected' : (output.primary?.reasonKey ?? 'holding_no_trend') },
+      heldDecisions: [
+        ...(edPatternHeld ? [edLockoutDecision] : []),
+        ...(output.heldDecisions ?? []),
+        ...(raise ? [rapidLossHeldDecision({ change: rapidLossChange })] : []),
+      ],
+      rapidWeightLossFlag,
+      rapidLossCorrectionApplied: raise,
+      edPatternFired: !!edPatternResult?.fired,
+      edPatternSignals: edPatternResult?.signals ?? null,
+      edPatternClearedThisWeek: false,
+      goalLockAdvanced: !!goalLockAdvanced,
+      autoApplyHoldActive: true,
+    };
+  };
+
+  if (confidence.level === 'data_hold') {
+    const ewmaNow = morningWeights.length ? getLatestEwma(morningWeights) : null;
+    // CAMPAIGN 18. The context exists on THIS path too, and that is the point
+    // rather than a formality: the data-hold return is precisely the week
+    // where a consumer most needs to be told what is unknown and why. Leaving
+    // it off here would force every reader to special-case the one case job 8
+    // is about, and a missing context would read as an absent problem rather
+    // than as an unanswerable question. The weight and nutrition readings
+    // resolve to UNKNOWN by construction here, because there is not enough to
+    // say - which is the correct answer, not a degraded one.
+    const holdContext = buildCoachContext({
+      nowMs,
+      training: { sessionsCompleted, sessionsPlanned, prsThisWeek },
+      recovery: {
+        hasCheckin: !!checkin && (checkin.energyScore != null || checkin.sorenessScore != null
+          || checkin.calsAdherence != null),
+        energyScore: checkin?.energyScore ?? null,
+        sorenessScore: checkin?.sorenessScore ?? null,
+        lastCheckinAt,
+      },
+      nutrition: {
+        targetKcal: currentCalTarget, recentIntakeAvgKcal, recentIntakeDaysLogged,
+        intakeReadFailed, calsAdherence: checkin?.calsAdherence ?? null,
+      },
+      weight: { ratePctPerWeek: null, weighInCount: morningWeights.length, goalPhase, onTarget: null },
+      intent: { goalPhase, trainingGoal, manualVolumeMuscles },
+    });
+    return withSafety({
+      hasEnoughData: false,
+      context: holdContext,
+      limiters: classifyLimiters(holdContext),
+      dataNote: confidence.holdMessage,
+      confidence: confidence.level,
+      // D18/D99: a data hold is a safety hold — corroboration can never
+      // lift it (this return runs before the corroboration block is ever
+      // reached, so no basis input can move this level).
+      weekLabel: `Week ${Number.isFinite(claimedWeeksInPhase) ? Math.round(claimedWeeksInPhase) : 1} · ${phaseConfig(goalPhase).label}`,
+      // Engine review 2026-12-24 (3.5): no verdict was reached, so none is stored.
+      trend: { ewma7: ewmaNow, delta: null, onTarget: null, deltaLabel: 'Log morning weight', rateLabel: null },
+      whatWorking: ['Check-in saved.'],
+      adjustments: { training: { signal: 'hold', note: appendWeeklyAnswerSuggestion('Plan unchanged. A few more weigh-ins needed to act on.', physicalConstraint) }, calories: null, steps: null },
+      whyThisWeek: confidence.holdMessage,
+      deloadSuggested: false, deloadNote: null, dietBreakSuggested: false, dietBreakNote: null,
+      heldDecisions: [],
+      rapidWeightLossFlag: false,
+      ffmFloorHeld: false,
+      ffmFloorContext: null,
+      adherenceNote: null, prsThisWeek, sessionsCompleted, sessionsPlanned,
+      volumeSignal: 0, loadSignal: 'hold', recoveryFlag: 'normal', goalPhase,
+      exceededEscalationApplied: false,
+      peakWeekContextApplied: false,
+      // D16: no adjustments exist on this path (all null above), so there is
+      // nothing an autonomous mode could auto-apply either way.
+      autoApplyHoldActive: false,
+      effectiveMaintenance: {
+        authority: maintenanceAuthority,
+        adaptiveObservation: null,
+        learningStatus: 'held_for_insufficient_coach_data',
+      },
+    });
+  }
+
   // Not enough data yet
   if (!hasEnoughData) {
     const dataNote = weeksInPhase < 2
       ? 'Keep logging. Adjustments start after your second week.'
-      : 'Log your morning weight on at least 4 days this week to get coaching based on your weight trend.';
-    return _buildBaselineOutput({ weekLabel, deltaLabel, rateLabel, ewma7Today, weightDelta, prsThisWeek, sessionsCompleted, sessionsPlanned, dataNote, weekSeed, onTarget, inBand, context: preFilterContext() });
+      // 3.17: the weekly gate above (3 different days) has already passed here, so
+      // asking for 3 days, or 4, would ask for what this person has just done.
+      : 'Keep logging your morning weight. Your coach needs a few more weigh-ins before it can read your trend.';
+    return withSafety(_buildBaselineOutput({ weekLabel, deltaLabel, rateLabel, ewma7Today, weightDelta, prsThisWeek, sessionsCompleted, sessionsPlanned, dataNote, weekSeed, onTarget, inBand, offTargetSide, consecutiveOffTargetWeeks, context: preFilterContext() }));
   }
 
   // Adherence gate (Andy Morgan rule): < 50% sessions → stabilise first.
@@ -1290,7 +1485,7 @@ export function runWeeklyCoach(inputs) {
   // protective plannedSets > 0 ? ... : 0 posture.
   const sessionAdherence = sessionsPlanned > 0 ? sessionsCompleted / sessionsPlanned : 0;
   if (sessionAdherence < 0.5) {
-    return _buildAdherenceOutput({ weekLabel, deltaLabel, rateLabel, ewma7Today, weightDelta, prsThisWeek, sessionsCompleted, sessionsPlanned, weekSeed, onTarget, inBand, context: preFilterContext() });
+    return withSafety(_buildAdherenceOutput({ weekLabel, deltaLabel, rateLabel, ewma7Today, weightDelta, prsThisWeek, sessionsCompleted, sessionsPlanned, weekSeed, onTarget, inBand, offTargetSide, consecutiveOffTargetWeeks, context: preFilterContext() }));
   }
 
   // ── RECOVERY & PERFORMANCE SIGNALS (autoregulation matrix) ─────────────
@@ -1422,20 +1617,6 @@ export function runWeeklyCoach(inputs) {
 
   // At low/medium confidence, require an extra week before adjusting
   const offTargetWeeksRequired = confidence.level === 'high' ? 2 : 3;
-
-  // Move #3 rapid-loss compression: when the safety condition fires
-  // (weekly loss <= -1.5% AND energy_score <= 2 AND not cycle-flagged)
-  // on a cutting phase, Precision Coaching bypasses the two-week
-  // cooldown AND the consecutiveOffTargetWeeks gate to add calories
-  // immediately. Upward-only by design -- the same condition during
-  // a bulk does not compress the downward gate. Locked in
-  // MOVE_3_UPWARD_GATE_COMPRESSION.md.
-  const rapidLossOverride = !!(
-    phase.isCut &&
-    !cycleOverride &&
-    actualRatePct !== null && actualRatePct <= -1.5 &&
-    energyScore !== null && energyScore <= 2
-  );
 
   // B1: a real food diary (>= 5 logged days this week) is an adherence record
   // in its own right, so a SKIPPED check-in no longer freezes recalibration —
@@ -1644,14 +1825,8 @@ export function runWeeklyCoach(inputs) {
     let calNote = '';
 
     if (rapidLossOverride) {
-      // Magnitude scales with how far past -1.5% the actual rate
-      // sits. Base +125 (matches the existing fast-loss adjustment),
-      // +150 per additional 1.0% of weekly loss, capped at +300 per
-      // MOVE_3_UPWARD_GATE_COMPRESSION.md.
-      const severityExcess = Math.max(0, -1.5 - actualRatePct);
-      const scaledBoost = Math.round(125 + severityExcess * 150);
-      change = Math.min(300, scaledBoost);
-      calNote = "Weight is dropping faster than the target rate and energy is low. Adding calories straight away to protect recovery.";
+      change = rapidLossChange;
+      calNote = RAPID_LOSS_NOTE;
       rapidLossCorrectionApplied = true;
     } else if (phase.isCut && offTargetDirection > 0) {
       // Losing too slowly
@@ -1721,10 +1896,10 @@ export function runWeeklyCoach(inputs) {
       }
     }
 
-    // Cap at ±5% of current target. The rapid-loss compression has
-    // its own absolute +300 cap above; the percentage cap can only
-    // tighten it further on smaller targets, never relax it.
-    if (currentCalTarget > 0) {
+    // Cap at ±5% of current target. Engine review 2026-12-24 (4.2): never on
+    // the rapid-loss increase, which has its own absolute +300 cap. The
+    // percentage shrank it most for the people on the lowest targets.
+    if (currentCalTarget > 0 && !rapidLossOverride) {
       const maxChange = Math.round(currentCalTarget * 0.05);
       change = Math.sign(change) * Math.min(Math.abs(change), maxChange);
     }
@@ -1898,6 +2073,17 @@ export function runWeeklyCoach(inputs) {
     }
   }
 
+  // Engine review 2026-12-24 (4.5): never a deficit for a person under 18 or
+  // under a BMI of 18.5. A reduction may bring a surplus down to maintenance, not
+  // past it; with no maintenance figure to compare with, it is held.
+  let safeMinimumHeld = false;
+  if (calorieAdjustment != null && calorieAdjustment.change < 0
+    && deficitHoldReason({ ageYears, heightCm, weightKg: ffmSafetyWeightKg })
+    && !(currentCalTarget + calorieAdjustment.change >= currentMaintenanceKcal && currentMaintenanceKcal > 0)) {
+    safeMinimumHeld = true;
+    calorieAdjustment = null;
+  }
+
   // Campaign 1 P0-7 D1: when the intake read FAILED, the floor gate above
   // never evaluated - hold any cut rather than proceed floor-blind. Same
   // most-protective shape as the FFM hold; upward/neutral moves pass.
@@ -2012,18 +2198,6 @@ export function runWeeklyCoach(inputs) {
   // removed under the founder's cardio boundary ruling. Calories and steps
   // settle above this point, so no other prescription changes.
 
-  // ── RAPID WEIGHT LOSS SAFETY FLAG ────────────────────────────────────────
-  // F3 (EN-9): `<=` so this flag agrees with the correction gate above
-  // (rapidLossOverride) and the ED detector (isRapidLoss) at exactly -1.5%.
-  // Previously the correction fired at the boundary while this flag reported
-  // false — two consumers of the same sacred threshold disagreeing.
-  const rapidWeightLossFlag = !!(
-    actualRatePct !== null &&
-    actualRatePct <= -1.5 &&
-    energyScore !== null && energyScore <= 2 &&
-    !cycleOverride
-  );
-
   // ── DELOAD / RECOVERY WEEK SUGGESTION ────────────────────────────────────
   let deloadSuggested = false;
   let deloadNote = null;
@@ -2091,45 +2265,6 @@ export function runWeeklyCoach(inputs) {
   // trains whenever life allows. The coach now proposes ONE base daily target
   // and nothing else moves a day except the athlete's own calorie bank.
   //
-  // ── ED-PATTERN DETECTOR (Move #2) ─────────────────────────────────────────
-  // Multi-signal harm-prevention check. Reads recent weight trend +
-  // weekly history and decides whether to raise an ED-pattern flag
-  // or, if one is already open, whether to clear it. The output is
-  // attached to the coach output so the caller (DB layer) can write
-  // the state machine transition. A raised flag also injects an
-  // ed_pattern_lockout held decision so the held-decisions card
-  // renders the locked copy with CTAs.
-  let edPatternResult = null;
-  let edPatternClearedThisWeek = false;
-  if (recentWeeklyHistory) {
-    const weightTrendPctPerWeek = computeWeeklyTrendPct(morningWeights, bodyweightKg, nowMs);
-    if (edPatternOpen) {
-      const cleared = hasEdPatternCleared({ weightTrendPctPerWeek }, recentWeeklyHistory);
-      if (cleared) {
-        edPatternClearedThisWeek = true;
-      }
-    } else {
-      const result = detectEdPatternFlag(
-        { weightTrendPctPerWeek },
-        recentWeeklyHistory,
-        goalLockAdvanced,
-      );
-      if (result.fired) {
-        edPatternResult = result;
-      }
-    }
-  }
-
-  // E3 P3, lead review 2026-12-20: the fast-cut rate never applies in a week the
-  // detector fires. Today a person losing faster than the steady rate in such a
-  // week is given calories back; the fast-cut judgement would have held instead.
-  // So the week is judged again exactly as before the rule existed (the key
-  // dropped), which is the same pure function on the same inputs: deterministic,
-  // one extra pass at most, and identical to the pre-rule output byte for byte.
-  if (edPatternResult?.fired && nutritionGoal != null) {
-    return runWeeklyCoach({ ...inputs, nutritionGoal: null, nowMs: inputs.nowMs });
-  }
-
   // ── HELD DECISIONS ────────────────────────────────────────────────────────
   const heldDecisions = [];
 
@@ -2138,17 +2273,11 @@ export function runWeeklyCoach(inputs) {
   // locked-copy variant rather than the plain reason string. Same
   // shape as the FFM floor: a downward calorie suggestion is wiped
   // so the engine never pushes a deeper deficit while the flag is up.
-  const edPatternHeld = !!(edPatternResult?.fired || edPatternOpen);
   if (edPatternHeld) {
     if (calorieAdjustment && calorieAdjustment.change < 0) {
       calorieAdjustment = null;
     }
-    heldDecisions.push({
-      type: 'ed_pattern_lockout',
-      reason: 'Calorie cut held. Multiple safety signals are active. See the held-decision card for details.',
-      signals: edPatternResult?.signals ?? null,
-      goalLockAdvanced: !!goalLockAdvanced,
-    });
+    heldDecisions.push(edLockoutDecision);
   } else if (edPatternClearedThisWeek) {
     heldDecisions.push({
       type: 'ed_pattern_cleared',
@@ -2246,20 +2375,16 @@ export function runWeeklyCoach(inputs) {
   // applied so the card can show "+N kcal added" instead of being
   // an abstract reason string.
   if (rapidLossCorrectionApplied && calorieAdjustment) {
-    heldDecisions.push({
-      type: 'rapid_loss_corrected',
-      reason: `Calorie target raised by ${calorieAdjustment.change} kcal. Weight dropped ${Math.abs(actualRatePct).toFixed(1)}% this week with low energy; the standard two-week wait is bypassed.`,
-      kcalDelta: calorieAdjustment.change,
-      weeklyLossPct: parseFloat(actualRatePct.toFixed(2)),
-      energyScore,
-    });
+    heldDecisions.push(rapidLossHeldDecision(calorieAdjustment));
   }
 
   // F3 (EN-10): never stack a generic "calories held" reason under the ED
   // lockout — two different explanations for the same held decision dilute
   // the safety message the lockout card is meant to lead with.
   if ((phase.isCut || phase.isBulk) && currentCalTarget !== null && calorieAdjustment === null && !ffmFloorHeld && !edPatternHeld) {
-    if (scoffPositive) {
+    if (safeMinimumHeld) {
+      heldDecisions.push({ type: 'calories', reason: SAFE_MINIMUM_LINE });
+    } else if (scoffPositive) {
       heldDecisions.push({ type: 'calories', reason: "Calories held. Wellbeing screen flagged restriction concerns." });
     } else if (cycleOverride) {
       heldDecisions.push({ type: 'calories', reason: "Your calories stay the same this week. You noted your cycle this week, so the scale is not a reliable guide." });
@@ -2439,7 +2564,9 @@ export function runWeeklyCoach(inputs) {
   else if (rapidLossCorrectionApplied)          whyKeys.push('rapid_loss_corrected');
   else if (deloadSuggested)                     whyKeys.push('deload_suggested');
   else if (dietBreakSuggested)                  whyKeys.push('diet_break_suggested');
-  else if (poorRecovery)                        whyKeys.push('recovery_lagging');
+  // Engine review 2026-12-24 (3.19): the recovery line says the calorie target
+  // stays the same, so it only speaks in a week where it does.
+  else if (poorRecovery && !calorieAdjustment?.change) whyKeys.push('recovery_lagging');
   // D15: the sustained-escalation receipt takes precedence over the plain
   // push_volume line (it is a more specific instance of the same push,
   // only ever set when exceededEscalationApplied is true, which itself
@@ -2525,7 +2652,7 @@ export function runWeeklyCoach(inputs) {
   const cyclePhaseNote = cycleTrendAnnotation({
     sex,
     menstrual: cycleInterpretationAllowed ? noteFlags?.menstrual : false,
-    trendPctPerWeek: computeWeeklyTrendPct(morningWeights, bodyweightKg, nowMs),
+    trendPctPerWeek: weightTrendPctPerWeek,
   });
 
   // ── PHOTO CORROBORATION (D99, founder ruling 2026-08-17; supersedes D18's
@@ -2640,7 +2767,10 @@ export function runWeeklyCoach(inputs) {
     trend: {
       ewma7: ewma7Today,
       delta: weightDelta,
-      onTarget: onTarget ?? false,
+      // Engine review 2026-12-24 (3.5): null when no rate could be read, so an
+      // unknown week never counts as an off-target one (offTargetChain.js).
+      onTarget: onTarget ?? null,
+      offTargetDirection: offTargetSide,
       // D226 review fix: truly inside the phase's band (trendInBand.js);
       // onTarget above is the decision read.
       inBand: inBand === true,
@@ -2653,6 +2783,8 @@ export function runWeeklyCoach(inputs) {
       coachingRatePct,
       coachingRateLabel,
     },
+    // The run length this decision used (restarted when the direction flipped).
+    consecutiveOffTargetWeeks,
     // U4: cycle-phase water-rise reassurance (or null). Additive; see cyclePhase.js.
     cyclePhaseNote,
     whatWorking,
@@ -2797,7 +2929,7 @@ function constraintScopePhrase(pcFact) {
   return muscles.map((m) => String(muscleDisplayName(m)).toLowerCase()).join(' and ');
 }
 
-function _buildBaselineOutput({ weekLabel, deltaLabel, rateLabel, ewma7Today, weightDelta, prsThisWeek, sessionsCompleted, sessionsPlanned, dataNote, weekSeed, onTarget, inBand = null, context = null }) {
+function _buildBaselineOutput({ weekLabel, deltaLabel, rateLabel, ewma7Today, weightDelta, prsThisWeek, sessionsCompleted, sessionsPlanned, dataNote, weekSeed, onTarget, inBand = null, offTargetSide = null, consecutiveOffTargetWeeks = 0, context = null }) {
   return {
     hasEnoughData: false,
     dataNote,
@@ -2806,7 +2938,8 @@ function _buildBaselineOutput({ weekLabel, deltaLabel, rateLabel, ewma7Today, we
     context,
     limiters: context ? classifyLimiters(context) : null,
     weekLabel,
-    trend: { ewma7: ewma7Today, delta: weightDelta, onTarget: onTarget ?? false, ...(inBand == null ? {} : { inBand: inBand === true }), deltaLabel, rateLabel },
+    trend: { ewma7: ewma7Today, delta: weightDelta, onTarget: onTarget ?? null, offTargetDirection: offTargetSide, ...(inBand == null ? {} : { inBand: inBand === true }), deltaLabel, rateLabel },
+    consecutiveOffTargetWeeks,
     whatWorking: ['Logging consistently. The data is building.'],
     adjustments: {
       training: { signal: 'hold', note: appendWeeklyAnswerSuggestion('Continue your plan as written.', context?.training?.physicalConstraint) },
@@ -2838,7 +2971,7 @@ function _buildBaselineOutput({ weekLabel, deltaLabel, rateLabel, ewma7Today, we
   };
 }
 
-function _buildAdherenceOutput({ weekLabel, deltaLabel, rateLabel, ewma7Today, weightDelta, prsThisWeek, sessionsCompleted, sessionsPlanned, weekSeed, onTarget, inBand = null, context = null }) {
+function _buildAdherenceOutput({ weekLabel, deltaLabel, rateLabel, ewma7Today, weightDelta, prsThisWeek, sessionsCompleted, sessionsPlanned, weekSeed, onTarget, inBand = null, offTargetSide = null, consecutiveOffTargetWeeks = 0, context = null }) {
   const limiters = context ? classifyLimiters(context) : null;
   // D112 R7 (audit T2-15): when the shortfall itself reads CONSTRAINED -
   // the restriction demonstrably shaped this week's sessions - the
@@ -2862,7 +2995,8 @@ function _buildAdherenceOutput({ weekLabel, deltaLabel, rateLabel, ewma7Today, w
     context,
     limiters,
     weekLabel,
-    trend: { ewma7: ewma7Today, delta: weightDelta, onTarget: onTarget ?? false, ...(inBand == null ? {} : { inBand: inBand === true }), deltaLabel, rateLabel },
+    trend: { ewma7: ewma7Today, delta: weightDelta, onTarget: onTarget ?? null, offTargetDirection: offTargetSide, ...(inBand == null ? {} : { inBand: inBand === true }), deltaLabel, rateLabel },
+    consecutiveOffTargetWeeks,
     whatWorking: ['Showing up, even partially, keeps the habit alive.'],
     adjustments: {
       training: { signal: 'hold', note: appendWeeklyAnswerSuggestion(trainingNote, pcFact) },

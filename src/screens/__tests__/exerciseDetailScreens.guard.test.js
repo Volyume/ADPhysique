@@ -91,7 +91,8 @@ describe('the logger', () => {
   });
 
   test('the PR check reads the reset floor in every path that compares against history', () => {
-    expect((aw.match(/floorMs: recordsFloorRef\.current/g) || []).length).toBe(3);
+    // 3 to 4 (24 Dec 2026): bringing back the earlier record after a delete or an edit judges against history too.
+    expect((aw.match(/floorMs: recordsFloorRef\.current/g) || []).length).toBe(4);
     expect(aw).toContain('{ floorMs: recordsFloorMs }');
   });
 

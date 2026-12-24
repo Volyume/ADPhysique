@@ -628,6 +628,8 @@ export default function NutritionTargetsScreen({ navigation, route }) {
           weightKg: wkg,
           bodyFatPercent: bfSaved ? bf : null,
           bodyFatSource: bfSaved ? normaliseBodyFatSource(bfSrc) : null,
+          ageYears: profile?.dateOfBirth ? ageYearsFromDateOfBirth(profile.dateOfBirth) : null,
+          heightCm: profile?.heightCm ?? null,
         }));
 
         // Activity should track how often the user actually trains, not a fixed
@@ -838,7 +840,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
         carbsG: calculatedTargets.carbsG,
         floorApplied: calculatedTargets.floorApplied === true,
       };
-      const inputsSnap = { sex, weightKg: weightNum, bodyFatPercent: bfNum, bodyFatSource: baselineBfSource };
+      const inputsSnap = { sex, weightKg: weightNum, bodyFatPercent: bfNum, bodyFatSource: baselineBfSource, ageYears: ageNum, heightCm: heightNum };
       let suppressedNow = true;
       try { suppressedNow = user?.id ? await readEdOrCalmSuppressed(user.id) !== false : true; } catch (_) { suppressedNow = true; }
       const prevRec = await readChoiceRecord();

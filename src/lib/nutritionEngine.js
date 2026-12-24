@@ -725,6 +725,27 @@ export function calculateFormulaMaintenance({
  * @param {'male'|'female'|null} options.sex
  * @returns {{ floorKcal: number, ffmKg: number, source: 'katch_mcardle'|'fallback' }}
  */
+/** The line a target held at its lowest point carries, so every reader treats it as floored. */
+export const SAFE_MINIMUM_LINE = 'This target sits at your safe minimum. Days below safe minimum are not part of the plan.';
+
+// Engine review 2026-12-24 (4.5): below these the engine never sets a deficit.
+export const DEFICIT_MIN_AGE_YEARS = 18;
+export const DEFICIT_MIN_BMI = 18.5;
+
+/**
+ * PURE. Why no deficit may be set for this person: 'under_18', 'low_bmi', or
+ * null. Only known figures count; a missing one never invents a reason.
+ */
+export function deficitHoldReason({ ageYears = null, heightCm = null, weightKg = null } = {}) {
+  const known = (v) => (v != null && v !== '' && Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : null);
+  const age = known(ageYears);
+  if (age != null && age < DEFICIT_MIN_AGE_YEARS) return 'under_18';
+  const height = known(heightCm);
+  const weight = known(weightKg);
+  if (height != null && weight != null && weight / ((height / 100) ** 2) < DEFICIT_MIN_BMI) return 'low_bmi';
+  return null;
+}
+
 export function computeFFMFloor(weightKg, { bodyFatPercent = null, bodyFatSource = null, sex = null } = {}) {
   if (typeof weightKg !== 'number' || !isFinite(weightKg) || weightKg <= 0) {
     throw new Error('computeFFMFloor: weightKg must be a positive number');
@@ -1014,6 +1035,12 @@ export const GAIN_RATE_TARGETS = {
   competitive: { min: 0.03, max: 0.15 },
 };
 
+// The fat floor: 0.5 g per kg, never under 40 g. One statement, read by the
+// starting targets below and by a coach calorie change (coachApply.js).
+export function fatFloorG(weightKg) {
+  return Math.max(0.5 * weightKg, 40);
+}
+
 export function calculateNutritionTargets(inputs) {
   const {
     sex,
@@ -1091,6 +1118,10 @@ export function calculateNutritionTargets(inputs) {
     );
     phaseAdj = 0;
   }
+  // Engine review 2026-12-24 (4.5): under 18, or under a BMI of 18.5, a deficit
+  // is never set; the target is maintenance at the lowest.
+  const deficitHeld = phaseAdj < 0 && !!deficitHoldReason({ ageYears, heightCm, weightKg });
+  if (deficitHeld) phaseAdj = 0;
   let targetKcal = Math.round(maintenanceKcal * (1 + phaseAdj));
 
   // --- Safety floors ---
@@ -1098,7 +1129,8 @@ export function calculateNutritionTargets(inputs) {
   // target (sex floor or the 1.5% hard gate). Downstream consumers (e.g.
   // the meal-plan TD/NTD cycle, which must never carve calories off a
   // floored target) gate on this flag, never on warning-string matching.
-  let floorApplied = false;
+  let floorApplied = deficitHeld;
+  if (deficitHeld) warnings.push(SAFE_MINIMUM_LINE);
   // Campaign 1 P0-7 D4: UNKNOWN sex takes the HIGHER floor (1500), never
   // the lower one - the one canonical statement (kcalFloorForSex above).
   const kcalFloor = kcalFloorForSex(sex);
@@ -1163,7 +1195,7 @@ export function calculateNutritionTargets(inputs) {
 
   // Fat: g/kg BW by phase keeps fat at hormonal minimum so carbs remain high.
   const fatTargetGkg = FAT_TARGETS_GKG[goal] ?? 1.0;
-  const fatFloor = Math.max(0.5 * safeWeight, 40);
+  const fatFloor = fatFloorG(safeWeight);
   let fatG = Math.max(Math.round(fatTargetGkg * safeWeight), fatFloor);
   const fatKcal = fatG * KCAL_PER_G_FAT;
 

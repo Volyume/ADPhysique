@@ -45,10 +45,21 @@ export function markEarlyRepeats(rows) {
  * Off-target weeks in a row. `checkins` supplies the completion times: the previous review's check-in against this
  * week's own check-in (falling back to nowMs when this week has none yet). With no time for the previous check-in
  * the chain advances as it always did.
+ *
+ * Engine review 2026-12-24: reviews saved before the fix to 3.5 stored `onTarget: false` for a week that reached no
+ * verdict at all. Such a row can be told apart by what it lacks (hasNoVerdict), so it is unknown, not off target.
  */
+function hasNoVerdict(output) {
+  if (output.confidence === 'data_hold') return true;
+  const t = output.trend;
+  // Every review that judged a rate stored the weight change it was judged beside, or the coaching rate itself.
+  return 'delta' in t && t.delta == null && t.coachingRatePct == null;
+}
+
 export function consecutiveOffTargetWeeksFor({ lastOutput, weekStart, nowMs, checkins = [] }) {
   const adjacent = lastOutput?.weekStart != null
     && Math.abs(weekStart - lastOutput.weekStart - WEEK_STEP_MS) <= DAY_MS;
+  if (adjacent && lastOutput?.trend && hasNoVerdict(lastOutput)) return 0;
   if (!adjacent || lastOutput?.trend?.onTarget !== false) return 0;
   const prior = lastOutput?.consecutiveOffTargetWeeks ?? 0;
   const rowFor = (ws) => checkins.find((ci) => ci?.weekStart != null && Math.abs(ci.weekStart - ws) <= DAY_MS);

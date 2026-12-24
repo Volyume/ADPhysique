@@ -107,6 +107,8 @@ export function muscleDisplayName(muscleKey) {
 }
 
 // Algorithm 4: 1RM Ensemble Calculator
+// The rep count above which the estimate stops rising: calculate1RM's own clamp.
+const E1RM_REP_CLAMP = 20;
 export function calculate1RM(weight, reps) {
   // CALC-2: coerce first so a NUMERIC string ("5") still computes, while a
   // non-numeric one ("abc") becomes NaN and is guarded. The old guard let a
@@ -474,6 +476,30 @@ export function isBallisticEvidenceRow(row) {
   return typeof ec === 'string' && ec.includes('ballistic');
 }
 
+/** A load this many times the next heaviest ever done is a slip of the finger (a 100 typed as 1,000), not a lift. */
+export const MISTYPED_LOAD_FACTOR = 3;
+
+/**
+ * PURE. The sets a record is judged against, without mistyped loads (engine
+ * review 2026-12-24, 4.7): up to three sets that stand more than three times
+ * above every other weight done on the exercise, with at least three sets below
+ * them. One such set blocked every later record until a reset. Only the
+ * comparison changes: the stored sets are untouched. An assistance machine is
+ * left alone (there a big number is the easy end and never sets the bar).
+ */
+export function withoutMistypedLoads(sets, exercise = null) {
+  if (!Array.isArray(sets) || sets.length < 4) return sets;
+  if ((exercise?.loadSemantics ?? exercise?.load_semantics) === 'assisted') return sets;
+  const kg = sets.map((s) => Number(s?.weight) || 0).filter((w) => w > 0).sort((a, b) => b - a);
+  for (let above = Math.min(3, kg.length - 3); above >= 1; above -= 1) {
+    if (kg[above - 1] > kg[above] * MISTYPED_LOAD_FACTOR) {
+      const ceiling = kg[above];
+      return sets.filter((s) => !((Number(s?.weight) || 0) > ceiling));
+    }
+  }
+  return sets;
+}
+
 // LOC-960 (D11): `opts.floorMs` is the personal-record reset floor
 // (recordsResets.recordsFloor). Sets logged before it are not compared
 // against, so the next eligible set after a reset is judged on its own. Only
@@ -481,11 +507,14 @@ export function isBallisticEvidenceRow(row) {
 // types are untouched, and no stored set is read, edited or deleted.
 export function detectPR(newSet, historicalSets, exercise, units = 'kg', opts = null) {
   const prs = [];
-  historicalSets = setsSince(historicalSets, opts?.floorMs);
+  historicalSets = withoutMistypedLoads(setsSince(historicalSets, opts?.floorMs), exercise);
   const weight = newSet.weight || 0;
   const reps = newSet.actualReps || newSet.actual_reps || 0;
 
-  if (!weight || !reps) return prs;
+  const semantics = exercise?.loadSemantics ?? exercise?.load_semantics ?? 'total';
+  // Review 3.14: on an assistance machine 0 is no help at all, the best there is; empty stays unknown.
+  const isRealAssistance = (w) => w != null && w !== '' && Number(w) >= 0;
+  if (!reps || (semantics === 'assisted' ? !isRealAssistance(newSet.weight) : !weight)) return prs;
   // C6 P11-1 (D97-18): a cluster row can neither set nor seed an
   // estimated-max record - its rep count is a sum of efforts.
   if (!isE1rmEligibleRow(newSet)) return prs;
@@ -498,14 +527,13 @@ export function detectPR(newSet, historicalSets, exercise, units = 'kg', opts = 
   // are lower assistance at no fewer reps, and more reps at the same
   // assistance. per_hand and added_bodyweight compare like with like on
   // the entered number and fall through unchanged.
-  const semantics = exercise?.loadSemantics ?? exercise?.load_semantics ?? 'total';
   if (semantics === 'assisted') {
     const eligible = historicalSets.filter(
-      s => (s.weight || 0) > 0 && (s.actualReps || s.actual_reps || 0) > 0,
+      s => isRealAssistance(s.weight) && (s.actualReps || s.actual_reps || 0) > 0,
     );
     if (!eligible.length) return prs;
     const lowestAssistance = eligible.reduce(
-      (best, s) => Math.min(best, s.weight || Infinity), Infinity,
+      (best, s) => Math.min(best, Number(s.weight)), Infinity,
     );
     const repsAtLowest = eligible
       .filter(s => Math.abs((s.weight || 0) - lowestAssistance) < 0.1)
@@ -629,7 +657,8 @@ export function detectSetRecords(newSet, historicalSets, exercise, units = 'kg',
   return opts?.celebratedOnly && !out.some((p) => !p.companion) ? [] : out;
 }
 
-function detectSetRecordsAll(newSet, historicalSets, exercise, units, opts) {
+function detectSetRecordsAll(newSet, loggedSets, exercise, units, opts) {
+  const historicalSets = withoutMistypedLoads(loggedSets, exercise);
   const prs = detectPR(newSet, historicalSets, exercise, units, opts);
   const assisted = (exercise?.loadSemantics ?? exercise?.load_semantics ?? 'total') === 'assisted';
   const weight = newSet.weight || 0;
@@ -828,7 +857,15 @@ export function shouldDeload(last4WeeksData) {
     .filter((v) => typeof v === 'number' && Number.isFinite(v) && v > 0);
   const earlierReps = repWeeks.length >= 2 ? repWeeks[0] : null;
   const recentReps = repWeeks.length >= 2 ? repWeeks[repWeeks.length - 1] : null;
-  if (earlierReps != null && recentReps < earlierReps - 2) {
+  // Engine review 2026-12-24 (3.13): a planned move to a lower rep range is not
+  // a drop. The fall in the ranges' own midpoints between the same two weeks is
+  // taken off first; a week whose sets carry no range changes nothing.
+  const targetOf = (w) => (typeof w?.avgTargetReps === 'number' && Number.isFinite(w.avgTargetReps) ? w.avgTargetReps : null);
+  const withReps = last4WeeksData.filter((w) => repWeeks.includes(w?.avgReps));
+  const fromTarget = targetOf(withReps[0]);
+  const toTarget = targetOf(withReps[withReps.length - 1]);
+  const plannedFall = fromTarget != null && toTarget != null ? Math.max(0, fromTarget - toTarget) : 0;
+  if (earlierReps != null && recentReps < earlierReps - 2 - plannedFall) {
     score += 50;
     // Plain-English sweep 2026-09-26 (founder order): 'rep performance' was
     // coach shorthand; the check compares average reps per set.
@@ -958,6 +995,10 @@ function deloadRepsTypeOf(set, exerciseMap, repsTypeById) {
  *   from the plan facts. The hasOverMRV pass reads the band function and this
  *   role (weeklyTotalBeyondRoleBand): a focus muscle inside its focus range is
  *   never counted. Absent, every muscle reads the standard bands.
+ * @param {Set<string>|null} [opts.recoveryWeekIds] - block-week ids that are
+ *   planned recovery weeks (recoveryWeekIds.js). A set done in one holds no rep
+ *   evidence: the plan asked for fewer reps, so it is not a drop (engine review
+ *   2026-12-24, 3.13). Absent, no week is known to be one, as before.
  * @param {number|null} [opts.weeksSinceLastDeloadOverride] - if a finite
  *   number, every bucket gets this flat value instead of the derived,
  *   per-bucket-back-projected figure (HomeScreen's current `99`, since it
@@ -977,8 +1018,12 @@ export function buildLast4WeekDeloadBuckets(sets, workouts, exerciseMap, opts = 
     weeksSinceLastDeloadOverride = null,
     repsTypeById = null,
     roles = null,
+    recoveryWeekIds = null,
   } = opts;
   const WEEK_MS = DELOAD_BUCKET_WEEK_MS;
+  const recoveryWorkoutIds = new Set(recoveryWeekIds?.size
+    ? workouts.filter((w) => recoveryWeekIds.has(w.mesocycleWeekId ?? w.mesocycle_week_id)).map((w) => w.id)
+    : []);
 
   const rawBuckets = [];
   for (let o = 0; o < 4; o++) {
@@ -1026,10 +1071,17 @@ export function buildLast4WeekDeloadBuckets(sets, workouts, exerciseMap, opts = 
     // scored a 50-point rep drop and suggested a recovery week.
     const setsForReps = repsSets.filter((s) => (
       isTrendEligibleRow(s) && !NON_LOAD_EXERCISE_TYPES.has(deloadRepsTypeOf(s, exerciseMap, repsTypeById))
+      && !recoveryWorkoutIds.has(s.workoutId ?? s.workout_id)
     ));
     const avgReps = setsForReps.length > 0
       ? setsForReps.reduce((sum, s) => sum + (s.actualReps ?? s.actual_reps ?? 0), 0) / setsForReps.length
       : null;
+    // 3.13: the middle of the planned rep range, over the sets that carry one.
+    const targets = setsForReps
+      .map((s) => [Number(s.targetRepsMin ?? s.target_reps_min), Number(s.targetRepsMax ?? s.target_reps_max)])
+      .filter(([lo, hi]) => lo > 0 && hi > 0)
+      .map(([lo, hi]) => (lo + hi) / 2);
+    const avgTargetReps = targets.length ? targets.reduce((a, b) => a + b, 0) / targets.length : undefined;
 
     let avgSoreness;
     let avgJointDiscomfort;
@@ -1081,7 +1133,9 @@ export function buildLast4WeekDeloadBuckets(sets, workouts, exerciseMap, opts = 
       ));
     }
 
-    rawBuckets.push({ avgReps, avgSoreness, avgJointDiscomfort, hasOverMRV });
+    rawBuckets.push({
+      avgReps, avgSoreness, avgJointDiscomfort, hasOverMRV, ...(avgTargetReps === undefined ? {} : { avgTargetReps }),
+    });
   }
 
   // Weeks since the last lighter/recovery week: scan backwards for a
@@ -1277,7 +1331,10 @@ export function runAdaptiveEngine(weekFeedback = {}) {
     const mrv = data.mrv ?? 20;
 
     let nextWeekSets = current + (decision.delta ?? 0);
-    nextWeekSets = Math.round(Math.max(mev, Math.min(mrv, nextWeekSets)));
+    // Engine review 2026-12-24 (3.16): the minimum never turns a drop into a
+    // rise. A muscle already under its minimum drops from where it is.
+    const floorSets = (decision.delta ?? 0) < 0 && current < mev ? 0 : mev;
+    nextWeekSets = Math.round(Math.max(floorSets, Math.min(mrv, nextWeekSets)));
 
     results[muscle] = { ...decision, nextWeekSets, currentSets: current };
   }
@@ -1349,10 +1406,16 @@ export function computeAdaptiveLandmarks(history = [], baseDefaults = VOLUME_LAN
 
     const bestVolume = scoredEntries[0]?.volume || base.mav;
 
+    const mev = Math.max(0, base.mev + adjustment);
+    const mrv = Math.max(mev, base.mav + 1, base.mrv + Math.floor(adjustment / 2));
+    // Engine review 2026-12-24 (3.12): each number moves on its own evidence, so
+    // the target is held inside the moved pair: minimum <= target <= maximum.
+    const mav = Math.max(base.mev + 1, Math.min(base.mrv - 1, Math.round(bestVolume)));
+
     adapted[muscle] = {
-      mev: Math.max(0, base.mev + adjustment),
-      mav: Math.max(base.mev + 1, Math.min(base.mrv - 1, Math.round(bestVolume))),
-      mrv: Math.max(base.mav + 1, base.mrv + Math.floor(adjustment / 2)),
+      mev,
+      mav: Math.min(mrv, Math.max(mev, mav)),
+      mrv,
       isAdapted: true,
       dataPoints: entries.length,
       netScore: Math.round(netScore * 10) / 10,
@@ -1772,17 +1835,24 @@ export function sessionBestE1rm(sets = []) {
 
 /**
  * N-05 (release audit): the session representative, by load semantics. For a
- * normal exercise it is sessionBestE1rm (null when nothing is eligible). On an
+ * normal exercise it is the set behind sessionBestE1rm (null when nothing is eligible). On an
  * ASSISTED exercise the entered weight is the machine's assistance, so there is
  * no estimated max: the representative is the set with the LEAST assistance,
  * ties broken by more reps (the same ordering detectPR's assisted branch uses).
  */
 function sessionRepresentative(sets, loadSemantics) {
+  let best = null;
   if (loadSemantics !== 'assisted') {
     const e = sessionBestE1rm(sets);
-    return e > 0 ? e : null;
+    if (!(e > 0)) return null;
+    // The set behind that figure, with the most reps where two tie, for the
+    // comparison past the rep clamp.
+    for (const s of sets) {
+      const reps = Number(s?.actualReps ?? s?.actual_reps) || 0;
+      if (sessionBestE1rm([s]) === e && !(best && best.reps >= reps)) best = { est: e, weight: Number(s.weight), reps };
+    }
+    return best;
   }
-  let best = null;
   for (const s of Array.isArray(sets) ? sets : []) {
     if (!isTrendEligibleRow(s)) continue;
     // Zero assistance is the BEST outcome (no help needed); a null or missing assistance is unknown and ignored.
@@ -1797,9 +1867,13 @@ function sessionRepresentative(sets, loadSemantics) {
   return best;
 }
 
-/** Did `curr` beat `prev`? Same margin as before for loaded work; assisted: less help at no fewer reps, or more reps at the same help (detectPR's assisted rules). */
+/** Did `curr` beat `prev`? Same margin as before for loaded work, except that past the estimate's rep clamp, where it cannot move, more reps at the same weight are progress (engine review 2026-12-24, 3.11); assisted: less help at no fewer reps, or more reps at the same help (detectPR's assisted rules). */
 function representativeProgressed(curr, prev, loadSemantics) {
-  if (loadSemantics !== 'assisted') return curr > prev * E1RM_PROGRESS_MARGIN;
+  if (loadSemantics !== 'assisted') {
+    if (curr.est > prev.est * E1RM_PROGRESS_MARGIN) return true;
+    return Math.abs(curr.weight - prev.weight) <= 0.001
+      && Math.min(curr.reps, prev.reps) >= E1RM_REP_CLAMP && curr.reps > prev.reps;
+  }
   if (curr.weight < prev.weight - 0.001) return curr.reps >= prev.reps;
   return Math.abs(curr.weight - prev.weight) <= 0.001 && curr.reps > prev.reps;
 }
@@ -1876,8 +1950,10 @@ export function detectPlateau(exerciseSessions = [], _repMin = 6, _repMax = 12, 
     const prev = sessionRepresentative(recent[i + 1], loadSemantics);
     if (!curr || !prev) continue;
     // "Progressed" is the app's existing better-estimated-max test (assisted: less assistance).
-    if (representativeProgressed(curr, prev, loadSemantics)) consecutiveStalls = 0;
-    else consecutiveStalls++;
+    // Engine review 2026-12-24 (3.2): newest first, so the run that ends today
+    // stops at the first comparison that progressed; older stalls are over.
+    if (representativeProgressed(curr, prev, loadSemantics)) break;
+    consecutiveStalls++;
   }
 
   if (consecutiveStalls < 2) {
@@ -2055,8 +2131,10 @@ export function deloadRepsFor(baseReps) {
 export function generateDeloadPrescription(prevSets, isFirstHalf = true) {
   if (!prevSets || prevSets.length === 0) return [];
 
+  // Engine review 2026-12-24 (3.15): a myo-rep or rest-pause row stores the SUM
+  // of its efforts (isE1rmEligibleRow), so its reps never size a straight set.
   const working = prevSets.filter(
-    s => (s.setType || s.set_type || 'straight') !== 'warmup',
+    s => !['warmup', 'myo_reps', 'rest_pause'].includes(s.setType || s.set_type || 'straight'),
   );
   if (!working.length) return [];
 

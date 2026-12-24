@@ -338,6 +338,7 @@ export async function syncAll({ userId, localUserId, triggeredBy = 'manual' } = 
         // 4. Legacy bulk pull for everything else. Skip entirely if a sign-out
         // wipe is committing — pulling here would repopulate the DB being wiped.
         if (!dbDeferred && !isSignOutWiping() && typeof sync.pullFromCloud === 'function') {
+          const pullErrorsBefore = sync.pullErrorTotals?.() ?? null;
           const pull = await sync.pullFromCloud(userId).catch(e => {
             erroredCount += 1;
             syncCrumb('sync.pull.legacy', 'sync.pull.legacy.threw', {
@@ -346,6 +347,19 @@ export async function syncAll({ userId, localUserId, triggeredBy = 'manual' } = 
             return { _err: e };
           });
           legacyPullOk = !(pull && typeof pull === 'object' && pull._err);
+          // The pull swallows each table's failure and returns a count, so a
+          // pull that brought nothing back used to read as a clean round. Not
+          // on sign-out: only what failed to go UP is a reason to refuse that.
+          const pullErrors = pullErrorsBefore ? sync.pullErrorTotals() : null;
+          const failed = pullErrors ? pullErrors.count - pullErrorsBefore.count : 0;
+          if (failed > 0 && triggeredBy !== 'sign_out' && !(await _dbDeferredNow())) {
+            erroredCount += failed;
+            syncCrumb('sync.pull.legacy', 'sync.pull.legacy.errors', {
+              errors: failed,
+              lastError: pullErrors.lastError,
+              allNetwork: pullErrors.network - pullErrorsBefore.network === failed,
+            });
+          }
           if (pull && typeof pull === 'object' && pull.pullCountPerTable) {
             pullCountPerTable = { ...pullCountPerTable, ...pull.pullCountPerTable };
           }

@@ -21,6 +21,8 @@ import {
   kcalFloorForSex,
   MAX_SAFE_LOSS_RATE,
   KCAL_PER_KG_FAT,
+  SAFE_MINIMUM_LINE,
+  deficitHoldReason,
 } from './nutritionEngine';
 
 /** The range either side of the engine's target (nutritionEngine: 0.9 to 1.1). */
@@ -43,11 +45,14 @@ function onGridBelow(min, top) {
  * @param {number} a.weightKg
  * @param {?number} [a.bodyFatPercent]
  * @param {?string} [a.bodyFatSource]
+ * @param {?number} [a.ageYears]  under 18, or under a BMI of 18.5 with a height,
+ * @param {?number} [a.heightCm]  the lowest point is maintenance
  * @returns {{ min: number, max: number, step: number, canChoose: boolean, heldBy: ?string }}
  *   heldBy names the limit that sets the lowest point when it is above the
- *   range's bottom ('sex_floor' | 'ffm_floor' | 'safe_loss'), else null.
+ *   range's bottom ('sex_floor' | 'ffm_floor' | 'safe_loss' |
+ *   'no_deficit'), else null.
  */
-export function energyChoiceBounds({ targetKcal, maintenanceKcal, sex = null, weightKg, bodyFatPercent = null, bodyFatSource = null }) {
+export function energyChoiceBounds({ targetKcal, maintenanceKcal, sex = null, weightKg, bodyFatPercent = null, bodyFatSource = null, ageYears = null, heightCm = null }) {
   const target = Number(targetKcal);
   if (!Number.isFinite(target) || target <= 0 || !Number.isFinite(weightKg) || weightKg <= 0) {
     return { min: target, max: target, step: ENERGY_STEP_KCAL, canChoose: false, heldBy: null };
@@ -60,6 +65,10 @@ export function energyChoiceBounds({ targetKcal, maintenanceKcal, sex = null, we
   ];
   if (Number.isFinite(maintenanceKcal) && maintenanceKcal > 0) {
     limits.push({ key: 'safe_loss', kcal: Math.round(maintenanceKcal - (MAX_SAFE_LOSS_RATE * weightKg * KCAL_PER_KG_FAT) / 7) });
+  }
+  // Engine review 2026-12-24 (4.5): the slider cannot choose the deficit the engine refuses.
+  if (Number.isFinite(maintenanceKcal) && maintenanceKcal > 0 && deficitHoldReason({ ageYears, heightCm, weightKg })) {
+    limits.push({ key: 'no_deficit', kcal: Math.round(maintenanceKcal) });
   }
   let low = rangeLow;
   let heldBy = null;
@@ -110,7 +119,7 @@ export function resolveChosenTarget({ position, suppressed, bounds, targetKcal }
  * being edited: an unsaved sex or weight change must not lower the floors).
  * Null when any part is missing, and the slider is then not offered.
  * @param {?object} profile  the stored user profile
- * @returns {?{ sex: string, weightKg: number, bodyFatPercent: ?number, bodyFatSource: ?string }}
+ * @returns {?{ sex: string, weightKg: number, bodyFatPercent: ?number, bodyFatSource: ?string, ageYears?: number, heightCm?: number }}
  */
 export function floorInputsFromProfile(profile) {
   const sex = profile?.sex ?? profile?.biologicalSex ?? null;
@@ -118,11 +127,20 @@ export function floorInputsFromProfile(profile) {
   if (!sex || !Number.isFinite(weightKg) || weightKg <= 0) return null;
   const bf = Number(profile?.bodyFatPercent);
   const ok = Number.isFinite(bf) && bf > 0 && bf < 60;
-  return { sex, weightKg, bodyFatPercent: ok ? bf : null, bodyFatSource: ok ? (profile?.bodyFatSource ?? null) : null };
+  const ageYears = Number(profile?.ageYears);
+  const heightCm = Number(profile?.heightCm);
+  return {
+    sex,
+    weightKg,
+    bodyFatPercent: ok ? bf : null,
+    bodyFatSource: ok ? (profile?.bodyFatSource ?? null) : null,
+    ...(ageYears > 0 ? { ageYears } : {}),
+    ...(heightCm > 0 ? { heightCm } : {}),
+  };
 }
 
-/** The line a target held at its lowest point carries, so every reader treats it as floored. */
-export const SAFE_MINIMUM_LINE = 'This target sits at your safe minimum. Days below safe minimum are not part of the plan.';
+/** The line a target held at its lowest point carries (the engine's own constant). */
+export { SAFE_MINIMUM_LINE };
 
 /** True when a chosen target sits at a lowest point a limit holds (the target then counts as floored). */
 export function choiceAtFloor(chosenKcal, bounds) {

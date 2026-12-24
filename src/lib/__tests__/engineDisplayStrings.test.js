@@ -124,7 +124,11 @@ if (process.env.GEN_GOLDEN === '1') {
   describe('F-165: text only, every other field is byte-identical to the golden', () => {
     const now = runAll();
     test.each(Object.keys(COACH_CASES))('coach output %s: everything but the two labels deep-equals', (name) => {
-      expect(now.coach[name].rest).toEqual(golden.coach[name].rest);
+      // Engine review 2026-12-24 (3.6): the review also carries the off-target run and its direction.
+      const { consecutiveOffTargetWeeks, trend: { offTargetDirection, ...trend }, ...rest } = now.coach[name].rest;
+      expect({ ...rest, trend }).toEqual(golden.coach[name].rest);
+      expect(consecutiveOffTargetWeeks).toBe(0);
+      expect(offTargetDirection).toBe({ cutKg: -1, cutLbs: -1, gainKg: 1 }[name] ?? null);
     });
     test.each(Object.keys(PR_CASES))('detectPR %s: everything but the label deep-equals', (name) => {
       expect(now.prs[name].rest).toEqual(golden.prs[name].rest);

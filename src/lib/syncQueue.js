@@ -376,7 +376,7 @@ export async function getPendingDeleteOpCount(userId) {
     const d = await db();
     const r = await d.getFirstAsync(
       `SELECT COUNT(*) as c FROM pending_sync_ops
-       WHERE user_id = ? AND op_type IN ('workout_delete', 'workout_set_delete')`,
+       WHERE user_id = ? AND op_type IN ('workout_delete', 'workout_set_delete', 'workouts_restored')`,
       [userId],
     );
     return { ok: true, count: r?.c ?? 0 };
@@ -441,7 +441,7 @@ export async function resetDeleteOpsForRetry(userId) {
     const d = await db();
     const r = await d.runAsync(
       `UPDATE pending_sync_ops SET retries = 0, next_attempt_at = ?
-        WHERE user_id = ? AND op_type IN ('workout_delete', 'workout_set_delete')
+        WHERE user_id = ? AND op_type IN ('workout_delete', 'workout_set_delete', 'workouts_restored')
           AND (retries > 0 OR next_attempt_at > ?)`,
       [Date.now(), userId, Date.now()],
     );

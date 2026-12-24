@@ -30,6 +30,7 @@
 import {
   createCompletedWorkout, createWorkoutSet, updateWorkoutSet, deleteWorkoutSet, renumberWorkoutSets,
   updateWorkout, shiftWorkoutSetTimes, getWorkoutSetsForWorkout, getExerciseLookup, deleteWorkoutAndSets,
+  runWorkoutSetsTransaction,
 } from './database';
 import { buildSessionReport } from './sessionReport';
 import { shareSessionName } from './sessionShareData';
@@ -218,7 +219,7 @@ function refreshWidget(userId) {
 // added them, numbered per exercise. No entryTyped fact is passed: this path never
 // compared the entry with a fill, so the set is stored NULL = unknown (D219), the
 // rule entryTyped.logging.test.js pins for every caller but the live screen.
-async function writeNewSets({ userId, workoutId, creates, fromTime, startNumbers }) {
+async function writeNewSets({ userId, workoutId, creates, fromTime, startNumbers }, inTx = []) {
   const perExercise = new Map(startNumbers);
   let t = fromTime;
   for (const c of creates) {
@@ -230,7 +231,7 @@ async function writeNewSets({ userId, workoutId, creates, fromTime, startNumbers
       setNumber: next, setType: c.setType, actualReps: c.actualReps, weight: c.weight,
       evidenceClass: c.evidenceClass ?? null,
       createdAt: t,
-    });
+    }, ...inTx);
   }
 }
 
@@ -277,25 +278,31 @@ export async function applySessionCorrection({ userId, supabaseUserId = null, wo
   if (notes !== String(workout.notes || '').trim()) fields.notes = notes || null;
 
   try {
-    // Move the existing sets with the date first, so new sets land after them.
-    if (delta !== 0) await shiftWorkoutSetTimes(workoutId, delta);
-    const lastTime = Math.max(newStart, ...(originalRows || []).map((r) => (Number(r.createdAt) || 0) + delta));
-    for (const u of plan.updates) await updateWorkoutSet(u.id, u.fields);
-    const startNumbers = new Map();
-    for (const row of (originalRows || [])) {
-      startNumbers.set(row.exerciseId, Math.max(startNumbers.get(row.exerciseId) || 0, Number(row.setNumber) || 0));
-    }
-    await writeNewSets({ userId, workoutId, creates: plan.creates, fromTime: lastTime, startNumbers });
-    for (const r of plan.deletes) await deleteWorkoutSet(userId, r.id);
-    for (const exId of plan.exerciseIds) await renumberWorkoutSets(workoutId, exId);
+    // One transaction: a save that fails part-way changes nothing, so trying
+    // again cannot add the new sets twice or move the times twice.
+    const report = await runWorkoutSetsTransaction(async (tx) => {
+      const inTx = tx ? [tx] : [];
+      // Move the existing sets with the date first, so new sets land after them.
+      if (delta !== 0) await shiftWorkoutSetTimes(workoutId, delta, ...inTx);
+      const lastTime = Math.max(newStart, ...(originalRows || []).map((r) => (Number(r.createdAt) || 0) + delta));
+      for (const u of plan.updates) await updateWorkoutSet(u.id, u.fields);
+      const startNumbers = new Map();
+      for (const row of (originalRows || [])) {
+        startNumbers.set(row.exerciseId, Math.max(startNumbers.get(row.exerciseId) || 0, Number(row.setNumber) || 0));
+      }
+      await writeNewSets({ userId, workoutId, creates: plan.creates, fromTime: lastTime, startNumbers }, inTx);
+      for (const r of plan.deletes) await deleteWorkoutSet(userId, r.id);
+      for (const exId of plan.exerciseIds) await renumberWorkoutSets(workoutId, exId, ...inTx);
 
-    const report = await reportFor(workoutId);
-    fields.setCount = report.workingSetCount;
-    fields.totalVolume = report.tonnage;
-    // A session with no routine is named by its exercises, as the finish names
-    // it, so a removed or added exercise does not leave a stale name.
-    if (!workout.routineId) fields.name = shareSessionName(null, report.allExerciseNames);
-    await updateWorkout(workoutId, fields);
+      const stored = await reportFor(workoutId);
+      fields.setCount = stored.workingSetCount;
+      fields.totalVolume = stored.tonnage;
+      // A session with no routine is named by its exercises, as the finish names
+      // it, so a removed or added exercise does not leave a stale name.
+      if (!workout.routineId) fields.name = shareSessionName(null, stored.allExerciseNames);
+      await updateWorkout(workoutId, fields);
+      return stored;
+    });
 
     for (const r of plan.deletes) await removeSetFromCloud(supabaseUserId, r.id);
     pushSession(supabaseUserId, workoutId);

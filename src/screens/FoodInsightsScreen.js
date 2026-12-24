@@ -74,6 +74,7 @@ import { summariseNutrients, NUTRIENT_ROWS } from '../lib/food/nutrientSummary';
 // Campaign 17B job 7: insights that answer "so what", and that say plainly
 // when the diary does not cover enough of the window to support a claim.
 import { loggingCoverage, buildInsights } from '../lib/food/insights';
+import { loggedDayLine, targetRuleFor } from '../lib/food/loggedDayLine';
 import WeeklyMicronutrientsCard from '../components/food/WeeklyMicronutrientsCard';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -330,53 +331,31 @@ export default function FoodInsightsScreen({ navigation, route }) {
   // whole window. Unlike the per-day bar list (which has to aggregate weekly
   // past 14 days to stay readable), the line x-compresses, so it stays legible
   // at 30/90 days. Only LOGGED days carry a value; unlogged days drop out so the
-  // line never dips to a false zero. First/last day labelled, like BodyMetrics.
-  const calorieLine = useMemo(() => {
-    return days
-      .map((d, i) => {
-        const r = rollupByDate.get(d);
-        const logged = r && r.entries_count > 0;
-        return logged
-          ? {
-            value: Math.round(r.kcal_total ?? 0),
-            label: i === 0 || i === days.length - 1 ? weekLabel(d) : '',
-            iso: d,
-          }
-          : null;
-      })
-      .filter(Boolean);
-  }, [days, rollupByDate]);
+  // line never dips to a false zero. First/last logged day labelled, spaced by date.
+  const calorieLine = useMemo(
+    () => loggedDayLine(days, rollupByDate, (r) => r.kcal_total, weekLabel),
+    [days, rollupByDate],
+  );
 
   // Flat target rule drawn as a faint secondary series behind the calorie line,
   // so "vs target" reads at a glance without a valence colour (data2 convention).
   const calorieTargetRule = useMemo(() => {
     const targetKcal = targets?.targetKcal;
     if (!targetKcal || calorieLine.length < 2) return null;
-    return calorieLine.map(() => ({ value: targetKcal }));
+    return targetRuleFor(calorieLine, targetKcal);
   }, [calorieLine, targets]);
 
   // Protein-grams-over-time line (same pattern, reusing the chart). Logged days
   // only; faint flat rule at the protein target.
-  const proteinLine = useMemo(() => {
-    return days
-      .map((d, i) => {
-        const r = rollupByDate.get(d);
-        const logged = r && r.entries_count > 0;
-        return logged
-          ? {
-            value: Math.round(r.protein_g ?? 0),
-            label: i === 0 || i === days.length - 1 ? weekLabel(d) : '',
-            iso: d,
-          }
-          : null;
-      })
-      .filter(Boolean);
-  }, [days, rollupByDate]);
+  const proteinLine = useMemo(
+    () => loggedDayLine(days, rollupByDate, (r) => r.protein_g, weekLabel),
+    [days, rollupByDate],
+  );
 
   const proteinTargetRule = useMemo(() => {
     const proteinTarget = targets?.proteinG;
     if (!proteinTarget || proteinLine.length < 2) return null;
-    return proteinLine.map(() => ({ value: proteinTarget }));
+    return targetRuleFor(proteinLine, proteinTarget);
   }, [proteinLine, targets]);
 
   // Period-average summary: avg kcal/day over the selected window vs the same

@@ -32,13 +32,14 @@ import { formatEnergy, energyUnitLabel } from './format';
  * @param {object|null} nutrition current nutrition_targets row (targetKcal…)
  * @param {number} change kcal delta the coach proposed
  * @param {string|null} sex drives the sacred floor via kcalFloorForSex
+ * @param {number|null} [bodyweightKg] sizes the fat floor, as the apply does
  * @returns {{ kind: string, floorKcal: number, newKcal?: number }}
  */
-export function classifyCalorieApply(nutrition, change, sex) {
+export function classifyCalorieApply(nutrition, change, sex, bodyweightKg = null) {
   const floorKcal = kcalFloorForSex(sex);
   const current = nutrition?.targetKcal ?? null;
   if (!change) return { kind: 'none', floorKcal };
-  const computed = computeCalorieTargets(nutrition, change, sex);
+  const computed = computeCalorieTargets(nutrition, change, sex, bodyweightKg);
   if (!computed) {
     // computeCalorieTargets nulls for two reasons: nothing to scale from
     // (no current target), or the floor clamps a cut straight back to the
@@ -49,7 +50,8 @@ export function classifyCalorieApply(nutrition, change, sex) {
     }
     return { kind: 'unavailable', floorKcal };
   }
-  if (computed.newKcal !== current + change) {
+  // An increase is never held by a floor; its figure can only be the macros' true sum.
+  if (change < 0 && computed.newKcal !== current + change) {
     return { kind: 'floor_clamp', floorKcal, newKcal: computed.newKcal };
   }
   return { kind: 'ok', floorKcal, newKcal: computed.newKcal };

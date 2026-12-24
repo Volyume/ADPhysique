@@ -35,6 +35,7 @@ import TodayStrip from '../components/TodayStrip';
 import RecoveryStateCard from '../components/RecoveryStateCard';
 import { appAlert } from '../components/AppAlert';
 import { resolveProgrammePosition, isWeekComplete } from '../lib/programmePosition';
+import { keepPickedWorkout, pickWorkout } from '../lib/pickedWorkout';
 import { readCalendarWeekWorkouts } from '../lib/progress/calendarWeekWorkouts';
 import {
   reEntryCheckDue, reEntryPrompt, reEntryOutcome, RE_ENTRY_ANSWER,
@@ -1522,13 +1523,12 @@ export default function HomeScreen({ navigation, route }) {
       }
       const routines = await getRoutinesForPlan(plan.id);
       setPlanAllWorkouts(routines);
-      setSelectedWorkoutOverride(null);
       // B-2 (F-18): a plan with no sessions is its own hero state. It used to
       // fall through to "No active plan yet", which was false for someone who
       // owned a plan, and whose offered fix would have replaced it.
       setPlanHasNoSessions(routines.length === 0);
       if (routines.length === 0) {
-        setNextWorkout(null); setProgrammePosition(null);
+        setNextWorkout(null); setProgrammePosition(null); setSelectedWorkoutOverride(null);
         return;
       }
       // C18 BLOCK PROGRESSION. This used to read
@@ -1554,6 +1554,9 @@ export default function HomeScreen({ navigation, route }) {
       // outright with no delay - it is one more bounded query already
       // running inside the same parallel batch, not a new blocking step.
       const allWorkoutsForReEntry = await readWorkouts().catch(() => []);
+      // Today reads itself again on focus, after a pull and twice after
+      // sign-in: the person's own choice of workout outlives all of those.
+      setSelectedWorkoutOverride((pick) => keepPickedWorkout(pick, { routines, workouts: allWorkoutsForReEntry }));
       const lastCompletedAtMs = allWorkoutsForReEntry.reduce(
         (max, w) => (w.isCompleted && Number(w.startedAt) > max ? Number(w.startedAt) : max),
         0,
@@ -1621,6 +1624,7 @@ export default function HomeScreen({ navigation, route }) {
               mesocycleWeekId: position.activeWeekId,
               routineId: session.routineId,
             });
+            setSelectedWorkoutOverride(null);
             await loadNextWorkout();
             await loadBlockProgress();
           } catch (e) {
@@ -3147,7 +3151,7 @@ export default function HomeScreen({ navigation, route }) {
         exerciseCounts={exerciseCounts}
         selectedWorkoutOverride={selectedWorkoutOverride}
         onSelectOverride={(pick) => {
-          setSelectedWorkoutOverride(pick);
+          setSelectedWorkoutOverride(pickWorkout(pick));
           // B3: the pick is confirmed in words, so Start stays one tap on the hero.
           const pickedName = pick?.routine?.name ?? nextWorkout?.routine?.name;
           if (pickedName) toast.show(`Today's workout is now ${pickedName}.`, { variant: 'success' });

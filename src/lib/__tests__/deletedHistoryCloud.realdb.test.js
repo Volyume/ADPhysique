@@ -217,7 +217,8 @@ test('a restore keeps the queued deletes of sessions that are not in the backup'
   await settle();
   await enqueueSyncOp('workout_set_delete', 'gone-set', U);
   await dbm.restoreAllTables({ tables }, U);
-  expect(await getPendingDeleteOpCount(U)).toEqual({ ok: true, count: 2 });
+  // 3, not 2: the restore's own op is counted too, so signing out cannot wipe it before it uploads.
+  expect(await getPendingDeleteOpCount(U)).toEqual({ ok: true, count: 3 });
   mockCloud.offline = false;
   await drain();
   const deleted = Object.fromEntries(mockCloud.tables.workouts.map((w) => [w.id, !!w.deleted_at]));

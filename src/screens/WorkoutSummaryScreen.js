@@ -67,6 +67,7 @@ import {
   topSetFromExerciseData, intensityTier, liftOptionsFromExerciseData, shareCardTitle, shareHighlightOptions,
   compareWithPriorSessions,
 } from '../lib/sessionShareData';
+import { shareSetRows } from '../lib/shareCard/musclesTrained';
 import { pastWorkoutPRs } from '../lib/pastWorkoutPRs';
 import {
   personalBestRows, comparisonCopy, pastSessionTitle, sessionDateText,
@@ -1501,6 +1502,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
       // exercise (founder order 2026-09-26: "I want the user to be able to
       // select their Top Lift rather than it just doing one").
       liftOptions: liftOptionsFromExerciseData(shareExerciseData),
+      // This workout's sets, for the share screen's Muscles design.
+      muscleRows: shareSetRows(shareExerciseData),
       // The optional highlight lines (founder, 2026-09-26 and 2026-09-27):
       // only how this workout compares with its last 4 weeks and with the
       // last session, never the week, the block, a workout count or a

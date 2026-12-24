@@ -89,7 +89,9 @@ describe('finish prompts (items 1 and 2)', () => {
     // is still cleared before any work, so it can never leak to a later tap.
     expect(fn.indexOf('skipEndedEarlyConfirmRef.current = false;')).toBeGreaterThan(fn.indexOf('if (finishingRef.current) return;'));
     expect(fn.indexOf('skipEndedEarlyConfirmRef.current = false;')).toBeLessThan(fn.indexOf('await flushPendingDeletes()'));
-    const skip = between('if (isEndedEarly && skipEndedEarlyConfirm && !hasInProgressSetEntry()) {', 'const missedAtFinish');
+    // RE-PINNED (24 Dec 2026): the entry is read once at the tap. Read here,
+    // after an open edit was saved, it called an untouched row unlogged.
+    const skip = between('if (isEndedEarly && skipEndedEarlyConfirm && !unloggedEntry) {', 'const missedAtFinish');
     expect(skip).toContain("resolution: 'ended_early'");
     expect(skip).not.toContain('appAlert(');
   });

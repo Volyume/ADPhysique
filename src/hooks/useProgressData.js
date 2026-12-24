@@ -11,6 +11,7 @@ import {
   calculate1RM, buildLoadSemanticsById, shouldDeload, buildLast4WeekDeloadBuckets,
 } from '../lib/algorithms';
 import { getPlanRoles } from '../lib/effectiveLandmarks';
+import { loadRecoveryWeekIds } from '../lib/recoveryWeekIds';
 import { logError } from '../lib/errorLog';
 import { localDayKey, localDayKeysEndingAt, localWeekStartMs } from '../lib/dayKey';
 import { blockWeekSpan, buildBlockProgressRows } from '../lib/blockWeekProgress';
@@ -398,7 +399,11 @@ export default function useProgressData() {
       // this caller's behaviour verbatim (rolling anchor, full exerciseMap,
       // answered-only soreness/joint, derived weeksSinceLastDeload, no
       // warmup exclusion). shouldDeload itself is untouched.
-      const buckets = buildLast4WeekDeloadBuckets(sets, workouts, exMap, { now: Date.now(), roles });
+      const now = Date.now();
+      // Sets done in a planned recovery week are no rep evidence (engine review 3.13).
+      const recoveryWeekIds = await loadRecoveryWeekIds(workouts, now - 28 * 86400000);
+      if (!isCurrentRequest()) return;
+      const buckets = buildLast4WeekDeloadBuckets(sets, workouts, exMap, { now, roles, recoveryWeekIds });
       const result = shouldDeload(buckets);
       // Register D227 lane B (spec E3): on an AUTHORED plan the reduction week
       // comes from the plan's own triggers (two or more) on the coach's card,

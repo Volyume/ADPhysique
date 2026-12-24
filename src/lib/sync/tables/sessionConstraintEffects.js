@@ -5,6 +5,7 @@
  * does strictly-newer LWW. Inert while the table is empty.
  */
 import { logSyncError } from '../telemetry';
+import { fetchAllUserRows } from './_paginate';
 
 const PUSH_BATCH_SIZE = 200;
 
@@ -61,10 +62,9 @@ function safeParse(json) {
 export async function pullSessionConstraintEffects(sb, { userId, localUserId } = {}) {
   if (!sb || !userId) return { count: 0, errors: 0 };
   try {
-    const { data, error } = await sb
-      .from('session_constraint_effects')
-      .select('*')
-      .eq('user_id', userId);
+    const { data, error } = await fetchAllUserRows(
+      () => sb.from('session_constraint_effects').select('*').eq('user_id', userId),
+    );
     if (error) {
       logSyncError('sync.tables.sessionConstraintEffects.pull', error);
       return { count: 0, errors: 1 };

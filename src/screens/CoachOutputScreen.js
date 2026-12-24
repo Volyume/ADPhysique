@@ -80,7 +80,7 @@ import { isCompetitionGoal } from '../lib/coachingGoals';
 import { getCycleTracking } from '../lib/cyclePrefs';
 import { contestCountdown, parseShowDate } from '../lib/contestCountdown';
 import { getRecentIntakeSummary } from '../lib/food/db';
-import { localWeekStartMs, localWeekEndMs, localDayKey } from '../lib/dayKey';
+import { localWeekStartMs, localWeekEndMs, localDayKey, civilDayDifference } from '../lib/dayKey';
 import { track as trackEngineEvent } from '../lib/engineTelemetry';
 // NAV-4 (founder decision): the differential paywall no longer renders here.
 // Its only audience is the free tier, which withProGuard keeps out of this
@@ -91,6 +91,8 @@ import {
   resolveEffectiveMaintenanceForUser,
 } from '../lib/effectiveMaintenanceService';
 import { readMaintenanceInputs } from '../lib/maintenanceInputs';
+import { ageFromDateOfBirth } from '../lib/ageFromDateOfBirth';
+import { stripAutoNotes } from '../lib/checkinDerive';
 import { effectiveMaintenanceReceipt, resolveEffectiveMaintenance } from '../lib/effectiveMaintenance';
 import { computeCalorieTargets, computeVolumeApply, computeDeloadVolume, deloadShare, computeDietBreakTargets, markApplied, isApplied, markDeclined, isDeclined } from '../lib/coachApply';
 import { loadVolumeIncreaseHolds } from '../lib/coachApplySafety';
@@ -1290,8 +1292,8 @@ export default function CoachOutputScreen({ navigation, route }) {
       // the spinner silently. The floor hold is named as the floor; anything
       // else gets a plain reason. The clamp flag rides into the applied row
       // so a partial write says what actually landed.
-      const check = classifyCalorieApply(current, change, sex);
-      const computed = computeCalorieTargets(current, change, sex);
+      const check = classifyCalorieApply(current, change, sex, userProfile?.weightKg ?? null);
+      const computed = computeCalorieTargets(current, change, sex, userProfile?.weightKg ?? null);
       if (!computed) {
         setApplyNotice(n => ({
           ...n,
@@ -1694,6 +1696,7 @@ export default function CoachOutputScreen({ navigation, route }) {
         current,
         sex,
         freshAuthority.resolved.effectiveMaintenanceKcal,
+        dietBreakInputs?.weightKg ?? userProfile?.weightKg ?? null,
       );
       if (!computed) {
         // NU-3: never a silent no-op. A diet-break null means there is no
@@ -1898,8 +1901,9 @@ export default function CoachOutputScreen({ navigation, route }) {
 
       // Compute weeksInPhase from stored start timestamp
       const phaseStartedAt = userProfile?.phaseStartedAt ?? null;
+      // (whole local days, so a clock change never shifts the week: engine review 3.18)
       const weeksInPhaseFor = (clockMs) => (phaseStartedAt
-        ? Math.max(1, Math.floor((clockMs - phaseStartedAt) / (7 * 86400000)) + 1)
+        ? Math.max(1, Math.floor(civilDayDifference(clockMs, phaseStartedAt) / 7) + 1)
         : 1);
       const weeksInPhase = weeksInPhaseFor(analysisNowMs);
       // C6 P-2 (D97-20): distinct phase weeks with a saved weekly run,
@@ -2205,6 +2209,9 @@ export default function CoachOutputScreen({ navigation, route }) {
         // profile's onboarding-enforced value, as the display path already
         // does.
         sex: bodyProfile?.sex ?? userProfile?.sex ?? null,
+        // Engine review 2026-12-24 (4.5): the engine holds reductions under 18 or under a BMI of 18.5.
+        ageYears: ageFromDateOfBirth(bodyProfile?.dateOfBirth ?? userProfile?.dateOfBirth, clockMs) ?? userProfile?.age ?? null,
+        heightCm: bodyProfile?.heightCm ?? userProfile?.heightCm ?? null,
         // C10D: the extra cycle opt-in, read fresh. Without it the engine
         // defaults to OFF and performs no cycle-specific interpretation,
         // including on a menstrual flag parsed from the free-text note.
@@ -2218,6 +2225,8 @@ export default function CoachOutputScreen({ navigation, route }) {
         evidencedWeeksInPhase,
         goalStartDate: userProfile?.goalStartDate ?? null,
         consecutiveOffTargetWeeks,
+        // Engine review 2026-12-24 (3.6): the run restarts when the direction flips.
+        lastOffTargetDirection: lastOutput?.trend?.offTargetDirection ?? null,
         consecutivePoorRecoveryWeeks,
         // D15: sustained over-performance escalation input + its calm-mode
         // gate. calmNow was already read above (the same wellbeing check
@@ -2327,7 +2336,7 @@ export default function CoachOutputScreen({ navigation, route }) {
         // LOC-866: as before the clock fix, the observation of the LIVE run (the safety pass on a past week).
         safetyResult.effectiveMaintenance?.adaptiveObservation,
         {
-          confounded: !!engineCheckin?.cycleOverride || !!engineCheckin?.notes?.trim(),
+          confounded: !!engineCheckin?.cycleOverride || !!stripAutoNotes(engineCheckin?.notes),
         },
       );
       const receiptAuthority = learnedMaintenance.updated
@@ -2519,8 +2528,9 @@ export default function CoachOutputScreen({ navigation, route }) {
       // the React state object too: the apply handlers re-save the whole
       // record from state, so a missing field there would wipe it on the
       // first tap of Apply.
+      // The engine's own off-target count (restarted on a change of direction) when it reached one.
       const withCarriedCounters = (r) => ({
-        ...r, consecutiveOffTargetWeeks, lastCalAdjustmentWeekStart: lastCalAdjustmentWeekStartFor(r),
+        ...r, consecutiveOffTargetWeeks: r.consecutiveOffTargetWeeks ?? consecutiveOffTargetWeeks, lastCalAdjustmentWeekStart: lastCalAdjustmentWeekStartFor(r),
       });
       // LOC-866: what is SAVED is only ever the week's own pass (pass1). On the live week that is the result shown;
       // on a past week the live safety pass (livePass) may be the one shown, and it is never saved.
@@ -3101,7 +3111,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // states the post-tap absolute + duration before the tap. Display only;
   // every tap still re-reads and re-computes via coachApply.
   const caloriePreview = adjustments?.calories && !isApplied(output, 'calories')
-    ? classifyCalorieApply(currentTargets, adjustments.calories.change ?? 0, profileSex)
+    ? classifyCalorieApply(currentTargets, adjustments.calories.change ?? 0, profileSex, userProfile?.weightKg ?? null)
     : null;
   // s5: whether each card draws an Apply right now, from the same functions
   // the cards use, so the combined Apply only carries changes a card offers

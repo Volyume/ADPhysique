@@ -25,6 +25,8 @@ jest.mock('../database', () => ({
   getWorkoutSetsForWorkout: jest.fn(),
   getExerciseLookup: jest.fn(),
   deleteWorkoutAndSets: jest.fn(),
+  // The real one is one SQLite transaction (sessionCorrection.atomic.realdb.test.js).
+  runWorkoutSetsTransaction: (task) => task(),
 }));
 jest.mock('../sync', () => ({
   syncWorkout: jest.fn(() => Promise.resolve()),

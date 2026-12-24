@@ -39,6 +39,7 @@ import Card from '../components/Card';
 import { COACHING_SETUP_COPY } from '../lib/coachingSetup';
 import { trackNow } from '../lib/telemetry/growth';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
+import useReloadOnPull from '../hooks/useReloadOnPull';
 import useCoachingPause, { useResumeCoaching } from '../hooks/useCoachingPause';
 import CoachingPausedCard from '../components/CoachingPausedCard';
 import { NavRow, NavGroup } from '../components/NavRow';
@@ -350,6 +351,7 @@ export default function YouScreen({ navigation }) {
     load();
     return () => { alive = false; };
   }, [user?.id, reloadKey, userProfile]));
+  useReloadOnPull(() => setReloadKey((k) => k + 1));
 
   const profileFocus = profileFocusLine(userProfile);
   const pendingCoachCopy = buildPendingCoachCopy(coachReadiness);

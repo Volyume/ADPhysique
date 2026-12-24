@@ -30,7 +30,7 @@
 // (audit 2026-07-01 CRITICAL: the Apply path floored everyone at 1200, so a
 // male cut suggestion could be written below the 1500 male floor). KCAL_FLOOR
 // stays the female/default (unknown-sex) floor for backwards compatibility.
-import { kcalFloorForSex as engineKcalFloorForSex } from './nutritionEngine';
+import { kcalFloorForSex as engineKcalFloorForSex, fatFloorG } from './nutritionEngine';
 // D219 (founder Q6: only the two volume functions of this file change): the
 // plan's set counts for a week come from prescribe.js, a pure module whose
 // only import is science.js. It must stay that way: this file is an
@@ -66,45 +66,71 @@ export const ABSOLUTE_WEEKLY_SET_CEILING = 30;
 /**
  * Compute new nutrition targets for a calorie adjustment.
  *
- * Protein is the priority macro and is held constant. Fat and carbs
- * scale with the kcal change so the deficit/surplus split holds. The
+ * Protein is the priority macro and is held constant. Fat scales with the
+ * kcal change but never below the engine's own fat floor, and carbs take the
+ * calories that are left, the same order calculateNutritionTargets uses, so
+ * the macros add up to the target shown beside them (engine review
+ * 2026-12-24, 3.7). A row with no protein or fat figure has no sum to keep:
+ * its carbs scale as they always did. When protein and the fat floor alone
+ * come to more than the new target, carbs are 0 and the target is that sum:
+ * the floors stay and the figure shown is what the macros really add up to
+ * (never under the change's own result, so never less protective). The
  * sex-aware floor stops a cut suggestion ever pushing the target below the
  * user's ED safety floor (1500 male, 1200 female/unknown).
  *
  * @param {object} nutrition current targets row (must carry targetKcal)
  * @param {number} change    kcal delta to apply
  * @param {string} [sex]     'male' raises the floor to 1500; anything else 1200
+ * @param {number|null} [bodyweightKg] sizes the fat floor (0.5 g per kg, never
+ *   under 40 g); unknown leaves the 40 g part of the floor
  * @returns {null | { newKcal: number, targets: object }}
  *   null when there is nothing to apply: no change, no current target
  *   to scale from, or the floor clamps the result back to the current
  *   value (so applying would be a no-op).
  */
-export function computeCalorieTargets(nutrition, change, sex) {
+export function computeCalorieTargets(nutrition, change, sex, bodyweightKg = null) {
   const current = nutrition?.targetKcal;
   if (!change || !current) return null;
   const newKcal = Math.max(kcalFloorForSex(sex), current + change);
+  let finalKcal = newKcal;
   if (newKcal === current) return null;
   const ratio = newKcal / current;
+  const weight = Number(bodyweightKg);
+  const fatG = nutrition.fatG
+    ? Math.max(Math.round(nutrition.fatG * ratio), Math.ceil(fatFloorG(weight > 0 ? weight : 0)))
+    : (nutrition.fatG ?? null);
+  let carbsG = nutrition.carbsG ?? null;
+  if (carbsG != null) {
+    carbsG = nutrition.proteinG && fatG
+      ? Math.max(0, Math.round((newKcal - nutrition.proteinG * 4 - fatG * 9) / 4))
+      : Math.round(carbsG * ratio);
+    const floorSum = nutrition.proteinG && fatG ? nutrition.proteinG * 4 + fatG * 9 : 0;
+    if (floorSum > newKcal) {
+      // A reduction that would come out at or above today's target is no reduction.
+      if (change < 0 && floorSum >= current) return null;
+      finalKcal = floorSum;
+    }
+  }
   // Spread the existing row first so untouched fields survive the save.
   // saveNutritionTargets writes the whole row, so a targets object that
   // only carried the three changed macros would null out tdee
   // (maintenance), bmr, phase and the rest. Only targetKcal, fat and
   // carbs move; protein is held.
   return {
-    newKcal,
+    newKcal: finalKcal,
     targets: {
       ...nutrition,
-      targetKcal: newKcal,
+      targetKcal: finalKcal,
       proteinG: nutrition.proteinG ?? null,
-      fatG: nutrition.fatG ? Math.round(nutrition.fatG * ratio) : (nutrition.fatG ?? null),
-      carbsG: nutrition.carbsG ? Math.round(nutrition.carbsG * ratio) : (nutrition.carbsG ?? null),
+      fatG,
+      carbsG,
     },
   };
 }
 
 /**
  * Compute the targets for a diet-break apply: raise a deficit back up to
- * maintenance for the week, holding protein and scaling fat + carbs.
+ * maintenance for the week, holding protein (macros as computeCalorieTargets).
  * Maintenance is the stored `tdee` value (there is no separate
  * maintenanceKcal column).
  *
@@ -112,14 +138,14 @@ export function computeCalorieTargets(nutrition, change, sex) {
  *   null when there is nothing to apply: no current target, no
  *   maintenance figure to raise to, or already at/above maintenance.
  */
-export function computeDietBreakTargets(nutrition, sex, effectiveMaintenanceKcal = undefined) {
+export function computeDietBreakTargets(nutrition, sex, effectiveMaintenanceKcal = undefined, bodyweightKg = null) {
   const current = nutrition?.targetKcal;
   const maintenance = effectiveMaintenanceKcal === undefined
     ? nutrition?.tdee
     : (Number(effectiveMaintenanceKcal) > 0 ? Number(effectiveMaintenanceKcal) : null);
   if (!current || !maintenance) return null;
   if (maintenance <= current) return null;
-  return computeCalorieTargets(nutrition, Math.round(maintenance - current), sex);
+  return computeCalorieTargets(nutrition, Math.round(maintenance - current), sex, bodyweightKg);
 }
 
 // ONE DAILY TRUTH (Campaign 17A, founder law). `MACRO_CYCLE_REST_DAY_CARB_CUT`,

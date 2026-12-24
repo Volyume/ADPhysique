@@ -202,6 +202,15 @@ function hitTwins(rows) {
     .filter((row) => row.hit > 0)
     .sort((a, b) => (a.hit - b.hit) || (a.i - b.i));
 }
+// The figure's own paths for a drawing outside this component (the share
+// card's Muscles design, drawn with Skia), so there is one body in the app.
+export const BODY_FIGURE = Object.freeze({
+  width: FIGURE_WIDTH,
+  height: FIGURE_HEIGHT,
+  front: { silhouette: FRONT_SILHOUETTE, muscles: FRONT_MUSCLES },
+  back: { silhouette: BACK_SILHOUETTE, muscles: BACK_MUSCLES },
+});
+
 const FRONT_HITS = hitTwins(FRONT_MUSCLES);
 const BACK_HITS = hitTwins(BACK_MUSCLES);
 

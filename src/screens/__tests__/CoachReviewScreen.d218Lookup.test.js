@@ -165,7 +165,8 @@ describe('D218 (F-3): the Training review credits every logged set through the u
       // RE-PINNED under D219 lane A5 (design 5.3): the over pass reads each muscle's
       // role in the active plan, so the options carry `roles` beside the anchor (no
       // zero-fill, no recency override, as before).
-      expect(Object.keys(opts)).toEqual(['weekAnchorMs', 'roles']);
+      // Engine review 2026-12-24 (3.13): plus the planned recovery weeks, whose lower reps are no drop.
+      expect(Object.keys(opts)).toEqual(['weekAnchorMs', 'roles', 'recoveryWeekIds']);
     } finally {
       spy.mockRestore();
     }

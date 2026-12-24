@@ -172,7 +172,8 @@ describe('AC-04: getPendingDeleteOpCount counts un-shipped delete tombstones', (
     expect(r).toEqual({ ok: true, count: 3 });
     // The query is scoped to the two cloud-DELETE op types, not all pending ops.
     expect(mockDb.getFirstAsync).toHaveBeenCalledWith(
-      expect.stringMatching(/op_type IN \('workout_delete', 'workout_set_delete'\)/),
+      // Also 'workouts_restored': a restore's sessions are only safe to wipe once that op has uploaded.
+      expect.stringMatching(/op_type IN \('workout_delete', 'workout_set_delete', 'workouts_restored'\)/),
       ['u1'],
     );
   });
@@ -305,7 +306,8 @@ describe('B3 (audit 2026-10-17): sign-out can make delete ops due again', () => 
     expect(r).toEqual({ ok: true, reset: 2 });
     const [sql, args] = mockDb.runAsync.mock.calls[0];
     expect(sql).toMatch(/SET retries = 0, next_attempt_at = \?/);
-    expect(sql).toMatch(/op_type IN \('workout_delete', 'workout_set_delete'\)/);
+    // Also 'workouts_restored': one parked in backoff would otherwise refuse sign-out for ever.
+    expect(sql).toMatch(/op_type IN \('workout_delete', 'workout_set_delete', 'workouts_restored'\)/);
     expect(sql).toMatch(/user_id = \?/);
     expect(args[1]).toBe('u1');
   });

@@ -1323,14 +1323,25 @@ export default function PlansScreen({ navigation, route }) {
         // R9 (D70): archiving is reversible by its own copy (the Archived section restores it), so per the house
         // rule it commits immediately with an undo toast instead of a blocking confirm.
         onPress: async () => {
-          await archivePlan(plan.id);
+          try {
+            await archivePlan(plan.id);
+          } catch (e) {
+            logError('PlansScreen.archivePlan', e, { userId: user?.id, planId: plan?.id });
+            toast.show('Could not archive that plan. Please try again.', { variant: 'error' });
+            await loadData();
+            return;
+          }
           await loadData();
           toast.show(`${planHeadingName(plan.name)} archived. Workout history stays intact.`, {
             variant: 'undo',
             action: {
               label: 'Undo',
               onPress: async () => {
-                try { await unarchivePlan(plan.id); await loadData(); } catch (_) { /* best effort */ }
+                try { await unarchivePlan(plan.id); } catch (e) {
+                  logError('PlansScreen.undoArchivePlan', e, { userId: user?.id, planId: plan?.id });
+                  toast.show('Could not restore that plan. Please try again.', { variant: 'error' });
+                }
+                await loadData();
               },
             },
           });
@@ -1352,7 +1363,13 @@ export default function PlansScreen({ navigation, route }) {
       {
         icon: 'arrow-undo-outline',
         label: 'Restore plan',
-        onPress: async () => { await unarchivePlan(plan.id); await loadData(); },
+        onPress: async () => {
+          try { await unarchivePlan(plan.id); } catch (e) {
+            logError('PlansScreen.restorePlan', e, { userId: user?.id, planId: plan?.id });
+            toast.show('Could not restore that plan. Please try again.', { variant: 'error' });
+          }
+          await loadData();
+        },
       },
     ];
     peekRef.current?.open({ title: planHeadingName(plan.name), items });

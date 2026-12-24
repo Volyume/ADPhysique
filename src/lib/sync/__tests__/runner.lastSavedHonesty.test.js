@@ -13,9 +13,11 @@ jest.mock('../telemetry', () => ({
   trackSyncRun: jest.fn(async () => {}),
   trackSyncConflictResolved: jest.fn(async () => {}),
 }));
+let mockPullErrors = 0;
 jest.mock('../../sync', () => ({
   bulkUploadLocalData: jest.fn(async () => ({})),
   pullFromCloud: jest.fn(async () => 0),
+  pullErrorTotals: jest.fn(() => ({ count: mockPullErrors, network: 0, lastError: 'boom' })),
 }));
 jest.mock('../../supabase', () => ({
   hasLiveSession: jest.fn(async () => true),
@@ -77,4 +79,17 @@ test('a thrown push also leaves the timestamp alone', async () => {
   pushTable.mockRejectedValue(new Error('network'));
   await run();
   expect((await getStatus()).last_run_at).toBe(0);
+});
+
+// pullFromCloud swallows each table's failure and returns a count, so a pull
+// that brought nothing back used to read as a clean round.
+test('a pull whose tables failed is a failed round, except on the way out of the account', async () => {
+  const { pullFromCloud } = require('../../sync');
+  pullFromCloud.mockImplementation(async () => { mockPullErrors += 2; return 0; });
+  const round = await syncAll({ userId: 'u1', localUserId: 'u1', triggeredBy: 'manual' });
+  expect(round).toMatchObject({ status: 'error', errored_count: 2 });
+  expect((await getStatus()).last_run_at).toBe(0);
+  const leaving = await syncAll({ userId: 'u1', localUserId: 'u1', triggeredBy: 'sign_out' });
+  expect(leaving.errored_count).toBe(0);
+  pullFromCloud.mockImplementation(async () => 0);
 });

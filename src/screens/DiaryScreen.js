@@ -132,6 +132,7 @@ import SectionHeader, { SectionLink } from '../components/SectionHeader';
 import Icon, { textIconScale } from '../components/Icon';
 import { NavGroup, NavRow } from '../components/NavRow';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
+import useReloadOnPull from '../hooks/useReloadOnPull';
 import FeatureRow from '../components/food/FeatureRow';
 import WaterRow from '../components/food/WaterRow';
 import DiaryMoveSheet from '../components/food/DiaryMoveSheet';
@@ -149,7 +150,7 @@ import { toBucket } from '../lib/telemetry/schema';
 import { confirmFoodBeforeLogging, confirmItemsBeforeLogging, confirmPlannedBeforeEating } from '../lib/food/allergenGuard';
 import { deleteEntries, restoreEntries, moveEntriesToSlot, copyEntriesToDate, entryToPatch } from '../lib/food/bulkEntryOps';
 import { shouldShowOffConsentCard, dismissOffConsentCard } from '../lib/food/writeback';
-import { buildMealSlots, foldedMealSlot, highestLoggedMeal, inferMealSlotForHour, mealSlotLabel, DEFAULT_MEALS_PER_DAY } from '../lib/food/mealSlots';
+import { buildMealSlots, foldedMealSlot, highestLoggedMeal, inferMealSlotForHour, mealSlotLabel, loadMealLabelOverrides, DEFAULT_MEALS_PER_DAY } from '../lib/food/mealSlots';
 import { scaleMacrosAsWeighed } from '../lib/food/cookYield';
 import { deriveDiaryDayViewModel } from '../lib/food/diaryViewModel';
 import { isSyncRef, trackerOfRef } from '../lib/food/trackerSync/sources';
@@ -903,6 +904,13 @@ export default function DiaryScreen({ navigation, route }) {
   // stale-result race easier to hit. One trigger is enough: mount, refocus,
   // and every dependency change while this tab is the one in view.
   useFocusEffect(useCallback(() => { load().catch(() => {}); }, [load])); // load() reports its own failure
+  // A finished cloud pull: the day again, and the two diary preferences below.
+  const [pulledTick, setPulledTick] = useState(0);
+  useReloadOnPull(() => {
+    setPulledTick((n) => n + 1);
+    loadMealLabelOverrides().then(() => setMealLabelsVersion((v) => v + 1)).catch(() => {}); // names keep their defaults
+    load().catch(() => {}); // load() reports its own failure
+  });
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -1086,7 +1094,9 @@ export default function DiaryScreen({ navigation, route }) {
       if (active && Number.isFinite(n) && n >= 1) setPrefMeals(n);
     }).catch(() => {}); // a missing preference keeps the default
     return () => { active = false; };
-  }, []));
+    // pulledTick re-reads what a cloud pull brought.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pulledTick]));
 
   // NU-9: per-user daily water target (a synced preference). Defaults to
   // the old hardcoded 3.0 L; tapping the water value picks a new one. Purely
@@ -1099,7 +1109,7 @@ export default function DiaryScreen({ navigation, route }) {
       if (active && Number.isFinite(n) && n >= 1000 && n <= 6000) setWaterTargetMl(n);
     }).catch(() => {}); // a missing preference keeps the default
     return () => { active = false; };
-  }, []);
+  }, [pulledTick]);
   const [waterPickerOpen, setWaterPickerOpen] = useState(false);
   const changeWaterTarget = useCallback(() => setWaterPickerOpen(true), []);
   const pickWaterTarget = useCallback((key) => {

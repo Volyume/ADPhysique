@@ -7,11 +7,10 @@
  * The "I have not trained" answer keeps its own tweak; the two never stack below
  * 0.80 load. Real resolver, real tweak functions.
  *
- * Known limit pinned here on purpose: the resolver reads only comparable
- * evidence (sessions within 45 days). Beyond that it falls back to the factual
- * last-actual reference (founder Ruling 1, B-plus), which this change leaves
- * alone, so the load tiers act inside that window and the set step acts on the
- * day count itself.
+ * The resolver reads only comparable evidence (sessions within 45 days). Beyond
+ * that it falls back to the factual last-actual reference (founder Ruling 1,
+ * B-plus), and the same load tiers ease that too (engine review 2026-12-24, 3.9:
+ * it used to give the full old load after the longest breaks).
  */
 const {
   assembleEvidencePacket, resolveSetPrescription, PROVENANCE,
@@ -65,11 +64,11 @@ describe('T5 gap table: load factor and sets', () => {
     expect(out.provenance).toBe(PROVENANCE[provenance]);
   });
 
-  test('beyond the 45-day evidence window the founder B-plus fallback (last actual) is untouched', () => {
-    for (const d of [56, 57, 200]) {
+  test('beyond the 45-day evidence window the last actual is eased by the same tiers', () => {
+    for (const [d, kg] of [[56, 68], [57, 64], [200, 64]]) {
       const out = rx(d);
       expect(out.provenance).toBe(PROVENANCE.INSUFFICIENT_EVIDENCE);
-      expect(out.weight).toBe(80);
+      expect(out.weight).toBe(kg);
     }
   });
 

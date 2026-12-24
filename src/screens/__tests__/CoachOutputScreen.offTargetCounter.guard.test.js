@@ -25,7 +25,8 @@ describe('CoachOutputScreen off-target counter persistence (audit 2026-07-13)', 
   test('the counter passed to the engine is persisted with the saved output', () => {
     // RE-PINNED (LOC-866): the same two fields, added by one helper to the pass that is saved (pass1) and to the live
     // safety pass when that is the one shown.
-    expect(src).toMatch(/const withCarriedCounters = \(r\) => \(\{\s*\.\.\.r, consecutiveOffTargetWeeks, lastCalAdjustmentWeekStart: lastCalAdjustmentWeekStartFor\(r\),\s*\}\);/);
+    // Engine review 2026-12-24 (3.6): the engine's own count wins, since a flipped direction restarts it.
+    expect(src).toMatch(/const withCarriedCounters = \(r\) => \(\{\s*\.\.\.r, consecutiveOffTargetWeeks: r\.consecutiveOffTargetWeeks \?\? consecutiveOffTargetWeeks,\s*lastCalAdjustmentWeekStart: lastCalAdjustmentWeekStartFor\(r\),\s*\}\);/);
     expect(src).toMatch(/const persistedResult = withCarriedCounters\(pass1\);/);
     expect(src).toMatch(/await saveCoachOutput\(user\.id, \{ weekStart, \.\.\.persistedResult \}\);/);
   });

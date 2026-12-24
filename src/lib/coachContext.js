@@ -72,6 +72,8 @@ export const SOURCE = Object.freeze({
   USER_CHOICE: 'user_choice',
 });
 
+import { MIN_WEIGH_INS } from './trialActivation';
+
 // ─── Product heuristics, written down as heuristics ─────────────────────────
 //
 // Every number below is a judgement call about how much evidence is enough.
@@ -91,8 +93,8 @@ export const MIN_INTAKE_DAYS = 5;
 /** How far measured intake may sit from target and still count as followed. */
 export const INTAKE_ON_TARGET_FRACTION = 0.10;
 
-/** Weigh-ins needed before a trend is a trend rather than two points. */
-export const MIN_WEIGH_INS = 4;
+/** Weigh-ins needed before a trend is a trend rather than two points: the published figure (trialActivation). */
+export { MIN_WEIGH_INS };
 
 /** Days after which a check-in stops describing the present. */
 export const CHECKIN_FRESH_DAYS = 14;

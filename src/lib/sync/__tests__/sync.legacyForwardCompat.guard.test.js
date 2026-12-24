@@ -101,8 +101,9 @@ describe('F5 Phase A: honest timestamps in the legacy push payloads', () => {
 describe('F5 Phase A: tombstone-aware legacy pulls', () => {
   test('the deleted_at filter is present at scale', () => {
     const count = (SYNC.match(/\.is\('deleted_at', null\)/g) || []).length;
-    // 14, not 15: the lift targets pull now selects tombstones on purpose (pinned below).
-    expect(count).toBeGreaterThanOrEqual(14);
+    // 12, not 14: the weigh-in and custom exercise pulls now select tombstones on purpose, because
+    // their appliers write them (pinned below, as the lift targets are).
+    expect(count).toBeGreaterThanOrEqual(12);
   });
 
   // The second deliberate inversion (Sentry VOLYUME-3R), for the same reason as the workouts pull: this build can
@@ -118,6 +119,18 @@ describe('F5 Phase A: tombstone-aware legacy pulls', () => {
     expect(applier).not.toBeNull();
     expect(applier).toMatch(/deleted_at/);
     expect(applier).toMatch(/updated_at \?\? -1\) >= incoming/);
+  });
+
+  // Filtering these two out was the defect: a weigh-in deleted on one phone stayed on the other.
+  test('the weigh-in and custom exercise pulls SELECT tombstones, and their appliers write them', () => {
+    const DB = fs.readFileSync(path.join(__dirname, '../../database.js'), 'utf8');
+    for (const [pullName, applierName] of [
+      ['_pullMorningWeights', 'insertMorningWeightFromCloud'],
+      ['_pullCustomExercises', 'insertOrUpdateExerciseFromCloud'],
+    ]) {
+      expect(fnBody(SYNC, `async function ${pullName}`)).not.toMatch(/\.is\('deleted_at', null\)/);
+      expect(fnBody(DB, `export async function ${applierName}`)).toMatch(/\.deleted_at/);
+    }
   });
 
   test('the fetchByIdsChunked DEFAULT builder filters tombstones', () => {

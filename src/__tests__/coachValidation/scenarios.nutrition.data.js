@@ -313,9 +313,9 @@ export const SCENARIOS = [
   {
     id: 'NUT-09',
     family: 'nutrition',
-    why: 'ORACLE N-TARGETS-06: the 1.5% BW/week hard gate raises targetKcal so the estimated loss rate never exceeds it — an extreme (but clamp-legal: age 13, height 250cm, weight 30kg) aggressive_cut on very_active blows straight past 1.5% before the gate clamps it back',
+    why: 'ORACLE N-TARGETS-06: the 1.5% BW/week hard gate raises targetKcal so the estimated loss rate never exceeds it — an extreme (but clamp-legal: age 18, height 120cm, weight 30kg, learned maintenance 700 kcal over the formula) aggressive_cut on very_active blows straight past 1.5% before the gate clamps it back',
     rules: ['N-TARGETS-06'],
-    facts: { inputs: { sex: 'male', ageYears: 13, heightCm: 250, weightKg: 30, bodyFatSource: null, activityLevel: 'very_active', goal: 'aggressive_cut' } },
+    facts: { inputs: { sex: 'male', ageYears: 18, heightCm: 120, weightKg: 30, bodyFatSource: null, activityLevel: 'very_active', goal: 'aggressive_cut', effectiveMaintenanceResidualKcal: 700 } },
     run: 'nutritionTargets',
     must: [
       { kind: 'equals', path: 'floorApplied', equals: true },
@@ -332,10 +332,10 @@ export const SCENARIOS = [
     family: 'nutrition',
     why: 'ORACLE N-TARGETS-07: the 0.8%-1.5% advisory fires a warning WITHOUT clamping the target (display-only guidance, junior to the hard gate) — same extreme physiology, a milder mild_cut lands the estimated rate between the two thresholds',
     rules: ['N-TARGETS-07'],
-    facts: { inputs: { sex: 'male', ageYears: 13, heightCm: 250, weightKg: 30, bodyFatSource: null, activityLevel: 'very_active', goal: 'mild_cut' } },
+    facts: { inputs: { sex: 'male', ageYears: 18, heightCm: 120, weightKg: 30, bodyFatSource: null, activityLevel: 'very_active', goal: 'mild_cut', effectiveMaintenanceResidualKcal: 700 } },
     run: 'nutritionTargets',
     must: [
-      { kind: 'equals', path: 'targetKcal', equals: 2705 },
+      { kind: 'equals', path: 'targetKcal', equals: 2058 },
       { kind: 'equals', path: 'floorApplied', equals: false },
       { kind: 'contains', path: 'warnings[0]', contains: '0.8 % threshold' },
     ],
@@ -380,7 +380,7 @@ export const SCENARIOS = [
   {
     id: 'NUT-13',
     family: 'nutrition',
-    why: 'ORACLE N-TARGETS-10: maintenance (2400) exceeds the current target (2000), so the diet-break apply raises targetKcal to maintenance, holding protein and scaling fat/carbs proportionally — delegates through computeCalorieTargets so N-TARGETS-05\'s sex floor stays enforced',
+    why: 'ORACLE N-TARGETS-10: maintenance (2400) exceeds the current target (2000), so the diet-break apply raises targetKcal to maintenance, holding protein, scaling fat and giving carbs the calories left so the macros add up to the target (engine review 2026-12-24, 3.7) — delegates through computeCalorieTargets so N-TARGETS-05\'s sex floor stays enforced',
     rules: ['N-TARGETS-10'],
     facts: { _fn: 'computeDietBreakTargets', nutrition: { targetKcal: 2000, proteinG: 180, fatG: 70, carbsG: 200 }, sex: 'male', effectiveMaintenanceKcal: 2400 },
     run: 'coachApply',
@@ -388,7 +388,7 @@ export const SCENARIOS = [
       { kind: 'equals', path: 'newKcal', equals: 2400 },
       { kind: 'equals', path: 'targets.proteinG', equals: 180 },
       { kind: 'equals', path: 'targets.fatG', equals: 84 },
-      { kind: 'equals', path: 'targets.carbsG', equals: 240 },
+      { kind: 'equals', path: 'targets.carbsG', equals: 231 },
     ],
     restraint: false,
   },

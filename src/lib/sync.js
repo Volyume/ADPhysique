@@ -196,6 +196,24 @@ function logBulkWarn(scope, message, meta, cause = null) {
   logWarn(scope, message, meta);
 }
 
+// Failures inside the legacy pull. Each helper swallows its own, so one table
+// cannot stop the rest; without a count the round then read as a clean sync.
+// The runner compares the totals before and after its pull. A table or column
+// the cloud does not have yet is the known pre-migration state, not a failure.
+const _pullErrors = { count: 0, network: 0, lastError: null };
+export function pullErrorTotals() { return { ..._pullErrors }; }
+function _notePullError(message) {
+  const text = String(message ?? '').slice(0, 200);
+  if (/schema cache|(relation|column|table) .*does not exist/i.test(text)) return;
+  _pullErrors.count += 1;
+  if (isNetworkNoise(text)) _pullErrors.network += 1;
+  _pullErrors.lastError = text || null;
+}
+function logPullWarn(scope, message, meta) {
+  _notePullError(meta?.error ?? message);
+  logWarn(scope, message, meta);
+}
+
 // PostgREST caps each response at 1000 rows by default. Loop with
 // .range() until a short page comes back so users with large libraries
 // (long-running accounts, imported templates) get every row back.
@@ -315,8 +333,7 @@ export async function syncExercises(supabaseUserId, _opts = {}) {
     // target custom_exercises with composite-PK conflict.
     const all = await getAllExercises();
     const customs = all.filter(e => e.isCustom);
-    if (!customs.length) return;
-    const rows = customs.map(e => ({
+    const toRow = (e) => ({
       id: e.id,
       user_id: supabaseUserId,
       name: e.name,
@@ -361,13 +378,25 @@ export async function syncExercises(supabaseUserId, _opts = {}) {
       balance_demand: e.balanceDemand ?? null,
       weight_bearing_hands: _intToBool(e.weightBearingHands),
       updated_at: new Date(e.updatedAt ?? e.createdAt ?? Date.now()).toISOString(), // F5 Phase A: honest edit time
-    }));
-    for (let i = 0; i < rows.length; i += 200) {
-      const { error } = await sb.from('custom_exercises').upsert(
-        rows.slice(i, i + 200), { onConflict: 'user_id,id', ignoreDuplicates: false },
-      );
-      if (error) logPgErr('sync.syncExercises', error);
-    }
+    });
+    const push = async (rows) => {
+      for (let i = 0; i < rows.length; i += 200) {
+        const { error } = await sb.from('custom_exercises').upsert(
+          rows.slice(i, i + 200), { onConflict: 'user_id,id', ignoreDuplicates: false },
+        );
+        if (error) logPgErr('sync.syncExercises', error);
+      }
+    };
+    // Live rows carry no deleted_at, so a phone that has not heard of a
+    // deletion cannot undo it. Deleted ones go up in their own requests:
+    // without this the cloud copy stayed live and a reinstall restored it.
+    await push(customs.map(toRow));
+    // eslint-disable-next-line global-require
+    const { getDeletedCustomExercises } = require('./database');
+    const deleted = await getDeletedCustomExercises?.();
+    await push((deleted ?? []).map((e) => ({
+      ...toRow(e), deleted_at: new Date(e.deletedAt).toISOString(),
+    })));
   } catch (e) {
     logWarn('sync.syncExercises', e?.message);
   }
@@ -1273,7 +1302,7 @@ async function _pushMesocycles(sb, supabaseUserId, localUserId) {
     // rejected its whole 200-row request, so good weeks were lost with it.
     // Only weeks whose block was pushed in this run go up; the rest wait for
     // the run that pushes their block.
-    let pushedBlocks = new Set();
+    const pushedBlocks = new Set();
     const mesos = await getAllMesocyclesForUser(localUserId);
     if (mesos?.length) {
       // The cloud mesocycles schema declares start_date and end_date as
@@ -1329,6 +1358,9 @@ async function _pushMesocycles(sb, supabaseUserId, localUserId) {
             return v == null ? {} : { block_ledger: v };
           } catch (_) { return {}; }
         })()),
+        // migrate_211. Omitted when this phone has none, so it can never blank
+        // the cloud's value (rows are batched by shape below for the same reason).
+        ...(m.progressionAnchorWeek == null ? {} : { progression_anchor_week: m.progressionAnchorWeek }),
         focus: m.focus ?? null,
         is_active: !!m.isActive,
         // Campaign 1 review finding 12: ship the block's REAL creation
@@ -1338,10 +1370,17 @@ async function _pushMesocycles(sb, supabaseUserId, localUserId) {
         created_at: new Date(m.createdAt ?? Date.now()).toISOString(),
         updated_at: new Date(m.updatedAt ?? m.createdAt ?? Date.now()).toISOString(), // F5 Phase A: honest edit time
       })).filter(r => r.start_date && r.end_date);
-      if (rows.length) {
-        const { error } = await sb.from('mesocycles').upsert(rows, { onConflict: 'user_id,id' });
+      // One request writes every column any of its rows names, and a row that
+      // omits one gets NULL. So rows go up grouped by the columns they carry.
+      const byShape = new Map();
+      for (const r of rows) {
+        const shape = Object.keys(r).join();
+        byShape.set(shape, [...(byShape.get(shape) ?? []), r]);
+      }
+      for (const group of byShape.values()) {
+        const { error } = await sb.from('mesocycles').upsert(group, { onConflict: 'user_id,id' });
         if (error) logPgErr('sync._pushMesocycles', error);
-        else pushedBlocks = new Set(rows.map(r => r.id));
+        else group.forEach((r) => pushedBlocks.add(r.id));
       }
     }
     const weeks = (await getAllMesocycleWeeksForUser(localUserId) || [])
@@ -2377,9 +2416,33 @@ export async function syncUserPref(supabaseUserId, key, value) {
     if (!keep.length) return;
     const { error } = await sb.from('user_prefs').upsert(row, { onConflict: 'user_id,key' });
     if (error) logPgErr('sync.syncUserPref', error);
+    else await _noteSharedPrefs(supabaseUserId, [row]);
   } catch (e) { logWarn('sync.syncUserPref', e?.message, { key }); }
 }
 
+
+// What this phone last shared with the cloud for each ordinary preference (the
+// guarded and union families have their own rules). A value unchanged since
+// then has nothing new to say, so the bulk push leaves it out: sent anyway, a
+// phone that had been offline put its old value over a newer one made
+// elsewhere. Device-local: the key is not on the synced list.
+const PREFS_SHARED_KEY = '@volyume_prefs_last_shared';
+const _isOrdinaryPref = (key) => !isGuardedPref(key) && !isUnionPref(key) && !isOwnerPref(key);
+async function _readSharedPrefs(supabaseUserId) {
+  try {
+    const v = JSON.parse(await AsyncStorage.getItem(PREFS_SHARED_KEY));
+    return v?.uid === supabaseUserId && v.values ? v.values : {};
+  } catch (_) { return {}; } // unreadable: everything is offered, as before
+}
+async function _noteSharedPrefs(supabaseUserId, rows) {
+  const mine = rows.filter((r) => _isOrdinaryPref(r.key));
+  if (!mine.length) return;
+  try {
+    const values = await _readSharedPrefs(supabaseUserId);
+    for (const r of mine) values[r.key] = r.value == null ? '' : String(r.value);
+    await AsyncStorage.setItem(PREFS_SHARED_KEY, JSON.stringify({ uid: supabaseUserId, values }));
+  } catch (_) { /* best-effort: the value is simply offered again */ }
+}
 
 async function _pushAllUserPrefs(sb, supabaseUserId) {
   try {
@@ -2410,13 +2473,16 @@ async function _pushAllUserPrefs(sb, supabaseUserId) {
     // C14 job 2: a stale device's routine bulk push must not walk the
     // cloud backwards over a newer edit (or a deletion) made elsewhere.
     const current = await _dropStaleGuardedPushes(sb, supabaseUserId, all);
-    const rows = await _unionBeforePush(sb, supabaseUserId, current);
+    const offered = await _unionBeforePush(sb, supabaseUserId, current);
+    const shared = await _readSharedPrefs(supabaseUserId);
+    const rows = offered.filter((r) => !_isOrdinaryPref(r.key) || shared[r.key] !== r.value);
     if (!rows.length) return;
     for (let i = 0; i < rows.length; i += 200) {
       const { error } = await sb.from('user_prefs').upsert(
         rows.slice(i, i + 200), { onConflict: 'user_id,key' },
       );
       if (error) logPgErr('sync._pushAllUserPrefs', error);
+      else await _noteSharedPrefs(supabaseUserId, rows.slice(i, i + 200));
     }
   } catch (e) { logBulkWarn('sync._pushAllUserPrefs', e?.message); }
 }
@@ -2485,6 +2551,17 @@ export async function pullFromCloud(supabaseUserId) {
     // arrive. Dedupe-by-name inside _pullExercises rewrites any
     // mismatched canonical IDs to the local deterministic one so old
     // cloud rows that pre-date deterministic IDs heal automatically.
+    // A phone with no cursor is restoring: its settings (calm mode among them)
+    // come first, so no screen spends the restore showing the defaults. The
+    // pull near the end still runs, because the reminders it re-lays have to
+    // see the restored training.
+    if (await getPullWatermark(supabaseUserId, 'workouts') === 0) {
+      if (await _pullUserPrefs(sb, supabaseUserId) > 0) {
+        // eslint-disable-next-line global-require
+        try { require('../store/useAppStore').default.getState().markDataPulled?.(); } catch (_) { /* tolerate */ }
+      }
+      if (bailForWipe('exercises')) return 0;
+    }
     const exerciseCount = await _pullExercises(sb, supabaseUserId);
     if (bailForWipe('workouts')) return 0;
 
@@ -2540,7 +2617,7 @@ export async function pullFromCloud(supabaseUserId) {
           await deleteWorkoutAndSets(supabaseUserId, w.id);
         } catch (e) {
           workoutFailures++;
-          logWarn('sync.pullFromCloud', 'workout tombstone apply failed', { workoutId: w?.id, error: e?.message });
+          logPullWarn('sync.pullFromCloud', 'workout tombstone apply failed', { workoutId: w?.id, error: e?.message });
         }
       }
       // First pass: insert every LIVE workout shell. Don't fetch sets per
@@ -2548,7 +2625,7 @@ export async function pullFromCloud(supabaseUserId) {
       for (const w of liveWorkouts) {
         if (pendingDeletes.workouts.has(w?.id)) continue; // deleted here, not yet in the cloud
         try { await insertWorkoutFromCloud(supabaseUserId, w); workoutCount++; }
-        catch (e) { workoutFailures++; logWarn('sync.pullFromCloud', 'workout insert failed', { workoutId: w?.id, error: e?.message }); }
+        catch (e) { workoutFailures++; logPullWarn('sync.pullFromCloud', 'workout insert failed', { workoutId: w?.id, error: e?.message }); }
       }
       // Second pass: one chunked query per ~200 workouts for their sets.
       // Only live workouts: a tombstoned one has just been removed locally.
@@ -2562,14 +2639,14 @@ export async function pullFromCloud(supabaseUserId) {
         try { await insertWorkoutSetFromCloud(supabaseUserId, s); setCount++; }
         catch (setErr) {
           setFailures++;
-          logWarn('sync.pullFromCloud', 'set insert failed', {
+          logPullWarn('sync.pullFromCloud', 'set insert failed', {
             workoutId: s?.workout_id, setId: s?.id, error: setErr?.message,
           });
         }
       }
     }
     if (setFailures > 0) {
-      logWarn('sync.pullFromCloud', `${setFailures} sets failed to insert`, { supabaseUserId });
+      logPullWarn('sync.pullFromCloud', `${setFailures} sets failed to insert`, { supabaseUserId });
     }
     // Advance the workouts cursor only on a clean pass. On any failure
     // the cursor stays put, so the next pull re-pulls the same (small,
@@ -2719,6 +2796,7 @@ export async function pullFromCloud(supabaseUserId) {
 
     return workoutCount;
   } catch (e) {
+    _notePullError(e?.message);
     logError('sync.pullFromCloud', e, { supabaseUserId });
     return 0;
   }
@@ -2759,7 +2837,7 @@ async function _pullExercises(sb, supabaseUserId) {
   try {
     const data = await fetchAllRows(
       'sync._pullExercises',
-      () => sb.from('exercises').select('*').eq('user_id', supabaseUserId).is('deleted_at', null),
+      () => sb.from('exercises').select('*').eq('user_id', supabaseUserId).is('deleted_at', null).order('id', { ascending: true }),
     );
     if (!data?.length) return 0;
     // eslint-disable-next-line global-require
@@ -2767,40 +2845,42 @@ async function _pullExercises(sb, supabaseUserId) {
     let n = 0;
     for (const e of data) {
       try { await insertOrUpdateExerciseFromCloud(e); n++; }
-      catch (err) { logWarn('sync._pullExercises', 'insert failed', { id: e?.id, error: err?.message }); }
+      catch (err) { logPullWarn('sync._pullExercises', 'insert failed', { id: e?.id, error: err?.message }); }
     }
     return n;
-  } catch (e) { logWarn('sync._pullExercises', e?.message); return 0; }
+  } catch (e) { logPullWarn('sync._pullExercises', e?.message); return 0; }
 }
 
 async function _pullUserBodyProfile(sb, supabaseUserId) {
   try {
     const { data, error } = await sb.from('user_body_profile')
       .select('*').eq('user_id', supabaseUserId).maybeSingle();
-    if (error) { logPgErr('sync._pullUserBodyProfile', error); return false; }
+    if (error) { _notePullError(error.message); logPgErr('sync._pullUserBodyProfile', error); return false; }
     if (!data) return false;
     // eslint-disable-next-line global-require
     const { insertOrUpdateUserBodyProfileFromCloud } = require('./database');
     try { await insertOrUpdateUserBodyProfileFromCloud(supabaseUserId, data); return true; }
-    catch (e) { logWarn('sync._pullUserBodyProfile', 'insert failed', { error: e?.message }); return false; }
-  } catch (e) { logWarn('sync._pullUserBodyProfile', e?.message); return false; }
+    catch (e) { logPullWarn('sync._pullUserBodyProfile', 'insert failed', { error: e?.message }); return false; }
+  } catch (e) { logPullWarn('sync._pullUserBodyProfile', e?.message); return false; }
 }
 
 async function _pullUserInsights(sb, supabaseUserId) {
   try {
-    const { data, error } = await sb.from('user_insights')
-      .select('*').eq('user_id', supabaseUserId).is('deleted_at', null);
-    if (error) { logPgErr('sync._pullUserInsights', error); return 0; }
+    const data = await fetchAllRows(
+      'sync._pullUserInsights',
+      () => sb.from('user_insights').select('*').eq('user_id', supabaseUserId).is('deleted_at', null)
+        .order('id', { ascending: true }),
+    );
     if (!data?.length) return 0;
     // eslint-disable-next-line global-require
     const { insertOrUpdateUserInsightFromCloud } = require('./database');
     let n = 0;
     for (const row of data) {
       try { await insertOrUpdateUserInsightFromCloud(supabaseUserId, row); n++; }
-      catch (e) { logWarn('sync._pullUserInsights', 'insert failed', { id: row?.id, error: e?.message }); }
+      catch (e) { logPullWarn('sync._pullUserInsights', 'insert failed', { id: row?.id, error: e?.message }); }
     }
     return n;
-  } catch (e) { logWarn('sync._pullUserInsights', e?.message); return 0; }
+  } catch (e) { logPullWarn('sync._pullUserInsights', e?.message); return 0; }
 }
 
 async function _pullExerciseUserNotes(sb, supabaseUserId) {
@@ -2830,11 +2910,11 @@ async function _pullExerciseUserNotes(sb, supabaseUserId) {
     let failures = 0;
     for (const row of data) {
       try { await insertOrUpdateExerciseUserNoteFromCloud(supabaseUserId, row); n++; }
-      catch (e) { failures++; logWarn('sync._pullExerciseUserNotes', 'insert failed', { id: row?.id, error: e?.message }); }
+      catch (e) { failures++; logPullWarn('sync._pullExerciseUserNotes', 'insert failed', { id: row?.id, error: e?.message }); }
     }
     if (failures === 0) await setPullWatermark(supabaseUserId, 'exercise_user_notes', nextWatermark(wm, data));
     return n;
-  } catch (e) { logWarn('sync._pullExerciseUserNotes', e?.message); return 0; }
+  } catch (e) { logPullWarn('sync._pullExerciseUserNotes', e?.message); return 0; }
 }
 
 // ─── Campaign 9: the exercise-intent layer (pull side) ────────────────────
@@ -2870,11 +2950,11 @@ async function _pullExerciseIntent(sb, supabaseUserId) {
     let failures = 0;
     for (const row of data) {
       try { await insertOrUpdateExerciseIntentFromCloud(supabaseUserId, row); n++; }
-      catch (e) { failures++; logWarn('sync._pullExerciseIntent', 'insert failed', { id: row?.id, error: e?.message }); }
+      catch (e) { failures++; logPullWarn('sync._pullExerciseIntent', 'insert failed', { id: row?.id, error: e?.message }); }
     }
     if (failures === 0) await setPullWatermark(supabaseUserId, 'exercise_intent', nextWatermark(wm, data));
     return n;
-  } catch (e) { logWarn('sync._pullExerciseIntent', e?.message); return 0; }
+  } catch (e) { logPullWarn('sync._pullExerciseIntent', e?.message); return 0; }
 }
 
 async function _pullExerciseSwaps(sb, supabaseUserId) {
@@ -2896,11 +2976,11 @@ async function _pullExerciseSwaps(sb, supabaseUserId) {
     let failures = 0;
     for (const row of data) {
       try { await insertOrUpdateExerciseSwapFromCloud(supabaseUserId, row); n++; }
-      catch (e) { failures++; logWarn('sync._pullExerciseSwaps', 'insert failed', { id: row?.id, error: e?.message }); }
+      catch (e) { failures++; logPullWarn('sync._pullExerciseSwaps', 'insert failed', { id: row?.id, error: e?.message }); }
     }
     if (failures === 0) await setPullWatermark(supabaseUserId, 'exercise_swaps', nextWatermark(wm, data));
     return n;
-  } catch (e) { logWarn('sync._pullExerciseSwaps', e?.message); return 0; }
+  } catch (e) { logPullWarn('sync._pullExerciseSwaps', e?.message); return 0; }
 }
 
 /**
@@ -2927,11 +3007,11 @@ async function _pullFoodSwaps(sb, supabaseUserId) {
     let failures = 0;
     for (const row of data) {
       try { await insertOrUpdateFoodSwapFromCloud(supabaseUserId, row); n++; }
-      catch (e) { failures++; logWarn('sync._pullFoodSwaps', 'insert failed', { id: row?.id, error: e?.message }); }
+      catch (e) { failures++; logPullWarn('sync._pullFoodSwaps', 'insert failed', { id: row?.id, error: e?.message }); }
     }
     if (failures === 0) await setPullWatermark(supabaseUserId, 'food_swaps', nextWatermark(wm, data));
     return n;
-  } catch (e) { logWarn('sync._pullFoodSwaps', e?.message); return 0; }
+  } catch (e) { logPullWarn('sync._pullFoodSwaps', e?.message); return 0; }
 }
 
 async function _pullExerciseSlotDefaults(sb, supabaseUserId) {
@@ -2953,53 +3033,60 @@ async function _pullExerciseSlotDefaults(sb, supabaseUserId) {
     let failures = 0;
     for (const row of data) {
       try { await insertOrUpdateExerciseSlotDefaultFromCloud(supabaseUserId, row); n++; }
-      catch (e) { failures++; logWarn('sync._pullExerciseSlotDefaults', 'insert failed', { id: row?.id, error: e?.message }); }
+      catch (e) { failures++; logPullWarn('sync._pullExerciseSlotDefaults', 'insert failed', { id: row?.id, error: e?.message }); }
     }
     if (failures === 0) await setPullWatermark(supabaseUserId, 'exercise_slot_defaults', nextWatermark(wm, data));
     return n;
-  } catch (e) { logWarn('sync._pullExerciseSlotDefaults', e?.message); return 0; }
+  } catch (e) { logPullWarn('sync._pullExerciseSlotDefaults', e?.message); return 0; }
 }
 
 async function _pullWorkoutNotes(sb, supabaseUserId) {
   try {
-    const { data, error } = await sb.from('workout_notes')
-      .select('*').eq('user_id', supabaseUserId).is('deleted_at', null);
-    if (error) { logPgErr('sync._pullWorkoutNotes', error); return 0; }
+    const data = await fetchAllRows(
+      'sync._pullWorkoutNotes',
+      () => sb.from('workout_notes').select('*').eq('user_id', supabaseUserId).is('deleted_at', null)
+        .order('id', { ascending: true }),
+    );
     if (!data?.length) return 0;
     // eslint-disable-next-line global-require
     const { insertOrUpdateWorkoutNoteFromCloud } = require('./database');
     let n = 0;
     for (const row of data) {
       try { await insertOrUpdateWorkoutNoteFromCloud(supabaseUserId, row); n++; }
-      catch (e) { logWarn('sync._pullWorkoutNotes', 'insert failed', { id: row?.id, error: e?.message }); }
+      catch (e) { logPullWarn('sync._pullWorkoutNotes', 'insert failed', { id: row?.id, error: e?.message }); }
     }
     return n;
-  } catch (e) { logWarn('sync._pullWorkoutNotes', e?.message); return 0; }
+  } catch (e) { logPullWarn('sync._pullWorkoutNotes', e?.message); return 0; }
 }
 
 async function _pullExerciseGoals(sb, supabaseUserId) {
   try {
     // Tombstones included: a delete on another device has to land here too.
-    const { data, error } = await sb.from('exercise_goals')
-      .select('*').eq('user_id', supabaseUserId);
-    if (error) { logPgErr('sync._pullExerciseGoals', error); return 0; }
+    const data = await fetchAllRows(
+      'sync._pullExerciseGoals',
+      () => sb.from('exercise_goals').select('*').eq('user_id', supabaseUserId)
+        .order('id', { ascending: true }),
+    );
     if (!data?.length) return 0;
     // eslint-disable-next-line global-require
     const { insertOrUpdateExerciseGoalFromCloud } = require('./database');
     let n = 0;
     for (const row of data) {
       try { await insertOrUpdateExerciseGoalFromCloud(supabaseUserId, row); n++; }
-      catch (e) { logWarn('sync._pullExerciseGoals', 'insert failed', { id: row?.id, error: e?.message }); }
+      catch (e) { logPullWarn('sync._pullExerciseGoals', 'insert failed', { id: row?.id, error: e?.message }); }
     }
     return n;
-  } catch (e) { logWarn('sync._pullExerciseGoals', e?.message); return 0; }
+  } catch (e) { logPullWarn('sync._pullExerciseGoals', e?.message); return 0; }
 }
 
 async function _pullCustomExercises(sb, supabaseUserId) {
   try {
-    const { data, error } = await sb.from('custom_exercises')
-      .select('*').eq('user_id', supabaseUserId).is('deleted_at', null);
-    if (error) { logPgErr('sync._pullCustomExercises', error); return 0; }
+    // Deleted ones are selected too: this build can apply them (they come back
+    // as deleted, so old sets keep their name and muscle but no list shows them).
+    const data = await fetchAllRows(
+      'sync._pullCustomExercises',
+      () => sb.from('custom_exercises').select('*').eq('user_id', supabaseUserId).order('id', { ascending: true }),
+    );
     if (!data?.length) return 0;
     // Restore custom exercises into the LOCAL `exercises` table (is_custom=1),
     // NOT the local `custom_exercises` mirror. The whole app resolves an
@@ -3008,35 +3095,41 @@ async function _pullCustomExercises(sb, supabaseUserId) {
     // composite-PK `custom_exercises` table (migration 020/021); this only
     // fixes where the local restore lands. Before this, pulled customs went to
     // the orphaned local `custom_exercises` table and were invisible/unresolvable
-    // after a reinstall or device swap. Soft-deleted customs are skipped so a
-    // deleted exercise doesn't reappear.
+    // after a reinstall or device swap. Soft-deleted customs are skipped in the
+    // live pass so a deleted exercise doesn't reappear.
     // eslint-disable-next-line global-require
     const { insertOrUpdateExerciseFromCloud } = require('./database');
     let n = 0;
     for (const row of data) {
       if (row?.deleted_at) continue;
       try { await insertOrUpdateExerciseFromCloud({ ...row, is_custom: 1 }); n++; }
-      catch (e) { logWarn('sync._pullCustomExercises', 'insert failed', { id: row?.id, error: e?.message }); }
+      catch (e) { logPullWarn('sync._pullCustomExercises', 'insert failed', { id: row?.id, error: e?.message }); }
+    }
+    for (const row of data.filter((r) => r?.deleted_at)) {
+      try { await insertOrUpdateExerciseFromCloud({ ...row, is_custom: 1 }); }
+      catch (e) { logPullWarn('sync._pullCustomExercises', 'deletion failed', { id: row?.id, error: e?.message }); }
     }
     return n;
-  } catch (e) { logWarn('sync._pullCustomExercises', e?.message); return 0; }
+  } catch (e) { logPullWarn('sync._pullCustomExercises', e?.message); return 0; }
 }
 
 async function _pullPeakWeekPlans(sb, supabaseUserId) {
   try {
-    const { data, error } = await sb.from('peak_week_plans')
-      .select('*').eq('user_id', supabaseUserId);
-    if (error) { logPgErr('sync._pullPeakWeekPlans', error); return 0; }
+    const data = await fetchAllRows(
+      'sync._pullPeakWeekPlans',
+      () => sb.from('peak_week_plans').select('*').eq('user_id', supabaseUserId)
+        .order('id', { ascending: true }),
+    );
     if (!data?.length) return 0;
     // eslint-disable-next-line global-require
     const { insertOrUpdatePeakWeekPlanFromCloud } = require('./database');
     let n = 0;
     for (const row of data) {
       try { await insertOrUpdatePeakWeekPlanFromCloud(supabaseUserId, row); n++; }
-      catch (e) { logWarn('sync._pullPeakWeekPlans', 'insert failed', { id: row?.id, error: e?.message }); }
+      catch (e) { logPullWarn('sync._pullPeakWeekPlans', 'insert failed', { id: row?.id, error: e?.message }); }
     }
     return n;
-  } catch (e) { logWarn('sync._pullPeakWeekPlans', e?.message); return 0; }
+  } catch (e) { logPullWarn('sync._pullPeakWeekPlans', e?.message); return 0; }
 }
 
 async function _pullPlannedMuscleVolume(sb, supabaseUserId) {
@@ -3048,7 +3141,7 @@ async function _pullPlannedMuscleVolume(sb, supabaseUserId) {
     // silently failed to restore.
     const data = await fetchAllRows(
       'sync._pullPlannedMuscleVolume',
-      () => sb.from('planned_muscle_volume').select('*').eq('user_id', supabaseUserId).is('deleted_at', null),
+      () => sb.from('planned_muscle_volume').select('*').eq('user_id', supabaseUserId).is('deleted_at', null).order('id', { ascending: true }),
     );
     if (!data?.length) return 0;
     // eslint-disable-next-line global-require
@@ -3056,17 +3149,17 @@ async function _pullPlannedMuscleVolume(sb, supabaseUserId) {
     let n = 0;
     for (const row of data) {
       try { await insertOrUpdatePlannedMuscleVolumeFromCloud(supabaseUserId, row); n++; }
-      catch (e) { logWarn('sync._pullPlannedMuscleVolume', 'insert failed', { id: row?.id, error: e?.message }); }
+      catch (e) { logPullWarn('sync._pullPlannedMuscleVolume', 'insert failed', { id: row?.id, error: e?.message }); }
     }
     return n;
-  } catch (e) { logWarn('sync._pullPlannedMuscleVolume', e?.message); return 0; }
+  } catch (e) { logPullWarn('sync._pullPlannedMuscleVolume', e?.message); return 0; }
 }
 
 async function _pullAdaptationEvents(sb, supabaseUserId) {
   try {
     const data = await fetchAllRows(
       'sync._pullAdaptationEvents',
-      () => sb.from('adaptation_events').select('*').eq('user_id', supabaseUserId).is('deleted_at', null),
+      () => sb.from('adaptation_events').select('*').eq('user_id', supabaseUserId).is('deleted_at', null).order('id', { ascending: true }),
     );
     if (!data?.length) return 0;
     // eslint-disable-next-line global-require
@@ -3081,13 +3174,13 @@ async function _pullAdaptationEvents(sb, supabaseUserId) {
     const applyAll = async () => {
       for (const row of data) {
         try { await insertOrUpdateAdaptationEventFromCloud(supabaseUserId, row); n++; }
-        catch (e) { logWarn('sync._pullAdaptationEvents', 'insert failed', { id: row?.id, error: e?.message }); }
+        catch (e) { logPullWarn('sync._pullAdaptationEvents', 'insert failed', { id: row?.id, error: e?.message }); }
       }
     };
     try { await runAdaptationEventBatch(applyAll); }
     catch (e) { logWarn('sync._pullAdaptationEvents', 'batch failed, applying row-by-row', e?.message); n = 0; await applyAll(); }
     return n;
-  } catch (e) { logWarn('sync._pullAdaptationEvents', e?.message); return 0; }
+  } catch (e) { logPullWarn('sync._pullAdaptationEvents', e?.message); return 0; }
 }
 
 /**
@@ -3166,9 +3259,11 @@ export async function filterGuardedPulledPrefs(Storage, rows) {
 }
 async function _pullUserPrefs(sb, supabaseUserId) {
   try {
-    const { data, error } = await sb.from('user_prefs')
-      .select('*').eq('user_id', supabaseUserId);
-    if (error) { logPgErr('sync._pullUserPrefs', error); return 0; }
+    const data = await fetchAllRows(
+      'sync._pullUserPrefs',
+      () => sb.from('user_prefs').select('*').eq('user_id', supabaseUserId)
+        .order('key', { ascending: true }),
+    );
     if (!data?.length) return 0;
     // eslint-disable-next-line global-require
     const AsyncStorage = require('@react-native-async-storage/async-storage').default;
@@ -3203,7 +3298,12 @@ async function _pullUserPrefs(sb, supabaseUserId) {
       else entries.push([r.key, value]);
     }
     if (!entries.length && !tombstoned.length) return 0;
-    if (entries.length) { try { await AsyncStorage.multiSet(entries); } catch (_) {} }
+    if (entries.length) {
+      try {
+        await AsyncStorage.multiSet(entries);
+        await _noteSharedPrefs(supabaseUserId, kept);
+      } catch (_) {}
+    }
     if (tombstoned.length) { try { await AsyncStorage.multiRemove(tombstoned); } catch (_) {} }
     // F-006: the consent choice lives in the store and the telemetry
     // transport as well as AsyncStorage, so an applied cloud value is read
@@ -3229,7 +3329,7 @@ async function _pullUserPrefs(sb, supabaseUserId) {
       if (stampEntries.length) await AsyncStorage.multiSet(stampEntries);
     } catch (_) { /* best-effort: the pull guard fails closed without it */ }
     return entries.length + tombstoned.length;
-  } catch (e) { logWarn('sync._pullUserPrefs', e?.message); return 0; }
+  } catch (e) { logPullWarn('sync._pullUserPrefs', e?.message); return 0; }
 }
 
 // ─── Per-table pull helpers ───────────────────────────────────────────────
@@ -3276,11 +3376,11 @@ async function _pullProgrammes(sb, supabaseUserId) {
       catch (e) { failures++; if (!firstErr) firstErr = e?.message; }
     }
     if (failures > 0) {
-      logWarn('sync._pullProgrammes', `${failures} programme insert(s) failed`, { firstError: firstErr });
+      logPullWarn('sync._pullProgrammes', `${failures} programme insert(s) failed`, { firstError: firstErr });
     }
     if (failures === 0) await setPullWatermark(supabaseUserId, 'programmes', nextWatermark(wm, data ?? []));
     return n;
-  } catch (e) { logWarn('sync._pullProgrammes', e?.message); return 0; }
+  } catch (e) { logPullWarn('sync._pullProgrammes', e?.message); return 0; }
 }
 
 async function _pullRoutinesAndExercises(sb, supabaseUserId) {
@@ -3289,7 +3389,7 @@ async function _pullRoutinesAndExercises(sb, supabaseUserId) {
     const routines = await fetchAllRows(
       'sync._pullRoutines',
       () => {
-        let q = sb.from('routines').select('*').eq('user_id', supabaseUserId).is('deleted_at', null);
+        let q = sb.from('routines').select('*').eq('user_id', supabaseUserId).is('deleted_at', null).order('id', { ascending: true });
         if (wm > 0) q = q.gte('updated_at', isoFromMs(wm));
         return q;
       },
@@ -3302,7 +3402,7 @@ async function _pullRoutinesAndExercises(sb, supabaseUserId) {
       catch (e) { routineFailures++; if (!firstRoutineErr) firstRoutineErr = e?.message; }
     }
     if (routineFailures > 0) {
-      logWarn('sync._pullRoutines', `${routineFailures} routine insert(s) failed`, { firstError: firstRoutineErr });
+      logPullWarn('sync._pullRoutines', `${routineFailures} routine insert(s) failed`, { firstError: firstRoutineErr });
     }
     const routineIds = (routines ?? []).map(r => r.id);
     let reFailures = 0;
@@ -3316,7 +3416,7 @@ async function _pullRoutinesAndExercises(sb, supabaseUserId) {
         catch (e) { reFailures++; if (!firstReErr) firstReErr = e?.message; }
       }
       if (reFailures > 0) {
-        logWarn('sync._pullRoutineExercises', `${reFailures} routine_exercise insert(s) failed`, { firstError: firstReErr });
+        logPullWarn('sync._pullRoutineExercises', `${reFailures} routine_exercise insert(s) failed`, { firstError: firstReErr });
       }
     }
     // Advance only on a clean pass. Children are fetched for the routines
@@ -3325,7 +3425,7 @@ async function _pullRoutinesAndExercises(sb, supabaseUserId) {
       await setPullWatermark(supabaseUserId, 'routines', nextWatermark(wm, routines ?? []));
     }
     return n;
-  } catch (e) { logWarn('sync._pullRoutinesAndExercises', e?.message); return null; }
+  } catch (e) { logPullWarn('sync._pullRoutinesAndExercises', e?.message); return null; }
 }
 
 async function _pullMesocycles(sb, supabaseUserId) {
@@ -3352,7 +3452,7 @@ async function _pullMesocycles(sb, supabaseUserId) {
     let mesoFailures = 0;
     for (const m of mesos ?? []) {
       try { await insertMesocycleFromCloud(supabaseUserId, m); n++; }
-      catch (e) { mesoFailures++; logWarn('sync._pullMesocycles', 'insert failed', { id: m?.id, error: e?.message }); }
+      catch (e) { mesoFailures++; logPullWarn('sync._pullMesocycles', 'insert failed', { id: m?.id, error: e?.message }); }
     }
     const mesoIds = (mesos ?? []).map(m => m.id);
     let weekFailures = 0;
@@ -3362,21 +3462,21 @@ async function _pullMesocycles(sb, supabaseUserId) {
       );
       for (const w of weeks) {
         try { await insertMesocycleWeekFromCloud(w); }
-        catch (e) { weekFailures++; logWarn('sync._pullMesocycleWeeks', 'insert failed', { id: w?.id, error: e?.message }); }
+        catch (e) { weekFailures++; logPullWarn('sync._pullMesocycleWeeks', 'insert failed', { id: w?.id, error: e?.message }); }
       }
     }
     if (mesoFailures === 0 && weekFailures === 0) {
       await setPullWatermark(supabaseUserId, 'mesocycles', nextWatermark(wm, mesos ?? []));
     }
     return n;
-  } catch (e) { logWarn('sync._pullMesocycles', e?.message); return null; }
+  } catch (e) { logPullWarn('sync._pullMesocycles', e?.message); return null; }
 }
 
 async function _pullSessionResolutions(sb, supabaseUserId) {
   try {
     const data = await fetchAllRows(
       'sync._pullSessionResolutions',
-      () => sb.from('session_resolutions').select('*').eq('user_id', supabaseUserId).is('deleted_at', null),
+      () => sb.from('session_resolutions').select('*').eq('user_id', supabaseUserId).is('deleted_at', null).order('id', { ascending: true }),
     );
     if (!data?.length) return 0;
     // eslint-disable-next-line global-require
@@ -3384,19 +3484,25 @@ async function _pullSessionResolutions(sb, supabaseUserId) {
     let n = 0;
     for (const row of data) {
       try { await insertOrUpdateSessionResolutionFromCloud(supabaseUserId, row); n++; }
-      catch (e) { logWarn('sync._pullSessionResolutions', 'insert failed', { id: row?.id, error: e?.message }); }
+      catch (e) { logPullWarn('sync._pullSessionResolutions', 'insert failed', { id: row?.id, error: e?.message }); }
     }
     return n;
-  } catch (e) { logWarn('sync._pullSessionResolutions', e?.message); return 0; }
+  } catch (e) { logPullWarn('sync._pullSessionResolutions', e?.message); return 0; }
 }
+
+const MORNING_WEIGHTS_CURSOR = 'morning_weights_with_deletions';
 
 async function _pullMorningWeights(sb, supabaseUserId) {
   try {
-    const wm = await getPullWatermark(supabaseUserId, 'morning_weights');
+    // Deletions are selected too, because insertMorningWeightFromCloud applies
+    // them (last write wins): filtered out, a weigh-in deleted on one phone
+    // stayed on the other for ever. The cursor has its own name so each phone
+    // makes one full pull and catches the deletions the old filter hid.
+    const wm = await getPullWatermark(supabaseUserId, MORNING_WEIGHTS_CURSOR);
     const data = await fetchAllRows(
       'sync._pullMorningWeights',
       () => {
-        let q = sb.from('morning_weights').select('*').eq('user_id', supabaseUserId).is('deleted_at', null);
+        let q = sb.from('morning_weights').select('*').eq('user_id', supabaseUserId).order('id', { ascending: true });
         if (wm > 0) q = q.gte('updated_at', isoFromMs(wm));
         return q;
       },
@@ -3405,11 +3511,11 @@ async function _pullMorningWeights(sb, supabaseUserId) {
     let failures = 0;
     for (const w of data ?? []) {
       try { await insertMorningWeightFromCloud(supabaseUserId, w); n++; }
-      catch (e) { failures++; logWarn('sync._pullMorningWeights', 'insert failed', { id: w.id, error: e?.message }); }
+      catch (e) { failures++; logPullWarn('sync._pullMorningWeights', 'insert failed', { id: w.id, error: e?.message }); }
     }
-    if (failures === 0) await setPullWatermark(supabaseUserId, 'morning_weights', nextWatermark(wm, data ?? []));
+    if (failures === 0) await setPullWatermark(supabaseUserId, MORNING_WEIGHTS_CURSOR, nextWatermark(wm, data ?? []));
     return n;
-  } catch (e) { logWarn('sync._pullMorningWeights', e?.message); return 0; }
+  } catch (e) { logPullWarn('sync._pullMorningWeights', e?.message); return 0; }
 }
 
 async function _pullCoachOutputs(sb, supabaseUserId) {
@@ -3436,11 +3542,11 @@ async function _pullCoachOutputs(sb, supabaseUserId) {
     let failures = 0;
     for (const co of data ?? []) {
       try { await insertCoachOutputFromCloud(supabaseUserId, co); n++; }
-      catch (e) { failures++; logWarn('sync._pullCoachOutputs', 'insert failed', { id: co.id, error: e?.message }); }
+      catch (e) { failures++; logPullWarn('sync._pullCoachOutputs', 'insert failed', { id: co.id, error: e?.message }); }
     }
     if (failures === 0) await setPullWatermark(supabaseUserId, 'coach_outputs', nextWatermark(wm, data ?? []));
     return n;
-  } catch (e) { logWarn('sync._pullCoachOutputs', e?.message); return 0; }
+  } catch (e) { logPullWarn('sync._pullCoachOutputs', e?.message); return 0; }
 }
 
 

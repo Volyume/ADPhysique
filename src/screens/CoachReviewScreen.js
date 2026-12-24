@@ -12,6 +12,7 @@ import { calculateWeeklyVolume, shouldDeload, summariseWorkoutSets, buildLast4We
 import { SkeletonCard } from '../components/Skeleton';
 import useAppStore from '../store/useAppStore';
 import { getPlanRoles } from '../lib/effectiveLandmarks';
+import { loadRecoveryWeekIds } from '../lib/recoveryWeekIds';
 import { useShallow } from 'zustand/react/shallow';
 import Card from '../components/Card';
 import Page from '../components/Page';
@@ -336,11 +337,15 @@ export default function CoachReviewScreen({ route }) {
       // bucket grammar; the weeks-since-lighter-week scan stays now-rolling
       // (parity with useProgressData), matching this screen's prior
       // behaviour exactly.
+      // Sets done in a planned recovery week are no rep evidence (engine review 3.13).
+      const recoveryWeekIds = await loadRecoveryWeekIds(allWorkouts, weekStartMs - 21 * 86400000);
+      if (!isCurrentRequest()) return;
       const patchedBuckets = buildLast4WeekDeloadBuckets(allSets, allWorkouts, lookup, {
         weekAnchorMs: weekStartMs,
         // D219 (design 5.3): the over pass reads the band function and the
         // muscle's role, so a muscle the plan raised is never counted as over.
         roles: _planRoles,
+        recoveryWeekIds,
       });
 
       const deload = shouldDeload(patchedBuckets);

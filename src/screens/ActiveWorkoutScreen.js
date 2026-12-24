@@ -68,6 +68,7 @@ import { publishWorkoutDetailContext } from '../lib/workoutDetailBridge';
 import { celebrateRecord, toastRecord, withSetRecords } from '../components/workout/session/recordFeedback';
 import { buildExerciseHistory } from '../lib/exerciseHistory';
 import { recordsFloor, setsSince } from '../lib/recordsResets';
+import { sessionRecordsFor } from '../lib/sessionRecords';
 import { loggedSetFields, editedSetFields } from '../lib/loggedSetFields';
 import { plateCaption } from '../lib/plateCaption';
 import { gymUnitFor, kgToLb, lbToKg, kgToEntryText, entryTextToKg, kgToUnit, showLoad, showSet } from '../lib/gymLoad';
@@ -83,7 +84,7 @@ import { applyExerciseSwap } from '../lib/exercise/swapApply';
 import {
   restAfterSwap, carriedSetCount, slotMuscleOf,
 } from '../lib/exercise/swapCarry';
-import { getAllCompletedSetsForExercise, getRecordsResets, exerciseIdsFor, getWorkoutById, getRoutineById, getProgrammeById, createWorkoutSet, updateWorkout, deleteIncompleteWorkout, getAllExercises, getCurrentMesocycleWeek, getWeek1SetsForExercise, getLastNWorkoutSets, getNextTimeNotes, markNoteShown, getWorkoutSetsForWorkout, updateWorkoutSet, deleteWorkoutSet, renumberWorkoutSets, getProgrammePlanFacts, getActiveBlock, EXERCISE_INTENT, getExerciseLookup, updateRoutineExercise, uid, getRoutineExercisesWithDetails, getSessionConstraintEffect } from '../lib/database';
+import { getAllCompletedSetsForExercise, getRecordsResets, exerciseIdsFor, getWorkoutById, getRoutineById, getProgrammeById, createWorkoutSet, updateWorkout, deleteIncompleteWorkout, getAllExercises, getCurrentMesocycleWeek, getWeek1SetsForExercise, getMesocycleWeekById, getLastNWorkoutSets, getNextTimeNotes, markNoteShown, getWorkoutSetsForWorkout, updateWorkoutSet, deleteWorkoutSet, renumberWorkoutSets, getProgrammePlanFacts, getActiveBlock, EXERCISE_INTENT, getExerciseLookup, updateRoutineExercise, uid, getRoutineExercisesWithDetails, getSessionConstraintEffect } from '../lib/database';
 import { routineBaseline, finishedStructure, compareWorkoutStructure, updateAvailability, describeStructureChangeItems, excludeChanges } from '../lib/workoutStructure';
 import { updateRoutineStructure, saveAsNewRoutine, precheckStructureChanges, updateOutcomeMessage } from '../lib/routineStructureSave';
 import RoutineStructureSheet from '../components/RoutineStructureSheet';
@@ -811,7 +812,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // C18 progression: the required sessions for the athlete's active programme
   // week, so an ended-early resolution names the right instance.
   const [progressionSessions, setProgressionSessions] = useState(null);
-  const [progressionWeekId, setProgressionWeekId] = useState(null);
   const [progressionBlockId, setProgressionBlockId] = useState(null);
   // B2 (Wave-3 review): the session-wide dismissal of the readiness tweak
   // lives ON the active workout (store action dismissReadinessTweak) so it
@@ -1742,7 +1742,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     };
     const phrases = plan.map(phrase);
     const same = phrases.every((x) => x === phrases[0]);
-    const numbers = same ? `each at ${phrases[0]}` : phrases.map((x, i) => `set ${i + 1} at ${x}`).join('; ');
+    const numbers = same ? `each at ${phrases[0]}` : phrases.map((x, i) => `set ${workingLogged + i + 1} at ${x}`).join('; ');
     appAlert(
       'Log the remaining sets?',
       `Logs the ${count} remaining ${plural(count, 'set')}, ${numbers}, one after another.`,
@@ -2637,7 +2637,32 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     }
   }
 
-  function handleCancelWorkout() {
+  // Whether the stored workout still holds sets the screen no longer lists
+  // (their exercise was removed). A delete inside its Undo window does not
+  // count. Unknown counts as yes, so the person is asked.
+  async function hasStoredSets(workoutId) {
+    if (!workoutId) return false;
+    try {
+      const rows = await getWorkoutSetsForWorkout(workoutId);
+      return rows.some((r) => !pendingDeletesRef.current.has(r.id));
+    } catch (e) {
+      logError('ActiveWorkoutScreen.hasStoredSets', e, { workoutId });
+      return true;
+    }
+  }
+  // The empty session's row goes with it, or it stays behind as an unfinished
+  // workout. The person has already left, so a failure is only recorded.
+  function removeEmptyWorkoutRow(workoutId) {
+    if (!workoutId) return;
+    deleteIncompleteWorkout(workoutId)
+      .catch((e) => { logError('ActiveWorkoutScreen.removeEmptyWorkoutRow', e, { workoutId }); });
+  }
+  const cancellingRef = useRef(false);
+  async function handleCancelWorkout() {
+    if (cancellingRef.current) return; // a second tap while the first is reading
+    cancellingRef.current = true;
+    const stored = await hasStoredSets(activeWorkout?.id);
+    cancellingRef.current = false;
     const store = useAppStore.getState();
     const totalSets = store.workoutExercises.reduce((sum, e) => sum + slotAllSets(e).length, 0);
     // A genuinely empty session (no logged sets AND nothing typed/in-
@@ -2646,13 +2671,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // unsaved work the old totalSets===0 check discarded with zero
     // confirmation, so widen the gate to cover it with the same calm
     // discard-confirm the app already uses once any set is logged.
-    if (totalSets === 0 && !hasInProgressSetEntry()) {
+    if (totalSets === 0 && !hasInProgressSetEntry() && !stored) {
       clearWorkoutDrafts(activeWorkout?.id);
       // Growth telemetry (adversarial review, minor): an empty session thrown
       // away in one tap is not a discarded workout, so nothing is sent; only
       // the in-memory counters are forgotten.
       try { takeSessionCounts(activeWorkout?.id); } catch (_) { /* counters are in memory only */ }
       store.endWorkout();
+      removeEmptyWorkoutRow(activeWorkout?.id);
       // eslint-disable-next-line global-require
       try { require('../lib/notifications/activeWorkout').dismissActiveWorkoutNotification(); } catch (_) {}
       navigation.goBack();
@@ -3184,7 +3210,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // evidence pass): getLastNWorkoutSets moves from N=2 to N=3, the one
       // data change the design requires, and getAllCompletedSetsForExercise
       // stays exactly as it was (PR detection, allTimeSets state).
-      const lastN = await getLastNWorkoutSets(exercise.id, activeWorkout.id, 3);
+      // Engine review 2026-12-24 (3.1): six are read so that recovery-week
+      // sessions, which never count as evidence, cannot use up the three.
+      const lastN = await getLastNWorkoutSets(exercise.id, activeWorkout.id, 6);
       if (cancelled) return;
       const allTime = await getAllCompletedSetsForExercise(exercise.id, activeWorkout.id);
       if (cancelled) return;
@@ -3200,17 +3228,27 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // (same two-call IO shape per session), but reuses the lastN already
       // fetched above instead of a second getLastNWorkoutSets round trip.
       const rawHistory = [];
+      let evidenceSessions = 0;
       for (const sessionSets of lastN) {
+        if (evidenceSessions === 3) break;
         const workoutId = sessionSets?.[0]?.workoutId ?? sessionSets?.[0]?.workout_id ?? null;
         let workout = null;
         if (workoutId != null) {
           workout = await getWorkoutById(workoutId).catch(() => null);
           if (cancelled) return;
         }
+        // The session's own block week (engine review 3.1, 3.3): was it a
+        // recovery week, and how hard did the plan ask for.
+        const weekRow = await getMesocycleWeekById(workout?.mesocycleWeekId ?? workout?.mesocycle_week_id ?? null).catch(() => null);
+        if (cancelled) return;
+        const isRecoverySession = !!(weekRow?.is_deload ?? weekRow?.isDeload);
+        if (!isRecoverySession) evidenceSessions += 1;
         rawHistory.push({
           at: workout?.startedAt ?? workout?.started_at ?? null,
           difficulty: workout?.sessionDifficulty ?? workout?.session_difficulty ?? null,
-          isDeload: false,
+          jointDiscomfort: workout?.jointDiscomfort ?? workout?.joint_discomfort ?? null,
+          isDeload: isRecoverySession,
+          weekRir: weekRow?.rir_target ?? weekRow?.rirTarget ?? null,
           // G2 / item 17: which block week the session belonged to, so the
           // recovery week can skip sessions already done inside it. Ignored
           // by assembleEvidencePacket.
@@ -3289,7 +3327,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             // C18: Train shows the GATED recovery state, so it cannot announce
             // a recovery week Home is correctly withholding.
             if (pos?.recoveryState) setRecoveryState(pos.recoveryState);
-            setProgressionWeekId(pos?.activeWeekId ?? null);
             setProgressionBlockId(pos?.blockId ?? null);
           } catch (_) { /* progression is best-effort here */ }
 
@@ -3310,10 +3347,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             const lastBeforeRecovery = rawHistory.find(
               (h) => !(h.mesocycleWeekId && h.mesocycleWeekId === currentWeek.id),
             );
+            // A myo-rep or rest-pause row holds the SUM of its reps, so it never
+            // sizes a recovery set (engine review 2026-12-24, 3.15).
+            const sizesRecoverySet = (r) => !['warmup', 'myo_reps', 'rest_pause'].includes(r?.setType ?? r?.set_type ?? 'straight');
             const lastSessionSets = (lastBeforeRecovery?.sets || []).filter(
-              (r) => (r?.setType ?? r?.set_type ?? 'straight') !== 'warmup' && Number(r?.weight) > 0,
+              (r) => sizesRecoverySet(r) && Number(r?.weight) > 0,
             );
-            const week1Sets = lastSessionSets.length > 0
+            const startingSets = lastSessionSets.length > 0
               ? lastSessionSets.map((r) => ({
                 weight: r.weight,
                 actualReps: r.actualReps ?? r.actual_reps ?? r.reps,
@@ -3321,6 +3361,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 rir: r.rir,
               }))
               : await getWeek1SetsForExercise(currentWeek.mesocycleId, exercise.id);
+            const week1Sets = startingSets.filter(sizesRecoverySet);
             if (cancelled) return;
             if (week1Sets.length > 0) {
               // First-half prescription: the weight used last time, reps down by about three (T2, deloadRepsFor), fewer sets from the plan
@@ -3372,6 +3413,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           // livePrescription reads this; without it a 16 kg kettlebell
           // prefilled 16.75 kg. Category first, raw string as the fallback.
           equipmentCategory: exercise?.equipmentCategory ?? exercise?.equipment_category ?? exercise?.equipment ?? null,
+          // Engine review 2026-12-24 (3.8): on an assistance machine less weight is harder.
+          loadSemantics: exercise?.loadSemantics ?? exercise?.load_semantics ?? null,
           units,
         },
         prescription: {
@@ -4534,6 +4577,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             ...editedPrs.map(p => ({ ...p, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: editingSet.id, setNumber: editedSetNumber, records: editedEarned.records })),
           ]);
         });
+        if (detectedPRs.some((r) => r.setId === editingSet.id)) {
+          reinstateEarlierRecord(loggedSets.map((s) => (s.id === editingSet.id ? { ...s, ...editedFields, evidenceClass: editedEvidenceClass } : s)));
+        }
       }
 
       setEditingSet(null);
@@ -4630,7 +4676,21 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         sessionSetsRef.current = [...sessionSetsRef.current, p.sessionEntry];
       }
     }
-    if (p.prs.length) setDetectedPRs((prev) => [...prev, ...p.prs.filter((r) => !prev.some((x) => x === r))]);
+    // One record per exercise: the returning one takes over from the earlier
+    // record that stood in for it.
+    if (p.prs.length) setDetectedPRs((prev) => bestPRPerExercise([...prev, ...p.prs.filter((r) => !prev.some((x) => x === r))]));
+  }
+
+  // The set that held this exercise's record is gone or no longer earns it: the
+  // earlier record it had replaced comes back, quietly (it was already
+  // celebrated when it was set).
+  function reinstateEarlierRecord(sets) {
+    const exType = exercise?.exerciseType || exercise?.exercise_type || 'weight_reps';
+    if (exType !== 'weight_reps' && exType !== 'weighted_bodyweight') return;
+    const earlier = sessionRecordsFor({
+      sets, history: allTimeSets, exercise, units, displayUnits: loadLb ? 'lbs' : null, floorMs: recordsFloorRef.current,
+    });
+    if (earlier.length) setDetectedPRs((prev) => bestPRPerExercise([...prev, ...earlier]));
   }
 
   function undoDeleteSet(setId) {
@@ -4719,6 +4779,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // brings both back).
     sessionSetsRef.current = sessionSetsRef.current.filter((x) => x.id !== target.id);
     setDetectedPRs((prev) => prev.filter((r) => r.setId !== target.id));
+    if (detectedPRs.some((r) => r.setId === target.id)) reinstateEarlierRecord(loggedSets.filter((x) => x.id !== target.id));
     if (editingSet?.id === target.id) closeEditSet();
     updateLastActivity();
     // Spoken like a log and an edit are (audit P5).
@@ -4787,6 +4848,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           ...prs.map((r) => ({ ...r, exerciseId: exercise.id, exerciseName: exercise.name, units, setId: target.id, setNumber: shownNumber, records: typeEarned.records })),
         ]);
       });
+      if (detectedPRs.some((r) => r.setId === target.id)) {
+        reinstateEarlierRecord(loggedSets.map((x) => (x.id === target.id ? { ...x, ...fields } : x)));
+      }
 
       await renumberWorkoutSets(activeWorkout.id, exercise.id);
       renumberLocalSets(exercise.id);
@@ -5333,6 +5397,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // a moment later, when the save ends.
     if (saving) return;
     if (finishingRef.current) return; // double-tap guard
+    // Read now, before anything is saved: saving an edit can re-seed the next
+    // row, and this call would then compare the old entry with the new seed
+    // and call an untouched row an unlogged set.
+    const unloggedEntry = hasInProgressSetEntry();
     // A logged set still open with a changed number is saved first, as every
     // other way of leaving an edit does. A refusal shows its own reason and
     // the finish waits.
@@ -5784,14 +5852,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // there is nothing to silently discard, so finish immediately. A typed
     // but unlogged entry still counts as something at risk, so it keeps the
     // confirm even when every exercise is covered.
-    if (!shouldConfirmBeforeFinish(snapshotExercises) && !hasInProgressSetEntry()) {
+    if (!shouldConfirmBeforeFinish(snapshotExercises) && !unloggedEntry) {
       await runFinish();
       return;
     }
 
     // Name the unlogged set explicitly so the confirm covers the "unsaved/
     // in-progress" case too, not just the logged-set count.
-    const inProgressNote = hasInProgressSetEntry()
+    const inProgressNote = unloggedEntry
       ? ` You also have an unlogged set for ${exercise?.name || 'this exercise'} that will be lost.`
       : '';
 
@@ -5810,14 +5878,17 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // this is not an ended-early session and the existing copy stands.
     const { isEndedEarly } = classifyFinish(snapshotExercises);
 
-    const endedEarlyWeekId = activeWorkout?.mesocycleWeekId ?? progressionWeekId;
+    // The workout's OWN stored week, never the block's current one: the finish
+    // matches the row on it, so any other week fails to save. A workout stored
+    // with no week has no instance to resolve and finishes as an ordinary one.
+    const endedEarlyWeekId = activeWorkout?.mesocycleWeekId ?? null;
     const endedEarlyRoutineId = activeWorkout?.routineId ?? null;
     const canResolveEndedEarly = !!user?.id && !!endedEarlyWeekId && !!endedEarlyRoutineId;
 
     // "Finish anyway" from the Something left prompt was the confirmation, so
     // it closes the session as ended early without asking again. An unlogged
     // entry still gets the ordinary confirm: it would be lost silently.
-    if (isEndedEarly && skipEndedEarlyConfirm && !hasInProgressSetEntry()) {
+    if (isEndedEarly && skipEndedEarlyConfirm && !unloggedEntry) {
       if (canResolveEndedEarly) {
         await runFinish({
           mesocycleWeekId: endedEarlyWeekId,
@@ -5896,9 +5967,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const savedSetsRead = Array.isArray(savedSets);
     const memorySets = snapshotExercises.flatMap(e => slotAllSets(e));
     if (savedSetsRead && savedSets.length === 0 && memorySets.length === 0) {
-      // hasInProgressSetEntry is also true for a typed note or a cluster
+      // unloggedEntry is also true for a typed note or a cluster
       // entry, so the line names what was typed, not "a set".
-      const typedSetNote = hasInProgressSetEntry()
+      const typedSetNote = unloggedEntry
         ? ` What you typed in for ${exercise?.name || 'this exercise'} is not logged yet. You can keep going and log it, or discard the workout.`
         : ' You can keep going, or discard it.';
       appAlert(

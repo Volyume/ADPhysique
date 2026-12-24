@@ -65,9 +65,9 @@ describe('nextKettlebellLoadKg', () => {
     expect(nextKettlebellLoadKg(18.5)).toBe(20);
   });
 
-  test('48 is the top: nothing above it, so the caller keeps its fallback', () => {
-    expect(nextKettlebellLoadKg(48)).toBeNull();
-    expect(nextKettlebellLoadKg(52)).toBeNull();
+  test('above 48 the 4 kg step carries on, so the next load is still a real bell (ruled 2026-12-24)', () => {
+    expect(nextKettlebellLoadKg(48)).toBe(52);
+    expect(nextKettlebellLoadKg(52)).toBe(56);
   });
 
   test('a non-positive or non-finite load has no next bell', () => {
@@ -109,11 +109,9 @@ describe('resolveLoadIncrement on kettlebell equipment', () => {
     expect(15 + kb(15)).toBe(16);
   });
 
-  test('above the top bell it falls back to the ordinary increment behaviour', () => {
-    // 48 kg has no next bell: incrementKg 2.5, capped at 5% of 48 (2.4),
-    // then rounded onto the 0.25 grid - exactly the pre-ladder path.
-    expect(kb(48)).toBe(2.5);
-    expect(kb(60)).toBe(2.5);
+  test('above the ladder it steps to the next bell, never 48 -> 50.5 (ruled 2026-12-24)', () => {
+    expect(kb(48)).toBe(4);
+    expect(kb(60)).toBe(4);
   });
 
   test('the raw free-text equipment string is accepted as well as the category', () => {

@@ -75,6 +75,7 @@ import {
   getOpenEdPatternFlag, getWorkoutSetsSince, getExerciseLookup, updateMorningWeightById,
   deleteMorningWeightById, logMorningWeight, getNutritionTargets, getLatestCoachOutput,
 } from '../lib/database';
+import { holdWeighInDelete, isWeighInDeleteHeld, releaseWeighInDelete } from '../lib/heldWeighInDeletes';
 import { keepFigureWithUnit } from '../lib/progress/progressHome';
 import { logError } from '../lib/errorLog';
 import { deriveRecomp, buildRecompShareParams, recompLines } from '../lib/recompReframe';
@@ -955,6 +956,7 @@ export default function BodyMetricsScreen() {
       pendingDeletesRef.current.delete(entry.id);
       deleteEntry(entry);
     }, UNDO_MS);
+    holdWeighInDelete([...entry.logIds, ...entry.morningIds]);
     pendingDeletesRef.current.set(entry.id, { timer, entry });
     setEntries((prev) => prev.filter((e) => e.id !== entry.id));
     closeForm();
@@ -968,6 +970,7 @@ export default function BodyMetricsScreen() {
           if (!held) return;
           clearTimeout(held.timer);
           pendingDeletesRef.current.delete(entry.id);
+          releaseWeighInDelete([...entry.logIds, ...entry.morningIds]);
           loadAll();
         },
       },
@@ -979,12 +982,16 @@ export default function BodyMetricsScreen() {
       // BM-2: the day's weigh-in leaves the history AND the trend. The log rows
       // are tombstoned (so the delete syncs) and so is the day's morning
       // weight, through the existing deleteMorningWeightById.
+      // A row saved again since the delete was asked for (from Today, say)
+      // holds a new weigh-in and stays.
       let removed = false;
       for (const id of entry.logIds) {
+        if (!isWeighInDeleteHeld(id)) { removed = true; continue; }
         if (await deleteBodyMetric(user.id, id)) removed = true;
       }
       if (Number(entry.body_weight) > 0) {
         for (const id of entry.morningIds) {
+          if (!isWeighInDeleteHeld(id)) { removed = true; continue; }
           if (await deleteMorningWeightById(user.id, id)) removed = true;
         }
       }
@@ -994,6 +1001,7 @@ export default function BodyMetricsScreen() {
       logError('BodyMetricsScreen.deleteEntry', e, { entryId: entry.id });
       toast.show('Could not delete. Try again.', { variant: 'error' });
     }
+    releaseWeighInDelete([...entry.logIds, ...entry.morningIds]);
     await loadAll();
     // A save or delete can raise or clear the ED flag: re-read it (N7).
     readSafety();

@@ -1352,7 +1352,7 @@ export default function FoodSearchScreen({ navigation, route }) {
         setLoggingMealId(null);
         return;
       }
-      await logFoodEntry(userId, buildFoodEntryPayload({
+      const entryId = await logFoodEntry(userId, buildFoodEntryPayload({
         entryDate,
         mealSlot,
         foodRef: s.foodRef,
@@ -1364,6 +1364,10 @@ export default function FoodSearchScreen({ navigation, route }) {
         foodRef: s.foodRef,
         quantityG: s.quantityG,
       })).catch((err) => { logError('FoodSearchScreen.logSuggestedFood.slotRecent', err, { mealSlot }); }); // derived memory only; never fail the log
+      toast.show(`${cand.name ?? 'Food'} added to ${slotName(mealSlot)}.`, {
+        variant: 'undo',
+        action: { label: 'Undo', onPress: async () => { await deleteFoodEntry(entryId, userId); } },
+      });
       navigation.goBack();
     } catch (e) {
       logError('FoodSearchScreen.logSuggestedFood', e, { foodRef: s.foodRef });
