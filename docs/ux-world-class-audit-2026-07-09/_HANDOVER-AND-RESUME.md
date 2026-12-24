@@ -1,6 +1,9 @@
 # UX world-class audit — handover and resume note
 
 ===============================================================================
+## 2026-12-24 (PC, before dawn) - FIFTH EMULATOR PASS: SCREEN READER, REDUCED MOTION, CONTRAST
+**ON MAIN. VERSION 4.6.0. NO BUILD STARTED.** TalkBack run with real speech across the app and Community; faults fixed and re-heard. The shared sheet changed (footer sizing, reduced motion, hidden from the reader as a control): CHECK SHEETS FIRST ON iPhone (checklist 188 to 190). Weigh-in wording, Coach and check-in copy, dropdown placeholder, blank workout. Evidence `docs/ux-review.md` 3.12; founder items 40 and 41; checklist 188 to 193; rulings D264. Not checked: iPhone, VoiceOver, a real phone.
+===============================================================================
 ## 2026-12-24 (PC, small hours) - FOURTH EMULATOR PASS, CHECKLIST 118 TO 134 RUN
 **ON MAIN. VERSION 4.6.0 (iOS build 17). NO BUILD STARTED.** Every remaining Community screen walked with a joined account (Moderation excepted, moderator-only). Checklist 118 to 134 run on the Android emulator and recorded in `docs/ux-review.md` 3.11. Fixed and seen: lift target and plan archive wait for Undo and leave the list at once; toast clears the Android keyboard; Back after a cross-tab open returns to the caller; Sync now never says safe after a failed round; Coach block drops its Loading label. Founder items 35 to 40 in section 5; checklist 177 to 184. Lead rulings D263. Not checked: iPhone, a real phone, screen readers; the open-flag half of 131; Then also fixed and seen: Nutrition and Today roll over at midnight with the screen on; Sync now answers at once offline; blank-workout rest readout and button; toast clear of the Return to workout bar (checklist 185 to 187).
 ===============================================================================

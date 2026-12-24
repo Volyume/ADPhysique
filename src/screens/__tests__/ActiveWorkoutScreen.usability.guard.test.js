@@ -486,7 +486,8 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
 
   test('long workout utility sheets are scroll-safe on phone screens', () => {
     expect(SHEETS).toContain("import BottomSheet from '../../BottomSheet';");
-    expect(SHEETS).toContain('function WorkoutSheetScroll');
+    // RE-PINNED (2026-12-24): the sheet's own list could not be scrolled by touch, so the utility sheets use the shared scroll body.
+    expect(SHEETS).toMatch(/function WorkoutBottomSheet[\s\S]*?<BottomSheet[^>]*\sscroll\s*>/);
     expect(SHEETS).toContain('function WorkoutBottomSheet');
     expect(SHEETS).toContain('<BottomSheet');
     // RE-PINNED (19 Dec 2026): the Reorder sheet merged into the Exercises sheet, so one fewer WorkoutBottomSheet (was 3).

@@ -236,6 +236,7 @@ jest.mock('react-native-gesture-handler', () => {
   return {
     GestureHandlerRootView: passthrough('GHRoot'),
     GestureDetector: passthrough('GestureDetector'),
+    ScrollView: passthrough('GHScrollView'),
     Gesture: { Pan: () => gestureStub, Tap: () => gestureStub, LongPress: () => gestureStub },
     PanGestureHandler: passthrough('PanGH'),
     TapGestureHandler: passthrough('TapGH'),

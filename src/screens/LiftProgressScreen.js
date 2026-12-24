@@ -57,6 +57,9 @@ const space = redesignTokens.space;
 // thing under the controls rather than several screens down (F-239). Tap a
 // lift for its full chart, PRs and goal on ExerciseDetail.
 
+// Drawn for the eye only: a screen reader hears the same words from the panel that holds them.
+const NOT_READ = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' };
+
 // A lift is at a recent best when its latest session is its best estimated max
 // to date (and it has been trained more than once, so "best" means something).
 function isRecentBest(row) {
@@ -499,7 +502,7 @@ export default function LiftProgressScreen({ navigation, route }) {
         style={styles.searchBar}
         value={query}
         onChangeText={setQuery}
-        placeholder="Search exercises..."
+        placeholder="Search exercises"
         accessibilityLabel="Search lifts"
       />
       <View testID="lift-filter-row" style={styles.filterRow}>
@@ -822,12 +825,13 @@ function WeightLiftedHero({ series, units, onMakeCard }) {
   const unit = unitLabel(units === 'lbs' ? 'lbs' : 'kg');
   return (
     <Card style={styles.endsInRow} accessibilityLabel={`Weight lifted. ${weekLabel}: ${kg(active.value, { units: unit })}.`}>
-      <Type role="label" tone="muted">Weight lifted</Type>
-      <View style={styles.heroValueRow}>
+      {/* The panel's own label says these, so they and the axis ends are not read again. */}
+      <Type role="label" tone="muted" {...NOT_READ}>Weight lifted</Type>
+      <View style={styles.heroValueRow} {...NOT_READ}>
         <Type role="stat">{formatNumber(isPoundUnit(unit) ? Math.round(loadIn(active.value, unit)) : active.value)}</Type>
         <Type role="value" tone="muted">{unit}</Type>
       </View>
-      <Type role="detail" tone="muted">{weekLabel}</Type>
+      <Type role="detail" tone="muted" {...NOT_READ}>{weekLabel}</Type>
       <View
         style={styles.heroChartSlot}
         onLayout={e => setChartW(Math.round(e.nativeEvent.layout.width))}
@@ -845,7 +849,7 @@ function WeightLiftedHero({ series, units, onMakeCard }) {
           />
         )}
       </View>
-      <View style={styles.heroAxisRow}>
+      <View style={styles.heroAxisRow} {...NOT_READ}>
         <Type role="detailSmall" tone="muted">{`${series.length - 1} ${plural(series.length - 1, 'week')} ago`}</Type>
         <Type role="detailSmall" tone="muted">this week</Type>
       </View>

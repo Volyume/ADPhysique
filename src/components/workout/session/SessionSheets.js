@@ -29,30 +29,12 @@ import { plural } from '../../../lib/displayFormat';
 
 const pv = redesignTokens;
 
-// D35: scrollRef/onScroll/onContentSizeChange are optional and undefined
-// for every sheet except the reorder sheet below -- they come straight
-// from that sheet's useDragAutoScrollBridge() call and are otherwise a
-// no-op (RN ignores undefined ref/onScroll/onContentSizeChange props).
-function WorkoutSheetScroll({ children, scrollRef, onScroll, onContentSizeChange }) {
-  return (
-    <ScrollView
-      ref={scrollRef}
-      onScroll={onScroll}
-      onContentSizeChange={onContentSizeChange}
-      scrollEventThrottle={onScroll ? 16 : undefined}
-      style={styles.sheetScroll}
-      contentContainerStyle={styles.sheetScrollBody}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-    >
-      {children}
-    </ScrollView>
-  );
-}
-
+// The shared sheet's own scroll body (`scroll`), never a list of our own inside
+// it: a nested ScrollView lost every drag to the sheet's pan gesture, so the rows
+// below the fold could not be reached (seen on the emulator, 2026-12-24). The one
+// View keeps the body's gap from opening between the head and the rows.
 function WorkoutBottomSheet({
   visible, onClose, accessibilityLabel, keyboardAvoiding = false, children,
-  scrollRef, onScroll, onContentSizeChange,
 }) {
   return (
     <BottomSheet
@@ -60,10 +42,9 @@ function WorkoutBottomSheet({
       onClose={onClose}
       keyboardAvoiding={keyboardAvoiding}
       accessibilityLabel={accessibilityLabel}
+      scroll
     >
-      <WorkoutSheetScroll scrollRef={scrollRef} onScroll={onScroll} onContentSizeChange={onContentSizeChange}>
-        {children}
-      </WorkoutSheetScroll>
+      <View>{children}</View>
     </BottomSheet>
   );
 }
@@ -763,9 +744,6 @@ export default SessionSheets;
 // Layout only. Colour and type come from the shared parts above; every number
 // is on the spacing scale.
 const styles = StyleSheet.create({
-  sheetScroll: { maxHeight: 560 },
-  // Spacing pass (lead ruling 2026-12-23): no side padding here, BottomSheet already pads by the page gutter.
-  sheetScrollBody: { paddingBottom: pv.space.lg },
   explainer: { marginTop: pv.space.xs },
   rows: { marginTop: pv.space.sm },
   groupHead: { marginTop: pv.space.md, marginBottom: pv.space.xs },

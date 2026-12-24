@@ -62,7 +62,8 @@ export default function PromptCard({
   // A prompt with a title reads its line as the muted detail; a one-line notice reads it as the body line.
   const muted = t.colors.textMuted;
   const line_ = designRole(title ? 'detail' : 'sub', title ? muted : t.colors.textPrimary);
-  const spoken = accessibilityLabel || [title, line].filter(Boolean).join('. ');
+  // A title that ends in its own mark ("...first?") takes no full stop after it.
+  const spoken = accessibilityLabel || [title, line].filter(Boolean).join('. ').replace(/([?!.])\. /g, '$1 ');
   const copy = (
     <View
       style={[styles.copy, stackedBody && styles.copyStacked]}

@@ -1479,7 +1479,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
             error={sleepOutOfRange(sleepHours) ? 'Enter 0 to 24 hours.' : null}
             accessibilityLabel="Average sleep hours"
             keyboardType="decimal-pad"
-            placeholder="7.5"
+            placeholder="e.g. 7.5"
             placeholderTextColor={t.colors.textMuted}
             returnKeyType="done"
             maxLength={4}
@@ -1664,6 +1664,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
                         prev.includes(muscle) ? prev.filter(m => m !== muscle) : [...prev, muscle],
                       )
                     }
+                    accessibilityRole="checkbox"
                     accessibilityLabel={muscle}
                     style={styles.muscleChip}
                   />

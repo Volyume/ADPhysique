@@ -617,3 +617,7 @@ workflow survives as a fallback.
 ## LATE PASS 2026-12-23 (fourth emulator pass)
 
 Landed: lift target waits for Undo; toast clears the Android keyboard; Back after a cross-tab open returns to the caller; Sync now never says safe when it could not sync; Coach block drops its Loading label. Remaining Community screens and checklist 118 to 131 and 133 recorded in docs/ux-review.md 3.11; founder items 35 to 39 in section 5; checklist 177 to 183. Not done from this PC: iPhone, a real phone, screen readers; the open-flag half of 131.
+
+## FIFTH PASS 2026-12-24 (screen reader, reduced motion, contrast)
+
+Landed: TalkBack faults across the app and Community fixed and re-heard; food sheet Add button on screen; sheets close with animations off; switch rows; weigh-in wording; Coach and check-in copy; dropdown placeholder. Evidence docs/ux-review.md 3.12, checklist 188 to 193, D264. First iPhone check: sheets (188 to 190). Not done from this PC: iPhone, VoiceOver, a real phone.

@@ -13142,3 +13142,17 @@ Follows the second half of D257 (the founder: "Consider any points of contention
 4. The tab history trim reads the navigator state after the opened screen has joined its stack, so Back after a
    cross-tab open returns to the caller. The D261 Back-to-Today rule is unchanged.
 All reversible. None touches the coaching engine, the safety system, the screener or the schema.
+
+## D264 (2026-12-24, lead rulings under D260; evidence in `docs/ux-review.md` section 3.12)
+
+1. A sheet's pinned footer is part of the sheet's height and is drawn over the foot of the scroll area.
+2. Reduced motion on a sheet is a zero-length animation, and the phone's own setting counts as well as the app's.
+3. A sheet's surface and grab bar are not screen reader stops. Undo and error toasts are announced.
+4. A filled text box gives its name in the accessibility hint, because TalkBack drops the label of a filled box.
+5. A switch row flips on a touch anywhere on the row.
+6. Today's weigh-in tile is labelled "Days weighed". The 7 (trend), 3 (first review) and 14 (maintenance) figures are
+   different things and stay.
+7. Coach, when a check-in is saved but there is too little data for a review, says "Your coach needs a bit more data
+   before your first one." Screen copy only: the engine's rule, its outputs and the calm-mode copy are unchanged.
+8. The dropdown placeholder uses the muted-text token, as other placeholders do. No colour was added.
+All reversible. None touches the coaching engine, the safety system, the screener or the schema.

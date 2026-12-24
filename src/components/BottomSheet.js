@@ -378,6 +378,7 @@ export default function BottomSheet({
     dismissingFromPropRef.current = true;
     if (visibleRef.current && !closeReportedRef.current) {
       closeReportedRef.current = true;
+      Keyboard.dismiss();
       onClose?.();
     }
   }, [onClose]);
@@ -389,6 +390,7 @@ export default function BottomSheet({
   // panel finishes sliding away).
   const handleBackdropPress = useCallback(() => {
     closeReportedRef.current = true;
+    Keyboard.dismiss();
     onClose?.();
   }, [onClose]);
 
@@ -413,6 +415,7 @@ export default function BottomSheet({
     if (Platform.OS !== 'android' || !visible) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       closeReportedRef.current = true;
+      Keyboard.dismiss();
       onClose?.();
       return true;
     });
@@ -449,7 +452,9 @@ export default function BottomSheet({
       keyboardShouldPersistTaps: 'handled',
     }
     : {
-      style: [styles.body, { paddingHorizontal: gutter, paddingTop: topPadding, paddingBottom: bottomPadding }, contentContainerStyle],
+      // Capped like the sheet itself (less its handle), so a list inside the body shrinks and scrolls instead of
+      // running off the bottom of the screen.
+      style: [styles.body, { maxHeight: maxDynamicContentSize - spacing.xl, paddingHorizontal: gutter, paddingTop: topPadding, paddingBottom: bottomPadding }, contentContainerStyle],
     };
 
   return (

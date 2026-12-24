@@ -39,6 +39,9 @@ import { usePageSide } from '../components/Page';
 import { FlashList } from '@shopify/flash-list';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+// The list inside the sheet is gesture-handler's: react-native's own lost every
+// drag to the sheet's pan gesture and could not be scrolled (2026-12-24).
+import { ScrollView as SheetScrollView } from 'react-native-gesture-handler';
 import { useFocusEffect } from '@react-navigation/native';
 import { spacing, redesignTokens, withAlpha } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
@@ -2104,7 +2107,7 @@ export default function FoodSearchScreen({ navigation, route }) {
           <Type role="sheetTitle" style={styles.plateModalTitle} accessibilityRole="header">Selected foods ({plate.length})</Type>
           <DismissButton box label="Close" onPress={() => setShowPlate(false)} />
         </View>
-        <ScrollView style={styles.plateList}>
+        <SheetScrollView style={styles.plateList}>
           {plate.map((it) => (
             <View key={it.key} style={[styles.plateItem, { borderBottomColor: t.colors.borderSubtle }]}>
               <View style={styles.plateItemText}>
@@ -2119,7 +2122,7 @@ export default function FoodSearchScreen({ navigation, route }) {
               <DismissButton box label={`Remove ${it.food.name}`} onPress={() => removeFromPlate(it.key)} />
             </View>
           ))}
-        </ScrollView>
+        </SheetScrollView>
         <View style={styles.plateModalActions}>
           <Button
             title="Clear"

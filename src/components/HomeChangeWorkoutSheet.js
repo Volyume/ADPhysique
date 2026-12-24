@@ -1,5 +1,8 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
+// The list inside the sheet is gesture-handler's: react-native's own lost every
+// drag to the sheet's pan gesture and could not be scrolled (2026-12-24).
+import { ScrollView } from 'react-native-gesture-handler';
 import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, fontSize, fontWeight, spacing, radius, withAlpha, alpha, type, iconSize, fontFamily } from '../styles/theme';
@@ -158,9 +161,7 @@ function HomeChangeWorkoutSheet({
         {/* Fixed title/sub above, fixed Cancel below, scrollable picker list
             in between -- same three-region layout the old Modal had, kept
             deliberately rather than letting BottomSheet's own `scroll` prop
-            put Cancel inside the scroll area (same nested-ScrollView pattern
-            ActiveWorkoutScreen's WorkoutSheetScroll already uses inside a
-            non-scroll BottomSheet). */}
+            put Cancel inside the scroll area. */}
         <ScrollView style={styles.pickerScroll} showsVerticalScrollIndicator={false}>
           {displayWorkout?.routine?.id ? (
             <TouchableOpacity

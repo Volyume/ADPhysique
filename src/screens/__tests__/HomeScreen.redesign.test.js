@@ -210,6 +210,7 @@ jest.mock('react-native-gesture-handler', () => {
   return {
     GestureHandlerRootView: passthrough('GHRoot'),
     GestureDetector: passthrough('GestureDetector'),
+    ScrollView: passthrough('GHScrollView'),
     Gesture: { Pan: () => gestureStub, Tap: () => gestureStub, LongPress: () => gestureStub },
     PanGestureHandler: passthrough('PanGH'),
     TapGestureHandler: passthrough('TapGH'),
@@ -820,7 +821,7 @@ describe('Today, redesigned: the safety states (S15, Today rows 1 and 2)', () =>
     // The week rings (CEO ruling C2): both, with the weigh-ins ring drawn.
     expect(byTestID(tree, 'today-week-sessions').length).toBeGreaterThan(0);
     expect(byTestID(tree, 'today-week-weighIns').length).toBeGreaterThan(0);
-    expect(text).toMatch(/Weigh-ins/);
+    expect(text).toMatch(/Days weighed/);
     // The coaching rows (D2): the latest review is a date, with no figure.
     expect(byTestID(tree, 'today-latest-review').length).toBeGreaterThan(0);
     expect(byTestID(tree, 'today-next-checkin').length).toBeGreaterThan(0);

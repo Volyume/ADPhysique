@@ -141,7 +141,7 @@ export function SetCell({ set, number, units = 'kg', highlighted = false, captio
   const measure = measured ? lockupSet({ weight: set.weight, reps: set.reps }, { units, exerciseType: kind }) : '';
   const rirText = set.rir != null ? ` · RIR\u00A0${set.rir}` : '';
   const failedText = set.failed ? ' · not completed' : '';
-  const label = measured ? `Set ${number}, ${measure}${caption ? `. ${caption}` : ''}` : `Set ${number}, ${weightText(set.weight, units)} for ${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}${set.rir != null ? `, ${set.rir} reps in reserve` : ''}${set.failed ? ', not completed' : ''}${caption ? `. ${caption}` : ''}`;
+  const label = measured ? `Set ${number}, ${measure}${set.failed ? ', not completed' : ''}${caption ? `. ${caption}` : ''}` : `Set ${number}, ${weightText(set.weight, units)} for ${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}${set.rir != null ? `, ${set.rir} reps in reserve` : ''}${set.failed ? ', not completed' : ''}${caption ? `. ${caption}` : ''}`;
   return (
     <View style={{ flex: 1 }} testID={testID}>
       <View
@@ -155,7 +155,8 @@ export function SetCell({ set, number, units = 'kg', highlighted = false, captio
         ]}
       >
         {/* Inside a filled panel (a previous session opened in place) the cell is a step up, so it still reads. */}
-        <Panel style={[{ paddingVertical: pv.space.sm, paddingHorizontal: pv.space.sm }, inPanel && t.resolvedTheme !== 'light' && { backgroundColor: t.colors.surface2 }]}>
+        {/* The cell's one label says all of this, so the figure inside is not a second stop. */}
+        <Panel accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[{ paddingVertical: pv.space.sm, paddingHorizontal: pv.space.sm }, inPanel && t.resolvedTheme !== 'light' && { backgroundColor: t.colors.surface2 }]}>
           <Type role="detailSmall" tone="muted">{`Set ${number}`}</Type>
           {/* The weight and its unit from the one producer, at the one figure size ("75 kg", as the approved PDF): the
               unit is no longer set small beside the number (LOC-1083, X3). DisplayFigure wraps the unit under the

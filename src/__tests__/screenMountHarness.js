@@ -270,6 +270,7 @@ jest.mock('react-native-gesture-handler', () => {
   return {
     GestureHandlerRootView: passthrough('GHRoot'),
     GestureDetector: passthrough('GestureDetector'),
+    ScrollView: passthrough('GHScrollView'),
     // Native: the share screen hands its page scroll to the gesture system
     // (2026-09-26) so a drag on the photo never scrolls the page.
     Gesture: {

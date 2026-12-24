@@ -23,7 +23,10 @@
  *
  * Row: { key, label, detail, trailing, onPress, testID, a11y, icon }
  */
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+// The list inside the sheet is gesture-handler's: react-native's own lost every
+// drag to the sheet's pan gesture and could not be scrolled (2026-12-24).
+import { ScrollView } from 'react-native-gesture-handler';
 import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import BottomSheet from '../../BottomSheet';
 import Button from '../../Button';
@@ -78,9 +81,9 @@ export function RowsSheet({ visible, onClose, title, subtitle, rows, footerRows 
           ) : null}
         </View>
         {subtitle ? <Type role="detail" tone="muted" style={styles.subtitle}>{subtitle}</Type> : null}
-        <ScrollView style={styles.rows} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <View style={styles.actionRows}>
           {rows.map((row) => <Row key={row.key} row={row} onClose={onClose} />)}
-        </ScrollView>
+        </View>
         {footerRows.length > 0 ? (
           <View style={styles.footer}>
             {footerRows.map((row) => <Row key={row.key} row={row} onClose={onClose} />)}
@@ -246,6 +249,7 @@ const styles = StyleSheet.create({
   titleText: { flex: 1, minWidth: 0 },
   close: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', marginRight: -12 },
   subtitle: { marginTop: pv.space.xs },
+  actionRows: { marginTop: pv.space.sm },
   rows: { marginTop: pv.space.sm, maxHeight: 480, flexGrow: 0, flexShrink: 1 },
   row: {
     minHeight: 56,

@@ -397,6 +397,44 @@ Also fixed and seen: the Coach block kept a "Loading" label for TalkBack after i
 
 Last small faults from the walk, fixed and seen: a blank workout showed a rest time of 1:30 whatever the rest length was set to (it now shows the real length); its Add exercise button sat off-centre; a toast could sit over the "Return to workout" bar (seen clear with the sync toast, not with Undo).
 
+### 3.12 Fifth emulator pass: screen reader, reduced motion, contrast, and the found-not-fixed list (2026-12-24)
+
+Android emulator with TalkBack switched on and its speech read from the log, so "heard" below means the words TalkBack actually said. VoiceOver and an iPhone were not available.
+
+| Found | Changed | Evidence |
+| --- | --- | --- |
+| Every sheet stopped a screen reader on "Bottom Sheet, slider" and "handle, slider" before its content | Neither is a control; both are hidden from the reader | Heard |
+| Prompt cards and switch rows said their words twice | Grouped once | Heard |
+| Deleting a food said nothing, so Undo was unknown | Undo and error toasts are announced | Heard |
+| Workout summary figures were read again as "disabled edit box"; rating anchors repeated | Hidden duplicates | Heard |
+| A filled text box lost its name ("30, edit box") | The name is given in the hint ("Set 2 weight, in kilograms") | Heard on weight and food amount; reps and other forms not heard |
+| Diary summary read twice | Once | Heard |
+| Community: post and connection rows read twice; dimmed buttons and a blank avatar had no name; Respect did not say its count | Fixed | Heard |
+| "First lift logged" announced with its opening twice | Once | Tests only |
+| **Food sheet: "Add to Meal" sat below the screen on a short sheet, with no way to scroll to it** (a sheet with a pinned footer was sized without it; a long one could not be scrolled by touch) | The footer is part of the sheet's height, drawn over the foot of the scroll area, and stays above the keyboard | Seen on add, edit and curated-meal sheets |
+| With the phone's animations off a sheet never reported opening, so it did not close (Finish workout left "Leave workout" on top) | Reduced motion is a zero-length animation the sheet still reports; the phone's own setting is followed as well as the app's | Seen |
+| Switches were 27 dp targets | The whole row flips the switch | Seen |
+| Back link from dietary needs said "Coach" when opened from the diary | It names the tab you came from | Seen |
+| Today's weigh-in tile ("4 of 7") read like a requirement beside the 7 a trend needs and the 3 a first review needs | The tile says "Days weighed"; the other numbers each already say what they count towards and are different things, so they stay | Seen |
+| Body metrics said the weigh-in shortfall twice | Once | Seen |
+| Dropdown placeholder used the disabled-text token (2.6 to 4.0 to 1) | The muted-text token other placeholders use | Seen |
+| Check-in intro said "keep your targets the same" twice | Once (screen copy, not engine output) | Tests only |
+| Coach after a first check-in with too little data still said the first review "follows your first check-in" | "Your coach needs a bit more data before your first one." The engine's rule and calm-mode copy are unchanged | Seen |
+| Blank workout header sat at the screen edges | Page side padding | Seen |
+| Messages said "Connect with someone" to a person with a connection | A true line for that case | Seen and heard |
+
+Passed with TalkBack and left alone: Today, Train, Progress, Coach, Settings root, the finish dialog, food search, the weigh-in sheet, the logger's names and states, the rest timer, Appearance, the diary, Community tabs, feed, comment box, profile, group chat and avatar picker.
+
+**Contrast, Graphite (the default), text on background / surface / surface2 / surface3:** primary text 13.9 / 12.2 / 10.6 / 9.2; muted text and placeholders 7.3 / 6.4 / 5.6 / 4.8; accent 8.5 / 7.5 / 6.5 / 5.6. All pass 4.5 to 1. Disabled text is 4.0 down to 2.6, which the standard allows for disabled controls. Light theme (not the default): muted text at least 4.7; the accent is 1.5 to 2.0 on light surfaces, too faint for an icon (section 5 item 41).
+
+**Reduced motion (phone animations off):** tabs, the logger, the rest timer and sheets all draw and close.
+
+Not reproduced, so not changed: the keyboard covering Password on sign-in, and the Coach tab ignoring taps after a cold start (each tried several times on the second emulator).
+
+**Sheets, after the shared sheet changed:** fifteen sheets were opened, scrolled and closed by drag, backdrop and Back, five of them again with the phone's animations off and three with the app's Reduce motion on. All passed except one, which was a separate fault already in the app: the workout "More" sheet would not scroll, so the rows under "Workout note" could not be reached (a plain list inside a sheet lost every drag to the sheet). Fixed for every sheet built that way (More, Exercises with drag-reorder, Today's Workout options, shopping list, set type, swap meal and food, repeat day, plate); the first four were seen scrolling to their last row, and drag-reorder still works. A sheet now also puts the keyboard away when it closes.
+
+**Last screen-reader sweep (heard):** weekly check-in (a disabled button's reason read once, muscles as tick boxes), Progress (the bodyweight chart is one stop that says its headline; recovery rows and the sets card say their figures), Train (plan day rows and exercise prescriptions), History and the summary (a set row says exercise, weight and reps), sign-in (an empty-field error is now announced), Appearance, and Welcome with animations off. Left: a sheet's title is read twice; swap picker rows do not say the muscle (pinned by a test); Plan library not heard; focus moves after sheets mostly untested.
+
 ## 4. Journeys
 
 Six core journeys are now walked end to end by the render harness
@@ -520,13 +558,12 @@ Recorded, not asked mid-work. None blocks anything.
     someone" when you already have a connection.
 39. **Calm mode still shows the check-in weight question and Morning weight.** Safety system, not touched.
 
-40. **Found, not fixed** (not decisions; small, none blocks a release): a never-run saved plan is labelled
-    "Previous" in the Plan library; after a first check-in Coach still says the first review "follows your first
-    check-in" (with item 34); the check-in intro says "keep your targets the same" twice; on sign-in the keyboard
-    covers Password while the email is typed (it scrolls); a never-run plan cannot be told from a used one (no
-    stamp is stored, so "Previous" stays); the blank workout's header sits at the screen edges; in calm mode Body metrics still titles a group "Photos and units" with only units in it;
-    straight after a cold start the Coach tab ignored the first taps; the focus box round an unselected "Guide" tab
-    on an exercise page is the emulator's keyboard focus ring.
+40. **Found, not fixed** (not decisions; small, none blocks a release): a never-run plan cannot be told from a used
+    one (no stamp is stored, so "Previous" stays); "Confirm it" shows on a gym you added yourself (the server does not
+    say who added it); in calm mode Body metrics titles a group "Photos and units" with only units in it (safety
+    system); a sheet's name is read and then its heading; Community hub's back button says only "Go back".
+41. **Light theme accent** is 1.5 to 2.0 to 1 on light surfaces. Dark is the default and passes; a darker accent for
+    the light theme is a colour decision, so it is yours.
 
 ## 6. What needs a real phone or an emulator
 

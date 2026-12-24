@@ -541,7 +541,8 @@ function MuscleRecoveryRow({
       >
         {/* F-432: the name and its percent are a LabelValueRow, so at 200% the percent drops under
             the name instead of overlapping it. */}
-        <View style={styles.rowTop}>
+        {/* The row's own label says the name and percent, so they are not a second stop. */}
+        <View style={styles.rowTop} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <View style={styles.rowTopText}>
             <LabelValueRow label={name} value={estimatedPercentText} stackAtLarge />
           </View>

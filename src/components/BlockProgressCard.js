@@ -96,6 +96,12 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
   // lead ruling 2026-12-23).
   const endsInRow = hiddenCount > 0 || showAll;
 
+  // The pressable card is one stop for a screen reader, so its name carries the figures it draws.
+  const spoken = [
+    headerText, sessionsText, finishedText,
+    ...visibleRows.map((p) => `${p.label}: ${p.actual} of ${p.planned} sets so far`),
+  ].filter(Boolean).map((part) => String(part).replace(/[.\s]+$/, '')).join('. ');
+
   const cardContent = (
     <>
       {sessionsText ? <Text style={[styles.finished, live.finished]} testID="block-progress-sessions">{sessionsText}</Text> : null}
@@ -159,7 +165,7 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
           style={[styles.card, live.card, t.redesign && styles.panel, endsInRow && styles.endsInRow]}
           onPress={onPress}
           accessibilityRole="button"
-          accessibilityLabel={headerText}
+          accessibilityLabel={spoken}
           accessibilityHint="Opens weekly volume by muscle"
         >
           {cardContent}

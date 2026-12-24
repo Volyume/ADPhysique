@@ -32,6 +32,7 @@ const factory = () => stub;
 module.exports = {
   __esModule: true,
   GestureDetector: passthrough('GestureDetector'),
+  ScrollView: passthrough('ScrollView'),
   GestureHandlerRootView: passthrough('GestureHandlerRootView'),
   Gesture: {
     Pinch: factory,

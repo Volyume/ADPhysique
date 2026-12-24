@@ -855,7 +855,8 @@ export default function PlanDetailScreen({ navigation, route }) {
                         <Press
                           style={styles.workoutBody}
                           onPress={() => navigation.navigate('RoutineDetail', { routineId: routine.id })}
-                          label={`Edit ${routine.name}`}
+                          // The row is one stop, so its name carries the day's place and what is in it.
+                          label={[`Edit ${routine.name}`, `Workout ${i + 1} of ${workouts.length}`, exerciseCounts[routine.id] ? `${exerciseCounts[routine.id]} ${exerciseCounts[routine.id] === 1 ? 'exercise' : 'exercises'}` : 'No exercises yet', ...(circuitGroups[routine.id] ?? []).map((group) => formatCircuitPreviewLine(group))].join('. ')}
                         >
                           <WorkoutRowBody routine={routine} index={i} exerciseCounts={exerciseCounts} circuitGroups={circuitGroups} />
                         </Press>

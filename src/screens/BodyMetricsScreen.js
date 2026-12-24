@@ -1460,7 +1460,10 @@ export default function BodyMetricsScreen() {
               ]}
             />
             {note ? <Role role="detail" muted>{note}</Role> : null}
-            {policy.show.takeaway && takeaway ? <Role role="body" muted>{takeaway}</Role> : null}
+            {/* The chart already says the takeaway, so the printed line is not read a second time. */}
+            {policy.show.takeaway && takeaway ? (
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Role role="body" muted>{takeaway}</Role></View>
+            ) : null}
             {policy.show.actions && formMode !== 'weight' ? <NavRow inPanel icon="plus" label="Log weight" chevron={false} onPress={() => openNew('weight')} /> : null}
             </View>
           </>

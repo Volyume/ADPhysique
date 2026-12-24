@@ -42,7 +42,7 @@
 // folds "Personal record" into the scrub announcement for a marked point.
 
 import React, { useMemo, useRef, useState } from 'react';
-import { View, StyleSheet, AccessibilityInfo, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, AccessibilityInfo, useWindowDimensions, Platform } from 'react-native';
 import Text from './Text';
 import Svg, {
   Path, Line, Circle, Rect, Text as SvgText, Defs, LinearGradient, Stop,
@@ -317,7 +317,8 @@ export default function VolyumeChart({
   function describePoint(idx) {
     const core = pointCore(idx);
     if (!core) return resolvedA11yLabel || '';
-    return resolvedA11yLabel ? `${resolvedA11yLabel}. ${core}` : core;
+    // Android already reads the label and the value as one description, so the name is not said twice there.
+    return resolvedA11yLabel && Platform.OS !== 'android' ? `${resolvedA11yLabel}. ${core}` : core;
   }
 
   // Line-variant adjustable control: current selection defaults to the most

@@ -258,9 +258,11 @@ describe('AX-02: adjustable chart, accessibilityValue and "View data" list', () 
     expect(adjustable(tree).props.accessibilityLabel).toBe('Explicit label');
   });
 
-  test('accessibilityValue defaults to the most recent point, folding in the series name', () => {
+  // Android reads the label and the value as one description, so the series name is the label's alone there.
+  test('accessibilityValue defaults to the most recent point; the series name is the label, said once', () => {
     const tree = create(<VolyumeChart data={DATA} width={WIDTH} height={HEIGHT} accessibilitySummary="Weight trend chart" />);
-    expect(adjustable(tree).props.accessibilityValue).toEqual({ text: 'Weight trend chart. 10 Jan, 79.1' });
+    expect(adjustable(tree).props.accessibilityLabel).toBe('Weight trend chart');
+    expect(adjustable(tree).props.accessibilityValue).toEqual({ text: '10 Jan, 79.1' });
   });
 
   test('a Personal best point folds into accessibilityValue', () => {
@@ -270,7 +272,7 @@ describe('AX-02: adjustable chart, accessibilityValue and "View data" list', () 
         accessibilitySummary="Weight trend chart" highlightIndices={[2]}
       />,
     );
-    expect(adjustable(tree).props.accessibilityValue.text).toBe('Weight trend chart. 10 Jan, 79.1, Personal record');
+    expect(adjustable(tree).props.accessibilityValue.text).toBe('10 Jan, 79.1, Personal record');
   });
 
   test('decrement moves the selection backwards and updates accessibilityValue', () => {
@@ -278,7 +280,7 @@ describe('AX-02: adjustable chart, accessibilityValue and "View data" list', () 
     act(() => {
       adjustable(tree).props.onAccessibilityAction({ nativeEvent: { actionName: 'decrement' } });
     });
-    expect(adjustable(tree).props.accessibilityValue.text).toBe('Weight trend chart. 79.8');
+    expect(adjustable(tree).props.accessibilityValue.text).toBe('79.8');
   });
 
   test('increment clamps at the last point (does not run past the end)', () => {
@@ -286,7 +288,7 @@ describe('AX-02: adjustable chart, accessibilityValue and "View data" list', () 
     act(() => {
       adjustable(tree).props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } });
     });
-    expect(adjustable(tree).props.accessibilityValue.text).toBe('Weight trend chart. 10 Jan, 79.1');
+    expect(adjustable(tree).props.accessibilityValue.text).toBe('10 Jan, 79.1');
   });
 
   test('an unrecognised action name is ignored', () => {
@@ -294,7 +296,7 @@ describe('AX-02: adjustable chart, accessibilityValue and "View data" list', () 
     act(() => {
       adjustable(tree).props.onAccessibilityAction({ nativeEvent: { actionName: 'magicTap' } });
     });
-    expect(adjustable(tree).props.accessibilityValue.text).toBe('Weight trend chart. 10 Jan, 79.1');
+    expect(adjustable(tree).props.accessibilityValue.text).toBe('10 Jan, 79.1');
   });
 
   test('a host-provided formatTooltip is preferred over the raw point for accessibilityValue', () => {
@@ -304,7 +306,7 @@ describe('AX-02: adjustable chart, accessibilityValue and "View data" list', () 
         formatTooltip={(i) => ({ title: `${DATA[i].value} kg`, sub: 'custom sub' })}
       />,
     );
-    expect(adjustable(tree).props.accessibilityValue.text).toBe('Weight trend chart. 79.1 kg, custom sub');
+    expect(adjustable(tree).props.accessibilityValue.text).toBe('79.1 kg, custom sub');
   });
 
   test('the "View data" toggle is collapsed by default and reveals a readable row per point', () => {

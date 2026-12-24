@@ -549,7 +549,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
                 onChangeText={(value) => { setEmail(value); setEmailError(null); }}
                 error={emailError}
                 accessibilityLabel="Email address"
-                placeholder="you@example.com"
+                placeholder="Email address"
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}

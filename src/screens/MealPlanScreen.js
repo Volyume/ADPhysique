@@ -14,6 +14,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, ScrollView, StyleSheet, useWindowDimensions, Share } from 'react-native';
 import T from '../components/Type';
 import { SafeAreaView } from 'react-native-safe-area-context';
+// The list inside the sheet is gesture-handler's: react-native's own lost every
+// drag to the sheet's pan gesture and could not be scrolled (2026-12-24).
+import { ScrollView as SheetScrollView } from 'react-native-gesture-handler';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import BackHeader from '../components/BackHeader';
 import BottomSheet from '../components/BottomSheet';
@@ -1856,7 +1859,7 @@ export default function MealPlanScreen({ navigation, route }) {
             <T role="sub" tone="muted">
               Pick any one. Each keeps the day close to your target; the first is the closest match.
             </T>
-            <ScrollView
+            <SheetScrollView
               style={{ maxHeight: swapListMaxHeight }}
               showsVerticalScrollIndicator
             >
@@ -1880,7 +1883,7 @@ export default function MealPlanScreen({ navigation, route }) {
                   </T>
                 </Press>
               ))}
-            </ScrollView>
+            </SheetScrollView>
           </>
         ) : null}
       </BottomSheet>
@@ -1956,7 +1959,7 @@ export default function MealPlanScreen({ navigation, route }) {
                 <T role="sub" tone="muted">
                   Pick any one. Grams are solved to match, so the meal stays close to target; the first is the closest match.
                 </T>
-                <ScrollView
+                <SheetScrollView
                   style={{ maxHeight: swapListMaxHeight }}
                   showsVerticalScrollIndicator
                 >
@@ -1977,7 +1980,7 @@ export default function MealPlanScreen({ navigation, route }) {
                       </T>
                     </Press>
                   ))}
-                </ScrollView>
+                </SheetScrollView>
                 <Button
                   variant="secondary"
                   size="sm"
@@ -2079,7 +2082,7 @@ export default function MealPlanScreen({ navigation, route }) {
                     {`This day has ${countOilyMeals(plan.days[0]) === 1 ? 'an oily fish meal' : `${countOilyMeals(plan.days[0])} oily fish meals`}, so ${grocerySheet.repeat} days of it is ${countOilyMeals(plan.days[0]) * grocerySheet.repeat} oily fish meals.`}
                   </T>
                 ) : null}
-                <ScrollView
+                <SheetScrollView
                   style={{ maxHeight: swapListMaxHeight }}
                   showsVerticalScrollIndicator
                 >
@@ -2115,7 +2118,7 @@ export default function MealPlanScreen({ navigation, route }) {
                       })}
                     </View>
                   ))}
-                </ScrollView>
+                </SheetScrollView>
               </>
             )}
           </>
@@ -2134,7 +2137,7 @@ export default function MealPlanScreen({ navigation, route }) {
         <T role="sub" tone="muted">
           {`Copy ${activeDayLabel}'s meals onto another day. That day's current meals are replaced.`}
         </T>
-        <ScrollView
+        <SheetScrollView
           style={{ maxHeight: swapListMaxHeight }}
           showsVerticalScrollIndicator
         >
@@ -2149,7 +2152,7 @@ export default function MealPlanScreen({ navigation, route }) {
               <T role="label">{label.date}</T>
             </Press>
           )))}
-        </ScrollView>
+        </SheetScrollView>
       </BottomSheet>
 
       {/* Inline dietary preferences + allergies (founder ask 2026-07-10): the

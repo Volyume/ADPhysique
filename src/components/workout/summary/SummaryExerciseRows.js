@@ -39,7 +39,14 @@ function Lines({ exercise, units, setStyle }) {
       {lines.map((line) => (
         <View key={line.key} style={styles.setLine}>
           {line.load ? (
-            <SetLockup weight={line.load.weight} reps={line.load.reps} units={units} style={setStyle} />
+            // Spoken with the exercise and in words, so a row heard on its own still says what was lifted.
+            <SetLockup
+              weight={line.load.weight}
+              reps={line.load.reps}
+              units={units}
+              style={setStyle}
+              accessibilityLabel={`${exercise.name}, ${line.text.split(TIMES)[0].trim()} for ${line.load.reps} ${line.load.reps === 1 ? 'rep' : 'reps'}`}
+            />
           ) : (
             <Type role="valueSmall">{line.text}</Type>
           )}

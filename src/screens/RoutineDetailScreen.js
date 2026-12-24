@@ -179,7 +179,7 @@ function MuscleTagRow({ exercises }) {
           the count says "exercises", never a bare multiplier. */}
       <View>
         {coverage.map(({ muscle, count }, i) => (
-          <View key={muscle} style={[tagStyles.muscleRow, i > 0 && { borderTopColor: t.colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth }]}>
+          <View key={muscle} accessible accessibilityLabel={`${muscleDisplayName(muscle)}, ${count} ${count === 1 ? 'exercise' : 'exercises'}`} style={[tagStyles.muscleRow, i > 0 && { borderTopColor: t.colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth }]}>
             <Type role="label">{muscleDisplayName(muscle)}</Type>
             <Type role="detail" tone="muted">{count} {count === 1 ? 'exercise' : 'exercises'}</Type>
           </View>
@@ -188,6 +188,22 @@ function MuscleTagRow({ exercises }) {
       </Card>
     </View>
   );
+}
+
+// The row is one stop for a screen reader, so its name carries what the row draws under the exercise's name.
+function spokenPrescription(row, servedSets, groupOrder, units) {
+  const circuit = row?.groupKind === 'circuit';
+  const sets = circuit ? row.recommendedSets : (servedSets ?? row.recommendedSets);
+  const reps = String(formatRange(row.recommendedRepsMin, row.recommendedRepsMax)).replace(/\s*[-\u2013]\s*/, ' to ');
+  const rest = circuit ? row.roundRestSeconds : row.restSeconds;
+  const group = row.supersetGroupId ? groupOrder.indexOf(row.supersetGroupId) : -1;
+  return [
+    group >= 0 ? `${circuit ? 'Circuit' : 'Superset'} ${String.fromCharCode(65 + group)}` : null,
+    `${sets} ${circuit ? (sets === 1 ? 'round' : 'rounds') : (sets === 1 ? 'set' : 'sets')}`,
+    `${reps} reps`,
+    rest ? `${rest} seconds rest${circuit ? ' between rounds' : ''}` : null,
+    row.startingWeight > 0 ? `Start at ${kg(row.startingWeight, { units })}` : null,
+  ].filter(Boolean).join(', ');
 }
 
 export default function RoutineDetailScreen({ navigation, route }) {
@@ -1529,7 +1545,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
               openEdit(routineExercise, exercise);
             }}
             accessibilityRole={isReordering ? 'text' : 'button'}
-            label={isReordering ? `${exercise.name}` : (exercise.unresolved ? `Re-link ${exercise.name}` : `Edit ${exercise.name}`)}
+            label={isReordering ? `${exercise.name}` : (exercise.unresolved ? `Re-link ${exercise.name}` : `Edit ${exercise.name}. ${spokenPrescription(routineExercise, servedSets?.[routineExercise.id], supersetGroupOrder, units)}`)}
           >
             <View style={[styles.orderBadge, live.orderBadge, exercise.unresolved && [styles.orderBadgeUnresolved, live.orderBadgeUnresolved]]}>
               <Type role="valueSmall" tone="muted">{index + 1}</Type>
