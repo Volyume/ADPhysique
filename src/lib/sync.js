@@ -54,7 +54,7 @@ import {
   // Cloud restore helpers
   insertRoutineFromCloud,
   insertProgrammeFromCloud,
-  setPlanFolder,
+  applyPlanFolderFromCloud,
   insertRoutineExerciseFromCloud,
   insertMorningWeightFromCloud,
   insertCoachOutputFromCloud,
@@ -67,7 +67,7 @@ import {
   // src/lib/sync/tables/<table>.js per MIGRATED_TABLES.
 } from './database';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getPullWatermark, setPullWatermark, nextWatermark, isoFromMs, getPushWatermark, setPushWatermark } from './sync/watermark';
+import { getPullWatermark, setPullWatermark, nextWatermark, isoFromMs, getPushWatermark, setPushWatermark, getSentRows, setSentRows, rowSignature } from './sync/watermark';
 import { isDeletedAccountFkError } from './sync/telemetry';
 import { pushEdPatternFlags } from './sync/tables/edPatternFlags';
 import { logError, logWarn, logInfo } from './errorLog';
@@ -1132,6 +1132,35 @@ async function _pushProgrammes(sb, supabaseUserId, localUserId) {
   } catch (e) { logBulkWarn('sync._pushProgrammes', e?.message, { error: e?.message }); }
 }
 
+// Sort a table's rows into those the cloud already took from this phone and
+// those still to send. Every seeded plan is a row here (thousands of them), and
+// sending all of them each round made one sync take minutes.
+async function _splitBySent(supabaseUserId, table, rows) {
+  const before = await getSentRows(supabaseUserId, table);
+  const sent = {};
+  const signatures = new Map();
+  const toSend = [];
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const sig = rowSignature(row);
+    if (before[row.id] === sig) sent[row.id] = sig;
+    else { signatures.set(row.id, sig); toSend.push(row); }
+    if (i % 500 === 499) await new Promise(r => setTimeout(r, 0)); // keep the screen responsive
+  }
+  return {
+    sent,
+    toSend,
+    accept: (slice) => { for (const row of slice) sent[row.id] = signatures.get(row.id); },
+    save: async () => {
+      // eslint-disable-next-line global-require
+      if (require('./sync/signOutGuard').isSignOutWiping()) return;
+      const ids = Object.keys(sent);
+      if (ids.length === Object.keys(before).length && ids.every((id) => before[id] === sent[id])) return;
+      await setSentRows(supabaseUserId, table, sent);
+    },
+  };
+}
+
 async function _pushRoutinesAndExercises(sb, supabaseUserId, localUserId) {
   try {
     // Clear orphan routine_exercises (parent routine row missing) just
@@ -1175,13 +1204,17 @@ async function _pushRoutinesAndExercises(sb, supabaseUserId, localUserId) {
       }));
       // Chunk so a single row's RLS rejection doesn't take the whole
       // library down, and so the payload stays small.
+      const split = await _splitBySent(supabaseUserId, 'routines', rows);
+      for (const id of Object.keys(split.sent)) succeededRoutineIds.add(id);
       let rPushed = 0;
-      for (let i = 0; i < rows.length; i += 200) {
-        const slice = rows.slice(i, i + 200);
+      for (let i = 0; i < split.toSend.length; i += 200) {
+        const slice = split.toSend.slice(i, i + 200);
+        let whole = true;
         let { error: rErr } = await sb.from('routines').upsert(slice, { onConflict: 'user_id,id' });
         if (rErr && /position/i.test(String(rErr?.message))) {
           // migrate_113 not applied on this environment yet: drop the new
           // column and retry so the rest of the row keeps syncing.
+          whole = false;
           const withoutPosition = slice.map(({ position: _pos, ...rest }) => rest);
           ({ error: rErr } = await sb.from('routines').upsert(withoutPosition, { onConflict: 'user_id,id' }));
         }
@@ -1190,11 +1223,13 @@ async function _pushRoutinesAndExercises(sb, supabaseUserId, localUserId) {
         } else {
           rPushed += slice.length;
           for (const row of slice) succeededRoutineIds.add(row.id);
+          if (whole) split.accept(slice);
         }
       }
-      if (rPushed < rows.length) {
+      await split.save();
+      if (rPushed < split.toSend.length) {
         logWarn('sync._pushRoutines', 'partial push', {
-          pushed: rPushed, total: rows.length, ..._bulkPushCause(),
+          pushed: rPushed, total: split.toSend.length, ..._bulkPushCause(),
         });
       }
     }
@@ -1272,19 +1307,29 @@ async function _pushRoutinesAndExercises(sb, supabaseUserId, localUserId) {
         // parent/child selection rather than re-promoting the log.
         logInfo('sync._pushRoutinesAndExercises', 'orphan routine_exercises skipped', { orphanCount });
       }
-      for (let i = 0; i < rows.length; i += 200) {
-        const slice = rows.slice(i, i + 200);
+      const split = await _splitBySent(supabaseUserId, 'routine_exercises', rows);
+      for (let i = 0; i < split.toSend.length; i += 200) {
+        const slice = split.toSend.slice(i, i + 200);
+        let whole = true;
         let { error: reErr, status: reStatus } = await sb.from('routine_exercises').upsert(
           slice, { onConflict: 'user_id,id' },
         );
         if (reErr && /selection_reason/i.test(String(reErr?.message))) {
+          whole = false;
           const withoutSelectionReason = slice.map(({ selection_reason: _reason, ...rest }) => rest);
           ({ error: reErr, status: reStatus } = await sb.from('routine_exercises').upsert(
             withoutSelectionReason, { onConflict: 'user_id,id' },
           ));
         }
-        if (reErr) logPgErr('sync._pushRoutineExercises', reErr, reStatus);
+        if (!reErr) {
+          if (whole) split.accept(slice);
+        } else {
+          logPgErr('sync._pushRoutineExercises', reErr, reStatus);
+          // The cloud says a parent routine is missing: send them all next round.
+          if (reErr.code === '42501' || reErr.code === '23503') await setSentRows(supabaseUserId, 'routines', {});
+        }
       }
+      await split.save();
     }
   } catch (e) { logBulkWarn('sync._pushRoutinesAndExercises', e?.message, { error: e?.message }); }
 }
@@ -3366,10 +3411,9 @@ async function _pullProgrammes(sb, supabaseUserId) {
         await insertProgrammeFromCloud(supabaseUserId, p);
         // folder_id (plan_folders, migration 089): insertProgrammeFromCloud is
         // INSERT OR IGNORE and does not carry folder_id, so file the plan into
-        // its folder explicitly. setPlanFolder reuses the same UPDATE the My
-        // Plans UI uses; null/undefined leaves the plan unfiled.
+        // its folder explicitly; null/undefined leaves the plan unfiled.
         if (Object.prototype.hasOwnProperty.call(p, 'folder_id')) {
-          await setPlanFolder(p.id, p.folder_id ?? null);
+          await applyPlanFolderFromCloud(p.id, p.folder_id ?? null, p.updated_at);
         }
         n++;
       }
@@ -3476,7 +3520,9 @@ async function _pullSessionResolutions(sb, supabaseUserId) {
   try {
     const data = await fetchAllRows(
       'sync._pullSessionResolutions',
-      () => sb.from('session_resolutions').select('*').eq('user_id', supabaseUserId).is('deleted_at', null).order('id', { ascending: true }),
+      // Deleted rows too: a phone that never hears of the deletion keeps showing a
+      // cleared workout as done. The applier keeps whichever write is newer.
+      () => sb.from('session_resolutions').select('*').eq('user_id', supabaseUserId).order('id', { ascending: true }),
     );
     if (!data?.length) return 0;
     // eslint-disable-next-line global-require

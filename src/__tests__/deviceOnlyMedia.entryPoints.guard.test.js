@@ -187,10 +187,12 @@ describe('every caller of deleteAllClipsForUser tells the truth about videos', (
     const start = SCREEN.indexOf('async function handleClearHistory()');
     expect(start).toBeGreaterThan(-1);
     const block = SCREEN.slice(start, SCREEN.indexOf('async function', start + 10));
-    const countAt = block.indexOf('clearHistoryVideoNote(await countDeviceOnlyVideos(user?.id))');
+    const countAt = block.indexOf('const counted = await countDeviceOnlyVideos(user?.id);');
+    const noteAt = block.indexOf('videoNote = clearHistoryVideoNote(counted);');
     const confirmAt = block.indexOf("'Clear workout history?'");
     expect(countAt).toBeGreaterThan(-1);
-    expect(confirmAt).toBeGreaterThan(countAt);
+    expect(noteAt).toBeGreaterThan(countAt);
+    expect(confirmAt).toBeGreaterThan(noteAt);
   });
 });
 

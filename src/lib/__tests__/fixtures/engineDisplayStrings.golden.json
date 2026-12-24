@@ -145,7 +145,17 @@
      "onTarget": false,
      "inBand": false,
      "coachingRatePct": -0.57,
-     "coachingRateLabel": "losing 0.57%/wk"
+     "coachingRateLabel": "losing 0.57%/wk",
+     "goalRatePct": 0
+    },
+    "holdFacts": {
+     "offTargetWeeksRequired": 2,
+     "lastCalAdjustmentWeeksAgo": 99,
+     "weeksInPhase": 6,
+     "calorieTargetKcal": 2600,
+     "phaseIsCut": false,
+     "phaseIsBulk": false,
+     "weeksInDeficit": null
     },
     "cyclePhaseNote": null,
     "whatWorking": [
@@ -156,7 +166,7 @@
     "adjustments": {
      "training": {
       "signal": "hold",
-      "note": "Your performance and recovery are still settling, so your volume stays as it is. Your coach adds nothing until both are steady."
+      "note": "Your sets stay the same this week. Your coach adds more only when your lifts are going up and your recovery is good in the same week."
      },
      "calories": null,
      "steps": {
@@ -169,7 +179,7 @@
      "domain": null,
      "reasonKey": "holding_off_target"
     },
-    "whyThisWeek": "Your weight is not moving at the planned rate yet, but your targets stay the same this week.",
+    "whyThisWeek": "Your weight trend is not at the rate your plan aims for yet. Your calorie target stays the same this week.",
     "deloadSuggested": false,
     "deloadNote": null,
     "dietBreakSuggested": false,
@@ -379,7 +389,17 @@
      "onTarget": false,
      "inBand": false,
      "coachingRatePct": -0.57,
-     "coachingRateLabel": "losing 0.57%/wk"
+     "coachingRateLabel": "losing 0.57%/wk",
+     "goalRatePct": 0
+    },
+    "holdFacts": {
+     "offTargetWeeksRequired": 2,
+     "lastCalAdjustmentWeeksAgo": 99,
+     "weeksInPhase": 6,
+     "calorieTargetKcal": 2600,
+     "phaseIsCut": false,
+     "phaseIsBulk": false,
+     "weeksInDeficit": null
     },
     "cyclePhaseNote": null,
     "whatWorking": [
@@ -390,7 +410,7 @@
     "adjustments": {
      "training": {
       "signal": "hold",
-      "note": "Your performance and recovery are still settling, so your volume stays as it is. Your coach adds nothing until both are steady."
+      "note": "Your sets stay the same this week. Your coach adds more only when your lifts are going up and your recovery is good in the same week."
      },
      "calories": null,
      "steps": {
@@ -403,7 +423,7 @@
      "domain": null,
      "reasonKey": "holding_off_target"
     },
-    "whyThisWeek": "Your weight is not moving at the planned rate yet, but your targets stay the same this week.",
+    "whyThisWeek": "Your weight trend is not at the rate your plan aims for yet. Your calorie target stays the same this week.",
     "deloadSuggested": false,
     "deloadNote": null,
     "dietBreakSuggested": false,
@@ -613,7 +633,17 @@
      "onTarget": false,
      "inBand": false,
      "coachingRatePct": 0.71,
-     "coachingRateLabel": "gaining 0.71%/wk"
+     "coachingRateLabel": "gaining 0.71%/wk",
+     "goalRatePct": 0
+    },
+    "holdFacts": {
+     "offTargetWeeksRequired": 2,
+     "lastCalAdjustmentWeeksAgo": 99,
+     "weeksInPhase": 6,
+     "calorieTargetKcal": 2600,
+     "phaseIsCut": false,
+     "phaseIsBulk": false,
+     "weeksInDeficit": null
     },
     "cyclePhaseNote": null,
     "whatWorking": [
@@ -624,7 +654,7 @@
     "adjustments": {
      "training": {
       "signal": "hold",
-      "note": "Your performance and recovery are still settling, so your volume stays as it is. Your coach adds nothing until both are steady."
+      "note": "Your sets stay the same this week. Your coach adds more only when your lifts are going up and your recovery is good in the same week."
      },
      "calories": null,
      "steps": {
@@ -637,7 +667,7 @@
      "domain": null,
      "reasonKey": "holding_off_target"
     },
-    "whyThisWeek": "Your weight is not moving at the planned rate yet, but your targets stay the same this week.",
+    "whyThisWeek": "Your weight trend is not at the rate your plan aims for yet. Your calorie target stays the same this week.",
     "deloadSuggested": false,
     "deloadNote": null,
     "dietBreakSuggested": false,
@@ -847,7 +877,17 @@
      "onTarget": true,
      "inBand": true,
      "coachingRatePct": 0,
-     "coachingRateLabel": "holding steady"
+     "coachingRateLabel": "holding steady",
+     "goalRatePct": 0
+    },
+    "holdFacts": {
+     "offTargetWeeksRequired": 2,
+     "lastCalAdjustmentWeeksAgo": 99,
+     "weeksInPhase": 6,
+     "calorieTargetKcal": 2600,
+     "phaseIsCut": false,
+     "phaseIsBulk": false,
+     "weeksInDeficit": null
     },
     "cyclePhaseNote": null,
     "whatWorking": [
@@ -859,7 +899,7 @@
     "adjustments": {
      "training": {
       "signal": "hold",
-      "note": "Your performance and recovery are still settling, so your volume stays as it is. Your coach adds nothing until both are steady."
+      "note": "Your sets stay the same this week. Your coach adds more only when your lifts are going up and your recovery is good in the same week."
      },
      "calories": null,
      "steps": {
@@ -872,7 +912,7 @@
      "domain": null,
      "reasonKey": "on_target_holding"
     },
-    "whyThisWeek": "Your weight is moving at the planned rate. No change needed this week.",
+    "whyThisWeek": "Your weight trend is right where your plan aims. Same again this week.",
     "deloadSuggested": false,
     "deloadNote": null,
     "dietBreakSuggested": false,
@@ -1082,7 +1122,17 @@
      "onTarget": true,
      "inBand": true,
      "coachingRatePct": -0.09,
-     "coachingRateLabel": "losing 0.09%/wk"
+     "coachingRateLabel": "losing 0.09%/wk",
+     "goalRatePct": 0
+    },
+    "holdFacts": {
+     "offTargetWeeksRequired": 2,
+     "lastCalAdjustmentWeeksAgo": 99,
+     "weeksInPhase": 6,
+     "calorieTargetKcal": 2600,
+     "phaseIsCut": false,
+     "phaseIsBulk": false,
+     "weeksInDeficit": null
     },
     "cyclePhaseNote": null,
     "whatWorking": [
@@ -1094,7 +1144,7 @@
     "adjustments": {
      "training": {
       "signal": "hold",
-      "note": "Your performance and recovery are still settling, so your volume stays as it is. Your coach adds nothing until both are steady."
+      "note": "Your sets stay the same this week. Your coach adds more only when your lifts are going up and your recovery is good in the same week."
      },
      "calories": null,
      "steps": {
@@ -1107,7 +1157,7 @@
      "domain": null,
      "reasonKey": "on_target_holding"
     },
-    "whyThisWeek": "Your weight is moving at the planned rate. No change needed this week.",
+    "whyThisWeek": "Your weight trend is right where your plan aims. Same again this week.",
     "deloadSuggested": false,
     "deloadNote": null,
     "dietBreakSuggested": false,
@@ -1317,7 +1367,17 @@
      "onTarget": true,
      "inBand": true,
      "coachingRatePct": 0.04,
-     "coachingRateLabel": "gaining 0.04%/wk"
+     "coachingRateLabel": "gaining 0.04%/wk",
+     "goalRatePct": 0
+    },
+    "holdFacts": {
+     "offTargetWeeksRequired": 2,
+     "lastCalAdjustmentWeeksAgo": 99,
+     "weeksInPhase": 6,
+     "calorieTargetKcal": 2600,
+     "phaseIsCut": false,
+     "phaseIsBulk": false,
+     "weeksInDeficit": null
     },
     "cyclePhaseNote": null,
     "whatWorking": [
@@ -1329,7 +1389,7 @@
     "adjustments": {
      "training": {
       "signal": "hold",
-      "note": "Your performance and recovery are still settling, so your volume stays as it is. Your coach adds nothing until both are steady."
+      "note": "Your sets stay the same this week. Your coach adds more only when your lifts are going up and your recovery is good in the same week."
      },
      "calories": null,
      "steps": {
@@ -1342,7 +1402,7 @@
      "domain": null,
      "reasonKey": "on_target_holding"
     },
-    "whyThisWeek": "Your weight is moving at the planned rate. No change needed this week.",
+    "whyThisWeek": "Your weight trend is right where your plan aims. Same again this week.",
     "deloadSuggested": false,
     "deloadNote": null,
     "dietBreakSuggested": false,

@@ -1064,7 +1064,7 @@ export const SCENARIOS = [
     },
     run: 'weeklyCoach',
     must: [
-      { kind: 'equals', path: 'adjustments.calories.change', equals: -80 }, // round(1600*0.05)=80
+      { kind: 'equals', path: 'adjustments.calories.change', equals: -75 }, // round(1600*0.05)=80, then towards zero to the nearest 25 (D268)
     ],
     restraint: false,
   },

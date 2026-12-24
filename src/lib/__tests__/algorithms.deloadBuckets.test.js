@@ -38,6 +38,9 @@
  *     deload from either end of the four weeks, a week off is not a drop, a
  *     real drop is still seen when an end held no rep evidence, and warm-ups
  *     in one week no longer split Home from Consistency.
+ *  6. D280 (best coach 5.2 item 7), a second deliberate, recorded change, to
+ *     weeksSinceLastDeload only: a week is "lighter" against the person's own
+ *     usual week, still never at more than 15 sets (usualLightLine below).
  */
 import {
   buildLast4WeekDeloadBuckets, calculateWeeklyVolume, VOLUME_LANDMARKS, isTrendEligibleRow, shouldDeload,
@@ -47,6 +50,16 @@ import { startOfWeek } from 'date-fns/startOfWeek';
 const DAY = 24 * 60 * 60 * 1000;
 const WEEK = 7 * DAY;
 const NOW = new Date('2026-08-17T10:00:00.000Z').getTime();
+
+// D280: 65% of the median trained week, at most 15 sets.
+function usualLightLine(sets, exMap, now) {
+  const totals = Array.from({ length: 12 }, (_, i) => {
+    const end = now - (i + 1) * WEEK;
+    const vol = calculateWeeklyVolume(sets.filter((s) => (s.createdAt || 0) >= end - WEEK && (s.createdAt || 0) < end), exMap);
+    return Object.values(vol).reduce((sum, v) => sum + (v.workingSets || 0), 0);
+  }).filter((n) => n > 0).sort((a, b) => a - b);
+  return totals.length ? Math.min(15, totals[Math.floor(totals.length / 2)] * 0.65) : 15;
+}
 
 // D218: the one rep-average row rule every oracle's avgReps line applies.
 function d218RepSet(s, typeOf = () => 'weight_reps') {
@@ -97,6 +110,8 @@ function oldUseProgressDataBuckets(sets, exMap, workouts, now) {
       : null; // D218
     last4.push({ avgReps, avgSoreness, avgJointDiscomfort, hasOverMRV, weeksSinceLastDeload: 4 - wk });
   }
+  // Best coach 5.2 item 7 (D280): the one deliberate change to the old derivation, a week lighter than this person's usual.
+  const light = usualLightLine(sets, exMap, now);
   const weeksSinceLighter = (() => {
     for (let wk = 1; wk <= 12; wk++) {
       const end = now - wk * WEEK;
@@ -108,7 +123,7 @@ function oldUseProgressDataBuckets(sets, exMap, workouts, now) {
       if (wkSets.length === 0) return wk;
       const vol = calculateWeeklyVolume(wkSets, exMap);
       const totalSets = Object.values(vol).reduce((sum, v) => sum + v.workingSets, 0);
-      if (totalSets < 15) return wk;
+      if (totalSets < light) return wk;
     }
     return 12;
   })();
@@ -178,6 +193,8 @@ function oldCoachReviewBuckets(allSets, allWorkouts, exerciseMap, weekStartMs, n
       : 0;
     return { avgSoreness, avgReps, hasOverMRV, avgJointDiscomfort };
   });
+  // Best coach 5.2 item 7 (D280): the one deliberate change to the old derivation, a week lighter than this person's usual.
+  const light = usualLightLine(allSets, exerciseMap, now);
   const weeksSinceLighter = (() => {
     for (let wk = 1; wk <= 12; wk++) {
       const end = now - wk * WEEK;
@@ -188,7 +205,7 @@ function oldCoachReviewBuckets(allSets, allWorkouts, exerciseMap, weekStartMs, n
       });
       const vol = calculateWeeklyVolume(wkSets, exerciseMap);
       const totalSets = Object.values(vol).reduce((sum, v) => sum + (v.workingSets || 0), 0);
-      if (totalSets < 15) return wk;
+      if (totalSets < light) return wk;
     }
     return 12;
   })();

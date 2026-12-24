@@ -333,7 +333,8 @@ describe('F-179: a swap keeps what was already logged', () => {
   });
 
   test('source: the swap goes through swapExerciseInSlot and the kept sets show as a read-only line', () => {
-    expect(SCREEN).toMatch(/\.\.\.swapExerciseInSlot\(updatedExercises\[currentExerciseIndex\]/);
+    // RE-PINNED (lead's ruling, 24 Dec 2026): through swapInList, which uses swapExerciseInSlot in place and splits once sets are logged.
+    expect(SCREEN).toMatch(/swapInList\(workoutExercises, currentExerciseIndex, \{[\s\S]{0,300}swapInSlot: swapExerciseInSlot,/);
     expect(SCREEN).toMatch(/volyume-swapped-out-line/);
     expect(/routineExercise: carriedRoutineEx,\s*sets: \[\],/.test(SCREEN)).toBe(false);
     // sibling in-memory readers of a slot's sets (finish, discard, time-crunch skip, ended-early; removal of a swapped slot is already excluded by _userAdded)

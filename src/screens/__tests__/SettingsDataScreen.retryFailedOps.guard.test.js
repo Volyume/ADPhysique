@@ -23,7 +23,7 @@ const src = fs.readFileSync(
 
 describe('SettingsDataScreen surfaces parked (failed) sync ops and lets the user retry', () => {
   test('imports getQueueStats and retryFailedOps from the syncQueue module (extends the existing path)', () => {
-    expect(src).toMatch(/import \{ getQueueStats, retryFailedOps \} from '\.\.\/lib\/syncQueue';/);
+    expect(src).toMatch(/import \{ getQueueStats, retryFailedOps, drainSyncQueue \} from '\.\.\/lib\/syncQueue';/);
   });
 
   test('the failed count rides the same snapshot object formatLastSynced reads (no second state path)', () => {

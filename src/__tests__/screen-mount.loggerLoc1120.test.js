@@ -104,7 +104,7 @@ describe('LOC-1120: the logger conforms to the owner rows it was audited against
       expect(wellValue(tree, 'weight')).toBe('80');
       await openMore(tree);
       expect(pressable(tree, 'volyume-btn-skip-warmups')).toBeUndefined();
-      await actFlush(() => pressableByLabel(tree, (l) => /^Add warm-up sets before /.test(l)).props.onPress());
+      await actFlush(() => pressableByLabel(tree, (l) => /^Smart warm-up before /.test(l)).props.onPress());
       // The first warm-up is the entry (lighter than the working 80) and the skip control is there.
       expect(Number(wellValue(tree, 'weight'))).toBeLessThan(80);
       await openMore(tree);

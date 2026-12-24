@@ -135,6 +135,7 @@ export function stripAutoNotes(raw) {
   if (!raw) return '';
   return String(raw)
     .replace(/Joint pain flagged this week\./g, '')
+    .replace(/My week has changed lately\./g, '')
     .replace(/Sore:[^.]*\./g, '')
     .replace(/\s+/g, ' ')
     .trim();

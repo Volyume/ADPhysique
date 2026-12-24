@@ -1,7 +1,8 @@
 /**
  * Usability round one (2026-12-20), A5 (U-008): the swap sheet is never a dead end. In a plan with an authored closed
  * list (rule D227: the list and the rule are unchanged) the sheet says why in one plain line and ends with ONE row,
- * "Add a different exercise for today", which closes the sheet and opens the normal exercise picker in add mode.
+ * "Swap in a different exercise for today", which closes the sheet and opens the normal exercise picker in SWAP mode.
+ * RE-PINNED 24 Dec 2026: it was add mode, so the old exercise stayed and the pick was appended (owner, at the gym).
  * An open (ranked) list keeps its own escape and does not show the closed-list row.
  */
 import { create, act } from 'react-test-renderer';
@@ -19,6 +20,7 @@ jest.mock('@shopify/flash-list', () => {
   };
 });
 
+import { Platform } from 'react-native';
 import SessionSheets from '../SessionSheets';
 
 const WHY = 'This plan sets the swaps for this exercise so your block stays balanced.';
@@ -53,20 +55,27 @@ function mount(over = {}) {
   return { tree, props };
 }
 const texts = (tree) => tree.root.findAll((n) => n.type === 'Text').map((n) => [].concat(n.props.children).join(''));
-const addRow = (tree) => tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Add a different exercise for today' && typeof n.props.onPress === 'function')[0]
-  || tree.root.findAll((n) => n.props && n.props.label === 'Add a different exercise for today' && typeof n.props.onPress === 'function')[0];
+const addRow = (tree) => tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Swap in a different exercise for today' && typeof n.props.onPress === 'function')[0]
+  || tree.root.findAll((n) => n.props && n.props.label === 'Swap in a different exercise for today' && typeof n.props.onPress === 'function')[0];
 
-test('closed list, empty: says why once and ends with one row that opens the picker in add mode, today only', () => {
+test('closed list, empty: says why once and ends with one row that opens the picker in swap mode, never add', () => {
   const { tree, props } = mount();
   const all = texts(tree);
   expect(all.filter((t) => t === WHY)).toHaveLength(1);
   expect(all).not.toContain('This plan lists no other exercise for this one here.');
   expect(all).not.toContain('This plan offers only the alternatives it lists for this exercise.');
-  const rows = tree.root.findAll((n) => n.props && (n.props.label === 'Add a different exercise for today') && typeof n.props.onPress === 'function');
+  const rows = tree.root.findAll((n) => n.props && (n.props.label === 'Swap in a different exercise for today') && typeof n.props.onPress === 'function');
   expect(rows.length).toBeGreaterThan(0);
-  act(() => { addRow(tree).props.onPress(); });
+  const os = Platform.OS;
+  Platform.OS = 'ios';
+  try { act(() => { addRow(tree).props.onPress(); }); } finally { Platform.OS = os; }
   expect(props.setShowSwapModal).toHaveBeenCalledWith(false);
-  expect(props.setPickerMode).toHaveBeenCalledWith('add');
+  expect(props.setPickerMode).toHaveBeenCalledWith('swap');
+  expect(props.setPickerMode).not.toHaveBeenCalledWith('add');
+  // iOS: the picker waits until the swap sheet has gone, or it is never presented.
+  expect(props.setShowExercisePicker).not.toHaveBeenCalled();
+  act(() => { tree.root.findAll((n) => n.props && n.props.visible === true && typeof n.props.onDismiss === 'function')[0].props.onDismiss(); });
+  expect(props.setShowExercisePicker).toHaveBeenCalledTimes(1);
   expect(props.setShowExercisePicker).toHaveBeenCalledWith(true);
   // The swap itself was not chosen and the plan was not touched.
   expect(props.handleConfirmSwap).not.toHaveBeenCalled();
@@ -90,4 +99,13 @@ test('open list: no closed-list row, and the library search escape is still ther
 test('swaps unavailable: no closed-list row (nothing to explain, nothing to add)', () => {
   const { tree } = mount({ swapUnavailable: true });
   expect(addRow(tree)).toBeUndefined();
+});
+
+test('Android has no such limit: the picker opens at once, in swap mode', () => {
+  const { tree, props } = mount();
+  const os = Platform.OS;
+  Platform.OS = 'android';
+  try { act(() => { addRow(tree).props.onPress(); }); } finally { Platform.OS = os; }
+  expect(props.setPickerMode).toHaveBeenCalledWith('swap');
+  expect(props.setShowExercisePicker).toHaveBeenCalledWith(true);
 });

@@ -536,7 +536,7 @@ const TRIGGER_LINE = Object.freeze({
   joints: () => 'Joint discomfort was rated moderate or more in two sessions this week.',
   soreness: () => 'You started a session feeling very sore and missed its rep minimums.',
   wellbeing: () => 'Your check-in showed low energy or poor sleep this week.',
-  weeks: () => 'It has been 12 weeks or more since your last reduction week.',
+  weeks: () => 'It has been 12 weeks or more since your last recovery week.',
 });
 
 /**
@@ -589,7 +589,7 @@ export function authoredReductionTriggers({ exercises = [], weekSessions = [], c
 /** The coach's early-deload note for an authored plan (E3, H4). */
 export function authoredReductionNote(result) {
   const reasons = (result?.triggers ?? []).map((t) => t.line).join(' ');
-  return `A reduction week: about half the sets on the same exercises, each set stopping about 3 reps short. ${reasons}`.trim();
+  return `A recovery week: about half the sets on the same exercises, each set stopping about 3 reps short. ${reasons}`.trim();
 }
 
 /**

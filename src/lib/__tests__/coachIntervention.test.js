@@ -371,7 +371,7 @@ describe('THE PRODUCTION PATHS', () => {
   test('and the outcome REACHES THE USER in the weekly story', () => {
     expect(SCREEN).toMatch(/const lastOutcome = lastIntervention/);
     // Now one of three memory lines, in priority order (job A3 / B3).
-    expect(SCREEN).toMatch(/lastOutcomeLine \? \{ text: lastOutcomeLine, state: lastOutcome\.outcome \}/);
+    expect(SCREEN).toMatch(/lastOutcomeLine \? \{ text: lastOutcomeLine, state: lastOutcome\?\.outcome \?\? 'hold_followed_up' \}/);
     expect(SCREEN).toMatch(/\{weeklyStory\.outcome\.text\}/);
   });
 

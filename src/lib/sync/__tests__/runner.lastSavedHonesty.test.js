@@ -13,6 +13,9 @@ jest.mock('../telemetry', () => ({
   trackSyncRun: jest.fn(async () => {}),
   trackSyncConflictResolved: jest.fn(async () => {}),
 }));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
+let mockUserId = 'u1';
 let mockPullErrors = 0;
 jest.mock('../../sync', () => ({
   bulkUploadLocalData: jest.fn(async () => ({})),
@@ -28,7 +31,7 @@ jest.mock('../../observability', () => ({
 }));
 jest.mock('../../../store/useAppStore', () => ({
   __esModule: true,
-  default: { getState: () => ({ healthConsent: true, user: { id: 'u1' }, markDataPulled: jest.fn() }) },
+  default: { getState: () => ({ healthConsent: true, user: { id: mockUserId }, markDataPulled: jest.fn() }) },
 }));
 jest.mock('../transport', () => ({
   MIGRATED_TABLES: ['t1'],
@@ -46,7 +49,9 @@ const { pushTable } = require('../transport');
 
 const run = () => syncAll({ userId: 'u1', localUserId: 'u1', triggeredBy: 'foreground' });
 
-beforeEach(() => {
+beforeEach(async () => {
+  mockUserId = 'u1';
+  await require('@react-native-async-storage/async-storage').clear();
   jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
   jest.setSystemTime(new Date('2026-12-19T10:00:00Z'));
   _resetRunnerForTests();
@@ -58,6 +63,16 @@ afterEach(() => jest.useRealTimers());
 test('a failed first cycle leaves last_run_at at 0 (Not saved online yet)', async () => {
   pushTable.mockResolvedValue({ count: 0, errors: 2 });
   await run();
+  expect((await getStatus()).last_run_at).toBe(0);
+});
+
+test('the last clean save survives a restart, and only for the person signed in', async () => {
+  await run();
+  const good = Date.now();
+  _resetRunnerForTests(); // a fresh launch
+  jest.setSystemTime(new Date('2026-12-19T10:05:00Z'));
+  expect((await getStatus()).last_run_at).toBe(good);
+  mockUserId = 'u2';
   expect((await getStatus()).last_run_at).toBe(0);
 });
 

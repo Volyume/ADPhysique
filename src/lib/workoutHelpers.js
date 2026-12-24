@@ -10,6 +10,7 @@
  */
 
 import { kgByReps, unitLabel } from './format';
+import { weightCarriesAcross } from './bestCoach/trainingEvidence';
 
 // Drop sets count for weekly volume but NOT towards the set-target progress.
 // Only straight, amrap, myo-reps, rest-pause and superset sets tick the
@@ -119,7 +120,9 @@ export function swapExerciseInSlot(slot, { exercise, routineExercise, loggedSets
  * @param {{loggedSets?: Array, entry?: ?{weight?: *}}} input
  * @returns {?number} a positive weight, or null when there is none to carry
  */
-export function swapCarryWeight({ loggedSets = [], entry = null } = {}) {
+export function swapCarryWeight({ loggedSets = [], entry = null, from = null, to = null } = {}) {
+  // Best coach 5.2 item 5 (D278): a barbell weight is not a dumbbell weight, so it is left blank.
+  if (from && to && !weightCarriesAcross(from, to)) return null;
   const working = (Array.isArray(loggedSets) ? loggedSets : [])
     .filter((s) => (s?.setType ?? s?.set_type ?? 'straight') !== 'warmup');
   const last = working.length ? working[working.length - 1] : null;
@@ -472,6 +475,22 @@ export function deriveEntryTyped({ entry, seed, loggedReps = null } = {}) {
   const sameReps = _sameReps(entry.reps, seed.reps)
     && (loggedReps == null || _sameReps(loggedReps, entry.reps));
   return sameWeight && sameReps ? 0 : 1;
+}
+
+/**
+ * Whether the entry holds numbers the lifter put there. `seeds` are the figures the screen filled in itself: the
+ * one in force when the entry was drawn and the one in force now. A re-seed writes the new seed at once and the entry
+ * a render later, so an entry equal to EITHER is untouched; one seed alone called it an unlogged set in that gap
+ * (24 Dec 2026: Finish with a logged set still open for editing).
+ *
+ * @param {{weight: *, reps: *}} entry
+ * @param {Array<?{weight: *, reps: *}>} seeds
+ * @returns {boolean}
+ */
+export function entryDiffersFromSeeds(entry, seeds) {
+  return !(seeds || []).some((seed) => (
+    String(entry?.weight ?? '') === String(seed?.weight ?? '') && entry?.reps === seed?.reps
+  ));
 }
 
 /**

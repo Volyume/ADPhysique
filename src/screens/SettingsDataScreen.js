@@ -10,13 +10,13 @@ import { useToast } from '../components/Toast';
 import * as haptics from '../lib/haptics';
 import { logError } from '../lib/errorLog';
 import { getSupabaseClient } from '../lib/supabase';
-import { clearWorkoutHistory } from '../lib/database';
+import { clearWorkoutHistory, getWorkoutById } from '../lib/database';
 import { exportEverythingCsv } from '../lib/fullExport';
 import { exportCoachReportPdf } from '../lib/coachReport';
 import { exportBackup, importBackup } from '../lib/dataBackup';
 import { countDeviceOnlyVideos, clearHistoryVideoNote } from '../lib/deviceOnlyMedia';
 import { getStatus as getSyncStatus, syncAll, deleteUserPref, setUserPref } from '../lib/sync';
-import { getQueueStats, retryFailedOps } from '../lib/syncQueue';
+import { getQueueStats, retryFailedOps, drainSyncQueue } from '../lib/syncQueue';
 import { formatLastSynced } from '../lib/syncStatusLabel';
 import { withAlpha, alpha } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
@@ -27,7 +27,7 @@ import PanelFootnote from '../components/PanelFootnote';
 import SettingsChoice from '../components/SettingsChoice';
 import ImportHistorySheet from '../components/food/ImportHistorySheet';
 import {
-  getClipsStorage, getKeepDays, setKeepDays, sweepExpiredClips, deleteAllClipsForUser, countExpiredClips,
+  getClipsStorage, getKeepDays, setKeepDays, sweepExpiredClips, deleteAllClipsForUser, countExpiredClips, countClipsForWorkout,
 } from '../lib/clips/store';
 import {
   CLIP_STRINGS, KEEP_OPTIONS, DEFAULT_KEEP_DAYS, keepLabel, storageLine, settingsKeepSub,
@@ -240,6 +240,8 @@ export default function SettingsDataScreen({ navigation, route }) {
         const sb = getSupabaseClient();
         const { data: { session: s } = {} } = await sb.auth.getSession();
         supabaseUserId = s?.user?.id ?? null;
+        // The round pushes tables in bulk; queued deletes only go up in the drain.
+        if (supabaseUserId) await drainSyncQueue(sb, supabaseUserId);
       } catch (_) { /* offline / no session: push local, pull skips */ }
       const round = await syncAll({ userId: supabaseUserId, localUserId: user?.id ?? null, triggeredBy: 'manual' });
       await refreshSyncSnapshot();
@@ -465,6 +467,17 @@ export default function SettingsDataScreen({ navigation, route }) {
     );
   }
 
+  // The workout in progress, or null. One that cannot be read counts as in
+  // progress, so clearing never destroys it.
+  async function openWorkoutId() {
+    const id = useAppStore.getState().activeWorkout?.id;
+    if (!id) return null;
+    try {
+      const row = await getWorkoutById(id);
+      return row && !row.isCompleted ? id : null;
+    } catch (_) { return id; }
+  }
+
   async function handleClearHistory() {
     // Clearing the history also deletes every workout video on this phone, and
     // videos are never in the cloud, so the count is read first and the
@@ -472,14 +485,20 @@ export default function SettingsDataScreen({ navigation, route }) {
     // The count is a read, so a second tap during it must not queue a second confirm.
     if (!startBusy('clear-check')) return;
     let videoNote;
+    let openId;
     try {
-      videoNote = clearHistoryVideoNote(await countDeviceOnlyVideos(user?.id));
+      openId = await openWorkoutId();
+      const counted = await countDeviceOnlyVideos(user?.id);
+      // The videos of a workout that stays are not deleted.
+      if (openId && !counted.unknown) counted.videos -= await countClipsForWorkout(user?.id, openId).catch(() => 0);
+      videoNote = clearHistoryVideoNote(counted);
     } finally {
       endBusy();
     }
     appAlert(
       'Clear workout history?',
       'This permanently deletes all your logged workouts and sets. Your personal records will also be cleared as they are calculated from your history.'
+        + (openId ? ' Your workout in progress is kept.' : '')
         + (videoNote ? ` ${videoNote}` : '')
         + ' This cannot be undone.',
       [
@@ -490,7 +509,14 @@ export default function SettingsDataScreen({ navigation, route }) {
           onPress: async () => {
             if (!user?.id || !startBusy('clear')) return;
             try {
-              await clearWorkoutHistory(user.id);
+              const keepWorkoutId = await openWorkoutId();
+              if (keepWorkoutId) await clearWorkoutHistory(user.id, { keepWorkoutId });
+              else {
+                await clearWorkoutHistory(user.id);
+                // Nothing is in progress, so a bar still on screen belongs to a workout that is gone.
+                const store = useAppStore.getState();
+                if (store.activeWorkout) store.endWorkout();
+              }
               toast.show('Workout history cleared', { variant: 'success' });
             } catch (e) {
               logError('SettingsScreen.handleClearHistory', e, { userId: user.id });

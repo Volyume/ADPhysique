@@ -69,6 +69,7 @@ import {
   buildCoachHomeCopy, decisionVerdictLine, decisionNumbersLine, checkinDueLine, limitationsLine,
   COMMUNITY_TARGET, PROFILE_ROW_LABEL, PROFILE_ROW_SUB,
   YOUR_WEEK_ROW_SUB, TARGETS_ROW_SUB, GOAL_LOCK_ROW_SUB, WELLBEING_ROW_SUB,
+  CHECKIN_DONE_LINE,
 } from '../lib/coachHomeCopy';
 
 // D231: how many of the latest coach outputs are read to find this week's
@@ -152,7 +153,9 @@ function buildPendingCoachCopy(readiness) {
     };
   }
   const rows = readiness.ledger?.rows || [];
-  const weighInsReady = rows.find(r => r.key === 'weighIns')?.done === true;
+  const weighInRow = rows.find(r => r.key === 'weighIns');
+  const weighInsReady = weighInRow?.done === true;
+  const missing = Number(weighInRow?.missing) || 0;
   const daysReady = rows.find(r => r.key === 'days')?.done === true;
   const unlockIsTodayOrPast = readiness.unlockDateMs != null
     && readiness.unlockDateMs <= localMidnightMs();
@@ -168,7 +171,8 @@ function buildPendingCoachCopy(readiness) {
   if (daysReady && !weighInsReady) {
     return {
       title: 'First review needs more morning weights',
-      body: 'Keep logging your morning weight. A few more and there will be enough for your first weekly review, since one morning on its own moves about too much to tell you anything. A check-in now keeps your targets the same.',
+      // Best coach P11: how many more, never "a few".
+      body: `${missing === 1 ? '1 more morning weigh-in' : `${missing || 'A few'} more morning weigh-ins`} and there will be enough for your first weekly review, since one morning on its own moves about too much to tell you anything. A check-in now keeps your targets the same.`,
     };
   }
   return {
@@ -360,7 +364,10 @@ export default function YouScreen({ navigation }) {
   // and the Progress row used). Until then nothing here judges the person's training or weight.
   const suppressed = !coachReadiness || !!coachReadiness.edSuppressed || loadError;
   const latestDecision = thisWeekDecision || pastDecision;
-  const homeCopy = buildCoachHomeCopy(latestDecision, { suppressed, checkedIn: checkedInNoReview });
+  const homeCopy = buildCoachHomeCopy(latestDecision, {
+    suppressed, checkedIn: checkedInNoReview,
+    firstReviewDate: coachReadiness?.unlockDateMs != null ? new Date(coachReadiness.unlockDateMs) : null,
+  });
   // The latest decision in numbers (owner order 19 Dec 2026): the decision screen's own wording, absent whenever
   // the status verdict is neutral (calm mode, an open ED flag, a positive screening score, a failed read).
   const decisionLine = decisionNumbersLine(latestDecision, { suppressed, energyUnit });
@@ -383,6 +390,8 @@ export default function YouScreen({ navigation }) {
     panelDetail = pendingCoachCopy.title;
   } else if (pastDecision) {
     panelDetail = checkinDueLine(coachReadiness?.ledger?.unlockDate) || 'Not open yet';
+  } else if (checkedInNoReview && !suppressed) {
+    panelDetail = CHECKIN_DONE_LINE;
   } else {
     panelDetail = pendingCoachCopy.title;
   }

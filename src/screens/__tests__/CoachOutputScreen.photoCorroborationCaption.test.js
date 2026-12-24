@@ -102,7 +102,7 @@ describe('CoachOutputScreen wiring: run-time corroboration (D99 source guard)', 
   });
 
   test('the caption renders displayConfidence and the weigh-in-thinness disclosure keys off the observable count, never the caption', () => {
-    expect(SCREEN).toMatch(/buildConfidenceLine\(displayConfidence, weighInsThisWeek\)/);
+    expect(SCREEN).toMatch(/buildConfidenceLine\(displayConfidence, weighInsThisWeek, /);
     // D99 port of the D18 honesty rule ("a raised caption must never hide
     // genuine data thinness"): the disclosure is keyed to the weigh-in
     // count fact alone, so a corroboration-raised week still discloses.

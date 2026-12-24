@@ -53,7 +53,7 @@ describe('Android keyboardDismissMode is deterministically "none", never "on-dra
     expect(src).not.toMatch(/keyboardDismissMode=\{Platform\.OS === 'ios' \? 'interactive'/);
     expect(src).toContain('onScrollBeginDrag={() => { userDraggingRef.current = true; }}');
     expect(src).toContain('onScrollEndDrag={() => { userDraggingRef.current = false; }}');
-    expect(src).toMatch(/function scrollRowAboveBar\(rowId, padHeight\) \{\s*if \(userDraggingRef\.current\) return;/);
+    expect(src).toMatch(/function scrollRowAboveBar\(rowId, padHeight, spare = 0\) \{\s*if \(userDraggingRef\.current\) return;/);
   });
 
   test('no production screen anywhere still sets Android to on-drag', () => {

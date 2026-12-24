@@ -41,6 +41,8 @@ import { roleOf } from '../foodRoles';
 const engine = calculateNutritionTargets({
   sex: 'female', ageYears: 30, heightCm: 155, weightKg: 55,
   activityLevel: 'sedentary', goal: 'aggressive_cut',
+  // D275 (2026-12-24): the default approach now eases this day to about 121 g. Her own 3 g per kg keeps the worst case.
+  proteinApproach: 'custom', customProteinGPerKg: 3,
 });
 // Production mapping: a floored target has kcalMin RAISED to the target itself.
 const prod = storedTargetToEngineTarget({

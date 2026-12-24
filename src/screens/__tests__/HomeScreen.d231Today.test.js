@@ -963,7 +963,7 @@ describe('D231 dedupe: "Week complete" main card', () => {
     const { tree } = await mountHome({});
     expect(REGION.heroPlanned(tree)).toBe(true);
     expect(findByLabel(tree, CHIP_LABEL)).toHaveLength(0);
-    expect(findByLabel(tree, 'Training block on track')).toHaveLength(1);
+    expect(findByLabel(tree, 'See how this block works')).toHaveLength(1);
   });
 });
 

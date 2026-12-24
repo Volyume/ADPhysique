@@ -31,13 +31,14 @@ function run({ pct = 0.6, bw = 80, sex = 'male', cal = 2300, energy = 4, goalPha
   });
 }
 const change = r => r.adjustments?.calories?.change ?? 0;
-const same = (a, b) => expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+// trend.goalRatePct (2026-12-24) states the rate the person's own goal asks for, so it differs by definition here; every other byte is still compared.
+const same = (a, b) => { const j = (o) => JSON.stringify(o, (k, v) => (k === 'goalRatePct' ? undefined : v)); expect(j(a)).toBe(j(b)); };
 
 describe('P3 reproduction (key omitted = today)', () => {
-  test('TODAY: a fast-cut user losing 0.6 %/week gets +115 kcal "dropping faster than you chose"', () => {
+  test('TODAY: a fast-cut user losing 0.6 %/week gets +100 kcal (115, rounded towards zero to the nearest 25, D268) "dropping faster than you chose"', () => {
     const r = run({});
     expect(r.trend.coachingRatePct).toBe(-0.62);
-    expect(r.adjustments.calories.change).toBe(115);
+    expect(r.adjustments.calories.change).toBe(100);
     expect(r.adjustments.calories.note).toMatch(/dropping faster than the rate you chose/);
     expect(r.primary.reasonKey).toBe('off_target_cal_up');
   });

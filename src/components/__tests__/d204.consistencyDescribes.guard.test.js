@@ -122,7 +122,7 @@ describe("Today's coach brief describes, never tells you what to lift (D204 adde
   };
 
   test('each rule says what it sees', () => {
-    expect(cases.gap.body).toBe("It's been a while since your last workout.");
+    expect(cases.gap.body).toBe('It has been 6 days since your last workout. Your plan picks up where you left it.');
     expect(cases.recent.body).toBe('Ready when you are.');
   });
 

@@ -188,7 +188,7 @@ async function mount() {
 
 // What the engine decides for this person (Excellent recovery, a full week): the training step-up.
 const CHANGE = 'Add 2 sets to each muscle group';
-const NOTE = 'Your recovery is excellent and your lifts are going up, so there is room for a bigger step up in volume.';
+const NOTE = 'Your recovery is excellent and your lifts are going up, so there is room for a bigger step up in sets.';
 const APPLY = `Apply: ${CHANGE}`;
 // The drawn button: the node that carries its name AND its box (Button hands both to PressableCard).
 const drawnButton = (tree, label) => tree.root.findAll((n) => n.props?.accessibilityLabel === label && typeof n.props.onPress === 'function' && styleOf(n).minHeight != null)[0];
@@ -226,7 +226,7 @@ describe('F-135: the Coaching decision matches the approved Decision frame', () 
       expect(o.primary).toEqual({ domain: 'training', reasonKey: 'push_volume' });
       expect(o.adjustments.training.note).toBe(NOTE);
       // The engine's reason, which the screen draws in the foot of the panel (LOC-1018, DC4).
-      expect(o.whyThisWeek).toBe('Recovery is good and your lifts are going up, so there is a bit more work in the plan this week.');
+      expect(o.whyThisWeek).toBe('Recovery is good and your lifts are going up, so your coach adds some sets.');
     }
   });
 
@@ -234,15 +234,15 @@ describe('F-135: the Coaching decision matches the approved Decision frame', () 
     await arrange();
     const { tree } = await mount();
     const note = tree.root.findByProps({ testID: 'coach-note' });
-    expect(note.props.accessibilityLabel).toMatch(/^Your coach learns most from consistency\./);
+    expect(note.props.accessibilityLabel).toMatch(/^The more workouts and weigh-ins you log,/);
     // The note's text is the small "detail" role (13), not a body paragraph.
     const line = note.findAllByType(Text)[0];
     expect(styleOf(line).fontSize).toBeLessThanOrEqual(13);
     // And it sits before the decision, not after it.
     const all = textsOf(tree);
     const at = (needle) => all.findIndex((t) => t.includes(needle));
-    expect(at('Your coach learns most from consistency')).toBeGreaterThan(-1);
-    expect(at('Your coach learns most from consistency')).toBeLessThan(at('Training next week'));
+    expect(at('The more workouts and weigh-ins you log')).toBeGreaterThan(-1);
+    expect(at('The more workouts and weigh-ins you log')).toBeLessThan(at('Training next week'));
   });
 
   test('the week line is the check-in\'s own, sentence case, with no year', async () => {
@@ -287,7 +287,7 @@ describe('F-135: the Coaching decision matches the approved Decision frame', () 
     await arrange();
     const { tree } = await mount();
     const text = flat(tree);
-    const WHY = 'Recovery is good and your lifts are going up, so there is a bit more work in the plan this week.';
+    const WHY = 'Recovery is good and your lifts are going up, so your coach adds some sets.';
     expect(text).toContain(NOTE);
     expect(text).toContain(WHY);
     const all = textsOf(tree);
@@ -311,12 +311,12 @@ describe('F-135: the Coaching decision matches the approved Decision frame', () 
     { type: 'calories', reason: 'Your calories stay the same this week. You noted your cycle this week, so the scale is not a reliable guide.' },
     { type: 'calories', reason: 'Calorie target stays the same. Early in a building phase, fast gain is mostly water and stored carbohydrate, so your coach waits for it to settle.' },
     { type: 'calories', reason: 'Calorie target stays the same. Your gain is above the usual rate but still inside the range your coach allows for this phase.' },
-    { type: 'calories', reason: 'Calorie target stays the same. The last change needs more weeks to show up in your weight trend.' },
+    { type: 'calories', reason: 'Calorie target stays the same. It changed recently, and a change takes about two weeks to show in your weight trend.' },
     { type: 'calories', reason: 'Your calories stay where they are. Food was not tracked this week, so any change would be a guess.' },
-    { type: 'target_not_tested', reason: 'Calorie target stays the same. What you said in your check-in about your eating does not match the target you were given, so this target has not really been tried yet. Your coach gives it a fair run before changing the number.' },
+    { type: 'target_not_tested', reason: "Calorie target stays the same. Your check-in says this week's eating was off the target, so the target has not had a fair run yet. Your coach gives it one before changing the number." },
     { type: 'awaiting_last_change', reason: 'Calorie target stays the same. It was raised recently and it has not had long enough to show in your weight trend. Changing it back now would tell your coach nothing.' },
-    { type: 'volume_outcome_memory', reason: 'Training volume stays the same. The last time more work was added, your recovery and your lifts went the other way, so your coach is not adding more this week.' },
-    { type: 'one_change_at_a_time', reason: 'Calorie target stays the same. Your training volume is changing this week, and changing both at once would make it impossible to tell which change made the difference.' },
+    { type: 'volume_outcome_memory', reason: 'Training sets stay the same. The last time sets were added, your recovery and your lifts went the other way, so your coach is not adding more this week.' },
+    { type: 'one_change_at_a_time', reason: 'Calorie target stays the same. Your training sets are changing this week, and changing both at once would make it impossible to tell which change made the difference.' },
   ];
   const ON_TARGET = { type: 'calories', reason: 'Calorie target stays the same. Your weight trend is on target.' };
 
@@ -327,7 +327,7 @@ describe('F-135: the Coaching decision matches the approved Decision frame', () 
     expect(engine).toContain(`"${ON_TARGET.reason}"`);
     for (const h of REAL_HOLDS) {
       // each reason is written in the engine (the numbers and the raised/lowered word are its template slots)
-      const lead = h.reason.split(/\d+|raised/)[0].slice(0, 60);
+      const lead = h.reason.replace(/'/g, "\\'").split(/\d+|raised/)[0].slice(0, 60);
       expect(engine).toContain(lead);
     }
   });
@@ -363,7 +363,7 @@ describe('F-135: the Coaching decision matches the approved Decision frame', () 
 
   test('the section is drawn only when a hold other than the on-target one is on file', () => {
     const SRC = require('fs').readFileSync(require('path').resolve(__dirname, '../CoachOutputScreen.js'), 'utf8');
-    expect(SRC).toContain('const shownHeldDecisions = visibleHeldDecisions(heldDecisions);');
+    expect(SRC).toContain('const shownHeldDecisions = heldRowsLeft(visibleHeldDecisions(heldDecisions), calorieWords.covers);');
     expect(SRC).toContain('{shownHeldDecisions.length > 0 ? (');
   });
 
@@ -377,7 +377,7 @@ describe('F-135: the Coaching decision matches the approved Decision frame', () 
       expect(row.findAll((n) => n.props?.accessibilityLabel === 'More information')).toHaveLength(0);
       expect(row.findAll((n) => /^(on plan|worth a look)$/.test(n.props?.accessibilityLabel || ''))).toHaveLength(0);
     }
-    const trend = tree.root.find((n) => n.props?.testID === 'week-row-coaching-trend');
+    const trend = tree.root.find((n) => n.props?.testID === 'week-row-weight-trend');
     const runs = trend.findAllByType(Text).map((n) => [].concat(n.props.children).join('').replace(/\s/g, ' '));
     expect(runs.filter((r) => /kg a week$/.test(r) || /lbs? a week$/.test(r)).length).toBeLessThanOrEqual(1);
     expect(runs).not.toContain('kg');

@@ -475,7 +475,7 @@ describe('P0-7: permissive-default defects are closed', () => {
     // D3: unknown soreness counts as grade-3 territory.
     expect(coach).toMatch(/ci\.sorenessScore == null \|\| ci\.sorenessScore >= 3/);
     // D12: both scoff reads fail closed on a missing profile.
-    expect((coach.match(/userProfile == null \|\| \(userProfile\.scoffScore \?\? 0\) >= 2/g) || []).length).toBe(2);
+    expect((coach.match(/userProfile == null \|\| \(userProfile\.scoffScore \?\? 0\) >= 2/g) || []).length).toBe(3); // the third: the figures gate (best coach, 2026-12-24)
     // D4a: sex falls back to the onboarding-enforced profile value.
     expect(coach).toMatch(/sex: bodyProfile\?\.sex \?\? userProfile\?\.sex \?\? null/);
 

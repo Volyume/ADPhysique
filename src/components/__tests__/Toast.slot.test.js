@@ -264,6 +264,10 @@ describe('every screen with docked bottom controls puts a slot directly above th
     expect(src).toMatch(/<ToastSlot inline navigation=\{navigation\} \/>\s*\{!isRecipePick && plate\.length > 0 \? \(\s*<View style=\{\[styles\.plateBar/);
   });
 
+  test('the Morning weight sheet: an inline slot sits directly above Save weight, so a toast from another screen never covers it', () => {
+    expect(strip(read('components/TodayStrip.js'))).toMatch(/<ToastSlot inline \/>\s*<\/View>\s*<Button\s+title="Save weight"/);
+  });
+
   test('the diary: the selection bar and an inline slot share one bottom-pinned column, the slot first', () => {
     const src = strip(read('screens/DiaryScreen.js'));
     expect(src).toMatch(/<View style=\{styles\.selectionDock\} pointerEvents="box-none">\s*<ToastSlot inline navigation=\{navigation\} \/>\s*<View style=\{selectionBarStyle\}>/);

@@ -45,6 +45,8 @@ import {
   deriveTrainingPerformance, deriveCalsAdherence, stripAutoNotes,
   trainingSummarySentence, trainingSummaryPhrase, weightSummaryLine, coverageSentence, thinDiaryEatHint,
 } from '../lib/checkinDerive';
+import { WEEK_CHANGED_NOTE, WEEK_CHANGED_QUESTION, WEEK_CHANGED_HINT, saidWeekChanged } from '../lib/bestCoach/weekChanged';
+import { readWeekChangedDue } from '../lib/bestCoach/reads';
 // M4: the submit haptic now rides the Button primitive's success beat
 // (audit 03b §3.3b), so this screen no longer calls the vocabulary itself.
 import Button, { TextAction } from '../components/Button';
@@ -522,6 +524,9 @@ export default function WeeklyCheckInScreen({ navigation }) {
   const [restrictionWeek, setRestrictionWeek] = useState(null); // 'fine'|'in_the_way'|'not_relevant'
   // Register D227 lane B (D4): the authored plan's legs question, and its answer.
   const [legsQuestionDue, setLegsQuestionDue] = useState(false);
+  // Best coach 2.13: the one question the data cannot answer (bestCoach/weekChanged.js). Optional, rarely shown.
+  const [weekChangedDue, setWeekChangedDue] = useState(false);
+  const [weekChanged, setWeekChanged] = useState(null); // 'yes'|'no'
   const [legsFlat, setLegsFlat] = useState(null); // 'yes'|'no'|null
 
   // Step 4, Training
@@ -912,6 +917,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
               : (existingCheckin.jointPain ? 'yes' : 'no'));
             // C5-P20-01: an unanswered cycle question reloads as unanswered,
             // the same tri-state the joint-pain restore above uses.
+            setWeekChanged(saidWeekChanged(existingCheckin.notes) ? 'yes' : null);
             setCycle(existingCheckin.cycleOverride == null
               ? null
               : (existingCheckin.cycleOverride ? 'yes' : 'no'));
@@ -1087,6 +1093,18 @@ export default function WeeklyCheckInScreen({ navigation }) {
     return () => { cancelled = true; };
   }, [gateState, user?.id, scoffScore, quiet, safety.known]);
 
+  // Best coach 2.13: decided by the saved reviews and the diary; never asked where weight and food figures are withheld.
+  useEffect(() => {
+    let cancelled = false;
+    setWeekChangedDue(false);
+    const withheld = safety.known !== true || quiet || withholdWeight || (scoffScore ?? 0) >= 2;
+    if (gateState === 'open' && user?.id && !withheld) {
+      readWeekChangedDue(user.id, { weekStart: localWeekStartMs(weekAnchorMs), withheld })
+        .then((due) => { if (!cancelled) setWeekChangedDue(due === true); });
+    }
+    return () => { cancelled = true; };
+  }, [gateState, user?.id, weekAnchorMs, scoffScore, quiet, withholdWeight, safety.known]);
+
   // Guidance, never a nag: the prompt shows only when there is NO recent
   // scan at all for this window. A recent attempt that landed baseline /
   // low-confidence / non-comparable already carries its own receipt and
@@ -1246,6 +1264,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
           notes.trim(),
           // CC31: only append joint-pain sentence when question was shown
           !hasActiveEpisode && jointPain === 'yes' ? 'Joint pain flagged this week.' : '',
+          weekChanged === 'yes' ? WEEK_CHANGED_NOTE : '',
           soreMuscles.length > 0 ? `Sore: ${soreMuscles.join(', ')}.` : '',
         ].filter(Boolean).join(' ') || null,
       });
@@ -1389,7 +1408,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
   }, [
     busy, submitSuccess, user?.id, energyScore, sorenessScore, stressScore, sleepHours,
     calsAdherence, stepsAdherence, trainingPerformance, trainingPerfChosen, jointPain, notes, weekStart, navigation,
-    hasActiveEpisode, restrictionWeek, legsQuestionDue, legsFlat, hasPriorReview, earlyReason,
+    hasActiveEpisode, restrictionWeek, legsQuestionDue, legsFlat, hasPriorReview, earlyReason, weekChanged,
   ]);
 
   // Growth telemetry: leaving the open form without submitting is an abandon.
@@ -1456,6 +1475,20 @@ export default function WeeklyCheckInScreen({ navigation }) {
     }
   };
 
+
+  const weekChangedQuestion = weekChangedDue ? (
+    <Question label={WEEK_CHANGED_QUESTION} hint={WEEK_CHANGED_HINT}>
+      <Choices
+        options={[
+          { value: 'no', label: 'No' },
+          { value: 'yes', label: 'Yes' },
+        ]}
+        value={weekChanged}
+        onChange={setWeekChanged}
+        label={WEEK_CHANGED_QUESTION}
+      />
+    </Question>
+  ) : null;
 
   function renderStep0() {
     return (
@@ -1710,6 +1743,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
           </Question>
         )}
 
+        {weekChangedQuestion}
         {legsQuestionDue ? (
           <Question label={LEGS_QUESTION} hint={LEGS_QUESTION_HINT}>
             <Choices
@@ -1896,6 +1930,8 @@ export default function WeeklyCheckInScreen({ navigation }) {
             />
           </Question>
         )}
+
+        {weekChangedQuestion}
 
         {/* C5-P20-01 (D96): the fast path's own contract is that it condenses
             fields that are ALREADY confidently auto-derived. The cycle answer

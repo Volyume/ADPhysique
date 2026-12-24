@@ -52,7 +52,7 @@ import { runOnJS } from 'react-native-reanimated';
 import { colors as theme, withAlpha, alpha, fontSize, fontWeight, spacing, radius, type, fontFamily, redesignTokens, fontScaleCaps } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import {
-  plotPoints, linePath, smoothPath, areaPath, ticks, paddedDomain, nearestPointIndex, scale,
+  plotPoints, linePath, smoothPath, areaPath, ticks, paddedDomain, nearestPointIndex, scale, axisTopPad, AXIS_LABEL_DROP,
 } from '../lib/chartGeometry';
 import * as haptics from '../lib/haptics';
 import Button from './Button';
@@ -231,7 +231,7 @@ export default function VolyumeChart({
     : yAxisWidth;
   const leftPad = hasYLabels ? gutterWidth : 0;
   const bottomPad = hasXLabels ? (design ? Math.round(22 * axisScale) : 16) : 0;
-  const topPad = 4;
+  const topPad = hasYLabels ? axisTopPad(labelSize) : 4;
   const rightPad = 6;
 
   const box = {
@@ -504,7 +504,7 @@ export default function VolyumeChart({
               <React.Fragment key={`rule-${i}`}>
                 <Line x1={box.left} y1={y} x2={box.left + box.width} y2={y}
                   stroke={resolvedRulesColor} strokeWidth={1} strokeDasharray="3 4" />
-                <SvgText x={box.left - 6} y={y + 3} fontSize={labelSize} fill={resolvedLabelColor} textAnchor="end">
+                <SvgText x={box.left - 6} y={y + AXIS_LABEL_DROP} fontSize={labelSize} fill={resolvedLabelColor} textAnchor="end">
                   {`${axisLabel(tv)}${yAxisSuffix}`}
                 </SvgText>
               </React.Fragment>

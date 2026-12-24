@@ -136,7 +136,7 @@ describe('B1 replay corpus — runWeeklyCoach (integration seam)', () => {
   test('R6 [expected to change in phase 2] check-in SKIPPED but 6 days of food logged: today no resize fires', () => {
     const out = runWeeklyCoach(baseCoachInputs({
       checkin: null,
-      recentIntakeAvgKcal: 2350, recentIntakeDaysLogged: 6,
+      recentIntakeAvgKcal: 2250, recentIntakeDaysLogged: 6,
       // Founder decision 2026-07-02: the stand-in needs a completed check-in
       // within 14 days. R6 models ONE skipped week (last week's check-in
       // exists), so the resize still fires and the snapshot is unchanged.
@@ -147,6 +147,14 @@ describe('B1 replay corpus — runWeeklyCoach (integration seam)', () => {
       confidence: out.confidence,
       held: (out.heldDecisions ?? []).map(d => d.type),
     }).toMatchSnapshot('R6');
+  });
+
+  test('D268: at 2,350 kcal the same resize comes to 23 kcal, under the 50 kcal minimum, and is held', () => {
+    const out = runWeeklyCoach(baseCoachInputs({
+      checkin: null, recentIntakeAvgKcal: 2350, recentIntakeDaysLogged: 6, lastCheckinAt: NOW - 7 * DAY,
+    }));
+    expect(out.adjustments?.calories ?? null).toBeNull();
+    expect(out.heldDecisions.map((d) => d.code)).toContain('step_too_small');
   });
 
   test('R7 [must never drift] check-in skipped AND no food data: never adjusts, before or after', () => {
@@ -178,7 +186,7 @@ describe('B1 stand-in window (Wave-3 review, founder decision 2026-07-02)', () =
   // exist inside a check-in. Missing lastCheckinAt fails toward the freeze.
   const skippedWithFood = (over = {}) => baseCoachInputs({
     checkin: null,
-    recentIntakeAvgKcal: 2350, recentIntakeDaysLogged: 6,
+    recentIntakeAvgKcal: 2250, recentIntakeDaysLogged: 6,
     ...over,
   });
 
@@ -202,7 +210,7 @@ describe('B1 stand-in window (Wave-3 review, founder decision 2026-07-02)', () =
   test("this week's own check-in bypasses the window (untracked cals + food diary still adjusts)", () => {
     const out = runWeeklyCoach(baseCoachInputs({
       checkin: { ...baseCoachInputs().checkin, calsAdherence: 'untracked' },
-      recentIntakeAvgKcal: 2350, recentIntakeDaysLogged: 6,
+      recentIntakeAvgKcal: 2250, recentIntakeDaysLogged: 6,
       // No lastCheckinAt: the live check-in itself is the wellbeing capture.
     }));
     expect(out.adjustments?.calories?.change ?? 0).toBeLessThan(0);

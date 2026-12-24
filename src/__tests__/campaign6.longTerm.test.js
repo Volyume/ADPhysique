@@ -373,12 +373,14 @@ describe('R-12 (D97-22): a gap week is an accumulation boundary, never fatigue e
     // The empty-week branch returns the span measured so far (wk), and it
     // sits BEFORE the volume threshold so a gap can never read as heavy
     // training (returning 12 here would fabricate fatigue from absence).
-    expect(scan).toMatch(/if \(wkSets\.length === 0\) return wk;/);
-    const emptyAt = scan.indexOf('wkSets.length === 0');
-    const thresholdAt = scan.indexOf('totalSets < 15');
+    // RE-PINNED (D280): the weeks are totalled first, so the line can be the person's own usual week.
+    expect(scan).toMatch(/if \(wkSets\.length === 0\) \{ totals\.push\(null\); continue; \}/);
+    expect(scan).toMatch(/if \(totals\[wk - 1\] == null\) return wk;/);
+    const emptyAt = scan.indexOf('totals[wk - 1] == null');
+    const thresholdAt = scan.indexOf('totals[wk - 1] < light');
     expect(emptyAt).toBeGreaterThan(-1);
     expect(emptyAt).toBeLessThan(thresholdAt);
-    expect(scan).not.toMatch(/wkSets\.length === 0\) return 12/);
+    expect(scan).not.toMatch(/== null\) return 12/);
   });
 });
 

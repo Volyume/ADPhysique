@@ -8,7 +8,7 @@
  */
 import {
   scale, plotPoints, linePath, smoothPath, areaPath, ticks, paddedDomain,
-  nearestPointIndex,
+  nearestPointIndex, axisTopPad, AXIS_LABEL_DROP,
 } from '../chartGeometry';
 
 describe('nearestPointIndex (COMP-019 scrub)', () => {
@@ -132,5 +132,12 @@ describe('paddedDomain', () => {
   });
   test('ignores non-finite values', () => {
     expect(paddedDomain([5, NaN, undefined, 5], 0.1).min).toBeLessThan(5);
+  });
+});
+
+describe('axisTopPad', () => {
+  // The top value label sits on the top rule: its whole letter height must stay inside the chart.
+  test.each([9, 11, 14, 16.5])('a label of %s px is never cut at the top', (size) => {
+    expect(axisTopPad(size) + AXIS_LABEL_DROP - size).toBeGreaterThanOrEqual(0);
   });
 });

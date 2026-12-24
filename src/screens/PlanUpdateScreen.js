@@ -142,7 +142,9 @@ export default function PlanUpdateScreen({ navigation, route }) {
   // one has been on the balanced plan, so that is what shows as theirs.
   const [trainingArchetype, setTrainingArchetype] = useState(normaliseArchetype(userProfile?.trainingArchetype) ?? 'balanced');
   const [experience, setExperience] = useState(userProfile?.experience ?? 'intermediate');
-  const [daysPerWeek, setDaysPerWeek] = useState(userProfile?.daysPerWeek ?? 4);
+  // Best coach 2.4: the weekly review can open this form on the number of days the person actually trains.
+  const offeredDays = Number.isInteger(route?.params?.days) && route.params.days >= 2 && route.params.days <= 6 ? route.params.days : null;
+  const [daysPerWeek, setDaysPerWeek] = useState(offeredDays ?? userProfile?.daysPerWeek ?? 4);
   const [sessionLengthMinutes, setSessionLengthMinutes] = useState(userProfile?.sessionLengthMinutes ?? 60);
   // F-061: the ticked kit, and the answer the ticks give. One seed (seedEquipment) for both, so
   // the checklist and the plan that is built can never name different kit.

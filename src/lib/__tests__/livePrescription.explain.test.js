@@ -165,8 +165,8 @@ describe('explainRecommendation', () => {
     const rx = resolveSetPrescription(p, 1);
     expect(rx.provenance).toBe(PROVENANCE.SENIOR_RECOVERY_HOLD);
     const ex = explainRecommendation(p, 1);
-    expect(ex.title).toBe('Deload: 60 kg');
-    expect(text(ex)).toContain('deload plan: 60 kg for 8 reps');
+    expect(ex.title).toBe('Recovery week: 60 kg');
+    expect(text(ex)).toContain('recovery week plan: 60 kg for 8 reps');
     expect(section(ex, 'Last time')).toBeUndefined();
   });
 
@@ -221,7 +221,7 @@ describe('explainRecommendation', () => {
     const ex = explainRecommendation(p, 1);
     expect(ex.available).toBe(false);
     expect(ex.title).toBe(WHY_NO_RECOMMENDATION_TITLE);
-    expect(text(ex)).toContain('not have enough recent, comparable sets');
+    expect(text(ex)).toContain('no recent sets on this exercise to build a target from');
     expect(text(ex)).not.toContain('80');
   });
 
@@ -250,7 +250,7 @@ describe('explainRecommendation', () => {
   test('authored plan phases are named from the packet', () => {
     const hist = [7, 14].map((d) => hSession(d, sets3(40, 10, 9, 8)));
     const reduction = packet({ rawHistory: hist, authored: { phase: 'reduction', kind: 'compound' } });
-    expect(text(explainRecommendation(reduction, 1))).toContain('This is a reduction week in your plan');
+    expect(text(explainRecommendation(reduction, 1))).toContain('This is a recovery week in your plan');
     const ramp = packet({ rawHistory: hist, authored: { phase: 'ramp', kind: 'compound' } });
     expect(text(explainRecommendation(ramp, 1))).toContain('This is a ramp week in your plan');
   });

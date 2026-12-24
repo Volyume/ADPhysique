@@ -142,7 +142,7 @@ describe('Add warm-up sets chip (founder decision 2026-10-19)', () => {
     // RE-POINTED (slice W): the label reads "Add another warm-up" once warm-ups are lined up.
     // RE-POINTED (owner review on the phone, 19 Dec 2026): the action is the first row of the More sheet (the toolbar is
     // six fixed cells), shown only while canAddWarmups holds, with the same words and the same handler.
-    expect(SCREEN).toMatch(/canAddWarmups\s*\?\s*\{\s*key: 'warmup',\s*label: warmupQueued \? 'Add another warm-up' : 'Add warm-up sets',\s*icon: 'flame-outline',\s*onPress: handleAddWarmups,/);
+    expect(SCREEN).toMatch(/canAddWarmups\s*\?\s*\{\s*key: 'warmup',\s*label: warmupQueued \? 'Add another warm-up' : warmupRowName,\s*icon: 'flame-outline',\s*onPress: handleAddWarmups,/);
     expect(SCREEN.match(/handleAddWarmups\(\)/g)).toHaveLength(1); // its definition; no other caller
   });
 

@@ -74,3 +74,65 @@ export function restoreShortened(live, before) {
     return next;
   });
 }
+
+/**
+ * The list after a swap, and where the logger stands in it. Never an append (owner, 24 Dec 2026: the old exercise stayed
+ * and the new one landed at the end).
+ *
+ * - No working set logged on the slot: the new exercise takes the slot, same position, id and planned sets.
+ * - Working sets logged: they stay under the exercise they were done on, which closes at that count, and the new
+ *   exercise takes the planned sets still to do, directly after it.
+ * - A superset or circuit member is replaced in its slot either way (its earlier sets stay on the slot), so the group
+ *   keeps its members and its order.
+ *
+ * `_ownSets` marks a slot whose recommendedSets is its target outright, not the week's allocation for the exercise.
+ *
+ * @returns {{list: Array, index: number, split: boolean}}
+ */
+export function swapInList(list, index, {
+  exercise, routineExercise = null, loggedSets = [], workingLogged = 0, plannedSets = 0, newSlotId, swapInSlot,
+}) {
+  const rows = [...(list || [])];
+  const slot = rows[index];
+  if (!slot) return { list: rows, index, split: false };
+  if (!(workingLogged > 0) || slot.supersetGroupId != null) {
+    rows[index] = swapInSlot(slot, { exercise, routineExercise, loggedSets });
+    return { list: rows, index, split: false };
+  }
+  const closed = {
+    ...slot,
+    sets: Array.isArray(slot.sets) && slot.sets.length ? slot.sets : loggedSets,
+    routineExercise: { ...slot.routineExercise, recommendedSets: workingLogged },
+    _ownSets: true,
+  };
+  const added = {
+    exercise,
+    routineExercise: { ...routineExercise, id: newSlotId, recommendedSets: Math.max(1, (Number(plannedSets) || 0) - workingLogged) },
+    sets: [],
+    _userAdded: true,
+    _ownSets: true,
+    _swappedFrom: slotIdOf(slot),
+  };
+  rows.splice(index, 1, closed, added);
+  return { list: rows, index: index + 1, split: true };
+}
+
+/**
+ * A swap made after sets were logged is two slots in the workout and one row in the plan. For the finish prompt the
+ * pair is read as that one row with its exercise swapped, as a swap before any set is.
+ */
+export function joinSwappedSlots(list) {
+  const out = [];
+  const ids = []; // the slot id each result entry was built from last, so a chain of swaps joins to its first row
+  (list || []).forEach((entry) => {
+    const at = entry?._swappedFrom != null ? ids.indexOf(entry._swappedFrom) : -1;
+    if (at < 0) {
+      out.push(entry);
+      ids.push(slotIdOf(entry));
+      return;
+    }
+    out[at] = { ...entry, routineExercise: { ...entry.routineExercise, id: slotIdOf(out[at]) } };
+    ids[at] = slotIdOf(entry);
+  });
+  return out;
+}

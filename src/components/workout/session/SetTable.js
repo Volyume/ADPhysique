@@ -27,6 +27,7 @@
  *                   large text they stack
  *   remainingCount  how many sets the button would log, named on it
  *   columnsLabel    { weight }: the weight unit, shown over the weight field
+ *   columnsPinned   the screen draws SetColumns itself (held still above the rows)
  *   kind            'weight_reps' (default), 'reps_only', 'duration' or
  *                   'distance': the field labels read "{weight}" and "Reps",
  *                   "Reps", "Time" or "{m|yd}" and "Time". It is also each
@@ -127,7 +128,33 @@ const TableRow = memo(function TableRow({ row, blockEdge, kind, units, animateIn
   && rowPropsEqual(prev.row, next.row)
 )); // animateIn is read only when a row mounts, so a change to it never re-renders a row
 
+// One label over each field, on the row's own grid. Its own component since 24 Dec 2026, so the screen can hold the labels
+// still while the rows scroll under them (SetTable then takes `columnsPinned`); opaque, because rows pass beneath it.
+export function SetColumns({ kind = 'weight_reps', units = 'kg', columnsLabel }) {
+  const { fontScale } = useWindowDimensions();
+  const stacked = fontScale >= LARGE_TEXT;
+  const weightLabel = (columnsLabel && columnsLabel.weight) || 'kg';
+  let wellLabels;
+  if (kind === 'reps_only') wellLabels = ['Reps'];
+  else if (kind === 'duration') wellLabels = ['Time'];
+  else if (kind === 'distance') wellLabels = [units === 'kg' ? 'm' : 'yd', 'Time'];
+  else wellLabels = [weightLabel, 'Reps'];
+  return (
+      <View style={styles.columns} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Type role="detailSmall" tone="muted" style={[styles.colMarker, stacked ? styles.colMarkerStacked : null]} numberOfLines={1}>Set</Type>
+        {stacked ? null : <Type role="detailSmall" tone="muted" style={styles.colLast} numberOfLines={1}>Last</Type>}
+        <View style={styles.colWells}>
+          {wellLabels.map((label) => (
+            <Type key={label} role="detailSmall" tone="muted" style={styles.colWell}>{label}</Type>
+          ))}
+        </View>
+        <View style={styles.colCheck}><Type role="detailSmall" tone="muted" style={styles.colDone} numberOfLines={1}>Done</Type></View>
+      </View>
+  );
+}
+
 export default function SetTable({
+  columnsPinned = false,
   rows,
   onAddSet,
   onLogRemaining,
@@ -141,8 +168,6 @@ export default function SetTable({
   units = 'kg',
   onRowLayout,
 }) {
-  const { fontScale } = useWindowDimensions();
-  const stacked = fontScale >= LARGE_TEXT;
   const stackFooter = useStackAtLargeText();
   const list = Array.isArray(rows) ? rows : [];
 
@@ -205,26 +230,9 @@ export default function SetTable({
     return out;
   };
 
-  // One label over each field, on the row's own grid.
-  const weightLabel = (columnsLabel && columnsLabel.weight) || 'kg';
-  let wellLabels;
-  if (kind === 'reps_only') wellLabels = ['Reps'];
-  else if (kind === 'duration') wellLabels = ['Time'];
-  else if (kind === 'distance') wellLabels = [units === 'kg' ? 'm' : 'yd', 'Time'];
-  else wellLabels = [weightLabel, 'Reps'];
-
   return (
     <View>
-      <View style={styles.columns} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Type role="detailSmall" tone="muted" style={[styles.colMarker, stacked ? styles.colMarkerStacked : null]} numberOfLines={1}>Set</Type>
-        {stacked ? null : <Type role="detailSmall" tone="muted" style={styles.colLast} numberOfLines={1}>Last</Type>}
-        <View style={styles.colWells}>
-          {wellLabels.map((label) => (
-            <Type key={label} role="detailSmall" tone="muted" style={styles.colWell}>{label}</Type>
-          ))}
-        </View>
-        <View style={styles.colCheck}><Type role="detailSmall" tone="muted" style={styles.colDone} numberOfLines={1}>Done</Type></View>
-      </View>
+      {columnsPinned ? null : <SetColumns kind={kind} units={units} columnsLabel={columnsLabel} />}
 
       {list.map((row, i) => {
         const key = row.id ?? `row-${i}`;
@@ -282,6 +290,7 @@ const styles = StyleSheet.create({
     // The rows' own inset (ROW_INSET, the panels' 12 dp), so each label sits over its column.
     paddingHorizontal: ROW_INSET,
     paddingBottom: pv.space.xs,
+    backgroundColor: pv.color.paper,
   },
   colMarker: { width: SET_COLUMNS.marker },
   colMarkerStacked: { width: MARKER_STACKED },

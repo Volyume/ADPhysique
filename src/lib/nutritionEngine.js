@@ -9,6 +9,7 @@
  */
 
 import { civilDayDifference, localDayKey } from './dayKey';
+import { easeCutProtein } from './bestCoach/cutProtein';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -1185,19 +1186,27 @@ export function calculateNutritionTargets(inputs) {
   }
 
   // --- Macros ---
-  const { proteinG: proteinRaw, basis: proteinBasis, proteinRateUsed } =
+  const { proteinG: proteinByRate, basis: proteinBasis, proteinRateUsed: rateByTable } =
     calcProtein(goal, safeWeight, lbm, bodyFatSource, proteinApproach, customProteinGPerKg, {
       heightCm: Number.isFinite(heightCm) && heightCm > 0 ? safeHeight : null,
       sex,
     });
-  const proteinG = Math.round(proteinRaw);
-  const proteinKcal = proteinG * KCAL_PER_G_PROTEIN;
-
   // Fat: g/kg BW by phase keeps fat at hormonal minimum so carbs remain high.
   const fatTargetGkg = FAT_TARGETS_GKG[goal] ?? 1.0;
   const fatFloor = fatFloorG(safeWeight);
   let fatG = Math.max(Math.round(fatTargetGkg * safeWeight), fatFloor);
   const fatKcal = fatG * KCAL_PER_G_FAT;
+
+  // Best coach 5.1 item 5 (D275): on a low-calorie cut, protein leaves room for carbohydrate (bestCoach/cutProtein.js).
+  const approachKey = PROTEIN_APPROACHES[proteinApproach] && !(proteinApproach === 'custom' && !(customProteinGPerKg > 0)) ? proteinApproach : 'optimised';
+  const proteinRaw = easeCutProtein({
+    proteinG: proteinByRate, fatG, goal, approach: approachKey, targetKcal,
+    floorG: proteinFloorFor(PROTEIN_APPROACHES[approachKey], goal) * safeWeight,
+  });
+  const proteinRateUsed = proteinRaw < proteinByRate
+    ? proteinRaw / (proteinBasis === 'lbm' ? lbm : safeWeight) : rateByTable;
+  const proteinG = Math.round(proteinRaw);
+  const proteinKcal = proteinG * KCAL_PER_G_PROTEIN;
 
   const carbKcal = Math.max(targetKcal - proteinKcal - fatKcal, 0);
   const carbsG = Math.round(carbKcal / KCAL_PER_G_CARB);

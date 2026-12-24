@@ -52,7 +52,7 @@ describe('buildReadinessSummary', () => {
       { currentMesoWeek: BASE_MESO, lastSession: RECENT, nowMs: NOW, ...readings },
       { currentMesoWeek: BASE_MESO, gatedRecoveryState: ADAPTIVE, lastSession: sore, nowMs: NOW, ...readings },
     ]) {
-      expect(buildReadinessSummary(input)).toEqual({ tone: 'go', line: 'Training block on track' });
+      expect(buildReadinessSummary(input)).toEqual({ tone: 'go', line: 'See how this block works' });
     }
   });
 
@@ -64,7 +64,7 @@ describe('buildReadinessSummary', () => {
   test('the default line tolerates a missing rir target', () => {
     expect(buildReadinessSummary({
       currentMesoWeek: { isDeload: false, weekIndex: 1, plannedWeeks: null, rirTarget: null }, lastSession: RECENT, nowMs: NOW,
-    })).toEqual({ tone: 'go', line: 'Training block on track' });
+    })).toEqual({ tone: 'go', line: 'See how this block works' });
   });
 
   test('deterministic: identical inputs produce an identical result', () => {

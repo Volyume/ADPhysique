@@ -223,12 +223,14 @@ describe('R10: slot-keyed record wiring and the swap correction', () => {
     // Round 11: the _userAdded marking is UNCONDITIONAL - the round-10
     // conditional left an ordinary swapped row unmarked, and the
     // reachable second serve pass substituted over the user's pick.
-    const site = SRC.indexOf('const prevTemp = updatedExercises[currentExerciseIndex]?._capabilityTemp;');
+    const site = SRC.indexOf('const swapped = swapInList(workoutExercises, currentExerciseIndex, {');
     expect(site).toBeGreaterThan(-1);
-    const block = SRC.slice(site, site + 900);
+    const block = SRC.slice(site, site + 2400);
     // LOC-860: the swap builds the slot through swapExerciseInSlot, which
     // keeps the logged sets and still marks the row the user's own.
-    expect(block).toContain('...swapExerciseInSlot(updatedExercises[currentExerciseIndex], {');
+    // RE-PINNED (24 Dec 2026): through swapInList; once sets were logged on the substitute it keeps its own slot and its record.
+    expect(block).toContain('swapInSlot: swapExerciseInSlot,');
+    expect(block).toContain('const prevTemp = swapped.split ? null : workoutExercises[currentExerciseIndex]?._capabilityTemp;');
     expect(fs.readFileSync(path.join(__dirname, '..', '..', 'lib', 'workoutHelpers.js'), 'utf8')).toContain('    _userAdded: true,');
     expect(block).toContain('...(prevTemp ? { _capabilityTemp: undefined } : {}),');
     expect(block).not.toMatch(/prevTemp \? \{[^}]*_userAdded/);

@@ -196,6 +196,15 @@ describe('the tabs', () => {
     expect(text).toContain('Pull your shoulder blades back.');
     expect(text).toContain('Plan note');
   });
+
+  // Founder 2026-12-24: the Guide is for how to do the lift, so no card about today's lighter suggestion.
+  test('the Guide draws no suggestion-reason card, and reads the set count the logger shows', async () => {
+    setLogger({ targetSets: 2, prescriptionReason: { title: 'Eased after a break', reason: 'x', signal: 'y' } });
+    const tree = await mount({ tab: 'guide' });
+    const text = textOf(tree.toJSON());
+    expect(text).not.toContain('Eased after a break');
+    expect(text).toContain('2 sets');
+  });
 });
 
 describe('History', () => {
@@ -205,9 +214,9 @@ describe('History', () => {
     const text = textOf(tree.toJSON());
     expect(text).toContain('Last workout');
     expect(text).toContain('3 working sets');
-    expect(text).toContain('RIR 2');
-    expect(text).toContain('RIR 1');
-    expect(text.match(/RIR/g)).toHaveLength(2);
+    expect(text).toContain('2 left in the tank');
+    expect(text).toContain('1 left in the tank');
+    expect(text.match(/left in the tank/g)).toHaveLength(2);
     expect(text).toContain('Felt strong');
     // RE-PINNED (lead review 2026-12-19): a weight moved is "Total lifted", never "Volume".
     expect(text).toContain('Total lifted');

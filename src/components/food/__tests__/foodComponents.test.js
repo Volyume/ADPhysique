@@ -17,7 +17,7 @@
  * food, which is a DiaryScreen decision pinned mounted in
  * src/screens/__tests__/DiaryScreen.foodLevelUp.test.js.
  */
-import { create } from 'react-test-renderer';
+import { act, create } from 'react-test-renderer';
 
 // Several of these components reach the themed in-app dialog (appAlert)
 // rather than the native Alert.alert.
@@ -43,6 +43,7 @@ jest.mock('react-native-gesture-handler/Swipeable', () => {
 
 import FeatureRow from '../FeatureRow';
 import SourceChip from '../SourceChip';
+import CuratedMealSheet from '../CuratedMealSheet';
 import MealSection from '../MealSection';
 import { EntryRow, SwipeableEntryRow, friendlyFoodName } from '../EntryRow';
 import FoodRow, { SOURCE_LABEL, kcalForServing, rowPortion } from '../FoodRow';
@@ -727,5 +728,17 @@ describe('SOURCE_LABEL', () => {
       curated: 'Volyume',
       recipe: 'Recipe',
     });
+  });
+});
+
+describe('CuratedMealSheet', () => {
+  // The parent drops the meal to close the sheet, and the portions chosen for it
+  // were read once more with no meal: Fits today crashed on Close.
+  test('closing a meal opened at another size than one portion does not crash', () => {
+    const meal = { id: 'own', kind: 'recipe', name: 'Chilli', factor: 0.5, itemsAt: () => [], macrosAt: () => null };
+    let tree;
+    act(() => { tree = create(<CuratedMealSheet visible meal={meal} onClose={() => {}} />); });
+    expect(() => act(() => { tree.update(<CuratedMealSheet visible={false} meal={null} onClose={() => {}} />); })).not.toThrow();
+    act(() => tree.unmount());
   });
 });

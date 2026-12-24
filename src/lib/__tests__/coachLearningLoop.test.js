@@ -76,7 +76,7 @@ describe('JOB A: a previous response can resize the next dose', () => {
     expect(learned).toBe(Math.min(150, Math.round(plain * DOSE_ESCALATION_MULTIPLIER)));
   });
 
-  test('THE COPY MAKES NO FALSE COMPARISON: previous 100, ordinary 55, learned 83', () => {
+  test('THE COPY MAKES NO FALSE COMPARISON: previous 100, ordinary 50, learned 75', () => {
     // The learned step is larger than the ORDINARY step, and smaller than the
     // previous one. Claiming it was "bigger than last time" would be a lie
     // the athlete could check against their own history.
@@ -84,8 +84,8 @@ describe('JOB A: a previous response can resize the next dose', () => {
     const out = week({ prior: [oldUnchangedIncrease()] });
     const learned = out.adjustments.calories.change;
     expect(oldUnchangedIncrease().magnitude).toBe(100);
-    expect(plain).toBe(55);
-    expect(learned).toBe(83);
+    expect(plain).toBe(50); // 55 and 83 before steps of 25 (D268)
+    expect(learned).toBe(75);
     expect(learned).toBeGreaterThan(plain);
     expect(learned).toBeLessThan(100);
 
@@ -100,12 +100,12 @@ describe('JOB A: a previous response can resize the next dose', () => {
   });
 
   test('and it stays truthful when the learned step IS larger than the previous one', () => {
-    // Same machinery, a smaller previous dose: 40 previously, 83 now. The
+    // Same machinery, a smaller previous dose: 40 previously, 75 now (D268). The
     // sentence is still true, because it never claimed a relationship to the
     // previous number in the first place.
     const out = week({ prior: [oldUnchangedIncrease({ magnitude: 40 })] });
     const learned = out.adjustments.calories.change;
-    expect(learned).toBe(83);
+    expect(learned).toBe(75);
     expect(learned).toBeGreaterThan(40);
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md): the actor is your coach.
     expect(out.adjustments.calories.note).toMatch(/larger than your coach would normally make/);
@@ -351,7 +351,7 @@ describe('THE PRODUCTION PATHS ARE REAL', () => {
     const start = engine.indexOf('const dose = doseEscalation({');
     const body = engine.slice(start - 400, start + 400);
     // It sits inside the block that already has a non-zero change.
-    expect(body).toMatch(/if \(change !== 0 && !rapidLossOverride\)/);
+    expect(body).toMatch(/if \(change !== 0 && !rapidLossOverride && !steadyStep\)/);
     expect(body).toMatch(/change = Math\.round\(change \* dose\.multiplier\)/);
   });
 });

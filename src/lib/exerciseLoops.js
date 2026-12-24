@@ -271,67 +271,71 @@ async function deleteStale({ dir, prefix, name }) {
   } catch (_) { /* a leftover file is harmless and the OS may clear the cache */ }
 }
 
-async function readGuideSeen() {
-  const parsed = JSON.parse((await AsyncStorage.getItem(GUIDE_SEEN_KEY)) || '[]');
-  return Array.isArray(parsed) ? parsed : [];
+// The seen list, read from the phone once and then held in memory, so the mark is drawn with the exercise and not after it.
+let guideSeen = null;
+let guideSeenJob = null;
+function loadGuideSeen() {
+  if (guideSeen) return Promise.resolve(guideSeen);
+  if (!guideSeenJob) {
+    guideSeenJob = AsyncStorage.getItem(GUIDE_SEEN_KEY)
+      .then((raw) => {
+        const parsed = JSON.parse(raw || '[]');
+        guideSeen = Array.isArray(parsed) ? parsed : [];
+        return guideSeen;
+      })
+      .finally(() => { guideSeenJob = null; });
+  }
+  return guideSeenJob;
+}
+
+/** What a Guide is remembered by: the built-in exercise's file slug, or a custom exercise's own id. Never the slot it sits in. */
+export function guideKeyOf(exercise) {
+  return exerciseSlug(exercise) || (exercise?.id ? `id:${exercise.id}` : null);
 }
 
 let seenWrite = Promise.resolve();
 // Markers on screen (the logger stays mounted under the Guide), told when one is used up.
 const seenListeners = new Set();
 
-// One write at a time, so two exercises opened quickly both stay recorded.
-function markGuideSeen(slug) {
-  seenListeners.forEach((listener) => listener(slug));
+/** Remember, for good, that this Guide was opened. One write at a time, so two opened quickly both stay recorded. */
+export function markGuideOpened(guideKey) {
+  if (!guideKey) return seenWrite;
   seenWrite = seenWrite.then(async () => {
-    const seen = await readGuideSeen().catch(() => []);
-    if (seen.includes(slug)) return;
-    await AsyncStorage.setItem(GUIDE_SEEN_KEY, JSON.stringify([...seen, slug].slice(-GUIDE_SEEN_MAX)));
+    const seen = await loadGuideSeen().catch(() => []);
+    if (seen.includes(guideKey)) return;
+    guideSeen = [...seen, guideKey].slice(-GUIDE_SEEN_MAX);
+    seenListeners.forEach((listener) => listener());
+    await AsyncStorage.setItem(GUIDE_SEEN_KEY, JSON.stringify(guideSeen));
   }).catch(() => {});
   return seenWrite;
 }
 
-// Answers from the cached manifest at once, refreshing it behind; waits only when none is held.
-async function isLoopListed(slug, theme) {
-  let manifest = await storedManifest();
-  if (manifest) loadManifest();
-  else manifest = await loadManifest();
-  return !!listedEntry(manifest, slug, theme);
+/** True when this Guide has never been opened. It asks nothing of the video list, which can be hours old or absent. */
+export async function isGuideUnopened(guideKey) {
+  if (!guideKey) return false;
+  await seenWrite;
+  return !(await loadGuideSeen()).includes(guideKey);
 }
 
 /**
- * True while a door to the Guide should be marked: this exercise has a loop and
- * its Guide has never been opened with one there. Showing the Guide then records
- * it for good; opening it before a loop exists does not.
+ * True while a door to the Guide should be marked: this exercise's Guide has never been opened. Showing it records
+ * that for good. Until 24 Dec 2026 the mark also needed the exercise's video in the phone's copy of the list, so a
+ * video published after that copy was fetched left its exercise unmarked (owner, at the gym: "It doesn't").
  */
-export function useNewLoopMarker(exercise, theme, guideShowing) {
-  const slug = exerciseSlug(exercise);
-  const key = slug ? `${slug}-${themeKey(theme)}` : null;
-  const [markedKey, setMarkedKey] = useState(null);
+export function useGuideMarker(exercise, guideShowing) {
+  const key = guideKeyOf(exercise);
+  const [, redraw] = useState(0);
 
   useEffect(() => {
-    if (!slug) return undefined;
-    let cancelled = false;
-    const onSeen = (seen) => {
-      if (seen !== slug) return;
-      cancelled = true;
-      setMarkedKey(null);
-    };
-    seenListeners.add(onSeen);
-    (async () => {
-      try {
-        if (!await isLoopListed(slug, theme)) return;
-        // Recorded even if the person has already moved on: the Guide was opened.
-        if (guideShowing) { markGuideSeen(slug); return; }
-        await seenWrite;
-        const seen = await readGuideSeen();
-        if (!cancelled && !seen.includes(slug)) setMarkedKey(key);
-      } catch (_) { /* no marker */ }
-    })();
-    return () => { cancelled = true; seenListeners.delete(onSeen); };
-  }, [slug, key, theme, guideShowing]);
+    let mounted = true;
+    const again = () => { if (mounted) redraw((n) => n + 1); };
+    seenListeners.add(again);
+    if (!guideSeen) loadGuideSeen().then(again).catch(() => { /* no marker */ });
+    return () => { mounted = false; seenListeners.delete(again); };
+  }, []);
+  useEffect(() => { if (key && guideShowing) markGuideOpened(key); }, [key, guideShowing]);
 
-  return !guideShowing && !!key && markedKey === key;
+  return !guideShowing && !!key && !!guideSeen && !guideSeen.includes(key);
 }
 
 export async function isOffline() {

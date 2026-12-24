@@ -113,3 +113,14 @@ export function nearestPointIndex(points, touchX) {
   }
   return best;
 }
+
+/** How far below its rule a value label's baseline sits. */
+export const AXIS_LABEL_DROP = 3;
+
+/**
+ * Room above the plot so the top value label, which rises above the top rule,
+ * is never cut by the edge of the chart, whatever the label size.
+ */
+export function axisTopPad(labelSize) {
+  return Math.max(4, Math.ceil(labelSize - AXIS_LABEL_DROP));
+}

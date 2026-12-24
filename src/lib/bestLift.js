@@ -83,7 +83,7 @@ export function pickBestLift(weekSets, priorBestByExercise, e1rmFn = calculate1R
     const prior = priorOf(top.exerciseId);
     if (prior != null && prior > 0 && top.wkE1rm > prior) {
       const gainKg = top.wkE1rm - prior;
-      if (!bestGain || gainKg > bestGain.gainKg) bestGain = { ...top, gainKg };
+      if (!bestGain || gainKg > bestGain.gainKg) bestGain = { ...top, gainKg, gainShare: gainKg / prior };
     }
   }
 
@@ -95,5 +95,7 @@ export function pickBestLift(weekSets, priorBestByExercise, e1rmFn = calculate1R
     reps: pick.reps,
     isNewBest: !!bestGain,
     gainKg: bestGain ? Math.round(bestGain.gainKg * 10) / 10 : null,
+    // The gain as a share of the old best, for the review's "your best yet" line.
+    gainShare: bestGain ? bestGain.gainShare : null,
   };
 }

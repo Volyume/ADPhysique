@@ -9,6 +9,13 @@
  * and a plain-English rationale.
  */
 
+import { trailingVerdict } from './bestCoach/trailingWeeks';
+import { cutIsSettling, withoutSettlingWeeks } from './bestCoach/cutSettle';
+import { steadyGoalStep } from './bestCoach/steadyGoals';
+import { tidyStep } from './bestCoach/calorieStep';
+import { intakePatternReason } from './bestCoach/weekdayPatterns';
+import { cycleExplainsIt, CYCLE_POINT_REASON } from './bestCoach/samePointInCycle';
+import { saidWeekChanged, WEEK_CHANGED_REASON } from './bestCoach/weekChanged';
 import { getTrainingNote } from './coachingGoals';
 import { muscleDisplayName } from './algorithms';
 import {
@@ -273,7 +280,7 @@ export function assessDataConfidence({ weigh_ins, adherenceKnown, weeksInPhase, 
       // morning do not satisfy it. The holdMessage already said so; this
       // reason line now matches it.
       reasons: ['Morning weights on fewer than 3 different days this week'],
-      holdMessage: "Need morning weights from at least 3 different days for a reliable trend. Your calorie target stays the same this week. Log your weight daily and the next check-in will have reliable information to act on.",
+      holdMessage: "Your coach needs morning weigh-ins on at least 3 different days to read your weight trend. Your calorie target stays the same until then.",
     };
   }
 
@@ -281,7 +288,7 @@ export function assessDataConfidence({ weigh_ins, adherenceKnown, weeksInPhase, 
     return {
       level: 'data_hold',
       reasons: ['Unusual event flagged with limited weight data'],
-      holdMessage: "You flagged an unusual week and there are only a few weigh-ins. The scale is not a reliable guide right now. Your calorie target stays the same. Weigh in regularly next week so the next check-in is more accurate.",
+      holdMessage: "You left a note about this week and there are only a few weigh-ins, so your coach is not reading the scale this time. Your calorie target stays the same.",
     };
   }
 
@@ -580,7 +587,7 @@ function stepsBand(goalPhase, bodyweightKg = null) {
 // applied to every line.
 const WHY_LIBRARY = {
   on_target_holding: [
-    "Your weight is moving at the planned rate. No change needed this week.",
+    "Your weight trend is right where your plan aims. Same again this week.",
   ],
   // Lead review 2026-09-26: the ladder's last branch used to be
   // on_target_holding for EVERY week without a change, so an off-target
@@ -588,16 +595,16 @@ const WHY_LIBRARY = {
   // still settling, a hold) told the athlete their weight was on target.
   // The branch now reads the engine's own onTarget.
   holding_off_target: [
-    "Your weight is not moving at the planned rate yet, but your targets stay the same this week.",
+    "Your weight trend is not at the rate your plan aims for yet. Your calorie target stays the same this week.",
   ],
   holding_no_trend: [
-    "There is not enough weight information yet to judge your rate, so your targets stay the same this week.",
+    "There are not enough weigh-ins yet to read your weight trend, so your targets stay the same this week.",
   ],
   off_target_cal_up: [
-    "Your weight is not moving at the planned rate, so your calorie target goes up.",
+    "Your weight trend is not at the rate your plan aims for, so your calorie target goes up.",
   ],
   off_target_cal_down: [
-    "Your weight is not moving at the planned rate, so your calorie target comes down.",
+    "Your weight trend is not at the rate your plan aims for, so your calorie target comes down.",
   ],
   recovery_lagging: [
     "Your recovery is down. Your calorie target stays the same until it is back.",
@@ -606,22 +613,22 @@ const WHY_LIBRARY = {
     "Your strength is dipping. Your calorie target stays the same until your strength steadies.",
   ],
   building_baseline: [
-    "Not enough information yet to make a change. Keep logging your weight and sessions until there is enough to go on.",
+    "Your coach reads everything you log from day one, and changes nothing until there is enough to go on.",
   ],
   stabilise_sessions: [
-    "Sessions were inconsistent this week, so the plan stays as it is until you are doing your sessions regularly again.",
+    "Most of this week's planned sessions did not happen. That is not enough to judge the plan on, so nothing changes.",
   ],
   steps_bump: [
     "Your weight is behind target, so your step target goes up: it is the least tiring change to make.",
   ],
   deload_suggested: [
-    "Several signs show you are not recovering well, so next week is lighter, to set you up for the weeks after it.",
+    "Your coach suggests a recovery week next week. One recovery week now sets up stronger weeks after it.",
   ],
   diet_break_suggested: [
-    "You have been in a calorie deficit for a long stretch. A short break at maintenance will help the next one.",
+    "Tiredness and hunger usually build up over a long cut. A short break lets both settle before the next stretch.",
   ],
   push_volume: [
-    "Recovery is good and your lifts are going up, so there is a bit more work in the plan this week.",
+    "Recovery is good and your lifts are going up, so your coach adds some sets.",
   ],
   // D15 (founder ruling 2026-07-09): fires only when exceededEscalationApplied
   // is true, i.e. only on the week the bounded one-step escalation actually
@@ -640,6 +647,19 @@ const WHY_LIBRARY = {
     "Weight dropped fast this week with low energy, so calories go up now rather than waiting two weeks.",
   ],
 };
+
+/** Best coach P7: the signs behind a suggested recovery week, in one sentence. */
+export function recoveryWeekWhy({ poorRecoveryWeeks = 0, slowRecovery = false, shortSleep = false } = {}) {
+  const n = Number.isFinite(poorRecoveryWeeks) ? Math.round(poorRecoveryWeeks) : 0;
+  const signs = [
+    n >= 2 ? `your energy or soreness has been poor for ${n} check-ins in a row` : null,
+    slowRecovery ? "this week's check-in shows you are not recovering between workouts" : null,
+    shortSleep ? 'you slept under 6 hours a night with low energy' : null,
+  ].filter(Boolean);
+  if (!signs.length) return WHY_LIBRARY.deload_suggested[0];
+  const list = signs.length === 1 ? signs[0] : `${signs.slice(0, -1).join(', ')} and ${signs[signs.length - 1]}`;
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)}, so your coach suggests a recovery week next week. One recovery week now sets up stronger weeks after it.`;
+}
 
 function pickWhy(keys, seed = 0) {
   const pool = keys.flatMap(k => WHY_LIBRARY[k] ?? []);
@@ -759,6 +779,13 @@ export function runWeeklyCoach(inputs) {
     // intermediate (x1): every existing caller is byte-identical. Scales the
     // GAINING goal rate only.
     experienceLevel = null,
+    // Best coach 2.1: the coaching rates of the one or two reviews just before this one, newest first
+    // (bestCoach/trailingWeeks.priorWeekRates). Absent: the off-target count alone decides, as before.
+    priorWeekRates: priorWeekRatesIn = null,
+    // Best coach 2.3 (D269): the weekday pattern in the food diary (bestCoach/weekdayPatterns.intakePattern), or null.
+    intakePattern: intakePatternRead = null,
+    // The hold types on the last four weeks' reviews (bestCoach/weekChanged.recentHoldTypes): a one-week hold is one week.
+    recentHoldTypes: recentHolds = [],
     // E3 P3: the person's chosen NUTRITION goal key (nutrition_targets.goal),
     // caller-supplied, a pure input. Only 'aggressive_cut' on a cut phase
     // changes anything; null / unknown / missing is byte-identical to before.
@@ -1206,8 +1233,16 @@ export function runWeeklyCoach(inputs) {
   const inAlsoBand = decisionRatePct != null && Number.isFinite(phase.alsoOnTargetRatePct)
     && Math.abs(decisionRatePct - phase.alsoOnTargetRatePct) <= Math.max(0.2 * Math.abs(phase.alsoOnTargetRatePct) + 0.05, 0.15);
   const inBand = decisionRatePct != null && (Math.abs(decisionRatePct - phase.goalRatePct) <= onTargetBand || inAlsoBand);
+  // Best coach 2.7 (D266): the same for the first weeks of a cut, on the figures only (cutSettle.js). A new
+  // detector hit is not known yet here; it blocks and reports on its own, whatever this week reads as.
+  const cutSettleAllowed = !calmMode && !edPatternOpen && !scoffPositive
+    && deficitHoldReason({ ageYears, heightCm, weightKg: ewma7Today ?? bodyweightKg }) === null;
+  const cutSettling = cutIsSettling({
+    isCut: phase.isCut, weeksInPhase, ratePct: decisionRatePct, goalRatePct: phase.goalRatePct,
+    energyScore: checkin?.energyScore ?? null, safetyClear: cutSettleAllowed,
+  }) && !inBand;
   const onTarget = (decisionRatePct != null)
-    ? (inBand || withinGainCeiling || gainSettling)
+    ? (inBand || withinGainCeiling || gainSettling || cutSettling)
     : null;
 
   const offTargetDirection = (decisionRatePct != null)
@@ -1447,7 +1482,7 @@ export function runWeeklyCoach(inputs) {
       // Engine review 2026-12-24 (3.5): no verdict was reached, so none is stored.
       trend: { ewma7: ewmaNow, delta: null, onTarget: null, deltaLabel: 'Log morning weight', rateLabel: null },
       whatWorking: ['Check-in saved.'],
-      adjustments: { training: { signal: 'hold', note: appendWeeklyAnswerSuggestion('Plan unchanged. A few more weigh-ins needed to act on.', physicalConstraint) }, calories: null, steps: null },
+      adjustments: { training: { signal: 'hold', note: appendWeeklyAnswerSuggestion('Your plan stays as it is. Your coach needs a few more weigh-ins before it can act.', physicalConstraint) }, calories: null, steps: null },
       whyThisWeek: confidence.holdMessage,
       deloadSuggested: false, deloadNote: null, dietBreakSuggested: false, dietBreakNote: null,
       heldDecisions: [],
@@ -1472,7 +1507,7 @@ export function runWeeklyCoach(inputs) {
   // Not enough data yet
   if (!hasEnoughData) {
     const dataNote = weeksInPhase < 2
-      ? 'Keep logging. Adjustments start after your second week.'
+      ? 'Your coach reads everything you log from day one. Its first change can come at your week 3 check-in, once there are two weeks of weigh-ins to compare. Until then your targets stay as they are.'
       // 3.17: the weekly gate above (3 different days) has already passed here, so
       // asking for 3 days, or 4, would ask for what this person has just done.
       : 'Keep logging your morning weight. Your coach needs a few more weigh-ins before it can read your trend.';
@@ -1590,7 +1625,7 @@ export function runWeeklyCoach(inputs) {
   // the generic "recovery is excellent" push copy — the user just reported
   // real (expected) fatigue. Name the actual mechanism instead.
   const baseTrainingNote = peakWeekContextApplied && trainingSignal === 'push'
-    ? 'Tiredness in the hardest week of your block is part of the plan, not a warning. Strong work; your recovery week comes next.'
+    ? 'Tiredness in the hardest week of your block is part of the plan, not a warning. ' + (sessionsPlanned > 0 && sessionsCompleted >= sessionsPlanned ? `You did all ${sessionsPlanned} planned sessions in it. ` : '') + 'Your recovery week comes next.'
     : getTrainingNote(trainingGoal, volumeSignal, trainingSignal, matrixDeload);
   // D15: reassignable. The sustained-escalation block below only ever
   // overwrites this AFTER confirming safetyHold is false (so safetyHoldNote
@@ -1714,6 +1749,23 @@ export function runWeeklyCoach(inputs) {
   }
 
 
+  // ── BEST COACH 2.1 (D265): THE TRAILING THREE WEEKS ──────────────────────
+  // With three weekly rates to read, their average decides whether calories may
+  // move and which way; without them the week-by-week count decides as before.
+  // A week read as on target for a reason other than its band (a settling phase,
+  // the gain ceiling) is never overruled.
+  const trailing = onTarget === true && !inBand ? null : trailingVerdict({
+    ratePct: decisionRatePct,
+    // Rates from a gain phase's settling weeks are water, not a trend.
+    priorRates: phase.isBulk ? priorWeekRatesIn?.slice(0, Math.max(0, weeksInPhase - GAIN_SETTLE_WEEKS)) : (cutSettleAllowed && phase.isCut ? withoutSettlingWeeks(priorWeekRatesIn, { weeksInPhase, goalRatePct: phase.goalRatePct }) : priorWeekRatesIn),
+    goalRatePct: phase.goalRatePct, bandPct: onTargetBand, thin: offTargetWeeksRequired > 2,
+  });
+  const trailingOff = !!trailing?.off
+    && !(phase.isBulk && trailing.direction > 0 && Number.isFinite(gainCeilingPct) && trailing.averagePct <= gainCeilingPct)
+    && !(Number.isFinite(phase.alsoOnTargetRatePct) && Math.abs(trailing.averagePct - phase.alsoOnTargetRatePct) <= 0.15);
+  const weeksSayChange = trailing ? trailingOff : consecutiveOffTargetWeeks >= offTargetWeeksRequired;
+  const changeDirection = trailing ? trailing.direction : offTargetDirection;
+
   const canAdjustCals = (
     !cycleOverride &&
     !scoffPositive &&
@@ -1725,7 +1777,7 @@ export function runWeeklyCoach(inputs) {
     (
       rapidLossOverride ||
       (
-        consecutiveOffTargetWeeks >= offTargetWeeksRequired &&
+        weeksSayChange &&
         lastCalAdjustmentWeeksAgo >= 2  // cooldown: don't adjust two weeks in a row
       )
     )
@@ -1820,38 +1872,50 @@ export function runWeeklyCoach(inputs) {
   }
   const useAdaptiveCal = adaptiveCal.confidence === 'high';
 
-  if (canAdjustCals && (rapidLossOverride || !onTarget)) {
+  let stepTooSmall = false;
+  if (canAdjustCals && (rapidLossOverride || (trailing ? trailingOff : !onTarget))) {
     let change = 0;
     let calNote = '';
+    let steadyStep = 0;
 
     if (rapidLossOverride) {
       change = rapidLossChange;
       calNote = RAPID_LOSS_NOTE;
       rapidLossCorrectionApplied = true;
-    } else if (phase.isCut && offTargetDirection > 0) {
+    } else if (phase.isCut && changeDirection > 0) {
       // Losing too slowly
       change = calsAdherence === 'hit' ? -150 : -100;
       calNote = calmMode
         ? "Your weight trend is coming down, at a pace a little under the rate you chose. Taking a little off your daily calories should bring it back on pace."
         : "Your weight trend is coming down more slowly than the rate you chose. Taking a little off your daily calories should bring it back on pace.";
-    } else if (phase.isCut && offTargetDirection < 0) {
+    } else if (phase.isCut && changeDirection < 0) {
       // Losing too fast, protect muscle (standard, non-compressed)
       change = +125;
       calNote = calmMode
         ? "Your weight trend is dropping at a pace a little above the rate you chose. Adding a little to your daily calories slows it down, which protects muscle."
         : "Your weight trend is dropping faster than the rate you chose. Adding a little to your daily calories slows it down, which protects muscle.";
-    } else if (phase.isBulk && offTargetDirection < 0) {
+    } else if (phase.isBulk && changeDirection < 0) {
       // Gaining too slowly
       change = +150;
       calNote = calmMode
         ? "Your weight trend is rising, at a pace a little under the rate you chose. Adding a little to your daily calories should bring it back on pace."
         : "Your weight trend is rising more slowly than the rate you chose. Adding a little to your daily calories should bring it back on pace.";
-    } else if (phase.isBulk && offTargetDirection > 0) {
+    } else if (phase.isBulk && changeDirection > 0) {
       // Gaining too fast
       change = -125;
       calNote = calmMode
         ? "Your weight trend is rising at a pace a little above the rate you chose. Taking a little off your daily calories keeps fat gain in check."
         : "Your weight trend is rising faster than the rate you chose. Taking a little off your daily calories keeps fat gain in check.";
+    } else if (!phase.isCut && !phase.isBulk) {
+      // Best coach 2.8 (D267): maintenance and recomp get one small step after three weeks of drift.
+      steadyStep = steadyGoalStep({
+        goalPhase, trailingOff, unanimous: !!trailing?.unanimous, direction: changeDirection,
+        targetKcal: currentCalTarget, maintenanceKcal: currentMaintenanceKcal,
+      });
+      change = steadyStep;
+      calNote = steadyStep < 0
+        ? 'Your weight has drifted up over the last three weeks. Taking a little off your daily calories should bring it back to where your plan aims.'
+        : 'Your weight has drifted down over the last three weeks. Adding a little to your daily calories should bring it back to where your plan aims.';
     }
 
     // Adaptive resize (when confident): use the energy-balance-sized change
@@ -1860,7 +1924,7 @@ export function runWeeklyCoach(inputs) {
     // the nudge (smaller when the discrepancy is small, avoiding
     // overcorrection) without ever reversing the direction or bypassing a
     // safety gate.
-    if (useAdaptiveCal && !rapidLossOverride && change !== 0
+    if (useAdaptiveCal && !rapidLossOverride && !steadyStep && change !== 0
         && adaptiveCal.adjustmentKcal !== 0
         && Math.sign(adaptiveCal.adjustmentKcal) === Math.sign(change)) {
       change = adaptiveCal.adjustmentKcal;
@@ -1885,7 +1949,7 @@ export function runWeeklyCoach(inputs) {
     // 0)` region, and the ±5% cap below still binds afterwards - so the
     // learned step is bounded by exactly the same ceiling as an unlearned
     // one. Never applied on the rapid-loss safety path.
-    if (change !== 0 && !rapidLossOverride) {
+    if (change !== 0 && !rapidLossOverride && !steadyStep) {
       const dose = doseEscalation({
         records: priorInterventions, after: coachContext, nowMs,
         direction: Math.sign(change), goalPhase,
@@ -1902,6 +1966,11 @@ export function runWeeklyCoach(inputs) {
     if (currentCalTarget > 0 && !rapidLossOverride) {
       const maxChange = Math.round(currentCalTarget * 0.05);
       change = Math.sign(change) * Math.min(Math.abs(change), maxChange);
+    }
+    // Best coach 5.1 item 3 (D268): a size a person can eat to, or no change at all.
+    if (change !== 0 && !rapidLossOverride) {
+      change = tidyStep(change, { protective: !phase.isBulk });
+      stepTooSmall = change === 0;
     }
 
     if (change !== 0) {
@@ -2093,6 +2162,30 @@ export function runWeeklyCoach(inputs) {
     calorieAdjustment = null;
   }
 
+  // ── BEST COACH: ONE-WEEK HOLDS ON A REDUCTION (2.3 D269, 2.10 D272, 2.13 D273, 5.1 item 7 D274) ──
+  // Each names something better than a lower number to look at first. They can only withhold an ordinary
+  // reduction: an increase and the rapid-loss correction are untouched, and every safety gate has already run
+  // above, so a gate that holds the reduction speaks for itself. The two that quote food or were asked about
+  // weight are off wherever such figures are withheld (cutSettleAllowed); the other two still hold there, in
+  // words with no weight in them.
+  let coachHold = null;
+  if (calorieAdjustment && calorieAdjustment.change < 0 && !rapidLossOverride) {
+    const cycleAllowed = shouldShowCycleQuestion(sex, cycleTrackingEnabled);
+    if (parseNoteFlags(stripAutoNotes(checkin?.notes)).illness) {
+      coachHold = { type: 'unwell', reason: 'Calorie target stays the same. You mentioned feeling unwell, and that moves scale weight on its own, so your coach leaves it for a week.' };
+    } else if (cutSettleAllowed && intakePatternRead && !recentHolds.includes('weekday_pattern')) {
+      coachHold = { type: 'weekday_pattern', pattern: intakePatternRead, reason: intakePatternReason(intakePatternRead) };
+    } else if (cutSettleAllowed && saidWeekChanged(checkin?.notes) && !recentHolds.includes('week_changed')) {
+      coachHold = { type: 'week_changed', reason: WEEK_CHANGED_REASON };
+    } else if (cycleExplainsIt({ cycleTracking: cycleAllowed, weights: morningWeights, nowMs, goalRatePct: phase.goalRatePct, bandPct: onTargetBand })) {
+      coachHold = { type: 'same_cycle_point', reason: CYCLE_POINT_REASON };
+    }
+    if (coachHold) {
+      if (!cutSettleAllowed) coachHold.reason = 'Calorie target stays the same this week.';
+      calorieAdjustment = null;
+    }
+  }
+
   // ── THE COORDINATION GATE (C18 adversarial closure, job C) ───────────────
   //
   // Precedence used to exist only in the STORY: chooseInterventions encoded
@@ -2138,11 +2231,11 @@ export function runWeeklyCoach(inputs) {
         // muscle scope only as our reading, never as the user's words.
         const pcFact = coachContext?.training?.physicalConstraint;
         const subject = typeof pcFact?.subject === 'string' && pcFact.subject ? pcFact.subject : null;
-        if (subject) return `Training worked around ${subject} this week, so your volume stays where it is and this week is not used to judge your training. Everything unaffected carries on as normal.`;
+        if (subject) return `Training worked around ${subject} this week, so your sets stay as they are and this week is not used to judge your training. Everything unaffected carries on as normal.`;
         const scope = constraintScopePhrase(pcFact);
         return scope
-          ? `Training worked around your ${scope} this week, so your volume stays where it is and this week is not used to judge your training. Everything unaffected carries on as normal.`
-          : 'Training worked around your temporary change this week, so your volume stays where it is and this week is not used to judge your training. Everything unaffected carries on as normal.';
+          ? `Training worked around your ${scope} this week, so your sets stay as they are and this week is not used to judge your training. Everything unaffected carries on as normal.`
+          : 'Training worked around your temporary change this week, so your sets stay as they are and this week is not used to judge your training. Everything unaffected carries on as normal.';
       })()
       : getTrainingNote(trainingGoal, volumeSignal, trainingSignal, matrixDeload);
   }
@@ -2217,7 +2310,9 @@ export function runWeeklyCoach(inputs) {
     // D204 (lead review 2026-09-26): this is the COACH proposing a lighter
     // week for the plan, so it describes the change instead of giving the
     // athlete orders, and it no longer guesses how their body feels.
-    deloadNote = 'A lighter week: fewer sets this week, with the same exercises and weights. Several signs show fatigue building up, and one lighter week sets you up for stronger weeks after it.';
+    // Best coach P7 (2026-12-24): next week in every line, and the signs named.
+    // whyThisWeek (below) says why; this line says what the week is.
+    deloadNote = 'Fewer sets next week, with the same exercises and the same weights.';
   }
 
   // ── DIET BREAK SUGGESTION ─────────────────────────────────────────────────
@@ -2303,14 +2398,18 @@ export function runWeeklyCoach(inputs) {
   if (targetNotTestedHeld) {
     heldDecisions.push({
       type: 'target_not_tested',
-      reason: intakeDaysForCopy >= MIN_INTAKE_DAYS_FOR_COPY
+      ...(cutSettleAllowed && intakePatternRead && offTargetDirection > 0 ? { pattern: intakePatternRead } : {}),
+      reason: (cutSettleAllowed && intakePatternRead && offTargetDirection > 0) ? intakePatternReason(intakePatternRead, { held: false })
+        : intakeDaysForCopy >= MIN_INTAKE_DAYS_FOR_COPY
         ? `Calorie target stays the same. You logged about ${Math.round(recentIntakeAvgKcal)} kcal a day against a ${currentCalTarget} kcal target, so this target has not really been tried yet. Your coach gives it a fair run before changing the number.`
-        : 'Calorie target stays the same. What you said in your check-in about your eating does not match the target you were given, so this target has not really been tried yet. Your coach gives it a fair run before changing the number.',
+        : 'Calorie target stays the same. Your check-in says this week\'s eating was off the target, so the target has not had a fair run yet. Your coach gives it one before changing the number.',
     });
   }
 
   // Campaign 18 decline memory. Acknowledges their choice rather than
   // repeating the offer at them.
+  // The eating-pattern hold speaks alone (F3, EN-10).
+  if (coachHold && !edPatternHeld) heldDecisions.push(coachHold);
   if (declineHeld) {
     heldDecisions.push({
       type: 'declined_last_time',
@@ -2335,8 +2434,8 @@ export function runWeeklyCoach(inputs) {
     heldDecisions.push({
       type: 'volume_outcome_memory',
       reason: volumeMemoryHeld === 'last_volume_increase_made_things_worse'
-        ? 'Training volume stays the same. The last time more work was added, your recovery and your lifts went the other way, so your coach is not adding more this week.'
-        : 'Training volume stays the same. More work was added recently and that change has not had long enough to show yet, so undoing or repeating it now would tell your coach nothing.',
+        ? 'Training sets stay the same. The last time sets were added, your recovery and your lifts went the other way, so your coach is not adding more this week.'
+        : 'Training sets stay the same. Your sets were changed recently and that has not had long enough to show yet, so changing them again now would tell your coach nothing.',
     });
   }
 
@@ -2346,7 +2445,7 @@ export function runWeeklyCoach(inputs) {
   if (coordinationCalorieHeld === 'one_change_at_a_time') {
     heldDecisions.push({
       type: 'one_change_at_a_time',
-      reason: 'Calorie target stays the same. Your training volume is changing this week, and changing both at once would make it impossible to tell which change made the difference.',
+      reason: 'Calorie target stays the same. Your training sets are changing this week, and changing both at once would make it impossible to tell which change made the difference.',
     });
   }
   if (coordinationVolumeHeld) {
@@ -2354,10 +2453,10 @@ export function runWeeklyCoach(inputs) {
       type: coordinationVolumeHeld === 'one_change_at_a_time'
         ? 'one_change_at_a_time' : 'training_volume_held',
       reason: coordinationVolumeHeld === 'sessions_missed'
-        ? 'Training volume stays the same. The sessions already planned were not done consistently enough this week, so adding more is not the answer.'
+        ? `Training sets stay the same. You did ${sessionsCompleted} of your ${sessionsPlanned} planned sessions, so there is room in the plan as it stands before adding to it.`
         : coordinationVolumeHeld === 'recovery_calls_for_restraint'
-          ? 'Training volume stays the same. Your recovery this week points to easing off rather than adding work.'
-          : 'Training volume stays the same. Your calorie target is changing this week, so your gym progress cannot be judged clearly enough to add work on top of it.',
+          ? 'Training sets stay the same. Your recovery this week points to easing off rather than adding sets.'
+          : 'Training sets stay the same. Your calorie target is changing this week, so your progress in the gym cannot be judged clearly enough to add sets on top of it.',
     });
   }
 
@@ -2381,7 +2480,7 @@ export function runWeeklyCoach(inputs) {
   // F3 (EN-10): never stack a generic "calories held" reason under the ED
   // lockout — two different explanations for the same held decision dilute
   // the safety message the lockout card is meant to lead with.
-  if ((phase.isCut || phase.isBulk) && currentCalTarget !== null && calorieAdjustment === null && !ffmFloorHeld && !edPatternHeld) {
+  if ((phase.isCut || phase.isBulk) && currentCalTarget !== null && calorieAdjustment === null && !ffmFloorHeld && !edPatternHeld && !coachHold) {
     if (safeMinimumHeld) {
       heldDecisions.push({ type: 'calories', reason: SAFE_MINIMUM_LINE });
     } else if (scoffPositive) {
@@ -2390,6 +2489,8 @@ export function runWeeklyCoach(inputs) {
       heldDecisions.push({ type: 'calories', reason: "Your calories stay the same this week. You noted your cycle this week, so the scale is not a reliable guide." });
     } else if (onTarget && !inBand && gainSettling) {
       heldDecisions.push({ type: 'calories', reason: 'Calorie target stays the same. Early in a building phase, fast gain is mostly water and stored carbohydrate, so your coach waits for it to settle.' });
+    } else if (cutSettling) {
+      heldDecisions.push({ type: 'calories', reason: 'Calorie target stays the same. The first weeks of a cut lose water as well as fat, so your coach waits for your weight trend to settle before reading its rate.' });
     } else if (onTarget && !inBand) {
       // D226 review fix: one neutral sentence; the saved and synced output
       // never points to the private training status.
@@ -2397,12 +2498,28 @@ export function runWeeklyCoach(inputs) {
     } else if (onTarget) {
       heldDecisions.push({ type: 'calories', reason: "Calorie target stays the same. Your weight trend is on target." });
     } else if (lastCalAdjustmentWeeksAgo < 2) {
-      heldDecisions.push({ type: 'calories', reason: "Calorie target stays the same. The last change needs more weeks to show up in your weight trend." });
-    } else if (consecutiveOffTargetWeeks < offTargetWeeksRequired) {
+      heldDecisions.push({ type: 'calories', code: 'last_change_settling', reason: "Calorie target stays the same. It changed recently, and a change takes about two weeks to show in your weight trend." });
+    } else if (stepTooSmall) {
+      heldDecisions.push({ type: 'calories', code: 'step_too_small', reason: 'Calorie target stays the same. The change your weight trend asks for is too small to matter from one day to the next.' });
+    } else if (trailing && !trailingOff) {
+      heldDecisions.push({ type: 'calories', code: 'three_weeks_close', reason: 'Calorie target stays the same. One slow or fast week is normal, and over the last three weeks your weight trend is close enough to the rate your plan aims for.' });
+    } else if (!trailing && consecutiveOffTargetWeeks < offTargetWeeksRequired) {
       const weeksLeft = offTargetWeeksRequired - consecutiveOffTargetWeeks;
-      heldDecisions.push({ type: 'calories', reason: `Calorie target stays the same. Your coach waits for ${weeksLeft} more week${weeksLeft !== 1 ? 's' : ''} of the same weight trend before changing it.` });
+      heldDecisions.push({ type: 'calories', code: 'waiting_for_weeks', reason: `Calorie target stays the same. One slow or fast week is normal, so your coach waits for ${weeksLeft} more week${weeksLeft !== 1 ? 's' : ''} of the same weight trend before changing it.` });
     } else if (calsAdherence === 'untracked') {
-      heldDecisions.push({ type: 'calories', reason: "Your calories stay where they are. Food was not tracked this week, so any change would be a guess." });
+      heldDecisions.push({ type: 'calories', code: 'food_not_tracked', reason: "Your calories stay where they are. Food was not tracked this week, so any change would be a guess." });
+    }
+  }
+
+  // Best coach 2.8 (D267): an off-target week on maintenance or recomp says what it is waiting for. Same senior
+  // holds as the block above; the lines carry no figures.
+  if (!phase.isCut && !phase.isBulk && trailing && onTarget === false && currentCalTarget !== null && calorieAdjustment === null
+    && !scoffPositive && !cycleOverride && !safeMinimumHeld && !ffmFloorHeld && !edPatternHeld && !coachHold
+    && !heldDecisions.some((h) => ['target_not_tested', 'one_change_at_a_time', 'intake_read_failed'].includes(h.type))) {
+    if (trailingOff && lastCalAdjustmentWeeksAgo < 2) {
+      heldDecisions.push({ type: 'calories', code: 'last_change_settling', reason: 'Calorie target stays the same. It changed recently, and a change takes about two weeks to show in your weight trend.' });
+    } else if (!trailingOff) {
+      heldDecisions.push({ type: 'calories', code: 'three_weeks_close', reason: 'Calorie target stays the same. One slow or fast week is normal, and over the last three weeks your weight trend is close enough to the rate your plan aims for.' });
     }
   }
 
@@ -2582,7 +2699,17 @@ export function runWeeklyCoach(inputs) {
 
   if (!enoughWeightData) whyKeys.push('low_data_weight');
 
-  const whyThisWeek = pickWhy(whyKeys, weekSeed);
+  // Best coach P7: the recovery week names the signs it was suggested from. Never
+  // the cut's length, which is about weight loss and is saved with the review.
+  const whyThisWeek = whyKeys[0] === 'deload_suggested'
+    ? recoveryWeekWhy({
+      poorRecoveryWeeks: consecutivePoorRecoveryWeeks,
+      slowRecovery: matrixDeload,
+      shortSleep: sleepHours != null && sleepHours < 6 && poorEnergy,
+    })
+    : cutSettling && whyKeys[0] === 'on_target_holding'
+      ? 'The first weeks of a cut lose water as well as fat, so your coach is not judging the rate yet. Same again this week.'
+      : pickWhy(whyKeys, weekSeed);
 
   // ── PRIMARY (U-B-1 §2) ────────────────────────────────────────────────────
   // Surface the engine's EXISTING single-winner priority (whyKeys[0], the
@@ -2782,6 +2909,22 @@ export function runWeeklyCoach(inputs) {
       // surfaces that legitimately want it.
       coachingRatePct,
       coachingRateLabel,
+      // Best coach 2.6: the rate the plan aims for, so a line can put the two side by side.
+      goalRatePct: phase.goalRatePct,
+      // Best coach 2.1: the three-week average the calorie decision read, when there were three weeks to read.
+      ...(trailing ? { trailingRatePct: trailing.averagePct } : {}),
+    },
+    // Best coach 2.6: what a hold is waiting on, as numbers. The words are written at
+    // render (coachOutput/coachLines.js), where the safety state decides what may be shown.
+    holdFacts: {
+      offTargetWeeksRequired,
+      lastCalAdjustmentWeeksAgo: Number.isFinite(lastCalAdjustmentWeeksAgo) ? lastCalAdjustmentWeeksAgo : null,
+      weeksInPhase,
+      calorieTargetKcal: currentCalTarget,
+      phaseIsCut: phase.isCut,
+      phaseIsBulk: phase.isBulk,
+      weeksInDeficit: phase.isCut
+        ? (goalStartDate ? shouldSuggestDietBreak(goalStartDate, new Date(nowMs)).weeksInDeficit : weeksInPhase) : null,
     },
     // The run length this decision used (restarted when the direction flipped).
     consecutiveOffTargetWeeks,
@@ -2985,10 +3128,10 @@ function _buildAdherenceOutput({ weekLabel, deltaLabel, rateLabel, ewma7Today, w
     ? (subject
       ? `Training worked around ${subject} this week, so the sessions that did not happen are not held against you. Your plan stays as it is, ready when you are.`
       : 'Training worked around your temporary change this week, so the sessions that did not happen are not held against you. Your plan stays as it is, ready when you are.')
-    : 'Get back to your full plan before changing anything.';
+    : 'Your plan is exactly where you left it. Pick it up at your next workout and your coach reads the week from there.';
   const adherenceNote = constrained
-    ? `${sessionsCompleted} of ${sessionsPlanned} sessions completed, with your temporary change shaping the week. Nothing here counts against you, and no change to your programme is made from it.`
-    : `${sessionsCompleted} of ${sessionsPlanned} sessions completed. Getting back on schedule comes before any change to your programme.`;
+    ? `${sessionsCompleted} of ${sessionsPlanned} sessions completed, with your temporary change shaping the week. Nothing here counts against you, and no change to your plan is made from it.`
+    : `${sessionsCompleted} of ${sessionsPlanned} planned sessions done. Nothing in your plan changes until there is a fuller week to go on.`;
   return {
     hasEnoughData: true,
     dataNote: null,
@@ -2997,13 +3140,16 @@ function _buildAdherenceOutput({ weekLabel, deltaLabel, rateLabel, ewma7Today, w
     weekLabel,
     trend: { ewma7: ewma7Today, delta: weightDelta, onTarget: onTarget ?? null, offTargetDirection: offTargetSide, ...(inBand == null ? {} : { inBand: inBand === true }), deltaLabel, rateLabel },
     consecutiveOffTargetWeeks,
-    whatWorking: ['Showing up, even partially, keeps the habit alive.'],
+    whatWorking: [sessionsCompleted > 0 ? `You trained ${sessionsCompleted} of your ${sessionsPlanned} planned sessions.` : 'You did your check-in in a week with no training.'],
     adjustments: {
       training: { signal: 'hold', note: appendWeeklyAnswerSuggestion(trainingNote, pcFact) },
       calories: null,
       steps: null,
     },
-    whyThisWeek: pickWhy(['stabilise_sessions'], weekSeed),
+    // Best coach P9: the count, never a judgement.
+    whyThisWeek: sessionsPlanned > 0
+      ? `You did ${sessionsCompleted === 0 ? 'none' : sessionsCompleted} of your ${sessionsPlanned} planned sessions this week. That is not enough to judge the plan on, so nothing changes.`
+      : pickWhy(['stabilise_sessions'], weekSeed),
     // U-B-1 §2: this path has no applyable adjustment to hero — the lead/holding
     // state shows instead (domain null), reasonKey mirrors whyThisWeek.
     primary: { domain: null, reasonKey: 'stabilise_sessions' },

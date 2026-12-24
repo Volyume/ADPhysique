@@ -70,7 +70,7 @@ describe('3.4: the auto-appended sore and joint lines are not the person flaggin
     for (const note of ['Unusual week, away for work', `Unusual week, away for work ${SORE}`]) {
       const thin = runWeeklyCoach(inputs({ morningWeights: onlyRecent(daily(84, 0.32), 4), checkin: checkin({ notes: note }) }));
       expect(thin.confidence).toBe('data_hold');
-      expect(thin.whyThisWeek).toMatch(/^You flagged an unusual week/);
+      expect(thin.whyThisWeek).toMatch(/^You left a note about this week/);
       expect(runWeeklyCoach(inputs({ checkin: checkin({ notes: note }) })).confidence).toBe('medium');
     }
     expect(runWeeklyCoach(inputs()).confidence).toBe('high');

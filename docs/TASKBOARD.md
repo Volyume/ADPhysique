@@ -629,16 +629,17 @@ The safety system, calm mode, the detector and the screener stay untouched; anyt
 the existing safety rules. Deterministic, no AI, no schema change (a rule that needs one is listed under Blocked).
 
 Proven bugs (section 3, founder go given first): [ ] 3.1 to 3.22
+Built and tested in the working tree 2026-12-24 (D265 to D283); not yet on main at the time of ticking.
 Best coach rules (section 2):
-- [ ] 2.1 trailing three weeks  - [ ] 2.2 follow up last week's call  - [ ] 2.3 weekday patterns
-- [ ] 2.4 offer the plan at the trained frequency  - [ ] 2.5 early warnings (recovery week, plateau forming, holiday weeks, diet length)
-- [ ] 2.6 every hold and change carries numbers and the next review date  - [ ] 2.7 settling weeks at the start of a cut
-- [ ] 2.8 coach maintenance and recomp  - [ ] 2.9 sleep, energy and performance over weeks
-- [ ] 2.10 illness, injury, time off (easing past 45 days; pain holds load)  - [ ] 2.11 celebrate the right things
-- [ ] 2.12 evidence line in place of the confidence label  - [ ] 2.13 the one question the data cannot answer
-Coaching quality (section 5): [ ] 5.1 nutrition items 1 to 8  [ ] 5.2 training items 1 to 10
-Presentation (section 6): [ ] P1 to P32 and the one-term table
-No-rule-change improvements (section 7): [ ] 1 to 10
-Test coverage gaps (section 8): [ ] 1 to 21
+- [x] 2.1 trailing three weeks  - [x] 2.2 follow up last week's call  - [x] 2.3 weekday patterns
+- [x] 2.4 offer the plan at the trained frequency  - [x] 2.5 early warnings (recovery week, plateau forming, holiday weeks, diet length)
+- [x] 2.6 every hold and change carries numbers and the next review date  - [x] 2.7 settling weeks at the start of a cut
+- [x] 2.8 coach maintenance and recomp  - [x] 2.9 sleep, energy and performance over weeks
+- [ ] 2.10 illness, injury, time off (built: illness, easing past 45 days, pain holds load on the lift it was reported on; left: other lifts for the same joint, because the check-in never asks which joint)  - [x] 2.11 celebrate the right things
+- [x] 2.12 evidence line in place of the confidence label  - [x] 2.13 the one question the data cannot answer
+Coaching quality (section 5): [ ] 5.1 nutrition items 1 to 8 (built: 1 to 5, 7, 8; item 6 measured and not shipped, D282)  [ ] 5.2 training items 1 to 10 (built: 1 to 7, 10; left: 8 authored steps are the founder's own rule, 9 bodyweight rep records need the logger and share screens)
+Presentation (section 6): [x] P1 to P32 and the one-term table
+No-rule-change improvements (section 7): [x] 1 to 10
+Test coverage gaps (section 8): [x] 1 to 21
 Safety observations (section 4): founder go 2026-12-24 ("Yes, fix the safety system gaps too"). BUILD, each change may only make the system more protective, tests first: [ ] 4.1 early exits run the rapid-loss and detector checks  [ ] 4.2 rapid-loss increase at low targets  [ ] 4.3 one mistyped weigh-in  [ ] 4.4 fast loss outside a cut  [ ] 4.5 age and low-weight gate  [ ] 4.6 lean-mass floor with no body-fat figure  [ ] 4.7 related items
 Blocked on a schema or server change: progression_anchor_week sync; cross-phone weigh-in delete; clear-history RPC.

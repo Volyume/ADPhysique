@@ -3820,7 +3820,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
       const stateFor = (i) => (i < sequenceStage - 1 ? 'done' : i === sequenceStage - 1 ? 'current' : 'upcoming');
       const planLine1 = [payoff?.goalLabel, payoff?.phaseLabel].filter(Boolean).join(' · ');
       const planLine2 = [payoff?.splitName, payoff?.days ? `${payoff.days} days` : null].filter(Boolean).join(' · ');
-      const planLine3 = payoff ? `${payoff.buildWeeks} weeks of building, then 1 lighter week` : '';
+      const planLine3 = payoff ? `${payoff.buildWeeks} weeks of building, then 1 recovery week` : '';
       return (
         <SafeAreaView key="step-8-building" style={[styles.safe, live.safe]}>
           <View style={styles.seqScroll}>

@@ -176,7 +176,7 @@ describe('explainPlan: a 4-day plan', () => {
   test('the effort ladder: 3, 2, 2, 1, 1 reps short of failure, then the easier recovery week at 4', () => {
     const t = textOf(res, 'ladder');
     expect(t).toMatch(/about 3, 2, 2, 1 and 1 reps in weeks 1 to 5/);
-    expect(t).toMatch(/then about 4 in week 6, the easier week/);
+    expect(t).toMatch(/then about 4 in week 6, the recovery week/);
   });
 });
 

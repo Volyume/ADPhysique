@@ -366,7 +366,7 @@ function WellCell({ field, word, text, spoken, wellState, editingField, ghost, i
           onSubmitEditing={input.onSubmitEditing}
           selectTextOnFocus
           submitBehavior="submit"
-          accessibilityLabel={field === 'weight' && word === 'weight' ? `${label}, in ${unitWord}` : label}
+          accessibilityLabel={field === 'weight' && word !== 'distance' ? `${label}, in ${unitWord}` : label}
           maxFontSizeMultiplier={INPUT_ROLE.maxFontSizeMultiplier}
         />
       </View>
@@ -451,6 +451,7 @@ export default function SetRow({
   inputField = null,
   holdOff = false,
   testIDs,
+  weightWord = 'weight', // 'assistance' on an assisted machine, where the figure is the help
 }) {
   const { fontScale } = useWindowDimensions();
   const stacked = fontScale >= LARGE_TEXT;
@@ -484,7 +485,7 @@ export default function SetRow({
               <WellCell
                 key={spec.field}
                 field={spec.field}
-                word={spec.word}
+                word={spec.word === 'weight' ? weightWord : spec.word}
                 text={spec.text(value)}
                 spoken={spec.spoken(value)}
                 wellState={wellState}

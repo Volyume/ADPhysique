@@ -99,7 +99,7 @@ describe('the nutrition policy around the rate is untouched', () => {
 
   test('the adjust gate and the rapid-loss line are unchanged', () => {
     const src = read();
-    expect(src).toMatch(/if \(canAdjustCals && \(rapidLossOverride \|\| !onTarget\)\)/);
+    expect(src).toMatch(/if \(canAdjustCals && \(rapidLossOverride \|\| \(trailing \? trailingOff : !onTarget\)\)\)/);
     expect(src).toMatch(/actualRatePct <= -1\.5/);
   });
 

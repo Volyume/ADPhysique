@@ -147,7 +147,7 @@ describe('JOB B1/B3: the record reaches the NEXT TRAINING DECISION', () => {
     const row = out.heldDecisions.find((h) => h.type === 'volume_outcome_memory');
     expect(row).toBeTruthy();
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-    expect(row.reason).toBe('Training volume stays the same. The last time more work was added, your recovery and your lifts went the other way, so your coach is not adding more this week.');
+    expect(row.reason).toBe('Training sets stay the same. The last time sets were added, your recovery and your lifts went the other way, so your coach is not adding more this week.');
     expect(row.reason).not.toContain('—');
   });
 

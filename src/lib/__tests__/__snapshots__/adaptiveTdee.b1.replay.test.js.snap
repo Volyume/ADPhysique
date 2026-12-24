@@ -42,7 +42,7 @@ exports[`B1 replay corpus — computeAdaptiveTDEEAdjustment (unit seam) R3 [expe
 exports[`B1 replay corpus — runWeeklyCoach (integration seam) R5 [must never drift] tracked check-in, no food diary: full output stable: R5 1`] = `
 {
   "calories": {
-    "change": -98,
+    "change": -75,
     "note": "Your weight trend is coming down more slowly than the rate you chose. Taking a little off your daily calories should bring it back on pace.",
   },
   "confidence": "high",
@@ -54,7 +54,7 @@ exports[`B1 replay corpus — runWeeklyCoach (integration seam) R5 [must never d
 exports[`B1 replay corpus — runWeeklyCoach (integration seam) R6 [expected to change in phase 2] check-in SKIPPED but 6 days of food logged: today no resize fires: R6 1`] = `
 {
   "calories": {
-    "change": -23,
+    "change": -50,
     "note": "Your weight trend is coming down more slowly than the rate you chose. Taking a little off your daily calories should bring it back on pace.",
   },
   "confidence": "medium",

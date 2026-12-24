@@ -123,12 +123,12 @@ describe('plateauBannerLine', () => {
   // per session, not the session average, so the sentence says so.
   test('the exact calm sentence, with density and pluralised span', () => {
     expect(plateauBannerLine('Bench Press', 3, 4))
-      .toBe("Bench Press's best set hasn't moved across 3 weeks across your last 4 sessions. Tap to take a look.");
+      .toBe('Your best set on Bench Press has stayed the same for 3 weeks, across your last 4 workouts. Tap to see your options.');
   });
 
   test('no session count falls back to span-only wording', () => {
     expect(plateauBannerLine('Seated Row', 3))
-      .toBe("Seated Row's best set hasn't moved across 3 weeks. Tap to take a look.");
+      .toBe('Your best set on Seated Row has stayed the same for 3 weeks. Tap to see your options.');
   });
 
   test('never claims a verdict the evidence cannot support, and never shames', () => {
@@ -138,14 +138,14 @@ describe('plateauBannerLine', () => {
   });
 
   test('C12: Home explains a SELECTION only when one actually happened', () => {
-    expect(plateauBannerLine('Bench Press', 3, 4, 2)).toContain('Your longest current stall.');
-    expect(plateauBannerLine('Bench Press', 3, 4, 1)).not.toContain('longest current stall');
-    expect(plateauBannerLine('Bench Press', 3, 4)).not.toContain('longest current stall');
+    expect(plateauBannerLine('Bench Press', 3, 4, 2)).toContain('It has been the same for longer than any other lift.');
+    expect(plateauBannerLine('Bench Press', 3, 4, 1)).not.toContain('longer than any other lift');
+    expect(plateauBannerLine('Bench Press', 3, 4)).not.toContain('longer than any other lift');
   });
 
   test('no em dash, and a broken weeks value never renders below 1', () => {
     const line = plateauBannerLine('Deadlift', 0);
-    expect(line).toBe("Deadlift's best set hasn't moved across 1 week. Tap to take a look.");
+    expect(line).toBe('Your best set on Deadlift has stayed the same for 1 week. Tap to see your options.');
     expect(line).not.toContain('\u2014');
   });
 });

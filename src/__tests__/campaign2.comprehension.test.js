@@ -198,7 +198,7 @@ describe('READINESS comprehension', () => {
 
 describe('NUTRITION comprehension', () => {
   test('the data hold demands distinct mornings, matching the engine\'s count', () => {
-    expect(read('lib/weeklyCoach.js')).toMatch(/Need morning weights from at least 3 different days/);
+    expect(read('lib/weeklyCoach.js')).toMatch(/Your coach needs morning weigh-ins on at least 3 different days/);
     expect(read('lib/coachLedger.js')).toMatch(/mornings with a weigh-in in the last 7 days/);
   });
 
@@ -215,7 +215,7 @@ describe('NUTRITION comprehension', () => {
     // the duplicate."). The
     // chips became the "Your week" rows; the decision rate is its own
     // labelled row, built from the same value.
-    expect(src).toMatch(/label: 'Coaching trend'/);
+    expect(src).toMatch(/label: 'Weight trend'/);
     expect(src).toMatch(/value: formatCoachingRateWeight\(trend\.coachingRatePct, trend\.ewma7, bodyWeightUnits \|\| .st.\)/);
   });
 

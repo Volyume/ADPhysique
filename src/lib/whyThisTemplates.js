@@ -367,7 +367,7 @@ export function getSessionAdjustmentMessage(reasonCode, opts = {}) {
       msg = `${muscleName} felt only lightly worked last time and nothing's been flagged sore. 1 set added today.`;
       break;
     case C.HOLD_WEEKLY_PRECEDENCE:
-      msg = `Feeling sharp, but this is a lighter week. Sets stay as planned.`;
+      msg = `Feeling sharp, but this is a recovery week. Sets stay as planned.`;
       break;
     case C.HOLD_SAFETY:
       msg = `Feeling sharp, but recovery comes first this week. Sets stay as planned.`;

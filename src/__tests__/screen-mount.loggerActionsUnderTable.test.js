@@ -127,8 +127,8 @@ describe('Add set closes the set table and neither Notes nor Swap is in the acti
       }));
       await TestRenderer.act(async () => { await Promise.resolve(); });
       const more = () => hosts(tree, (p) => p.testID === 'volyume-section-more' && typeof p.onPress === 'function')[0];
-      await TestRenderer.act(async () => { more().props.onPress(); await Promise.resolve(); });
-      const add = hosts(tree, (p) => typeof p.accessibilityLabel === 'string' && p.accessibilityLabel.startsWith('Add warm-up sets before') && typeof p.onPress === 'function')[0];
+      // RE-PINNED (24 Dec 2026): Smart warm-up is on the page, above the sets, until a set or a warm-up is there.
+      const add = hosts(tree, (p) => typeof p.accessibilityLabel === 'string' && p.accessibilityLabel.startsWith('Smart warm-up before') && typeof p.onPress === 'function')[0];
       expect(add).toBeTruthy();
       expect(inBar(add)).toBe(false);
       await TestRenderer.act(async () => { add.props.onPress(); });

@@ -69,6 +69,19 @@ export function createPlanFoldersRepository({
     scheduleSync();
   }
 
+  // The folder on a plan row pulled from the cloud. Not a move made here, so the
+  // plan keeps its stamp and no sync is scheduled: doing either made every pull
+  // start the next round. A plan edited here since keeps its own folder.
+  async function applyPlanFolderFromCloud(planId, folderId, cloudUpdatedAt) {
+    const d = await db();
+    const cloudMs = typeof cloudUpdatedAt === 'string' ? new Date(cloudUpdatedAt).getTime() : cloudUpdatedAt;
+    if (!Number.isFinite(cloudMs)) return;
+    await d.runAsync(
+      'UPDATE programmes SET folder_id = ? WHERE id = ? AND COALESCE(updated_at, 0) <= ?',
+      [folderId ?? null, planId, cloudMs],
+    );
+  }
+
   async function getPlanFoldersForPush(userId) {
     const d = await db();
     const rows = await d.getAllAsync(
@@ -111,6 +124,7 @@ export function createPlanFoldersRepository({
   }
 
   return {
+    applyPlanFolderFromCloud,
     createPlanFolder,
     deletePlanFolder,
     getPlanFolderUpdatedAt,

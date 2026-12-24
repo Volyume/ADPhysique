@@ -21,7 +21,7 @@ const mockToastShow = jest.fn();
 let mockNewLoop = false;
 jest.mock('../lib/exerciseLoops', () => ({
   ...jest.requireActual('../lib/exerciseLoops'),
-  useNewLoopMarker: () => mockNewLoop,
+  useGuideMarker: () => mockNewLoop,
 }));
 jest.doMock('../components/Toast', () => {
   const React = require('react');
@@ -253,7 +253,7 @@ describe('slice W: the one warm-up action', () => {
       await openMore(tree);
       const labels = tree.root.findAll((n) => typeof n.type === 'string' && n.props && typeof n.props.accessibilityLabel === 'string' && typeof n.props.onPress === 'function').map((n) => n.props.accessibilityLabel);
       expect(labels.some((l) => /^Warm-up sets$|^Add a warm-up set/.test(l))).toBe(false);
-      expect(labels.filter((l) => /^Add warm-up sets before /.test(l))).toHaveLength(1);
+      expect(labels.filter((l) => /^Smart warm-up before /.test(l))).toHaveLength(1);
     });
   });
 });
@@ -353,7 +353,7 @@ describe('the More sheet opens with what left the bar, and has no Rest length ro
   const press = async (n) => { await TestRenderer.act(async () => { n.props.onPress(); for (let i = 0; i < 10; i++) await Promise.resolve(); }); };
   const byId = (tree, id) => tree.root.findAll((n) => n.props && n.props.testID === id && typeof n.props.onPress === 'function')[0];
   const ORDER = [
-    /^Add (warm-up sets|another warm-up) before /,
+    /^(Smart warm-up|Add another warm-up) before /,
     /^Skip the remaining warm-up sets$/,
     /^Film a set|^Record a set|video/i,
     /^Why this target for /,
@@ -569,7 +569,7 @@ describe('round 2: layout and the rest card', () => {
         const order = bar.findAll((n) => typeof n.type === 'string' && typeof n.props?.testID === 'string' && n.props.testID !== 'volyume-action-bar')
           .map((n) => n.props.testID).filter((id, i, all) => all.indexOf(id) === i);
         expect(order).toEqual(['volyume-tool-guide', 'volyume-tool-guide-marker', 'volyume-tool-history', 'volyume-tool-records', 'volyume-section-more']);
-        expect(tree.root.findAll((n) => /\. New demonstration$/.test(n.props?.accessibilityLabel ?? '')).length).toBeGreaterThan(0);
+        expect(tree.root.findAll((n) => /\. Not opened yet$/.test(n.props?.accessibilityLabel ?? '')).length).toBeGreaterThan(0);
       });
     } finally { mockNewLoop = false; }
   });

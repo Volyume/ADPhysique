@@ -32,8 +32,10 @@ jest.mock('../../lib/errorLog', () => ({ logError: jest.fn() }));
 jest.mock('../../lib/supabase', () => ({ getSupabaseClient: jest.fn() }));
 const mockClearWorkoutHistory = jest.fn(async () => {});
 const mockGetFirst = jest.fn();
+const mockGetWorkout = jest.fn();
 jest.mock('../../lib/database', () => ({
   clearWorkoutHistory: (...a) => mockClearWorkoutHistory(...a),
+  getWorkoutById: (...a) => mockGetWorkout(...a),
   buildWorkoutCSV: jest.fn(),
   db: jest.fn(async () => ({ getFirstAsync: (...a) => mockGetFirst(...a) })),
 }));
@@ -77,6 +79,7 @@ jest.mock('../../lib/clips/store', () => ({
   setKeepDays: jest.fn(),
   sweepExpiredClips: jest.fn(async () => 0),
   countExpiredClips: jest.fn(async () => 0),
+  countClipsForWorkout: jest.fn(async () => 1),
   deleteAllClipsForUser: jest.fn(async () => 0),
 }));
 
@@ -85,6 +88,9 @@ import SettingsDataScreen from '../SettingsDataScreen';
 
 const BASE = 'This permanently deletes all your logged workouts and sets. Your personal records will also be cleared as they are calculated from your history.';
 const TAIL = 'This cannot be undone.';
+
+const endWorkout = jest.fn();
+function setActive(activeWorkout) { useAppStore.getState = () => ({ activeWorkout, endWorkout }); }
 
 async function flush() {
   await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
@@ -105,6 +111,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockAlerts.length = 0;
   useAppStore.mockImplementation((selector) => selector({ user: { id: 'u1' }, tier: 'free' }));
+  setActive(null);
 });
 
 describe('Clear workout history confirmation', () => {
@@ -148,5 +155,47 @@ describe('Clear workout history confirmation', () => {
     expect(mockClearWorkoutHistory).not.toHaveBeenCalled();
     await act(async () => { await mockAlerts[0].buttons[1].onPress(); });
     expect(mockClearWorkoutHistory).toHaveBeenCalledWith('u1');
+  });
+});
+
+describe('Clear workout history with a workout open', () => {
+  const clear = async () => {
+    await tapClearHistory(await mount());
+    await act(async () => { await mockAlerts[0].buttons[1].onPress(); });
+  };
+  beforeEach(() => { mockGetFirst.mockResolvedValue({ n: 0 }); });
+
+  test('a workout in progress is named in the confirmation and kept', async () => {
+    setActive({ id: 'w-open' });
+    mockGetWorkout.mockResolvedValue({ id: 'w-open', isCompleted: 0 });
+    await clear();
+    expect(mockAlerts[0].message).toBe(`${BASE} Your workout in progress is kept. ${TAIL}`);
+    expect(mockClearWorkoutHistory).toHaveBeenCalledWith('u1', { keepWorkoutId: 'w-open' });
+    expect(endWorkout).not.toHaveBeenCalled();
+  });
+
+  test('the videos of the workout that stays are not counted as deleted', async () => {
+    setActive({ id: 'w-open' });
+    mockGetWorkout.mockResolvedValue({ id: 'w-open', isCompleted: 0 });
+    mockGetFirst.mockResolvedValue({ n: 3 });
+    await clear();
+    expect(mockAlerts[0].message).toContain('The 2 workout videos kept only on this phone are deleted too.');
+  });
+
+  test('a workout that cannot be read counts as in progress', async () => {
+    setActive({ id: 'w-open' });
+    mockGetWorkout.mockRejectedValue(new Error('disk I/O error'));
+    await clear();
+    expect(mockClearWorkoutHistory).toHaveBeenCalledWith('u1', { keepWorkoutId: 'w-open' });
+    expect(endWorkout).not.toHaveBeenCalled();
+  });
+
+  test('a bar left by a workout that no longer exists is closed', async () => {
+    setActive({ id: 'w-gone' });
+    mockGetWorkout.mockResolvedValue(null);
+    await clear();
+    expect(mockAlerts[0].message).toBe(`${BASE} ${TAIL}`);
+    expect(mockClearWorkoutHistory).toHaveBeenCalledWith('u1');
+    expect(endWorkout).toHaveBeenCalledTimes(1);
   });
 });

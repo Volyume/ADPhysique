@@ -4450,6 +4450,13 @@ export async function deleteWorkoutAndSets(userId, workoutId) {
     'UPDATE session_constraint_effects SET deleted_at = ?, updated_at = ? WHERE workout_id = ? AND deleted_at IS NULL',
     [now, now, workoutId],
   );
+  // Its "ended early" mark goes too, or the plan keeps reading the session as
+  // done. Tombstoned with a new updated_at, as clearWorkoutHistory does.
+  await d.runAsync(
+    `UPDATE session_resolutions SET deleted_at = ?, updated_at = ?, updated_at_iso = ?
+      WHERE user_id = ? AND workout_id = ? AND resolution = 'ended_early' AND deleted_at IS NULL`,
+    [now, now, new Date(now).toISOString(), userId, workoutId],
+  );
   // Round 17 (Q2): schedule the tombstone's push here too - the caller
   // pairs the WORKOUT's cloud delete directly, but this table travels
   // by the sync queue.
@@ -5527,6 +5534,10 @@ export async function deletePlanFolder(folderId) {
 // Move a plan into a folder, or out of any folder when folderId is null.
 export async function setPlanFolder(planId, folderId) {
   return planFoldersRepository.setPlanFolder(planId, folderId);
+}
+
+export async function applyPlanFolderFromCloud(planId, folderId, cloudUpdatedAt) {
+  return planFoldersRepository.applyPlanFolderFromCloud(planId, folderId, cloudUpdatedAt);
 }
 
 // Sync helpers (mirror the cardio_log contract). Push window keeps the batch
@@ -8608,7 +8619,8 @@ export async function saveRecordsResets(resets, userId) {
 // entity_id of the one queued 'workout_delete' op that carries a list of ids.
 export const CLEAR_HISTORY_OP_ID = 'clear_history';
 
-export async function clearWorkoutHistory(userId) {
+// `keepWorkoutId`: the workout in progress, which is not history and stays.
+export async function clearWorkoutHistory(userId, { keepWorkoutId = '' } = {}) {
   const d = await db();
   // Atomic, was two separate runAsync calls; an interruption between
   // them would orphan workout rows whose sets had already been deleted.
@@ -8618,7 +8630,7 @@ export async function clearWorkoutHistory(userId) {
     // 'workout_delete' op carries every id, written in this transaction so the
     // clear can never commit without it; the drain and the sign-out gate treat
     // it like any other queued delete.
-    const cleared = await d.getAllAsync('SELECT id FROM workouts WHERE user_id = ?', [userId]);
+    const cleared = await d.getAllAsync('SELECT id FROM workouts WHERE user_id = ? AND id <> ?', [userId, keepWorkoutId]);
     if (cleared?.length) {
       const queuedAt = Date.now();
       await d.runAsync(
@@ -8627,8 +8639,8 @@ export async function clearWorkoutHistory(userId) {
         [uid(), CLEAR_HISTORY_OP_ID, userId, JSON.stringify({ workoutIds: cleared.map((w) => w.id) }), queuedAt, queuedAt],
       );
     }
-    await d.runAsync('DELETE FROM workout_sets WHERE user_id = ?', [userId]);
-    await d.runAsync('DELETE FROM workouts WHERE user_id = ?', [userId]);
+    await d.runAsync('DELETE FROM workout_sets WHERE user_id = ? AND workout_id <> ?', [userId, keepWorkoutId]);
+    await d.runAsync('DELETE FROM workouts WHERE user_id = ? AND id <> ?', [userId, keepWorkoutId]);
     // Round 13 (R13-3): the THIRD workout-delete path - the settings
     // screen's own words are "permanently deletes all your logged
     // sessions", and the per-session capability effects records are
@@ -8639,8 +8651,18 @@ export async function clearWorkoutHistory(userId) {
     // delete, and the replace preserves it).
     const now = Date.now();
     await d.runAsync(
-      'UPDATE session_constraint_effects SET deleted_at = ?, updated_at = ? WHERE user_id = ? AND deleted_at IS NULL',
-      [now, now, userId],
+      `UPDATE session_constraint_effects SET deleted_at = ?, updated_at = ?
+        WHERE user_id = ? AND deleted_at IS NULL AND COALESCE(workout_id, '-') <> ?`,
+      [now, now, userId, keepWorkoutId],
+    );
+    // "Ended early" is a mark on a logged session, so it goes with the sessions:
+    // left behind, it kept the plan week reading as done with nothing logged.
+    // A deliberate skip is not a logged session and stays. Tombstoned with a new
+    // updated_at so the cloud takes it and no pull brings the mark back.
+    await d.runAsync(
+      `UPDATE session_resolutions SET deleted_at = ?, updated_at = ?, updated_at_iso = ?
+        WHERE user_id = ? AND resolution = 'ended_early' AND deleted_at IS NULL`,
+      [now, now, new Date(now).toISOString(), userId],
     );
   });
   // Round 16 (H2/I2), completed round 17 (Q2): the tombstones' push is
@@ -8659,7 +8681,12 @@ export async function clearWorkoutHistory(userId) {
   // best-effort rule as _removeWorkoutClips: it never blocks the clear.
   try {
     // eslint-disable-next-line global-require
-    await require('./clips/store').deleteAllClipsForUser(userId);
+    const clips = require('./clips/store');
+    if (!keepWorkoutId) await clips.deleteAllClipsForUser(userId);
+    else {
+      const rows = await d.getAllAsync('SELECT DISTINCT workout_id FROM workout_clips WHERE user_id = ? AND workout_id <> ?', [userId, keepWorkoutId]);
+      for (const r of rows ?? []) await clips.deleteClipsForWorkout(r.workout_id);
+    }
   } catch (e) {
     logError('database.clearWorkoutHistory.clips', e, { userId });
   }
@@ -9588,6 +9615,13 @@ export async function restoreAllTablesIntoDb(d, dump, userId) {
           `INSERT INTO pending_sync_ops (id, op_type, entity_id, user_id, payload, created_at, retries, next_attempt_at, last_error)
            VALUES (?, 'workouts_restored', 'restore_backup', ?, ?, ?, 0, ?, NULL)`,
           [uid(), userId, JSON.stringify({ workoutIds: tables.workouts.map((w) => w.id) }), restoredAt, restoredAt],
+        );
+        // Their "ended early" marks come back as of now too: the cloud refuses an
+        // older write, so the mark a clear deleted there would stay deleted.
+        await d.runAsync(
+          `UPDATE session_resolutions SET updated_at = ?, updated_at_iso = ?
+            WHERE user_id = ? AND resolution = 'ended_early' AND deleted_at IS NULL`,
+          [restoredAt, new Date(restoredAt).toISOString(), userId],
         );
       }
     }

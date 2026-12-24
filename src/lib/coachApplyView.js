@@ -52,9 +52,18 @@ export function classifyCalorieApply(nutrition, change, sex, bodyweightKg = null
   }
   // An increase is never held by a floor; its figure can only be the macros' true sum.
   if (change < 0 && computed.newKcal !== current + change) {
-    return { kind: 'floor_clamp', floorKcal, newKcal: computed.newKcal };
+    return { kind: 'floor_clamp', floorKcal, newKcal: computed.newKcal, macros: macrosOf(computed.targets) };
   }
-  return { kind: 'ok', floorKcal, newKcal: computed.newKcal };
+  return { kind: 'ok', floorKcal, newKcal: computed.newKcal, macros: macrosOf(computed.targets) };
+}
+
+const macrosOf = (t) => ({ proteinG: t?.proteinG ?? null, fatG: t?.fatG ?? null, carbsG: t?.carbsG ?? null });
+
+/** Review section 7.9: the grams the tap also sets, so nothing moves unsaid. Null unless all three are known. */
+export function macroLine(macros) {
+  const { proteinG, fatG, carbsG } = macros ?? {};
+  if (![proteinG, fatG, carbsG].every((g) => Number.isFinite(g))) return null;
+  return `Protein ${Math.round(proteinG)} g, fat ${Math.round(fatG)} g, carbs ${Math.round(carbsG)} g.`;
 }
 
 // ── Row strings (NU-3 / NU-4) ────────────────────────────────────────────────

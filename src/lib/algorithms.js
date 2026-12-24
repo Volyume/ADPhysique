@@ -20,6 +20,7 @@ import { localDaysElapsed } from './mesocycle';
 // function. plan/bands.js imports only plan/science.js, so there is no cycle.
 import { BAND, ROLE, bandFor } from './plan/bands';
 import { setsSince } from './recordsResets';
+import { painAndSorenessPersist, lighterWeekLine } from './bestCoach/trainingEvidence';
 
 // Weekly set landmarks per muscle group. Single source of truth, imported by planEngine too.
 //
@@ -908,7 +909,8 @@ export function shouldDeload(last4WeeksData) {
     reasons.push('Sustained soreness across 3 or more weeks');
   }
 
-  return { deload: score >= 50, reasons };
+  // Best coach 5.2 item 6 (D279): persistent pain with persistent soreness is enough on its own.
+  return { deload: score >= 50 || (weeksSinceDeload >= 4 && painAndSorenessPersist(last4WeeksData)), reasons };
 }
 
 const DELOAD_BUCKET_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -1147,6 +1149,7 @@ export function buildLast4WeekDeloadBuckets(sets, workouts, exerciseMap, opts = 
   const weeksSinceLighter = weeksSinceLastDeloadOverride != null
     ? null
     : (() => {
+        const totals = [];
         for (let wk = 1; wk <= 12; wk++) {
           const end = now - wk * WEEK_MS;
           const start = end - WEEK_MS;
@@ -1154,10 +1157,15 @@ export function buildLast4WeekDeloadBuckets(sets, workouts, exerciseMap, opts = 
             const at = deloadBucketSetAt(s);
             return at >= start && at < end;
           });
-          if (wkSets.length === 0) return wk; // accumulation boundary, not a rest week
+          if (wkSets.length === 0) { totals.push(null); continue; }
           const vol = calculateWeeklyVolume(wkSets, exerciseMap);
-          const totalSets = Object.values(vol).reduce((sum, v) => sum + (v.workingSets || 0), 0);
-          if (totalSets < 15) return wk; // a genuinely trained lighter week
+          totals.push(Object.values(vol).reduce((sum, v) => sum + (v.workingSets || 0), 0));
+        }
+        // Best coach 5.2 item 7 (D280): lighter against this person's own usual week, never above 15 sets.
+        const light = lighterWeekLine(totals);
+        for (let wk = 1; wk <= 12; wk++) {
+          if (totals[wk - 1] == null) return wk; // accumulation boundary, not a rest week
+          if (totals[wk - 1] < light) return wk; // a genuinely trained lighter week
         }
         return 12; // no lighter week found in last 12 weeks
       })();
@@ -1406,7 +1414,8 @@ export function computeAdaptiveLandmarks(history = [], baseDefaults = VOLUME_LAN
 
     const bestVolume = scoredEntries[0]?.volume || base.mav;
 
-    const mev = Math.max(0, base.mev + adjustment);
+    // Best coach 5.2 item 10 (D281): recovering well makes room for more sets; it never raises the minimum.
+    const mev = Math.max(0, base.mev + Math.min(0, adjustment));
     const mrv = Math.max(mev, base.mav + 1, base.mrv + Math.floor(adjustment / 2));
     // Engine review 2026-12-24 (3.12): each number moves on its own evidence, so
     // the target is held inside the moved pair: minimum <= target <= maximum.

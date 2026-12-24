@@ -25,7 +25,7 @@ const rx = (...a) => resolveSetPrescription(packet(...a), 1);
 describe('3.9 the ruled return after a break holds past 45 days', () => {
   const after = (days, senior) => rx([{ days, weight: 100, reps: [10, 10, 9] }], { senior });
   test.each([
-    [14, 100], [15, 90], [28, 90], [29, 85], [44, 85], [45, 85], [46, 85], [56, 85], [57, 80], [90, 80], [200, 80],
+    [14, 100], [15, 90], [28, 90], [29, 85], [44, 85], [45, 85], [46, 85], [56, 85], [57, 80], [90, 80], [200, 70],
   ])('%i days off from 100 kg gives %f kg', (days, kg) => { expect(after(days).weight).toBe(kg); });
 
   test('the "I haven\'t trained" easing composes with it and stops at the 20% floor', () => {

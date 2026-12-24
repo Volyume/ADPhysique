@@ -47,7 +47,7 @@ const oldLoad = (days, w, tweakFactor = 1) => {
 describe('T5 gap table: load factor and sets', () => {
   test.each([
     // days, tier loadFactor, setDelta
-    [10, 1, 0], [14, 1, 0], [15, 0.9, 0], [28, 0.9, 0], [29, 0.85, -1], [56, 0.85, -1], [57, 0.8, -1], [200, 0.8, -1],
+    [10, 1, 0], [14, 1, 0], [15, 0.9, 0], [28, 0.9, 0], [29, 0.85, -1], [56, 0.85, -1], [57, 0.8, -1], [90, 0.8, -1], [91, 0.75, -1], [200, 0.7, -1],
   ])('gap %i days -> load x%s, set step %i', (days, factor, delta) => {
     const t = layoffTier(days);
     expect(t.loadFactor).toBe(factor);
@@ -65,7 +65,7 @@ describe('T5 gap table: load factor and sets', () => {
   });
 
   test('beyond the 45-day evidence window the last actual is eased by the same tiers', () => {
-    for (const [d, kg] of [[56, 68], [57, 64], [200, 64]]) {
+    for (const [d, kg] of [[56, 68], [57, 64], [200, 56]]) {
       const out = rx(d);
       expect(out.provenance).toBe(PROVENANCE.INSUFFICIENT_EVIDENCE);
       expect(out.weight).toBe(kg);

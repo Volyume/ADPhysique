@@ -153,12 +153,12 @@ describe('buildHoldReceipt', () => {
     const r = buildHoldReceipt({ now: WED });
     expect(r.rule).toMatch(new RegExp(`${MIN_WEIGH_INS} morning weigh-ins`));
     expect(r.rule).toMatch(new RegExp(`${FIRST_CHECKIN_MIN_DAYS} days of data`));
-    expect(r.rule).toMatch(/week 2/);
+    expect(r.rule).toMatch(/week 3 check-in/);
   });
 
   test('names the readiness date, keep-logging framing (future-conditional)', () => {
     const r = buildHoldReceipt({ firstWeightAt: WED - DAY, checkinDay: 0, now: WED });
-    expect(r.unlockLine).toMatch(/^Keep logging and your first coaching review is ready on /);
+    expect(r.unlockLine).toMatch(/^3 more morning weigh-ins and your first coaching review is ready on /);
   });
 
   test('neutral variant drops the weight ask AND softens the date (no promise the gate can break)', () => {

@@ -13156,3 +13156,167 @@ All reversible. None touches the coaching engine, the safety system, the screene
    before your first one." Screen copy only: the engine's rule, its outputs and the calm-mode copy are unchanged.
 8. The dropdown placeholder uses the muted-text token, as other placeholders do. No colour was added.
 All reversible. None touches the coaching engine, the safety system, the screener or the schema.
+
+## D265 (2026-12-24, lead rulings under the founder's "best coach" go; evidence in `docs/engine-review-2026-12-24.md` section 2.1)
+
+Calories are judged on three weeks.
+
+1. A calorie change needs the average of the last three weekly rates to be outside the on-target band, with at least two of the three, the latest included, on that side. The average has to be 1.4 bands out; 1.6 bands and all three weeks with fewer weigh-ins (confidence not high). Without three weeks to read, the old count decides.
+2. Why 1.4: at 1.0 the rule moved calories on noise in 60 of 200 correct plans. Of two close options the slower was taken.
+3. Simulation, 200 fixed seeds, `tests/simulator/coachNoiseSim.js`: correct plans changed 7 to 1; still slow at week 14 with maintenance 300 kcal out 54 to 15; wrong direction 0. Weighing every second day, with D266 to D268 in as well: 12 to 5 and 23 to 14.
+4. The saved reviews supply the rates. No schema change. `src/lib/bestCoach/trailingWeeks.js`.
+Reversible. The safety system, the screener and the schema are unchanged.
+
+## D266 (2026-12-24, lead rulings under the founder's "best coach" go; evidence in `docs/engine-review-2026-12-24.md` section 2.7)
+
+The first weeks of a cut settle.
+
+1. In the first 3 weeks of a cut a loss that reads too fast, up to 1.0% a week, is read as water: no calorie change. Off in calm mode, with an open flag, a positive screener, under 18, a low BMI, or energy of 2 or less. The rapid-loss gate (1.5%) is untouched and senior.
+2. Simulation, 200 fixed seeds, `tests/simulator/coachNoiseSim.js`: correct cuts that lose 1.2 kg of water in week one and then get an increase by week 6: 185 to 32. Never a reduction. Headline figures unchanged.
+3. `src/lib/bestCoach/cutSettle.js`.
+Reversible. The safety system, the screener and the schema are unchanged.
+
+## D267 (2026-12-24, lead rulings under the founder's "best coach" go; evidence in `docs/engine-review-2026-12-24.md` section 2.8)
+
+Maintenance and recomp are coached.
+
+1. Three weeks on the same side with their average outside D265's margin gets one step of 100 kcal, the same either way. It is never resized from the energy balance and never made larger after one that did not work. Every floor, cap, cooldown and hold applies.
+2. Recomp was ruled off the cut levers (EN-4). Its target can never go further than one step under where it starts (5% below maintenance), and with no maintenance figure there is no reduction.
+3. Simulation, 200 fixed seeds, `tests/simulator/coachNoiseSim.js`: maintenance 300 kcal out, corrected 0 to 200 of 200; a steady maintenance plan changed 0 to 2 (one of them both ways); recomp correct 0. Still slow (the cut figure, with D268) 15 to 10.
+4. `src/lib/bestCoach/steadyGoals.js`.
+Reversible. The safety system, the screener and the schema are unchanged.
+
+## D268 (2026-12-24, lead rulings under the founder's "best coach" go; evidence in `docs/engine-review-2026-12-24.md` section 5.1 item 3)
+
+A calorie change is at least 50 kcal, in steps of 25.
+
+1. After the 5% cap the change is rounded towards zero to the nearest 25, so rounding cannot pass the cap. Under 50 kcal there is no change and no two-week wait. An increase that slows a loss is made 50 rather than dropped. The rapid-loss increase is exempt.
+2. Simulation, 200 fixed seeds, `tests/simulator/coachNoiseSim.js`: changes under 50 kcal 58 of 428 to 0 of 469. Largest ordinary step 4.65% of the target.
+3. `src/lib/bestCoach/calorieStep.js`.
+Reversible. The safety system, the screener and the schema are unchanged.
+
+## D269 (2026-12-24, lead rulings under the founder's "best coach" go; evidence in `docs/engine-review-2026-12-24.md` section 2.3)
+
+Weekday patterns are said before calories are cut.
+
+1. One or two weekdays at 20% or more over target in at least 3 of 4 full weeks, every week with 5 or more logged days, the other days at 105% or less and the four-week average at 104% or more. A planned higher day inside the same weekly total is not a pattern.
+2. A reduction is then held for one week, not again within four weeks. Withheld with every other figure (calm, flag, screener, under 18, low BMI).
+3. A plan has sessions, not weekdays, so a missed session is named by its own name: the same planned session missed in 3 of the last 4 trained weeks.
+4. Simulation: it can only withhold, and needs a diary the simulated person does not keep, so the headline figures are unchanged. `src/lib/bestCoach/weekdayPatterns.js`.
+Reversible. The safety system, the screener and the schema are unchanged.
+
+## D270 (2026-12-24, lead rulings under the founder's "best coach" go; evidence in `docs/engine-review-2026-12-24.md` section 2.4)
+
+The plan at the frequency actually trained is offered.
+
+1. Under 75% of the plan's sessions in 3 of the last 4 full weeks. A week with no training is time off and is not counted; at least three weeks must count. Not offered during a temporary restriction, on a plan newer than four weeks, or on a written (authored) plan, which has one frequency of its own.
+2. The days offered are the middle week's count, the higher of two, at least 2. The button opens Adjust training plan on that number. Nothing changes until the person saves it.
+3. `src/lib/bestCoach/trainedFrequency.js`.
+Reversible. The safety system, the screener and the schema are unchanged.
+
+## D271 (2026-12-24, lead rulings under the founder's "best coach" go; evidence in `docs/engine-review-2026-12-24.md` section 2.9)
+
+Sleep, energy and training over six check-ins.
+
+1. Said only when the match is exact: three or four of six check-ins under 6.5 hours of sleep (or energy of 2 or less), and exactly those weeks had no new record or a struggled verdict. A missing answer says nothing. Always "looks like". It changes nothing.
+2. `src/lib/bestCoach/sixCheckins.js`.
+Reversible. The safety system, the screener and the schema are unchanged.
+
+## D272 (2026-12-24, lead rulings under the founder's "best coach" go; evidence in `docs/engine-review-2026-12-24.md` section 2.10)
+
+A week with an illness.
+
+1. A calorie reduction is held for that week, and the review says what next week looks like. This hold and D269, D273 and D274 run after every safety gate, so a gate that holds the reduction speaks for itself; where weight figures are withheld the row reads only "Calorie target stays the same this week." Joint pain holding the weight on a lift was already on main (review 4.7) and is not duplicated. The check-in asks whether there is pain, not where, so it cannot name lifts; the per-exercise answer after a workout does that.
+Reversible. The safety system, the screener and the schema are unchanged.
+
+## D273 (2026-12-24, lead rulings under the founder's "best coach" go; evidence in `docs/engine-review-2026-12-24.md` section 2.13)
+
+The one question the data cannot answer.
+
+1. Asked after three adjacent off-plan reviews on the same side, with the diary within 5% of target on 5 or more days in each of the same three weeks. Optional. Yes holds one reduction for one week, not again within four weeks.
+2. The answer is a sentence in the check-in's notes, removed by `stripAutoNotes`, so no column is needed. Never asked where figures are withheld. `src/lib/bestCoach/weekChanged.js`.
+Reversible. The safety system, the screener and the schema are unchanged.
+
+## D274 (2026-12-24, lead rulings under the founder's "best coach" go; evidence in `docs/engine-review-2026-12-24.md` section 5.1 item 7)
+
+Weight is compared at the same point in the cycle.
+
+1. Only for someone who turned cycle tracking on. Before a reduction, the last 7 days are compared with the same 7 days four weeks earlier (4 or more weigh-ins at each end). If that change is on plan the reduction waits. It can only hold a reduction. `src/lib/bestCoach/samePointInCycle.js`.
+Reversible. The safety system, the screener and the schema are unchanged.
+
+## D275 (2026-12-24, lead rulings under the founder's "best coach" go; evidence in `docs/engine-review-2026-12-24.md` section 5.1 item 5)
+
+Protein leaves room for carbohydrate on a low-calorie cut.
+
+1. When a cut would hold under 130 g of carbohydrate, protein on the Standard and Optimised approaches eases down until it holds 130 g, never under the approach's own floor (2.0 and 2.2 g per kg). Calories and fat do not move. Example: a 55 kg, 155 cm sedentary woman on an aggressive cut at the 1,200 kcal floor goes from 165 g of protein and 43 g of carbohydrate to 121 g and 87 g: protein stops at its floor (2.2 g per kg) before the 130 g is reached. Advanced and a person's own figure are untouched.
+2. The other option, a ceiling of 35% of calories, moved far more people off the founder's cutting table and was not taken. New targets only: a saved target changes when it is next calculated. `src/lib/bestCoach/cutProtein.js`.
+Reversible. The safety system, the screener and the schema are unchanged.
+
+## D276 (2026-12-24, lead rulings under the founder's "best coach" go; evidence in `docs/engine-review-2026-12-24.md` section 5.2 items 1 and 3)
+
+Long breaks and heavy singles.
+
+1. The return after a break is 25% lighter from day 91 and 30% from day 181. Up to 90 days the ruled tiers stand.
+2. A top set that stands alone, at half the bottom of the range or fewer reps, is left out of the evidence when two or more other sets that day reached the range.
+Reversible. The safety system, the screener and the schema are unchanged.
+
+## D277 (2026-12-24, lead rulings under the founder's "best coach" go; evidence in `docs/engine-review-2026-12-24.md` section 5.2 item 4)
+
+A move to a higher rep range brings the weight down.
+
+1. When the last sets were in a range wholly below today's, the estimated max gives the weight for the bottom of the new range, rounded down. Only ever lighter: a move to a lower range keeps the old weight, the more cautious of the two.
+Reversible. The safety system, the screener and the schema are unchanged.
+
+## D278 (2026-12-24, lead rulings under the founder's "best coach" go; evidence in `docs/engine-review-2026-12-24.md` section 5.2 item 5)
+
+A swap carries the weight only between the same kind of equipment.
+
+1. Same equipment category and the same load meaning; otherwise the box is blank.
+Reversible. The safety system, the screener and the schema are unchanged.
+
+## D279 (2026-12-24, lead rulings under the founder's "best coach" go; evidence in `docs/engine-review-2026-12-24.md` section 5.2 item 6)
+
+Pain with soreness can suggest a recovery week alone.
+
+1. Joint discomfort and soreness both averaging 2.5 or more out of 3 in at least three of the last four weeks, four or more weeks after a lighter one.
+Reversible. The safety system, the screener and the schema are unchanged.
+
+## D280 (2026-12-24, lead rulings under the founder's "best coach" go; evidence in `docs/engine-review-2026-12-24.md` section 5.2 item 7)
+
+A lighter week is judged against the person's usual week.
+
+1. Under 65% of their median trained week, and never above the old line of 15 sets, so nothing changes for anyone who trains more than 23 sets a week.
+Reversible. The safety system, the screener and the schema are unchanged.
+
+## D281 (2026-12-24, lead rulings under the founder's "best coach" go; evidence in `docs/engine-review-2026-12-24.md` section 5.2 item 10)
+
+Recovering well never raises the minimum.
+
+1. A good recovery score still raises the most sets a muscle can take; it no longer raises the fewest. Read as a sign slip, and the lower minimum is the more cautious reading.
+Reversible. The safety system, the screener and the schema are unchanged.
+
+## D282 (2026-12-24, lead rulings under the founder's "best coach" go; evidence in `docs/engine-review-2026-12-24.md` section 5.1 item 6)
+
+Not shipped: smoothing the trend by days.
+
+1. Scaling the trend's memory by the days between weigh-ins was built and measured. Weighing every second day: correct plans changed 5 to 3, but still slow 14 to 20 of 200. It made a headline number worse, so it was taken out. Daily weighing is identical either way.
+Reversible. The safety system, the screener and the schema are unchanged.
+
+## D283 (2026-12-24, lead rulings under the founder's "best coach" go; evidence in `docs/engine-review-2026-12-24.md` section 6 and 7)
+
+Coach presentation.
+
+1. Early warnings: recovery week next week; Christmas and New Year from seven days before to four after; diet break at weeks 6 and 7. A record gets its own line from 2% over the last best, a run from 4 on-target weeks, a cut one line at 5% and only inside the planned rate, never an amount.
+2. P3 was adjusted: D206 rules each fact is said once, so the opening line is only the week's one celebration. P31 was adjusted: Today carries no "Week n of m" (the single-counter rule), so its line says what the tap does.
+3. Coach home, checked in with the first review not due: "You have checked in this week" over the date the review is due. This replaces D264 item 7.
+4. All lines: `docs/coach-copy-2026-12-24.md`.
+Reversible. The safety system, the screener and the schema are unchanged.
+
+## D284 (2026-12-24, lead ruling on the founder's request; supersedes D248 for the Guide's demonstration video only)
+
+The founder: the video "should start as soon as I go into guide".
+
+1. The demonstration is the Guide's content, not decoration: the phone's system Reduce Motion no longer makes it wait. It autoplays muted.
+2. Volyume's own reduced motion setting still makes it wait, with the centre play button.
+3. A still placeholder holds its space while the file downloads.
+No other motion changes.

@@ -92,7 +92,7 @@ describe('D15: adherence-why once-ever line', () => {
     // "detail"); the approved wording is unchanged and is pinned on the constant.
     expect(block).toMatch(/\{ADHERENCE_WHY_TEXT\}/);
     expect(SCREEN).toContain(
-      "const ADHERENCE_WHY_TEXT = 'Your coach learns most from consistency. The more workouts you log, the better it understands how your body responds, and the more precisely it can adjust your plan.';",
+      "const ADHERENCE_WHY_TEXT = 'The more workouts and weigh-ins you log, the more your coach has to go on, and the closer its changes fit you.';",
     );
   });
 

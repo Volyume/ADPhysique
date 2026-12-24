@@ -397,7 +397,7 @@ describe('H8, H9, F2, H5', () => {
   });
 
   test('H5: the activation copy says the true block length for this plan only', () => {
-    expect(AUTHORED_BLOCK_START_SENTENCE).toBe('This starts an eight-week training block: two ramp weeks that build, five Growth weeks, then a lighter reduction week.');
+    expect(AUTHORED_BLOCK_START_SENTENCE).toBe('This starts an eight-week training block: two ramp weeks that build, five Growth weeks, then a recovery week.');
     expect(blockStartSentenceFor({ tags: OFFSEASON_PLAN.tags })).toBe(AUTHORED_BLOCK_START_SENTENCE);
     expect(blockStartSentenceFor({ tags: 'gender:men goal:mens_physique' })).toBe(BLOCK_START_SENTENCE);
     expect(blockStartSentenceFor(null)).toBe(BLOCK_START_SENTENCE);

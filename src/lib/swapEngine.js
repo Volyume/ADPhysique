@@ -175,18 +175,14 @@ export function buildSwapReason(original, candidate) {
     return `Alternative to ${original.name} with overlapping muscle involvement.`;
   }
 
+  // At most 20 words, cut between phrases so a line never ends part-way through one.
+  // Stored keys ("side_delts") read, and count, as words.
+  const count = (list) => list.join(' ').split(/[ _]/).length;
+  while (parts.length > 1 && count(parts) > 20) parts.pop();
+
   // Join naturally and capitalise first letter
-  let reason = parts.join(', ');
-  reason = reason.charAt(0).toUpperCase() + reason.slice(1) + '.';
-
-  // Hard cap: if for some reason it's extremely long, truncate gracefully
-  const words = reason.split(' ');
-  if (words.length > 20) {
-    reason = words.slice(0, 20).join(' ');
-    if (!reason.endsWith('.')) reason += '.';
-  }
-
-  return reason;
+  const reason = parts.join(', ').replace(/_/g, ' ');
+  return `${reason.charAt(0).toUpperCase()}${reason.slice(1)}.`;
 }
 
 // ---------------------------------------------------------------------------

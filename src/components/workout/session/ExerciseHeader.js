@@ -47,7 +47,8 @@
  *                recent: { kind: 'today' | 'last', value, detail }. Either may be null
  *   onGuide, onHistory, onRecords  open the exercise detail on that tab
  *   onMore       the exercise's More sheet
- *   guideExercise  the exercise row, to mark the Guide cell while it has a new demonstration (D246)
+ *   guideExercise  the exercise row, to mark the Guide cell until that exercise's Guide is first opened (D246)
+ *   compact      the exercise name alone, while the keyboard is up (the sets need the room)
  *   skipped      a time-crunch skip: "Left out for time" under the name
  */
 import { StyleSheet, View } from 'react-native';
@@ -58,7 +59,7 @@ import ClampedName from '../../ClampedName';
 import useTheme from '../../../hooks/useTheme';
 import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import { redesignTokens } from '../../../styles/theme';
-import { useNewLoopMarker } from '../../../lib/exerciseLoops';
+import { useGuideMarker } from '../../../lib/exerciseLoops';
 
 const pv = redesignTokens;
 
@@ -79,7 +80,7 @@ function ToolCell({ cell, onPress, marked, markColor }) {
   return (
     <Press
       testID={cell.testID}
-      label={marked ? `${cell.a11y}. New demonstration` : cell.a11y}
+      label={marked ? `${cell.a11y}. Not opened yet` : cell.a11y}
       accessibilityHint={cell.hint}
       onPress={onPress}
       disabled={!onPress}
@@ -113,10 +114,10 @@ function StripCell({ label, value, detail, testID, accessibilityLabel, stacked, 
 
 export default function ExerciseHeader({
   name, groupLabel = null, prescription = null, strip = null, skipped = false,
-  onGuide, onHistory, onRecords, onMore, guideExercise = null,
+  onGuide, onHistory, onRecords, onMore, guideExercise = null, compact = false,
 }) {
   const t = useTheme();
-  const newLoop = useNewLoopMarker(guideExercise, t.resolvedTheme, false);
+  const guideUnopened = useGuideMarker(guideExercise, false);
   // The strip and the toolbar both switch at the app's one large-text rule for a pair (1.3): four cells at 360 wide are
   // about 78 dp each, which holds "Records" in the small role until then; from there the toolbar is two rows of two,
   // each cell half the width, nothing clipped.
@@ -135,6 +136,7 @@ export default function ExerciseHeader({
       <View style={styles.name} testID="volyume-section-name">
         <ClampedName name={name} role="pageTitle" lines={2} />
       </View>
+      {compact ? null : (<>
       {groupLabel ? <Type role="detail" tone="muted" style={styles.sub}>{groupLabel}</Type> : null}
       {skipped ? <Type role="detail" tone="muted" style={styles.sub}>Left out for time</Type> : null}
       {prescription ? <Type role="eyebrow" tone="muted" style={styles.sub} testID="volyume-prescription">{prescription}</Type> : null}
@@ -143,7 +145,7 @@ export default function ExerciseHeader({
         {rows.map((row, i) => (
           <View key={row[0].key} style={[styles.toolRow, i > 0 ? styles.toolRowNext : null]}>
             {row.map((cell) => (
-              <ToolCell key={cell.key} cell={cell} onPress={handlers[cell.prop]} marked={newLoop && cell.key === 'guide'} markColor={t.colors.marker} />
+              <ToolCell key={cell.key} cell={cell} onPress={handlers[cell.prop]} marked={guideUnopened && cell.key === 'guide'} markColor={t.colors.marker} />
             ))}
           </View>
         ))}
@@ -178,6 +180,7 @@ export default function ExerciseHeader({
           ) : null}
         </View>
       ) : null}
+      </>)}
     </View>
   );
 }
@@ -204,7 +207,7 @@ const styles = StyleSheet.create({
   },
   toolLabel: { textAlign: 'center' },
   // Drawn over the cell's own bounds, so nothing moves.
-  // sweep-allow container-border: the founder's 1 dp new-demonstration outline on the Guide cell (D246)
+  // sweep-allow container-border: the founder's 1 dp not-opened-yet outline on the Guide cell (D246)
   toolMarker: { ...StyleSheet.absoluteFillObject, borderWidth: 1, borderRadius: pv.round.secondary },
   // Owner review on the phone, 19 Dec 2026 ("Alignment of best and last session is wrong"): two EXACTLY equal halves,
   // the divider on the panel's centre line on every exercise, and each cell three lines (label, value, detail), so the

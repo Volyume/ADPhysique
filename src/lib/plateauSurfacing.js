@@ -125,9 +125,9 @@ export function plateauBannerLine(exerciseName, weeks, sessions = null, selected
   const n = Math.max(1, Math.round(weeks ?? 1));
   const unit = n === 1 ? 'week' : 'weeks';
   const sc = Number.isFinite(sessions) && sessions >= 2 ? sessions : null;
-  const density = sc ? ` across your last ${sc} sessions` : '';
+  const density = sc ? `, across your last ${sc} workouts` : '';
   const chosen = Number.isFinite(selectedFrom) && selectedFrom > 1
-    ? ' Your longest current stall.'
+    ? ' It has been the same for longer than any other lift.'
     : '';
-  return `${exerciseName}'s best set hasn't moved across ${n} ${unit}${density}.${chosen} Tap to take a look.`;
+  return `Your best set on ${exerciseName} has stayed the same for ${n} ${unit}${density}.${chosen} Tap to see your options.`;
 }

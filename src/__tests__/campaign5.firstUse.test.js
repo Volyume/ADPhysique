@@ -523,7 +523,7 @@ describe('HOME: zero history has one clear next action and claims no history (C5
       fatigueHistory: [],
       lastSession: { soreness24hBefore: 1, sleepQuality: 4, energyScore: 4 },
     });
-    expect(afterFirstSession.line).toBe('Training block on track');
+    expect(afterFirstSession.line).toBe('See how this block works');
     expect(afterFirstSession.line).not.toMatch(/\d+ of \d+/);
   });
 
@@ -577,8 +577,9 @@ describe('WORKOUT: the first session completes honestly with no history (C5-P13-
     // the carry-forward puts a number in weight after any logged set, so
     // "an unlogged set will be lost" was true in almost every real state.
     expect(stripComments(AWS)).not.toMatch(/currentSet\.reps !== DEFAULT_SET\.reps/);
-    expect(AWS).toMatch(/const seed = seededEntryRef\.current;/);
-    expect(AWS).toMatch(/return !!cluster\s*\n\s*\|\| !!perSide\s*\n\s*\|\| noteText\.trim\(\)\.length > 0\s*\n\s*\|\| !\(sameWeight && sameReps\);/);
+    // RE-PINNED (24 Dec 2026): the comparison is entryDiffersFromSeeds, against the seed the entry was drawn with and the seed now.
+    expect(AWS).toMatch(/const drawnSeed = seededEntryRef\.current;/);
+    expect(AWS).toMatch(/return !!cluster\s*\n\s*\|\| !!perSide\s*\n\s*\|\| noteText\.trim\(\)\.length > 0\s*\n\s*\|\| entryDiffersFromSeeds\(currentSet, \[drawnSeed, seededEntryRef\.current\]\);/);
     // The carry-forward is a seed, which is the state that made the claim
     // false for the rest of every session.
     expect(AWS).toMatch(/seededEntryRef\.current = \{ weight: setData\.weight, reps: setData\.actualReps \};/);

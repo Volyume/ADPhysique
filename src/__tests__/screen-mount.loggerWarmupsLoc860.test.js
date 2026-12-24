@@ -34,7 +34,6 @@ const {
   unmountTree,
   preloadScreens,
 } = require('./screenMountHarness');
-const { warmupRamp } = require('../lib/warmupRamp');
 
 preloadScreens(['ActiveWorkoutScreen']);
 
@@ -73,7 +72,7 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
 
   function mkEntry(exerciseId, sets = [], over = {}) {
     return {
-      exercise: { ...over, id: exerciseId, name: 'Bench Press', equipment: 'Machine', primaryMuscle: 'chest', exerciseType: 'weight_reps', exerciseCategory: 'compound', compoundIsolation: 'compound' },
+      exercise: { ...over, id: exerciseId, name: 'Bench Press', equipment: 'Machine', equipmentCategory: 'machine', primaryMuscle: 'chest', exerciseType: 'weight_reps', exerciseCategory: 'compound', compoundIsolation: 'compound' },
       routineExercise: { id: `re-${exerciseId}`, recommendedSets: 4, recommendedRepsMin: 8, recommendedRepsMax: 12 },
       sets,
     };
@@ -146,14 +145,15 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
   // RE-POINTED (slice W, 2026-12-18): the overflow sheet's "Warm-up sets" row, and the ramp sheet behind it, are gone: the one
   // "Add warm-up sets" action above the table lines the ramp up in a tap. The tests that picked a row from that sheet now
   // use the action (see the two re-pointed tests below).
-  const addWarmupsAction = (tree) => pressableByLabel(tree, (l) => /^Add (warm-up sets|another warm-up) before /.test(l));
+  const addWarmupsAction = (tree) => pressableByLabel(tree, (l) => /^(Smart warm-up|Add another warm-up) before /.test(l));
   // RE-POINTED (owner review on the phone, 19 Dec 2026): the warm-up actions are the first rows of the More sheet (the
   // header is a four-cell toolbar), so a test opens More, the toolbar's last cell, to reach them. A row closes the sheet.
   const openMore = (tree) => actFlush(() => pressable(tree, 'volyume-section-more').props.onPress());
   const closeMore = (tree) => actFlush(() => tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Exercise options' && typeof n.props.onClose === 'function')[0].props.onClose());
 
-  // The ramp the screen offers for an 80 kg entry on a machine lift: three rows.
-  const RAMP = warmupRamp(80, { isBarbell: false });
+  // The ramp the screen offers for an 80 kg entry on a machine lift at 8 to 12 reps: three rows.
+  // RE-PINNED (Smart warm-up, 24 Dec 2026): the same three weights; the reps are 8, 5, 3 (were 5, 3, 2).
+  const RAMP = [{ weight: 32.5, reps: 8 }, { weight: 47.5, reps: 5 }, { weight: 65, reps: 3 }];
 
   // Log three warm-ups in a row and check each one, then what comes after.
   async function logRampInOrder(tree, calls) {
@@ -205,7 +205,7 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
   test('the card chip "Add warm-up sets": the same ramp, the same result (passes on main too, LOC-832)', async () => {
     await withMountedLogger('exW2', async ({ tree, calls }) => {
       await openMore(tree);
-      await actFlush(() => pressableByLabel(tree, (l) => /^Add warm-up sets before /.test(l)).props.onPress());
+      await actFlush(() => pressableByLabel(tree, (l) => /^Smart warm-up before /.test(l)).props.onPress());
       await logRampInOrder(tree, calls);
       expect(wellValue(tree, 'weight')).toBe('80');
     });
@@ -222,14 +222,14 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
       await openSetTypeList(tree);
       await actFlush(() => pressableByLabel(tree, (l) => /^Warm-up\. /.test(l)).props.onPress());
       await openMore(tree);
-      expect(tree.root.findAll((n) => n.props && typeof n.props.accessibilityLabel === 'string' && /^Add (warm-up sets|another warm-up) before /.test(n.props.accessibilityLabel))).toHaveLength(0);
+      expect(tree.root.findAll((n) => n.props && typeof n.props.accessibilityLabel === 'string' && /^(Smart warm-up|Add another warm-up) before /.test(n.props.accessibilityLabel))).toHaveLength(0);
       expect(calls).toHaveLength(0);
     });
   });
 
   // F-179 (LOC-860): a swap keeps the sets already logged and carries the
   // slot's weight onto the new exercise as a suggestion.
-  const incline = { id: 'exW-incline', name: 'Incline Press', equipment: 'Machine', primaryMuscle: 'chest', exerciseType: 'weight_reps', exerciseCategory: 'compound', compoundIsolation: 'compound' };
+  const incline = { id: 'exW-incline', name: 'Incline Press', equipment: 'Machine', equipmentCategory: 'machine', primaryMuscle: 'chest', exerciseType: 'weight_reps', exerciseCategory: 'compound', compoundIsolation: 'compound' };
   const swapIn = (tree, exercise) => actFlush(() => tree.root.findAll(
     (n) => n.props && typeof n.props.handleConfirmSwap === 'function',
   )[0].props.handleConfirmSwap(exercise));
@@ -242,11 +242,14 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
       expect(calls[0].weight).toBe(80);
 
       await swapIn(tree, incline);
-      // What was logged stays on the slot, with its weight.
-      const slot = useAppStore.getState().workoutExercises[0];
-      expect(slot.exercise.id).toBe('exW-incline');
-      expect(slot.swappedOutSets.map((g) => g.sets.map((x) => x.weight))).toEqual([[80]]);
-      expect(host(tree, 'volyume-swapped-out-line')).toBeTruthy();
+      // RE-PINNED (lead's ruling, 24 Dec 2026): what was logged stays under the exercise it was done on, which closes at
+      // that count, and the new exercise is the next one, on screen. It was kept on one shared slot before.
+      const { workoutExercises: after, currentExerciseIndex: at } = useAppStore.getState();
+      expect(after[0].exercise.id).toBe('exS1');
+      expect(after[0].sets.map((x) => x.weight)).toEqual([80]);
+      expect(after[0].routineExercise.recommendedSets).toBe(1);
+      expect(after[1].exercise.id).toBe('exW-incline');
+      expect(at).toBe(1);
       // The weight is not retyped: it carries over as a suggestion...
       expect(wellValue(tree, 'weight')).toBe('80');
       // ...and it is a suggestion, so one tap logs it, marked as not typed (owner order 19 Dec 2026; was F-180's two taps).
@@ -356,7 +359,7 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
   test('F-180: the working entry a finished warm-up ramp hands back is a suggestion too: one tap stores nothing, the second logs it unmarked', async () => {
     await withMountedLogger('exC2', async ({ tree, calls }) => {
       await openMore(tree);
-      await actFlush(() => pressableByLabel(tree, (l) => /^Add warm-up sets before /.test(l)).props.onPress());
+      await actFlush(() => pressableByLabel(tree, (l) => /^Smart warm-up before /.test(l)).props.onPress());
       await logRampInOrder(tree, calls);
       expect(calls).toHaveLength(3);
       expect(wellValue(tree, 'weight')).toBe('80');

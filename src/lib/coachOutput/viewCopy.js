@@ -133,18 +133,24 @@ export function buildFocus(output, checkin) {
  * weight (owner 2026-10-20). At low and medium confidence the engine needs
  * three off-target weeks instead of two before it changes calories
  * (weeklyCoach.js offTargetWeeksRequired); it never makes a change smaller.
+ *
+ * Best coach 2.12 (2026-12-24): the evidence, and what would raise it, in place
+ * of a "Confidence: low" label. `askForMore` is false whenever a prompt to weigh
+ * in may not be made (calm mode, an open flag, a positive screener, a failed
+ * read): the line then only states what the review was based on.
  */
-export function buildConfidenceLine(level, weighIns = null) {
+export function buildConfidenceLine(level, weighIns = null, { askForMore = false } = {}) {
   const n = Number.isFinite(weighIns) ? weighIns : null;
   const basis = n == null
     ? 'Based on your morning weigh-ins and your check-in.'
     : `Based on ${n} morning weigh-in${n === 1 ? '' : 's'} and your check-in.`;
-  if (level === 'high') return `Confidence: high. ${basis}`;
+  if (level === 'high') return basis;
   if (level === 'medium') {
-    return `Confidence: medium. ${basis} That is less to go on than usual, so your coach waits an extra week before changing your calorie target.`;
+    if (n != null && n < 5 && askForMore) return `${basis} With 5 or more, your coach can act a week sooner.`;
+    return `${basis} That is less to go on than usual, so your coach waits an extra week before changing your calorie target.`;
   }
   if (level === 'low') {
-    return `Confidence: low. ${basis} Your weight trend is still taking shape, so your coach waits an extra week before changing your calorie target.`;
+    return `${basis} Your weight trend is still taking shape, so your coach waits an extra week before changing your calorie target.`;
   }
   return null;
 }
@@ -156,8 +162,10 @@ export function buildConfidenceLine(level, weighIns = null) {
  * already says so above). Names the check-in day when it is known. Shown
  * on every decision, hold weeks included; it states no weight and no food.
  */
-export function buildTimingLine({ checkinDayName = null, pending = false } = {}) {
-  const again = checkinDayName
+export function buildTimingLine({ checkinDayName = null, pending = false, nextCheckinDate = null } = {}) {
+  const again = nextCheckinDate
+    ? `Your coach looks at this again at your check-in on ${nextCheckinDate}.`
+    : checkinDayName
     ? `Your coach looks at this again at your ${checkinDayName} check-in.`
     : 'Your coach looks at this again at your next check-in.';
   if (pending) return `A change starts from the moment you tap Apply. ${again}`;
@@ -248,9 +256,9 @@ export function buildWeekRows({
       const scale = weight?.value && weight.value !== 'No weights logged'
         ? ` Your scale reading over the same seven days: ${weight.value}.` : '';
       // F3-10 (N-040): a plain-word gloss under the name, drawn only with the figure (never under the withhold above).
-      push('rate', 'analytics-outline', rate.label ?? 'Coaching trend', capitalise(rate.value), null, `${rate.tooltip ?? ''}${scale}`.trim() || null, false, 'Your smoothed weekly weight change.');
+      push('rate', 'analytics-outline', rate.label ?? 'Weight trend', capitalise(rate.value), null, `${rate.tooltip ?? ''}${scale}`.trim() || null, false, 'Your morning weigh-ins averaged out. This is the figure your coach uses.');
     } else if (weight?.value) {
-      push('weight', weight.icon ?? 'minus', weight.label ?? '7-day trend', weight.value, null, weight.tooltip ?? null);
+      push('weight', weight.icon ?? 'minus', weight.label ?? 'Weight trend', weight.value, null, weight.tooltip ?? null);
     }
   }
 

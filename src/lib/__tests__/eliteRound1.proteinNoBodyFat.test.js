@@ -58,9 +58,10 @@ describe('N2 boundaries and invariants', () => {
   });
 
   test('height missing or unusable: no change', () => {
-    for (const heightCm of [undefined, null, NaN, 0, -170]) {
+    // D275: a height of 0 or less makes the calorie target so low that the carbohydrate room applies: 2.2 x 110.
+    for (const [heightCm, grams] of [[undefined, 308], [null, 308], [NaN, 308], [0, 242], [-170, 242]]) {
       const t = run({ sex: 'male', weightKg: 110, heightCm });
-      expect(t.proteinG).toBe(bwGrams('optimised', 'mild_cut', 110));
+      expect(t.proteinG).toBe(grams);
     }
   });
 
@@ -93,7 +94,10 @@ describe('N2 boundaries and invariants', () => {
           expect(t.targetKcal).toBeLessThanOrEqual(old.targetKcal);
           if (old.carbsG > 0) expect(t.targetKcal).toBe(old.targetKcal);
           const bmi = weightKg / ((heightCm / 100) ** 2);
-          if (bmi < 30) expect(t.proteinG).toBe(oldG);
+          // D275: a cut short of carbohydrate eases protein, to exactly 130 g of carbohydrate or the approach floor.
+          const easedForCarbs = goal.endsWith('_cut') && proteinApproach !== 'advanced' && t.proteinG < oldG
+            && (Math.abs(t.carbsG - 130) <= 1 || (t.carbsG < 130 && t.proteinG === Math.round(PROTEIN_APPROACHES[proteinApproach].floor * weightKg)));
+          if (bmi < 30 && !easedForCarbs) expect(t.proteinG).toBe(oldG);
         }
   });
 

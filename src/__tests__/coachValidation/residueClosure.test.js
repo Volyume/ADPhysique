@@ -165,7 +165,7 @@ describe('N-COACH-05: adaptive resize supersedes the fixed step same-sign only, 
     // Same-sign requirement is absolute: the overwrite is guarded by a
     // sign-agreement check, and the rapid-loss override path is exempt.
     expect(site).toMatch(/Math\.sign\(adaptiveCal\.adjustmentKcal\) === Math\.sign\(change\)/);
-    expect(site).toMatch(/useAdaptiveCal && !rapidLossOverride && change !== 0/);
+    expect(site).toMatch(/useAdaptiveCal && !rapidLossOverride && !steadyStep && change !== 0/);
     expect(site).toMatch(/adaptiveCal\.adjustmentKcal !== 0/);
   });
 

@@ -48,6 +48,8 @@ jest.mock('../../lib/exerciseLoops', () => ({
     cues: { setup: [0, 4.83], execution: [4.83, 15.03] },
   })),
   ensureNarration: jest.fn(async () => '/c/a.m4a'),
+  ensureLoop: jest.fn(async () => null),
+  isOffline: jest.fn(async () => false),
 }));
 
 jest.mock('../../hooks/useTheme', () => ({
@@ -60,7 +62,8 @@ import GuideBody from '../workout/exerciseDetail/GuideBody';
 import { SetCell } from '../workout/exerciseDetail/parts';
 import SearchBar from '../SearchBar';
 import ExerciseLoop from '../exercise/ExerciseLoop';
-import { ensureNarration } from '../../lib/exerciseLoops';
+import { ensureLoop, ensureNarration, getDemonstration } from '../../lib/exerciseLoops';
+import useAppStore from '../../store/useAppStore';
 
 const read = (rel) => fs.readFileSync(path.resolve(__dirname, '..', '..', rel), 'utf8');
 const textOf = (n) => (n == null ? '' : typeof n === 'string' ? n : Array.isArray(n) ? n.map(textOf).join('') : textOf(n.children));
@@ -177,6 +180,52 @@ describe('D248: narration on the demonstration above the Guide text', () => {
     expect(mockSound.unloadAsync).toHaveBeenCalled();
     expect(mockMode).toHaveBeenLastCalledWith(expect.objectContaining({ interruptionModeIOS: 0 }));
     expect(onStep).toHaveBeenLastCalledWith(null);
+  });
+
+  // Founder 2026-12-24: the video starts as soon as the Guide opens, muted.
+  test('starts muted with no press, and is asked again once loaded', async () => {
+    let tree;
+    await act(async () => { tree = create(<ExerciseLoop exercise={EXERCISE} />); });
+    await flush();
+    const player = tree.root.findByType('Video');
+    expect(player.props.shouldPlay).toBe(true);
+    await act(async () => { player.props.onLoad(); });
+    expect(mockVideoSeek).toHaveBeenLastCalledWith({ shouldPlay: true, isMuted: true, isLooping: true });
+    expect(mockMode).not.toHaveBeenCalled();
+  });
+
+  // Founder 2026-12-24 ("It should start as soon as I go into guide"), superseding D248 for this video: the phone's
+  // system Reduce Motion no longer holds it; the app's own setting still does.
+  test.each([
+    ['the system setting alone', { reduceMotion: true, reduceMotionUserPref: false }, true],
+    ['the in-app setting', { reduceMotion: true, reduceMotionUserPref: true }, false],
+  ])('Reduce Motion, %s', async (_name, accessibility, plays) => {
+    const before = useAppStore.getState().accessibility;
+    useAppStore.setState({ accessibility: { ...before, ...accessibility } });
+    try {
+      let tree;
+      await act(async () => { tree = create(<ExerciseLoop exercise={EXERCISE} />); });
+      await flush();
+      expect(tree.root.findByType('Video').props.shouldPlay).toBe(plays);
+      expect(!!control(tree, 'Play demonstration')).toBe(!plays);
+    } finally {
+      useAppStore.setState({ accessibility: before });
+    }
+  });
+
+  test('a placeholder holds the space while the video downloads', async () => {
+    let done;
+    getDemonstration.mockResolvedValueOnce(null);
+    ensureLoop.mockImplementationOnce(() => new Promise((resolve) => { done = resolve; }));
+    let tree;
+    await act(async () => { tree = create(<ExerciseLoop exercise={EXERCISE} />); });
+    await flush();
+    const loading = () => tree.root.findAll((n) => n.props.testID === 'volyume-exercise-loop-loading');
+    expect(loading().length).toBeGreaterThan(0);
+    await act(async () => { done('/c/a.mp4'); });
+    await flush();
+    expect(loading()).toHaveLength(0);
+    expect(tree.root.findByType('Video').props.shouldPlay).toBe(true);
   });
 
   test('a narration that will not load leaves the card muted', async () => {

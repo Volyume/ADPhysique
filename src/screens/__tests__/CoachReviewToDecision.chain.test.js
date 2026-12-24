@@ -253,7 +253,7 @@ describe('Coach review row -> coaching decision, for the week that was advertise
     expect(text).toContain('Calorie target stays the same');
     // reasoning and evidence, confidence, how it was made, last week's own numbers
     expect(text).toContain('How this decision was made');
-    expect(text).toMatch(/Confidence: \w+\./);
+    expect(text).toMatch(/Based on (\d+|your) morning weigh-ins?/);
     expect(text).toContain('2 of 4'); // last week's sessions
     expect(text).toContain('Severe'); // last week's soreness (re-pinned 2026-12-20, design audit nine: the fifth point is one word)
     // next steps and the past decisions

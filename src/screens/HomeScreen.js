@@ -35,7 +35,7 @@ import TodayStrip from '../components/TodayStrip';
 import RecoveryStateCard from '../components/RecoveryStateCard';
 import { appAlert } from '../components/AppAlert';
 import { resolveProgrammePosition, isWeekComplete } from '../lib/programmePosition';
-import { keepPickedWorkout, pickWorkout } from '../lib/pickedWorkout';
+import { keepPickedWorkout, pickWorkout, restorePickedWorkout, savePickedWorkout } from '../lib/pickedWorkout';
 import { readCalendarWeekWorkouts } from '../lib/progress/calendarWeekWorkouts';
 import {
   reEntryCheckDue, reEntryPrompt, reEntryOutcome, RE_ENTRY_ANSWER,
@@ -383,6 +383,8 @@ export default function HomeScreen({ navigation, route }) {
   const [seeded, setSeeded] = useState(false);
   const [planAllWorkouts, setPlanAllWorkouts] = useState([]);
   const [selectedWorkoutOverride, setSelectedWorkoutOverride] = useState(null);
+  // Whose stored choice this screen already holds: it is read back once, after a launch.
+  const pickHeldForRef = useRef(null);
   const [showChangeWorkout, setShowChangeWorkout] = useState(false);
   const [lastSession, setLastSession] = useState(null);
   // The WorkoutSummary params for that session, from the shared producer and the shared
@@ -1517,6 +1519,7 @@ export default function HomeScreen({ navigation, route }) {
         setNextWorkout(null);
         setPlanAllWorkouts([]);
         setSelectedWorkoutOverride(null);
+        savePickedWorkout(user.id, null);
         setPlanHasNoSessions(false);
         setProgrammePosition(null);
         return;
@@ -1529,6 +1532,7 @@ export default function HomeScreen({ navigation, route }) {
       setPlanHasNoSessions(routines.length === 0);
       if (routines.length === 0) {
         setNextWorkout(null); setProgrammePosition(null); setSelectedWorkoutOverride(null);
+        savePickedWorkout(user.id, null);
         return;
       }
       // C18 BLOCK PROGRESSION. This used to read
@@ -1556,6 +1560,11 @@ export default function HomeScreen({ navigation, route }) {
       const allWorkoutsForReEntry = await readWorkouts().catch(() => []);
       // Today reads itself again on focus, after a pull and twice after
       // sign-in: the person's own choice of workout outlives all of those.
+      const storedPick = await restorePickedWorkout(user.id, { routines, workouts: allWorkoutsForReEntry });
+      if (pickHeldForRef.current !== user.id) {
+        pickHeldForRef.current = user.id;
+        if (storedPick) setSelectedWorkoutOverride((pick) => pick ?? storedPick);
+      }
       setSelectedWorkoutOverride((pick) => keepPickedWorkout(pick, { routines, workouts: allWorkoutsForReEntry }));
       const lastCompletedAtMs = allWorkoutsForReEntry.reduce(
         (max, w) => (w.isCompleted && Number(w.startedAt) > max ? Number(w.startedAt) : max),
@@ -1625,6 +1634,7 @@ export default function HomeScreen({ navigation, route }) {
               routineId: session.routineId,
             });
             setSelectedWorkoutOverride(null);
+            await savePickedWorkout(user.id, null);
             await loadNextWorkout();
             await loadBlockProgress();
           } catch (e) {
@@ -3151,7 +3161,9 @@ export default function HomeScreen({ navigation, route }) {
         exerciseCounts={exerciseCounts}
         selectedWorkoutOverride={selectedWorkoutOverride}
         onSelectOverride={(pick) => {
+          pickHeldForRef.current = user?.id ?? null;
           setSelectedWorkoutOverride(pickWorkout(pick));
+          savePickedWorkout(user?.id, pickWorkout(pick));
           // B3: the pick is confirmed in words, so Start stays one tap on the hero.
           const pickedName = pick?.routine?.name ?? nextWorkout?.routine?.name;
           if (pickedName) toast.show(`Today's workout is now ${pickedName}.`, { variant: 'success' });

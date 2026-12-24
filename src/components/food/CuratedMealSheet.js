@@ -65,7 +65,8 @@ export default function CuratedMealSheet({
   const libraryItems = def ? mealItems(def) : [];
   let items = factor !== 1 && def ? scaleCuratedItems(libraryItems, factor) : libraryItems;
   if (own) items = meal.itemsAt?.(factor) ?? [];
-  const sizeWords = factor !== 1 ? portionWords(factor, meal.kind === 'recipe' ? 'serving' : 'portion') : null;
+  // The caller closes the sheet by dropping the meal, one render before the portions reset.
+  const sizeWords = meal && factor !== 1 ? portionWords(factor, meal.kind === 'recipe' ? 'serving' : 'portion') : null;
   // R1 safety fix (2026-07-10): additions carrying an FSA allergen the user
   // excluded in Settings > Dietary needs are silently omitted. Read from the
   // store here (not a prop) so no caller of this sheet can forget to filter.

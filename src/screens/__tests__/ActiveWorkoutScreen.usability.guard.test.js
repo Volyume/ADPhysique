@@ -505,7 +505,7 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
   test('warm-up helper uses gym-floor language, not internal ramp wording', () => {
     expect(SHEETS).not.toContain('accessibilityLabel="Warm-up sets"');
     // RE-PINNED (owner review on the phone, 19 Dec 2026): the same words, as the More sheet row's label.
-    expect(ACTIVE_WORKOUT).toContain("label: warmupQueued ? 'Add another warm-up' : 'Add warm-up sets',");
+    expect(ACTIVE_WORKOUT).toContain("label: warmupQueued ? 'Add another warm-up' : warmupRowName,");
     expect(ACTIVE_WORKOUT).toContain('One empty warm-up is lined up for you to fill in.');
     expect(ACTIVE_WORKOUT).not.toContain('Tap a row to load it as a warm-up');
     expect(ACTIVE_WORKOUT).not.toContain('<Text style={styles.sheetOptionLabel}>Warm-up ramp</Text>');

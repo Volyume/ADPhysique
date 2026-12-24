@@ -136,6 +136,46 @@ export async function setPushWatermark(userId, table, ms) {
 }
 
 /**
+ * What a table's push last sent, row by row, for tables whose rows can change
+ * without their updated_at advancing (routines and their exercises), so a plain
+ * watermark would miss edits. `{ [rowId]: signature }`: a row whose signature
+ * matches is already in the cloud and is not sent again. Recorded only after a
+ * chunk is accepted. Under the push prefix, so sign-out and a backup restore
+ * forget it and the next push is complete.
+ */
+const sentKey = (userId, table) => pushKey(userId, `${table}_rows`);
+
+export async function getSentRows(userId, table) {
+  try {
+    const v = JSON.parse(await AsyncStorage.getItem(sentKey(userId, table)));
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function setSentRows(userId, table, sent) {
+  try {
+    await AsyncStorage.setItem(sentKey(userId, table), JSON.stringify(sent));
+  } catch { /* tolerate: the rows go again */ }
+}
+
+/** A 53-bit hash of a row's values (cyrb53), short enough to keep one per row. */
+export function rowSignature(row) {
+  const s = Object.values(row).join('\u0001');
+  let a = 0xdeadbeef;
+  let b = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    a = Math.imul(a ^ c, 2654435761);
+    b = Math.imul(b ^ c, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+
+/**
  * B4: remove every pull and push watermark for one user (all tables).
  *
  * Sign-out wipes SQLite and then AsyncStorage. If the SQLite wipe lands and

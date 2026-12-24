@@ -443,7 +443,7 @@ function ladderLine(facts) {
   if (ladder.length < 2) return null;
   const working = ladder.slice(0, -1);
   const recovery = ladder[ladder.length - 1];
-  const text = `Sets stop a few reps before you could not do another: about ${joinList(working.map(String))} reps in weeks 1 to ${working.length}, then about ${recovery} in week ${ladder.length}, the easier week. Stopping short keeps most of the growth for less tiredness to recover from.`;
+  const text = `Sets stop a few reps before you could not do another: about ${joinList(working.map(String))} reps in weeks 1 to ${working.length}, then about ${recovery} in week ${ladder.length}, the recovery week. Stopping short keeps most of the growth for less tiredness to recover from.`;
   return line('ladder', text, 'BLOCK.rirLadder');
 }
 

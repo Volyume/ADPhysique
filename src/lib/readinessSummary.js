@@ -32,6 +32,13 @@ import { isLighterTrainingState, RECOVERY_STATE } from './recoveryState';
 export const NEUTRAL_BLOCK_LINE = 'How this block works';
 
 /**
+ * The default line. Best coach P31 (2026-12-24): it used to be "Training block on track", a verdict Today gave on
+ * the same day Coach could say "Lighter training suggested". It now says what the link opens, and still carries no
+ * counter (the single-counter law: the week's shape is one tap away).
+ */
+const BLOCK_LINE = 'See how this block works';
+
+/**
  * Builds the single line for Today's block chip. No line ends in a full stop: it is a label (the Coaching head's link), not a sentence (F-300).
  *
  * @param {object} input
@@ -74,10 +81,10 @@ export function buildReadinessSummary({
   // Priority 2 (lead activation ruling): no session logged yet, so "On
   // track" would claim a track record that does not exist. Founder device
   // order 2026-09-08: kept short enough to fit the chip.
-  if (!lastSession) return { tone: 'go', line: 'See how this block works' };
+  if (!lastSession) return { tone: 'go', line: BLOCK_LINE };
 
   // Priority 3: the default block line. Founder device order 2026-08-17: a
   // block fact, never an effort instruction; the week's shape stays one tap
   // away in the block-shape sheet (C22 single-counter law).
-  return { tone: 'go', line: neutral ? NEUTRAL_BLOCK_LINE : 'Training block on track' };
+  return { tone: 'go', line: neutral ? NEUTRAL_BLOCK_LINE : BLOCK_LINE };
 }

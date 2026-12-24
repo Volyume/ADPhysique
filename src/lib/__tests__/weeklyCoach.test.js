@@ -143,8 +143,9 @@ describe('adaptive TDEE sizes the calorie change when confident (#9)', () => {
       bodyweightKg: 85,
       checkin: checkin({ calsAdherence: 'hit' }),
     }));
-    // Fixed cut step (-150 for adherence 'hit'), capped to +/-5% (113).
-    expect(out.adjustments.calories.change).toBe(-113);
+    // Fixed cut step (-150 for adherence 'hit'), capped to +/-5% (113),
+    // then rounded towards zero to the nearest 25 (D268).
+    expect(out.adjustments.calories.change).toBe(-100);
   });
 });
 
@@ -278,7 +279,7 @@ describe('runWeeklyCoach output shape', () => {
     expect(waiting.primary.reasonKey).toBe('holding_off_target');
     expect(waiting.primary.domain).toBeNull();
     expect(waiting.whyThisWeek).not.toMatch(/moving at the planned rate\. No change needed/);
-    expect(waiting.whyThisWeek).toBe("Your weight is not moving at the planned rate yet, but your targets stay the same this week.");
+    expect(waiting.whyThisWeek).toBe("Your weight trend is not at the rate your plan aims for yet. Your calorie target stays the same this week.");
   });
 
   test('the dose receipt names the direction of the last change, and the actor', () => {

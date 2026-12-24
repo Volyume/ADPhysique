@@ -89,25 +89,25 @@ const EXPLAINERS = {
     title: 'How these numbers are worked out',
     sections: [
       { heading: 'Calorie baseline', lines: [
-        'A standard formula using your sex, age, height, and weight to estimate how many calories you burn at rest. If you enter a body-fat estimate or measured figure, your coach can account for your likely lean mass with lower or higher confidence depending on the source.',
+        'Your sex, age, height and weight give an estimate of how many calories you burn at rest. If you add a body-fat figure, your coach also takes your lean mass into account: a measured figure counts for more than an estimate.',
       ] },
       { heading: 'Maintenance', lines: [
-        'The formula estimate is adjusted using your logged food and weight once you have logged enough for it to be reliable. Without enough logging, the formula estimate stays as your honest starting point.',
+        'Maintenance calories are the calories that hold your weight steady. The first figure is an estimate. Once you have logged enough food and weigh-ins, your coach adjusts it to what your own log shows.',
       ] },
       { heading: 'Target', lines: [
-        'Your maintenance adjusted for your goal (for example around +10% for slow muscle building, -13% for steady fat loss). Surplus amounts are scaled to your training experience.',
+        'Your target is the calories that hold your weight steady, moved up or down for your goal: about 10% more to build muscle slowly, about 13% less to lose fat steadily. Newer lifters get a slightly bigger increase.',
       ] },
       { heading: 'Protein', lines: [
-        'Varies by your chosen approach (1.2 to 3.3 g/kg). Rates rise in deeper deficits to protect muscle. Select your approach in the Protein Target section.',
+        'Between 1.2 and 3.3 g for each kg you weigh, depending on the approach you choose. The harder the cut, the more protein, to protect muscle. You choose your approach in the Protein Target section.',
       ] },
       { heading: 'Fat', lines: [
-        'Set by phase (0.7 to 1.0 g/kg bodyweight). Surplus phases use a lower fat target so carbs stay high for training performance. Deficit phases hold fat constant while carbs reduce first. Minimum 0.5 g/kg (never below 40 g) for hormonal health.',
+        'Between 0.7 and 1.0 g for each kg you weigh, set by your goal. When you are building, fat is a little lower so there is more room for carbs. When you are cutting, carbs come down before fat does. It never goes below 0.5 g per kg, or below 40 g, because your body needs fat to make hormones.',
       ] },
       { heading: 'Carbs', lines: [
         'All remaining calories after protein and fat are set.',
       ] },
       { heading: 'A note on estimates', lines: [
-        'These are estimates. Adjust based on real-world progress over 2 to 4 weeks.',
+        'These are starting estimates. Your coach checks them against your weigh-ins and food log at each weekly check-in and adjusts them for you.',
         'The estimated range under your daily target is a plus or minus 10% range showing normal uncertainty in the estimate. Aim for the single target, not the edges of the range.',
       ] },
     ],
@@ -1685,7 +1685,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 const isMaintain = results.goal === 'maintain';
 
                 const calorieWhy = maintenanceKcal == null
-                  ? 'Your saved target is available, but maintenance cannot be verified from the current profile and logging history. Recalculate after checking your profile details; a maintenance number will not be invented from the target.'
+                  ? 'Your target is saved, but the calories that hold your weight steady could not be worked out from your profile. Check your age, height and weight, then tap Recalculate.'
                   : isGain
                   ? `Your maintenance is ${formatEnergy(maintenanceKcal, energyUnit)} ${energyUnitLabel(energyUnit)}. That is what you need to stay the same weight. Adding a ${absPct}% surplus (+${formatEnergy(surplusDelta, energyUnit)} ${energyUnitLabel(energyUnit)}) puts you on track to gain roughly ${formatBodyWeightRate(rateAbs, bodyWeightUnits).replace('+', '')}. ${rateAbs <= 0.3 ? 'That rate is slow and lean. Most of what you gain will be muscle, with very little fat alongside it.' : rateAbs <= 0.5 ? 'That rate is steady. Some fat alongside the muscle is inevitable, but the ratio stays favourable.' : 'That rate is on the faster side. Muscle gain is quicker but more fat comes along with it.'} Consistency over weeks matters far more than perfection each day.`
                   : isCut
@@ -1708,10 +1708,10 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 const proteinWhy = results.proteinBasis === 'lbm'
                   ? (() => {
                       const estimatedLabel = results.confidence === 'low' ? 'about' : 'roughly';
-                      const lbmLine = `You have ${estimatedLabel} ${lbmKg} kg of muscle and bone. At ${oneDp(results.proteinGPerKgLbm)} g per kg of that muscle mass, ${formatGrams(results.proteinG)} is based on ${approachLabel}. `;
+                      const lbmLine = `${estimatedLabel === 'about' ? 'About' : 'Roughly'} ${lbmKg} kg of you is lean mass, which is everything that is not fat. At ${oneDp(results.proteinGPerKgLbm)} g per kg of lean mass, your protein target is ${formatGrams(results.proteinG)}, based on ${approachLabel}. `;
                       const scalingLine = results.confidence === 'low'
                         ? `Because this uses a best estimate, treat it as a sensible starting point rather than an exact measurement. `
-                        : `Your coach scales to muscle mass rather than total weight because fat tissue does not need protein to maintain itself. This gives a more precise target regardless of your body fat level. `;
+                        : `Your coach works from lean mass rather than total weight because fat needs very little protein. `;
                       const purposeLine = isGain
                         ? `Protein is the raw material your muscles rebuild with after every workout. Your target is above the threshold where muscle repair and growth is fully supported.`
                         : isRecomp
@@ -1739,11 +1739,11 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 const fatWhy = `Fat does two essential jobs: it supports hormone production, and lets your body absorb vitamins A, D, E, and K. Your ${formatGrams(results.fatG)} target is set by your phase rather than a fixed percentage of calories. ${isGain ? 'In a surplus fat is kept moderate so carbs can take the lion\'s share and fuel hard training.' : isCut ? 'In a deficit fat holds reasonably steady while carbs come down first, since carbs are easier to reduce without affecting hormonal recovery.' : isMaintain ? 'At maintenance fat sits at a comfortable middle, leaving carbs as your main training fuel.' : 'Fat is held moderate so carbs can cover most of your training fuel needs.'} The hard floor is ${formatGrams(fatFloorG)}. Sustained drops below that can disrupt hormonal recovery.`;
 
                 const carbWhy = isGain
-                  ? `Carbs are your main training fuel. Glycogen (the carbohydrate stored in muscle) powers you through your sets. By the fourth or fifth set it is almost exclusively glycogen being used. Your ${formatGrams(results.carbsG)} gives you plenty to top up between workouts and arrive at every workout ready to push hard. Better-fuelled workouts mean better training, which means more muscle growth.`
+                  ? `Carbs are your main training fuel. Your ${formatGrams(results.carbsG)} keeps your muscles stocked between workouts, so you arrive ready to push.`
                   : isCut
-                  ? `After protein and fat are set, carbs fill the remaining ${formatEnergy(carbKcal, energyUnit)} ${energyUnitLabel(energyUnit)}. They get reduced in a deficit because, unlike protein and fat, they do not have critical structural roles in the body. Your ${formatGrams(results.carbsG)} still provides meaningful glycogen for training. If performance drops significantly late in your cut, that is a sign to bring calories up slightly. Timing carbs around your workouts (before and after training) will give you the most out of each gram.`
+                  ? `After protein and fat are set, carbs fill the remaining ${formatEnergy(carbKcal, energyUnit)} ${energyUnitLabel(energyUnit)}. They get reduced in a deficit because protein protects muscle and your body needs some fat to work well. Your ${formatGrams(results.carbsG)} still fuels your training. Eating most of them before and after a workout gets the most out of them.`
                   : isMaintain
-                  ? `Carbs fill the remaining ${formatEnergy(carbKcal, energyUnit)} ${energyUnitLabel(energyUnit)} after protein and fat are set. At maintenance there is no need to restrict them. Your ${formatGrams(results.carbsG)} keeps glycogen full so every workout has the fuel to push hard. Timing the bulk of them around training is the only nuance worth bothering with.`
+                  ? `Carbs fill the remaining ${formatEnergy(carbKcal, energyUnit)} ${energyUnitLabel(energyUnit)} after protein and fat are set. At maintenance there is no need to restrict them. Your ${formatGrams(results.carbsG)} keeps your muscles stocked, so every workout has the fuel to push hard. Eating most of them around training helps a little; the rest is up to you.`
                   : `Carbs fill the remaining ${formatEnergy(carbKcal, energyUnit)} ${energyUnitLabel(energyUnit)} after protein and fat are set. When holding muscle while losing fat, carbs are kept moderate: enough to fuel your workouts and top up your energy stores, but not so many that they cancel the small deficit needed for fat loss. Eat most of your carbs around your workouts. The rest of the day can be lower-carb without affecting performance.`;
 
 
@@ -1797,7 +1797,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                           <LabelValueRow
                             label="Protein basis"
                             value={results.proteinBasis === 'lbm'
-                              ? `${oneDp(results.proteinGPerKgLbm) ?? 'n/a'} g/kg muscle mass`
+                              ? `${oneDp(results.proteinGPerKgLbm) ?? 'n/a'} g/kg lean mass`
                               : `${oneDp(results.proteinGPerKg) ?? 'n/a'} g/kg bodyweight`}
                           />
                           <LabelValueRow label="Fat" value="Depends on your phase: 0.7 to 1.0 g per kg of body weight, never below 0.5 g" />

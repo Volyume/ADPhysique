@@ -15,6 +15,7 @@ import { format } from 'date-fns/format';
 import { joinSep, plural } from './displayFormat';
 import { decisionChangeState } from './coachOutput/applyAll';
 import { formatEnergy, energyUnitLabel } from './format';
+import { formatUnlockDate } from './coachLedger';
 
 /**
  * Where the Community row goes: a tab and the root screen of that
@@ -54,6 +55,8 @@ export const COACHING_HISTORY_TITLE = 'Coaching history';
  */
 export const STATUS_EYEBROW = 'Current training status';
 export const STATUS_ON_TRACK = 'Training on track';
+/** Best coach P2: a week with most planned sessions missed is not "on track"; nothing was judged, so it says only that. */
+export const STATUS_PLAN_KEPT = 'Plan kept as it is';
 export const STATUS_RECOVERY_WEEK = 'Recovery week suggested';
 export const STATUS_LIGHTER = 'Lighter training suggested';
 /** Calm mode, an open ED flag, a positive screening score and a failed or unsettled read draw no verdict. */
@@ -62,7 +65,13 @@ export const STATUS_TITLE = 'Latest weekly review';
 export const STATUS_NONE_TITLE = 'No weekly review yet';
 export const STATUS_NONE_SUB = 'Your first one follows your first check-in.';
 /** A check-in is saved but there was not yet enough data for a review, so the line says what is still waited for. */
-export const STATUS_NONE_CHECKED_IN_SUB = 'Your coach needs a bit more data before your first one.';
+export const STATUS_NONE_CHECKED_IN_SUB = 'Your first review needs a few more morning weigh-ins.';
+/** The same state's title: the check-in screen's own words, so the two never read as a contradiction. */
+export const STATUS_CHECKED_IN_TITLE = 'You have checked in this week';
+/** What comes next in that state, on its real date. */
+export const firstReviewDueLine = (dateLabel) => `Your first review is due on ${dateLabel}, once your coach has enough to go on.`;
+/** The check-in row in that state: the status block above it already gives the review's date. */
+export const CHECKIN_DONE_LINE = 'Done this week';
 /** The review's row to the decision: the Coach home card's own title for this week, a neutral one for a completed earlier week. */
 export const REVIEW_DECISION_THIS_WEEK = "This week's decision \u00B7 See why";
 export const REVIEW_DECISION_EARLIER = 'Coaching decision \u00B7 See why';
@@ -100,7 +109,7 @@ export function reviewDateLabel(createdAtMs, now = Date.now()) {
  * Read from the decision's own saved fields (`deloadSuggested`, `adjustments.training.signal`), never
  * recomputed. Null when there is nothing to read or when the verdict must stay neutral.
  * @param {object|null} decision
- * @returns {'recovery_week'|'lighter'|'on_track'|null}
+ * @returns {'recovery_week'|'lighter'|'plan_kept'|'on_track'|null}
  */
 export function trainingVerdict(decision) {
   if (!decision || typeof decision !== 'object') return null;
@@ -108,12 +117,14 @@ export function trainingVerdict(decision) {
   if (held.some((h) => h?.type === 'ed_pattern_lockout')) return null;
   if (decision.deloadSuggested) return 'recovery_week';
   if (decision.adjustments?.training?.signal === 'reduce') return 'lighter';
+  if (decision.primary?.reasonKey === 'stabilise_sessions') return 'plan_kept';
   return 'on_track';
 }
 
 const VERDICT_TITLE = {
   recovery_week: STATUS_RECOVERY_WEEK,
   lighter: STATUS_LIGHTER,
+  plan_kept: STATUS_PLAN_KEPT,
   on_track: STATUS_ON_TRACK,
 };
 
@@ -126,10 +137,15 @@ const VERDICT_TITLE = {
  * @param {{ weekStart?: number, createdAt?: number }|null} decision this week's or the latest earlier decision (createdAt: when it was made)
  * @param {{ suppressed?: boolean, now?: number }} [opts] defaults to suppressed so nothing is judged until the state is known
  */
-export function buildCoachHomeCopy(decision, { suppressed = true, now = Date.now(), checkedIn = false } = {}) {
+export function buildCoachHomeCopy(decision, { suppressed = true, now = Date.now(), checkedIn = false, firstReviewDate = null } = {}) {
   const date = reviewDateLabel(decision?.createdAt, now);
   if (!decision) {
-    return { eyebrow: STATUS_EYEBROW_NEUTRAL, title: STATUS_NONE_TITLE, sub: checkedIn && !suppressed ? STATUS_NONE_CHECKED_IN_SUB : STATUS_NONE_SUB, action: REVIEW_BUTTON_LABEL };
+    if (checkedIn && !suppressed) {
+      // The due day is only promised while it is still ahead.
+      const due = firstReviewDate instanceof Date && firstReviewDate.getTime() > now ? formatUnlockDate(firstReviewDate) : null;
+      return { eyebrow: STATUS_EYEBROW_NEUTRAL, title: STATUS_CHECKED_IN_TITLE, sub: due ? firstReviewDueLine(due) : STATUS_NONE_CHECKED_IN_SUB, action: REVIEW_BUTTON_LABEL };
+    }
+    return { eyebrow: STATUS_EYEBROW_NEUTRAL, title: STATUS_NONE_TITLE, sub: STATUS_NONE_SUB, action: REVIEW_BUTTON_LABEL };
   }
   const verdict = suppressed ? null : trainingVerdict(decision);
   if (!verdict) {

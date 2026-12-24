@@ -43,7 +43,11 @@ describe('screen wiring', () => {
     expect(screen).toContain('swipeBody: { flex: 1 },');
   });
   test('only the exercise page follows the finger; the top bar and the docked column stay put', () => {
-    expect(screen).toMatch(/<Reanimated\.View style=\{\[styles\.scrollHost, exerciseSwipe\.pageStyle\]\} testID="volyume-exercise-page">\s*<ScrollView/);
+    expect(screen).toMatch(/<Reanimated\.View style=\{\[styles\.scrollHost, exerciseSwipe\.pageStyle\]\} testID="volyume-exercise-page">\s*\{\/\*[\s\S]{0,500}?\*\/\}\s*<View [^>]*testID="volyume-pinned-header">/);
+    // RE-PINNED (owner, 24 Dec 2026: "keep the exercise, guide etc and previous static but just scroll the sets"): the page is
+    // the pinned header, then the scroll, and both move with the finger.
+    const page = screen.slice(screen.indexOf('testID="volyume-exercise-page"'), screen.indexOf('</Reanimated.View>', screen.indexOf('testID="volyume-exercise-page"')));
+    expect(page.indexOf('<ScrollView')).toBeGreaterThan(page.indexOf('volyume-pinned-header'));
     expect(screen.match(/exerciseSwipe\.pageStyle/g)).toHaveLength(1);
     expect(screen).toMatch(/reduceMotion: !!reduceMotion,\n  \}\);/);
   });

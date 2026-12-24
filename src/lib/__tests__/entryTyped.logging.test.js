@@ -178,8 +178,10 @@ describe('the live screen applies the rule at the tap and hands it to the one cr
   });
 
   test('the unsaved-work comparison the rule mirrors is untouched', () => {
-    expect(SRC).toMatch(/const seed = seededEntryRef\.current;/);
-    expect(SRC).toMatch(/return !!cluster\s*\n\s*\|\| !!perSide\s*\n\s*\|\| noteText\.trim\(\)\.length > 0\s*\n\s*\|\| !\(sameWeight && sameReps\);/);
+    // RE-PINNED (24 Dec 2026): the same comparison, in entryDiffersFromSeeds, against the seed the entry was drawn with as
+    // well as the seed now (a re-seed lands a render before the entry it belongs to).
+    expect(SRC).toMatch(/const drawnSeed = seededEntryRef\.current;/);
+    expect(SRC).toMatch(/return !!cluster\s*\n\s*\|\| !!perSide\s*\n\s*\|\| noteText\.trim\(\)\.length > 0\s*\n\s*\|\| entryDiffersFromSeeds\(currentSet, \[drawnSeed, seededEntryRef\.current\]\);/);
   });
 });
 

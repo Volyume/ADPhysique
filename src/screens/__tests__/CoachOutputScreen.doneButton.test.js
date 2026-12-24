@@ -385,18 +385,18 @@ const has = (texts, s) => texts.some((t) => t.includes(s));
 // block and withholds the coaching trend and the food-logging figure too.
 const STATES = {
   ordinary: (t) => {
-    expect(has(t, 'Coaching trend')).toBe(true);
+    expect(has(t, 'Weight trend')).toBe(true);
     expect(has(t, 'Food logged')).toBe(true);
     expect(has(t, 'Safety checks')).toBe(false);
   },
   calm: (t) => {
-    expect(has(t, 'Coaching trend')).toBe(true);
+    expect(has(t, 'Weight trend')).toBe(true);
     expect(has(t, 'Food logged')).toBe(false);
     expect(has(t, 'Safety checks')).toBe(false);
   },
   ed: (t) => {
     expect(has(t, 'Safety checks')).toBe(true);
-    expect(has(t, 'Coaching trend')).toBe(false);
+    expect(has(t, 'Weight trend')).toBe(false);
     expect(has(t, 'Food logged')).toBe(false);
   },
 };

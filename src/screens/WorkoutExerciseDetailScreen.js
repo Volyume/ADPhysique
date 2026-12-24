@@ -52,7 +52,7 @@ import RecordsBody from '../components/workout/exerciseDetail/RecordsBody';
 import { useLargeText } from '../components/workout/exerciseDetail/parts';
 import { useWorkoutDetailContext } from '../lib/workoutDetailBridge';
 import { logError } from '../lib/errorLog';
-import { useNewLoopMarker } from '../lib/exerciseLoops';
+import { useGuideMarker } from '../lib/exerciseLoops';
 import { exerciseMetaLine } from '../lib/exerciseDisplay';
 import { gymUnitFor } from '../lib/gymLoad';
 import { formatSeconds } from '../lib/workoutHelpers';
@@ -225,10 +225,10 @@ export default function WorkoutExerciseDetailScreen() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exerciseId, activeWorkout?.id, userId, reloadKey]));
 
-  // D246: the Guide tab is marked until it is first opened for an exercise that has a demonstration loop.
-  const newLoop = useNewLoopMarker(exercise, t.resolvedTheme, tab === 'guide');
-  const tabs = newLoop
-    ? TABS.map((o) => (o.value === 'guide' ? { ...o, marked: true, accessibilityLabel: 'Guide, New demonstration' } : o))
+  // D246: the Guide tab is marked until it is first opened for this exercise.
+  const guideUnopened = useGuideMarker(exercise, tab === 'guide');
+  const tabs = guideUnopened
+    ? TABS.map((o) => (o.value === 'guide' ? { ...o, marked: true, accessibilityLabel: 'Guide, Not opened yet' } : o))
     : TABS;
 
   const kind = ctx?.setTableKind && inWorkout ? ctx.setTableKind : exerciseKindOf(exercise);
@@ -384,12 +384,12 @@ export default function WorkoutExerciseDetailScreen() {
       <GuideBody
         exercise={exercise}
         routineExercise={inWorkout ? ctx.routineExercise : null}
-        adjustedSetCount={inWorkout ? ctx.adjustedSetCount : null}
+        // The count the logger's header reads (Add set and Remove set included) when the logger publishes it.
+        adjustedSetCount={inWorkout ? (ctx.targetSets ?? ctx.adjustedSetCount) : null}
         sessionAdjustment={inWorkout ? ctx.sessionAdjustment : null}
         readinessReduces={inWorkout ? !!ctx.readinessReduces : false}
         readinessTweak={inWorkout ? ctx.readinessTweak : null}
         readinessRestoreLabel={inWorkout ? ctx.readinessRestoreLabel : ''}
-        prescriptionReason={inWorkout ? ctx.prescriptionReason : null}
         onRevertAdjustment={inWorkout ? () => { ctx.revertSessionAdjustment?.(exerciseId); goBack(); } : null}
         onDismissReadiness={inWorkout ? () => { ctx.dismissReadinessTweak?.(); goBack(); } : null}
       >

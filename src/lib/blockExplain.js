@@ -63,7 +63,7 @@ export const BLOCK_START_SENTENCE =
  * starts, derived from the plan's own first block (so it can never describe a
  * block the writer does not create): for the off-season plan, "This starts an
  * eight-week training block: two ramp weeks that build, five Growth weeks,
- * then a lighter reduction week."
+ * then a recovery week."
  */
 const AUTHORED_FIRST_BLOCK = OFFSEASON_PLAN.blocks.first;
 const countOf = (list, p) => list.filter((x) => x === p).length;
@@ -71,7 +71,7 @@ const smallWord = (n) => ({ 1: 'one', 2: 'two' }[n] ?? numberWord(n));
 export const AUTHORED_BLOCK_START_SENTENCE =
   `This starts an ${numberWord(AUTHORED_FIRST_BLOCK.length)}-week training block: `
   + `${smallWord(countOf(AUTHORED_FIRST_BLOCK, 'ramp1') + countOf(AUTHORED_FIRST_BLOCK, 'ramp2'))} ramp weeks that build, `
-  + `${smallWord(countOf(AUTHORED_FIRST_BLOCK, 'growth'))} Growth weeks, then a lighter reduction week.`;
+  + `${smallWord(countOf(AUTHORED_FIRST_BLOCK, 'growth'))} Growth weeks, then a recovery week.`;
 
 /** True for the tags of an authored plan (the library entry's and every copy's). */
 export function isAuthoredPlanTags(tags) {

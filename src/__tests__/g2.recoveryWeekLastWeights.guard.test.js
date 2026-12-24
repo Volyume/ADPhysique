@@ -26,6 +26,6 @@ describe('recovery week uses last time\'s weights', () => {
   });
 
   test('the coach note it makes true is still worded the same', () => {
-    expect(read('lib/weeklyCoach.js')).toContain('fewer sets this week, with the same exercises and weights');
+    expect(read('lib/weeklyCoach.js')).toContain('Fewer sets next week, with the same exercises and the same weights.');
   });
 });

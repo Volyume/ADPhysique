@@ -107,7 +107,7 @@ export default function GuideBody({
   const [step, setStep] = useState(null);
   const routineNotes = routineExercise?.notes || null;
   const prescription = routineExercise?.recommendedSets
-    ? `${adjustedSetCount || routineExercise.recommendedSets} sets · ${formatRange(routineExercise.recommendedRepsMin, routineExercise.recommendedRepsMax)} reps`
+    ? `${adjustedSetCount || routineExercise.recommendedSets} ${Number(adjustedSetCount || routineExercise.recommendedSets) === 1 ? 'set' : 'sets'} · ${formatRange(routineExercise.recommendedRepsMin, routineExercise.recommendedRepsMax)} reps`
     : null;
   const lastTrained = sessionAdjustment?.signals?.lastTrainedAt
     ? `Last trained ${new Date(sessionAdjustment.signals.lastTrainedAt).toLocaleDateString(undefined, { weekday: 'long' })}.`

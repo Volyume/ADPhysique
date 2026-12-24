@@ -83,7 +83,7 @@ describe('PRECEDENCE NOW HAS DECISION FORCE, not only copy', () => {
     expect(out.coordination.volumeHeld).toBe('sessions_missed');
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
     expect(held(out, 'training_volume_held').reason)
-      .toBe('Training volume stays the same. The sessions already planned were not done consistently enough this week, so adding more is not the answer.');
+      .toBe('Training sets stay the same. You did 2 of your 4 planned sessions, so there is room in the plan as it stands before adding to it.');
     // And the well-evidenced nutrition change is NOT collateral damage.
     expect(out.adjustments.calories.change).toBeGreaterThan(0);
   });
@@ -98,7 +98,7 @@ describe('PRECEDENCE NOW HAS DECISION FORCE, not only copy', () => {
     expect(out.coordination.volumeHeld).toBe('one_change_at_a_time');
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
     expect(held(out, 'one_change_at_a_time').reason)
-      .toBe('Training volume stays the same. Your calorie target is changing this week, so your gym progress cannot be judged clearly enough to add work on top of it.');
+      .toBe('Training sets stay the same. Your calorie target is changing this week, so your progress in the gym cannot be judged clearly enough to add sets on top of it.');
   });
 
   test('CASE C: with no calorie change in play, the same unreadable week still pushes', () => {

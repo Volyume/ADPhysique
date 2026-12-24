@@ -101,9 +101,17 @@ describe('F5 Phase A: honest timestamps in the legacy push payloads', () => {
 describe('F5 Phase A: tombstone-aware legacy pulls', () => {
   test('the deleted_at filter is present at scale', () => {
     const count = (SYNC.match(/\.is\('deleted_at', null\)/g) || []).length;
-    // 12, not 14: the weigh-in and custom exercise pulls now select tombstones on purpose, because
-    // their appliers write them (pinned below, as the lift targets are).
-    expect(count).toBeGreaterThanOrEqual(12);
+    // 11, not 14: the weigh-in, custom exercise and session resolution pulls now select tombstones on
+    // purpose, because their appliers write them (pinned below, as the lift targets are).
+    expect(count).toBeGreaterThanOrEqual(11);
+  });
+
+  test('the session resolutions pull SELECTS tombstones, and its applier writes them', () => {
+    const DB = fs.readFileSync(path.join(__dirname, '../../database.js'), 'utf8');
+    const pull = fnBody(SYNC, 'async function _pullSessionResolutions');
+    expect(pull).toMatch(/from\('session_resolutions'\)/);
+    expect(pull).not.toMatch(/\.is\('deleted_at', null\)/);
+    expect(fnBody(DB, 'export async function insertOrUpdateSessionResolutionFromCloud')).toMatch(/deleted_at = excluded\.deleted_at/);
   });
 
   // The second deliberate inversion (Sentry VOLYUME-3R), for the same reason as the workouts pull: this build can

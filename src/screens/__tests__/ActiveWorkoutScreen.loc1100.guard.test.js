@@ -45,14 +45,14 @@ describe('the overflow is one level (defect 2)', () => {
 
   test('Previous exercise and the duplicate Add warm-up sets are not overflow rows', () => {
     // RE-PINNED (owner review on the phone, 19 Dec 2026): the one warm-up action is the screen's More row (one
-    // 'Add warm-up sets' in the screen, none written into the sheet itself), and Previous exercise is the button beside
+    // 'Smart warm-up' in the screen, none written into the sheet itself), and Previous exercise is the button beside
     // Next, in neither.
     expect(overflow.length).toBeGreaterThan(0);
     expect(overflow).not.toContain('Previous exercise');
     expect(overflow).not.toMatch(/label=\{?["'`][^"'`]*[Ww]arm-up/);
     expect(rows).not.toContain("key: 'previous'");
     expect(rows).not.toContain('Previous exercise');
-    expect((ACTIVE.match(/'Add warm-up sets'/g) || []).length).toBe(1);
+    expect((ACTIVE.match(/'Smart warm-up'/g) || []).length).toBe(1);
   });
 });
 

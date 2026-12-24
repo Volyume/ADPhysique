@@ -47,6 +47,33 @@ async function _livePendingCount(userId) {
     return 0;
   }
 }
+// The last clean cycle's time, kept per user on the phone. The memory copy starts
+// at 0 on every launch, so without it the status line said "Not saved online yet."
+// after each restart until the first cycle ended. Best-effort; sign-out clears it
+// with the rest of AsyncStorage.
+const lastSavedKey = (userId) => `@volyume_last_synced_${userId}`;
+function _storage() {
+  // eslint-disable-next-line global-require
+  const m = require('@react-native-async-storage/async-storage');
+  return m.default ?? m;
+}
+async function _storeLastSaved(userId, atMs) {
+  try {
+    await _storage().setItem(lastSavedKey(userId), String(atMs));
+  } catch (_) { /* best-effort */ }
+}
+async function _readLastSaved() {
+  try {
+    // eslint-disable-next-line global-require
+    const uid = require('../../store/useAppStore').default.getState().user?.id;
+    if (!uid) return 0;
+    const at = Number(await _storage().getItem(lastSavedKey(uid)));
+    return at > 0 && at <= Date.now() ? at : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
 // Resolvers waiting for the in-flight run to finish (whenSyncIdle). Notified in
 // the syncAll finally when the run-lock is released.
 let _idleWaiters = [];
@@ -397,7 +424,10 @@ export async function syncAll({ userId, localUserId, triggeredBy = 'manual' } = 
     // A failed or partial cycle keeps the previous real success time (0 if
     // there has never been one), so the status line never claims a save that
     // did not happen. Skipped cycles return before this point.
-    if (status === 'success' && erroredCount === 0 && !dbDeferred) _lastRunAt = Date.now();
+    if (status === 'success' && erroredCount === 0 && !dbDeferred) {
+      _lastRunAt = Date.now();
+      if (userId && !isSignOutWiping()) _storeLastSaved(userId, _lastRunAt);
+    }
     _lastStatus = status === 'failure' ? 'error'
       : queueAfter > 0 ? 'pending'
       : 'synced';
@@ -535,7 +565,7 @@ export async function getStatus() {
   return {
     status: _lastStatus,
     queue_depth: queueDepth,
-    last_run_at: _lastRunAt,
+    last_run_at: _lastRunAt || await _readLastSaved(),
     last_error: _lastError,
   };
 }

@@ -48,6 +48,7 @@
 
 import { defaultIncrement, calculate1RM, MISTYPED_LOAD_FACTOR } from './algorithms';
 import { kg as formatKg } from './format';
+import { withoutHeavySingle, loadForHigherRange } from './bestCoach/trainingEvidence';
 
 // ── Provenance vocabulary (§17) — exactly 13 codes, one per prescription ──
 export const PROVENANCE = Object.freeze({
@@ -1188,7 +1189,9 @@ function withoutMistypedEvidence(history) {
     const others = history.filter((_, j) => j !== i);
     const anyBest = best(others.flatMap((o) => o.working));
     const comparableBest = best(others.filter((o) => o.comparable).flatMap((o) => o.working));
-    const working = s.working.filter((w) => {
+    // Best coach 5.2 item 3 (D276): nor does a heavy single done before the real sets.
+    const sets = withoutHeavySingle(s.working, s.band);
+    const working = sets.filter((w) => {
       const rest = s.working.filter((x) => x !== w);
       if (anyBest > 0 && w.weight > anyBest * MISTYPED_LOAD_FACTOR) return false;
       if (rest.length < 2 && !(comparableBest > 0)) return true;
@@ -1319,7 +1322,9 @@ export function layoffTier(days) {
   if (!Number.isFinite(d) || d <= LAYOFF_DAYS) return { tier: 0, loadFactor: 1, setDelta: 0 };
   if (d <= 28) return { tier: 1, loadFactor: 0.9, setDelta: 0 };
   if (d <= 56) return { tier: 2, loadFactor: 0.85, setDelta: -1 };
-  return { tier: 3, loadFactor: LAYOFF_LOAD_FLOOR, setDelta: -1 };
+  if (d <= 90) return { tier: 3, loadFactor: LAYOFF_LOAD_FLOOR, setDelta: -1 };
+  // Best coach 5.2 item 1 (D276): past three months 25% lighter, past six months 30%.
+  return { tier: 4, loadFactor: d <= 180 ? 0.75 : 0.7, setDelta: -1 };
 }
 
 // §9.3 step 4: the working load for TODAY, in precedence order (user
@@ -1335,6 +1340,17 @@ function openingLoadFor(packet, comparableHistory, band, opts) {
   if (!packet.history[0]?.jointFlag || opening.provenance !== PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED) return opening;
   const top = topLoadAndReps(discountOutliers(comparableHistory)[0]);
   return { weight: top.W, provenance: PROVENANCE.HOLD_BUILDING_RANGE, sourceAt: opening.sourceAt, jointHeld: true };
+}
+
+/** 5.2 item 4 (D277): the eased weight and the set it came from, when last time was in a lower rep range. Else null. */
+function higherRangeLoad(packet, posIndex, band) {
+  if (packet.exercise.loadSemantics === 'assisted' || packet.exercise.exerciseType === 'reps_only') return null;
+  const session = packet.history.find((s) => s.working.some((w) => w.pos === posIndex));
+  const from = session?.working.find((w) => w.pos === posIndex);
+  const lighter = from ? loadForHigherRange({ weight: from.weight, reps: from.reps, fromBand: session.band, toBand: band }) : null;
+  if (lighter == null) return null;
+  const weight = snapTrimToBell(applyDownwardLoadTrim(from.weight, lighter / from.weight), from.weight, packet.exercise);
+  return weight > 0 && weight < from.weight ? { weight, from } : null;
 }
 
 function loadOptions(packet) {
@@ -1536,7 +1552,7 @@ export function prescriptionReasonCopy(reasons, units = 'kg') {
 // Returns { available, title, sections: [{ heading, lines: string[] }] }.
 // `available: false` is the plain "nothing to explain" state: the title says
 // so and the one section says why. Nothing is invented there.
-export const WHY_NO_RECOMMENDATION_TITLE = 'No recommendation to explain';
+export const WHY_NO_RECOMMENDATION_TITLE = 'No target yet';
 
 function whyNone(line) {
   return { available: false, title: WHY_NO_RECOMMENDATION_TITLE, sections: [{ heading: null, lines: [line] }] };
@@ -1573,13 +1589,13 @@ function explainAssistance({ p, pos, rx, prov, last, top, comparable, range, wt,
   const lastToday = todaySets.length ? todaySets[todaySets.length - 1] : null;
   const inSession = prov === PROVENANCE.CURRENT_SESSION_STRONGER || prov === PROVENANCE.CURRENT_SESSION_FATIGUE_ADJUST;
   const from = inSession ? lastToday?.weight : (top?.W ?? rx.reference?.weight);
-  if (!Number.isFinite(from)) return whyNone('Volyume has no recommendation for this exercise to explain.');
+  if (!Number.isFinite(from)) return whyNone('There is no target for this set to explain.');
   const why = [assistanceLine(from, W, wt)];
   if (prov === PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED) why.push(`You reached the top of your ${range} range last time.`);
   else if (prov === PROVENANCE.LOAD_DROP_CONSECUTIVE_MISS) why.push(`Your best set fell below the bottom of your ${range} range in your last two sessions. The extra help lets you build your reps back up.`);
   else if (prov === PROVENANCE.CURRENT_SESSION_STRONGER) why.push(`Your last set today was ${reps(lastToday.reps)}, at least two above the top of your ${range} range.`);
   else if (prov === PROVENANCE.CURRENT_SESSION_FATIGUE_ADJUST) why.push(`Your last set today was ${reps(lastToday.reps)}, below the bottom of your ${range} range.`);
-  else if (prov === PROVENANCE.STABLE_BACKOFF_PATTERN) why.push(`In ${stableBackoffRatio(comparable, pos.index)?.support ?? 2} of your recent sessions, set ${pos.index} used more assistance than your hardest set. Volyume follows that pattern.`);
+  else if (prov === PROVENANCE.STABLE_BACKOFF_PATTERN) why.push(`In ${stableBackoffRatio(comparable, pos.index)?.support ?? 2} of your recent sessions, set ${pos.index} used more assistance than your hardest set. Your coach follows that pattern.`);
   else if (isLayoff(p.senior)) why.push(`It has been ${p.senior.layoffDays} days since you last did this exercise, so the extra help lets you ease back in.`);
   else if (prov === PROVENANCE.SENIOR_RECOVERY_HOLD) why.push('Your training block has finished, so your next set never asks for more than last time.');
   const tweak = p.senior.readinessTweak;
@@ -1603,6 +1619,20 @@ function explainAssistance({ p, pos, rx, prov, last, top, comparable, range, wt,
   return { available: true, title: `${word} assistance: ${wt(W)}`, sections };
 }
 
+/**
+ * Best coach 2.5, a plateau forming: the last two workouts on this exercise had the
+ * same best set, one short of the plateau rule. Said in the "Why" sheet, where the
+ * person is about to lift. Null when they differ or either is missing.
+ */
+function flatRunLine(usable, wt, reps) {
+  if (usable.length < 2) return null;
+  const [a, b] = [topLoadAndReps(usable[0]), topLoadAndReps(usable[1])];
+  if (!a || !b || a.W !== b.W || a.R_top !== b.R_top) return null;
+  const c = usable[2] ? topLoadAndReps(usable[2]) : null;
+  const times = c && c.W === a.W && c.R_top === a.R_top ? 'three times' : 'twice';
+  return `You have matched ${wt(a.W)} for ${reps(a.R_top)} ${times} running. One more rep on your first set keeps it moving.`;
+}
+
 export function explainRecommendation(packet, position = 1) {
   const p = normalizePacket(packet);
   const pos = normalizePosition(position);
@@ -1615,13 +1645,13 @@ export function explainRecommendation(packet, position = 1) {
 
   const t = p.exercise.exerciseType;
   if (t === 'duration' || t === 'distance' || t === 'reps_only') {
-    return whyNone('Volyume does not suggest a weight for this kind of exercise.');
+    return whyNone('Your coach does not suggest a weight for this kind of exercise.');
   }
   if (pos.setType !== 'straight' && pos.setType !== 'amrap') {
-    return whyNone('Volyume only sets targets for working sets, so there is nothing to explain for this one.');
+    return whyNone('Targets are set for working sets only, so this set has none.');
   }
   if (pos.evidenceClass != null) {
-    return whyNone('Volyume does not set an automatic target inside a circuit or on a ballistic exercise.');
+    return whyNone('No target is set inside a circuit or for explosive exercises such as swings and jumps.');
   }
 
   const rx = resolveSetPrescription(p, pos);
@@ -1633,9 +1663,13 @@ export function explainRecommendation(packet, position = 1) {
 
   if (prov === PROVENANCE.INSUFFICIENT_EVIDENCE || rx.weight == null) {
     if (prov === PROVENANCE.FIRST_TIME_BAND) {
-      return whyNone('You have not logged this exercise before, and your plan gives no starting weight, so Volyume has no weight to suggest yet.');
+      return whyNone(`You have not logged this exercise before, and your plan gives no starting weight. Pick a weight you can lift for ${range} reps today, log it, and your next workout has a target.`);
     }
-    const lines = ['Volyume does not have enough recent, comparable sets to recommend a target for this exercise. Sessions older than 45 days, or logged against a very different rep range, are not used.'];
+    const eased = rx.weight != null && !isLayoff(p.senior) ? higherRangeLoad(p, pos.index, { min: band.repsMin, max: band.repsMax }) : null;
+    if (eased) {
+      return { available: true, title: `Drop to ${wt(rx.weight)}`, sections: [{ heading: 'Why', lines: [`Your plan has moved this exercise to ${range} reps. Last time you did ${reps(eased.from.reps)} at ${wt(eased.from.weight)}, so the weight comes down to one you can lift for ${band.repsMin}.`] }] };
+    }
+    const lines = [`There are no recent sets on this exercise to build a target from. Pick a weight you can lift for ${range} reps today, log it, and your next workout has a target. Workouts older than 45 days, or logged in a very different rep range, are not used.`];
     return { available: false, title: WHY_NO_RECOMMENDATION_TITLE, sections: [{ heading: null, lines }] };
   }
 
@@ -1667,18 +1701,20 @@ export function explainRecommendation(packet, position = 1) {
       } else if (authored && authored.phase !== 'growth') {
         why.push(`This is a ramp week in your plan, so the weight matches last time (${wt(W)}) while your reps build.`);
       } else if (top) {
-        why.push(`Your best sets last time were ${reps(top.R_top)} at ${wt(top.W)}, inside your ${range} rep range. Volyume keeps the weight and asks for one more rep before it increases the load.`);
+        why.push(`Your best sets last time were ${reps(top.R_top)} at ${wt(top.W)}, inside your ${range} rep range. Your coach keeps the weight and asks for one more rep before adding weight.`);
+        const flat = flatRunLine(usable, wt, reps);
+        if (flat) why.push(flat);
       }
       break;
     case PROVENANCE.HOLD_BUILDING_RANGE:
       title = `Keep ${wt(W)} and build your reps`;
       if (authored && authored.phase === 'reduction') {
-        why.push(`This is a reduction week in your plan, so the weight stays at ${wt(W)} and your reps restart from ${band.repsMin}.`);
+        why.push(`This is a recovery week in your plan, so the weight stays at ${wt(W)} and your reps restart from ${band.repsMin}.`);
       } else if (openingLoadFor(p, comparable, { min: band.repsMin, max: band.repsMax }, loadOptions(p)).jointHeld) {
         title = `Keep ${wt(W)}`;
         why.push(JOINT_PAIN_HOLD_LINE);
       } else if (top) {
-        why.push(`Your best set last time was ${reps(top.R_top)} at ${wt(top.W)}, below the bottom of your ${range} range. One session below the range holds the weight so you can build back up. Volyume only lowers it after two in a row.`);
+        why.push(`Your best set last time was ${reps(top.R_top)} at ${wt(top.W)}, below the bottom of your ${range} range. One session below the range holds the weight so you can build back up. Your coach only lowers it after two in a row.`);
       }
       break;
     case PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED:
@@ -1737,14 +1773,14 @@ export function explainRecommendation(packet, position = 1) {
       title = `${wt(W)} for set ${pos.index}`;
       const bo = stableBackoffRatio(comparable, pos.index);
       if (bo && baseW) {
-        why.push(`In ${bo.support} of your recent sessions, set ${pos.index} was lighter than your top weight of ${wt(baseW)}, at about ${Math.round(bo.ratio * 100)}% of it. Volyume follows that pattern.`);
+        why.push(`In ${bo.support} of your recent sessions, set ${pos.index} was lighter than your top weight of ${wt(baseW)}, at about ${Math.round(bo.ratio * 100)}% of it. Your coach follows that pattern.`);
       }
       break;
     }
     case PROVENANCE.SENIOR_RECOVERY_HOLD:
       if (deloadNow) {
-        title = `Deload: ${wt(W)}`;
-        why.push(`This is a deload week, so this set comes from your deload plan: ${wt(W)} for ${reps(rx.repsTarget)}.`);
+        title = `Recovery week: ${wt(W)}`;
+        why.push(`This is your recovery week, so this set comes from your recovery week plan: ${wt(W)} for ${reps(rx.repsTarget)}.`);
       } else if (isLayoff(p.senior)) {
         title = `Ease to ${wt(W)}`;
         why.push(`It has been ${p.senior.layoffDays} days since you last did this exercise. The weight is capped at what you used last time${baseW ? ` (${wt(baseW)})` : ''} and reduced by about ${Math.round((1 - layoffTier(p.senior.layoffDays).loadFactor) * 100)}% to ${wt(W)}. Your reps ask for what you did last time, no more.`);
@@ -1755,15 +1791,15 @@ export function explainRecommendation(packet, position = 1) {
       break;
     case PROVENANCE.USER_CHOICE_RESPECTED:
       title = `Your weight: ${wt(W)}`;
-      why.push(`You changed the weight to ${wt(W)} today, so Volyume keeps your choice for the rest of this exercise.`);
+      why.push(`You changed the weight to ${wt(W)} today, so your coach keeps your choice for the rest of this exercise.`);
       break;
     default:
-      return whyNone('Volyume has no recommendation for this exercise to explain.');
+      return whyNone('There is no target for this set to explain.');
   }
   if (!why.length) {
     // The branch fired but the data to describe it is not in the packet: say
     // nothing invented.
-    return whyNone('Volyume has no recommendation for this exercise to explain.');
+    return whyNone('There is no target for this set to explain.');
   }
   if (trimPct != null && prov !== PROVENANCE.USER_CHOICE_RESPECTED) {
     why.push(tweak.because === 'athlete_reentry_choice'
@@ -1799,7 +1835,7 @@ function applySeniorTrims(load, { tweak, layoffFactor, assisted, exercise }) {
     L = trim(L, layoffFactor);
     // T5: the graded return and an easing answer compose, but never below 0.80
     // of the load they started from (and never above the old stacked result).
-    const floorL = trim(load, LAYOFF_LOAD_FLOOR);
+    const floorL = trim(load, Math.min(LAYOFF_LOAD_FLOOR, layoffFactor));
     if (assisted) {
       L = Math.min(L, floorL);
     } else if (L < floorL) {
@@ -1972,6 +2008,8 @@ export function resolveSetPrescription(packet, position) {
     // The reference row shows the set as logged; the suggestion never repeats a mistyped one.
     const believed = p.history.map((s) => s.working.find((w) => w.pos === pos.index)).find(Boolean);
     finalWeight = believed ? believed.weight : null;
+    // Best coach 5.2 item 4 (D277): the plan moved to a higher rep range, so the weight comes down to fit it.
+    finalWeight = higherRangeLoad(p, pos.index, band)?.weight ?? finalWeight;
     // Engine review 2026-12-24 (3.9): the ruled return after a break (D237 item 17,
     // layoffTier) and the "I haven't trained" easing hold on this fallback too.
     // Past 45 days no session is comparable, so the longest breaks land here and

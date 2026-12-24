@@ -141,7 +141,11 @@ function buildBodyChapter({ trend, hasEnoughWeightData, suppress }) {
     }
     return chapter('body', 'trendUp', 'Weighing in', body, false);
   }
-  const label = trend.deltaLabel || 'Calculating…';
+  // Best coach P19: a label is not a sentence. With no change to report, say what is missing and what it buys.
+  if (!Number.isFinite(trend.delta)) {
+    return chapter('body', 'trendUp', 'Weighing in', 'There are not enough morning weigh-ins this week to show which way your weight is going. Weighing in on 4 or more mornings shows it.', false);
+  }
+  const label = trend.deltaLabel;
   const body = trendInBand(trend) ? `${label}, on target for your goal.` : `${label}.`;
   return chapter('body', 'trendUp', 'Weighing in', body, false);
 }

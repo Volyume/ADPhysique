@@ -1,4 +1,5 @@
 import { appAlert } from '../../AppAlert';
+import { useEffect, useRef } from 'react';
 import { Modal, View, ScrollView, StyleSheet, Platform } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -251,6 +252,21 @@ function SessionSheets({
     setSwapStyleShowAll(false);
     setShowSwapModal(false);
   };
+  // iOS refuses to present the picker while the swap sheet is still going away (two stacked native modals), so there it
+  // opens from the sheet's onDismiss, as RoutineDetailScreen does. The timer covers a dismissal that is never reported.
+  const pickerPendingRef = useRef(null);
+  const openPendingPicker = () => {
+    if (!pickerPendingRef.current) return;
+    clearTimeout(pickerPendingRef.current);
+    pickerPendingRef.current = null;
+    setShowExercisePicker(true);
+  };
+  const openSwapPicker = () => {
+    setShowSwapModal(false);
+    if (Platform.OS !== 'ios') { setShowExercisePicker(true); return; }
+    pickerPendingRef.current = setTimeout(openPendingPicker, 900);
+  };
+  useEffect(() => () => clearTimeout(pickerPendingRef.current), []);
   const isUnilateral = exercise?.id != null && unilateralExercises.has(exercise.id);
   return (
     <>
@@ -601,7 +617,7 @@ function SessionSheets({
             components/workout/exerciseDetail/GuideBody.js). */}
 
         {/* Exercise Swap Modal */}
-        <Modal visible={showSwapModal} animationType={reduceMotion ? 'none' : 'slide'} presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : undefined} onRequestClose={closeSwap}>
+        <Modal visible={showSwapModal} animationType={reduceMotion ? 'none' : 'slide'} presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : undefined} onRequestClose={closeSwap} onDismiss={openPendingPicker}>
           {showSwapModal ? (
             <>
           {/* Nested provider: a core RN <Modal> presents in its own window on
@@ -689,18 +705,16 @@ function SessionSheets({
               ListFooterComponent={swapClosedList ? (
                 // D227 F1: an authored plan's list is closed (the rule and the list are unchanged), so there is no
                 // way out to the full library from here. Usability round one (2026-12-20, A5 / U-008): the sheet is
-                // never a dead end. It says why in one plain line and ends with ONE way on: add a different exercise
-                // for today only, through the normal picker in add mode (the plan is not changed).
+                // never a dead end. It says why in one plain line and ends with ONE way on: a different exercise for
+                // today only, through the normal picker. It opened in ADD mode until 24 Dec 2026, so the exercise being
+                // swapped stayed and the pick landed at the end of the workout (owner, at the gym): it is a swap.
+                // The plan is not changed.
                 swapUnavailable ? null : (
                   <View style={styles.swapFooter} testID="volyume-swap-closed-footer">
                     <Type role="sub" tone="muted" paragraph>This plan sets the swaps for this exercise so your block stays balanced.</Type>
                     <NavRow
-                      label="Add a different exercise for today"
-                      onPress={() => {
-                        setShowSwapModal(false);
-                        setPickerMode('add');
-                        setShowExercisePicker(true);
-                      }}
+                      label="Swap in a different exercise for today"
+                      onPress={() => { setPickerMode('swap'); openSwapPicker(); }}
                     />
                   </View>
                 )
@@ -721,9 +735,8 @@ function SessionSheets({
                       // not preference") and dropped from preference
                       // learning, which is the opposite of what the user did.
                       setSwapStyleShowAll(true);
-                      setShowSwapModal(false);
                       setPickerMode('swap');
-                      setShowExercisePicker(true);
+                      openSwapPicker();
                     }}
                     accessibilityLabel="Search exercise library"
                   />

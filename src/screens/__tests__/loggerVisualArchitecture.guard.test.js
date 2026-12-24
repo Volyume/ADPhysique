@@ -45,7 +45,7 @@ const TOP_BAR = fs.readFileSync(path.join(SESSION_DIR, 'LoggerTopBar.js'), 'utf8
 const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 describe('the focused exercise: one table, and only the active exercise mounts rows', () => {
-  test('one ScrollView hosts the exercise header, then the one table; the top bar is above the scroll', () => {
+  test('the exercise header is pinned under the top bar; one ScrollView hosts the one table, its column labels sticking', () => {
     // RE-PINNED (LOC-863, piece 6): the collapsed headers above and below the
     // active section are retired; the scroll holds one focus block.
     const topBarIdx = SRC.indexOf('<LoggerTopBar');
@@ -54,10 +54,16 @@ describe('the focused exercise: one table, and only the active exercise mounts r
     const headerIdx = SRC.indexOf('<ExerciseHeader');
     const tableIdx = SRC.indexOf('<SetTable');
     expect(topBarIdx).toBeGreaterThan(-1);
-    expect(scrollIdx).toBeGreaterThan(topBarIdx);
+    // RE-PINNED (owner, 24 Dec 2026: "keep the exercise, guide etc and previous static but just scroll the sets").
+    expect(headerIdx).toBeGreaterThan(topBarIdx);
+    expect(scrollIdx).toBeGreaterThan(headerIdx);
     expect(focusIdx).toBeGreaterThan(scrollIdx);
-    expect(headerIdx).toBeGreaterThan(focusIdx);
-    expect(tableIdx).toBeGreaterThan(headerIdx);
+    expect(tableIdx).toBeGreaterThan(focusIdx);
+    expect(SRC).toContain('const STICKY_COLUMNS = [1];');
+    expect(SRC).toContain('stickyHeaderIndices={STICKY_COLUMNS}');
+    expect(SRC.indexOf('<SetColumns')).toBeGreaterThan(focusIdx);
+    expect(SRC.indexOf('<SetColumns')).toBeLessThan(tableIdx);
+    expect(SRC).toContain('const headerCompact = keyboardUp && (inputOpen || !!cluster);');
     // Exactly one table and one header: the active exercise's.
     expect(SRC.match(/<SetTable/g)?.length).toBe(1);
     expect(SRC.match(/<ExerciseHeader/g)?.length).toBe(1);

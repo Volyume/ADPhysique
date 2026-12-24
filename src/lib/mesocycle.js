@@ -265,7 +265,7 @@ export function evaluateAutoReg(feedbackWindow = []) {
     return {
       action: 'deload_now',
       setsAdjust: -50,
-      message: 'Multiple very hard sessions with high fatigue. Your body is asking for a lighter week.',
+      message: 'Multiple very hard sessions with high fatigue. That points to a recovery week.',
     };
   }
 
@@ -350,7 +350,7 @@ export function predictDeloadWeek(feedbackWindow = [], mesoWeek = 1, experience 
   if (autoReg.action === 'deload_now') {
     return {
       weeksUntilDeload: 0,
-      reason: 'Fatigue signals suggest taking a lighter week now rather than waiting.',
+      reason: 'Your last few workouts point to taking your recovery week now rather than waiting.',
     };
   }
 

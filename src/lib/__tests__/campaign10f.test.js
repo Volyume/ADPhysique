@@ -137,10 +137,10 @@ describe('the rate shown as evidence is the rate the decision used', () => {
     // app ... Cut the duplicate."). The chips became the "Your week" rows;
     // the decision rate is its own labelled row, signed from the engine's
     // coachingRatePct and falling back to the stored label.
-    expect(screen).toMatch(/label: 'Coaching trend'/);
+    expect(screen).toMatch(/label: 'Weight trend'/);
     expect(screen).toMatch(/value: formatCoachingRateWeight\(trend\.coachingRatePct, trend\.ewma7, bodyWeightUnits \|\| .st.\)/);
     // The scale chip keeps its own identity and says which is which.
-    expect(screen).toMatch(/'7-day trend'/);
+    expect(screen).toMatch(/withScience\('Weight trend', 'EWMA'/);
     expect(screen).toMatch(/This is the scale reading\./);
     expect(screen).not.toMatch(/robustTrackingSevenDaysAgo|robust estimator/);
   });

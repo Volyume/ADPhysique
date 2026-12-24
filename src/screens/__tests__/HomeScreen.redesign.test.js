@@ -1164,7 +1164,7 @@ describe('Today, redesigned: the approved frame (LOC-869)', () => {
     const text = flattenText(tree);
     expect(text).not.toContain('On track for this block');
     expect(text.indexOf('Coaching')).toBeGreaterThan(text.indexOf('Start workout'));
-    expect(byLabel(tree, 'Training block on track')).toHaveLength(1);
+    expect(byLabel(tree, 'See how this block works')).toHaveLength(1);
     expect(byTestID(tree, 'readiness-chip')).toHaveLength(0);
   });
 

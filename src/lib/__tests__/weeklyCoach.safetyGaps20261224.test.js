@@ -115,7 +115,7 @@ describe('4.2 the rapid-loss increase applies in full', () => {
       checkin: checkin({ energyScore: 4, calsAdherence: 'hit' }), recentWeeklyHistory: [calm, calm], morningWeights: daily(62, 0),
       consecutiveOffTargetWeeks: 3, lastCalAdjustmentWeeksAgo: 99,
     }));
-    expect(slow.adjustments.calories.change).toBe(-70);
+    expect(slow.adjustments.calories.change).toBe(-50); // 5% of 1,400 is 70; rounded towards zero to the nearest 25 (D268)
   });
 });
 

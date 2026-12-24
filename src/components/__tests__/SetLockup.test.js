@@ -212,7 +212,9 @@ describe('the sites that write or draw a set use the one helper and the one comp
     expect(read('screens/YearOfLiftsScreen.js')).toContain('loadTotal(lifetime.tonnage, u)');
     // RE-POINTED (LOC-1090, F-174): the warm-up words go through showLoad (gymLoad), which writes with kg().
     // (Slice W: the ramp sheet in SessionSheets is gone; the screen's own line is the one that remains.)
-    expect(read('screens/ActiveWorkoutScreen.js')).toContain('showLoad(warmupEntryWeight, loadUnit)');
+    // RE-POINTED (Smart warm-up, 2026-12-24): the screen's own warm-up line is gone; the warm-up's target weight is
+    // written in lib/smartWarmup.js, still through showLoad.
+    expect(read('lib/smartWarmup.js')).toContain('showLoad(target, unit)');
   });
 
   test('no screen or component writes a lifted weight as "<figure> <units>" by hand (plain space, no grouping)', () => {

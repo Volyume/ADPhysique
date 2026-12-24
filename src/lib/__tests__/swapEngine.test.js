@@ -98,6 +98,15 @@ describe('buildSwapReason', () => {
     expect(typeof reason).toBe('string');
     expect(reason.length).toBeGreaterThan(0);
   });
+
+  test('reads as plain words: no underscores from the stored names, and the length limit never cuts a phrase short', () => {
+    const facts = { primaryMuscle: 'side_delts', movementPattern: 'horizontal_push', compoundIsolation: 'compound', fatigueCost: 3, stimulusToFatigueRatio: 4, subregion: 'mid' };
+    const reason = buildSwapReason({ ...facts, equipment: 'cable' }, { ...facts, equipment: 'smith_machine' });
+    expect(reason).toContain('side delts');
+    expect(reason).not.toMatch(/_/);
+    expect(reason).toMatch(/uses smith machine instead\.$/);
+    expect(reason.split(' ').length).toBeLessThanOrEqual(20);
+  });
 });
 
 describe('subregion-aware swaps (phase 7 step 7)', () => {

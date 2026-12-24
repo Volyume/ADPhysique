@@ -23,7 +23,7 @@ describe('Coaching decision screen shape', () => {
     // RE-PINNED (LOC-866, F-135): the line is a Type role "detail" inside DecisionFooter, and the hold-week
     // panel (no hero) is a DecisionPanel that takes the same footer.
     expect(SCREEN).toMatch(/<Type role="detail" tone="muted">\{timingLine\}<\/Type>/);
-    expect(SCREEN).toMatch(/Nothing to change\. The plan is working\.'\}\s+footer=\{decisionFooter\}\s+>\s+\{decisionEyebrow\}\s+<PanelRule \/>\s+<\/DecisionPanel>/);
+    expect(SCREEN).toMatch(/Nothing to change\. The plan is working\.'\s+: 'No changes this week\.'\}\s+footer=\{decisionFooter\}\s+>\s+\{decisionEyebrow\}\s+<PanelRule \/>\s+<\/DecisionPanel>/);
     expect(SCREEN).toMatch(/footer=\{zones\.heroKind === 'training' \? decisionFooter : null\}/);
   });
 

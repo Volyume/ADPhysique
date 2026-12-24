@@ -628,7 +628,7 @@ export const PHASE_OVERLAYS = {
 
 export function getTrainingNote(trainingGoal, volumeSignal, trainingSignal, matrixDeload) {
   if (matrixDeload) {
-    return 'Several signs point to fatigue building up, so your coach is easing your training volume back.';
+    return 'Several signs point to fatigue building up, so your coach is taking some sets out.';
   }
 
   // A single-week pull-back: recovery has dipped but it is not yet a full
@@ -652,30 +652,30 @@ export function getTrainingNote(trainingGoal, volumeSignal, trainingSignal, matr
 
   if (trainingSignal === 'hold') {
     const holdNotes = {
-      general:             'Your performance and recovery are still settling, so your volume stays as it is. Your coach adds nothing until both are steady.',
-      mens_physique:       'Your performance and recovery are still settling, so your volume stays as it is, shoulder and back sessions included. Your coach adds nothing until both are steady.',
-      classic_physique:    'Your performance and recovery are still settling, so your volume stays as it is, every muscle group included. Your coach adds nothing until both are steady.',
-      bodybuilding:        'Your performance and recovery are still settling, so your volume stays the same across every muscle group. Holding it is a deliberate choice, and your coach adds nothing until both are steady.',
-      bikini:              'Your performance and recovery are still settling, so your volume stays as it is, glute and hamstring sessions included. Your coach adds nothing until both are steady.',
-      wellness:            'Your performance and recovery are still settling, so your volume stays as it is, lower-body sessions included. Your coach adds nothing until both are steady.',
-      figure:              'Your performance and recovery are still settling, so your volume stays as it is, shoulder, back and glute sessions included. Your coach adds nothing until both are steady.',
-      womens_physique:     'Your performance and recovery are still settling, so your volume stays as it is, every muscle group included. Your coach adds nothing until both are steady.',
-      womens_bodybuilding: 'Your performance and recovery are still settling, so your volume stays the same across every muscle group. Holding it is a deliberate choice, and your coach adds nothing until both are steady.',
+      general:             'Your sets stay the same this week. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
+      mens_physique:       'Your sets stay the same this week, shoulder and back sessions included. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
+      classic_physique:    'Your sets stay the same this week, every muscle group included. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
+      bodybuilding:        'Your sets stay the same this week across every muscle group. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
+      bikini:              'Your sets stay the same this week, glute and hamstring sessions included. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
+      wellness:            'Your sets stay the same this week, lower-body sessions included. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
+      figure:              'Your sets stay the same this week, shoulder, back and glute sessions included. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
+      womens_physique:     'Your sets stay the same this week, every muscle group included. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
+      womens_bodybuilding: 'Your sets stay the same this week across every muscle group. Your coach adds more only when your lifts are going up and your recovery is good in the same week.',
     };
     return holdNotes[trainingGoal] ?? holdNotes.general;
   }
 
   if (volumeSignal >= 2) {
     const pushHighNotes = {
-      general:             'Your recovery is excellent and your lifts are going up, so there is room for a bigger step up in volume.',
-      mens_physique:       'Your recovery is strong, so there is room for a bigger step up in volume across each muscle group, shoulders and back included.',
-      classic_physique:    'Your recovery is strong, so there is room for a bigger step up in volume across every muscle group, calves, shoulders and back included.',
-      bodybuilding:        'Your recovery is strong, so there is room for a bigger step up in volume across every muscle group.',
-      bikini:              'Your recovery is strong, so there is room for a bigger step up in volume across each muscle group, glutes and hamstrings included.',
-      wellness:            'Your recovery is strong, so there is room for a bigger step up in volume across each muscle group, lower body included.',
-      figure:              'Your recovery is strong, so there is room for a bigger step up in volume across each muscle group, shoulders, back and glutes included.',
-      womens_physique:     'Your recovery is strong, so there is room for a bigger step up in volume across every muscle group, back and shoulders included.',
-      womens_bodybuilding: 'Your recovery is strong, so there is room for a bigger step up in volume across every muscle group.',
+      general:             'Your recovery is excellent and your lifts are going up, so there is room for a bigger step up in sets.',
+      mens_physique:       'Your recovery is strong, so there is room for a bigger step up in sets across each muscle group, shoulders and back included.',
+      classic_physique:    'Your recovery is strong, so there is room for a bigger step up in sets across every muscle group, calves, shoulders and back included.',
+      bodybuilding:        'Your recovery is strong, so there is room for a bigger step up in sets across every muscle group.',
+      bikini:              'Your recovery is strong, so there is room for a bigger step up in sets across each muscle group, glutes and hamstrings included.',
+      wellness:            'Your recovery is strong, so there is room for a bigger step up in sets across each muscle group, lower body included.',
+      figure:              'Your recovery is strong, so there is room for a bigger step up in sets across each muscle group, shoulders, back and glutes included.',
+      womens_physique:     'Your recovery is strong, so there is room for a bigger step up in sets across every muscle group, back and shoulders included.',
+      womens_bodybuilding: 'Your recovery is strong, so there is room for a bigger step up in sets across every muscle group.',
     };
     return pushHighNotes[trainingGoal] ?? pushHighNotes.general;
   }
@@ -701,15 +701,15 @@ export function getTrainingNote(trainingGoal, volumeSignal, trainingSignal, matr
 
   // volumeSignal === 1, push lightly
   const pushNotes = {
-    general:             'Your recovery is solid, so there is room for a small step up in volume.',
-    mens_physique:       'Your recovery is solid, so there is room for a small step up in volume across each muscle group, shoulders and back included.',
-    classic_physique:    'Your recovery is solid, so there is room for a small step up in volume across every muscle group, calves, shoulders and back included.',
-    bodybuilding:        'Your recovery is solid, so there is room for a small step up in volume across every muscle group.',
-    bikini:              'Your recovery is solid, so there is room for a small step up in volume across each muscle group, glutes and hamstrings included.',
-    wellness:            'Your recovery is solid, so there is room for a small step up in volume across each muscle group, lower body included.',
-    figure:              'Your recovery is solid, so there is room for a small step up in volume across each muscle group, shoulders, back and glutes included.',
-    womens_physique:     'Your recovery is solid, so there is room for a small step up in volume across every muscle group, back and shoulders included.',
-    womens_bodybuilding: 'Your recovery is solid, so there is room for a small step up in volume across every muscle group.',
+    general:             'Your recovery is solid, so there is room for a small step up in sets.',
+    mens_physique:       'Your recovery is solid, so there is room for a small step up in sets across each muscle group, shoulders and back included.',
+    classic_physique:    'Your recovery is solid, so there is room for a small step up in sets across every muscle group, calves, shoulders and back included.',
+    bodybuilding:        'Your recovery is solid, so there is room for a small step up in sets across every muscle group.',
+    bikini:              'Your recovery is solid, so there is room for a small step up in sets across each muscle group, glutes and hamstrings included.',
+    wellness:            'Your recovery is solid, so there is room for a small step up in sets across each muscle group, lower body included.',
+    figure:              'Your recovery is solid, so there is room for a small step up in sets across each muscle group, shoulders, back and glutes included.',
+    womens_physique:     'Your recovery is solid, so there is room for a small step up in sets across every muscle group, back and shoulders included.',
+    womens_bodybuilding: 'Your recovery is solid, so there is room for a small step up in sets across every muscle group.',
   };
   return pushNotes[trainingGoal] ?? pushNotes.general;
 }

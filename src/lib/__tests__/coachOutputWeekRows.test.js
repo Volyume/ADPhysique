@@ -352,7 +352,7 @@ describe('F-081: the Calories line survives the coach\'s mapped answer', () => {
 describe('the Coaching trend row carries its plain-word line', () => {
   test('the sub line is on the rate row only', () => {
     const rows = byKey(buildWeekRows(FOUNDER_WEEK));
-    expect(rows.rate.sub).toBe('Your smoothed weekly weight change.');
+    expect(rows.rate.sub).toBe('Your morning weigh-ins averaged out. This is the figure your coach uses.');
     for (const key of Object.keys(rows).filter((x) => x !== 'rate')) expect(rows[key].sub).toBeUndefined();
   });
   test('under the weight withhold there is no rate row and so no line', () => {

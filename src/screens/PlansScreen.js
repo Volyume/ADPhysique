@@ -734,7 +734,7 @@ export default function PlansScreen({ navigation, route }) {
     appAlert(
       'Run this plan again?',
       authoredPlan
-        ? 'A new 8-week block starts today with the same workouts: 7 Growth weeks carrying on from the level you reached, then a reduction week.'
+        ? 'A new 8-week block starts today with the same workouts: 7 Growth weeks carrying on from the level you reached, then a recovery week.'
         : "A new training block starts today with the same workouts and the same set targets as last time.",
       [
         { text: 'Cancel', style: 'cancel', onPress: () => { restartingRef.current = false; } },

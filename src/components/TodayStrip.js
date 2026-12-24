@@ -27,6 +27,8 @@ import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Button from './Button';
 import BottomSheet from './BottomSheet';
+import { ToastSlot } from './toastSlot';
+import { useBodySide } from './Page';
 import TextField from './TextField';
 import Stepper from './Stepper';
 import SegmentedControl from './SegmentedControl';
@@ -103,6 +105,7 @@ export default function TodayStrip({
   const [offerCheck, setOfferCheck] = useState(0);
   const [reminderOffer, setReminderOffer] = useState(false);
   const toast = useToast();
+  const sheetSide = useBodySide();
   const offerUserId = useAppStore((s) => s.user?.id);
   const offerScoff = useAppStore((s) => s.userProfile?.scoffScore);
   useEffect(() => {
@@ -416,16 +419,23 @@ export default function TodayStrip({
         {todayWeight == null || ownHidden ? (
           <DesignText role="detail" muted>{carriesLast ? "Last weigh-in. Change it to today's reading." : "Enter today's weight."}</DesignText>
         ) : null}
-        <Button
-          title="Save weight"
-          tick
-          style={(!hasDraft || savingWeight) && styles.logBtnDisabled}
-          onPress={submitWeight}
-          disabled={!hasDraft || savingWeight}
-          disabledReason={!hasDraft && !savingWeight ? 'Enter a weight to save' : undefined}
-          accessibilityLabel="Save weight"
-          accessibilityState={{ disabled: !hasDraft || savingWeight }}
-        />
+        {/* A toast still up from another screen is drawn above the button, never over it. */}
+        <View>
+          {/* The toast pads itself by the page side, which the sheet has already done. */}
+          <View style={{ marginHorizontal: -sheetSide }}>
+            <ToastSlot inline />
+          </View>
+          <Button
+            title="Save weight"
+            tick
+            style={(!hasDraft || savingWeight) && styles.logBtnDisabled}
+            onPress={submitWeight}
+            disabled={!hasDraft || savingWeight}
+            disabledReason={!hasDraft && !savingWeight ? 'Enter a weight to save' : undefined}
+            accessibilityLabel="Save weight"
+            accessibilityState={{ disabled: !hasDraft || savingWeight }}
+          />
+        </View>
       </View>
     </BottomSheet>
   );

@@ -134,14 +134,14 @@ export function TextBtn({ icon, label, onPress, testID, accessibilityLabel, grow
 /** One set as a compact cell: "Set 2", the weight, "8 reps · RIR 2" (RIR only where the row has it). */
 export function SetCell({ set, number, units = 'kg', highlighted = false, caption = null, showCaption = true, testID, inPanel = false, kind = 'weight_reps' }) {
   const t = useTheme();
-  // Non-breaking spaces keep "12 reps" and "RIR 3" whole, so a narrow cell breaks between them, not inside one.
+  // Non-breaking spaces keep "12 reps" and "3 left" whole, so a narrow cell breaks between them, not inside one.
   // A timed or distance set is read as a time or a distance (sessionSetFormat), never as a weight and a rep count
   // ("0:45", not "BW x 45"): the old Exercise detail screen did, and the merged one keeps it.
   const measured = kind === 'duration' || kind === 'distance';
   const measure = measured ? lockupSet({ weight: set.weight, reps: set.reps }, { units, exerciseType: kind }) : '';
-  const rirText = set.rir != null ? ` · RIR\u00A0${set.rir}` : '';
+  const rirText = set.rir != null ? ` · ${set.rir}\u00A0left in the tank` : '';
   const failedText = set.failed ? ' · not completed' : '';
-  const label = measured ? `Set ${number}, ${measure}${set.failed ? ', not completed' : ''}${caption ? `. ${caption}` : ''}` : `Set ${number}, ${weightText(set.weight, units)} for ${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}${set.rir != null ? `, ${set.rir} reps in reserve` : ''}${set.failed ? ', not completed' : ''}${caption ? `. ${caption}` : ''}`;
+  const label = measured ? `Set ${number}, ${measure}${set.failed ? ', not completed' : ''}${caption ? `. ${caption}` : ''}` : `Set ${number}, ${weightText(set.weight, units)} for ${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}${set.rir != null ? `, ${set.rir} left in the tank` : ''}${set.failed ? ', not completed' : ''}${caption ? `. ${caption}` : ''}`;
   return (
     <View style={{ flex: 1 }} testID={testID}>
       <View

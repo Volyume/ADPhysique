@@ -8,14 +8,16 @@
  * muted, and while muted the app's audio mode is never touched, so the
  * person's music plays on. A 'video' entry adds one sound control for its
  * narration (a separate file): sound lasts only while this card is on screen
- * and is never remembered. With Reduce Motion on the video waits, paused on
- * the first frame, for a press.
+ * and is never remembered. With the app's own Reduce motion setting on, the
+ * video waits, paused on the first frame, for a press; the phone's system
+ * setting does not hold it (founder 2026-12-24: it starts as the Guide opens).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import Icon from '../Icon';
 import Press from '../Press';
+import { Skeleton } from '../Skeleton';
 import { useToast } from '../Toast';
 import useTheme from '../../hooks/useTheme';
 import useAppStore from '../../store/useAppStore';
@@ -163,7 +165,8 @@ function useNarration({ exercise, theme, videoRef, playing }) {
 
 function LoopCard({ exercise, theme, demo, onStep }) {
   const focused = useIsFocused();
-  const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
+  // The in-app choice only: `reduceMotion` also carries the system setting, which does not hold this video.
+  const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotionUserPref);
   const [appState, setAppState] = useState(AppState.currentState);
   const [asked, setAsked] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -223,6 +226,11 @@ function LoopCard({ exercise, theme, demo, onStep }) {
           isLooping
           isMuted
           useNativeControls={false}
+          // Founder 2026-12-24: it starts as soon as the Guide opens. On iOS the status props can lose a race with
+          // the source being set, so playback is asked for again once loaded (only if it should be playing).
+          onLoad={() => {
+            if (playing) videoRef.current?.setStatusAsync?.({ shouldPlay: true, isMuted: true, isLooping: true })?.catch?.(() => {});
+          }}
           {...(isVideo ? { onPlaybackStatusUpdate: onStatus, progressUpdateIntervalMillis: STATUS_INTERVAL_MS } : null)}
           onError={(e) => {
             logError('ExerciseLoop.play', new Error(String(e)));
@@ -267,6 +275,8 @@ export default function ExerciseLoop({ exercise, style, onStep }) {
   const key = Video ? loopKey(exercise, theme) : null;
   // { key, demo } once a file is on the phone. Null state means draw nothing.
   const [loop, setLoop] = useState(null);
+  // The key whose video is downloading now: its space holds a placeholder.
+  const [waiting, setWaiting] = useState(null);
 
   useEffect(() => {
     if (!key) return undefined;
@@ -279,14 +289,23 @@ export default function ExerciseLoop({ exercise, style, onStep }) {
         // A video kept from before its cue file arrived.
         if (!cached.cuesPath || cached.cues || await isOffline()) return;
       } else if (await isOffline()) return;
+      if (!cached && !cancelled) setWaiting(key);
       if (await ensureLoop(exercise, theme)) show(await getDemonstration(exercise, theme));
+      if (!cancelled) setWaiting(null);
     })();
     return () => { cancelled = true; };
   // The key names the exercise and the theme.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  if (!key || loop?.key !== key) return null;
+  if (!key) return null;
+  if (loop?.key !== key) {
+    return waiting === key ? (
+      <View style={style} testID="volyume-exercise-loop-loading">
+        <View style={styles.card}><Skeleton width="100%" height="100%" radius={pv.round.panel} /></View>
+      </View>
+    ) : null;
+  }
   return (
     <View style={style}>
       <LoopCard key={loop.demo.videoUri} exercise={exercise} theme={theme} demo={loop.demo} onStep={onStep} />

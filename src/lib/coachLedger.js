@@ -103,6 +103,7 @@ export function buildCoachLedger({
     {
       key: 'weighIns',
       done: weighIns7d >= MIN_WEIGH_INS,
+      missing: Math.max(0, MIN_WEIGH_INS - weighIns7d),
       // X11 (cross-surface audit 2026-07-30): weighIns7d is a TRAILING 7-DAY
       // count, which is the published MIN_WEIGH_INS contract, but the label
       // read "this week" and so disagreed with every genuinely Monday-anchored
@@ -145,20 +146,40 @@ export function buildCoachLedger({
  *
  * @param {object} args             same inputs as buildCoachLedger, plus:
  * @param {string|null} args.dataNote  the engine's own hold message (the rule)
- * @returns {{ ledger:object, rule:string, unlockLine:string }}
+ * @param {boolean} [args.hasEarlierReview]  a review has been made before: this is a wait, not a first one
+ * @param {string|null} [args.nextCheckinDate] "Sunday 4 January", the next check-in, for that case
+ * @returns {{ title:string|null, ledger:object, rule:string, unlockLine:string }}
  */
-export function buildHoldReceipt({ dataNote = null, ...ledgerArgs } = {}) {
+export function buildHoldReceipt({ dataNote = null, hasEarlierReview = false, nextCheckinDate = null, ...ledgerArgs } = {}) {
   const ledger = buildCoachLedger(ledgerArgs);
   const rule = dataNote
-    || `Your coach needs at least ${MIN_WEIGH_INS} morning weigh-ins and ${FIRST_CHECKIN_MIN_DAYS} days of data before the first review. Adjustments start from week 2; the first review sets your starting point.`;
+    || `Your coach needs at least ${MIN_WEIGH_INS} morning weigh-ins and ${FIRST_CHECKIN_MIN_DAYS} days of data before the first review. The first change can come at your week 3 check-in; the first review sets your starting point.`;
   // The named date is future-conditional on data the gate still requires, so
   // every framing stays soft. The neutral (ED-flag) variant cannot mention
   // the weigh-in requirement, so it says "around" rather than promising a
   // date the gate could hold.
+  // Best coach P1, P10, P11: what is missing, how many and by when. The neutral
+  // variant never counts or asks for weigh-ins, so it keeps its own words.
+  const needed = Math.max(0, MIN_WEIGH_INS - (Number(ledgerArgs.weighIns7d) || 0));
+  if (hasEarlierReview) {
+    const day = nextCheckinDate ? `on ${nextCheckinDate}` : 'at your next check-in';
+    return {
+      title: ledger.variant === 'neutral' ? null : 'Waiting on a few more weigh-ins',
+      ledger,
+      rule,
+      unlockLine: ledger.variant === 'neutral'
+        ? `Your next review is ${day}.`
+        : needed > 0
+          ? `Your next review is ${day}. ${needed} more morning weigh-in${needed === 1 ? '' : 's'} before then and your coach can read your weight trend.`
+          : `Your next review is ${day}. Keep weighing in on most mornings and your coach can read your weight trend.`,
+    };
+  }
   const unlockLine = ledger.unlockLabel
     ? (ledger.variant === 'neutral'
       ? `Your first coaching review is ready around ${ledger.unlockLabel}.`
-      : `Keep logging and your first coaching review is ready on ${ledger.unlockLabel}.`)
+      : needed > 0
+        ? `${needed} more morning weigh-in${needed === 1 ? '' : 's'} and your first coaching review is ready on ${ledger.unlockLabel}.`
+        : `Keep logging and your first coaching review is ready on ${ledger.unlockLabel}.`)
     : 'Log your first morning weight and your first review date is set.';
-  return { ledger, rule, unlockLine };
+  return { title: null, ledger, rule, unlockLine };
 }

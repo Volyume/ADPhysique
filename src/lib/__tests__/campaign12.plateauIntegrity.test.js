@@ -322,12 +322,12 @@ describe('C12: Home selection is deterministic and says when it chose', () => {
     const picked = selectPlateauForBanner(flatSets('bench', 4), { now: T0 });
     expect(picked.selectedFrom).toBe(1);
     expect(plateauBannerLine('Bench Press', picked.weeks, picked.sessions, picked.selectedFrom))
-      .not.toContain('longest current stall');
+      .not.toContain('longer than any other lift');
   });
 
   test('the explanation appears only when a selection happened', () => {
-    expect(plateauBannerLine('Bench Press', 4, 4, 2)).toContain('Your longest current stall.');
-    expect(plateauBannerLine('Bench Press', 4, 4, 1)).not.toContain('longest current stall');
+    expect(plateauBannerLine('Bench Press', 4, 4, 2)).toContain('It has been the same for longer than any other lift.');
+    expect(plateauBannerLine('Bench Press', 4, 4, 1)).not.toContain('longer than any other lift');
     // The tie-break rules themselves are never described.
     expect(plateauBannerLine('Bench Press', 4, 4, 2)).not.toMatch(/most sets|most recent|tie/i);
   });
@@ -348,12 +348,12 @@ describe('C12: Home selection is deterministic and says when it chose', () => {
   });
 
   test('a longer valid span renders truthfully', () => {
-    expect(plateauBannerLine('Bench Press', 5, 5)).toContain('across 5 weeks');
+    expect(plateauBannerLine('Bench Press', 5, 5)).toContain('for 5 weeks');
   });
 
   test('the copy states the measured quantity and carries no guilt language', () => {
     const line = plateauBannerLine('Bench Press', 4, 4, 2);
-    expect(line).toContain("best set hasn't moved");
+    expect(line).toContain('best set on Bench Press has stayed the same');
     expect(line).not.toMatch(/stuck|failing|falling behind|should be stronger|optimal|forever/i);
     expect(line).not.toContain('—');
   });

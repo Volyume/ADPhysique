@@ -79,7 +79,7 @@ describe('one loud line', () => {
     // RE-PINNED (LOC-866, F-135): there is no h2 (or h3) style on the screen any more; the decision
     // title is Type role "section" (18 semibold) in the panel, and every other title is the same role.
     expect(CODE).not.toMatch(/type\.h[123]\b|\.\.\.t\.type/);
-    expect(CODE).toMatch(/<DecisionPanel\s+title=\{heldDecisions && heldDecisions\.length > 0/);
+    expect(CODE).toMatch(/<DecisionPanel\s+title=\{shownHeldDecisions\.length === 0 && trendInBand\(trend\)/);
     expect(fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'coachOutput', 'CoachOutputCards.js'), 'utf8')).toMatch(/<Type role="section" accessibilityRole="header"/);
   });
 });
@@ -88,7 +88,7 @@ describe('each fact once', () => {
   test('the retired narrators are not rendered on this screen', () => {
     for (const gone of [
       /<StatChip\b/, /<LedgerCard\b/, /<WhyBlock\b/, /buildOffItems\(/, /buildFocus\(/,
-      /coachResponse\.acknowledgement/, /baseCoachResponse\.interpretation/, /coachResponse\.cue/,
+      /coachResponse\.acknowledgement/, /baseCoachResponse\.interpretation/,
       /coachResponse\.preCommitment/, /coachResponse\.commitmentAnswer/,
       /weeklyStory\.happened/, /weeklyStory\.means/, /weeklyStory\.staying/, /weeklyStory\.watching/,
     ]) {
