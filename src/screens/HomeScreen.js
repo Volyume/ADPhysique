@@ -158,6 +158,7 @@ import { seedRoutinesIfNeeded } from '../lib/seedRoutines';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { deriveSafetyState, withholdsWeightFigures } from '../lib/safetyState';
+import { readWeightJumpLine, firstJumpSaid, JUMP_TOAST_KEY, JUMP_TOAST_MS } from '../lib/weightJumpFacts';
 import useCoachingSetUp, { openCoachingSetup } from '../hooks/useCoachingSetUp';
 import useCoachingPause from '../hooks/useCoachingPause';
 import useScreenReady from '../lib/telemetry/useScreenReady';
@@ -423,6 +424,15 @@ export default function HomeScreen({ navigation, route }) {
   // on its own, so a lowered score waits exactly as long as it did.
   const raised = useRaisedSafety(user?.id);
   const firstReviewFacts = useMemo(() => raiseReviewFacts(loadedReviewFacts, raised), [loadedReviewFacts, raised]);
+  // Today's own withhold on the weigh-in row (no facts is a withhold), for a save that finishes after this render.
+  const weighInWithheldRef = useRef(true);
+  const weighInWithheld = firstReviewFacts?.edFlagOpen !== false;
+  weighInWithheldRef.current = weighInWithheld;
+  // The saved-weight message that explains a jump goes as soon as the row's figure is withheld, and as Today is left.
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+  useEffect(() => { if (weighInWithheld) toastRef.current.hide?.(JUMP_TOAST_KEY); }, [weighInWithheld]);
+  useFocusEffect(useCallback(() => () => toastRef.current.hide?.(JUMP_TOAST_KEY), []));
   // First-load flag, flipped false in loadData. While true, the
   // home screen renders skeleton cards in place of the main cards so
   // the user sees structure instantly on cold launch rather than a
@@ -1270,6 +1280,18 @@ export default function HomeScreen({ navigation, route }) {
     }
   }
 
+  // The one calm line for a weigh-in that jumps up (lib/weightJumpFacts.js, which reads the safety state after the
+  // save and fails closed). Null for every other weigh-in, and on a failed read: the plain message then shows.
+  async function weightJumpFor(loggedAt) {
+    const weighIns = await getMorningWeights(user.id, 90).catch(() => []);
+    const jump = await readWeightJumpLine({
+      userId: user.id, weighIns, dayKey: localDayKey(loggedAt), bwu, userProfile,
+    });
+    // Never said while the row itself keeps the figure back, once Today has been left, or twice for one weigh-in.
+    if (!jump || weighInWithheldRef.current || !homeFocusedRef.current) return null;
+    return firstJumpSaid(user.id, localDayKey(loggedAt)) ? jump : null;
+  }
+
   // COMP-027 Part B: TodayStrip owns the draft input + parsing and hands a kg
   // value here. HomeScreen stays the weight-data owner (it reloads on focus and
   // feeds the coach) and does the optimistic write.
@@ -1291,6 +1313,7 @@ export default function HomeScreen({ navigation, route }) {
     const previousTodayWeight = todayWeight;
     if (!forYesterday) setTodayWeight(weightKg);
     setSavingWeight(true);
+    toast.hide?.(JUMP_TOAST_KEY); // it was about the figure this one replaces
     try {
       await logMorningWeight(user.id, { weightKg, loggedAt });
       // Every figure that depends on the weight re-reads now (the strip's
@@ -1301,7 +1324,10 @@ export default function HomeScreen({ navigation, route }) {
       const weighReqId = ++loadReqRef.current;
       await loadTodayWeight(weighReqId);
       await loadFirstReviewFacts(weighReqId);
-      toast.show('Weight saved.', { variant: 'success' });
+      const jump = await weightJumpFor(loggedAt);
+      if (jump) {
+        toast.show(`Weight saved. ${jump.line}`, { variant: 'success', duration: JUMP_TOAST_MS, key: JUMP_TOAST_KEY, announce: true });
+      } else toast.show('Weight saved.', { variant: 'success' });
       // Activation funnel: a deliberate weigh-in from Today, once per user,
       // count only, never the value (same event BodyMetricsScreen emits on
       // its own form; the onboarding auto-seed is deliberately excluded).

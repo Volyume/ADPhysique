@@ -691,6 +691,8 @@ export default function ExercisePickerModal({
     const capReason = intentState?.capability
       ? capabilityBlockReason(intentState.capability, existingMatch) : null;
     haptics.selection();
+    // Already ticked: go back to the list and keep the tick. A second "choose" would take it off.
+    if (multi && isPicked(existingMatch.id)) { setShowCreate(false); return; }
     handleSelect(existingMatch, capReason);
     if (multi && !capReason) setShowCreate(false);
   }
@@ -1123,9 +1125,9 @@ export default function ExercisePickerModal({
                 const allowAgain = allowAgainButton ? <View style={styles.pickerAllowAgainBeside}>{allowAgainButton}</View> : null;
                 return (
                   <View style={styles.pickerRowLine}>
-                  <TouchableOpacity accessibilityRole="button"
+                  <TouchableOpacity accessibilityRole={multi ? 'checkbox' : 'button'}
                     accessibilityLabel={`${multi ? '' : `${isSwapAction ? 'Swap in' : 'Add'} `}${item.name}${setAside ? ', set aside' : ''}${capCaption ? `, ${capCaption}` : ''}`}
-                    accessibilityState={multi ? { selected: ticked } : undefined}
+                    accessibilityState={multi ? { checked: ticked } : undefined}
                     style={styles.pickerRow}
                     onPress={() => {
                       haptics.selection();

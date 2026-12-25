@@ -28,6 +28,9 @@
  *   setType      the logged set's current type value (the checked option)
  *   onChangeType optional. Called with the chosen option's value, then onClose.
  *                Choosing the current type just closes the sheet.
+ *   toFailure    true when the set carries the "to failure" mark (lib/toFailure.js)
+ *   onToggleToFailure optional, working sets only. The tick row under the set types: called with the new value, then
+ *                onClose. The same tap puts the mark on and takes it off.
  *   onAddSet     optional. "Add set": one more set on this exercise (the swipe's Add), then onClose
  *   onMarkNotDone optional, logged rows. "Mark as not done": the set is taken out of the log and its weight and reps wait in
  *                the next row to log again (the delete path, with its Undo), then onClose
@@ -56,6 +59,7 @@ import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
 import { redesignTokens } from '../../../styles/theme';
+import { TO_FAILURE_LABEL } from '../../../lib/toFailure';
 
 const pv = redesignTokens;
 
@@ -95,6 +99,8 @@ export default function SetRowSheet({
   typeOptions,
   setType,
   onChangeType,
+  toFailure = false,
+  onToggleToFailure,
   onAddSet,
   onMarkNotDone,
   onRemove,
@@ -139,6 +145,11 @@ export default function SetRowSheet({
 
   function handleChooseType(value) {
     if (value !== currentType) onChangeType?.(value);
+    onClose?.();
+  }
+
+  function handleToggleToFailure() {
+    onToggleToFailure?.(!toFailure);
     onClose?.();
   }
 
@@ -218,6 +229,18 @@ export default function SetRowSheet({
           </View>
         ) : null}
 
+        {onToggleToFailure ? (
+          <Row
+            icon={toFailure ? 'checkbox' : 'square-outline'}
+            label={TO_FAILURE_LABEL}
+            detail="You could not have done another rep. It still counts as a working set."
+            a11y={`${TO_FAILURE_LABEL}. You could not have done another rep. It still counts as a working set.`}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: !!toFailure }}
+            onPress={handleToggleToFailure}
+            testID="volyume-setrow-sheet-to-failure"
+          />
+        ) : null}
         {onEdit ? (
           <Row icon="create-outline" label="Edit set" onPress={handleEdit} testID="volyume-setrow-sheet-edit" />
         ) : null}

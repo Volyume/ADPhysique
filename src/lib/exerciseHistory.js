@@ -26,6 +26,7 @@
 import { calculate1RM, isE1rmEligibleRow, isBallisticEvidenceRow, loadMultiplierFor } from './algorithms';
 import { countsAfterFloor } from './recordsResets';
 import { formatDate } from './displayFormat';
+import { isToFailure } from './toFailure';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const THREE_MONTHS_MS = 90 * DAY_MS;
@@ -84,6 +85,8 @@ function normaliseRow(row, index, kind = 'weight_reps', assisted = false) {
     weight: Number.isFinite(weight) ? weight : 0,
     reps: Number.isFinite(reps) ? reps : 0,
     failed,
+    // Shown beside the set and nothing more: it never decides `valid` or a record.
+    toFailure: isToFailure(row),
     rir: Number.isFinite(rirRaw) && rirRaw >= 0 ? rirRaw : null,
     note: typeof noteRaw === 'string' && noteRaw.trim() !== '' ? noteRaw.trim() : null,
     setNumber: Number.isFinite(toNumber(row.setNumber ?? row.set_number)) ? toNumber(row.setNumber ?? row.set_number) : null,
@@ -433,6 +436,7 @@ export function buildExerciseHistory({
       notes,
       sets: ordered.map((s, j) => ({
         id: s.id, index: j, setNumber: s.setNumber, weight: s.weight, reps: s.reps, rir: s.rir, failed: s.failed, isBest: s === best,
+        ...(s.toFailure ? { toFailure: true } : {}),
       })),
     };
   });

@@ -38,6 +38,7 @@ import { validateSetEntryValue } from './workoutHelpers';
 import { enqueueSyncOp } from './syncQueue';
 import { logError } from './errorLog';
 import { SET_TYPE_VALUES } from './setTypes';
+import { carryToFailure, isToFailure, toFailureFields } from './toFailure';
 import { parseCorrectedMinutes } from './durationGap';
 
 // The logger's own list (lib/setTypes.js), never a second hand-written one.
@@ -66,6 +67,7 @@ export function draftFromRows(rows) {
     setType: typeOfRow(s),
     weight: s.weight == null ? '' : String(s.weight),
     actualReps: s.actualReps ?? s.actual_reps ?? '',
+    ...carryToFailure(s),
   }));
 }
 
@@ -173,6 +175,8 @@ export function planSetChanges(originalRows, draft, { lookup = null } = {}) {
       // warm-up carries none, any other type carries the exercise's class.
       fields.evidenceClass = s.setType === 'warmup' ? null : evidenceClassFor(s.exerciseId ?? was.exerciseId, originalRows, lookup);
     }
+    // The to-failure mark, put on, taken off, or gone with a change of type.
+    if (isToFailure(was) !== isToFailure(s)) Object.assign(fields, toFailureFields(isToFailure(s)));
     if (Object.keys(fields).length) updates.push({ id: s.id, fields });
   }
   const deletes = [...original.values()].filter((r) => !keep.has(r.id));
@@ -230,6 +234,7 @@ async function writeNewSets({ userId, workoutId, creates, fromTime, startNumbers
       userId, workoutId, exerciseId: c.exerciseId, exerciseName: c.exerciseName ?? undefined,
       setNumber: next, setType: c.setType, actualReps: c.actualReps, weight: c.weight,
       evidenceClass: c.evidenceClass ?? null,
+      ...carryToFailure(c),
       createdAt: t,
     }, ...inTx);
   }

@@ -22,6 +22,7 @@ import { compareSessionResolutionVersions } from './blockProgression';
 import { compareEffectiveMaintenanceVersions, isValidEffectiveMaintenanceMemo } from './effectiveMaintenance';
 import { normaliseEntryTyped, renumberSetsByKind } from './workoutHelpers';
 import { normaliseRecordsResets, serialiseRecordsResets } from './recordsResets';
+import { isToFailure } from './toFailure';
 
 export function weekWindowsEndingAt(anchorMs, weeksBack = 4) {
   return buildWeekWindowsEndingAt(anchorMs, weeksBack);
@@ -5075,6 +5076,8 @@ const _SET_EDIT_COLUMNS = {
   evidenceClass: 'evidence_class',
   notes: 'notes',
   failed: 'failed',
+  // The "to failure" mark (lib/toFailure.js, the one module that knows this column holds it).
+  amrapReps: 'amrap_reps',
   leftReps: 'left_reps',
   rightReps: 'right_reps',
 };
@@ -8335,7 +8338,7 @@ export async function buildWorkoutCSV(userId) {
        p.name               AS programme_name,
        COALESCE(e.name, ws.exercise_name) AS exercise_name,
        ws.set_number, ws.set_type, ws.weight, ws.actual_reps,
-       ws.rir, ws.rpe, ws.failed, ws.missed_reps, ws.notes
+       ws.rir, ws.rpe, ws.failed, ws.missed_reps, ws.notes, ws.amrap_reps
      FROM workout_sets ws
      LEFT JOIN workouts   w ON ws.workout_id = w.id
      LEFT JOIN routines   r ON w.routine_id  = r.id
@@ -8349,7 +8352,7 @@ export async function buildWorkoutCSV(userId) {
   const header = [
     'date', 'time', 'routine', 'programme', 'exercise',
     'set_n', 'set_type', 'weight_kg', 'weight_lb', 'reps',
-    'rir', 'rpe', 'failed', 'missed_reps', 'notes',
+    'rir', 'rpe', 'failed', 'missed_reps', 'notes', 'to_failure',
   ];
   const lines = [header.join(',')];
 
@@ -8369,7 +8372,7 @@ export async function buildWorkoutCSV(userId) {
       csvEscape(r.routine_name), csvEscape(r.programme_name), csvEscape(r.exercise_name),
       r.set_number ?? '', csvEscape(r.set_type), wkg, wlb, r.actual_reps ?? '',
       r.rir ?? '', r.rpe ?? '', r.failed ? 1 : 0, r.missed_reps ?? '',
-      csvEscape(r.notes),
+      csvEscape(r.notes), isToFailure(r) ? 1 : 0,
     ].join(','));
   }
 

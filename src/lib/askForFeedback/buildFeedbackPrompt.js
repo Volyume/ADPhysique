@@ -16,6 +16,7 @@ import { withholdsFiguresWiderChain } from '../safetyState';
 import { deficitHoldReason } from '../nutritionEngine';
 import { formatBodyWeight } from '../units';
 import { formatLoggedSet } from '../workoutHelpers';
+import { isToFailure, TO_FAILURE_LABEL } from '../toFailure';
 import { recordDetailText } from '../pastSessionSummary';
 import { PROVENANCE } from '../livePrescription';
 import {
@@ -63,7 +64,7 @@ function setsText(sets, lift, units) {
   const groups = [];
   for (const s of sets) {
     const load = type === 'reps_only' ? null : setLoad(s, lift, units);
-    const label = SET_LABEL[setTypeOf(s)] ?? null;
+    const label = isToFailure(s) ? TO_FAILURE_LABEL.toLowerCase() : SET_LABEL[setTypeOf(s)] ?? null;
     const last = groups[groups.length - 1];
     if (last && last.load === load && last.label === label) last.reps.push(repsOf(s) ?? 0);
     else groups.push({ load, label, reps: [repsOf(s) ?? 0] });

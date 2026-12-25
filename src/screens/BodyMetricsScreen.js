@@ -31,7 +31,7 @@
  */
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity, useWindowDimensions,
+  AccessibilityInfo, View, StyleSheet, ScrollView, TouchableOpacity, useWindowDimensions,
 } from 'react-native';
 import KeyboardAvoid from '../components/KeyboardAvoid';
 import Text from '../components/Text';
@@ -43,6 +43,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
 import VolyumeChart from '../components/VolyumeChart';
 import BackHeader from '../components/BackHeader';
+import BottomSheet from '../components/BottomSheet';
 import EmptyState from '../components/EmptyState';
 import FieldError from '../components/FieldError';
 import { PageHeader } from '../components/Page';
@@ -99,6 +100,10 @@ import {
 } from '../lib/units';
 import { WELLBEING_HELPLINE, WELLBEING_KEY } from '../lib/wellbeing';
 import { bodyMetricsPolicy } from '../lib/bodyMetricsPolicy';
+import {
+  readWeightJumpLine, readWeightJumpLines, firstJumpSaid, JUMP_TOAST_KEY, JUMP_TOAST_MS,
+} from '../lib/weightJumpFacts';
+import { JUMP_MIN_RISE_KG } from '../lib/weightJump';
 // The shared derivation (the Progress root's own), so the verdict, the
 // two-week reading and the steady rule are one definition on both screens.
 import {
@@ -353,6 +358,33 @@ export default function BodyMetricsScreen() {
   const edFlag = (raised.edFlag || raised.scoffHeld) && readFlag === null ? true : readFlag;
   const [wellbeingMode, setWellbeingMode] = useState(undefined);
   const policy = useMemo(() => bodyMetricsPolicy({ edFlag, wellbeingMode }), [edFlag, wellbeingMode]);
+  const policyRef = useRef(policy);
+  policyRef.current = policy;
+  // The weight jump line for a tapped dot: { title, sub, line } while its sheet is open.
+  const [jumpPoint, setJumpPoint] = useState(null);
+  const jumpTapRef = useRef(0);
+  // The same lines by day, for a screen reader on the weigh-in's History row: the chart's dots cannot take focus.
+  const [jumpLines, setJumpLines] = useState(() => new Map());
+  const shownJumpLines = policy.show.noiseLine ? jumpLines : null;
+  // The saved-weight message that carries the line. Raising `current` drops one still being read.
+  const jumpSayRef = useRef(0);
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+  const withdrawJump = useCallback(() => {
+    jumpSayRef.current += 1;
+    toastRef.current.hide?.(JUMP_TOAST_KEY);
+  }, []);
+  // It is up only while this page is, where the safety state is live, and goes as soon as that state withholds it.
+  const focusedRef = useRef(false);
+  useFocusEffect(useCallback(() => {
+    focusedRef.current = true;
+    return () => { focusedRef.current = false; withdrawJump(); };
+  }, [withdrawJump]));
+  useEffect(() => {
+    if (policy.show.noiseLine) return;
+    withdrawJump();
+    setJumpPoint(null);
+  }, [policy.show.noiseLine, withdrawJump]);
   // B14: Progress's "Log weight" arrives with `openNew: 'weight'` and lands on the entry form itself, the one this
   // screen's own "Log weight" opens. Honoured only when the policy shows the entry actions (calm mode and an open flag
   // keep them away, as they do for the in-page button), then cleared so Back does not reopen it.
@@ -902,8 +934,69 @@ export default function BodyMetricsScreen() {
     }
   }
 
-  async function runSave(data, entry) {
+  // The one calm line for a weigh-in that jumps up (lib/weightJumpFacts.js, which reads the safety state again and
+  // fails closed). It goes with the page's other day-to-day line, so whatever withholds that withholds this.
+  async function jumpLineFor(dayKey, weighInRows) {
+    if (!policyRef.current.show.noiseLine) return null;
+    const jump = await readWeightJumpLine({
+      userId: user?.id, weighIns: weighInRows, dayKey, bwu, userProfile: userProfileRef.current,
+    });
+    return mountedRef.current && policyRef.current.show.noiseLine ? jump?.line ?? null : null;
+  }
+
+  // Said once for a weigh-in: not again when it is saved again, and not for one that was edited, deleted or left behind
+  // since the save began (`say`, jumpSayRef as it stood then).
+  async function sayJumpOnSave(dayKey, say) {
+    const rows = await getMorningWeights(user.id, MORNING_CAP).catch(() => []);
+    const line = await jumpLineFor(dayKey, rows);
+    if (!line || !focusedRef.current || say !== jumpSayRef.current || !firstJumpSaid(user.id, dayKey)) return;
+    toast.show(`Weight saved. ${line}`, { variant: 'success', duration: JUMP_TOAST_MS, key: JUMP_TOAST_KEY, announce: true });
+  }
+
+  // The page's weigh-ins as the line reads them.
+  function jumpRows() {
+    const rowOf = new Map(morningRows.map((r) => [r.id, r]));
+    return weighIns.map((r) => ({
+      weightKg: r.kg,
+      loggedAt: r.entry.loggedAt,
+      notes: r.entry.isEnrolmentSeed ? ENROLMENT_NOTE : '',
+      createdAt: rowOf.get(r.entry.morningIds[0])?.createdAt,
+      updatedAt: rowOf.get(r.entry.morningIds[0])?.updatedAt,
+    }));
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    const risen = weighIns.filter((w, i) => i > 0 && w.dayKey >= firstShownKey
+      && w.kg - weighIns[i - 1].kg > JUMP_MIN_RISE_KG - 0.01).map((w) => w.dayKey);
+    if (!policy.show.noiseLine || !risen.length) {
+      setJumpLines((held) => (held.size ? new Map() : held));
+      return undefined;
+    }
+    readWeightJumpLines({ userId: user?.id, weighIns: jumpRows(), dayKeys: risen, bwu, userProfile })
+      .then((lines) => { if (!cancelled) setJumpLines((held) => (held.size || lines.size ? lines : held)); });
+    return () => { cancelled = true; };
+  // `clock` moves with every load, so a review, a goal or a profile changed elsewhere is read again on return.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weighIns, morningRows, clock, firstShownKey, policy.show.noiseLine, user?.id, userProfile, bwu]);
+
+  // A tap on a dot that was a jump opens the same line under its weight and day. Any other dot does nothing.
+  async function openJumpPoint(index) {
+    const w = chart.rows[index];
+    if (!w) return;
+    jumpTapRef.current += 1;
+    const tap = jumpTapRef.current;
+    const line = await jumpLineFor(w.dayKey, jumpRows());
+    if (line && tap === jumpTapRef.current) {
+      AccessibilityInfo?.announceForAccessibility?.(line);
+      setJumpPoint({ title: weightChartTooltipTitle(w.kg, bwu), sub: (chart.fmtDay ?? weekdayDate)(w.dayKey), line });
+    }
+  }
+
+  async function runSave(data, entry, sayJump) {
     setSaving(true);
+    withdrawJump();
+    const say = jumpSayRef.current;
     try {
       const dayKey = localDayKey(data.loggedAt);
       await commitPendingDeletesOn(dayKey);
@@ -914,6 +1007,7 @@ export default function BodyMetricsScreen() {
       await loadAll();
       // A save or delete can raise or clear the ED flag: re-read it (N7).
       readSafety();
+      if (sayJump) sayJumpOnSave(dayKey, say);
     } catch (e) {
       logError('BodyMetricsScreen.save', e, { editing: !!entry });
       toast.show('Could not save. Try again.', { variant: 'error' });
@@ -965,7 +1059,7 @@ export default function BodyMetricsScreen() {
       data.weightKg = entry.body_weight;
     }
     const weightChanged = !entry || !(Number(entry.body_weight) > 0) || data.weightKg !== entry.body_weight;
-    const go = () => runSave(data, entry);
+    const go = () => runSave(data, entry, !entry && data.weightKg != null);
     // BM-40: a typed weight far from the last weigh-in is asked about first.
     if (data.weightKg != null && weightChanged) {
       const ref = plausibilityReference(entries, localDayKey(data.loggedAt));
@@ -994,6 +1088,8 @@ export default function BodyMetricsScreen() {
     pendingDeletesRef.current.set(entry.id, { timer, entry });
     setEntries((prev) => prev.filter((e) => e.id !== entry.id));
     closeForm();
+    // Undo is never left waiting behind the line about the weigh-in just deleted.
+    withdrawJump();
     toast.show('Entry deleted.', {
       variant: 'undo',
       duration: UNDO_MS,
@@ -1541,6 +1637,7 @@ export default function BodyMetricsScreen() {
                     sub: `${(chart.fmtDay ?? weekdayDate)(w.dayKey)} · trend ${weightChartValue(w.trend, bwu).toFixed(1)} ${unit}`,
                   };
                 }}
+                onPointPress={policy.show.noiseLine ? openJumpPoint : null}
               />
             <LegendRow
               items={[
@@ -1693,6 +1790,7 @@ export default function BodyMetricsScreen() {
     const title = t.redesign ? keepFigureWithUnit(rawTitle) : rawTitle;
     const detail = historyRowDetail(entry, SITE_LABELS, 3, lengthUnit);
     const note = noteForDisplay(entry);
+    const jump = shownJumpLines?.get(entry.metric_date)?.line;
     // Swipe left: Edit and Delete, the row's own routes (the tap opens the form; Delete is the form's confirm). Delete has
     // no Undo, so a full swipe only opens the buttons. No haptic here (this weight screen has none). The swipe is only a
     // route to what the row already does; the row's content and what shows under calm mode or an ED flag are unchanged.
@@ -1709,7 +1807,7 @@ export default function BodyMetricsScreen() {
             detail={detail}
             detail2={note}
             onPress={() => openEdit(entry)}
-            accessibilityLabel={`Edit weigh-in. ${title.replace(' · ', ', ')}${note ? `. ${note}` : ''}`}
+            accessibilityLabel={`Edit weigh-in. ${title.replace(' · ', ', ')}${note ? `. ${note}` : ''}${jump ? `. ${jump}` : ''}`}
             accessibilityActions={accessibilityActions}
             onAccessibilityAction={onAccessibilityAction}
           />
@@ -1824,6 +1922,15 @@ export default function BodyMetricsScreen() {
         onChange={(ms) => setForm((f) => ({ ...f, metric_date: localDayKey(ms) }))}
         onClose={() => setShowDatePicker(false)}
       />
+      <BottomSheet visible={!!jumpPoint && policy.show.noiseLine} onClose={() => setJumpPoint(null)} accessibilityLabel="Weigh-in">
+        {jumpPoint && policy.show.noiseLine ? (
+          <View style={styles.jumpSheet} testID="weight-jump-sheet">
+            <DisplayFigure role="stat">{jumpPoint.title}</DisplayFigure>
+            <Role role="detail" muted>{jumpPoint.sub}</Role>
+            <Role role="body" muted>{jumpPoint.line}</Role>
+          </View>
+        ) : null}
+      </BottomSheet>
     </SafeAreaView>
   );
 }
@@ -1833,6 +1940,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   keyboardAvoid: { flex: 1 },
   content: { padding: spacing.lg, gap: pv.space.xl, paddingBottom: spacing.xxl },
+  jumpSheet: { gap: pv.space.sm, paddingVertical: pv.space.sm },
   optInContent: { padding: spacing.lg },
   confirmCard: {
     borderRadius: radius.lg, padding: spacing.xl,

@@ -118,6 +118,31 @@ describe('edit mode', () => {
   beforeEach(() => { nowSpy = jest.spyOn(Date, 'now').mockReturnValue(T0 + 86_400_000); });
   afterEach(() => { nowSpy.mockRestore(); });
 
+  test('to failure: put on and taken off from the set type menu, shown and spoken on the row, saved with the draft', async () => {
+    const { tree } = await mount({ workoutId: 'w1' });
+    const menuItem = async (rowLabel, itemLabel) => {
+      await press(tree, rowLabel);
+      const { items } = mockPeekOpen.mock.calls[mockPeekOpen.mock.calls.length - 1][0];
+      const item = items.find((i) => i.label === itemLabel);
+      expect(item).toBeTruthy();
+      await act(async () => { item.onPress(); });
+    };
+    await menuItem('Set 2 type, Working. Change', 'Mark to failure');
+    expect(field(tree, 'Set 2 type, To failure. Change')).toBeTruthy();
+    expect(field(tree, 'Set 1 type, Working. Change')).toBeTruthy();
+    await menuItem('Set 2 type, To failure. Change', 'Remove the to failure mark');
+    await menuItem('Set 2 type, Working. Change', 'Mark to failure');
+    // another type has no such row, and takes the mark off
+    await menuItem('Set 2 type, To failure. Change', 'Warm-up');
+    await press(tree, 'Warm-up 1 type, Warm-up. Change');
+    expect(mockPeekOpen.mock.calls[mockPeekOpen.mock.calls.length - 1][0].items.map((i) => i.label)).not.toContain('Mark to failure');
+    await menuItem('Warm-up 1 type, Warm-up. Change', 'Working');
+    await menuItem('Set 1 type, Working. Change', 'Mark to failure');
+    await press(tree, 'Save changes');
+    const { draft } = mockApply.mock.calls[0][0];
+    expect(draft.sets.map((s) => [s.setType, s.amrapReps ?? null])).toEqual([['straight', 1], ['straight', null]]);
+  });
+
   test('opens the stored session with its sets in the boxes and its note', async () => {
     const { tree } = await mount({ workoutId: 'w1' });
     expect(field(tree, 'Set 1 of Bench Press, Weight (kg)').props.value).toBe('100');

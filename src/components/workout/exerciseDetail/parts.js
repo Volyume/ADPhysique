@@ -131,7 +131,7 @@ export function TextBtn({ icon, label, onPress, testID, accessibilityLabel, grow
   );
 }
 
-/** One set as a compact cell: "Set 2", the weight, "8 reps · RIR 2" (RIR only where the row has it). */
+/** One set as a compact cell: "Set 2", the weight, "8 reps · RIR 2" (RIR only where the row has it, "to failure" where the set is marked). */
 export function SetCell({ set, number, units = 'kg', highlighted = false, caption = null, showCaption = true, testID, inPanel = false, kind = 'weight_reps' }) {
   const t = useTheme();
   // Non-breaking spaces keep "12 reps" and "3 left" whole, so a narrow cell breaks between them, not inside one.
@@ -140,8 +140,9 @@ export function SetCell({ set, number, units = 'kg', highlighted = false, captio
   const measured = kind === 'duration' || kind === 'distance';
   const measure = measured ? lockupSet({ weight: set.weight, reps: set.reps }, { units, exerciseType: kind }) : '';
   const rirText = set.rir != null ? ` · ${set.rir}\u00A0left in the tank` : '';
-  const failedText = set.failed ? ' · not completed' : '';
-  const label = measured ? `Set ${number}, ${measure}${set.failed ? ', not completed' : ''}${caption ? `. ${caption}` : ''}` : `Set ${number}, ${weightText(set.weight, units)} for ${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}${set.rir != null ? `, ${set.rir} left in the tank` : ''}${set.failed ? ', not completed' : ''}${caption ? `. ${caption}` : ''}`;
+  const failedText = set.failed ? ' · not completed' : set.toFailure ? ' · to failure' : '';
+  const endWords = set.failed ? ', not completed' : set.toFailure ? ', to failure' : '';
+  const label = measured ? `Set ${number}, ${measure}${endWords}${caption ? `. ${caption}` : ''}` : `Set ${number}, ${weightText(set.weight, units)} for ${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}${set.rir != null ? `, ${set.rir} left in the tank` : ''}${endWords}${caption ? `. ${caption}` : ''}`;
   return (
     <View style={{ flex: 1 }} testID={testID}>
       <View

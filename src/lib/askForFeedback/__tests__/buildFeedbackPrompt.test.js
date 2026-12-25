@@ -26,6 +26,15 @@ describe('the coach\'s reasoning travels with the numbers', () => {
     expect(text).toContain('Result: all planned sets done, inside the planned reps.');
   });
 
+  test('a set marked to failure says so beside its reps, and nothing else in the text moves', () => {
+    const input = CASES.normal();
+    const plainText = buildFeedbackPrompt(input).text;
+    const marked = { ...input, lifts: input.lifts.map((l, i) => (i === 0 ? { ...l, sets: l.sets.map((s, j) => (j === l.sets.length - 1 ? { ...s, amrapReps: 1 } : s)) } : l)) };
+    const { text } = buildFeedbackPrompt(marked);
+    expect(text).toContain('Did: 62.5 kg x 9, 8; 62.5 kg x 8 (to failure).');
+    expect(text.replace('62.5 kg x 9, 8; 62.5 kg x 8 (to failure)', '62.5 kg x 9, 8, 8')).toBe(plainText);
+  });
+
   test('recovery week: said to be lighter on purpose, and its lower reps are not called missed', () => {
     const { text } = build('recovery');
     expect(text).toContain('planned recovery week, week 5 of 5');

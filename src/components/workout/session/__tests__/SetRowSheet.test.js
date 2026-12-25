@@ -333,6 +333,26 @@ describe('SetRowSheet, Set type', () => {
     expect(flat(drop.props.style).minHeight).toBeGreaterThanOrEqual(48);
   });
 
+  // Founder ruling, 24 Dec 2026: a working set may be marked "to failure", in the place its type is chosen.
+  test('the to-failure mark is a tick row under the types: absent without its handler, one tap on, the same tap off', () => {
+    expect(byTestId(render({ typeOptions: OPTIONS, onChangeType: jest.fn() }), 'volyume-setrow-sheet-to-failure')).toBeUndefined();
+    for (const on of [false, true]) {
+      const onToggleToFailure = jest.fn();
+      const onChangeType = jest.fn();
+      const onClose = jest.fn();
+      const tree = render({ typeOptions: OPTIONS, setType: 'straight', onChangeType, toFailure: on, onToggleToFailure, onClose });
+      const tick = byTestId(tree, 'volyume-setrow-sheet-to-failure');
+      expect(tick.props.accessibilityRole).toBe('checkbox');
+      expect(tick.props.accessibilityState.checked).toBe(on);
+      expect(tick.props.accessibilityLabel).toMatch(/^To failure\. /);
+      expect(flat(tick.props.style).minHeight).toBeGreaterThanOrEqual(48);
+      press(tree, 'volyume-setrow-sheet-to-failure');
+      expect(onToggleToFailure).toHaveBeenCalledWith(!on);
+      expect(onChangeType).not.toHaveBeenCalled();
+      expect(onClose).toHaveBeenCalledTimes(1);
+    }
+  });
+
   test('a missing setType reads as Working', () => {
     const tree = render({ typeOptions: OPTIONS, setType: undefined, onChangeType: jest.fn() });
     expect(byTestId(tree, 'volyume-setrow-sheet-type').props.accessibilityLabel).toBe('Set type, Working');

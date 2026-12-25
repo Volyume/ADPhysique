@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { SET_TYPE_OPTIONS } from '../lib/setTypes';
+import { carryToFailure, isToFailure, toFailureFields, TO_FAILURE_MARKER } from '../lib/toFailure';
 import { appAlert } from '../components/AppAlert';
 import { View, StyleSheet, ScrollView, Keyboard, Platform, BackHandler, AppState, useWindowDimensions, AccessibilityInfo, InputAccessoryView } from 'react-native';
 import TextInput from '../components/TextInput';
@@ -222,7 +223,8 @@ const isWorkingSetRow = (s) => (s?.setType ?? s?.set_type ?? 'straight') !== 'wa
 // every other type: W warm-up, D drop set (which never takes a number, so
 // no number repeats), M myo-reps, R rest-pause, A AMRAP.
 const SET_TYPE_MARKERS = Object.freeze({ warmup: 'W', dropset: 'D', myo_reps: 'M', rest_pause: 'R', amrap: 'A' });
-const markerForSet = (setType, number) => SET_TYPE_MARKERS[setType ?? 'straight'] ?? number;
+// F is a working set marked to failure: a mark, not a type (lib/toFailure.js).
+const markerForSet = (setType, number, toFailure = false) => (toFailure ? TO_FAILURE_MARKER : SET_TYPE_MARKERS[setType ?? 'straight'] ?? number);
 
 // Founder device order 2026-08-17: the in-card coach line is RETIRED. The
 // Campaign 20 Stage 11 provenance copy bank (PROVENANCE_COPY /
@@ -1633,7 +1635,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const reps = set.actualReps ?? set.reps ?? '';
     const type = set.setType ?? set.set_type ?? 'straight';
     handleDeleteSetWithUndo(set, 'marked as not done');
-    setCurrentSet((cs) => ({ ...cs, weight, reps, setType: type, isGhost: false }));
+    setCurrentSet((cs) => ({ ...cs, weight, reps, setType: type, ...toFailureFields(isToFailure(set)), isGhost: false }));
     confirmedSuggestionRef.current = { key: `${exercise?.id ?? ''}|${Math.max(0, loggedSets.length - 1)}`, weight, reps };
   }
 
@@ -3609,6 +3611,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
               reps: draft.reps ?? cs.reps,
               rir: draft.rir ?? cs.rir,
               setType: draft.setType || cs.setType,
+              ...toFailureFields(isToFailure(draft)),
               // Lead fix (Stage 15 review): a draft is USER-TYPED work from a
               // previous app run, never the app's own suggestion. Clearing
               // the ghost flag here keeps the untouched-ghost re-seed effect
@@ -3748,6 +3751,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         reps: currentSet.reps,
         rir: currentSet.rir,
         setType: currentSet.setType,
+        ...carryToFailure(currentSet),
         // The lined-up warm-ups still to come travel with the warm-up entry.
         ...(warmupQueue && warmupQueue.exerciseId === exercise.id
           ? { warmupQueue: { rows: warmupQueue.rows, resume: warmupQueue.resume } }
@@ -3911,6 +3915,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         failed: false,
         notes: effectiveNotes,
         isAmrap: currentSet.setType === 'amrap',
+        ...carryToFailure(currentSet),
         leftReps: performed.leftReps,
         rightReps: performed.rightReps,
         // EL-7 (05-DECISIONS.md): stamped from structure + exercise
@@ -3971,6 +3976,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         // clean) could celebrate a record live that History never shows, and
         // a circuit set fed today's evidence that the stored history refuses.
         evidenceClass: currentSet.setType === 'warmup' ? null : currentEvidenceClass,
+        ...carryToFailure(currentSet),
       };
 
       const newLoggedSets = [...loggedSets, setData];
@@ -3978,6 +3984,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         loggedFromRef.current = loggedSets;
         setLoggedSets(newLoggedSets);
         addSetToCurrentExercise(setData);
+        // The to-failure mark is a fact about the set just logged, so it never rides on to the next one (a set type
+        // does). A warm-up logged on the way leaves the mark waiting on the working set it was put on.
+        if (isToFailure(currentSet)) setCurrentSet((cs) => ({ ...cs, ...toFailureFields(false) }));
       } else {
         // Moved on while it saved: the set goes to its own exercise, never
         // to the one now on screen.
@@ -4894,10 +4903,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const oldType = target.setType ?? target.set_type ?? 'straight';
     if (oldType === newType) return;
     const newEvidenceClass = newType === 'warmup' ? null : currentEvidenceClass;
+    // The to-failure mark belongs to a working set, so it goes with the type it was put on.
+    const unmark = isToFailure(target) ? toFailureFields(false) : {};
     try {
-      await updateWorkoutSet(target.id, { setType: newType, evidenceClass: newEvidenceClass });
+      await updateWorkoutSet(target.id, { setType: newType, evidenceClass: newEvidenceClass, ...unmark });
       bumpSessionCount('edits', activeWorkout?.id);
-      const fields = { setType: newType, evidenceClass: newEvidenceClass };
+      const fields = { setType: newType, evidenceClass: newEvidenceClass, ...unmark };
       updateSetInCurrentExercise(target.id, fields);
       setLoggedSets((prev) => prev.map((x) => (x.id === target.id ? { ...x, ...fields } : x)));
       sessionSetsRef.current = sessionSetsRef.current.map((x) => (x.id === target.id ? { ...x, ...fields } : x));
@@ -4951,6 +4962,31 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         setId: target?.id,
       });
       appAlert('Could not change set type', 'That change was not saved. Please try again.');
+    }
+  }
+
+  // ─── Mark a logged set "to failure" (founder ruling, 24 Dec 2026) ──────
+  // The mark only, on or off: the set keeps its type, its number and its
+  // record, so nothing is judged or renumbered again.
+  async function handleToggleToFailure(target, on) {
+    if (!target?.id) return;
+    const fields = toFailureFields(on);
+    try {
+      await updateWorkoutSet(target.id, fields);
+      bumpSessionCount('edits', activeWorkout?.id);
+      updateSetInCurrentExercise(target.id, fields);
+      setLoggedSets((prev) => prev.map((x) => (x.id === target.id ? { ...x, ...fields } : x)));
+      sessionSetsRef.current = sessionSetsRef.current.map((x) => (x.id === target.id ? { ...x, ...fields } : x));
+      updateLastActivity();
+      hapticsVocab.selection();
+      try { AccessibilityInfo.announceForAccessibility(on ? 'Set marked to failure' : 'To failure mark removed'); } catch (_) { /* best-effort */ }
+    } catch (e) {
+      logError('ActiveWorkoutScreen.handleToggleToFailure', e, {
+        userId: user?.id,
+        workoutId: activeWorkout?.id,
+        setId: target?.id,
+      });
+      appAlert('Could not change the mark', 'That change was not saved. Please try again.');
     }
   }
 
@@ -7129,7 +7165,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     setTableRows.push({
       weightWord,
       id: s.id ?? `logged-${i}`,
-      marker: markerForSet(s.setType ?? s.set_type, progressNum),
+      marker: markerForSet(s.setType ?? s.set_type, progressNum, isToFailure(s)),
       last: lc ? { text: lc.text, stale: lc.stale } : null,
       wells: {
         weight: weightWellText(values.weight),
@@ -7182,7 +7218,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   if (nextRowShown) setTableRows.push({
     weightWord,
     id: 'next',
-    marker: markerForSet(currentSet.setType, workingLogged + 1),
+    marker: markerForSet(currentSet.setType, workingLogged + 1, isToFailure(currentSet)),
     // Between the two sides the row itself says what its check is waiting for.
     last: perSide ? { text: 'Other side', note: true } : nextLast ? { text: nextLast.text, stale: nextLast.stale } : null,
     wells: {
@@ -7204,7 +7240,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     inputField: !editingSet ? activeInputField : null,
     // The set number is the row's options (set type, add, remove), as on every other row.
     onPressMarker: openNextRowSheet,
-    markerLabel: isWarmupEntry ? 'Warm-up options' : `Set ${workingLogged + 1} options`,
+    markerLabel: isWarmupEntry ? 'Warm-up options' : `Set ${workingLogged + 1}${isToFailure(currentSet) ? ' to failure' : ''} options`,
     onLongPressRow: openNextRowSheet,
     holdOff: inputOpen,
     // A warm-up entry is not a working set: Add adds another warm-up and Delete drops this one (slice W); a warm-up the
@@ -7282,7 +7318,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   function rowSheetTitleFor(set, warm, progressNum) {
     if (warm) return 'Warm-up';
     const type = set.setType ?? set.set_type ?? 'straight';
-    if (type === 'straight') return `Set ${progressNum}`;
+    if (type === 'straight') return `Set ${progressNum}${isToFailure(set) ? ' to failure' : ''}`;
     const label = SET_TYPE_OPTIONS.find((o) => o.value === type)?.label;
     return label ? `${label} · Set ${progressNum}` : `Set ${progressNum}`;
   }
@@ -8382,7 +8418,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           onChangeType={rowSheet?.kind === 'logged'
             ? (value) => handleChangeLoggedSetType(rowSheet.set, value)
             : rowSheet?.kind === 'next'
-              ? (value) => { hapticsVocab.selection(); setCurrentSet((cs) => ({ ...cs, setType: value })); }
+              ? (value) => { hapticsVocab.selection(); setCurrentSet((cs) => ({ ...cs, setType: value, ...toFailureFields(false) })); }
+              : undefined}
+          // "To failure" is a mark on a working set, not a type: offered under the types, on the same rows, for a working set.
+          toFailure={rowSheet?.kind === 'next' ? isToFailure(currentSet) : isToFailure(rowSheet?.set)}
+          onToggleToFailure={rowSheet?.kind === 'logged' && (rowSheet.set?.setType ?? rowSheet.set?.set_type ?? 'straight') === 'straight'
+            ? (on) => handleToggleToFailure(rowSheet.set, on)
+            : rowSheet?.kind === 'next' && (currentSet.setType ?? 'straight') === 'straight'
+              ? (on) => { hapticsVocab.selection(); setCurrentSet((cs) => ({ ...cs, ...toFailureFields(on) })); }
               : undefined}
           onAddSet={!rowSheet ? undefined
             : (rowSheet.kind === 'pending-warmup' || (rowSheet.kind === 'next' && isWarmupEntry))

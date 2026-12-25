@@ -13576,3 +13576,26 @@ How tracker food, restoring a workout and tracker setup work.
 3. Today refreshes its Nutrition row when food is written while it is on screen.
 4. "Restore previous version" leaves the Today tab (founder's request). The Train row says "Updated last time"; restore lives on the workout's own screen; the logger shows a one-off notice under its header that goes for good on dismiss, on a logged set or on restore. Restoring from inside a started workout changes the saved workout only, and finishing that session does not offer to update the workout again.
 5. The Tracker sync screen asks which tracker first, then gives numbered steps for that tracker and phone, a waiting state, a checklist of likely causes when nothing arrives, and one line on when Volyume checks. No button opens the other app. The other apps' menu names came from their public help and are not yet checked on real devices.
+
+## D317 (2026-12-24, lead's ruling under the founder's delegation; built 2026-12-25, narrowed the same day after a safety review)
+
+The weight jump line.
+
+1. A weigh-in at least 0.6 kg above the previous one, and above the trend weight, gets one calm line of two short sentences. Never a fall. It needs three earlier weigh-ins, the last of them within 14 days.
+2. The first sentence is the size of the rise. The second is at most one reason, the first of these that holds: the two weigh-ins are three or more days apart; this one was logged three hours or more later in the day than the person's usual; a hard leg session the day before (eight working sets, and no lighter than their other leg sessions). "Usual" is their own last 14 days and needs four of them.
+3. With no reason, the second sentence says one heavy or light morning moves the trend weight only a little. When the rise moved the trend by more than 0.3 kg, or is above 2.5% of body weight, that would not be true, so it is "The trend is what counts." Above 2.5% no reason is offered.
+4. Nothing about food, salt, meals, water, fat or periods, for anyone, and none of it is read. No advice, and no figure but the rise.
+5. Where: in the "Weight saved" message on Today and Body metrics, once for a weigh-in and never for an edit; on tapping its dot on the Body metrics chart; and, for a screen reader, on its row in History, because the chart's dots cannot take focus. The message is spoken once. It goes when a safety state comes on, when the screen is left, and before a delete offers Undo.
+6. Silent when: calmer coaching is on; an eating-pattern flag is open; the Wellbeing check score is positive; the person is under 18; their BMI is under 18.5 at the previous weigh-in, the trend weight, the new weigh-in or the latest one; any saved goal is to gain weight, is not known or is missing; the latest saved weekly review carries the eating-pattern lockout or its lifting, rapid loss, the energy floor or a failed diary read; there is no saved weekly review; there is no saved profile, age or height; Today is keeping its own weigh-in figure back; or the profile, weights, goal, flag, calmer coaching setting, score or review cannot be read. An unanswered Wellbeing check does not silence it.
+7. The state is read after the save and again after the training log. No target, floor, gate or coaching decision reads the line.
+
+## D318 (2026-12-24, founder's ruling; built 2026-12-25)
+
+A set may be marked "to failure".
+
+1. The founder's ruling: the mark only. No effort picker, and no RPE or reps in reserve to enter.
+2. It is a mark on a working set, not a set type. It sits under the set types in the set's own sheet in the logger, and in the same menu on Edit workout, for working sets only. One tap puts it on and the same tap takes it off. Changing the set's type takes it off. It never carries over to the next set.
+3. The coach decides exactly as before. The set stays a working set for volume, progression and records, and no engine module reads the mark. A test runs the engine on the same workouts with and without it and compares every answer.
+4. Storage, with no migration: the mark is `workout_sets.amrap_reps` = 1 on a working set. The column's name does not describe this use. It was in the local and cloud tables from the start and no build ever wrote a value to it, so older builds carry the mark without showing it. A set type of its own was refused because the engine leaves out types it does not know; `failed` because it means "not completed" and takes a set out of the records; `is_amrap` because it stays on an AMRAP set that was changed back to Working. Only `src/lib/toFailure.js` knows the column.
+5. Shown as F in the set number's place in the logger, and as "to failure" on the workout summary, past workouts, the exercise's history, the text sent to an AI app and a new last column, `to_failure`, in the workout CSV. The share image, Community posts and the coach report list no set types, so they do not carry it.
+6. Imports: a Hevy failure set is now a working set with the mark, where it used to become AMRAP. A Strong set tagged F gets the mark too. Sets imported as AMRAP before this cannot be told from real ones and stay as they are.

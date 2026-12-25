@@ -259,3 +259,29 @@ describe('a set that breaks several records (LOC-1167)', () => {
     expect(types(5.5)).not.toContain('best_weight_at_reps');
   });
 });
+
+// Founder ruling, 24 Dec 2026: a working set may be marked "to failure". The history cell says so beside the reps, drawn and
+// spoken, and never mixes it up with a set that was not completed.
+describe('the history set cell and the to-failure mark', () => {
+  const { SetCell } = require('../parts');
+  function cell(set, props = {}) {
+    let tree;
+    TestRenderer.act(() => { tree = TestRenderer.create(React.createElement(SetCell, { set, number: 2, units: 'kg', ...props })); });
+    const label = tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessible && n.props.accessibilityLabel)[0].props.accessibilityLabel;
+    const drawn = JSON.stringify(tree.toJSON());
+    TestRenderer.act(() => tree.unmount());
+    return { drawn, label: label.replace(/\s/g, ' ') };
+  }
+
+  test('a marked set says it, drawn and spoken', () => {
+    const { drawn, label } = cell({ weight: 60, reps: 8, rir: null, failed: false, toFailure: true });
+    expect(label).toBe('Set 2, 60 kg for 8 reps, to failure');
+    expect(drawn).toContain(' · to failure');
+    expect(drawn).not.toContain('not completed');
+  });
+
+  test('a marked plank says it too; a plain set says nothing', () => {
+    expect(cell({ weight: 0, reps: 45, toFailure: true }, { kind: 'duration' }).label).toBe('Set 2, 0:45, to failure');
+    expect(cell({ weight: 60, reps: 8, rir: null }).drawn).not.toContain('failure');
+  });
+});

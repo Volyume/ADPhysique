@@ -187,3 +187,47 @@ describe('Toast hide(key) (audit A6)', () => {
   });
 });
 
+// The keyed weight jump message (D317): a delete straight after a saved jump shows its Undo now, not after the eight
+// seconds the jump message would have held, and the message is spoken once, as it appears.
+describe('the weight jump message', () => {
+  const mockAnnounce = jest.fn();
+  let toast;
+  const Holder = () => { toast = useToast(); return null; };
+  const JUMP = 'Weight saved. Up 0.9 kg on yesterday. The two weigh-ins are days apart.';
+  const { JUMP_TOAST_KEY, JUMP_TOAST_MS } = require('../../lib/weightJumpFacts');
+  const jumpOptions = { variant: 'success', duration: JUMP_TOAST_MS, key: JUMP_TOAST_KEY, announce: true };
+  let tree;
+  const drawn = () => JSON.stringify(tree.toJSON());
+  const wait = (ms) => act(() => { jest.advanceTimersByTime(ms); });
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    mockAnnounce.mockClear();
+    mockAccessibilityInfo.announceForAccessibility = mockAnnounce;
+    act(() => { tree = create(<ToastProvider><Holder /></ToastProvider>); });
+  });
+  afterEach(() => { act(() => tree.unmount()); jest.useRealTimers(); delete mockAccessibilityInfo.announceForAccessibility; });
+
+  test('taken away first, the Undo is up within half a second and can be pressed', () => {
+    const undo = jest.fn();
+    act(() => { toast.show(JUMP, jumpOptions); });
+    wait(500);
+    expect(drawn()).toContain(JUMP);
+    act(() => { toast.hide(JUMP_TOAST_KEY); toast.show('Entry deleted.', { variant: 'undo', action: { label: 'Undo', onPress: undo } }); });
+    wait(500);
+    expect(drawn()).toContain('Entry deleted.');
+    expect(drawn()).not.toContain(JUMP);
+    act(() => { tree.root.findAll((n) => n.props.accessibilityLabel === 'Undo' && n.props.onPress)[0].props.onPress(); });
+    expect(undo).toHaveBeenCalledTimes(1);
+  });
+
+  test('spoken once, as it is shown; an ordinary saved message is still left to its screen', () => {
+    act(() => { toast.show('Weight saved.', { variant: 'success' }); toast.show(JUMP, jumpOptions); });
+    wait(100);
+    expect(mockAnnounce).not.toHaveBeenCalled();
+    wait(4000);
+    expect(mockAnnounce.mock.calls).toEqual([[JUMP]]);
+    wait(9000);
+    expect(mockAnnounce).toHaveBeenCalledTimes(1);
+  });
+});

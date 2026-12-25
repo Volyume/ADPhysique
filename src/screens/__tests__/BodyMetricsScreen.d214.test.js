@@ -41,18 +41,21 @@ let mockNavigation;
 const mockCaptured = { chart: null, legend: null, picker: null };
 const mockAlert = jest.fn();
 const mockToastShow = jest.fn();
+const mockToastHide = jest.fn();
 
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(),
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
   NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
 }));
-jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children }));
+jest.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: ({ children }) => children, useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
 jest.mock('zustand/react/shallow', () => ({ useShallow: (fn) => fn }));
 jest.mock('../../store/useAppStore', () => ({
   __esModule: true,
-  default: jest.fn((selector) => selector(mockStore)),
+  default: Object.assign(jest.fn((selector) => selector(mockStore)), { getState: () => mockStore }),
 }));
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb) => { require('react').useEffect(() => cb(), [cb]); },
@@ -171,7 +174,7 @@ jest.mock('../../components/VolyumeChart', () => {
   };
 });
 jest.mock('../../components/AppAlert', () => ({ appAlert: (...args) => mockAlert(...args) }));
-jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: (...args) => mockToastShow(...args) }) }));
+jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: (...args) => mockToastShow(...args), hide: (...args) => mockToastHide(...args) }) }));
 jest.mock('../../lib/database', () => ({
   logBodyMetric: jest.fn(),
   updateBodyMetric: jest.fn(),
@@ -180,6 +183,8 @@ jest.mock('../../lib/database', () => ({
   getMorningWeights: jest.fn(),
   getOpenEdPatternFlag: jest.fn(),
   getWorkoutSetsSince: jest.fn(),
+  getAllWorkouts: jest.fn(async () => []),
+  getWorkoutSetsForWorkoutIds: jest.fn(async () => []),
   getExerciseLookup: jest.fn(),
   updateMorningWeightById: jest.fn(),
   deleteMorningWeightById: jest.fn(),
@@ -191,7 +196,7 @@ jest.mock('../../lib/database', () => ({
 }));
 jest.mock('../../lib/food/db', () => ({ getRecentIntakeSummary: jest.fn() }));
 jest.mock('../../lib/sync', () => ({ syncAll: jest.fn(() => Promise.resolve()) }));
-jest.mock('../../lib/effectiveMaintenanceService', () => ({ resolveEffectiveMaintenanceForUser: jest.fn() }));
+jest.mock('../../lib/effectiveMaintenanceService', () => ({ ...jest.requireActual('../../lib/effectiveMaintenanceService'), resolveEffectiveMaintenanceForUser: jest.fn() }));
 jest.mock('../../lib/errorLog', () => ({ logError: jest.fn(), logWarn: jest.fn(), logInfo: jest.fn() }));
 jest.mock('../../lib/engineTelemetry', () => ({ track: jest.fn(() => Promise.resolve()) }));
 jest.mock('../../lib/telemetry/firsts', () => ({ trackFirst: jest.fn(() => Promise.resolve()) }));
@@ -209,6 +214,8 @@ import { DAY_ZERO_LINE } from '../../lib/bodyMetricsDisplay';
 import { buildExerciseLookup } from '../../lib/exercise/lookup';
 import { FUTURE_DATE_MESSAGE, BODY_WEIGHT_RANGE_MESSAGE } from '../../lib/bodyMetricValidate';
 import { localDayKey } from '../../lib/dayKey';
+import { forgetJumpsSaid } from '../../lib/weightJumpFacts';
+import { markEdFlagOpened, markEdFlagClosed } from '../../lib/safetyRaised';
 import { resolveTheme } from '../../styles/theme';
 
 // The in-memory store behind the repo's AsyncStorage double (root __mocks__).
@@ -315,7 +322,8 @@ function setup(over = {}) {
   // D218: the screen reads the shared exercise lookup; built here from the
   // fixture's rows with the real builder.
   db.getExerciseLookup.mockImplementation(async () => buildExerciseLookup(s.exercises));
-  db.getUserBodyProfile.mockResolvedValue(null);
+  db.getUserBodyProfile.mockResolvedValue(s.profile ?? null);
+  db.getAllWorkouts.mockResolvedValue([]);
   db.getLatestBodyComposition.mockResolvedValue(null);
   db.logBodyMetric.mockResolvedValue('new-id');
   db.updateBodyMetric.mockResolvedValue(true);
@@ -1076,5 +1084,169 @@ describe('the stone and pounds boxes', () => {
     expect(db.logBodyMetric).not.toHaveBeenCalled();
     await typeInto(tree, 'Weight in kilograms', '80');
     expect(visible(tree).join(' ')).not.toContain(BODY_WEIGHT_RANGE_MESSAGE);
+  });
+});
+
+// The weight jump line (D317): said as the weigh-in is saved, on tapping its dot and on its History row, and absent
+// whenever it is withheld.
+describe('the weight jump line', () => {
+  const ReactNative = require('react-native');
+  const realInfo = ReactNative.AccessibilityInfo;
+  const jumped = () => steadyMorning().map((r) => (r.id === 'm0' ? { ...r, weightKg: 83.3 } : r));
+  const LINE = /^Up 0\.9 kg on yesterday\. One heavy or light morning moves the trend weight only a little\.$/;
+  const PERSON = { weightKg: 82, scoffScore: 0, trainingPhase: 'cut' };
+  const SAVED = { dateOfBirth: '1990-05-01', heightCm: 178, scoffScore: 0 };
+  const REVIEW = { weekStart: at(10), heldDecisions: [] };
+  const mountJump = (over = {}) => mount({ morning: jumped(), userProfile: PERSON, profile: SAVED, coach: REVIEW, targets: { goal: 'mild_cut' }, ...over });
+  const saveToday = async (tree) => {
+    await press(tree, 'Log weight');
+    await typeInto(tree, 'Weight in kilograms', '83.3');
+    await press(tree, 'Save entry');
+    await settle();
+  };
+  const said = () => mockToastShow.mock.calls.map((c) => plain(c[0]));
+  const tapLast = async () => {
+    const { chart } = mockCaptured;
+    await act(async () => { await chart.onPointPress?.(chart.data.length - 1); });
+    await settle();
+  };
+  const rowLabels = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && /^Edit weigh-in/.test(n.props?.accessibilityLabel ?? '')).map((n) => plain(n.props.accessibilityLabel));
+  let announce;
+  beforeEach(() => {
+    forgetJumpsSaid();
+    announce = jest.fn();
+    ReactNative.AccessibilityInfo = { ...realInfo, announceForAccessibility: announce };
+  });
+  afterEach(() => { ReactNative.AccessibilityInfo = realInfo; });
+
+  test('is said once the weigh-in is saved, and an ordinary weigh-in says nothing new', async () => {
+    const { tree } = await mountJump();
+    await saveToday(tree);
+    expect(said()).toHaveLength(1);
+    expect(said()[0]).toMatch(/^Weight saved\. /);
+    expect(said()[0].replace('Weight saved. ', '')).toMatch(LINE);
+    // Keyed, so it can be taken away; spoken by the toast itself as it appears, so not a second time from here.
+    expect(mockToastShow.mock.calls[0][1]).toEqual({ variant: 'success', duration: 8000, key: 'weight-jump', announce: true });
+    expect(announce).not.toHaveBeenCalled();
+    mockToastShow.mockClear();
+    forgetJumpsSaid();
+    const steady = await mountJump({ morning: null });
+    await saveToday(steady.tree);
+    expect(said()).toEqual([]);
+  });
+
+  test('is not repeated when that weigh-in is saved again or edited', async () => {
+    const { tree } = await mountJump();
+    await saveToday(tree);
+    await saveToday(tree);
+    expect(said()).toHaveLength(1);
+    forgetJumpsSaid(); // an app opened again has no memory of it: an edit stays silent all the same
+    await press(tree, rowLabels(tree)[0]);
+    await typeInto(tree, 'Weight in kilograms', '83.4');
+    await press(tree, 'Save changes');
+    expect(db.updateMorningWeightById).toHaveBeenCalled();
+    expect(said()).toHaveLength(1);
+  });
+
+  test('opens on tapping that dot, spoken once, and no other dot opens anything', async () => {
+    const { tree } = await mountJump();
+    await act(async () => { await mockCaptured.chart.onPointPress(0); });
+    await settle();
+    expect(visible(tree).some((t) => LINE.test(t))).toBe(false);
+    await tapLast();
+    expect(visible(tree).some((t) => LINE.test(t))).toBe(true);
+    expect(visible(tree)).toContain('83.3 kg');
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(plain(announce.mock.calls[0][0])).toMatch(LINE);
+  });
+
+  test('is on that weigh-in\'s History row for a screen reader, and on no other row', async () => {
+    const { tree } = await mountJump({ morning: jumped().map((r) => (r.id === 'm0' ? r : { ...r, weightKg: 82.4 })) });
+    const withLine = rowLabels(tree).filter((l) => /Up /.test(l));
+    expect(withLine).toHaveLength(1);
+    expect(withLine[0]).toMatch(/^Edit weigh-in\. Thu 17 Sep, 83\.3 kg\. Up 0\.9 kg on yesterday\. One heavy or light morning/);
+  });
+
+  test.each([
+    ['an open flag', { flagRead: () => Promise.resolve({ id: 'f' }) }],
+    ['a failed flag read', { flagRead: () => Promise.reject(new Error('x')) }],
+    ['calmer coaching', { wellbeing: 'calm' }],
+    ['a concerning Wellbeing check score', { userProfile: { ...PERSON, scoffScore: 2 } }],
+  ])('%s: the dots take no tap and a save says nothing', async (name, over) => {
+    const { tree } = await mountJump(over);
+    if (hasLabel(tree, 'Continue')) await press(tree, 'Continue');
+    expect(mockCaptured.chart.onPointPress).toBeNull();
+    await saveToday(tree);
+    expect(said()).toEqual([]);
+    expect(visible(tree).some((t) => /^Up /.test(t))).toBe(false);
+    expect(rowLabels(tree).some((l) => /Up /.test(l))).toBe(false);
+  });
+
+  test.each([
+    ['a goal to gain weight', { targets: { goal: 'lean_gain' } }],
+    ['a review with a safety hold', { coach: { ...REVIEW, heldDecisions: [{ type: 'ed_pattern_lockout' }] } }],
+    ['no height', { profile: { ...SAVED, heightCm: null } }],
+  ])('%s: a save, a tap and the History row all say nothing', async (name, over) => {
+    const { tree } = await mountJump(over);
+    await saveToday(tree);
+    await tapLast();
+    expect(said()).toEqual([]);
+    expect(visible(tree).some((t) => LINE.test(t))).toBe(false);
+    expect(rowLabels(tree).length).toBeGreaterThan(0);
+    expect(rowLabels(tree).some((l) => /Up /.test(l))).toBe(false);
+  });
+
+  test('a flag the save itself raises keeps the line back', async () => {
+    let open = null;
+    const { tree } = await mountJump({ flagRead: () => Promise.resolve(open) });
+    db.logBodyMetric.mockImplementation(async () => { open = { id: 'f' }; return 'new-id'; });
+    await saveToday(tree);
+    expect(said()).toEqual([]);
+  });
+
+  test('a flag that opens while it is up takes the message and the sheet away', async () => {
+    const { tree } = await mountJump();
+    await saveToday(tree);
+    await tapLast();
+    expect(visible(tree).some((t) => LINE.test(t))).toBe(true);
+    mockToastHide.mockClear();
+    try {
+      await act(async () => { markEdFlagOpened('u1'); });
+      await settle();
+      expect(mockToastHide).toHaveBeenCalledWith('weight-jump');
+      expect(visible(tree).some((t) => LINE.test(t))).toBe(false);
+    } finally { await act(async () => { markEdFlagClosed('u1'); }); }
+  });
+
+  test('a delete takes the message away before it offers Undo', async () => {
+    const { tree } = await mountJump();
+    await saveToday(tree);
+    const order = [];
+    mockToastHide.mockImplementation((k) => order.push(`hide ${k}`));
+    mockToastShow.mockImplementation((m) => order.push(m));
+    await press(tree, rowLabels(tree)[0]);
+    await press(tree, 'Delete this entry');
+    expect(order.slice(-2)).toEqual(['hide weight-jump', 'Entry deleted.']);
+    mockToastHide.mockReset();
+    mockToastShow.mockReset();
+  });
+
+  test.each([
+    ['the page is still reloading after the save', () => db.getUserBodyProfile],
+    ['the line is still being read', () => db.getAllWorkouts],
+  ])('a delete while %s leaves it unsaid', async (name, readOf) => {
+    const { tree } = await mountJump();
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    let logged = false;
+    db.logBodyMetric.mockImplementation(async () => { logged = true; return 'new-id'; });
+    readOf().mockImplementation(async () => { if (logged) await held; return name.startsWith('the page') ? SAVED : []; });
+    await saveToday(tree);
+    expect(said()).toEqual([]);
+    await press(tree, rowLabels(tree)[0]);
+    await press(tree, 'Delete this entry');
+    await act(async () => { release(); });
+    await settle();
+    expect(said()).toEqual(['Entry deleted.']);
   });
 });

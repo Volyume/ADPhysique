@@ -21,7 +21,7 @@
  * logged number: the check is the only thing that logs (piece 3's data rule).
  *
  * Props
- *   marker     'W' (warm-up), 'F' (failure set), a drop, myo-reps, rest-pause
+ *   marker     'W' (warm-up), 'F' (a working set marked to failure), a drop, myo-reps, rest-pause
  *              or AMRAP letter, or the set number. Plain text like the numbers
  *              (F-209), never a badge
  *   last       { text, stale } | null. Last session's set at this position.
@@ -120,7 +120,7 @@ const COMPLETE_SET_TEST_ID = 'volyume-btn-complete-set';
 // The marker letters: the screen stamps a letter for every set type but a
 // working set, which carries its number.
 const MARKER_NAMES = Object.freeze({
-  W: 'warm-up', F: 'failure set', D: 'drop set', M: 'myo-reps set', R: 'rest-pause set', A: 'AMRAP set',
+  W: 'warm-up', F: 'set to failure', D: 'drop set', M: 'myo-reps set', R: 'rest-pause set', A: 'AMRAP set',
 });
 function markerName(marker) {
   return MARKER_NAMES[marker] ?? `set ${marker}`;

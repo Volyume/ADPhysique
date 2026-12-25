@@ -17,6 +17,7 @@
  * for it (register F-172, F-228: "not shown in approved PNGs").
  */
 import { SET_TYPE_OPTIONS } from '../lib/setTypes';
+import { isToFailure, toFailureFields, TO_FAILURE_LABEL } from '../lib/toFailure';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -59,6 +60,7 @@ import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 const S = redesignTokens.space;
 
 const TYPE_LABELS = Object.fromEntries(SET_TYPE_OPTIONS.map((o) => [o.value, o.label]));
+const typeLabelOf = (s) => (isToFailure(s) ? TO_FAILURE_LABEL : TYPE_LABELS[s.setType]);
 
 // Which boxes a set of this exercise type has, and what each is called.
 function fieldsFor(exerciseType, units) {
@@ -228,11 +230,20 @@ export default function SessionEditScreen({ navigation, route }) {
   function openTypeMenu(s, position, exName) {
     menuRef.current?.open({
       title: `${exName}, set ${position}`,
-      items: SESSION_SET_TYPES.map((type) => ({
-        icon: s.setType === type ? 'checkmark' : 'ellipse-outline',
-        label: TYPE_LABELS[type],
-        onPress: () => patchSet(s.key, { setType: type }),
-      })),
+      items: [
+        ...SESSION_SET_TYPES.map((type) => ({
+          icon: s.setType === type ? 'checkmark' : 'ellipse-outline',
+          label: TYPE_LABELS[type],
+          onPress: () => patchSet(s.key, { setType: type, ...(type === s.setType ? {} : toFailureFields(false)) }),
+        })),
+        // A mark on a working set, not a type of its own: the same row puts it on and takes it off.
+        ...(s.setType === 'straight' ? [{
+          icon: isToFailure(s) ? 'checkbox' : 'square-outline',
+          // The menu speaks an item's label and nothing else, so the label says which way the tap goes.
+          label: isToFailure(s) ? 'Remove the to failure mark' : 'Mark to failure',
+          onPress: () => patchSet(s.key, toFailureFields(!isToFailure(s))),
+        }] : []),
+      ],
     });
   }
 
@@ -376,10 +387,10 @@ export default function SessionEditScreen({ navigation, route }) {
                 return (
                   <View key={s.key} style={[styles.setRow, line]}>
                     <View style={styles.setHead}>
-                      <Press label={`${label} type, ${TYPE_LABELS[s.setType]}. Change`} onPress={() => openTypeMenu(s, position, g.name)} style={styles.typeTarget}>
+                      <Press label={`${label} type, ${typeLabelOf(s)}. Change`} onPress={() => openTypeMenu(s, position, g.name)} style={styles.typeTarget}>
                         <Type role="labelStrong">{label}</Type>
                         {/* Design round 4 (2026-12-20, X-008): a tag only when the set is not a working set; the type is still one tap away. */}
-                        {s.setType !== 'straight' ? <Type role="detail" tone="muted">{TYPE_LABELS[s.setType]}</Type> : null}
+                        {s.setType !== 'straight' || isToFailure(s) ? <Type role="detail" tone="muted">{typeLabelOf(s)}</Type> : null}
                       </Press>
                       <Press label={`Remove ${label} of ${g.name}`} onPress={() => removeSet(s)} style={styles.iconTarget}>
                         <Icon name="close" role={glyph > 1 ? 'inline' : 'control'} scale={glyph} tight={glyph > 1} color={t.colors.textSecondary} />

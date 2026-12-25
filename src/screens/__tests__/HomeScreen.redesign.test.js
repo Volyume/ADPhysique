@@ -232,10 +232,11 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 const mockToastShow = jest.fn();
+const mockToastHide = jest.fn();
 jest.mock('../../components/Toast', () => {
   const React = require('react');
   return {
-    useToast: () => ({ show: mockToastShow, hide: jest.fn() }),
+    useToast: () => ({ show: mockToastShow, hide: mockToastHide }),
     ToastProvider: ({ children }) => children,
     default: props => React.createElement('Toast', props),
   };
@@ -390,6 +391,7 @@ const AsyncStorage = require('@react-native-async-storage/async-storage').defaul
 // canStillTrial, trialEndsAtMs, daysRemaining, buildFreeCoachLine,
 // detectDifferentialTrigger) are retired with them.
 const DEFAULT_DB = {
+  getUserBodyProfile: async () => null,
   getActivePlan: async () => null,
   getRoutinesForPlan: async () => [],
   getCurrentMesocycleWeek: async () => null,
@@ -1166,6 +1168,54 @@ describe('Today, redesigned: a failed save (S11)', () => {
     expect(mockToastShow).toHaveBeenCalledWith('Could not save your weight. Please try again.', { variant: 'error' });
     expect(mockToastShow).not.toHaveBeenCalledWith('Weight saved.', expect.anything());
     expect(flattenText(tree)).toContain('Morning weight'); // the row is back, not a logged weight
+  });
+});
+
+describe('Today, redesigned: the weight jump line on a saved weigh-in', () => {
+  const at = (ago) => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ago, 7, 5).getTime(); };
+  const rows = (kg) => [...Array.from({ length: 10 }, (_, i) => ({ id: `w${i}`, weightKg: 82, loggedAt: at(10 - i) })), { id: 'now', weightKg: kg, loggedAt: at(0) }];
+  async function save({ kg = 82.9, profile = {}, db = {}, calm = false } = {}) {
+    mockToastShow.mockClear();
+    mockToastHide.mockClear();
+    require('../../lib/weightJumpFacts').forgetJumpsSaid();
+    if (calm) await AsyncStorage.setItem('@volyume_wellbeing_mode', 'calm');
+    useAppStore.setState({ ...PRO_USER, userProfile: { ...PRO_USER.userProfile, goal: 'mild_cut', trainingPhase: 'cut', ...profile } });
+    applyFixture({
+      db: { ...withPlan(), logMorningWeight: async () => 'now', getMorningWeights: async () => rows(kg), getLatestCoachOutput: async () => ({ weekStart: at(10), heldDecisions: [] }), getUserBodyProfile: async () => ({ dateOfBirth: '1990-05-01', heightCm: 178 }), ...db },
+      lib: { resolveProgrammePosition: programmePosition(null) },
+    });
+    const { tree } = await mountHome({});
+    await TestRenderer.act(async () => { byLabel(tree, 'Log morning weight')[0].props.onPress(); });
+    const field = hosts(tree, (n) => n.props?.accessibilityLabel === 'Morning weight in kg' && 'value' in n.props)[0];
+    await TestRenderer.act(async () => { field.props.onChangeText(String(kg)); });
+    await TestRenderer.act(async () => { byLabel(tree, 'Save weight').filter((n) => typeof n.props.onPress === 'function')[0].props.onPress(); });
+    for (let i = 0; i < 8; i += 1) await TestRenderer.act(async () => { await new Promise((r) => setImmediate(r)); }); // eslint-disable-line no-await-in-loop
+    return mockToastShow.mock.calls.map((c) => String(c[0]).replace(/[\u00a0\u202f]/g, ' '));
+  }
+  test('a jump is explained in the saved message, which stays long enough to read', async () => {
+    const said = await save();
+    expect(said).toHaveLength(1);
+    expect(said[0]).toMatch(/^Weight saved\. Up 0\.9 kg on yesterday\. /);
+    expect(mockToastShow.mock.calls[0][1]).toEqual({ variant: 'success', duration: 8000, key: 'weight-jump', announce: true });
+  });
+  test('it goes the moment a safety state comes on', async () => {
+    await save();
+    mockToastHide.mockClear();
+    await TestRenderer.act(async () => { useAppStore.setState({ userProfile: { ...useAppStore.getState().userProfile, scoffScore: 2 } }); });
+    expect(mockToastHide).toHaveBeenCalledWith('weight-jump');
+  });
+  test.each([
+    ['an ordinary weigh-in', { kg: 82.2 }],
+    ['calmer coaching', { calm: true }],
+    ['a positive Wellbeing check score', { profile: { scoffScore: 2 } }],
+    ['a goal to gain weight', { profile: { goal: 'lean_gain', trainingPhase: 'lean_gain' } }],
+    ['no height saved', { db: { getUserBodyProfile: async () => ({ dateOfBirth: '1990-05-01', heightCm: null }) } }],
+    ['a review with rapid loss', { db: { getLatestCoachOutput: async () => ({ weekStart: at(10), heldDecisions: [], rapidWeightLossFlag: true }) } }],
+    ['an open flag', { db: { getOpenEdPatternFlag: async () => ({ id: 'f' }) } }],
+    ['a failed flag read', { db: { getOpenEdPatternFlag: async () => { throw new Error('x'); } } }],
+    ['Today\'s own facts not loading, so its row holds the figure back', { db: { getMorningWeightsLast14Days: async () => null } }],
+  ])('%s: the plain message only', async (name, over) => {
+    expect(await save(over)).toEqual(['Weight saved.']);
   });
 });
 

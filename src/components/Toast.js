@@ -168,6 +168,8 @@ export function ToastProvider({ children }) {
       // hide(key), for example an Undo toast whose change was committed by
       // something other than the toast running out (audit A6).
       key: options.key || null,
+      // Say it aloud as it appears, for a message no screen announces itself (Undo and failures always are).
+      announce: !!options.announce,
     };
     // Growth telemetry (2026-10-19): an error toast is a failure the person saw.
     if (variant === 'error') {
@@ -235,7 +237,7 @@ export function ToastProvider({ children }) {
   // toast is a new one, so TalkBack said nothing when a food was deleted. Other toasts are left alone: several screens
   // already announce their own success.
   useEffect(() => {
-    if (!current || (current.variant !== 'undo' && current.variant !== 'error')) return;
+    if (!current || (current.variant !== 'undo' && current.variant !== 'error' && !current.announce)) return;
     const offer = current.action?.label ? `${current.action.label} is available.` : '';
     const said = /[.!?]$/.test(current.message) ? current.message : `${current.message}.`;
     AccessibilityInfo?.announceForAccessibility?.([said, offer].filter(Boolean).join(' '));

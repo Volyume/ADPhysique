@@ -433,12 +433,12 @@ describe('SetRow set states (F-188, F-189)', () => {
     expect(byLabel(render({ check: 'logged' }), 'Set 2 logged')).toHaveLength(1);
     expect(byLabel(render({ check: 'pending' }), 'Set 2 not logged yet')).toHaveLength(1);
     expect(byLabel(render({ marker: 'W', check: 'logged' }), 'Warm-up logged')).toHaveLength(1);
-    expect(byLabel(render({ marker: 'F', check: 'pending' }), 'Failure set not logged yet')).toHaveLength(1);
+    expect(byLabel(render({ marker: 'F', check: 'pending' }), 'Set to failure not logged yet')).toHaveLength(1);
   });
 
   test('labels name the set kind', () => {
     expect(byLabel(render({ marker: 'W' }), 'Log warm-up')).toHaveLength(1);
-    expect(byLabel(render({ marker: 'F' }), 'Log failure set')).toHaveLength(1);
+    expect(byLabel(render({ marker: 'F' }), 'Log set to failure')).toHaveLength(1);
     expect(byLabel(render({ marker: 'D' }), 'Log drop set')).toHaveLength(1);
     expect(byLabel(render({ marker: 'M' }), 'Log myo-reps set')).toHaveLength(1);
     expect(byLabel(render({ marker: 'R' }), 'Log rest-pause set')).toHaveLength(1);
@@ -616,9 +616,9 @@ describe('SetRow marker', () => {
     expect(onPressMarker).toHaveBeenCalledWith();
   });
 
-  test('the spoken names: warm-up, failure set, drop set and the rest', () => {
+  test('the spoken names: warm-up, set to failure, drop set and the rest', () => {
     expect(byLabel(render({ marker: 'W', onPressMarker: () => {} }), 'Set type for warm-up')).toHaveLength(1);
-    expect(byLabel(render({ marker: 'F', onPressMarker: () => {} }), 'Set type for failure set')).toHaveLength(1);
+    expect(byLabel(render({ marker: 'F', onPressMarker: () => {} }), 'Set type for set to failure')).toHaveLength(1);
     expect(byLabel(render({ marker: 'D', onPressMarker: () => {} }), 'Set type for drop set')).toHaveLength(1);
     expect(byLabel(render({ marker: 'M', onPressMarker: () => {} }), 'Set type for myo-reps set')).toHaveLength(1);
     expect(byLabel(render({ marker: 'R', onPressMarker: () => {} }), 'Set type for rest-pause set')).toHaveLength(1);

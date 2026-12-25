@@ -131,6 +131,14 @@ describe('the workout_sets upsert with the flag OFF (as shipped)', () => {
     for (const row of requests()[0]) expect(hasKey(row)).toBe(false);
   });
 
+  test('a set marked to failure (lib/toFailure.js) goes up in the column the cloud has always had, still a working set', async () => {
+    db.getWorkoutSetsForWorkout.mockResolvedValue([mkSet('s1', 1, { amrapReps: 1 }), mkSet('s2', 1)]);
+
+    await bulkUploadLocalData('cloud-uid', 'local-user');
+
+    expect(requests()[0].map((r) => [r.set_type, r.failed, r.is_amrap, r.amrap_reps])).toEqual([['straight', false, false, 1], ['straight', false, false, null]]);
+  });
+
   test('every other field of a pushed set is unchanged', async () => {
     db.getWorkoutSetsForWorkout.mockResolvedValue([mkSet('s1', 1)]);
 

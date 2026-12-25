@@ -44,6 +44,9 @@ describe('describeSet (F-233)', () => {
 
 describe('setTypeWord', () => {
   test.each([
+    [{ setType: 'straight', amrapReps: 1 }, 'To failure'],
+    [{ set_type: 'straight', amrap_reps: 1, evidence_class: 'circuit' }, 'To failure, Circuit'],
+    [{ setType: 'dropset', amrapReps: 1 }, 'Drop set'],
     [{ setType: 'warmup' }, 'Warm-up'],
     [{ set_type: 'dropset' }, 'Drop set'],
     [{ setType: 'myo_reps' }, 'Myo-reps'],

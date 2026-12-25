@@ -35,6 +35,7 @@ import {
   exerciseNameFor, resolveExerciseFor, exerciseTypeOf, loadSemanticsOf,
 } from './exercise/lookup';
 import { creditedMuscles } from './volumeLogged';
+import { carryToFailure } from './toFailure';
 
 /** How many names a History card or a route param carries. */
 export const SESSION_CARD_NAME_COUNT = 4;
@@ -139,6 +140,7 @@ export function groupSessionExercises(sets, lookup) {
       setType,
       evidenceClass: s.evidenceClass ?? s.evidence_class ?? null,
       exerciseType: group.exerciseType,
+      ...carryToFailure(s),
     });
     group.rows.push(s);
     if (setType !== 'warmup') group.workingSetCount += 1;

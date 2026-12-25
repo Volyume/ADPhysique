@@ -45,7 +45,7 @@ function makeDb() {
       } else if (/INSERT INTO workouts/i.test(sql)) {
         mockRows.workouts.push({ id: params[0], user_id: params[1], started_at: params[2] });
       } else if (/INSERT INTO workout_sets/i.test(sql)) {
-        expect(params).toHaveLength(13);
+        expect(params).toHaveLength(14); // 25 Dec 2026: the to-failure mark, last, so every index above holds
         mockRows.workout_sets.push({
           id: params[SET_PARAM.id],
           workout_id: params[SET_PARAM.workoutId],

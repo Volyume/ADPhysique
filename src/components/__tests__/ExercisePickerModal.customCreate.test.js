@@ -275,15 +275,17 @@ describe('P-1 add mode picks several exercises in one visit', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  test('a row reports "selected" once ticked, a second tap un-ticks, and the row stays in place', async () => {
+  // Re-pinned 2026-12-25: founder request for tick boxes; each multi-pick row is now a checkbox whose checked state is spoken.
+  test('a row is a checkbox that reports checked once ticked, a second tap un-ticks, and the row stays in place', async () => {
     await mount({ onClose: jest.fn(), onSelect: jest.fn(), onSelectMany: jest.fn(), saveLabel: 'Add to workout' });
     const before = list().props.data.map((d) => d.id);
-    expect(rowFor('Bravo Press').state).toMatchObject({ selected: false });
+    expect(rowFor('Bravo Press').press.props.accessibilityRole).toBe('checkbox');
+    expect(rowFor('Bravo Press').state).toMatchObject({ checked: false });
     await tap('Bravo Press');
-    expect(rowFor('Bravo Press').state).toMatchObject({ selected: true });
+    expect(rowFor('Bravo Press').state).toMatchObject({ checked: true });
     expect(list().props.data.map((d) => d.id)).toEqual(before);
     await tap('Bravo Press');
-    expect(rowFor('Bravo Press').state).toMatchObject({ selected: false });
+    expect(rowFor('Bravo Press').state).toMatchObject({ checked: false });
     expect(addButton().props.accessibilityLabel).toBe('Add exercise');
   });
 
@@ -300,6 +302,41 @@ describe('P-1 add mode picks several exercises in one visit', () => {
     await tap('Delta Curl');
     await act(async () => { addButton().props.onPress(); });
     expect(onSelectMany.mock.calls[0][0].map((e) => e.id)).toEqual(['a', 'b', 'd']);
+  });
+
+  test('a muscle filter keeps the ticks, and clearing it shows the row still ticked', async () => {
+    await mount({ onClose: jest.fn(), onSelect: jest.fn(), onSelectMany: jest.fn(), saveLabel: 'Add to workout' });
+    await tap('Alpha Squat');
+    const chip = () => host((p) => p.accessibilityLabel === 'Filter by Chest' && typeof p.onPress === 'function')[0];
+    await act(async () => { chip().props.onPress(); });
+    expect(list().props.data.map((d) => d.name).filter(Boolean)).toEqual(['Bravo Press']);
+    expect(addButton().props.accessibilityLabel).toBe('Add 1 exercise');
+    await act(async () => { chip().props.onPress(); });
+    expect(rowFor('Alpha Squat').state).toMatchObject({ checked: true });
+  });
+
+  test('the About control opens the guide and ticks nothing', async () => {
+    await mount({ onClose: jest.fn(), onSelect: jest.fn(), onSelectMany: jest.fn(), saveLabel: 'Add to workout' });
+    const item = list().props.data.find((d) => d.name === 'Alpha Squat');
+    let r;
+    act(() => { r = create(list().props.renderItem({ item })); });
+    const about = r.root.findAll((n) => n.props.label === 'About Alpha Squat' && typeof n.props.onPress === 'function')[0];
+    await act(async () => { about.props.onPress(); });
+    expect(tree.root.findAll((n) => n.props.exercise?.id === 'a').length).toBeGreaterThan(0);
+    expect(rowFor('Alpha Squat').state).toMatchObject({ checked: false });
+    expect(addButton().props.accessibilityLabel).toBe('Add exercise');
+  });
+
+  test('"Use it instead?" for an exercise already ticked keeps the tick', async () => {
+    await mount({ onClose: jest.fn(), onSelect: jest.fn(), onSelectMany: jest.fn(), saveLabel: 'Add to workout' });
+    await tap('Alpha Squat');
+    await act(async () => { list().props.ListFooterComponent.props.onPress(); });
+    const name = host((p) => p.accessibilityLabel === 'New exercise name')[0];
+    await act(async () => { name.props.onChangeText('Alpha Squat'); });
+    const use = host((p) => /Use it instead/.test(p.accessibilityLabel || '') && typeof p.onPress === 'function')[0];
+    await act(async () => { use.props.onPress(); });
+    await flush();
+    expect(addButton().props.accessibilityLabel).toBe('Add 1 exercise');
   });
 
   test('closing with ticks asks nothing and discards them for the next visit', async () => {

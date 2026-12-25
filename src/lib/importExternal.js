@@ -29,6 +29,7 @@
  *   - All inserts are wrapped in a SQLite transaction so a mid-
  *     import error doesn't leave half a session on disk.
  */
+import { toFailureFields } from './toFailure';
 
 // `db` is lazy-required inside analyzeImport / runImport rather than at
 // module top so the pure parser functions (parseCSV, detectFormat,
@@ -226,6 +227,7 @@ export function parseHevy(rows) {
       exerciseName: exName,
       setIndex: parseInt(r.set_index, 10) || 0,
       setType: mapHevySetType(r.set_type),
+      ...toFailureFields(isFailureWord(r.set_type)),
       // Hevy writes the column in the units the person chose there.
       weightKg: parseNum(r.weight_kg) ?? lbToKg(parseNum(r.weight_lbs)),
       reps: parseInt(r.reps, 10) || 0,
@@ -245,9 +247,13 @@ function mapHevySetType(s) {
   const v = String(s || '').toLowerCase();
   if (v === 'warmup' || v === 'warm-up' || v === 'warm up') return 'warmup';
   if (v === 'dropset' || v === 'drop_set' || v === 'drop-set') return 'dropset';
-  if (v === 'failure' || v === 'amrap') return 'amrap';
+  if (v === 'amrap') return 'amrap';
+  // 'failure' is a working set with the to-failure mark (founder ruling, 24 Dec 2026). It used to arrive as AMRAP,
+  // which the engine reads as a different kind of set.
   return 'straight';
 }
+
+const isFailureWord = (s) => String(s || '').trim().toLowerCase() === 'failure';
 
 // ─── Strong parser ───────────────────────────────────────────────────────
 // Strong CSV is also one ROW per SET. Columns we read:
@@ -289,6 +295,8 @@ export function parseStrong(rows) {
       exerciseName: exName,
       setIndex: parseInt(r['Set Order'], 10) || 0,
       setType: 'straight',
+      // Strong writes a tagged set's letter in place of its number: F is a set to failure.
+      ...toFailureFields(/^f(ailure)?$/i.test(String(r['Set Order'] ?? '').trim())),
       weightKg: /^lb/i.test(String(r['Weight Unit'] || '').trim()) ? lbToKg(parseNum(r.Weight)) : parseNum(r.Weight),
       reps: parseInt(r.Reps, 10) || 0,
       rpe: parseNum(r.RPE),
@@ -476,13 +484,14 @@ export async function runImport(userId, parsed, analysis) {
         await d.runAsync(
           `INSERT INTO workout_sets
             (id, user_id, workout_id, exercise_id, exercise_name, set_number, set_type,
-             actual_reps, weight, rpe, notes, failed, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+             actual_reps, weight, rpe, notes, failed, created_at, updated_at, amrap_reps)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
           [
             sid, userId, wid, exerciseId, s.exerciseName, setNum, s.setType || 'straight',
             // A set with reps and no weight is stored at 0, as the logger stores a bodyweight set.
             s.reps || 0, s.weightKg ?? (s.reps > 0 ? 0 : null), s.rpe ?? null,
             s.notes || null, w.startedAt + writtenIndex, now,
+            s.amrapReps ?? null, // the to-failure mark (toFailure.js)
           ],
         );
         writtenIndex += 1;

@@ -803,3 +803,6 @@ Built, in no released build. D315 and D316; docs/ux-review.md 3.19; checklist 35
 - [ ] Engine: a planned weight rounds to a quarter kilogram, so a round pounds figure can show as 200.1 lb. Needs an engine change.
 - [ ] Delete account signs out before wiping local data; and a wipe followed by a failed sign-out. Review together.
 - [ ] None of this pass has been seen on a device yet.
+- [x] Exercise picker tick boxes (founder, 24 Dec): adding several was already in; rows are now spoken as tick boxes and "Use it instead?" no longer takes a tick off.
+- [x] Weight jump line (D317): a weigh-in that jumps up against the trend gets two short sentences, the rise and at most one reason (a gap of days, a later weigh-in, a hard leg session), as it is saved, on tapping its dot and on its History row for a screen reader. Nothing about food or the cycle. Silent for goals to gain weight, in every safety state listed in D317, and when anything it checks cannot be read. Not yet seen on a device.
+- [x] "To failure" mark (D318, founder's ruling of 24 Dec): a working set can be marked to failure from the set's own sheet, shown in the logger, summary, history, the text sent to an AI app and the CSV; Hevy and Strong failure sets import as marked working sets. The coach's decisions are unchanged. No migration. Not yet seen on a device.

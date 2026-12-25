@@ -159,7 +159,9 @@ describe('change a logged set\'s type (item 4) and renumber (item 5)', () => {
   test('the type is written through updateWorkoutSet, with the evidence class it would have been logged with', () => {
     const fn = between('async function handleChangeLoggedSetType(target, newType)', '// ─── Cluster sets');
     expect(fn).toContain("const newEvidenceClass = newType === 'warmup' ? null : currentEvidenceClass;");
-    expect(fn).toContain('await updateWorkoutSet(target.id, { setType: newType, evidenceClass: newEvidenceClass });');
+    // RE-POINTED (25 Dec 2026): the same one write also takes the to-failure mark off, since the mark belongs to a working set.
+    expect(fn).toContain('const unmark = isToFailure(target) ? toFailureFields(false) : {};');
+    expect(fn).toContain('await updateWorkoutSet(target.id, { setType: newType, evidenceClass: newEvidenceClass, ...unmark });');
     // local state updates at once, so the row marker changes
     expect(fn).toContain('updateSetInCurrentExercise(target.id, fields);');
     expect(fn).toContain('setLoggedSets((prev) => prev.map((x) => (x.id === target.id ? { ...x, ...fields } : x)));');

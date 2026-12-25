@@ -12,7 +12,8 @@
  *   - a set that carries a load and reps (`load` is set) can be drawn as the
  *     SetLockup figure, every other kind is plain text and never draws "BW ×";
  *   - the set type is a word ("Warm-up", "Drop set", "Myo-reps", "Rest-pause",
- *     "Circuit", "Ballistic"), never a code;
+ *     "Circuit", "Ballistic"), never a code, and a working set marked to failure
+ *     says "To failure" in the same place;
  *   - warm-ups are collapsed into one line ("2 warm-up sets") instead of being
  *     dropped, and working sets stay one line each.
  *
@@ -20,6 +21,7 @@
  */
 import { formatLoggedSet } from './workoutHelpers';
 import { plural, SEP } from './displayFormat';
+import { isToFailure, TO_FAILURE_LABEL } from './toFailure';
 
 const SET_TYPE_WORDS = Object.freeze({
   warmup: 'Warm-up',
@@ -40,10 +42,10 @@ const typeOf = (s) => s?.setType ?? s?.set_type ?? 'straight';
 const evidenceOf = (s) => s?.evidenceClass ?? s?.evidence_class ?? null;
 const repsOf = (s) => s?.actualReps ?? s?.actual_reps ?? s?.reps ?? 0;
 
-/** The word for a set's type and evidence class, or '' for a plain working set. */
+/** The word for a set's type (or its to-failure mark) and evidence class, or '' for a plain working set. */
 export function setTypeWord(set) {
   const parts = [];
-  const word = SET_TYPE_WORDS[typeOf(set)];
+  const word = isToFailure(set) ? TO_FAILURE_LABEL : SET_TYPE_WORDS[typeOf(set)];
   if (word) parts.push(word);
   const evidence = EVIDENCE_WORDS[evidenceOf(set)];
   if (evidence) parts.push(evidence);
