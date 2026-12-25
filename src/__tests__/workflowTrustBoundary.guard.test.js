@@ -47,6 +47,7 @@ describe('GitHub workflow trust boundary', () => {
     ['export-upload-certificate.yml', 'export'],
     ['maestro-e2e.yml', 'e2e'],
     ['print-signing-sha.yml', 'fingerprints'],
+    ['publish-update.yml', 'publish'],
     ['refresh-off-snapshot.yml', 'refresh'],
   ])('%s privileged job %s refuses non-main refs', (name, job) => {
     const doc = YAML.parse(source[name]);

@@ -129,16 +129,9 @@ that's what the Google OAuth client and other Google APIs need to trust.
 
 ---
 
-## 9. OTA updates (post-first-Play-upload)
+## 9. OTA updates
 
-`expo-updates` is installed and `App.js` checks for updates on every cold launch. The update server isn't configured yet:
-
-- [ ] Run `eas init` locally — populates `app.json extra.eas.projectId`
-- [ ] Run `eas update:configure` — adds `updates.url` to `app.json`
-- [ ] Rebuild and upload one more AAB so the binary knows the update URL
-- [ ] From then on, `eas update --branch production --message "..."` ships JS-only updates without going through Play again
-
-JS-only updates do NOT cover native module additions, dependency upgrades that touch native code, app icon changes, deep-link scheme changes, or permission changes. Those still need a new AAB.
+The update server is configured (`app.json` `updates.url`, `production` channel in `eas.json`); there is no setup step. Store builds made after `fingerprint.config.js` landed can receive updates, published only through the `publish-update.yml` workflow. What may be sent, and the founder's go each publish needs: `docs/release/OTA-RUNBOOK.md`.
 
 ---
 

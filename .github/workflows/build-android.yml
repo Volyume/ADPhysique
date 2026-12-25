@@ -113,6 +113,13 @@ jobs:
       - name: Pin SQLCipher on in the expo-sqlite build script
         run: node scripts/force-sqlcipher-android.cjs
 
+      # OTA: the runtime version a later publish will work out, from the same
+      # state publish-update.yml checks (installed, SQLCipher patch applied).
+      # Advisory; compared with what the APK really carries after the build.
+      - name: Compute the runtime version
+        continue-on-error: true
+        run: node scripts/ci/runtime-version.cjs android > "$RUNNER_TEMP/runtime-version.txt"
+
       # This workflow is the artifact builder. Main CI owns Jest, lint,
       # type-checking, Expo Doctor, and dependency audit so a transient or
       # unrelated JS quality failure does not block branch APK/AAB delivery for
@@ -609,6 +616,23 @@ jobs:
             sha256sum android/app/build/outputs/apk/release/app-release.apk
             sha256sum android/app/build/outputs/bundle/release/app-release.aab
           } > artifact-provenance.txt
+
+      # OTA: read the runtime version embedded in the APK. This is the value to
+      # paste into publish-update.yml (docs/release/OTA-RUNBOOK.md).
+      - name: Record the runtime version
+        continue-on-error: true
+        run: |
+          EMBEDDED="$(unzip -p android/app/build/outputs/apk/release/app-release.apk assets/fingerprint || true)"
+          COMPUTED="$(cat "$RUNNER_TEMP/runtime-version.txt" || true)"
+          {
+            echo "### Android runtime version (over-the-air updates)"
+            echo
+            echo "- In this build: \`${EMBEDDED:-not found}\`"
+            echo "- A publish from this commit computes: \`${COMPUTED:-not computed}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$EMBEDDED" ] || [ "$EMBEDDED" != "$COMPUTED" ]; then
+            echo "::warning title=Over-the-air updates::The embedded and computed Android runtime versions differ or are missing, so publish-update.yml would refuse this build."
+          fi
 
       # F-389 (LOC-873): the commit this build was cut from, as the row to add
       # to docs/release/store-builds.md. Printed, never committed: a workflow

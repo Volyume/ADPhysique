@@ -98,6 +98,12 @@ jobs:
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
 
+      # OTA: the runtime version a later publish will work out from this commit.
+      # Computed before anything edits eas.json (it is part of the fingerprint).
+      - name: Compute the runtime version
+        continue-on-error: true
+        run: node scripts/ci/runtime-version.cjs ios > "$RUNNER_TEMP/runtime-version.txt"
+
       - name: Setup EAS
         uses: expo/expo-github-action@c7b66a9c327a43a8fa7c0158e7f30d6040d2481e # v8
         with:
@@ -245,6 +251,24 @@ jobs:
           catch wait result
           exit [lindex $result 3]
           EOF
+
+      # OTA: EAS builds in its own cloud, so also ask it what it recorded for
+      # this build (docs/release/OTA-RUNBOOK.md). Advisory.
+      - name: Record the runtime version
+        continue-on-error: true
+        run: |
+          eas build:list --platform ios --status finished --limit 20 --json --non-interactive > "$RUNNER_TEMP/eas-runtime.json"
+          RECORDED="$(node -p "require(process.env.RUNNER_TEMP + '/eas-runtime.json').find((b) => b.gitCommitHash === process.env.GITHUB_SHA)?.runtimeVersion || ''")"
+          COMPUTED="$(cat "$RUNNER_TEMP/runtime-version.txt" || true)"
+          {
+            echo "### iOS runtime version (over-the-air updates)"
+            echo
+            echo "- Recorded by EAS for this build: \`${RECORDED:-not reported}\`"
+            echo "- A publish from this commit computes: \`${COMPUTED:-not computed}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$RECORDED" ] || [ "$RECORDED" != "$COMPUTED" ]; then
+            echo "::warning title=Over-the-air updates::EAS did not report the same iOS runtime version as this runner computed. Check the build on expo.dev before publishing over the air."
+          fi
 
       # F-389 (LOC-873): the commit this build was cut from, as the row to add
       # to docs/release/store-builds.md. Printed, never committed: a workflow

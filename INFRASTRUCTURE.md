@@ -422,14 +422,13 @@ All three live as GitHub repo secrets.
 
 ### OTA updates (`expo-updates`)
 
-`App.js` checks for updates on every cold launch in production and
-prompts "Restart now" when one is available. `runtimeVersion.policy`
-is `appVersion` so JS-only updates only reach clients on the same
-binary `version`. EAS is now configured: `app.json extra.eas.projectId`
-is the real `2f60a6ed-8b37-4cd6-8057-60ee04e39ea8` (owner/slug `volyume`),
-and `eas.json` defines `development` / `preview` / `production` build
-profiles plus a Play `internal`-track submit profile
-(`appVersionSource: remote`, production `autoIncrement`).
+`App.js` checks once at each launch in production, downloads in the
+background and applies the update on the next cold start (no prompt).
+`runtimeVersion.policy` is `fingerprint` (`fingerprint.config.js`), so an
+update only reaches builds with the same native code; updates ride the
+`production` channel. Publishing is the manual `publish-update.yml`
+workflow. What may be sent, rollback and limits:
+`docs/release/OTA-RUNBOOK.md`.
 
 ---
 

@@ -1,0 +1,153 @@
+name: Publish update (over the air)
+
+# Publishes a JavaScript fix to installed store builds through EAS Update.
+# Read docs/release/OTA-RUNBOOK.md ("What may go out over the air") first: only
+# crash fixes, display bugs and wording corrections, and each publish needs the
+# founder's go for that publish.
+#
+# Manual only, main only. An update reaches a build only if both have the same
+# runtime version (fingerprint), so this works out the runtime version from this
+# checkout and refuses to publish unless it equals the value copied from the
+# build's job summary. The Android build pins SQLCipher on in expo-sqlite, which
+# changes the Android fingerprint, so the same patch is applied here for Android
+# and undone before iOS (the iOS build does not apply it).
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: 'Which installed builds to update'
+        type: choice
+        required: true
+        options:
+          - ios
+          - android
+          - all
+      reason:
+        description: 'Why this goes out over the air (becomes the update message)'
+        type: string
+        required: true
+      expected_runtime_version_ios:
+        description: 'iOS runtime version from the iOS build summary (needed for ios or all)'
+        type: string
+        required: false
+      expected_runtime_version_android:
+        description: 'Android runtime version from the Android build summary (needed for android or all)'
+        type: string
+        required: false
+
+# Never cancel a publish half way.
+concurrency:
+  group: publish-update
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    name: Publish EAS update
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check inputs and secrets
+        env:
+          PLATFORM: ${{ inputs.platform }}
+          REASON: ${{ inputs.reason }}
+          EXPECTED_IOS: ${{ inputs.expected_runtime_version_ios }}
+          EXPECTED_ANDROID: ${{ inputs.expected_runtime_version_android }}
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.EXPO_PUBLIC_SENTRY_DSN }}
+        run: |
+          if [ -z "${REASON// /}" ]; then echo "::error::A reason is required."; exit 1; fi
+          if [ "$PLATFORM" != "android" ] && ! [[ "$EXPECTED_IOS" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::expected_runtime_version_ios must be the 40 character value from the iOS build summary."; exit 1
+          fi
+          if [ "$PLATFORM" != "ios" ] && ! [[ "$EXPECTED_ANDROID" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::expected_runtime_version_android must be the 40 character value from the Android build summary."; exit 1
+          fi
+          # An update bundled with an empty value would break every install that takes it.
+          missing=0
+          for v in EXPO_TOKEN SENTRY_AUTH_TOKEN EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_ANON_KEY EXPO_PUBLIC_SENTRY_DSN; do
+            if [ -z "${!v}" ]; then echo "::error::Missing repo secret: $v"; missing=1; fi
+          done
+          [ "$missing" = "0" ]
+
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.22.2
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Setup EAS
+        uses: expo/expo-github-action@c7b66a9c327a43a8fa7c0158e7f30d6040d2481e # v8
+        with:
+          # Same pin as build-ios.yml.
+          eas-version: 20.5.1
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      # iOS first, on the unpatched tree, as the iOS build computes it.
+      - name: Check the iOS runtime version
+        if: inputs.platform != 'android'
+        env:
+          EXPECTED: ${{ inputs.expected_runtime_version_ios }}
+        run: node scripts/ci/runtime-version.cjs ios --expect "$EXPECTED"
+
+      - name: Apply the Android build patches
+        if: inputs.platform != 'ios'
+        run: |
+          cp node_modules/expo-sqlite/android/build.gradle "$RUNNER_TEMP/expo-sqlite.build.gradle"
+          node scripts/force-sqlcipher-android.cjs
+
+      - name: Check the Android runtime version
+        if: inputs.platform != 'ios'
+        env:
+          EXPECTED: ${{ inputs.expected_runtime_version_android }}
+        run: node scripts/ci/runtime-version.cjs android --expect "$EXPECTED"
+
+      # Every selected platform has passed its check before the first publish.
+      - name: Publish the Android update
+        if: inputs.platform != 'ios'
+        env:
+          REASON: ${{ inputs.reason }}
+          EXPECTED: ${{ inputs.expected_runtime_version_android }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.EXPO_PUBLIC_SENTRY_DSN }}
+        run: |
+          rm -rf dist
+          eas update --channel production --platform android --message "$REASON" --non-interactive --json > "$RUNNER_TEMP/update-android.json"
+          node scripts/ci/record-update.cjs android "$RUNNER_TEMP/update-android.json" "$EXPECTED"
+          npx --no-install sentry-expo-upload-sourcemaps dist
+
+      - name: Undo the Android build patches
+        if: inputs.platform == 'all'
+        run: cp "$RUNNER_TEMP/expo-sqlite.build.gradle" node_modules/expo-sqlite/android/build.gradle
+
+      - name: Publish the iOS update
+        if: inputs.platform != 'android'
+        env:
+          REASON: ${{ inputs.reason }}
+          EXPECTED: ${{ inputs.expected_runtime_version_ios }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.EXPO_PUBLIC_SENTRY_DSN }}
+        run: |
+          rm -rf dist
+          eas update --channel production --platform ios --message "$REASON" --non-interactive --json > "$RUNNER_TEMP/update-ios.json"
+          node scripts/ci/record-update.cjs ios "$RUNNER_TEMP/update-ios.json" "$EXPECTED"
+          npx --no-install sentry-expo-upload-sourcemaps dist

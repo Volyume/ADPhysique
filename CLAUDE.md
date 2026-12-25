@@ -424,6 +424,8 @@ main and says what a build would carry. An iOS build started without
 permission during the 2026-09-04 fresh-install incident (D143) is the
 failure this rule records.
 
+**Over-the-air updates** follow `docs/release/OTA-RUNBOOK.md`, "What may go out over the air": crash, display and wording fixes only, and each publish needs the founder's go for that publish.
+
 **Version bump before every build (founder order 2026-10-12, standing).** Before any build is handed to the founder, bump the minor version in package.json, package-lock.json and app.json, add the version's What's new entry (WhatsNewSheet.js) and extend privacyTruth.guard.test.js, as every previous "Version x.y.0" commit did. What's new names only new user-facing features, in plain British English with no technical terms and no privacy-policy wording, and changes only when the founder bumps the main version with new features (founder 2026-10-20).
 The minor bump is this standing order; the main version is the founder's to name (D203). See register D234.
 
