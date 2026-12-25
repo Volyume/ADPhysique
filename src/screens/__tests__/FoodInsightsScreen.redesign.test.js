@@ -91,8 +91,8 @@ function lastN(n) {
 const rollup = (date, kcal, protein = 180) => ({ entry_date: date, entries_count: 1, kcal_total: kcal, protein_g: protein, carbs_g: 250, fat_g: 70 });
 async function flush() { await act(async () => { await Promise.resolve(); await Promise.resolve(); }); }
 
-async function render(rollups, fontScale = 1) {
-  useAppStore.mockImplementation((sel) => sel({ user: { id: 'u1' } }));
+async function render(rollups, fontScale = 1, userProfile = undefined) {
+  useAppStore.mockImplementation((sel) => sel({ user: { id: 'u1' }, userProfile }));
   getNutritionTargets.mockResolvedValue(TARGETS);
   getRollupsForRange.mockResolvedValue(rollups);
   const orig = Dimensions.get;
@@ -207,4 +207,15 @@ describe('the old look is gone from the screen (LOC-865, piece 8)', () => {
     expect(SRC).toMatch(/<BarRows\b/);
     expect(SRC).not.toMatch(/buildLiveStyles/);
   });
+});
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: Trends draws no calorie or macro figure and no chart of them, and says why', async () => {
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  const tree = await expectNumbersHidden({
+    mount: (hidden) => render(lastN(7).map((d) => rollup(d, 2000)), 1, { hideNumbers: hidden }),
+    keeps: ['Your numbers are hidden.'],
+  });
+  expect(tree.root.findAll((n) => n.type === 'VolyumeChart')).toHaveLength(0);
+  expect(rowsOf(tree)).toHaveLength(0);
 });

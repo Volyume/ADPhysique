@@ -529,6 +529,11 @@ export function historyRowTitle(entry, bwu = 'st') {
   return `${day} · Measurements`;
 }
 
+/** The same row with its figure left out ("Hide numbers"): "Tue 16 Sep · Weigh-in". */
+export function historyRowTitleHidden(entry) {
+  return `${weekdayDate(entry?.metric_date)} · ${Number(entry?.body_weight) > 0 ? 'Weigh-in' : 'Measurements'}`;
+}
+
 /**
  * The figures a row carries beside its weight: body fat and the sites, with
  * their units, the first three and a count of the rest.

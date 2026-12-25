@@ -886,3 +886,79 @@ describe('SyncedTrackerBlock', () => {
     expect(rows.map((r) => r.label)).toEqual(['Cronometer', 'Meal 1']);
   });
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+describe('Hide numbers: the food parts', () => {
+  const useAppStore = require('../../../store/useAppStore').default;
+  const { expectNumbersHidden, figuresIn } = require('../../../__tests__/helpers/hiddenNumbers');
+  const NutritionSummary = require('../NutritionSummary').default;
+  const MacroBreakdownSheet = require('../MacroBreakdownSheet').default;
+  const FoodDetailSheet = require('../FoodDetailSheet').default;
+  const CopyFromDaySheet = require('../CopyFromDaySheet').default;
+  const RecipeDetailSheet = require('../RecipeDetailSheet').default;
+  const OwnTargetsSheet = require('../OwnTargetsSheet').default;
+  const SavedMealDetailSheet = require('../SavedMealDetailSheet').default;
+  const SavedMealEditSheet = require('../SavedMealEditSheet').default;
+  const before = useAppStore.getState().userProfile;
+  afterEach(() => { act(() => { useAppStore.setState({ userProfile: before, numbersHiddenLastKnown: false }); }); });
+
+  const entry = { id: 'a', _name: 'Oats', kcal: 200, protein_g: 7, carbs_g: 30, fat_g: 4, quantity_g: 50, food_ref: 'off:1', meal_slot: 'breakfast' };
+  const food = { food_ref: 'off:abc', name: 'Wholemeal bread', brand: 'Hovis', serving_g: 36, serving_label: '1 slice', kcal_100g: 247, protein_100g: 10, carbs_100g: 41, fat_100g: 3, source: 'off' };
+  const TARGETS = { targetKcal: 2600, proteinG: 180, carbsG: 300, fatG: 80 };
+  const LOGGED = { kcal_total: 1200, protein_g: 80, carbs_g: 120, fat_g: 30 };
+  const saved = { id: 'm1', name: 'Oats and milk', itemCount: 1, totals: { kcal: 525, protein: 66, carbs: 42, fat: 7 }, items: [{ foodRef: 'off:1', name: 'Oats', quantityG: 50, kcal: 200, proteinG: 7, carbsG: 30, fatG: 4 }] };
+
+  const recipe = { id: 'r1', name: 'Chilli', total_servings: 4, totals: { kcal: 800, protein: 60, carbs: 80, fat: 20 } };
+  const ready = { id: 'own', kind: 'recipe', name: 'Chilli', factor: 1, itemsAt: () => [{ foodRef: 'off:1', name: 'Beans', quantityG: 200, kcal: 180 }], macrosAt: () => ({ kcal: 400, protein: 30, carbs: 40, fat: 10 }) };
+  const [block] = trackerBlocks([{ id: 's', meal_slot: 'meal_4', food_ref: 'quick:sync:cronometer', quantity_g: 0, note: 'Meal', kcal: 1781, protein_g: 133, carbs_g: 254, fat_g: 27, _synced: true, _macrosKnown: true }]);
+
+  test('your own targets: the boxes open empty, and a number left alone is kept on save', async () => {
+    const row = { bmrMethod: 'own', targetKcal: 2300, proteinG: 150 };
+    const { ownTargetsFormValues } = require('../../../lib/ownTargets');
+    const stored = ownTargetsFormValues(row, 'kcal');
+    const onSave = jest.fn(async () => {});
+    let tree;
+    await act(async () => { useAppStore.setState({ userProfile: { ...before, hideNumbers: true } }); });
+    await act(async () => { tree = create(<OwnTargetsSheet visible row={row} floorKcal={1500} onClose={() => {}} onSave={onSave} onRemove={() => {}} />); });
+    const box = (id) => tree.root.findAll((n) => n.props?.testID === id && typeof n.props.onChangeText === 'function')[0];
+    expect([box('own-targets-kcal').props.value, box('own-targets-protein').props.value]).toEqual(['', '']);
+    expect(require('../../../__tests__/helpers/hiddenNumbers').drawnStrings(tree).join('\n')).not.toMatch(/\b(?:2,?300|150)\b/);
+    await act(async () => { box('own-targets-kcal').props.onChangeText('2400'); });
+    await act(async () => { await tree.root.findAll((n) => n.props?.testID === 'own-targets-save' && typeof n.props.onPress === 'function')[0].props.onPress(); });
+    expect(stored.protein).toBe('150');
+    expect(onSave).toHaveBeenCalledWith({ kcal: 2400, proteinG: 150 });
+  });
+
+  test.each([
+    ['a recipe', () => <RecipeDetailSheet visible recipe={recipe} items={[{ name: 'Beans', quantityG: 200, kcal: 180 }]} onClose={() => {}} />, ['Chilli', 'Beans', '4 servings']],
+    ['a ready meal', () => <CuratedMealSheet visible meal={ready} onLog={() => {}} onClose={() => {}} />, ['Chilli', 'Beans']],
+    ['food from another tracker', () => <SyncedTrackerBlock block={block} first onOpen={() => {}} thisPhoneSyncs />, ['Cronometer']],
+    ['a diary row', () => <EntryRow entry={entry} onEdit={() => {}} />, ['Oats, 50 g. Tap to edit.']],
+    ['a meal', () => <MealSection slot={{ key: 'breakfast', label: 'Breakfast' }} entries={[entry]} onAdd={() => {}} onEdit={() => {}} onDelete={() => {}} />, ['Breakfast', 'Oats']],
+    ['a food in a list', () => <FoodRow food={food} isFav={false} onPress={() => {}} onAdd={() => {}} />, ['Wholemeal bread']],
+    ["the day's panel", () => <NutritionSummary targets={TARGETS} rollup={LOGGED} onOpenBreakdown={() => {}} />, ['Your numbers are hidden.']],
+    ['the breakdown', () => <MacroBreakdownSheet visible targets={TARGETS} rollup={LOGGED} entries={[entry]} onClose={() => {}} />, ['Hidden']],
+    ['a food opened to log', () => <FoodDetailSheet visible food={food} onClose={() => {}} onLog={() => {}} onConfirm={() => {}} />, ['Wholemeal bread']],
+    ['copy from another day', () => <CopyFromDaySheet figuresWithheld={false} days={[{ entry_date: '2026-10-15', count: 3, kcal: 1850 }]} onClose={() => {}} onPick={() => {}} />, ['3 entries']],
+    ['a saved meal', () => <SavedMealDetailSheet visible meal={saved} onClose={() => {}} onLog={() => {}} />, ['Oats']],
+    ['a saved meal being edited', () => <SavedMealEditSheet visible seed={{ name: saved.name, drafts: require('../../../lib/food/savedMealItems').draftsFromItems(saved.items) }} onClose={() => {}} onSave={() => {}} onAddFood={() => {}} />, ['Oats']],
+  ])('%s', async (_name, element, keeps) => {
+    await expectNumbersHidden({
+      mount: async (hideNumbers) => {
+        let tree;
+        await act(async () => { useAppStore.setState({ userProfile: { ...before, hideNumbers } }); });
+        await act(async () => { tree = create(element()); });
+        return tree;
+      },
+      keeps,
+    });
+    // At launch: the switch was on when this phone was last open and the profile is not read yet. The first frame has none.
+    act(() => { useAppStore.setState({ userProfile: null, numbersHiddenLastKnown: true }); });
+    let tree;
+    act(() => { tree = create(element()); });
+    expect(figuresIn(tree)).toEqual([]);
+    // The profile then says it is off, and the figures come.
+    act(() => { useAppStore.setState({ userProfile: { ...before, hideNumbers: false } }); });
+    expect(figuresIn(tree).length).toBeGreaterThan(0);
+  });
+});

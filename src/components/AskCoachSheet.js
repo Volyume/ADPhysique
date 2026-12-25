@@ -34,6 +34,8 @@ import { ASK_COACH_TITLE, FROM_COACH, LINES, WORDS_NOTICE, refusedLine } from '.
 import { answerCoachWords, coachWordsAllowed } from '../lib/askCoach/consent';
 import { CoachWordsNoticeBody } from './CoachWordsNotice';
 import { suggestedQuestions } from '../lib/askCoach/suggested';
+import useHideNumbers from '../hooks/useHideNumbers';
+import { coverFigures } from '../lib/hideNumbers';
 
 /** The words of a result, and the coach's own sentences under them. */
 function shownFor(result) {
@@ -46,6 +48,9 @@ function shownFor(result) {
 
 export default function AskCoachSheet({ visible, onClose, surface, userId, units, request, decision, prepared = null }) {
   const t = useTheme();
+  // The Coach tab's answers are about food and body weight; a workout's are about gym weights, which stay.
+  const hideNumbers = useHideNumbers();
+  const cover = (text) => coverFigures(hideNumbers && surface === 'coach', text);
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
   const [load, setLoad] = useState({ status: 'loading', candidates: [] });
   const [tries, setTries] = useState(0);
@@ -106,7 +111,7 @@ export default function AskCoachSheet({ visible, onClose, surface, userId, units
     const shown = shownFor(result);
     setAnswered({ question, ...shown });
     // Words that have only just been drawn are no change inside a live region, and iOS has none (as FieldError.js).
-    AccessibilityInfo?.announceForAccessibility?.(shown.words);
+    AccessibilityInfo?.announceForAccessibility?.(cover(shown.words));
   }
 
   async function answerNotice(ok) {
@@ -146,11 +151,11 @@ export default function AskCoachSheet({ visible, onClose, surface, userId, units
             {answered ? (
               <View style={styles.answer} accessibilityLiveRegion="polite" testID="ask-coach-answer">
                 <Type role="detail" tone="muted">{answered.question}</Type>
-                <Type role="body" paragraph>{timesSign(answered.words)}</Type>
+                <Type role="body" paragraph>{timesSign(cover(answered.words))}</Type>
                 {answered.facts.length ? (
                   <View style={styles.facts}>
                     <Type role="label" accessibilityRole="header">{FROM_COACH}</Type>
-                    {answered.facts.map((fact) => <Type key={fact.id} role="sub" paragraph>{timesSign(fact.value)}</Type>)}
+                    {answered.facts.map((fact) => <Type key={fact.id} role="sub" paragraph>{timesSign(cover(fact.value))}</Type>)}
                   </View>
                 ) : null}
               </View>

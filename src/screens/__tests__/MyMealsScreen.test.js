@@ -661,3 +661,15 @@ describe('B16: the empty saved-meals state offers to create one', () => {
     expect(emptyStateNode(tree).props.onSecondary).toBeUndefined();
   });
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: an opened saved meal draws no calories or macros and can still be added', async () => {
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  const before = store.userProfile;
+  try {
+    await expectNumbersHidden({
+      mount: async (hidden) => { store.userProfile = { ...before, hideNumbers: hidden }; return (await mountOpen()).tree; },
+      keeps: ['Chicken breast'],
+    });
+  } finally { store.userProfile = before; }
+});

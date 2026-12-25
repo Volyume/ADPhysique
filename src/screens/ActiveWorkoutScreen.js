@@ -116,9 +116,11 @@ import { logError } from '../lib/errorLog';
 import { audit } from '../lib/observability';
 import { swapAdjacentBlocks } from '../lib/reorder';
 import {
-  followLoggedSets, isShortened, leftOutAtFinish, restoreFullWorkout, settleRestored, shortCap, shortEvent,
+  applyShortOption, followLoggedSets, isShortened, leftOutAtFinish, restoreFullWorkout, settleRestored, shortCap, shortEvent,
   workoutMinutes,
 } from '../lib/shortOnTime';
+import { loadShortOptions } from '../lib/sessionStart';
+import { ShortOnTimeSheet } from '../components/ShortOptions';
 import { appendSetToSlot, isSameSlot, restoreShortened, slotIndex, swapInList, joinSwappedSlots } from '../lib/loggerSlots';
 import {
   detectPR,
@@ -844,6 +846,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const [intentState, setIntentState] = useState(null);
   const [timeCrunchActive, setTimeCrunchActive] = useState(false);
   const [timeCrunchMsg, setTimeCrunchMsg] = useState('');
+  const [shortChoices, setShortChoices] = useState(null); // "Short on time", opened from More
   const [preCrunchSnapshot, setPreCrunchSnapshot] = useState(null);
   // The rest choices as they were before Time Crunch cut them, so Undo
   // restores the rest as well as the exercises (pre-build review 2026-10-09).
@@ -1697,6 +1700,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       pendingSectionScrollRef.current = null;
       scrollRef.current?.scrollTo({ y: Math.max(0, y), animated: pending.animated });
     }
+    setTimeout(revealCaption, 400); // after any scroll above has landed, so the two never undo each other
   }
 
   // The exercise's More sheet, opened from the toolbar's More cell; the tap is audited as before.
@@ -5385,6 +5389,45 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route?.params?.starterSession, workoutExercises.length]);
 
+  // More, "Shorten workout": where the pre-workout "Short on time" choice would be offered (inside a block, nothing
+  // limited), it is that choice, by the same rule and the same record. Readiness is asked once a day, so this is its
+  // door on a later start. Anywhere else it shortens as it always has (handleTimeCrunch).
+  async function handleShortenWorkout() {
+    const choices = activeWorkout?.mesocycleWeekId && !starterActive ? await loadShortOptions({
+      userId: user?.id,
+      pending: {
+        routineId: activeWorkout.routineId,
+        mesocycleWeekId: activeWorkout.mesocycleWeekId,
+        initialExercises: restoreFullWorkout(useAppStore.getState().workoutExercises),
+      },
+    }) : null;
+    if (choices?.options.length) setShortChoices(choices); else handleTimeCrunch();
+  }
+
+  function handleChooseShort(option) {
+    setShortChoices(null);
+    const shortened = isShortened(useAppStore.getState().workoutExercises);
+    if (!option) { if (shortened) handleRestoreFullWorkout(); return; }
+    audit('workout.short.choose', { minutes: option.minutes });
+    if (shortened) giveBack(restoreFullWorkout);
+    store.setWorkoutExercises((list) => applyShortOption(list, option));
+    const after = useAppStore.getState().workoutExercises;
+    // An Add set or Remove set made before the choice would move the count the choice has just set.
+    setTargetAdjustments((m) => {
+      const next = { ...m };
+      after.forEach((e) => { if (e._shortKeep !== undefined) delete next[e.exercise?.id]; });
+      return next;
+    });
+    setExtraSetArmed(false);
+    // The open lift may be one now left out: go on to the next one kept, or back to the last.
+    if (after[currentExerciseIndex]?._timeCrunchSkipped) {
+      const ahead = after.findIndex((e, i) => i > currentExerciseIndex && !e._timeCrunchSkipped);
+      const back = after.map((e, i) => i < currentExerciseIndex && !e._timeCrunchSkipped).lastIndexOf(true);
+      handleJumpToExercise(ahead >= 0 ? ahead : Math.max(0, back));
+    }
+    hapticsVocab.commit();
+  }
+
   function handleTimeCrunch() {
     if (timeCrunchActive) return;
     setPreCrunchSnapshot([...workoutExercises]);
@@ -6608,10 +6651,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       scrollRef.current?.scrollTo({ y: Math.max(0, spare ? Math.min(y, top - 48) : y), animated: true });
     }
   }
-  // The rest panel docks under the list and takes height from it, which could leave the plate caption cut in half at the
-  // panel's top edge. While resting, the list moves up by the hidden part, so the caption reads whole.
+  // The rest panel docks under the list and takes height from it, resting or not (its Rest length row is there before a
+  // set is logged), which could leave the plate caption cut in half at the panel's top edge. The list moves up by the
+  // hidden part, so the caption reads whole.
   function revealCaption() {
-    if (userDraggingRef.current || inputOpenRef.current || !useAppStore.getState().restTimerActive) return;
+    if (userDraggingRef.current || inputOpenRef.current) return;
     const box = captionBoxRef.current;
     if (!box) return;
     const top = activeSectionYRef.current + tableYRef.current + box.y;
@@ -7633,6 +7677,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     current: i === currentExerciseIndex,
     complete: !item.skipped && item.total > 0 && item.done >= item.total,
   }));
+  // The segment bar counts the lifts still in the workout: one left out is no segment (it is one again after "Full
+  // workout"), except while it is the one open.
+  const barItems = exerciseSheetItems.filter((it) => !it.skipped || it.current);
   let nextExerciseIndex = currentExerciseIndex + 1;
   while (nextExerciseIndex < workoutExercises.length && workoutExercises[nextExerciseIndex]?._timeCrunchSkipped) nextExerciseIndex += 1;
   const previousExerciseName = currentExerciseIndex > 0 ? (workoutExercises[currentExerciseIndex - 1]?.exercise?.name ?? 'the previous exercise') : null;
@@ -7826,10 +7873,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         <GestureDetector gesture={exerciseSwipe.gesture}>
         <View style={styles.swipeBody} testID="volyume-swipe-body">
         <LoggerTopBar
-          index={currentExerciseIndex}
-          count={workoutExercises.length}
-          states={exerciseSheetItems.map((it) => (it.current ? 'current' : it.complete ? 'done' : it.skipped ? 'skipped' : 'todo'))}
-          fills={exerciseSheetItems.map((it) => (it.total > 0 ? Math.min(1, it.done / it.total) : 0))}
+          index={Math.max(0, barItems.findIndex((it) => it.current))}
+          count={barItems.length}
+          states={barItems.map((it) => (it.current ? 'current' : it.complete ? 'done' : 'todo'))}
+          fills={barItems.map((it) => (it.total > 0 ? Math.min(1, it.done / it.total) : 0))}
           startTime={workoutStartTime}
           onClose={() => { Keyboard.dismiss(); setShowLeaveSheet(true); }}
           onExercises={() => { Keyboard.dismiss(); setShowExercisesSheet(true); }}
@@ -8227,7 +8274,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           <View />
           </View>
           <SetColumns key={`${slotKey}-columns`} kind={setTableKind} units={units} columnsLabel={{ weight: warmupIsAssisted ? `Assist ${columnUnit}` : columnUnit }} />
-          <View key={`${slotKey}-sets`} style={styles.focus} onLayout={(e) => { tableYRef.current = e?.nativeEvent?.layout?.y ?? 0; }}>
+          <View key={`${slotKey}-sets`} style={styles.focus} onLayout={(e) => { tableYRef.current = e?.nativeEvent?.layout?.y ?? 0; revealCaption(); }}>
           <SetTable
             rows={setTableRows}
             kind={setTableKind}
@@ -8586,6 +8633,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           changes={structureOffer?.changes ?? []}
           onChoose={(c) => { const r = structureChoiceRef.current; structureChoiceRef.current = null; r?.(c); }}
         />
+        <ShortOnTimeSheet
+          choices={shortChoices}
+          shortened={isShortened(workoutExercises)}
+          onClose={() => setShortChoices(null)}
+          onSelect={handleChooseShort}
+        />
         <SessionSheets
           clipCount={clipFlow.count}
           onOpenClips={() => clipFlow.openClips()}
@@ -8627,7 +8680,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           isLastExercise={isLastExercise}
           isPairedWithNext={isPairedWithNext}
           timeCrunchActive={timeCrunchActive}
-          handleTimeCrunch={handleTimeCrunch}
+          handleTimeCrunch={handleShortenWorkout}
           handleRevertTimeCrunch={handleRevertTimeCrunch}
           timeCrunchMsg={timeCrunchMsg}
           handleRemoveExercise={handleRemoveExercise}

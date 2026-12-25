@@ -53,6 +53,8 @@ import {
   kgToLbs,
   formatBodyWeightShort,
 } from '../lib/units';
+import useHideNumbers from '../hooks/useHideNumbers';
+import { coverFigures, shown } from '../lib/hideNumbers';
 
 export default function TodayStrip({
   bwu = 'st',
@@ -97,6 +99,9 @@ export default function TodayStrip({
     unit: { ...t.type.caption, color: t.colors.textMuted },
     logBtnText: { ...t.type.label, color: t.colors.textPrimary },
   };
+  // "Hide numbers" covers what the row, the box and the messages show; the reminder offer below still reads the withhold alone.
+  const hidden = useHideNumbers();
+  const hideFigures = hidden || withholdFigures;
   const [weightInput, setWeightInput] = useState('');
   const [weightInputSt, setWeightInputSt] = useState('');
   const [weightInputStLbs, setWeightInputStLbs] = useState('');
@@ -172,19 +177,21 @@ export default function TodayStrip({
     }
   }, [bwu]);
 
+  const prefills = prefillLastWeight && !hidden;
   const hasDraft = !!(weightInput || weightInputSt);
   const prefilledRef = useRef(false);
 
   useEffect(() => {
     if (editing && !hasDraft && !prefilledRef.current) {
       prefilledRef.current = true;
+      if (hidden) return; // "Hide numbers": an empty box, never a filled-in figure
       // Under Home's own withhold neither today's reading nor the last one is put
       // in the box (F-093: the Edit on a logged row must not show a withheld figure).
       const own = withholdFigures ? null : todayWeight;
       setDraftFromKg(own || (prefillLastWeight ? lastWeightKg : null));
     }
     if (!editing) prefilledRef.current = false;
-  }, [editing, hasDraft, todayWeight, lastWeightKg, prefillLastWeight, withholdFigures, setDraftFromKg]);
+  }, [editing, hasDraft, todayWeight, lastWeightKg, prefillLastWeight, withholdFigures, hidden, setDraftFromKg]);
 
   useEffect(() => {
     if (openWeightSignal) setEditing(true);
@@ -221,7 +228,7 @@ export default function TodayStrip({
     if (weighInPlausibility(kg, lastWeighInKg).implausible) {
       appAlert(
         'Check this weigh-in',
-        plausibilityMessage({ kg, lastKg: lastWeighInKg, bwu, withholdFigures }),
+        coverFigures(hidden, plausibilityMessage({ kg, lastKg: lastWeighInKg, bwu, withholdFigures })),
         [
           { text: 'Change it', style: 'cancel' },
           { text: 'Save anyway', onPress: commit },
@@ -230,7 +237,7 @@ export default function TodayStrip({
       return;
     }
     commit();
-  }, [bwu, weightInput, weightInputSt, weightInputStLbs, onLogWeight, lastWeighInKg, withholdFigures, dayOffset]);
+  }, [bwu, weightInput, weightInputSt, weightInputStLbs, onLogWeight, lastWeighInKg, withholdFigures, hidden, dayOffset]);
 
   const startEdit = useCallback(() => setEditing(true), []);
   const cancelEdit = useCallback(() => {
@@ -339,8 +346,8 @@ export default function TodayStrip({
         delayLongPress={300}
         accessibilityRole="button"
         accessibilityLabel={hasTrendDoor
-          ? `Weight ${formatBodyWeightShort(todayWeight, bwu)} logged today. Tap to see your trend, long press to edit.`
-          : `Weight ${formatBodyWeightShort(todayWeight, bwu)} logged today. Tap to edit.`}
+          ? `Weight ${shown(hidden, `${formatBodyWeightShort(todayWeight, bwu)} `, '')}logged today. Tap to see your trend, long press to edit.`
+          : `Weight ${shown(hidden, `${formatBodyWeightShort(todayWeight, bwu)} `, '')}logged today. Tap to edit.`}
       >
         <View style={styles.metricLeft}>
           <View style={[styles.metricIcon, live.metricIcon]}>
@@ -348,7 +355,7 @@ export default function TodayStrip({
           </View>
           <View style={styles.metricCopy}>
             <Text style={[styles.cellLabel, live.cellLabel]}>Morning weight</Text>
-            <Text style={[styles.cellValue, live.cellValue]} numberOfLines={1}>{formatBodyWeightShort(todayWeight, bwu)}</Text>
+            <Text style={[styles.cellValue, live.cellValue]} numberOfLines={1}>{shown(hidden, formatBodyWeightShort(todayWeight, bwu), 'Logged today')}</Text>
           </View>
         </View>
         <View style={[styles.loggedPill, live.loggedPill]}>
@@ -400,8 +407,8 @@ export default function TodayStrip({
 
   // The sheet: the title, one plain line, the entry with the last weight in it (empty when Home withholds it),
   // and one "Save weight" action. It closes on the backdrop, a swipe or the back button, which cancels the draft.
-  const carriesLast = todayWeight == null && prefillLastWeight && lastWeightKg;
-  const ownHidden = todayWeight != null && withholdFigures;
+  const carriesLast = todayWeight == null && prefills && lastWeightKg;
+  const ownHidden = todayWeight != null && hideFigures;
   const sheet = (
     <BottomSheet visible={editing} onClose={cancelEdit} keyboardAvoiding accessibilityLabel="Morning weight">
       <View style={styles.designEdit} testID="today-weight-sheet">
@@ -457,8 +464,8 @@ export default function TodayStrip({
       // figure is withheld exactly as the weekly pane withholds it (calm mode, an
       // open flag, a positive screening score, a failed read): the row then only
       // says it is logged. The trend is one tap away under "View progress".
-      const shown = formatBodyWeightShort(todayWeight, bwu);
-      const detail = withholdFigures ? 'Logged today' : shown;
+      const figure = formatBodyWeightShort(todayWeight, bwu);
+      const detail = hideFigures ? 'Logged today' : figure;
       row = (
         <TodayRow
           first
@@ -467,7 +474,7 @@ export default function TodayStrip({
           leadingIcon="weight"
           label="Morning weight"
           detail={detail}
-          trailing={<TodayTextAction label="Edit" icon={null} onPress={() => { haptics.selection(); startEdit(); }} accessibilityLabel={withholdFigures ? 'Edit morning weight' : `Edit morning weight, ${shown}`} testID="today-weight-edit" />}
+          trailing={<TodayTextAction label="Edit" icon={null} onPress={() => { haptics.selection(); startEdit(); }} accessibilityLabel={hideFigures ? 'Edit morning weight' : `Edit morning weight, ${figure}`} testID="today-weight-edit" />}
           testID="today-weight-logged"
         />
       );

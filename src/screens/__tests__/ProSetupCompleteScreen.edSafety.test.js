@@ -294,3 +294,23 @@ describe('ProSetupCompleteScreen staged-reveal motion gate (MO-4/D7)', () => {
     expect(SOURCE).toContain('MO-4/D7');
   });
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: the first calorie and macro targets are not drawn', async () => {
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  AsyncStorage.getItem.mockImplementation(async (key) => (key === '@volyume_nutrition_targets'
+    ? JSON.stringify({ targetKcal: 2400, proteinG: 180, carbsG: 250, fatG: 70 }) : null));
+  getOpenEdPatternFlag.mockResolvedValue(null);
+  getActivePlan.mockResolvedValue(null);
+  getMorningWeightsLast14Days.mockResolvedValue([]);
+  await expectNumbersHidden({
+    mount: async (hidden) => {
+      useAppStore.mockImplementation((selector) => selector({ ...store, userProfile: { ...store.userProfile, hideNumbers: hidden } }));
+      let tree;
+      await act(async () => { tree = create(<ProSetupCompleteScreen navigation={{ navigate: jest.fn() }} />); });
+      await flush();
+      return tree;
+    },
+    keeps: ['Open Nutrition'],
+  });
+});

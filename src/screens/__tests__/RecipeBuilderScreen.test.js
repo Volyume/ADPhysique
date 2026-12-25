@@ -367,3 +367,18 @@ describe('RecipeBuilderScreen edit: remembered portion rescale order (food revie
     expect(db.rescaleRecipeRecents).not.toHaveBeenCalled();
   });
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: the recipe totals are not drawn and it can still be saved', async () => {
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  const before = store.userProfile;
+  try {
+    await expectNumbersHidden({
+      mount: async (hidden) => { store.userProfile = { ...before, hideNumbers: hidden }; return (async () => {
+        await renderAndSave({ ingredient: { food_ref: 'global:f1', name: 'Chicken breast', quantity_g: 200, food: { name: 'Chicken breast', food_ref: 'global:f1', kcal_100g: 165, protein_100g: 31, carbs_100g: 0, fat_100g: 4 } } });
+        return mockLastTree;
+      })(); },
+      keeps: ['Save recipe', 'Chicken breast'],
+    });
+  } finally { store.userProfile = before; }
+});

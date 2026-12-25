@@ -81,6 +81,8 @@ import { closeAfterAdding } from '../navigation/closeAfterAdding';
 import { isValidEntryGrams, MAX_ENTRY_GRAMS } from '../lib/food/servingEntry';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
 import * as haptics from '../lib/haptics';
+import useHideNumbers from '../hooks/useHideNumbers';
+import { shown } from '../lib/hideNumbers';
 
 // A little longer than the undo toast's 8 s hold, so Undo is still live while
 // the toast is on screen.
@@ -91,6 +93,7 @@ const VIEWS = [{ value: 'mine', label: 'My recipes' }, { value: 'ideas', label: 
 export default function MyRecipesScreen({ navigation, route }) {
   const { user, allergenTags } = useAppStore(useShallow((s) => ({ user: s.user, allergenTags: allergenTagsOf(s.userProfile) })));
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
+  const hideNumbers = useHideNumbers();
   const userProfile = useAppStore((s) => s.userProfile);
   const userId = user?.id;
   const toast = useToast();
@@ -444,8 +447,8 @@ export default function MyRecipesScreen({ navigation, route }) {
   function renderIdea({ item }) {
     const facts = joinDot(
       item.method ? `${item.method.minutes} min` : null,
-      `${formatEnergy(item.macros.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`,
-      `${formatGrams(Math.round(item.macros.protein))} protein`,
+      shown(hideNumbers, `${formatEnergy(item.macros.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`),
+      shown(hideNumbers, `${formatGrams(Math.round(item.macros.protein))} protein`),
     );
     return (
       <View style={[styles.row, { paddingHorizontal: side }]}>
@@ -498,7 +501,7 @@ export default function MyRecipesScreen({ navigation, route }) {
                 labelled as such, since an unlabelled whole-recipe number
                 sitting next to "N servings" read as ambiguous about which
                 one it was. */}
-            {per ? (
+            {per && !hideNumbers ? (
               <T role="detail" tone="muted">
                 {joinDot(`${formatEnergy(per.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} per serving`, `${Math.round(per.protein)} P`, `${Math.round(per.carbs)} C`, `${Math.round(per.fat)} F`)}
               </T>

@@ -168,3 +168,25 @@ describe('MyRecipesScreen recipe row calories/macros (L05-MR1)', () => {
     expect(text).not.toContain('per serving');
   });
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: a recipe row draws no calories or macros and keeps its servings', async () => {
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  const useAppStore = require('../../store/useAppStore').default;
+  const original = useAppStore.getMockImplementation();
+  listRecipesWithTotals.mockResolvedValue([
+    { id: 'r1', name: 'Chicken traybake', total_servings: 4, notes: null, totals: { kcal: 800, protein: 60, carbs: 80, fat: 20 } },
+  ]);
+  try {
+    await expectNumbersHidden({
+      mount: async (hidden) => {
+        useAppStore.mockImplementation((selector) => selector({ user: { id: 'u1' }, userProfile: { hideNumbers: hidden }, accessibility: { reduceMotion: true, energyUnit: 'kcal' } }));
+        let tree;
+        await act(async () => { tree = create(<MyRecipesScreen navigation={{ navigate: jest.fn(), goBack: jest.fn() }} route={{ params: {} }} />); });
+        await flush();
+        return tree;
+      },
+      keeps: ['Chicken traybake', '4 servings'],
+    });
+  } finally { useAppStore.mockImplementation(original); }
+});

@@ -118,6 +118,8 @@ import {
   setProgressPhotoDisclosureAgreed,
   setProgressScanHideExactPreference,
 } from '../lib/progressScanPreferences';
+import useHideNumbers from '../hooks/useHideNumbers';
+import { shown } from '../lib/hideNumbers';
 
 // expo-image-picker is a native module; lazy-require so the screen imports in
 // the node test env (mirrors ShareCardScreen).
@@ -203,6 +205,7 @@ export default function ProgressPhotosScreen({ navigation, route }) {
   // withholds (`calm` above), but is never described as calmer mode.
   const [calmModeOn, setCalmModeOn] = useState(false);
   const suppressed = photoSuppressed || calm;
+  const hideNumbers = useHideNumbers();
   // s3 / F-101, F-102 (owner answer 11 Dec 2026): photos are for adults only
   // (an unknown date of birth fails closed), and a set is analysed and scored
   // only for an adult outside calm mode, an open flag or a failed read. The
@@ -1357,7 +1360,7 @@ export default function ProgressPhotosScreen({ navigation, route }) {
     const isLatestScan = !!scanForDay && !!latestScan && scanForDay.id === latestScan.id;
     const showCheckInValueLine = isLatestScan && receipt?.outcome === 'scored';
     return {
-      item, dateLabel, missingPoses, nextMissingPose, hasSide, weightText, scanForDay, scanSummary, receipt,
+      item, dateLabel, missingPoses, nextMissingPose, hasSide, weightText: shown(hideNumbers, weightText), scanForDay, scanSummary, receipt,
       showRecalibrationNote, showCheckInValueLine,
     };
   }

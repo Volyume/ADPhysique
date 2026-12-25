@@ -39,6 +39,8 @@ import { isPhotoSuppressed } from '../hooks/usePhotoSuppression';
 import useRaisedSafety from '../hooks/useRaisedSafety';
 import { BLOCK_START_SENTENCE } from '../lib/blockExplain';
 import { touchTarget } from '../styles/layout';
+import useHideNumbers from '../hooks/useHideNumbers';
+import { HIDE_NUMBERS_COPY } from '../lib/hideNumbers';
 
 // Order the rationale reads top-to-bottom: how the week is structured,
 // then why the volume and progression, then exercise selection and the
@@ -302,6 +304,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
     { label: 'Carbs', g: nutritionSummary.carbsG, kcal: (nutritionSummary.carbsG || 0) * 4 },
     { label: 'Fat', g: nutritionSummary.fatG, kcal: (nutritionSummary.fatG || 0) * 9 },
   ].filter(m => m.g) : [];
+  const hideNumbers = useHideNumbers();
   const maxMacroKcal = Math.max(1, ...macroTargets.map(m => m.kcal));
 
   return (
@@ -533,6 +536,8 @@ export default function ProSetupCompleteScreen({ navigation }) {
                   Target framing, not progress: the ring is drawn full, since
                   the whole ring is the day's allowance and nothing is logged
                   yet. No "remaining" readout, that belongs in the diary. */}
+              {hideNumbers ? <Text style={[styles.targetsNote, live.targetsNote]}>{HIDE_NUMBERS_COPY.line}</Text> : (
+              <>
               <View style={styles.ringWrap}>
                 <View style={[styles.ring, live.ring]}>
                   <Text style={[styles.ringValue, live.ringValue]}>{formatEnergy(nutritionSummary.targetKcal, energyUnit)}</Text>
@@ -553,6 +558,8 @@ export default function ProSetupCompleteScreen({ navigation }) {
                   </View>
                 ))}
               </View>
+              </>
+              )}
               <View style={styles.goalRow}>
                 <View style={styles.goalChip}>
                   <Ionicons

@@ -71,6 +71,7 @@ import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { logError } from '../lib/errorLog';
 import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
+import useHideNumbers from '../hooks/useHideNumbers';
 
 // FOOD-002: an ingredient row is only persisted (and only resolves later) when
 // it has a food_ref and a finite, positive gram amount. This mirrors exactly
@@ -84,6 +85,7 @@ function isUsableIngredient(ing) {
 export default function RecipeBuilderScreen({ navigation, route }) {
   const { user } = useAppStore(useShallow((s) => ({ user: s.user })));
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
+  const hideNumbers = useHideNumbers();
   const userId = user?.id;
   const toast = useToast();
   // CP-10 batch E (2026-07-10): live theme (src/hooks/useTheme.js). This
@@ -679,6 +681,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
         {/* The approved per-serving panel: the label, the calories as the one big figure, the three macros in
             one line with their units, and the whole recipe beneath. The four tiles are gone (F-290: the macro
             format differed again between the tiles and the line under them). */}
+        {hideNumbers ? null : (
         <View style={[styles.macros, { backgroundColor: t.colors.surface, marginHorizontal: t.screenPadding }]}>
           <Type role="detail" tone="muted">Per serving</Type>
           <Type role="big" style={styles.macrosFigure}>{`${formatEnergy(macros.perServing.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}</Type>
@@ -696,6 +699,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
             </Type>
           )}
         </View>
+        )}
       </KeyboardAwareScrollView>
       </KeyboardGestureArea>
       )}

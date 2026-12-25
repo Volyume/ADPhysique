@@ -77,6 +77,8 @@ import HeightFeetInchesField from '../components/HeightFeetInchesField';
 import AgeYearsField from '../components/AgeYearsField';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { CALCULATION_ONLY_NOTES } from '../lib/sensitiveFieldNotes';
+import useHideNumbers from '../hooks/useHideNumbers';
+import { HIDE_NUMBERS_COPY, coverFigures, shown } from '../lib/hideNumbers';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -420,6 +422,9 @@ export default function NutritionTargetsScreen({ navigation, route }) {
   const [age,            setAge]            = useState('');
   const [heightFt,       setHeightFt]       = useState('');
   const [heightIn,       setHeightIn]       = useState('');
+  // "Hide numbers" is drawing only: it is never read where `suppressed` is, which also decides what may be saved.
+  const hideNumbers = useHideNumbers();
+  const [typedOver, setTypedOver] = useState({});
   const [weight,         setWeight]         = useState('');
   const [bodyFat,        setBodyFat]        = useState('');
   const [bfSource,       setBfSource]       = useState('visual');
@@ -1048,6 +1053,16 @@ export default function NutritionTargetsScreen({ navigation, route }) {
     );
   }
 
+  // A saved figure filled in for the person is covered until they type over it; the calculation still reads it.
+  const prefilledField = (key, value, set, placeholder) => {
+    const covered = hideNumbers && !!value && !typedOver[key];
+    return {
+      value: covered ? '' : value,
+      onChangeText: (v) => { setTypedOver((o) => ({ ...o, [key]: true })); set(v); },
+      placeholder: covered ? HIDE_NUMBERS_COPY.word : placeholder,
+    };
+  };
+
   // The one line that says who the numbers are for. Height and weight are written in the same
   // system: centimetres with kilograms, feet and inches with stones or pounds (F-281).
   const summaryLine = (() => {
@@ -1060,7 +1075,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
         sex === 'male' ? 'Male' : sex === 'female' ? 'Female' : null,
         age,
         heightText,
-        formatBodyWeight(Number(weight), bodyWeightUnits),
+        shown(hideNumbers, formatBodyWeight(Number(weight), bodyWeightUnits)),
         phaseWord,
       );
     }
@@ -1167,10 +1182,10 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                   <ChoiceCard
                     key={g.key}
                     label={g.label}
-                    detail={g.detail}
+                    detail={shown(hideNumbers, g.detail)}
                     selected={goal === g.key}
                     onPress={() => { haptics.selection(); setGoal(g.key); }}
-                    accessibilityLabel={`${g.label}, ${g.detail}`}
+                    accessibilityLabel={hideNumbers ? g.label : `${g.label}, ${g.detail}`}
                   />
                 ))}
               </View>
@@ -1214,9 +1229,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                     and stays with the founder's FR-1 territory. */}
                 <Type role="detail" tone="muted">Entered in kilograms, whatever unit you display elsewhere.</Type>
                 <NumericField
-                  value={weight}
-                  onChangeText={setWeight}
-                  placeholder="e.g. 82"
+                  {...prefilledField('weight', weight, setWeight, 'e.g. 82')}
                   keyboardType="decimal-pad"
                   maxLength={5}
                   accessibilityLabel="Current weight in kilograms"
@@ -1305,9 +1318,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
             {/* D94 (Campaign 3, F5): see the note on the quick card's weight field. */}
             <Type role="detail" tone="muted">Entered in kilograms, whatever unit you display elsewhere.</Type>
             <NumericField
-              value={weight}
-              onChangeText={setWeight}
-              placeholder="e.g. 82"
+              {...prefilledField('weight', weight, setWeight, 'e.g. 82')}
               keyboardType="decimal-pad"
               maxLength={5}
               accessibilityLabel="Current weight in kilograms"
@@ -1319,9 +1330,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
           <View style={styles.formGroup}>
             <Type role="label">Body fat estimate % <Type role="label" tone="muted">(optional)</Type></Type>
             <NumericField
-              value={bodyFat}
-              onChangeText={setBodyFat}
-              placeholder="e.g. 15"
+              {...prefilledField('bodyFat', bodyFat, setBodyFat, 'e.g. 15')}
               keyboardType="decimal-pad"
               maxLength={4}
               accessibilityLabel="Body fat estimate percentage"
@@ -1379,7 +1388,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
               <ChoiceCard
                 key={g.key}
                 label={g.label}
-                detail={g.detail}
+                detail={shown(hideNumbers, g.detail)}
                 selected={goal === g.key}
                 onPress={() => { haptics.selection(); setGoal(g.key); }}
                 accessibilityLabel={g.label}
@@ -1488,12 +1497,12 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                     <Type role="eyebrow" tone="muted">Daily energy target</Type>
                     {/* LOC-742 Step 7: the hero figure is a wrapping row of
                         whole pieces ("2,650" and "kcal"), never shrunk or cut. */}
-                    <DisplayFigure role="stat" testID="hero-kcal">{`${formatEnergy(tk, energyUnit)} ${energyUnitLabel(energyUnit)}`}</DisplayFigure>
+                    {hideNumbers ? <Type role="sub" tone="muted">{HIDE_NUMBERS_COPY.line}</Type> : <DisplayFigure role="stat" testID="hero-kcal">{`${formatEnergy(tk, energyUnit)} ${energyUnitLabel(energyUnit)}`}</DisplayFigure>}
                     {/* Usability round one (R1-8, presentation only): with the slider drawn, its "Lowest" and "Highest"
                         ends are the only range shown, so the estimate line is not drawn beside them (two near-identical
                         pairs read as a contradiction). With no slider (calm mode, an open flag, cannot choose) the line
                         stays exactly as it was. Bounds, floors and saved values are untouched. */}
-                    {!chooseActive ? (
+                    {!chooseActive && !hideNumbers ? (
                       <Type role="detail" tone="muted" testID="hero-estimated-range">
                         Estimated range: {formatEnergy(kMin, energyUnit)} to {formatEnergy(kMax, energyUnit)} {energyUnitLabel(energyUnit)}
                       </Type>
@@ -1503,7 +1512,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                         F-281: its two ends are the lowest and highest target
                         you can choose, named so they do not read as a second
                         estimate beside the range above. */}
-                    {chooseActive ? (
+                    {chooseActive && !hideNumbers ? (
                       <View style={styles.energyChoice}>
                         <EnergySlider
                           value={shownKcal}
@@ -1557,7 +1566,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
 
               {/* Macro panel: one ink, a bar each. The %-of-kcal figure is descriptive:
                   each macro's grams × its Atwater factor (P/C 4, F 9) ÷ the target kcal. */}
-              {(() => {
+              {hideNumbers ? null : (() => {
                 const tk = Math.round(Number(results.targetKcal) || 0);
                 const pct = (grams, factor) =>
                   tk > 0 && grams > 0 ? Math.round(((grams * factor) / tk) * 100) : null;
@@ -1633,8 +1642,8 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                       </Press>
                     </View>
                     <Card padding="lg" style={styles.perMealCard}>
-                      <Type role="stat">{gramText(`${perMeal}g`, !!t.redesign)}</Type>
-                      <Type role="detail" tone="muted">protein per meal</Type>
+                      {hideNumbers ? null : <Type role="stat">{gramText(`${perMeal}g`, !!t.redesign)}</Type>}
+                      {hideNumbers ? null : <Type role="detail" tone="muted">protein per meal</Type>}
 
                       {/* Campaign 3 discoverability audit, finding #4 (docs/
                           discoverability-audit-2026-08-10/SETTINGS-INVENTORY.md
@@ -1674,7 +1683,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                       )}
 
                       {windowHint && (
-                        <AttentionLine>{gramText(windowHint, !!t.redesign)}</AttentionLine>
+                        <AttentionLine>{coverFigures(hideNumbers, gramText(windowHint, !!t.redesign))}</AttentionLine>
                       )}
                     </Card>
                   </View>
@@ -1704,7 +1713,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
               ) : null}
 
               {/* ── Why these numbers for you? ─────────────────────── */}
-              {(() => {
+              {hideNumbers ? null : (() => {
 
                 // Derive weight, form state is preferred; fall back to back-calculation
                 const formWeightKg = parseDecimalInput(weight) > 0 ? parseDecimalInput(weight) : null;
@@ -1903,7 +1912,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                       </AttentionLine>
                     ) : null}
                     {rest.map((w, i) => (
-                      <AttentionLine key={i}>{w}</AttentionLine>
+                      <AttentionLine key={i}>{coverFigures(hideNumbers, w)}</AttentionLine>
                     ))}
                   </>
                 );
@@ -1921,10 +1930,10 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                   // ED-safety-adjacent (wellbeing.js/nutritionEngine.js
                   // territory) -- left without an added haptic.
                   <SecondaryButton
-                    label={`Ease this cut to about ${formatEnergy(results.eaCaution.suggestedKcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}
+                    label={hideNumbers ? 'Ease this cut' : `Ease this cut to about ${formatEnergy(results.eaCaution.suggestedKcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}
                     icon="trending-up-outline"
                     onPress={() => { setGoal(easedGoal); handleCalculate(easedGoal); }}
-                    accessibilityLabel={`Ease this cut to about ${formatEnergy(results.eaCaution.suggestedKcal, energyUnit)} ${energyUnit === 'kj' ? 'kilojoules' : 'kilocalories'}`}
+                    accessibilityLabel={hideNumbers ? 'Ease this cut' : `Ease this cut to about ${formatEnergy(results.eaCaution.suggestedKcal, energyUnit)} ${energyUnit === 'kj' ? 'kilojoules' : 'kilocalories'}`}
                   />
                 );
               })() : null}

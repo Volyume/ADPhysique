@@ -76,10 +76,13 @@ import { closeAfterAdding } from '../navigation/closeAfterAdding';
 import { mealSlotLabel } from '../lib/food/mealSlots';
 import * as haptics from '../lib/haptics';
 import { plural } from '../lib/displayFormat';
+import useHideNumbers from '../hooks/useHideNumbers';
+import { shown } from '../lib/hideNumbers';
 
 export default function MyMealsScreen({ navigation, route }) {
   const { user, allergenTags } = useAppStore(useShallow((s) => ({ user: s.user, allergenTags: allergenTagsOf(s.userProfile) })));
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
+  const hideNumbers = useHideNumbers();
   const userId = user?.id;
   const toast = useToast();
   // Live theme (src/hooks/useTheme.js) for the page colour, and the page's own side
@@ -401,7 +404,7 @@ export default function MyMealsScreen({ navigation, route }) {
         <View style={styles.rowText}>
           <T role="label" numberOfLines={2}>{item.name}</T>
           <T role="detail" tone="muted">
-            {joinDot(`${item.itemCount} ${plural(item.itemCount, 'food')}`, `${formatEnergy(item.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${Math.round(protein)} P`, `${Math.round(carbs)} C`, `${Math.round(fat)} F`)}
+            {joinDot(`${item.itemCount} ${plural(item.itemCount, 'food')}`, ...shown(hideNumbers, [`${formatEnergy(item.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${Math.round(protein)} P`, `${Math.round(carbs)} C`, `${Math.round(fat)} F`], []))}
           </T>
         </View>
         <View style={styles.rowActions}>

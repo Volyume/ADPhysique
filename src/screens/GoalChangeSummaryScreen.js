@@ -28,6 +28,8 @@ import { formatWeightRatePerWeek } from '../lib/bodyMetricsDisplay';
 import { commitGoalReview } from '../lib/goalReview';
 import { logError } from '../lib/errorLog';
 import { useToast } from '../components/Toast';
+import useHideNumbers from '../hooks/useHideNumbers';
+import { HIDE_NUMBERS_COPY, shown } from '../lib/hideNumbers';
 
 // ─── Reasoning helpers ────────────────────────────────────────────────────────
 
@@ -239,14 +241,15 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
       : null)
     : buildPhaseReason(previous.phase, next.phase);
   const goalReason = buildGoalReason(previous.goal, next.goal);
-  const kcalReason = edFlagOpen
+  const hideNumbers = useHideNumbers();
+  const kcalReason = edFlagOpen || hideNumbers
     ? (kcalChanged ? 'Your daily calories adjust to match your goal.' : null)
     : buildKcalReason(prevKcal, nextKcal, next.phase, energyUnit);
   const approachReason = buildProteinApproachReason(previous.approach, next.approach);
 
   // The pace the new calories are set for, before it is saved. Withheld with the rest of the framing.
   const pace = Number(next.ratePerWeekKg);
-  const paceLine = review && !edFlagOpen && Math.abs(pace) >= 0.05
+  const paceLine = review && !edFlagOpen && !hideNumbers && Math.abs(pace) >= 0.05
     ? `Planned pace: about ${formatWeightRatePerWeek(pace, weightUnit)} ${pace < 0 ? 'down' : 'up'}.`
     : null;
 
@@ -361,8 +364,8 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
               <ChangeCard
                 icon="nutrition"
                 title="Daily calories"
-                prev={`${formatEnergy(prevKcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}
-                next={`${formatEnergy(nextKcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}
+                prev={shown(hideNumbers, `${formatEnergy(prevKcal, energyUnit)} ${energyUnitLabel(energyUnit)}`)}
+                next={shown(hideNumbers, `${formatEnergy(nextKcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, HIDE_NUMBERS_COPY.word)}
                 reason={kcalReason}
               />
             )}
@@ -373,9 +376,13 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
                   <Icon name="nutrition" role="row" color={t.colors.textMuted} />
                   <Type role="label" style={styles.cardTitle}>Daily macros</Type>
                 </View>
+                {hideNumbers ? <Type role="detail" tone="muted">{HIDE_NUMBERS_COPY.word}</Type> : (
+                <>
                 <MacroRow label="Protein" prev={prevP} next={nextP} />
                 <MacroRow label="Carbs"   prev={prevC} next={nextC} />
                 <MacroRow label="Fat"     prev={prevF} next={nextF} />
+                </>
+                )}
                 {!macrosChanged && (
                   <Type role="detail" tone="muted">Your macros stay where they are. The change you made does not shift them meaningfully.</Type>
                 )}

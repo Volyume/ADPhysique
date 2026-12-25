@@ -12,6 +12,9 @@ import { SettingsPage, SettingRow, SectionHeader, settingsStyles as styles, useS
 import ChipRow from '../components/ChipRow';
 import * as haptics from '../lib/haptics';
 import { REDESIGN_ENABLED } from '../lib/redesign';
+import useHideNumbers from '../hooks/useHideNumbers';
+import { HIDE_NUMBERS_COPY, withHideNumbers } from '../lib/hideNumbers';
+import { useToast } from '../components/Toast';
 
 // COMP-029: appearance is a FREE display setting (never Pro-gated). Default
 // Dark; Light is opt-in; Match phone follows the OS scheme.
@@ -93,6 +96,24 @@ export default function SettingsDisplayScreen() {
   // toggle is switched, same as every other migrated Settings screen and,
   // as of Stage 5, the same as every other screen in the app.
   const t = useTheme();
+  const toast = useToast();
+  const hideNumbers = useHideNumbers();
+  const switchColours = (on) => ({
+    trackColor: { false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) },
+    thumbColor: on ? t.colors.primary : t.colors.textMuted,
+  });
+  // Kept in the person's profile (lib/hideNumbers.js), so it goes with them to another phone.
+  async function toggleHideNumbers(value) {
+    haptics.selection();
+    const { user, userProfile, saveLocalProfile } = useAppStore.getState();
+    try {
+      if (!user?.id || !userProfile) throw new Error('profile not read yet');
+      await saveLocalProfile(user.id, withHideNumbers(userProfile, value, Date.now()));
+    } catch (e) {
+      logError('SettingsDisplay.toggleHideNumbers', e);
+      toast.show(HIDE_NUMBERS_COPY.notSaved, { variant: 'error' });
+    }
+  }
   const live = useSettingsStyles();
   const liveText = {
     sub: { ...t.type.bodySm, color: t.colors.textMuted },
@@ -138,6 +159,28 @@ export default function SettingsDisplayScreen() {
           built, this row (and the accessibility.showHomeNutrition field in
           useAppStore.js) returns with it. */}
 
+      {/* "Hide numbers" (founder 24 Dec 2026): a privacy switch for a busy gym or a shared screen. Display only, and not
+          calm mode; lib/hideNumbers.js says what it covers. */}
+      <SectionHeader title="Privacy on screen" />
+      <View style={[styles.section, live.section]}>
+        <SettingRow
+          icon="eye-off-outline"
+          label={HIDE_NUMBERS_COPY.label}
+          sub={HIDE_NUMBERS_COPY.sub}
+          showArrow={false}
+          rightElement={
+            <Switch
+              value={hideNumbers}
+              onValueChange={toggleHideNumbers}
+              accessibilityRole="switch"
+              accessibilityLabel={HIDE_NUMBERS_COPY.label}
+              accessibilityState={{ checked: hideNumbers }}
+              {...switchColours(hideNumbers)}
+            />
+          }
+        />
+      </View>
+
       <SectionHeader title="Nutrients shown" />
       <View style={[styles.section, live.section]}>
         <View style={local.block}>
@@ -154,8 +197,7 @@ export default function SettingsDisplayScreen() {
             <Switch
               value={accessibility.showFibre !== false}
               onValueChange={(v) => { haptics.selection(); setAccessibilityPref('showFibre', v); }}
-              trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
-              thumbColor={(accessibility.showFibre !== false) ? t.colors.primary : t.colors.textMuted}
+              {...switchColours(accessibility.showFibre !== false)}
             />
           }
         />

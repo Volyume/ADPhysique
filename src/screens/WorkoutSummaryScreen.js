@@ -12,7 +12,7 @@ import {
   KeyboardAwareScrollView,
   KeyboardGestureArea,
 } from 'react-native-keyboard-controller';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { spacing, motion, redesignTokens } from '../styles/theme';
 import { designRole } from '../styles/designRole';
@@ -120,7 +120,7 @@ import SendToAiSheet from '../components/SendToAiSheet';
 import AskCoachSheet from '../components/AskCoachSheet';
 import useAskCoachOpen from '../hooks/useAskCoachOpen';
 import CoachWords from '../components/CoachWords';
-import useCoachText, { DECIDE_WITHIN_MS } from '../hooks/useCoachText';
+import useCoachText, { DECIDE_WITHIN_MS, HOLD_AT_MOST_MS } from '../hooks/useCoachText';
 import { COACH_NOTE_ENABLED } from '../lib/askCoach/config';
 import { noteFacts } from '../lib/askCoach/coachText';
 import { ASK_COACH_TITLE, SUMMARY_ROW_SUB } from '../lib/askCoach/copy';
@@ -272,6 +272,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   const stackVolumeFooter = useStackAtLargeText();
   const stackStats = !!t.redesign && fontScale >= 1.5;
   const pageSide = usePageSide();
+  const insets = useSafeAreaInsets();
   const live = {
     safe: { backgroundColor: t.colors.background },
     content: { paddingHorizontal: pageSide },
@@ -1788,6 +1789,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     // Safety starts unknown, which is not yet a no: only a settled no takes a remembered place away.
     {
       ready: sessionReady,
+      holdMs: HOLD_AT_MOST_MS,
       justFinished: !readOnly,
       hasSets: !readOnly && exerciseData.some((e) => e?.loggedSets?.length > 0),
       closed: !COACH_NOTE_ENABLED || !!holdReason || raisedAny
@@ -2022,7 +2024,9 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     // inset: the tab band owns bottom on this screen, so the screen must not.
     // (The inverse case, ActiveWorkout, where the band HIDES, is the one that
     // owns its own bottom inset - bottomBarInset.guard.test.js pins both sides.)
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
+    // The inset is read from the provider, not measured by a native SafeAreaView: that one measures where the view is,
+    // and drew a frame with no top inset while the screen was still sliding in (emulator, 25 Dec 2026).
+    <View style={[styles.safe, live.safe, { paddingTop: insets.top }]}>
       <PageSideContext.Provider value={pageSide}>
         <ScreenHeader
           variant="stack"
@@ -3043,7 +3047,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
       </>
       )}
       {sessionOptions.menu}
-    </SafeAreaView>
+    </View>
   );
 }
 

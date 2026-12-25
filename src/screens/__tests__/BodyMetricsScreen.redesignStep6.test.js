@@ -475,3 +475,15 @@ describe('the two add actions at the largest text size (no clipping at 2.0x)', (
     expect(rowHoldingBoth(tree)).toHaveLength(0);
   });
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: no weight, trend, chart or measurement figure, and a weigh-in can still be logged', async () => {
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  const tree = await expectNumbersHidden({
+    mount: async (hidden) => (await mount({ userProfile: { weightKg: 82, hideNumbers: hidden } })).tree,
+    also: [/\b8[68]\b[^\n]{0,3}cm/, /\b1[89]\s?%/],
+    keeps: ['Your numbers are hidden.', 'Log weight', 'Weigh-in'],
+  });
+  await press(tree, 'Log weight');
+  expect(tree.root.findAll((n) => typeof n.props?.onChangeText === 'function').length).toBeGreaterThan(0);
+});

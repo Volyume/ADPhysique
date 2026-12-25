@@ -137,11 +137,11 @@ const fakeDrafts = {
   clearCheckInDraft: (k) => { const n = { ...fakeDrafts.checkInDrafts }; delete n[String(k)]; fakeDrafts.checkInDrafts = n; },
 };
 let _tree = null;
-async function mount({ sessions = { completed: 3, planned: 3 }, diaryDays = null } = {}) {
+async function mount({ sessions = { completed: 3, planned: 3 }, diaryDays = null, hideNumbers = false } = {}) {
   useAppStore.getState = () => fakeDrafts;
   useAppStore.mockImplementation((sel) => sel({
     user: { id: 'u-test' },
-    userProfile: { sex: 'male' },
+    userProfile: { sex: 'male', hideNumbers },
     bodyWeightUnits: 'kg',
     accessibility: {},
   }));
@@ -771,4 +771,10 @@ describe('sleep hours out of range', () => {
     expect(src).toMatch(/error=\{sleepOutOfRange\(sleepHours\) \? 'Enter 0 to 24 hours\.' : null\}/);
     expect(src).toMatch(/sleepNum < 0 \|\| sleepNum > 24/);
   });
+});
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: the check-in draws no weight figure and still asks its questions', async () => {
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  await expectNumbersHidden({ mount: (hideNumbers) => mount({ hideNumbers }), keeps: ['Energy and motivation this week'] });
 });

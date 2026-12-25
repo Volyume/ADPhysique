@@ -224,6 +224,8 @@ import { medicineLineFor, pregnancyIn, reviewSince, trendReadFrom } from '../lib
 import { isGreatWeek, weeklyRecapDataFor } from '../lib/shareCard/greatWeek';
 import useRaisedSafety from '../hooks/useRaisedSafety';
 import { isOwnMarked } from '../lib/ownTargets';
+import useHideNumbers from '../hooks/useHideNumbers';
+import { coverFigures } from '../lib/hideNumbers';
 
 // Usability round two (F4, lead review 2026-12-20): this screen is only open to a person who has set coaching up.
 // A row carrying the own-targets marker is that person's own typed figures from before setup (it can only survive
@@ -405,12 +407,14 @@ function NextWeekCard({
   changeNote, holdNoteText = null,
 }) {
   const { calories } = adjustments;
+  const hideNumbers = useHideNumbers();
 
   const calLabel =
     calories === null
       ? null
       : calories.change === 0
       ? 'Target stays the same'
+      : hideNumbers ? (calories.change > 0 ? 'Calorie target goes up' : 'Calorie target comes down')
       : signedEnergyChange(calories.change, energyUnit);
 
   // NU-3: the floor hold (pre-tap classification) or a tap-time notice
@@ -431,12 +435,12 @@ function NextWeekCard({
   const caloriesApplyable = caloriesOfferApply({ calories, hold: !!calorieHold });
 
   const rowProps = calories !== null ? {
-    label: calories.applied && calories.newKcal
+    label: calories.applied && calories.newKcal && !hideNumbers
       ? `${calLabel} → ${formatEnergy(calories.newKcal, energyUnit)} ${energyUnitLabel(energyUnit)}/day`
       : calLabel,
-    note: changeNote === undefined ? calories.note : changeNote,
-    detail: calorieDetail,
-    holdNote: calorieHold,
+    note: coverFigures(hideNumbers, changeNote === undefined ? calories.note : changeNote),
+    detail: coverFigures(hideNumbers, calorieDetail),
+    holdNote: coverFigures(hideNumbers, calorieHold),
     holdArrived: !!calorieNotice,
     applied: !!calories.applied,
     onApply: caloriesApplyable && !declined ? onApplyCalories : undefined,
@@ -470,7 +474,7 @@ function NextWeekCard({
       ) : (
         <AdjustmentRow
           label="Calorie target stays the same"
-          note={holdNoteText ?? 'Nothing in your week calls for a change to your calories.'}
+          note={coverFigures(hideNumbers, holdNoteText) ?? 'Nothing in your week calls for a change to your calories.'}
         />
       )}
       {footer ? <PanelRule /> : null}
@@ -657,6 +661,7 @@ function TrainingNextWeekCard({
 // NU-3: a tap-time null renders its reason (notice) instead of silence.
 function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, declined = false, onApply, onDecline, applyState, onApplySettled, energyUnit, previewKcal, notice, allowApplyWithNotice = false, hero, eyebrow = null, footer = null, figuresWithheld = true }) {
   const combinedApplyCtx = useContext(CombinedApplyContext);
+  const hideNumbers = useHideNumbers();
   const stacked = useStackAtLargeText();
   const settling = applyState === 'success';
   const applyProps = {
@@ -688,16 +693,16 @@ function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, de
     <DecisionPanel title="Diet break worth considering" tooltip={GLOSSARY.maintenanceCalories} footer={footer} actions={dietBreakActions}>
       {eyebrow}
       {/* C6 P-2 (D97-20): after a coaching gap the line claims only how long the cut has been set (dietBreakLine). */}
-      <Type role="body">{dietBreakLine({ weeksInDeficit, continuityEvidenced, previewKcal: applied || figuresWithheld ? null : previewKcal, energyUnit })}</Type>
+      <Type role="body">{dietBreakLine({ weeksInDeficit, continuityEvidenced, previewKcal: applied || figuresWithheld || hideNumbers ? null : previewKcal, energyUnit })}</Type>
       <Type role="detail" tone="muted">
         Based on the MATADOR trial (2017). This is a suggestion, not a requirement.
       </Type>
-      {!applied && previewKcal != null ? (
+      {!applied && previewKcal != null && !hideNumbers ? (
         <Type role="label">{preTapTargetLine(previewKcal, energyUnit)}</Type>
       ) : null}
       {!applied && notice ? (
         <HoldEnter live>
-          <Type role="label">{notice}</Type>
+          <Type role="label">{coverFigures(hideNumbers, notice)}</Type>
         </HoldEnter>
       ) : null}
       {declined && !applied ? (
@@ -764,6 +769,7 @@ export function HeldDecisionsCard({ decisions, energyUnit }) {
   // Past decisions under "Plan ahead", the method link on the decision.
   // LOC-866 (F-135): the safety blocks are plain ink text on this one grey panel (no
   // warning-coloured bordered box, no capitals); every sentence and link is unchanged.
+  const hideNumbers = useHideNumbers();
   if (!decisions || decisions.length === 0) return null;
   const edLockout = decisions.find(d => d.type === 'ed_pattern_lockout');
   const edCleared = decisions.find(d => d.type === 'ed_pattern_cleared');
@@ -787,8 +793,8 @@ export function HeldDecisionsCard({ decisions, energyUnit }) {
       ) : null}
       {standardDecisions.map((d, i) => {
         // Best coach 2.3: the weekday figures in the person's own energy unit (the saved sentence is in kcal).
-        const { title, sub } = splitLead(d.pattern
-          ? intakePatternReason(d.pattern, { held: d.type === 'weekday_pattern', energyUnit }) : d.reason);
+        const { title, sub } = splitLead(coverFigures(hideNumbers, d.pattern
+          ? intakePatternReason(d.pattern, { held: d.type === 'weekday_pattern', energyUnit }) : d.reason));
         return (
           <TextRow
             key={i}
@@ -908,6 +914,7 @@ function EdPatternClearedBlock() {
 // just that "something happened".
 function RapidLossCorrectedBlock({ decision, energyUnit }) {
   const delta = decision?.kcalDelta;
+  const hideNumbers = useHideNumbers();
   return (
     <View style={styles.safetyBlock}>
       <Type role="label">{RAPID_LOSS_CORRECTED_COPY.header}</Type>
@@ -915,7 +922,7 @@ function RapidLossCorrectedBlock({ decision, energyUnit }) {
       <Type role="body">{RAPID_LOSS_CORRECTED_COPY.body}</Type>
       {/* NU-6: the figure (not the locked copy) honours the kJ preference. */}
       {typeof delta === 'number' && delta > 0 ? (
-        <Type role="body">{`Daily target raised by ${signedEnergyChange(delta, energyUnit)}.`}</Type>
+        <Type role="body">{hideNumbers ? 'Daily target raised.' : `Daily target raised by ${signedEnergyChange(delta, energyUnit)}.`}</Type>
       ) : null}
     </View>
   );
@@ -1190,6 +1197,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // A3: the held-decision receipt for the insufficient-data view (null when
   // the coach has enough data).
   const [holdReceipt, setHoldReceipt] = useState(null);
+  const hideNumbers = useHideNumbers();
   const [calmMode, setCalmMode] = useState(false);
   // D15: the adherence-why line, shown only on the user's first real weekly
   // coach output (see ADHERENCE_WHY_SEEN_KEY above).
@@ -3023,6 +3031,9 @@ export default function CoachOutputScreen({ navigation, route }) {
     weightKg: output?.trend?.ewma7 ?? userProfile?.weightKg ?? null,
   });
 
+  // The same gate for the words alone, with "Hide numbers": then too the number-free sentences are drawn.
+  const wordsWithheld = figuresWithheld || hideNumbers;
+
   // ── Insufficient data state ────────────────────────────────────────────────
   // The weight read is off (bodyAnswers.js), now or when this review was made: the page counts and asks for no weigh-ins.
   const weightReadOff = !!pregnancyNow || output?.weightReadOff === true;
@@ -3036,7 +3047,7 @@ export default function CoachOutputScreen({ navigation, route }) {
             startingLine={!weightReadOff && holdReceipt && !holdReceipt.title ? startingLineText({
               ...startingFacts,
               averageText: startingFacts?.averageKg ? formatBodyWeight(startingFacts.averageKg, bodyWeightUnits || 'st') : null,
-              figuresWithheld,
+              figuresWithheld: wordsWithheld,
             }) : null}
             onClose={handleClose}
           />
@@ -3097,13 +3108,13 @@ export default function CoachOutputScreen({ navigation, route }) {
     : null;
   // Best coach 2.2: last week's call, followed up by name and in numbers where they may be shown.
   const numberedOutcome = lastOutcome ? calorieFollowUpLine({
-    record: lastIntervention, outcome: lastOutcome.outcome, output, figuresWithheld,
+    record: lastIntervention, outcome: lastOutcome.outcome, output, figuresWithheld: wordsWithheld,
     nowMs: weekStart === localWeekStartMs() ? Date.now() : localWeekEndMs(weekStart) - 1,
     bodyWeightUnits: bodyWeightUnits || 'st', energyUnit,
   }) : null;
   const lastOutcomeLine = numberedOutcome
     ?? (lastOutcome ? outcomeCopy(lastIntervention, lastOutcome.outcome) : null)
-    ?? holdFollowUpLine({ output, history: coachHistory, weekStart, figuresWithheld });
+    ?? holdFollowUpLine({ output, history: coachHistory, weekStart, figuresWithheld: wordsWithheld });
 
   const weeklyStory = buildCoachStory({
     weightReadOff,
@@ -3332,7 +3343,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   });
   // Best coach 2.6: the calorie decision in the person's own numbers, said once.
   const calorieWords = buildCalorieWords(output, {
-    figuresWithheld, bodyWeightUnits: bodyWeightUnits || 'st', energyUnit, checkinDayName,
+    figuresWithheld: wordsWithheld, bodyWeightUnits: bodyWeightUnits || 'st', energyUnit, checkinDayName,
     newKcal: isApplied(output, 'calories') ? (adjustments?.calories?.newKcal ?? null) : (caloriePreview?.newKcal ?? null),
     clamped: caloriePreview?.kind === 'floor_clamp' || !!adjustments?.calories?.clampedToFloor,
     floorHeld: caloriePreview?.kind === 'floor_hold',
@@ -3340,8 +3351,9 @@ export default function CoachOutputScreen({ navigation, route }) {
   });
   const settlingSaidAbove = weeklyStory?.outcome?.text === lastOutcomeLine
     && lastOutcome?.outcome === 'insufficient_evidence' && saysChangeIsSettling(calorieWords);
+  if (hideNumbers && weeklyStory?.outcome) weeklyStory.outcome = { ...weeklyStory.outcome, text: coverFigures(true, weeklyStory.outcome.text) };
   const celebration = buildCelebration({
-    output, history: coachHistory, weekStart, ...celebrationFacts, figuresWithheld,
+    output, history: coachHistory, weekStart, ...celebrationFacts, figuresWithheld: wordsWithheld,
     trainingSuppressed: safety.suppressed || calmMode || edPatternOpen,
     weightText: (v) => `${v}${NBSP}${unitLabel(units || 'kg')}`,
   });
@@ -3349,7 +3361,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // not drawn: every fact in it is already a "Your week" row, and D206 rules each fact is said once.
   const openingLine = output.primary?.reasonKey === 'stabilise_sessions' ? null : (celebration?.text ?? null);
   const earlyWarnings = weekStart === localWeekStartMs()
-    ? buildEarlyWarnings({ output, nowMs: Date.now(), nextWeekIsDeload, figuresWithheld, recoveryLine: recoveryLinkLine(planReads.recovery) }) : [];
+    ? buildEarlyWarnings({ output, nowMs: Date.now(), nextWeekIsDeload, figuresWithheld: wordsWithheld, recoveryLine: recoveryLinkLine(planReads.recovery) }) : [];
   const planOffer = output.physicalConstraint?.active ? null : frequencyLine(planReads.frequency);
   // Item 15: when the decision starts and when it is looked at again.
   // F-071: "pending" is exactly the changes this screen offers an Apply for (offeredChangeKeys), the
@@ -3426,7 +3438,7 @@ export default function CoachOutputScreen({ navigation, route }) {
           Manual mode: these are suggestions. Your coach doesn't apply anything itself; any change is yours to make. Change modes in Settings, under Coaching.
         </Type>
       ) : null}
-      {decisionReason ? <Type role="body">{decisionReason}</Type> : null}
+      {decisionReason ? <Type role="body">{coverFigures(hideNumbers, decisionReason)}</Type> : null}
       {/* CAMPAIGN 18 outcome follow-up: what came of the LAST accepted
           change, the thing the athlete has been waiting to hear. */}
       {weeklyStory?.outcome ? (settlingSaidAbove ? null :
@@ -3602,6 +3614,8 @@ export default function CoachOutputScreen({ navigation, route }) {
     context: coachCtx,
     checkin,
   });
+  // "Hide numbers": the weight row goes. Where a safety state withholds it, its line has no figure and stays.
+  const shownWeekRows = hideNumbers && !weightFiguresWithheld ? weekRows.filter((r) => r.key !== 'rate' && r.key !== 'weight') : weekRows;
   // What comes next: the reintroduction ramp's own line when it is
   // stepping (T2-25; the other story changes are the adjustment cards
   // above), then the coach's forward line in the user's register, split
@@ -3647,7 +3661,7 @@ export default function CoachOutputScreen({ navigation, route }) {
           <Type role="sub" testID="medicine-line">{medicineLine}</Type>
         ) : null}
 
-        <CoachWords {...coachReview} lines={4} testID="coach-review-words" />
+        <CoachWords {...coachReview} words={coverFigures(hideNumbers, coachReview.words)} engine={coverFigures(hideNumbers, coachReview.engine)} lines={4} testID="coach-review-words" />
 
         {/* 1. THE DECISION. One panel in the approved Decision frame. A change
             week's hero adjustment card carries the same eyebrow and footer;
@@ -3692,8 +3706,8 @@ export default function CoachOutputScreen({ navigation, route }) {
         {planEditNote ? (
           <Card style={styles.planEditCard} accessibilityRole="summary">
             <CardTitle title="Your meal plan" />
-            <Type role="body">{planEditNote.headline}</Type>
-            <Type role="sub" tone="muted">{planEditNote.body}</Type>
+            <Type role="body">{coverFigures(hideNumbers, planEditNote.headline)}</Type>
+            <Type role="sub" tone="muted">{coverFigures(hideNumbers, planEditNote.body)}</Type>
             {planEditNote?.deepLink ? (
               <Button
                 title={planEditNote.deepLink.label}
@@ -3723,15 +3737,15 @@ export default function CoachOutputScreen({ navigation, route }) {
 
         {/* 2. YOUR WEEK: every fact once, as rows (D206, "cut the
             duplicate"). */}
-        {weekRows.length > 0 ? (
+        {shownWeekRows.length > 0 ? (
           <Reanimated.View entering={stage(1)} style={styles.section}>
             <SectionLabel variant="title" heading>Your week</SectionLabel>
-            <WeekRowsCard rows={weekRows} />
+            <WeekRowsCard rows={shownWeekRows} />
             {/* U4: cycle-phase reassurance for a small period-week water rise
                 (advisory; only for a female user who flagged her period). */}
             {cyclePhaseNote?.note ? (
               <View style={styles.coachNoteRow}>
-                <Type role="detail" tone="muted" style={styles.coachNoteText}>{cyclePhaseNote.note}</Type>
+                <Type role="detail" tone="muted" style={styles.coachNoteText}>{coverFigures(hideNumbers, cyclePhaseNote.note)}</Type>
               </View>
             ) : null}
           </Reanimated.View>
@@ -3792,8 +3806,8 @@ export default function CoachOutputScreen({ navigation, route }) {
                 <TextRow
                   first={rampChanges.length === 0 && earlyWarnings.length === 0 && !planOffer}
                   icon="calendar"
-                  title={forwardLead.title}
-                  sub={forwardLead.sub}
+                  title={coverFigures(hideNumbers, forwardLead.title)}
+                  sub={coverFigures(hideNumbers, forwardLead.sub)}
                 />
               ) : null}
             </Card>

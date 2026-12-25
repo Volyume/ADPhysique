@@ -1807,3 +1807,22 @@ describe('D231: arriving with focusBody scrolls the Coach screen to the Body row
     expect(done).toHaveBeenCalledTimes(1);
   });
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: the Body row keeps its words and loses its figures; the gym weight stays', async () => {
+  const label = async (hideNumbers) => {
+    useAppStore.setState({ ...PRO_USER, userProfile: { ...PRO_USER.userProfile, hideNumbers } });
+    applyFixture({ db: {
+      getAllWorkouts: threeWorkouts, getCompletedWorkoutSets: improvingTrainingSets, getAllExercises: EXERCISES,
+      getMorningWeights: () => Promise.resolve(morningWeights(85, 80)),
+    } });
+    const { tree } = await mountAnalytics({});
+    return ['Body', 'Training'].map((row) => pillarRow(tree, row)[0].props.accessibilityLabel);
+  };
+  expect((await label(false))[0]).toMatch(/Trend \d/);
+  const [body, training] = await label(true);
+  expect(body).not.toMatch(/\d(?:\.\d+)?\s?(?:kg|st|lb)/);
+  expect(training).toContain('85');
+  restoreFixture();
+  useAppStore.setState(PRO_USER);
+});

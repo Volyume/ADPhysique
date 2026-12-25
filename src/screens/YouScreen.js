@@ -81,6 +81,8 @@ import {
   YOUR_WEEK_ROW_SUB, TARGETS_ROW_SUB, GOAL_LOCK_ROW_SUB, WELLBEING_ROW_SUB,
   CHECKIN_DONE_LINE,
 } from '../lib/coachHomeCopy';
+import useHideNumbers from '../hooks/useHideNumbers';
+import { coverFigures } from '../lib/hideNumbers';
 
 // D231: how many of the latest coach outputs are read to find this week's
 // decision and the most recent past one (completed ones only).
@@ -393,6 +395,7 @@ export default function YouScreen({ navigation }) {
   }, [user?.id, reloadKey, userProfile]));
   useReloadOnPull(() => setReloadKey((k) => k + 1));
 
+  const hideNumbers = useHideNumbers();
   const profileFocus = profileFocusLine(userProfile, deficitHeld);
   const pendingCoachCopy = buildPendingCoachCopy(coachReadiness);
   // The state is known and clear only once the read settled without a failure and neither calm mode,
@@ -542,7 +545,7 @@ export default function YouScreen({ navigation }) {
               <Type role="eyebrow" tone="muted">{homeCopy.eyebrow}</Type>
               <Type role="subject" accessibilityRole="header" style={styles.statusTitle}>{homeCopy.title}</Type>
               {homeCopy.sub ? <Type role="sub" tone="muted">{homeCopy.sub}</Type> : null}
-              {decisionLine ? <Type role="label" style={styles.decisionLine} testID="coach-decision-line">{decisionLine}</Type> : null}
+              {decisionLine ? <Type role="label" style={styles.decisionLine} testID="coach-decision-line">{coverFigures(hideNumbers, decisionLine)}</Type> : null}
               {/* Design audit 2026-12-19 (#24): no "View coaching review" under "No weekly review yet"; the button
                   shows once there is a review to open. */}
               {latestDecision ? (

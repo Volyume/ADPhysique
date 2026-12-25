@@ -359,3 +359,15 @@ describe('the one button', () => {
     expect(textsInOrder(tree)).toContain('Check these before adding');
   });
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: results and the review of a typed line draw no calories, and the foods can still be added', async () => {
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  const before = store.userProfile;
+  try {
+    await expectNumbersHidden({
+      mount: async (hidden) => { store.userProfile = { ...before, hideNumbers: hidden }; return (async () => { const { tree } = await mount(); await openReview(tree); return tree; })(); },
+      keeps: ['Add 2 foods to Meal 1'],
+    });
+  } finally { store.userProfile = before; }
+});

@@ -71,6 +71,7 @@ import { colors, spacing, radius, type, motion, iconSize } from '../styles/theme
 import useTheme from '../hooks/useTheme';
 import { formatProgressPhotoDay } from '../lib/progressPhotoDates';
 import { touchTarget } from '../styles/layout';
+import useHideNumbers from '../hooks/useHideNumbers';
 
 const POSES = [
   { key: 'front', label: 'Front' },
@@ -132,6 +133,7 @@ export default function ProgressPhotoViewer({
   const userId = useAppStore((s) => s.user?.id);
   const bodyWeightUnits = useAppStore((s) => s.bodyWeightUnits);
   const suppressed = usePhotoComparisonSuppression();
+  const hideNumbers = useHideNumbers();
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
   const toast = useToast();
@@ -568,7 +570,7 @@ export default function ProgressPhotoViewer({
     ]);
   }
 
-  const showWeight = !suppressed && !hideWeight && currentMeta?.weightKg != null;
+  const showWeight = !suppressed && !hideWeight && !hideNumbers && currentMeta?.weightKg != null;
   const weightLine = showWeight ? formatBodyWeight(currentMeta.weightKg, bodyWeightUnits) : '';
 
   return (

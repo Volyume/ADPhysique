@@ -226,3 +226,42 @@ describe('hero "Estimated range" line against the slider', () => {
     expect(text(tree)).toContain('Estimated range');
   });
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: the targets, their range, the slider and the working are not drawn', async () => {
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  const before = store.userProfile;
+  try {
+    await expectNumbersHidden({
+      mount: async (hidden) => { store.userProfile = { ...before, hideNumbers: hidden }; return mount(); },
+      keeps: ['Recalculate', 'Diary meals per day'],
+    });
+  } finally { store.userProfile = before; }
+});
+
+test('Hide numbers: the goals lose their percentages, and Recalculate writes the same targets with it on and off', async () => {
+  const { drawnStrings } = require('../../__tests__/helpers/hiddenNumbers');
+  const { saveNutritionTargets, getNutritionTargets } = require('../../lib/database');
+  const row = await getNutritionTargets();
+  const before = store.userProfile;
+  const byLabel = (tree, re) => tree.root.findAll((n) => typeof n.props?.onPress === 'function' && re.test(n.props.accessibilityLabel ?? n.props.label ?? ''))[0];
+  const run = async (hideNumbers) => {
+    store.userProfile = { ...before, hideNumbers };
+    saveNutritionTargets.mockClear();
+    getNutritionTargets.mockResolvedValue({ ...row, gdprConsented: true });
+    const tree = await mount();
+    await act(async () => { byLabel(tree, /^Adjust/).props.onPress(); });
+    const words = drawnStrings(tree).join('\n');
+    await act(async () => { await byLabel(tree, /^Recalculate$/).props.onPress(); });
+    await act(async () => {});
+    return { words, saved: saveNutritionTargets.mock.calls };
+  };
+  try {
+    const off = await run(false);
+    const on = await run(true);
+    expect(off.words).toMatch(/\d\s?%/);
+    expect(on.words).not.toMatch(/\d\s?%/);
+    expect(off.saved).toHaveLength(1);
+    expect(on.saved).toEqual(off.saved);
+  } finally { store.userProfile = before; getNutritionTargets.mockResolvedValue(row); }
+});

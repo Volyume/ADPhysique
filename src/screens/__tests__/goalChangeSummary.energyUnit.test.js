@@ -7,11 +7,12 @@
 import { create, act } from 'react-test-renderer';
 
 let mockUnit = 'kcal';
+let mockHide = false;
 jest.mock('../../lib/database', () => ({ getOpenEdPatternFlag: jest.fn(() => Promise.resolve(null)) }));
 jest.mock('../../store/useAppStore', () => ({
   __esModule: true,
   default: Object.assign(
-    (selector) => selector({ accessibility: { reduceMotion: true, energyUnit: mockUnit } }),
+    (selector) => selector({ userProfile: { hideNumbers: mockHide }, accessibility: { reduceMotion: true, energyUnit: mockUnit } }),
     { getState: () => ({ user: { id: 'u1' } }) },
   ),
 }));
@@ -61,4 +62,15 @@ test('kJ reader: figures and reason are in kJ, never kcal', async () => {
   expect(t).toContain('10,460 kJ'); // 2500 kcal
   expect(t).toContain('8,368 kJ'); // 2000 kcal
   expect(t).not.toMatch(/kcal/);
+});
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: what changed is named with no calorie figure, in either unit', async () => {
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  try {
+    for (const unit of ['kcal', 'kj']) {
+      mockUnit = unit;
+      await expectNumbersHidden({ mount: (hidden) => { mockHide = hidden; return render(); }, keeps: ['Daily calories', 'Hidden'] });
+    }
+  } finally { mockHide = false; mockUnit = 'kcal'; }
 });

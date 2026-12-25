@@ -43,6 +43,7 @@ import { logError } from '../lib/errorLog';
 import useSafetyState from '../hooks/useSafetyState';
 import { withholdsWeightFigures } from '../lib/safetyState';
 import { touchTarget } from '../styles/layout';
+import useHideNumbers from '../hooks/useHideNumbers';
 
 const space = redesignTokens.space;
 
@@ -176,6 +177,7 @@ export default function LiftProgressScreen({ navigation, route }) {
   // Pregnant or postnatal (bodyAnswers.js): the same, as the weight is not read.
   const withholdStanding = withholdWeight || !!safety?.calm || !!safety?.weightReadOff;
   const [rows, setRows] = useState([]);
+  const hideNumbers = useHideNumbers();
   const [bodyWeight, setBodyWeight] = useState(null);
   const [strengthLevels, setStrengthLevels] = useState({});
   // The sex the standards are read for: the stored body profile's, else the store's (as the coach reads it).
@@ -489,7 +491,7 @@ export default function LiftProgressScreen({ navigation, route }) {
         standing={standing}
         strengthLevels={strengthLevels}
         bodyWeight={bodyWeight}
-        withheld={withholdStanding}
+        withheld={withholdStanding || hideNumbers}
         units={units}
         hasStanding={!!hasStanding}
         noMatchingStandard={!!noMatchingStandard}

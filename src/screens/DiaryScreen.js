@@ -170,6 +170,7 @@ import { readDeficitHold } from '../lib/deficitHold';
 import { resolveMealReminderOfferEligible, MEAL_REMINDER_OFFER_DISMISSED_KEY_FOR } from '../lib/food/mealReminderOffer';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import { plural } from '../lib/displayFormat';
+import { numbersHiddenIn } from '../lib/hideNumbers';
 
 // D138 item 6: the diary resolves its food refs in ONE batched read (the
 // day's entries, and the usual chips per slot) via resolveFoodRefs.
@@ -859,6 +860,13 @@ export default function DiaryScreen({ navigation, route }) {
     // the per-day detail. "You have moved 300 calories to Saturday. Your
     // weekly total has not changed."
     const bigLabel = friendlyDate(bank?.bigDayKey);
+    const setLine = forTraining
+      ? 'Training days set. Your weekly total stays the same.'
+      : 'Higher-calorie day planned. Your weekly total stays the same.';
+    if (numbersHiddenIn(useAppStore.getState())) {
+      toast.show(setLine, { variant: 'success' });
+      return;
+    }
     const headline = forTraining
       ? trainingHeadline({
         deltaKcal: bank?.perDayDeltaKcal?.[bank?.bigDayKey],
@@ -885,9 +893,7 @@ export default function DiaryScreen({ navigation, route }) {
     } else if (headline) {
       appAlert('Your week has been adjusted', headline, [{ text: 'OK' }]);
     } else {
-      toast.show(forTraining
-        ? 'Training days set. Your weekly total stays the same.'
-        : 'Higher-calorie day planned. Your weekly total stays the same.', { variant: 'success' });
+      toast.show(setLine, { variant: 'success' });
     }
   }, [setCalorieBank, toast, userId, floorKcal, load, calorieBank, todayKey]);
 

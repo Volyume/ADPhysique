@@ -17,6 +17,8 @@ import { portionWords, scaleCuratedItems } from '../../lib/food/mealSuggest';
 import { getMealAdditions, filterAdditionsForProfile, ADDITIONS_INTRO, ADDITIONS_FOOTNOTE } from '../../lib/food/mealAdditions';
 import useAppStore from '../../store/useAppStore';
 import { formatGrams } from '../../lib/displayFormat';
+import useHideNumbers from '../../hooks/useHideNumbers';
+import { shown } from '../../lib/hideNumbers';
 
 /**
  * CuratedMealSheet, "visit" a suggested curated meal before logging it
@@ -71,6 +73,7 @@ export default function CuratedMealSheet({
   // excluded in Settings > Dietary needs are silently omitted. Read from the
   // store here (not a prop) so no caller of this sheet can forget to filter.
   const userProfile = useAppStore((s) => s.userProfile);
+  const hidden = useHideNumbers();
   const additions = own ? [] : filterAdditionsForProfile(getMealAdditions(def || meal), userProfile);
   let macros = meal?.macros || null;
   if (macros && factor !== offered) {
@@ -116,7 +119,7 @@ export default function CuratedMealSheet({
           <Text style={[styles.title, live.title]} accessibilityRole="header">{meal.name}</Text>
           {macros ? (
             <Text style={[styles.subtitle, live.subtitle]}>
-              {joinDot('Adds to your diary', sizeWords, `${formatEnergy(macros.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${formatGrams(Math.round(macros.protein))} protein`, `${formatGrams(Math.round(macros.carbs))} carbs`, `${formatGrams(Math.round(macros.fat))} fat`)}
+              {joinDot('Adds to your diary', sizeWords, ...shown(hidden, [`${formatEnergy(macros.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${formatGrams(Math.round(macros.protein))} protein`, `${formatGrams(Math.round(macros.carbs))} carbs`, `${formatGrams(Math.round(macros.fat))} fat`], []))}
             </Text>
           ) : null}
 
@@ -127,7 +130,7 @@ export default function CuratedMealSheet({
                 <View key={it.key ?? it.foodRef} style={styles.itemRow}>
                   <Text style={[styles.itemName, live.itemName]}>{it.name}</Text>
                   <Text style={[styles.itemMeta, live.itemMeta]}>
-                    {joinDot(it.fixed ? 'Quick add' : `${formatGrams(Math.round(it.quantityG))}`, `${formatEnergy(it.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`)}
+                    {joinDot(it.fixed ? 'Quick add' : `${formatGrams(Math.round(it.quantityG))}`, shown(hidden, `${formatEnergy(it.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`))}
                   </Text>
                 </View>
               ))}

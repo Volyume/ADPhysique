@@ -68,17 +68,20 @@ export function trimToMinutes(slots, target) {
   const keep = slots.map((s) => s.sets);
   const over = () => minutesFor(slots, keep) > target + EPS;
   const most = (u) => Math.max(...u.members.map((i) => keep[i]));
-  const takeOne = (u, floor) => u.members.forEach((i) => { if (keep[i] > floor) keep[i] -= 1; });
+  // Chosen part-way through a workout, a set already logged is never taken away ("done" is 0 before the start).
+  const done = (i) => Math.min(slots[i].done || 0, slots[i].sets);
+  const canTake = (u, floor) => u.members.some((i) => keep[i] > Math.max(floor, done(i)));
+  const takeOne = (u, floor) => u.members.forEach((i) => { if (keep[i] > Math.max(floor, done(i))) keep[i] -= 1; });
   const givesWayFirst = (a, b) => (Number(a.focus) - Number(b.focus)) || (b.at - a.at);
 
   const units = unitsOf(slots);
   const accessories = units.filter((u) => !u.main).sort(givesWayFirst);
   const mains = units.filter((u) => u.main).sort(givesWayFirst);
-  for (const u of accessories) while (over() && most(u) > ACCESSORY_FLOOR) takeOne(u, ACCESSORY_FLOOR);
-  for (const u of accessories) if (over()) u.members.forEach((i) => { keep[i] = 0; });
+  for (const u of accessories) while (over() && canTake(u, ACCESSORY_FLOOR)) takeOne(u, ACCESSORY_FLOOR);
+  for (const u of accessories) if (over() && !u.members.some(done)) u.members.forEach((i) => { keep[i] = 0; });
   while (over()) {
-    const longest = mains.reduce((best, u) => (!best || most(u) > most(best) ? u : best), null);
-    if (!longest || most(longest) <= 1) break;
+    const longest = mains.filter((u) => canTake(u, 1)).reduce((best, u) => (!best || most(u) > most(best) ? u : best), null);
+    if (!longest) break;
     takeOne(longest, 1);
   }
   return keep;
@@ -94,6 +97,7 @@ export function slotsOf(entries, { served, isFocus = () => false } = {}) {
     compound: e?.exercise?.compoundIsolation === 'compound',
     focus: !!isFocus(e),
     group: e?.supersetGroupId ?? null,
+    done: countProgressSets(slotAllSets(e)),
   }));
 }
 

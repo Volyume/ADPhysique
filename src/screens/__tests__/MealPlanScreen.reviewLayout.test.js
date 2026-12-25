@@ -216,3 +216,15 @@ describe('F2-7: the pinned "Add this day" and the weights line', () => {
     expect(t).toContain('Raw weighs food before cooking. Cooked weighs it on the plate.');
   });
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: a planned day draws no calories or macros and can still be added', async () => {
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  const before = store.userProfile;
+  try {
+    await expectNumbersHidden({
+      mount: async (hidden) => { store.userProfile = { ...before, hideNumbers: hidden }; return mount(planOf([slot(1, 'macro_fit', [rice('raw')])])); },
+      keeps: ['Add this day', 'White rice (cooked)'],
+    });
+  } finally { store.userProfile = before; }
+});

@@ -13,7 +13,7 @@ import { KeyboardAwareScrollView, KeyboardGestureArea } from 'react-native-keybo
 // E8 perf: the full library is ~920 rows with no render cap; FlashList
 // recycles rows instead of mounting them all (audit/perf-baseline.md section 2).
 import { FlashList } from '@shopify/flash-list';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, fontWeight, spacing, radius, type, fontFamily, iconSize, redesignTokens as pv } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
@@ -352,6 +352,7 @@ export default function ExercisePickerModal({
   // actually presented, so the first layout pass always runs against a
   // presented window instead of a still-forming one.
   const [modalShown, setModalShown] = useState(false);
+  const appInsets = useSafeAreaInsets();
 
   useEffect(() => {
     // Ticks never outlive one visit: closing discards them (cheap to redo).
@@ -735,7 +736,12 @@ export default function ExercisePickerModal({
           status bar / Dynamic Island. A nested provider makes the modal
           measure its own insets. */}
       <SafeAreaProvider>
-      <SafeAreaView style={[styles.pickerSafe, live.pickerSafe]} edges={['top', 'bottom']}>
+      {/* Android: the insets come from the app's own provider. The modal's window slides in, and a SafeAreaView
+          measuring itself there drew the title under the status bar (emulator, 25 Dec 2026). */}
+      <SafeAreaView
+        style={[styles.pickerSafe, live.pickerSafe, Platform.OS === 'android' ? { paddingTop: appInsets.top, paddingBottom: appInsets.bottom } : null]}
+        edges={Platform.OS === 'android' ? [] : ['top', 'bottom']}
+      >
         {showCreate ? (
           <KeyboardGestureArea interpolator="ios" style={{ flex: 1 }}>
             <View style={[styles.pickerHeader, live.pickerHeader]}>

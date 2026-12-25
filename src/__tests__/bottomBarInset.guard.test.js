@@ -82,8 +82,10 @@ describe('ActiveWorkout bottom bar vs the hidden tab band', () => {
     expect(summary).not.toMatch(/stickyFooter,\s*live\.stickyFooter,\s*\{\s*paddingBottom:\s*Math\.max/);
     // R2-5: top edge only. The old ['top', 'bottom'] must stay gone (it was
     // the double-counted inset the founder photographed).
-    expect(summary).toMatch(/<SafeAreaView style=\{\[styles\.safe, live\.safe\]\} edges=\{\['top'\]\}>/);
-    expect(summary).not.toMatch(/edges=\{\['top', 'bottom'\]\}/);
+    // Re-pinned 25 Dec 2026: the same top-only ownership, from the provider's figure (a native SafeAreaView drew a frame
+    // with no inset during the screen's transition).
+    expect(summary).toMatch(/<View style=\{\[styles\.safe, live\.safe, \{ paddingTop: insets\.top \}\]\}>/);
+    expect(summary).not.toMatch(/<SafeAreaView|(padding|margin)Bottom: insets\./);
     // R2-6 (remediation 2026-07-11): the sticky footer is a normal-flow
     // sibling BELOW the scroll, never an overlay, so the scroll content's
     // bottom padding is its OWN rhythm (styles.content -> spacing.xxxl) and

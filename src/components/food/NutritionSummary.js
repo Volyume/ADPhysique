@@ -51,6 +51,8 @@ import { redesignTokens } from '../../styles/theme';
 import { energyUnitLabel, formatEnergy, spokenEnergy, toEnergy } from '../../lib/format';
 import { formatCount, formatGrams, joinSep } from '../../lib/displayFormat';
 import { TRACKER_LABEL, trackerOfRef } from '../../lib/food/trackerSync/sources';
+import useHideNumbers from '../../hooks/useHideNumbers';
+import { HIDE_NUMBERS_COPY } from '../../lib/hideNumbers';
 
 const pv = redesignTokens;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -154,6 +156,22 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
   const [open, setOpen] = useState(false);
   const stacked = useStackAtLargeText();
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
+
+  // "Hide numbers" draws the same bare panel with its own words, and keeps what the panel opens. A withhold always wins.
+  const hidden = useHideNumbers();
+  if (hidden && !withheld) {
+    return (
+      <View style={styles.panel} testID="nutrition-summary-hidden">
+        <View accessible accessibilityLabel={`Daily nutrition. ${HIDE_NUMBERS_COPY.line}`}>
+          <Label role="label">Daily nutrition</Label>
+          <Label muted style={styles.withheldLine}>{HIDE_NUMBERS_COPY.line}</Label>
+        </View>
+        {onTargetPress ? <Button title="Nutrition targets" variant="secondary" size="sm" fullWidth={false} onPress={onTargetPress} /> : null}
+        {footer ? <View style={styles.footer}>{footer}</View> : null}
+        {lastRow && targets ? <View style={styles.lastRow}>{lastRow}</View> : null}
+      </View>
+    );
+  }
 
   if (withheld) {
     return (

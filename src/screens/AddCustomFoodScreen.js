@@ -80,6 +80,7 @@ import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { TIMES } from '../lib/format';
 import { MICRONUTRIENTS } from '../lib/food/micronutrients';
 import CollapsibleSection from '../components/CollapsibleSection';
+import useHideNumbers from '../hooks/useHideNumbers';
 
 // D230 R15: the dot beside a figure the label scan could not read clearly.
 // 8 dp, in the quiet text colour: a mark that is not only a colour.
@@ -173,6 +174,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
   // and what every food row and the amount sheet read) by per100Text before anything reads them. An edit and a
   // scanned label start per 100 g, as before.
   const [basis, setBasis] = useState('per100');
+  const hideNumbers = useHideNumbers();
   const [kcal, setKcal] = useState(_num(prefillMacros?.kcal100g));
   const [protein, setProtein] = useState(_num(prefillMacros?.protein100g));
   const [carbs, setCarbs] = useState(_num(prefillMacros?.carbs100g));
@@ -921,7 +923,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
             />
             {/* LOC-865 (F-275): the preview is a quiet line in the same type as the note above it, and it waits
                 until some energy has been entered, so a blank form no longer shows a line of zeros. */}
-            {portionPreview && portionPreview.kcal > 0 ? (
+            {portionPreview && portionPreview.kcal > 0 && !hideNumbers ? (
               <Type role="sub" tone="muted" style={styles.note}>
                 {`${quantityG} g${portionPreview.unitPrefix} comes to ${portionPreview.kcal} kcal, ${portionPreview.protein} g protein, ${portionPreview.carbs} g carbs and ${portionPreview.fat} g fat.`}
               </Type>

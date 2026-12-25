@@ -118,6 +118,8 @@ import { buildFoodEntryPayload, buildSlotRecentPayload } from '../lib/food/loggi
 import { parseFoodLine, isFoodLine, portionFor, matchFoodLineParts } from '../lib/food/foodLine';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import { plural } from '../lib/displayFormat';
+import useHideNumbers from '../hooks/useHideNumbers';
+import { shown } from '../lib/hideNumbers';
 
 // F1-2: the quiet heading over the other meals' recents.
 const OTHER_MEALS_HEADING = 'From other meals';
@@ -1794,8 +1796,9 @@ export default function FoodSearchScreen({ navigation, route }) {
   // left today: 43 g protein, 1,025 kcal". Only a figure that is still to eat is named. ED-safety: it is null (nothing
   // drawn, nothing spoken) whenever the day's figures are withheld or could not be read; that is decided in
   // loadSuggested from readRemainingToday, the rule the Diary and Today use.
+  const hideNumbers = useHideNumbers();
   const leftLine = (() => {
-    if (!suggestMeta || !suggestMeta.hasTargets || suggestMeta.figuresWithheld) return null;
+    if (hideNumbers || !suggestMeta || !suggestMeta.hasTargets || suggestMeta.figuresWithheld) return null;
     const parts = [];
     const spoken = [];
     const protein = Math.round(Number(suggestMeta.remaining?.protein) || 0);
@@ -1813,7 +1816,7 @@ export default function FoodSearchScreen({ navigation, route }) {
   const perMealRepeatsLeft = !!leftLine && !!suggestMeta?.perMeal
     && Math.round(Number(suggestMeta.perMeal.protein) || 0) === Math.round(Number(suggestMeta.remaining?.protein) || 0)
     && Math.round(Number(suggestMeta.perMeal.kcal) || 0) === Math.round(Number(suggestMeta.remainingKcal) || 0);
-  const showPerMealLine = !!suggestMeta?.perMeal && !suggestMeta.figuresWithheld && !perMealRepeatsLeft;
+  const showPerMealLine = !hideNumbers && !!suggestMeta?.perMeal && !suggestMeta.figuresWithheld && !perMealRepeatsLeft;
 
   function renderSuggested() {
     if (suggestLoading) {
@@ -1923,8 +1926,7 @@ export default function FoodSearchScreen({ navigation, route }) {
               label={[
                 isFood ? `Add ${item.quantityG} grams ${item.name}` : `Open ${item.name}`,
                 ...words.map((w) => w.toLowerCase()),
-                spokenEnergy(item.macros.kcal, energyUnit),
-                `${item.macros.protein} grams of protein`,
+                ...shown(hideNumbers, [spokenEnergy(item.macros.kcal, energyUnit), `${item.macros.protein} grams of protein`], []),
               ].join(', ')}
               style={[styles.suggestCard, { backgroundColor: t.colors.surface }]}
               onPress={() => (isFood ? logSuggestedFood(item) : setMealSheet(item))}
@@ -1934,9 +1936,11 @@ export default function FoodSearchScreen({ navigation, route }) {
                 <Type role="label">
                   {isFood ? `${item.name} · ${formatWithUnit(formatNumber(item.quantityG), 'g')}` : item.name}
                 </Type>
+                {hideNumbers ? (words.length ? <Type role="detail" tone="muted" style={styles.suggestMacros}>{words.join(' · ')}</Type> : null) : (
                 <Type role="detail" tone="muted" style={styles.suggestMacros}>
                   {words.map((w) => `${w} · `).join('')}{formatEnergy(item.macros.kcal, energyUnit)} {energyUnitLabel(energyUnit)} · {item.macros.protein} g protein · {item.macros.carbs} g carbs · {item.macros.fat} g fat
                 </Type>
+                )}
               </View>
               {loggingMealId === busyKey
                 ? <ActivityIndicator size="small" color={t.colors.textPrimary} />
@@ -2159,11 +2163,12 @@ export default function FoodSearchScreen({ navigation, route }) {
         <View style={[styles.plateBar, { borderTopColor: t.colors.borderSubtle, backgroundColor: t.colors.background, paddingHorizontal: side, paddingBottom: Math.max(spacing.md, insets.bottom + spacing.sm) }]}>
           <Press
             label={`Review selected foods, about ${spokenEnergy(plateKcal, energyUnit)}`}
+            {...(hideNumbers ? { label: 'Review selected foods' } : null)}
             style={styles.plateInfo}
             onPress={() => { haptics.selection(); setShowPlate(true); }}
           >
             <Type role="labelStrong">{plate.length} to log</Type>
-            <Type role="detail" tone="muted" style={styles.plateKcalLine}>About {formatEnergy(plateKcal, energyUnit)} {energyUnitLabel(energyUnit)} · tap to review</Type>
+            <Type role="detail" tone="muted" style={styles.plateKcalLine}>{hideNumbers ? 'Tap to review' : <>About {formatEnergy(plateKcal, energyUnit)} {energyUnitLabel(energyUnit)} · tap to review</>}</Type>
           </Press>
           <Button
             title={`Log ${plate.length}`}
@@ -2196,7 +2201,8 @@ export default function FoodSearchScreen({ navigation, route }) {
                   tone="muted"
                   style={styles.plateItemMeta}
                   accessibilityLabel={`${formatNumber(Math.round(it.quantityG))} grams, ${spokenEnergy(it.kcal, energyUnit)}`}
-                >{formatNumber(Math.round(it.quantityG))} g · {formatEnergy(it.kcal, energyUnit)} {energyUnitLabel(energyUnit)}</Type>
+                  {...(hideNumbers ? { accessibilityLabel: `${formatNumber(Math.round(it.quantityG))} grams` } : null)}
+                >{formatNumber(Math.round(it.quantityG))} g{hideNumbers ? null : <> · {formatEnergy(it.kcal, energyUnit)} {energyUnitLabel(energyUnit)}</>}</Type>
               </View>
               <DismissButton box label={`Remove ${it.food.name}`} onPress={() => removeFromPlate(it.key)} />
             </View>

@@ -11,6 +11,8 @@ import { energyUnitLabel, formatEnergy } from '../../lib/format';
 import { scaleMacros } from '../../lib/food/macros';
 import { describePortion } from '../../lib/food/foodLine';
 import { plural } from '../../lib/displayFormat';
+import useHideNumbers from '../../hooks/useHideNumbers';
+import { shown } from '../../lib/hideNumbers';
 
 /**
  * FoodLineReviewSheet (D230 R13): the list a typed line of several foods
@@ -37,6 +39,7 @@ export default function FoodLineReviewSheet({
 }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
+  const hidden = useHideNumbers();
   const matched = items.filter((it) => it.food);
   const skipped = items.length - matched.length;
   const addLabel = `Add ${matched.length} ${plural(matched.length, 'food')} to ${mealName}`;
@@ -57,10 +60,11 @@ export default function FoodLineReviewSheet({
           const p = Math.round(m.proteinG ?? 0);
           const c = Math.round(m.carbsG ?? 0);
           const f = Math.round(m.fatG ?? 0);
+          const words = describePortion(it.part, it.food, portion);
           const energyText = `${formatEnergy(kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`;
-          detail = `${describePortion(it.part, it.food, portion)} · ${energyText}`;
-          macroLine = `${p} P · ${c} C · ${f} F`;
-          spoken = `${name}, ${detail}, ${p} grams protein, ${c} carbs, ${f} fat. Double tap to change the amount.`;
+          detail = shown(hidden, `${words} · ${energyText}`, words);
+          macroLine = shown(hidden, `${p} P · ${c} C · ${f} F`);
+          spoken = `${name}, ${detail}${shown(hidden, `, ${p} grams protein, ${c} carbs, ${f} fat`, '')}. Double tap to change the amount.`;
         } else {
           detail = 'Tap to search for it.';
           spoken = `${name}. Double tap to search for it.`;

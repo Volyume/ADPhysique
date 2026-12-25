@@ -227,6 +227,7 @@ async function bootstrapAccessibility() {
 
 async function bootstrapVisualSystem() {
   await bootstrapAccessibility();
+  await useAppStore.getState().loadHideNumbers(); // never rejects: no figure is drawn before this phone's own copy is known
   await Font.loadAsync(appFonts);
   installTextDefaults();
 }

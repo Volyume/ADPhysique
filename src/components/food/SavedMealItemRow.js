@@ -13,6 +13,7 @@ import * as haptics from '../../lib/haptics';
 import {
   ITEM_STEP_G, ITEM_MIN_G, ITEM_MAX_G, clampItemGrams, draftMacros,
 } from '../../lib/food/savedMealItems';
+import useHideNumbers from '../../hooks/useHideNumbers';
 
 /**
  * SavedMealItemRow and useDraftList: the list pieces a saved meal's two sheets
@@ -95,6 +96,7 @@ export function RemovedNotice({ name, onUndo }) {
 export default function SavedMealItemRow({ draft, name, energyUnit = 'kcal', onGrams, onRemove }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
+  const hidden = useHideNumbers();
   const shown = name ?? draft.name ?? 'Food';
   const { kcal } = draftMacros(draft);
   const grams = draft.quantityG;
@@ -130,9 +132,11 @@ export default function SavedMealItemRow({ draft, name, energyUnit = 'kcal', onG
           onIncreaseLongPress={() => onGrams(draft.key, grams + 100)}
         />
         )}
+        {hidden ? null : (
         <Text style={[styles.energy, live.energy]}>
           {`${formatEnergy(kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}
         </Text>
+        )}
       </View>
     </Card>
   );

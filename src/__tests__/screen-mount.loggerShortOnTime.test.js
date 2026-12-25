@@ -204,3 +204,69 @@ test.each([[false], [true]])('the summary says it was a choice (reopened from hi
     Object.assign(database, orig);
   }
 });
+
+// The segment bar, and More, "Shorten workout" as the second door to "Short on time" (emulator, 25 Dec 2026).
+const segments = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && /^volyume-segment-\d+$/.test(n.props.testID ?? '')).length;
+
+test('a lift left out is no segment on the progress bar, and is one again after Full workout', async () => {
+  await inLogger(SHORT, async (tree) => {
+    expect(segments(tree)).toBe(1);
+    await fullWorkout(tree);
+    expect(segments(tree)).toBe(2);
+  });
+});
+
+describe('More, "Shorten workout"', () => {
+  const lift = (id, name, sets = [], kind = 'compound') => {
+    const s = slot(id, name, sets);
+    return { ...s, exercise: { ...s.exercise, compoundIsolation: kind } };
+  };
+  const FIVE = () => [
+    lift('exA', 'Barbell Bench Press', [set('exA', 1)]),
+    lift('exB', 'Barbell Row'),
+    lift('exC', 'Cable Fly', [set('exC', 1), set('exC', 2), set('exC', 3)], 'isolation'),
+    lift('exD', 'Curl', [], 'isolation'),
+    lift('exE', 'Pushdown', [], 'isolation'),
+  ];
+  const shorten = async (tree) => {
+    const sheets = tree.root.findAll((n) => typeof n.props?.handleTimeCrunch === 'function')[0];
+    await TestRenderer.act(async () => { await sheets.props.handleTimeCrunch(); });
+    await settle();
+  };
+  const versions = (tree) => tree.root.findAll((n) => typeof n.type !== 'string' && /^volyume-short-\d+$/.test(n.props?.testID ?? '') && typeof n.props.onPress === 'function');
+
+  test('inside a block it opens the "Short on time" versions; a set already logged is kept, and Full workout restores', async () => {
+    await inLogger(FIVE(), async (tree) => {
+      // An Add set made before the choice does not survive it.
+      await addSet(tree);
+      await shorten(tree);
+      const offeredVersions = versions(tree);
+      expect(offeredVersions.length).toBeGreaterThan(0);
+      const smallest = offeredVersions[offeredVersions.length - 1].props.testID;
+      await press(tree, (p) => p.testID === smallest);
+      const after = useAppStore.getState().workoutExercises;
+      // Three sets of the fly are done, so it is never left out or cut below them.
+      expect(after[2]._timeCrunchSkipped).toBeFalsy();
+      expect(after[2]._shortKeep ?? 4).toBeGreaterThanOrEqual(3);
+      const out = after.filter((e) => e._timeCrunchSkipped);
+      expect(out.length).toBeGreaterThan(0);
+      expect(out.every((e) => e.sets.length === 0)).toBe(true);
+      expect(segments(tree)).toBe(5 - out.length);
+      expect(target(tree)).toBe(after[0]._shortKeep ?? 4);
+      expect(chip(tree).length).toBeGreaterThan(0);
+      await fullWorkout(tree);
+      expect(segments(tree)).toBe(5);
+      await finish(tree);
+      expect(offered(tree)).toBe(false);
+    });
+  });
+
+  test('outside a block it shortens as it always has: no versions, and no "Short on time" marks', async () => {
+    await inLogger(FIVE(), async (tree) => {
+      await TestRenderer.act(async () => { useAppStore.setState({ activeWorkout: { ...useAppStore.getState().activeWorkout, mesocycleWeekId: null } }); });
+      await shorten(tree);
+      expect(versions(tree)).toHaveLength(0);
+      expect(useAppStore.getState().workoutExercises.every((e) => e._shortKeep === undefined)).toBe(true);
+    });
+  });
+});

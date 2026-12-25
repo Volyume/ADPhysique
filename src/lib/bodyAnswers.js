@@ -15,8 +15,10 @@
  * an answer does. A profile that reads and has no answer, or code that was simply given none, holds nothing. Nothing is written because of unknown (energyChoiceEnforce.js): it only withholds.
  *
  * They are health answers: they never go to telemetry, a share, Send to AI, Community or the coach's words.
- * Pure, no imports.
+ * Pure. Its one import is the "Hide numbers" field, which is no health answer: it only rides the same per-field merge.
  */
+import { HIDE_NUMBERS_FIELD } from './hideNumbers';
+
 export const PREGNANCY_ANSWERS = Object.freeze(['pregnant', 'postnatal']);
 export const PREGNANCY_UNKNOWN = 'unknown';
 
@@ -56,6 +58,8 @@ const FIELDS = [
   { key: 'pregnancyAnswer', at: 'pregnancyAnswerAt', valueOf: pregnancyAnswerOf },
   { key: 'weightLossMedicine', at: 'weightLossMedicineAt', valueOf: (p) => (onWeightLossMedicine(p) ? true : null) },
 ];
+// What keepBodyAnswers settles between two copies: the answers, and the "Hide numbers" switch beside them.
+const MERGED = [...FIELDS, HIDE_NUMBERS_FIELD];
 const timeOf = (p, f) => (Number.isFinite(p?.[f.at]) && p[f.at] > 0 ? p[f.at] : null);
 
 function put(profile, f, value, at) {
@@ -93,7 +97,7 @@ export function withBodyAnswers(profile, answers, nowMs) {
 export function keepBodyAnswers(current, incoming) {
   if (!readable(incoming) || !readable(current)) return incoming;
   let next = incoming;
-  for (const f of FIELDS) {
+  for (const f of MERGED) {
     const [mine, theirs] = [timeOf(current, f), timeOf(incoming, f)];
     const [mineSays, theirsSays] = [f.valueOf(current), f.valueOf(incoming)];
     const later = mine !== null && theirs !== null && mine !== theirs;

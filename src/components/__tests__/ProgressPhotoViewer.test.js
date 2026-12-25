@@ -542,3 +542,18 @@ test('tapping outside an unchanged note writes nothing', async () => {
   await act(async () => { findByLabel(tree, 'Dismiss the note editor')[0].props.onPress(); });
   expect(upsertPhotoMeta).not.toHaveBeenCalled();
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: the viewer draws no body weight and keeps the photo, its date and its pose', async () => {
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  const before = useAppStore.getState().userProfile;
+  try {
+    await expectNumbersHidden({
+      mount: async (hideNumbers) => {
+        act(() => { useAppStore.setState({ userProfile: { ...before, hideNumbers } }); });
+        return mount(baseProps());
+      },
+      keeps: ['Front', 'Pose'],
+    });
+  } finally { act(() => { useAppStore.setState({ userProfile: before }); }); }
+});

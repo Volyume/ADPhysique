@@ -128,7 +128,9 @@ describe('WorkoutSummary footer/tab-band layout model (R2-5/R2-6, source)', () =
   });
 
   test('the summary owns only the top edge; scroll padding is footer-independent', () => {
-    expect(summary).toMatch(/edges=\{\['top'\]\}/);
+    // Re-pinned 25 Dec 2026: the top edge is the provider's figure (a native SafeAreaView drew a frame with no inset).
+    expect(summary).toMatch(/\{ paddingTop: insets\.top \}/);
+    expect(summary).not.toMatch(/(padding|margin)Bottom: insets\./);
     expect(summary).not.toMatch(/edges=\{\['top', 'bottom'\]\}/);
     // D104-2 phase 2c padding sweep (2026-10-09): the page gutter follows t.screenPadding
     expect(summary).toMatch(/contentContainerStyle=\{\[styles\.content, live\.content\]\}/);

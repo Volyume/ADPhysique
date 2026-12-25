@@ -93,3 +93,21 @@ describe('WeeklyStory panels', () => {
     expect(text).toContain('You trained 3 of 4 planned workouts');
   });
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: the four chapters stay and their weight and calorie figures go', async () => {
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  const original = useAppStore.getMockImplementation();
+  let base;
+  original((s) => { base = s; return null; });
+  try {
+    await expectNumbersHidden({
+      mount: async (hideNumbers) => {
+        const state = { ...base, userProfile: { ...base.userProfile, hideNumbers } };
+        useAppStore.mockImplementation((selector) => selector(state));
+        return mount();
+      },
+      keeps: ['Weighing in', 'Eating', 'Training'],
+    });
+  } finally { useAppStore.mockImplementation(original); }
+});

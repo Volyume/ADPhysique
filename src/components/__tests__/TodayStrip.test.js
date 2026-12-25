@@ -563,3 +563,25 @@ describe('F4-5 morning weigh-in reminder offer', () => {
   });
 
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: a logged morning reads "Logged today" with no figure, and Edit opens an empty box that still saves', async () => {
+  const useAppStore = require('../../store/useAppStore').default;
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  const before = useAppStore.getState().userProfile;
+  const onLogWeight = jest.fn();
+  try {
+    const tree = await expectNumbersHidden({
+      mount: (hideNumbers) => { useAppStore.setState({ userProfile: { ...before, hideNumbers } }); return render({ todayWeight: 82.4, lastWeightKg: 82, onLogWeight }); },
+      keeps: ['Logged today'],
+    });
+    act(() => findByLabel(tree, 'Edit morning weight').props.onPress());
+    expect(kgBox(tree).props.value).toBe('');
+    act(() => kgBox(tree).props.onChangeText('82.6'));
+    act(() => findByLabel(tree, 'Save weight').props.onPress());
+    expect(onLogWeight).toHaveBeenCalledWith(82.6);
+    // At launch, before the profile is read, this phone's own last-known switch decides.
+    useAppStore.setState({ userProfile: null, numbersHiddenLastKnown: true });
+    expect(json(await render({ todayWeight: 82.4 }))).not.toContain('82.4');
+  } finally { useAppStore.setState({ userProfile: before, numbersHiddenLastKnown: false }); }
+});

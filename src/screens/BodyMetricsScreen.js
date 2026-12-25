@@ -117,7 +117,7 @@ import {
   TREND_WEIGHT_INFO, DAY_ZERO_LINE, startingWeightLine, lastWeighInCaption, coachVerdictFromOutput,
   trendTitle, chartUnitNote, trendInfo, fittedAxis, weeklyTickTimes, niceAxisTicks, axisGutterWidth,
   MAINTENANCE_TITLE, MAINTENANCE_INFO, maintenanceModel, intakeLine,
-  weekGroupHeader, noteForDisplay, historyRowTitle, historyRowDetail, replaceNotice,
+  weekGroupHeader, noteForDisplay, historyRowTitle, historyRowTitleHidden, historyRowDetail, replaceNotice,
   BODY_FAT_METHOD_LABELS, readingChangeLine, MEASURE_HOW_INFO,
 } from '../lib/bodyMetricsDisplay';
 import {
@@ -131,6 +131,8 @@ import {
 } from '../lib/bodyMetricsHistoryMerge';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { unitLabel } from '../lib/format';
+import useHideNumbers from '../hooks/useHideNumbers';
+import { HIDE_NUMBERS_COPY, coverFigures, shown } from '../lib/hideNumbers';
 
 const pv = redesignTokens;
 
@@ -340,6 +342,7 @@ export default function BodyMetricsScreen() {
   // under calm mode or an open ED flag. FAIL CLOSED: only an explicit false
   // from the shared gate shows it, so a pending or failed read keeps it shut.
   const weightReadOff = useWeightReadOff();
+  const hideNumbers = useHideNumbers(); // drawing only: the policy below never sees it
   const photosSuppressed = usePhotoSuppression(user?.id);
   const liveRaise = useRaisedSafety(user?.id);
   // Pregnant or postnatal (bodyAnswers.js) withholds here exactly as an open flag does; the line shown names no reason.
@@ -810,8 +813,8 @@ export default function BodyMetricsScreen() {
     if (!typed) return null;
     const existing = entries.find((e) => e.metric_date === form.metric_date
       && (!editingEntry || e.id !== editingEntry.id));
-    return replaceNotice({ existing, todayKey, bwu });
-  }, [formMode, form, bwu, entries, editingEntry, todayKey]);
+    return coverFigures(hideNumbers, replaceNotice({ existing, todayKey, bwu }));
+  }, [formMode, form, bwu, entries, editingEntry, todayKey, hideNumbers]);
 
   const onboardingWeightKg = userProfile?.weightKg ?? userProfile?.bodyWeightKg ?? null;
 
@@ -992,7 +995,7 @@ export default function BodyMetricsScreen() {
   async function sayJumpOnSave(dayKey, say) {
     const rows = await getMorningWeights(user.id, MORNING_CAP).catch(() => []);
     const line = await jumpLineFor(dayKey, rows);
-    if (!line || !focusedRef.current || say !== jumpSayRef.current || !firstJumpSaid(user.id, dayKey)) return;
+    if (!line || hideNumbers || !focusedRef.current || say !== jumpSayRef.current || !firstJumpSaid(user.id, dayKey)) return;
     toast.show(`Weight saved. ${line}`, { variant: 'success', duration: JUMP_TOAST_MS, key: JUMP_TOAST_KEY, announce: true });
   }
 
@@ -1110,7 +1113,7 @@ export default function BodyMetricsScreen() {
       if (ref && weighInPlausibility(data.weightKg, ref.kg).implausible) {
         appAlert(
           'Check this weigh-in',
-          plausibilityMessage({ kg: data.weightKg, lastKg: ref.kg, bwu, withholdFigures: policy.withhold }),
+          plausibilityMessage({ kg: data.weightKg, lastKg: ref.kg, bwu, withholdFigures: policy.withhold || hideNumbers }),
           [
             { text: 'Change it', style: 'cancel' },
             { text: 'Save anyway', onPress: go },
@@ -1267,6 +1270,8 @@ export default function BodyMetricsScreen() {
     if (entriesStatus === 'loading') return <SkeletonCard height={190} />;
     if (entriesStatus === 'error') return renderReadError();
 
+    if (hideNumbers) return <View style={styles.hero}><Role role="body" muted>{policy.line ?? HIDE_NUMBERS_COPY.line}</Role></View>;
+
     // The verdict's slot: the policy's own line when set, else the coach's
     // fresh sentence, else the two-week direction with its rate, else the
     // denominator that says how far from a direction the person is.
@@ -1343,7 +1348,7 @@ export default function BodyMetricsScreen() {
   // "This week": the approved pair of stats. Both are direction figures, so both are withheld with the weekly
   // comparison (`policy.show.weekComparison`), under calm mode and an open flag alike.
   function renderWeekStats() {
-    if (entriesStatus !== 'ready' || !policy.show.weekComparison || dayZero) return null;
+    if (entriesStatus !== 'ready' || !policy.show.weekComparison || dayZero || hideNumbers) return null;
     const change = weekChangeStat({ thisWeek: week.thisWeek, lastWeek: week.lastWeek, bwu });
     const fortnight = fortnightChangeStat(twoWeek, bwu);
     if (!change && !fortnight) return null;
@@ -1378,7 +1383,7 @@ export default function BodyMetricsScreen() {
 
   // The last value beside the box it is about to be compared with, in the unit being typed.
   function lastReading(key) {
-    if (formMode !== 'measure') return null;
+    if (formMode !== 'measure' || hideNumbers) return null;
     if (key === 'body_fat') {
       const v = readings.bodyFat.latest?.value;
       return v == null ? null : `${Math.round(v * 10) / 10}%`;
@@ -1628,7 +1633,7 @@ export default function BodyMetricsScreen() {
     // Design audit r8 V-072: with the chart drawn, "Log weight" is the last row INSIDE the chart panel (renderTrend), so
     // it is drawn once and never floats. Where there is no chart (calm mode, an open flag, a failed or short read) it is
     // the same action in a panel of its own.
-    if (policy.show.chart && chart.ready) return null;
+    if (policy.show.chart && chart.ready && !hideNumbers) return null;
     return (
       <NavGroup>
         <NavRow first icon="plus" label="Log weight" chevron={false} onPress={() => openNew('weight')} />
@@ -1637,7 +1642,7 @@ export default function BodyMetricsScreen() {
   }
 
   function renderTrend() {
-    if (!policy.show.chart) return null;
+    if (!policy.show.chart || hideNumbers) return null; // whole: its axis and labels carry the figures too
     // A window is named only once there is a series to window (day zero and a
     // single weigh-in read plain "Trend", never "last year" over nothing).
     const heading = weighIns.length >= 2 ? trendTitle(windowKey) : 'Trend';
@@ -1729,7 +1734,7 @@ export default function BodyMetricsScreen() {
   }
 
   function renderCalories() {
-    if (!policy.show.maintenance) return null;
+    if (!policy.show.maintenance || hideNumbers) return null;
     if (maintenance.status === 'loading') return <SkeletonCard height={150} />;
     if (maintenance.status === 'error') {
       return (
@@ -1765,7 +1770,7 @@ export default function BodyMetricsScreen() {
   }
 
   function renderRecomposition() {
-    if (!policy.show.recomposition || !recompVm.render) return null;
+    if (!policy.show.recomposition || !recompVm.render || hideNumbers) return null;
     const lines = recompLines(recompVm, units, lengthUnit);
     const shareParams = buildRecompShareParams(recompVm, units);
     return (
@@ -1788,8 +1793,8 @@ export default function BodyMetricsScreen() {
   }
 
   function readingRow({ key, label, value, unit, latest, previous, detail, changeUnit, first }) {
-    const change = policy.show.measurementChange ? readingChangeLine(latest, previous, changeUnit) : null;
-    return <HairlineRow key={key} first={first} label={label} value={`${value}${unit}`} detail={detail} detail2={change} />;
+    const change = policy.show.measurementChange && !hideNumbers ? readingChangeLine(latest, previous, changeUnit) : null;
+    return <HairlineRow key={key} first={first} label={label} value={shown(hideNumbers, `${value}${unit}`, HIDE_NUMBERS_COPY.word)} detail={detail} detail2={change} />;
   }
 
   // "Measurements": the approved frame's hairline rows with "+ Add measurements" under them. Body fat is a reading
@@ -1850,11 +1855,11 @@ export default function BodyMetricsScreen() {
     }
     // LOC-742 Step 6 (review item 60): with the redesign on, a figure keeps its
     // unit ("92.4 kg", "14 st 9 lb") when the row breaks at 2.0x text.
-    const rawTitle = historyRowTitle(entry, bwu);
+    const rawTitle = hideNumbers ? historyRowTitleHidden(entry) : historyRowTitle(entry, bwu);
     const title = t.redesign ? keepFigureWithUnit(rawTitle) : rawTitle;
-    const detail = historyRowDetail(entry, SITE_LABELS, 3, lengthUnit);
+    const detail = shown(hideNumbers, historyRowDetail(entry, SITE_LABELS, 3, lengthUnit));
     const note = noteForDisplay(entry);
-    const jump = shownJumpLines?.get(entry.metric_date)?.line;
+    const jump = shown(hideNumbers, shownJumpLines?.get(entry.metric_date)?.line);
     return (
       <HistoryRow
         key={entry.id}
@@ -1891,7 +1896,7 @@ export default function BodyMetricsScreen() {
             <Role role="detail" muted style={styles.groupHeader}>
               {(t.redesign ? keepFigureWithUnit : (x) => x)(weekGroupHeader({
                 weekStartMs: g.weekStartMs, count: g.count, averageKg: g.averageKg, open: g.open, bwu,
-                withholdAverage: policy.withhold,
+                withholdAverage: policy.withhold || hideNumbers,
               }))}
             </Role>
             {/* Design audit 2026-12-19 (#50): each week's weigh-ins are one filled panel, as the doors below. */}
@@ -1977,8 +1982,8 @@ export default function BodyMetricsScreen() {
         onChange={(ms) => setForm((f) => ({ ...f, metric_date: localDayKey(ms) }))}
         onClose={() => setShowDatePicker(false)}
       />
-      <BottomSheet visible={!!jumpPoint && policy.show.noiseLine} onClose={() => setJumpPoint(null)} accessibilityLabel="Weigh-in">
-        {jumpPoint && policy.show.noiseLine ? (
+      <BottomSheet visible={!!jumpPoint && policy.show.noiseLine && !hideNumbers} onClose={() => setJumpPoint(null)} accessibilityLabel="Weigh-in">
+        {jumpPoint && policy.show.noiseLine && !hideNumbers ? (
           <View style={styles.jumpSheet} testID="weight-jump-sheet">
             <DisplayFigure role="stat">{jumpPoint.title}</DisplayFigure>
             <Role role="detail" muted>{jumpPoint.sub}</Role>

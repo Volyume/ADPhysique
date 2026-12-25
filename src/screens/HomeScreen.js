@@ -163,6 +163,8 @@ import { readWeightJumpLine, firstJumpSaid, JUMP_TOAST_KEY, JUMP_TOAST_MS } from
 import useCoachingSetUp, { openCoachingSetup } from '../hooks/useCoachingSetUp';
 import useCoachingPause from '../hooks/useCoachingPause';
 import useScreenReady from '../lib/telemetry/useScreenReady';
+import useHideNumbers from '../hooks/useHideNumbers';
+import { numbersHiddenIn, shown } from '../lib/hideNumbers';
 // Campaign 22 Phase 2 Stage 1 copy contract item 5: the check-in nudge's
 // optional scan subline is retired from Home (it moves to the check-in
 // screen it belongs to), so the photo-suppression hook this line fed is no
@@ -454,6 +456,7 @@ export default function HomeScreen({ navigation, route }) {
   const loadRemainingRef = useRef(null);
   useScreenReady('Home', !initialLoading);
   const [coachBannerDismissed, setCoachBannerDismissed] = useState(false);
+  const hideNumbers = useHideNumbers();
   const [todayWeight, setTodayWeight] = useState(null);       // logged weight for today
   const [recentWeights, setRecentWeights] = useState([]);     // last 14 entries for sparkline
   const [savingWeight, setSavingWeight] = useState(false);
@@ -1291,7 +1294,7 @@ export default function HomeScreen({ navigation, route }) {
       userId: user.id, weighIns, dayKey: localDayKey(loggedAt), bwu, userProfile,
     });
     // Never said while the row itself keeps the figure back, once Today has been left, or twice for one weigh-in.
-    if (!jump || weighInWithheldRef.current || !homeFocusedRef.current) return null;
+    if (!jump || weighInWithheldRef.current || !homeFocusedRef.current || numbersHiddenIn(useAppStore.getState())) return null;
     return firstJumpSaid(user.id, localDayKey(loggedAt)) ? jump : null;
   }
 
@@ -2413,7 +2416,7 @@ export default function HomeScreen({ navigation, route }) {
         // The folded-in weight line: only on a day it is actually logged,
         // and never under the fail-closed suppression chain (the resolver
         // drops it with every other count under the neutral variant).
-        todayWeightLabel: todayWeight != null ? formatBodyWeight(todayWeight, bwu) : null,
+        todayWeightLabel: todayWeight != null ? shown(hideNumbers, formatBodyWeight(todayWeight, bwu), 'logged today') : null,
       })
     : null;
   const openFirstReviewSurface = useCallback(() => {
@@ -2443,7 +2446,7 @@ export default function HomeScreen({ navigation, route }) {
     },
     coachDecision: {
       eligible: showCoachBanner && !coachingPaused, // Lane F6 (N-027): a paused coach announces no decision
-      caloriesKcal: latestCoachOutput?.adjustments?.calories?.applied
+      caloriesKcal: latestCoachOutput?.adjustments?.calories?.applied && !hideNumbers
         ? latestCoachOutput.adjustments.calories.newKcal
         : null,
       onPress: () => {

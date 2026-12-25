@@ -690,3 +690,16 @@ describe('D228 item 9: the mark-all toast counts meals, as the planned-meals lin
     expect(mockToastShow.mock.calls.at(-1)[0]).toBe('2 planned meals marked as eaten.');
   });
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: the diary draws no calories, macros or remaining figures; the food and its grams stay', async () => {
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  dayWith({ today: startedDay });
+  await expectNumbersHidden({
+    mount: async (hideNumbers) => {
+      useAppStore.setState({ userProfile: { ...useAppStore.getState().userProfile, hideNumbers } });
+      return mountDiary();
+    },
+    keeps: ['Your numbers are hidden.', 'Porridge oats, 60 g. Tap to edit.'],
+  });
+});

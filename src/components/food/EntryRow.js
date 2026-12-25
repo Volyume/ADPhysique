@@ -13,6 +13,7 @@ import { displayFoodNote } from '../../lib/food/entryNote';
 import { syncRowLine, isSyncRef, syncedRowName } from '../../lib/food/trackerSync/sources';
 import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 import { plural } from '../../lib/displayFormat';
+import useHideNumbers from '../../hooks/useHideNumbers';
 
 const pv = redesignTokens;
 
@@ -45,8 +46,10 @@ export function EntryRow({
   onAccessibilityDelete = null,
   // s2 / F-257 (owner answer 11 Dec 2026): under the wider safety chain the
   // row shows and says the food and its amount only, no calorie or macro figure.
-  figuresWithheld = false,
+  figuresWithheld: withheld = false,
 }) {
+  const hidden = useHideNumbers();
+  const figuresWithheld = withheld || hidden;
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
   // N2 (LOC-977): at large text the amount drops under the full name, as the approved meal rows draw it.

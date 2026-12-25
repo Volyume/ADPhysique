@@ -16,6 +16,7 @@ import { SwipeableEntryRow } from './EntryRow';
 import AnimatedRow from '../AnimatedRow';
 import { touchTarget } from '../../styles/layout';
 import { plural } from '../../lib/displayFormat';
+import useHideNumbers from '../../hooks/useHideNumbers';
 
 const pv = redesignTokens;
 
@@ -202,6 +203,7 @@ export default function MealSection({
   // `mealPlanExcludeTags` (mealAdditions.js), so that is all this selects: an
   // unrelated profile change no longer re-renders every meal card. The
   // curated-meal match and the filter run in a memo keyed on the entries.
+  const hidden = useHideNumbers();
   const excludeTags = useAppStore((s) => s.userProfile?.mealPlanExcludeTags);
   const seasonAdds = useMemo(() => {
     // Item 23: the tip is about a meal still to be eaten, so it reads only the
@@ -231,7 +233,7 @@ export default function MealSection({
     for (const r of tagged) if (r.oldName && !names.includes(r.oldName)) names.push(r.oldName);
     return { rows: tagged.map((r) => r.entry), oldNames: names };
   }, [entries, slot.key, slot.label]);
-  const subtotalText = eatenEntries.length > 0 && !figuresWithheld
+  const subtotalText = eatenEntries.length > 0 && !figuresWithheld && !hidden
     // Design audit 2026-12-19 (#19): "g protein" is held together, so at 360 the line never leaves "protein" alone.
     ? `${formatEnergy(slotKcal, energyUnit)} ${energyUnitLabel(energyUnit)} \u00b7 ${formatNumber(slotProtein)} g\u00a0protein`
     : null;

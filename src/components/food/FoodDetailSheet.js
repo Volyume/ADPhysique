@@ -44,6 +44,7 @@ import MicronutrientDetail from './MicronutrientDetail';
 import { touchTarget } from '../../styles/layout';
 import { trackNow } from '../../lib/telemetry/growth';
 import { plural } from '../../lib/displayFormat';
+import useHideNumbers from '../../hooks/useHideNumbers';
 
 // Ultimate-Audit item 12 (raw/cooked basis toggle): the curated food key
 // behind a food_ref, or null for anything that isn't a curated staple
@@ -425,6 +426,7 @@ export default function FoodDetailSheet({
   // pills. Fibre joins it when the food carries the datum (null = "no data",
   // never a fake 0) and the Display toggle is on. The spoken label says the
   // same things in full words.
+  const hidden = useHideNumbers();
   const energyValue = toEnergy(macros.kcal, energyUnit);
   const energySpoken = energyUnit === 'kj'
     ? (energyValue === 1 ? 'kilojoule' : 'kilojoules')
@@ -652,7 +654,7 @@ export default function FoodDetailSheet({
           {/* (3) What this amount is, on one wrapping line. F-257 (LOC-1214):
               withheld with the "More" block when the Diary row it opens from
               withholds its figures; amount, meal, time, note and the actions stay. */}
-          {figuresWithheld ? null : (
+          {figuresWithheld || hidden ? null : (
           <View
             testID="food-sheet-summary"
             accessible
@@ -699,7 +701,8 @@ export default function FoodDetailSheet({
               {!showWeightChoice && curatedKey && weighAsListed(curatedKey, food.name) ? (
                 <Type role="detail" tone="muted">Weigh as listed</Type>
               ) : null}
-              {sugarG != null ? (
+              {/* Sugars are part of the carbs, so "Hide numbers" hides them too. */}
+              {sugarG != null && !hidden ? (
                 <Type
                   role="detail"
                   accessibilityLabel={`${sugarG} ${gramsWord(sugarG)} of sugars`}

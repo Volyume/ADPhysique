@@ -11,6 +11,7 @@ import TextField from '../TextField';
 import SavedMealItemRow, { RemovedNotice, useDraftList } from './SavedMealItemRow';
 import { energyUnitLabel, formatEnergy } from '../../lib/format';
 import { draftToItem, draftTotals } from '../../lib/food/savedMealItems';
+import useHideNumbers from '../../hooks/useHideNumbers';
 
 /**
  * SavedMealEditSheet: "Edit this meal" (D230 R12), the same list as the log
@@ -46,6 +47,7 @@ export default function SavedMealEditSheet({
   visible, seed, title = 'Edit this meal', names = null, energyUnit = 'kcal', saving = false, onClose, onAddFood, onSave,
 }) {
   const t = useTheme();
+  const hidden = useHideNumbers();
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const [name, setName] = useState(seed?.name ?? '');
   // Lead ruling 2026-12-23: no "needs a food" message until a save has been tried with none.
@@ -96,7 +98,7 @@ export default function SavedMealEditSheet({
           <Text style={[styles.note, live.note]} accessibilityLiveRegion="polite">
             {lastRemoved ? 'This meal needs at least one food. Add one or put one back.' : 'This meal needs at least one food. Add one to save it.'}
           </Text>
-        ) : null) : (
+        ) : null) : hidden ? null : (
           <Text style={[styles.total, live.total]}>
             {`Total: ${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}, ${totals.protein} g protein, ${totals.carbs} g carbs, ${totals.fat} g fat.`}
           </Text>

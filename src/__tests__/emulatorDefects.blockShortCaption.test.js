@@ -65,9 +65,11 @@ describe('the plate caption is never left cut by the rest panel', () => {
     expect(captionRevealY({ top: 420, height: 40, offset: 0, viewport: 400 })).toBeNull();
     expect(captionRevealY({ top: 380, height: 40, offset: 0, viewport: 0 })).toBeNull();
   });
-  test('the logger runs it when the list resizes, and only while resting', () => {
+  test('the logger runs it when the list or the table moves, resting or not', () => {
     const logger = read('screens/ActiveWorkoutScreen.js');
     expect(logger).toContain('else revealCaption();');
-    expect(logger).toContain('!useAppStore.getState().restTimerActive) return;');
+    expect(logger).toContain('tableYRef.current = e?.nativeEvent?.layout?.y ?? 0; revealCaption(); }}');
+    // The Rest length row cuts it before a set is logged too (01c_logger), so no rest is needed.
+    expect(logger).toContain('if (userDraggingRef.current || inputOpenRef.current) return;\n    const box = captionBoxRef.current;');
   });
 });

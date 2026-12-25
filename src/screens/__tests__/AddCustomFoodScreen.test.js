@@ -1413,3 +1413,24 @@ describe('AddCustomFoodScreen asks before a typed food is left', () => {
     expect(leave(listeners).preventDefault).toHaveBeenCalled();
   });
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: the worked-out portion is not drawn, and the person can still type and save their own values', async () => {
+  const { drawnStrings } = require('../../__tests__/helpers/hiddenNumbers');
+  const draw = async (hideNumbers) => {
+    const state = { ...store, userProfile: { hideNumbers } };
+    useAppStore.mockImplementation((selector) => selector(state));
+    let tree;
+    await act(async () => { tree = create(<AddCustomFoodScreen navigation={makeNav()} route={{ params: { mealSlot: 'meal_1' } }} />); });
+    await flush();
+    const inputs = tree.root.findAll((n) => typeof n.type === 'string' && typeof n.props?.onChangeText === 'function');
+    for (const n of inputs) if (/calories|energy|kcal/i.test(n.props.accessibilityLabel ?? '')) act(() => { n.props.onChangeText('250'); });
+    await flush();
+    return drawnStrings(tree).join('\n');
+  };
+  expect(await draw(false)).toMatch(/comes to \d+ kcal/);
+  const on = await draw(true);
+  expect(on).not.toMatch(/comes to|\d+ g protein/);
+  expect(on).toContain('250'); // what they typed themselves
+  expect(mockSaveButton).toBeTruthy();
+});

@@ -84,6 +84,8 @@ import * as haptics from '../lib/haptics';
 import useSafetyState from '../hooks/useSafetyState';
 import useRaisedSafety from '../hooks/useRaisedSafety';
 import { withholdsFiguresWiderChain } from '../lib/safetyState';
+import useHideNumbers from '../hooks/useHideNumbers';
+import { HIDE_NUMBERS_COPY } from '../lib/hideNumbers';
 
 function isoDate(d) { return localDayKey(d.getTime()); } // TZ-1: local calendar day
 function shift(d, days) {
@@ -154,6 +156,7 @@ export default function FoodInsightsScreen({ navigation, route }) {
   // A concerning Wellbeing check score quiets it as an open flag does (founder ruling 24 Dec 2026).
   const { scoffHeld } = useRaisedSafety(userId);
   const quiet = safety.suppressed || scoffHeld;
+  const hideNumbers = useHideNumbers();
   const bankClosed = withholdsFiguresWiderChain(safety);
   // CP-10 batch E (2026-07-10): live theme (src/hooks/useTheme.js). This
   // screen renders its rows via plain .map() inside a ScrollView (no
@@ -498,7 +501,9 @@ export default function FoodInsightsScreen({ navigation, route }) {
             First on the screen because everything below it has to be read in
             this light. Facts about the DIARY, never a judgement of the person:
             no score, no streak, no nagging to log more. */}
-        {insights.length > 0 ? (
+        {/* "Hide numbers": every block below here is calories, macros or how they compare, so they go together. */}
+        {hideNumbers ? <Card style={styles.card}><Type role="sub" tone="muted">{HIDE_NUMBERS_COPY.line}</Type></Card> : null}
+        {insights.length > 0 && !hideNumbers ? (
           <Block heading={<BlockHeading>What the week shows</BlockHeading>}>
             {insights.map((ins, i) => (
               <View
@@ -517,7 +522,7 @@ export default function FoodInsightsScreen({ navigation, route }) {
         {/* Period-average summary: avg kcal/day over the selected window + a
             neutral, factual "vs the period before" delta (no good/bad
             colour). Above the chart so the headline number reads first. */}
-        {periodAvg ? (
+        {periodAvg && !hideNumbers ? (
           <Block heading={<BlockHeading>{periodHeadline}</BlockHeading>}>
             {/* The figure and its unit are two nodes in a wrapping row: one text joins them with a
                 no-break space, which cannot wrap and ran off the page at the largest text size. */}
@@ -546,7 +551,7 @@ export default function FoodInsightsScreen({ navigation, route }) {
 
         {/* Design audit r8 V-062: with fewer than two logged days there is no trend to draw, and "What the week shows" above already says
             so, so the block is absent rather than an apology under a heading. */}
-        {calorieLine.length >= 2 ? (
+        {calorieLine.length >= 2 && !hideNumbers ? (
         <Block heading={<BlockHeading>Calorie trend</BlockHeading>}>
           {calorieLine.length >= 2 ? (
             <>
@@ -603,7 +608,7 @@ export default function FoodInsightsScreen({ navigation, route }) {
 
         {/* Design round 5 (X-026, 2026-12-20): with one logged day in the window the bars are six dashes and one bar, and the This week figure above
             already says it, so the panel waits until there are two logged days. */}
-        {early && chartBars.filter((b) => b.logged).length < 2 ? null : (
+        {hideNumbers || (early && chartBars.filter((b) => b.logged).length < 2) ? null : (
         <Block heading={<BlockHeading>Calories</BlockHeading>}>
           {/* LOC-742 Step 7 (item 58): the day labels, the tracks and the
               figures each have a cell of their own whose width follows the
@@ -645,7 +650,7 @@ export default function FoodInsightsScreen({ navigation, route }) {
             (F-289): below the days the diary needs before it can say anything
             the count is not drawn (one logged day read "0 of 1"); the card then
             stands only for its chart. */}
-        {adherence && adherence.macroDays > 0 && (!quiet || proteinLine.length >= 2) && (!early || proteinLine.length >= 2) ? (
+        {!hideNumbers && adherence && adherence.macroDays > 0 && (!quiet || proteinLine.length >= 2) && (!early || proteinLine.length >= 2) ? (
           <Block heading={<BlockHeading>Protein</BlockHeading>}>
             {/* Quiet (D228 item 2, tier c): the hit count goes; the grams
                 over time and the target line stay. */}
@@ -699,7 +704,7 @@ export default function FoodInsightsScreen({ navigation, route }) {
             below. */}
         {/* Design round 4 (2026-12-20, X-026): on a day or two the block was a heading over one sentence the "What the week shows"
             panel at the top already says ("not enough yet for the figures below"), so it is not drawn until there is a pattern. */}
-        {quiet || (adherence && adherence.logged > 0 && early) ? null : (
+        {quiet || hideNumbers || (adherence && adherence.logged > 0 && early) ? null : (
         <Block heading={<BlockHeading>Macro balance</BlockHeading>}>
           {adherence && adherence.logged > 0 && early ? (
             /* F-289: no "0/1" rows on a day or two; the pattern fills in as days are logged. */
@@ -756,6 +761,7 @@ export default function FoodInsightsScreen({ navigation, route }) {
             over the window. Adherence-NEUTRAL by design: ink value, muted label,
             no good/bad colour, no target, no streak. Macro-level only (no
             sodium/sugar on the rollup; micronutrients gated). */}
+        {hideNumbers ? null : (
         <Block heading={<BlockHeading>Averages</BlockHeading>}>
           {nutrientAverages.days > 0 ? (
             <>
@@ -791,12 +797,13 @@ export default function FoodInsightsScreen({ navigation, route }) {
             </Type>
           )}
         </Block>
+        )}
 
         {/* Ultimate-Audit item 16 (MN-1), D22 16b secondary surface: 7-day
             average, coverage-floor gated, awareness register. */}
         <WeeklyMicronutrientsCard
           userId={userId} startDate={weeklyMicroStart} endDate={weeklyMicroEnd}
-          showSugar={showSugar} showSalt={showSalt}
+          showSugar={showSugar && !hideNumbers} showSalt={showSalt}
         />
 
         {/* F-289: the export actions are for a window that has something to export. Two equal

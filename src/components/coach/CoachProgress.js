@@ -64,6 +64,7 @@ import {
 import {
   RECAP_GATE, YEAR_MS, recentMonthRecapParams, recapBannerText, recapDoorRows,
 } from '../../lib/progress/recapDoor';
+import useHideNumbers from '../../hooks/useHideNumbers';
 
 // LOC-742 Step 6: the recap door's pure rules moved to lib/progress/recapDoor.js
 // so the redesigned Progress tab reads the same gate, window and wording. They
@@ -120,6 +121,7 @@ export default function CoachProgress({ navigation, scrollRef, focusBody = false
   const tier = useAppStore(s => s.tier);
   const bodyWeightUnits = useAppStore(s => s.bodyWeightUnits);
   const units = useAppStore(s => s.units);
+  const hideNumbers = useHideNumbers();
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
@@ -296,7 +298,7 @@ export default function CoachProgress({ navigation, scrollRef, focusBody = false
                   icon="scale-outline"
                   label="Body"
                   stateText={weightTrend.readFailed ? null : bodyCopy.state}
-                  evidenceText={weightTrend.readFailed ? null : bodyCopy.evidence}
+                  evidenceText={weightTrend.readFailed || hideNumbers ? null : bodyCopy.evidence}
                   onPress={() => navigation.navigate('BodyMetrics')}
                 />
               </View>

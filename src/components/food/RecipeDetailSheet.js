@@ -10,6 +10,8 @@ import { splitRecipeNotes } from '../../lib/food/recipeMethod';
 import { energyUnitLabel, joinDot, formatEnergy } from '../../lib/format';
 import { perServingTotals } from '../../lib/food/macros';
 import { plural, formatGrams } from '../../lib/displayFormat';
+import useHideNumbers from '../../hooks/useHideNumbers';
+import { shown } from '../../lib/hideNumbers';
 
 /**
  * RecipeDetailSheet — Campaign 24 Wave B (docs/whole-app-coherence-
@@ -63,6 +65,7 @@ export default function RecipeDetailSheet({
   // CP-10 theming batch (component sweep, 2026-07-10) convention, matched.
   const t = useTheme();
   const live = buildLiveStyles(t);
+  const hidden = useHideNumbers();
   const rows = Array.isArray(items) ? items : [];
   const totals = recipe?.totals;
   const servings = Number(recipe?.total_servings) || 1;
@@ -74,14 +77,14 @@ export default function RecipeDetailSheet({
       {recipe ? (
         <>
           <Text style={[styles.title, live.title]} accessibilityRole="header">{recipe.name}</Text>
-          {perServing ? (
+          {perServing && !hidden ? (
             <Text style={[styles.subtitle, live.subtitle]}>
               {joinDot('Per serving', `${formatEnergy(perServing.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${formatGrams(perServing.protein)} protein`, `${formatGrams(perServing.carbs)} carbs`, `${formatGrams(perServing.fat)} fat`)}
             </Text>
           ) : null}
           {totals ? (
             <Text style={[styles.subtitleWhole, live.subtitle]}>
-              {joinDot(`Whole recipe (${servings} ${plural(servings, 'serving')})`, `${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${formatGrams(totals.protein)} protein`, `${formatGrams(totals.carbs)} carbs`, `${formatGrams(totals.fat)} fat`)}
+              {joinDot(`Whole recipe (${servings} ${plural(servings, 'serving')})`, ...shown(hidden, [`${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${formatGrams(totals.protein)} protein`, `${formatGrams(totals.carbs)} carbs`, `${formatGrams(totals.fat)} fat`], []))}
             </Text>
           ) : null}
 
@@ -90,7 +93,7 @@ export default function RecipeDetailSheet({
               <ActivityIndicator size="small" color={t.colors.primary} />
             </View>
           ) : loadError ? (
-            <Text style={[styles.emptyNote, live.emptyNote]}>The ingredient list did not load. The totals above are still correct.</Text>
+            <Text style={[styles.emptyNote, live.emptyNote]}>{hidden ? 'The ingredient list did not load.' : 'The ingredient list did not load. The totals above are still correct.'}</Text>
           ) : rows.length ? (
             <View style={styles.section}>
               <SectionLabel heading>In this recipe</SectionLabel>
@@ -98,7 +101,7 @@ export default function RecipeDetailSheet({
                 <View key={it.food_ref ? `${it.food_ref}-${i}` : i} style={styles.itemRow}>
                   <Text style={[styles.itemName, live.itemName]}>{it.name ?? 'Food'}</Text>
                   <Text style={[styles.itemMeta, live.itemMeta]}>
-                    {joinDot(`${formatGrams(Math.round(it.quantityG ?? 0))}`, `${formatEnergy(it.kcal ?? 0, energyUnit)} ${energyUnitLabel(energyUnit)}`)}
+                    {joinDot(`${formatGrams(Math.round(it.quantityG ?? 0))}`, shown(hidden, `${formatEnergy(it.kcal ?? 0, energyUnit)} ${energyUnitLabel(energyUnit)}`))}
                   </Text>
                 </View>
               ))}

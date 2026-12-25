@@ -35,6 +35,7 @@ import {
   buildScoreTierContract, confidenceChipLabel, resolveConfidenceTier, scanChangeWord, scanDeltaChangeSentence,
 } from '../lib/progressScanResultsContract';
 import { formatBodyWeight } from '../lib/units';
+import useHideNumbers from '../hooks/useHideNumbers';
 
 export { defaultScanPair, orderedScanEntries } from '../lib/progressScanCompareViewModel';
 
@@ -95,7 +96,8 @@ function ScanSummary({ scan, label, hideExact }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
   const live = buildLiveStyles(t);
-  const weight = scanWeightLabel(scan, { hideExact });
+  const hideNumbers = useHideNumbers();
+  const weight = scanWeightLabel(scan, { hideExact: hideExact || hideNumbers });
   const confidenceChip = scanConfidenceChipText(scan);
   const rangeText = scanRangeLabel(scan);
   return (

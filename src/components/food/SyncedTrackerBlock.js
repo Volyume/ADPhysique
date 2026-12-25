@@ -21,6 +21,7 @@ import { plural } from '../../lib/displayFormat';
 import { localDayKey } from '../../lib/dayKey';
 import { syncedGroupName } from '../../lib/food/trackerSync/sources';
 import { redesignTokens } from '../../styles/theme';
+import useHideNumbers from '../../hooks/useHideNumbers';
 
 const pv = redesignTokens;
 
@@ -41,8 +42,10 @@ function spokenKcal(kcal, unit) {
 export default function SyncedTrackerBlock({
   block, first = false, ruledBelow = false, syncedAt = null, onOpen, onDelete,
   selectionMode = false, selectedIds, onLongPressEntry, onToggleSelect,
-  figuresWithheld = false, thisPhoneSyncs = false,
+  figuresWithheld: withheld = false, thisPhoneSyncs = false,
 }) {
+  const hidden = useHideNumbers();
+  const figuresWithheld = withheld || hidden;
   const t = useTheme();
   const stacked = useStackAtLargeText();
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');

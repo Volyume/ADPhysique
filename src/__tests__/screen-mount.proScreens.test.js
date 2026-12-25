@@ -17,7 +17,7 @@ const {
   preloadScreens,
 } = require('./screenMountHarness');
 
-preloadScreens(['NutritionTargetsScreen']);
+preloadScreens(['NutritionTargetsScreen', 'SettingsDisplayScreen', 'ProGoalSetupScreen']);
 
 describe('Pro screens mount without error', () => {
   test('NutritionTargetsScreen mounts on a fresh account', async () => {
@@ -78,6 +78,57 @@ describe('Pro screens mount without error', () => {
       unmountTree(tree);
       database.getNutritionTargets = origGet;
       database.getUserBodyProfile = origGetBody;
+    }
+  });
+});
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+describe('Hide numbers: the one switch, under Settings, Display', () => {
+  const { act } = require('./screenMountHarness').TestRenderer;
+  const useAppStore = require('../store/useAppStore').default;
+  const { HIDE_NUMBERS_COPY } = require('../lib/hideNumbers');
+  const theSwitch = (tree) => tree.root.findAll((n) => n.props?.accessibilityLabel === HIDE_NUMBERS_COPY.label && typeof n.props.onValueChange === 'function')[0];
+
+  test('the goal form says it uses your last logged weight with no figure, at launch too, and can still be saved', async () => {
+    const { figuresIn, drawnStrings } = require('./helpers/hiddenNumbers');
+    const before = useAppStore.getState();
+    const draw = async (state) => {
+      useAppStore.setState({ user: before.user ?? { id: 'u1' }, bodyWeightUnits: 'kg', ...state });
+      const { tree } = await mountScreen(require('../screens/ProGoalSetupScreen').default);
+      const said = drawnStrings(tree).filter((s) => /last logged weight/.test(s)).join(' ');
+      const figures = figuresIn(tree);
+      unmountTree(tree);
+      return { said, figures };
+    };
+    try {
+      expect((await draw({ userProfile: { ...before.userProfile, weightKg: 80 } })).said).toContain('80 kg');
+      const on = await draw({ userProfile: { ...before.userProfile, weightKg: 80, hideNumbers: true } });
+      expect(on.said).toContain('last logged weight. Log a new weigh-in');
+      expect(on.figures).toEqual([]);
+      expect((await draw({ userProfile: null, numbersHiddenLastKnown: true })).figures).toEqual([]);
+    } finally {
+      useAppStore.setState({ user: before.user, userProfile: before.userProfile, bodyWeightUnits: before.bodyWeightUnits, numbersHiddenLastKnown: false });
+    }
+  });
+
+  test('off by default; turning it on and off saves the profile with its time and nothing else', async () => {
+    const saveLocalProfile = jest.fn(async (_id, profile) => { useAppStore.setState({ userProfile: profile }); });
+    const before = useAppStore.getState();
+    const profile = { ...before.userProfile, weightKg: 80 };
+    useAppStore.setState({ user: before.user ?? { id: 'u1' }, userProfile: profile, saveLocalProfile });
+    let tree;
+    try {
+      ({ tree } = await mountScreen(require('../screens/SettingsDisplayScreen').default));
+      expect(theSwitch(tree).props.value).toBe(false);
+      await act(async () => { await theSwitch(tree).props.onValueChange(true); });
+      expect(saveLocalProfile.mock.calls[0][1]).toEqual({ ...profile, hideNumbers: true, hideNumbersAt: expect.any(Number) });
+      expect(theSwitch(tree).props.value).toBe(true);
+      await act(async () => { await theSwitch(tree).props.onValueChange(false); });
+      expect(saveLocalProfile.mock.calls[1][1]).toEqual({ ...profile, hideNumbersAt: expect.any(Number) });
+      expect(theSwitch(tree).props.value).toBe(false);
+    } finally {
+      unmountTree(tree);
+      useAppStore.setState({ user: before.user, userProfile: before.userProfile, saveLocalProfile: before.saveLocalProfile });
     }
   });
 });

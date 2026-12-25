@@ -578,3 +578,25 @@ describe('the Coach tab says what this screen says', () => {
     });
   });
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: the decision, its week and its reason draw no body-weight or calorie figure, and Apply stays', async () => {
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  const saved = {};
+  await expectNumbersHidden({
+    mount: async (hideNumbers) => {
+      await arrange();
+      const falling = async () => Array.from({ length: 28 }, (_, i) => ({ weightKg: 83 - i * 0.1, loggedAt: Date.now() - (27 - i) * DAY_MS }));
+      patch(database, 'getMorningWeightsLast14Days', falling);
+      patch(database, 'getMorningWeights', falling);
+      useAppStore.setState({ userProfile: { ...useAppStore.getState().userProfile, hideNumbers } });
+      const { tree } = await mount();
+      saved[hideNumbers] = JSON.stringify(savedOutputs().map(({ generatedAt, createdAt, ...rest }) => rest));
+      return tree;
+    },
+    keeps: [CHANGE, NOTE, APPLY],
+  });
+  expect(saved.false).toContain('heldDecisions');
+  expect(saved.true).not.toMatch(/a hidden amount|is hidden/); // the stored words are never rewritten
+  expect(saved.true.replace(/\d{13}/g, 'T')).toBe(saved.false.replace(/\d{13}/g, 'T'));
+});

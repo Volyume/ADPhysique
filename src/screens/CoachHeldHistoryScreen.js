@@ -34,6 +34,8 @@ import { localWeekStartMs } from '../lib/dayKey';
 import { formatWeekRange } from '../lib/checkinDerive';
 import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
 import { COACHING_HISTORY_TITLE } from '../lib/coachHomeCopy';
+import useHideNumbers from '../hooks/useHideNumbers';
+import { coverFigures } from '../lib/hideNumbers';
 
 const MONTH_NAMES = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -110,6 +112,7 @@ export default function CoachHeldHistoryScreen({ navigation }) {
     userProfile: s.userProfile,
     energyUnit: s.energyUnit,
   })));
+  const hideNumbers = useHideNumbers();
   const [savedWeeks, setWeeks] = useState([]);
   const [drawn, setDrawn] = useState(null);
   // S1: the FULL unfiltered history drives the outcomes and the scorecard (the
@@ -285,7 +288,12 @@ export default function CoachHeldHistoryScreen({ navigation }) {
         )}
 
         {weeks.map((week, wi) => {
-          const rows = buildDecisionRows(week, energyUnit, drawn, outcomeOf);
+          const rows = buildDecisionRows(week, energyUnit, drawn, outcomeOf).map((row) => ({
+            ...row,
+            label: coverFigures(hideNumbers, row.label),
+            detail: coverFigures(hideNumbers, row.detail),
+            outcome: coverFigures(hideNumbers, row.outcome),
+          }));
           return (
             <Card key={week.weekStart ?? wi} padding="lg" style={styles.week}>
               {/* F-139: the week header is the way into that week's decision, so

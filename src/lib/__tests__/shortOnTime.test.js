@@ -201,3 +201,10 @@ describe('what the finish records', () => {
     expect(shortSummary([])).toBeNull();
   });
 });
+
+test('chosen part-way through, a set already logged is never taken away', () => {
+  const { trimToMinutes } = require('../shortOnTime');
+  const s = (sets, compound, done) => ({ sets, restSec: 120, compound, done });
+  const keep = trimToMinutes([s(4, true, 2), s(4, true, 0), s(4, false, 3), s(3, false, 1), s(3, false, 0)], 1);
+  expect(keep).toEqual([2, 1, 3, 2, 0]);
+});

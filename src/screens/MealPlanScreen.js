@@ -98,6 +98,8 @@ import { withholdsFiguresWiderChain } from '../lib/safetyState';
 import FeatureSeen from '../components/FeatureSeen';
 import { trackNow } from '../lib/telemetry/growth';
 import { plural } from '../lib/displayFormat';
+import useHideNumbers from '../hooks/useHideNumbers';
+import { shown } from '../lib/hideNumbers';
 
 
 // How far back the meal-count observation looks. Four weeks is long enough to
@@ -399,6 +401,7 @@ export default function MealPlanScreen({ navigation, route }) {
   // F2-7 (usability round one): the pinned footer names the day total only when the figures are shown. The same
   // wider chain the Diary uses (calm, a positive SCOFF score, an open flag, a failed or unknown read) withholds it.
   const figuresWithheld = withholdsFiguresWiderChain(useSafetyState());
+  const hideNumbers = useHideNumbers(); // drawing only, never beside figuresWithheld in what the bank reads
   const pageSide = usePageSide();
   // Live theme (src/hooks/useTheme.js): the safe-area background and the icon tints.
   const t = useTheme();
@@ -1504,7 +1507,7 @@ export default function MealPlanScreen({ navigation, route }) {
                 its banked size, with one line under the header saying so. */}
             <View style={styles.dayHeader}>
               <T role="label">{activeDayLabel}</T>
-              {day ? (
+              {day && !hideNumbers ? (
                 <T role="value" style={styles.dayKcal}>
                   {`${formatEnergy(shownDay.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}
                   {target ? <T role="detail" tone="muted">{` of ${formatEnergy(Number(day.target?.kcal ?? target.targetKcal) + bankedDelta, energyUnit)}`}</T> : null}
@@ -1621,13 +1624,13 @@ export default function MealPlanScreen({ navigation, route }) {
               return (
                 <Card key={slot.slot} style={styles.mealCard}>
                   <Press
-                    label={`${planSlotLabel(slot.slot)}: ${slot.name}, ${formatEnergy(slot.totals.kcal, energyUnit)} ${energyWord}. Tap for details.`}
+                    label={`${planSlotLabel(slot.slot)}: ${slot.name}${shown(hideNumbers, `, ${formatEnergy(slot.totals.kcal, energyUnit)} ${energyWord}`, '')}. Tap for details.`}
                     onPress={() => setExpanded((e) => ({ ...e, [slot.slot]: !open }))}
                     accessibilityState={{ expanded: open }}
                   >
                     <View style={styles.mealHead}>
                       <T role="eyebrow" tone="muted" style={styles.grow} numberOfLines={1} ellipsizeMode="tail">{planSlotLabel(slot.slot)}</T>
-                      <T role="value">{`${formatEnergy(slot.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}</T>
+                      {hideNumbers ? null : <T role="value">{`${formatEnergy(slot.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}</T>}
                     </View>
                     <T role="section" style={styles.mealName} numberOfLines={2} ellipsizeMode="tail">{slot.name}</T>
                   </Press>
@@ -1725,9 +1728,11 @@ export default function MealPlanScreen({ navigation, route }) {
                         );
                       })}
                       {/* One macro-line format across the app: the diary's "50 P · 0 C · 6 F" (F-276, F-290). */}
+                      {hideNumbers ? null : (
                       <T role="detail" tone="muted" style={styles.macroLine} numberOfLines={1} ellipsizeMode="tail">
                         {`${formatNumber(Math.round(slot.totals.protein))} P · ${formatNumber(Math.round(slot.totals.carbs))} C · ${formatNumber(Math.round(slot.totals.fat))} F`}
                       </T>
+                      )}
                       {/* Campaign 17B job 5: WHY THIS MEAL. Rendered only when a
                           reason was actually recorded and it says something the
                           day line above does not - a meal with none shows
@@ -1784,7 +1789,7 @@ export default function MealPlanScreen({ navigation, route }) {
             })}
 
             {/* Day totals */}
-            {day ? (
+            {day && !hideNumbers ? (
               <View style={styles.totalsRow}>
                 <T role="label">Day total</T>
                 <T role="detail" tone="muted" style={styles.totalsText}>
@@ -1833,12 +1838,12 @@ export default function MealPlanScreen({ navigation, route }) {
           <Button
             variant="primary"
             title={isDayPlan
-              ? (!figuresWithheld && day ? `Add this day \u00b7 ${formatEnergy(shownDay.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}` : 'Add this day')
+              ? (!figuresWithheld && !hideNumbers && day ? `Add this day \u00b7 ${formatEnergy(shownDay.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}` : 'Add this day')
               : 'Add this week'}
             onPress={isDayPlan ? handleLogDay : handleLogWeek}
             loading={busy}
             accessibilityLabel={isDayPlan
-              ? (!figuresWithheld && day ? `Add this day, ${formatEnergy(shownDay.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}` : 'Add this day')
+              ? (!figuresWithheld && !hideNumbers && day ? `Add this day, ${formatEnergy(shownDay.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}` : 'Add this day')
               : 'Add this week'}
             testID="meal-plan-add"
           />
@@ -1869,7 +1874,7 @@ export default function MealPlanScreen({ navigation, route }) {
               ].map(({ meal, recommended }) => ({ meal, recommended, totals: shownSwapTotals(swapSheet.slotKey, meal) })).map(({ meal, recommended, totals }, i) => (
                 <Press
                   key={meal.mealId}
-                  label={`${meal.name}, ${formatEnergy(totals.kcal, energyUnit)} ${energyWord}, ${Math.round(totals.protein)} grams protein${recommended ? '. Closest match.' : ''}`}
+                  label={`${meal.name}${shown(hideNumbers, `, ${formatEnergy(totals.kcal, energyUnit)} ${energyWord}, ${Math.round(totals.protein)} grams protein`, '')}${recommended ? '. Closest match.' : ''}`}
                   onPress={() => applyMealChoice(swapSheet.slotKey, meal)}
                   disabled={busy}
                   style={[styles.swapOption, i > 0 && styles.ruled]}
@@ -1879,7 +1884,7 @@ export default function MealPlanScreen({ navigation, route }) {
                     {recommended ? <T role="detail" tone="muted">Closest match</T> : null}
                   </View>
                   <T role="detail" tone="muted">
-                    {`${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} · ${Math.round(totals.protein)} P`}
+                    {shown(hideNumbers, `${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} · ${Math.round(totals.protein)} P`)}
                   </T>
                 </Press>
               ))}
@@ -1966,7 +1971,7 @@ export default function MealPlanScreen({ navigation, route }) {
                   {foodSwapSheet.options.map(({ foodIn, name, totals }, i) => (
                     <Press
                       key={foodIn}
-                      label={`${name}, ${formatEnergy(totals.kcal, energyUnit)} ${energyWord}, ${Math.round(totals.protein)} grams protein${i === 0 ? '. Closest match.' : ''}`}
+                      label={`${name}${shown(hideNumbers, `, ${formatEnergy(totals.kcal, energyUnit)} ${energyWord}, ${Math.round(totals.protein)} grams protein`, '')}${i === 0 ? '. Closest match.' : ''}`}
                       onPress={() => setFoodSwapSheet((sh) => (sh ? { ...sh, pending: { foodIn, name } } : sh))}
                       disabled={busy}
                       style={[styles.swapOption, i > 0 && styles.ruled]}
@@ -1976,7 +1981,7 @@ export default function MealPlanScreen({ navigation, route }) {
                         {i === 0 ? <T role="detail" tone="muted">Closest match</T> : null}
                       </View>
                       <T role="detail" tone="muted">
-                        {`${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} · ${Math.round(totals.protein)} P`}
+                        {shown(hideNumbers, `${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} · ${Math.round(totals.protein)} P`)}
                       </T>
                     </Press>
                   ))}

@@ -101,6 +101,7 @@ export const SETTINGS_SEARCH_INDEX = [
   { id: 'privacy', label: 'Privacy and legal', words: 'consent data sharing', route: 'SettingsPrivacy', where: 'Settings', icon: 'shield-checkmark-outline' },
   { id: 'withdraw-consent', label: 'Withdraw consent', words: 'health data consent article 9 delete account withdraw', route: 'SettingsPrivacy', where: 'Privacy and legal', icon: 'shield-checkmark-outline' },
   { id: 'app-lock', label: 'App lock', words: 'face id fingerprint biometric passcode security app lock face id fingerprint', route: 'SettingsPrivacy', where: 'Privacy and legal', icon: 'finger-print-outline' },
+  { id: 'hide-numbers', label: 'Hide numbers', words: 'privacy screen shoulder shared gym body weight measurements calories macros cover', route: 'SettingsDisplay', where: 'Display', icon: 'eye-off-outline' },
   { id: 'usage-data', label: 'Share usage data', words: 'analytics opt in opt out tracking', route: 'SettingsPrivacy', where: 'Privacy and legal', icon: 'bar-chart-outline' },
   { id: 'emails', label: 'Emails from Volyume', words: 'email news weekly summary unsubscribe', route: 'SettingsPrivacy', where: 'Privacy and legal', icon: 'mail-outline' },
   { id: 'privacy-policy', label: 'Privacy policy', words: 'legal terms data protection', route: 'PrivacyPolicy', where: 'Privacy and legal', icon: 'document-text-outline' },

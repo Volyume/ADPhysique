@@ -58,8 +58,11 @@ import { CHECKIN_OPEN_LINE } from '../../lib/coachLedger';
 import { todayLocalKey } from '../../lib/dayKey';
 import { logWarn } from '../../lib/errorLog';
 import { openLiveWorkout } from '../../navigation/navigateCrossTab';
+import useHideNumbers from '../../hooks/useHideNumbers';
+import { coverFigures } from '../../lib/hideNumbers';
 
 export default function TodayRedesign({ v }) {
+  const hideNumbers = useHideNumbers();
   // F-203: whether the on-demand reason behind today's calorie target is open.
   const [showTargetReason, setShowTargetReason] = useState(false);
   const {
@@ -362,7 +365,7 @@ export default function TodayRedesign({ v }) {
   // reads as what was logged, or nothing; a failed read draws no figure.
   const energy = energyUnit || 'kcal';
   let nutritionDetail = null;
-  if (remainingToday?.withheld) {
+  if (remainingToday?.withheld || hideNumbers) {
     // s2 / F-257: the Diary draws no calorie figure under calm mode, an open flag, a positive screen or a failed read, so Today draws none.
     nutritionDetail = 'Open your food diary';
   } else if (remainingToday?.remainingKcal != null) {
@@ -505,7 +508,7 @@ export default function TodayRedesign({ v }) {
   // The coach's brief is not drawn on Today (LOC-855 Q1); it is read in full from the "Latest review" row when that row is drawn, and is otherwise left off Today (CEO ruling, LOC-1154).
   const brief = coachBrief && !hasActiveWorkout && !blockAwaitingDecision && !weekComplete
     ? {
-      text: `${coachBrief.headline}. ${coachBrief.body}${coachBrief.lines?.length ? ` ${coachBrief.lines.join(' ')}` : ''}`,
+      text: coverFigures(hideNumbers, `${coachBrief.headline}. ${coachBrief.body}${coachBrief.lines?.length ? ` ${coachBrief.lines.join(' ')}` : ''}`),
       onDismiss: dismissBrief,
     }
     : null;

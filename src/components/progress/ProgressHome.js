@@ -60,6 +60,8 @@ import {
 } from '../../lib/progress/progressHome';
 import { logError } from '../../lib/errorLog';
 import { recentMonthRecapParams, recapBannerText, recapDoorRows, RECAP_GATE } from '../../lib/progress/recapDoor';
+import useHideNumbers from '../../hooks/useHideNumbers';
+import { HIDE_NUMBERS_COPY } from '../../lib/hideNumbers';
 
 // How long a `focusWeightTrend` arrival waits for the sections to lay out before Bodyweight is measured and scrolled to.
 const FOCUS_BODY_DELAY_MS = 350;
@@ -122,6 +124,7 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
     earliestWorkoutAt, completedWorkoutCount, sessionCount, refresh,
   } = data;
 
+  const hideNumbers = useHideNumbers();
   const unitsLabel = units === 'lbs' ? 'lbs' : 'kg';
   const lastSessionAt = useMemo(
     () => allSets.reduce((m, s) => Math.max(m, s.createdAt ?? s.created_at ?? 0), 0) || null,
@@ -253,7 +256,7 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
           {/* D255: a failed weigh-in read draws nothing here, never "No weigh-ins logged yet". */}
           {weightTrend.readFailed ? null : (
             <View style={styles.panelBlock}>
-              {body.figure ? (
+              {body.figure && hideNumbers ? <Role role="body" muted>{HIDE_NUMBERS_COPY.line}</Role> : body.figure ? (
                 <View accessible accessibilityLabel={body.spoken}>
                   <DisplayFigure role="big">{body.figure}</DisplayFigure>
                   <Role role="detail" muted style={styles.tight}>{body.caption}</Role>

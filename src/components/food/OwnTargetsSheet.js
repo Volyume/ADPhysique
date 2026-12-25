@@ -8,6 +8,8 @@ import { spacing } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { energyUnitLabel } from '../../lib/format';
 import { validateOwnTargets, ownTargetsFormValues } from '../../lib/ownTargets';
+import useHideNumbers from '../../hooks/useHideNumbers';
+import { HIDE_NUMBERS_COPY } from '../../lib/hideNumbers';
 
 /**
  * OwnTargetsSheet (lane F4, N-025, 2026-12-20): the person's own calorie and
@@ -24,6 +26,7 @@ import { validateOwnTargets, ownTargetsFormValues } from '../../lib/ownTargets';
  */
 export default function OwnTargetsSheet({ visible, onClose, row = null, floorKcal, energyUnit = 'kcal', onSave, onRemove }) {
   const t = useTheme();
+  const hidden = useHideNumbers();
   const unit = energyUnitLabel(energyUnit);
   const [kcal, setKcal] = useState('');
   const [protein, setProtein] = useState('');
@@ -32,16 +35,20 @@ export default function OwnTargetsSheet({ visible, onClose, row = null, floorKca
 
   useEffect(() => {
     if (!visible) return;
-    const v = ownTargetsFormValues(row, energyUnit);
+    const v = ownTargetsFormValues(hidden ? null : row, energyUnit);
     setKcal(v.kcal);
     setProtein(v.protein);
     setTouched({ kcal: false, protein: false });
     setBusy(false);
   }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Hidden numbers: the boxes open empty, and one the person leaves alone keeps the number it has.
+  const kept = hidden && row ? ownTargetsFormValues(row, energyUnit) : null;
+  const kcalIn = kept && !touched.kcal ? kept.kcal : kcal;
+  const proteinIn = kept && !touched.protein ? kept.protein : protein;
   const result = useMemo(
-    () => validateOwnTargets({ kcal, proteinG: protein, floorKcal, energyUnit }),
-    [kcal, protein, floorKcal, energyUnit],
+    () => validateOwnTargets({ kcal: kcalIn, proteinG: proteinIn, floorKcal, energyUnit }),
+    [kcalIn, proteinIn, floorKcal, energyUnit],
   );
   // An empty calorie box is not an error to shout about until the person has been in it; Save still says why it waits.
   const kcalShown = touched.kcal && kcal.trim() !== '' ? result.kcalError : null;
@@ -76,6 +83,7 @@ export default function OwnTargetsSheet({ visible, onClose, row = null, floorKca
       <TextField
         label="Calories"
         value={kcal}
+        placeholder={kept?.kcal ? HIDE_NUMBERS_COPY.word : undefined}
         onChangeText={(v) => { setKcal(v); setTouched((s) => ({ ...s, kcal: true })); }}
         keyboardType="number-pad"
         placeholderTextColor={t.colors.textMuted}
@@ -87,6 +95,7 @@ export default function OwnTargetsSheet({ visible, onClose, row = null, floorKca
       <TextField
         label="Protein (optional)"
         value={protein}
+        placeholder={kept?.protein ? HIDE_NUMBERS_COPY.word : undefined}
         onChangeText={(v) => { setProtein(v); setTouched((s) => ({ ...s, protein: true })); }}
         keyboardType="number-pad"
         placeholderTextColor={t.colors.textMuted}

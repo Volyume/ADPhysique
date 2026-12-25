@@ -1103,3 +1103,46 @@ describe('"Ask your coach" (25 Dec 2026): one row with the week, absent whenever
     }
   });
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test("Hide numbers: Coach states this week's change with no calorie figure", async () => {
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  const cut = output(THIS_WEEK, {
+    goalPhase: 'mild_cut', adjustments: { calories: { change: -125 } }, appliedAdjustments: { calories: Date.now() },
+  });
+  await expectNumbersHidden({
+    mount: async (hideNumbers) => {
+      await arrange({ history: [cut], checkins: [checkin(THIS_WEEK)], profile: { age: 34, trainingPhase: 'cut', daysPerWeek: 3, hideNumbers }, targets: { goal: 'mild_cut', targetKcal: 2400 } });
+      return (await mountCoach()).tree;
+    },
+    keeps: ['Calorie target', "Open this week's coaching decision"],
+  });
+});
+
+test("Hide numbers: Ask your coach's answers lose food and body figures and keep the training ones; a workout's keep all", async () => {
+  const { create } = TestRenderer;
+  const { expectNumbersHidden, drawnStrings } = require('../../__tests__/helpers/hiddenNumbers');
+  const AskCoachSheet = require('../../components/AskCoachSheet').default;
+  const consent = require('../../lib/askCoach/consent');
+  const FOOD = { id: 'f1', label: 'Food', value: 'You averaged 2,150 kcal a day.', kind: 'record', rank: 1 };
+  const LIFT = { id: 'f2', label: 'Squat', value: 'Your squat went up to 100 kg for 5 reps.', kind: 'record', rank: 2 };
+  const { answerCoachWords } = consent;
+  await answerCoachWords(true);
+  patch(require('../../lib/askCoach/client'), 'openAskCoach', async () => ({ candidates: [FOOD, LIFT] }));
+  patch(require('../../lib/askCoach/client'), 'askListed', async () => ({ kind: 'answer', words: 'Your weight trend is down 0.4 kg a week.', cited: [FOOD, LIFT] }));
+  const mountSheet = (surface) => async (hideNumbers) => {
+    useAppStore.setState({ ...USER, userProfile: { ...USER.userProfile, hideNumbers } });
+    let tree;
+    await TestRenderer.act(async () => { tree = create(React.createElement(AskCoachSheet, { visible: true, onClose: () => {}, surface, userId: 'u1', units: 'kg', request: {}, decision: null })); });
+    await TestRenderer.act(async () => { await new Promise((r) => { setImmediate(r); }); });
+    const ask = tree.root.findAll((n) => typeof n.props?.onPress === 'function' && /\?$/.test(n.props.accessibilityLabel ?? ''))[0];
+    await TestRenderer.act(async () => { ask.props.onPress(); });
+    await TestRenderer.act(async () => { await new Promise((r) => { setImmediate(r); }); });
+    return tree;
+  };
+  await expectNumbersHidden({
+    mount: mountSheet('coach'), allow: /squat/i, also: [/2,150/, /0\.4/],
+    keeps: ['Your weight trend is down.'],
+  });
+  expect(drawnStrings(await mountSheet('summary')(true)).join(' ')).toContain('100 kg');
+});

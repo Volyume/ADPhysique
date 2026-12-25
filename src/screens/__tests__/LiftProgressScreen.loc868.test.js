@@ -263,3 +263,24 @@ describe('F-230: the last-session set line carries reps', () => {
     expect(text).not.toContain('Last time');
   });
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: strength against body weight loses its body-weight figures and keeps the gym weights', async () => {
+  const before = store.userProfile;
+  const read = async (hideNumbers) => {
+    store.userProfile = { ...before, hideNumbers };
+    await mount();
+    const head = tree.root.findAll((n) => /^Strength level/.test(n.props?.accessibilityLabel ?? '') && typeof n.props.onPress === 'function')[0];
+    act(() => { head.props.onPress(); });
+    return textOf(tree).replace(/\u00a0/g, ' ');
+  };
+  try {
+    const off = await read(false);
+    expect(off).toContain('Based on 80 kg body weight');
+    expect(off).toMatch(/x your body weight/);
+    const on = await read(true);
+    expect(on).toContain('Based on your body weight');
+    expect(on).not.toMatch(/80 kg body weight|x your body weight/);
+    expect(on).toMatch(/\d kg/);
+  } finally { store.userProfile = before; }
+});

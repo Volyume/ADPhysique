@@ -790,6 +790,27 @@ describe('Today, redesigned: the "needs you" line (items 46 and 50)', () => {
     expect(line.findAll((n) => n.props?.name === 'chevron').length).toBeGreaterThan(0);
     expect(darkButtons(tree)).toHaveLength(1);
   });
+
+  // "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+  test("Hide numbers: Today names the coach's decision and the diary with no calorie figure", async () => {
+    const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+    await expectNumbersHidden({
+      mount: async (hideNumbers) => {
+        useAppStore.setState({ ...PRO_USER, userProfile: { ...PRO_USER.userProfile, hideNumbers } });
+        applyFixture({
+          db: {
+            ...withPlan(),
+            getAllWorkouts: async () => [completedWorkout('w1', 1)],
+            getLatestCoachOutput: async () => ({ weekStart: Date.now(), adjustments: { calories: { applied: true, newKcal: 2350 } }, hasEnoughData: true }),
+          },
+          lib: { resolveProgrammePosition: programmePosition(null), isCompletedCoachDecision: () => true },
+        });
+        return (await mountHome({})).tree;
+      },
+      allow: /lifted|weight by/, // the last workout's gym weight, and the stepper's own step
+      keeps: ["This week's coaching decision. See why."],
+    });
+  });
 });
 
 describe('Today, redesigned: the safety states (S15, Today rows 1 and 2)', () => {

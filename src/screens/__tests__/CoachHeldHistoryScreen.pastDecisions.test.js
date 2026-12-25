@@ -327,3 +327,19 @@ describe("what came of the coach's own calls (D319)", () => {
 
   afterAll(() => { AsyncStorage.getItem.mockImplementation(async () => 'unspecified'); });
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: a past decision keeps its words and loses its figures; the stored reason is unchanged', async () => {
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  const reason = 'Calorie target stays the same. You logged about 1,900 kcal a day against a 2,400 kcal target.';
+  const history = [week(new Date(2026, 8, 7).getTime(), { heldDecisions: [{ type: 'calories', reason }] })];
+  await expectNumbersHidden({
+    mount: async (hidden) => {
+      const state = { user: { id: 'u1' }, userProfile: { hideNumbers: hidden } }; // one object: a new user each read reloads for ever
+      useAppStore.mockImplementation((selector) => selector(state));
+      return (await mount(history)).tree;
+    },
+    keeps: ['You logged your food against your target.'],
+  });
+  expect(history[0].heldDecisions[0].reason).toBe(reason);
+});

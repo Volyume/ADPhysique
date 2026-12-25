@@ -10,6 +10,7 @@ import Stepper from '../Stepper';
 import SavedMealItemRow, { RemovedNotice, useDraftList } from './SavedMealItemRow';
 import { energyUnitLabel, formatEnergy } from '../../lib/format';
 import { clampItemGrams, draftsFromItems, draftTotals, scaleDrafts } from '../../lib/food/savedMealItems';
+import useHideNumbers from '../../hooks/useHideNumbers';
 
 const PORTIONS_MIN = 0.5;
 const PORTIONS_MAX = 4;
@@ -55,6 +56,7 @@ export default function SavedMealDetailSheet({
   onClose, onConfirm, onEdit,
 }) {
   const t = useTheme();
+  const hidden = useHideNumbers();
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const seed = useMemo(() => draftsFromItems(meal?.items), [meal]);
   const { drafts: kept, remove, undoRemove, lastRemoved } = useDraftList(seed);
@@ -103,7 +105,7 @@ export default function SavedMealDetailSheet({
                 <Text style={[styles.note, live.note]}>
                   Every food has been taken out. Put one back to add this meal.
                 </Text>
-              ) : (
+              ) : hidden ? null : (
                 <Text style={[styles.total, live.total]}>
                   {`Total: ${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}, ${totals.protein} g protein, ${totals.carbs} g carbs, ${totals.fat} g fat.`}
                 </Text>

@@ -13634,7 +13634,7 @@ What came of the coach's own calls.
 3. Planned cut length. "This cut is planned for 10 to 12 weeks." for the first twelve weeks from the stored start, then "This cut has run for N weeks."; cuts only, hidden in every safety case.
 4. Both answers are sensitive health data: named in the consent list and privacy notice (two lines added, no sentence changed; the version change re-prompts nobody), a plain note before saving, in the own-data export, scrubbed from crash reports, never sent to the wording service, "Send to AI" or any share. They sync per field; on a tie the protective value wins; a failed or unfinished profile read holds.
 5. Any deficit hold now closes calorie banking, including the existing under-18 and low-BMI holds.
-6. Not built: "Hide numbers". Lead's design: one privacy switch in Settings that hides body and food figures (not gym weights), hides the body chart whole, never loosens a safety state, and leaves the export unchanged.
+6. "Hide numbers", built 25 Dec 2026 in Settings, Display, display only. Design: one privacy switch in Settings that hides body and food figures (not gym weights), hides the body chart whole, never loosens a safety state, and leaves the export unchanged.
 
 ## D322
 25 Dec 2026. Weekly share (founder: weekly summary share; a digest in a form good for a coach).

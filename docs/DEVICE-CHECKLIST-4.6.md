@@ -499,3 +499,8 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 419. On a cut, open the goal summary. Expect: "This cut is planned for 10 to 12 weeks."; not shown in calm mode.
 420. Sign in on a second device with the pregnancy answer set. Expect: no weight-loss goal can be saved before the profile has downloaded.
 421. Weekly review: "Share this week". Expect: an image and a text digest, training only, no weight, calories or food by any option. Repeat in calm mode: lift loads leave the image. On a great week the recap has its own row, with no "Weight progress" switch.
+422. Settings, Display: turn on "Hide numbers". Expect: Today, Diary, Progress, Coach, Nutrition targets, recipes and saved meals show no body weight, measurement, calorie or macro figure, and TalkBack speaks none; the body chart is gone; gym weights stay. Log a weigh-in ("Logged today") and a food. Close and reopen the app: no figure flashes at launch.
+423. Start a second workout the same day (no readiness sheet). Expect: More > "Shorten workout" offers the same timed options as "Short on time"; "Full workout" restores; the top bar's segments match the lifts in the workout.
+424. On a barbell lift the plates cannot make, before logging a set and while resting. Expect: the plate line reads whole both times.
+425. Finish a workout with the wording service slow. Expect: no blank under the heading for longer than 2.5 seconds; a late note slides in.
+426. Open the summary and the Swap picker. Expect: titles never overlap the status bar. Add a food and close: the screen closes once.

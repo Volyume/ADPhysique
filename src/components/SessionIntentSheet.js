@@ -45,6 +45,7 @@ import Chip from './Chip';
 import PressableCard from './PressableCard';
 import Button from './Button';
 import * as haptics from '../lib/haptics';
+import ShortOptions from './ShortOptions';
 
 // COMP-008: the three pre-workout readiness rows shown above the intent
 // options. `short` is the inline label; `label` stays the full accessible
@@ -169,32 +170,7 @@ export default function SessionIntentSheet({ visible, onClose, onConfirm, short 
       ))}
 
       {showShort && shortOptions.length ? (
-        <View accessibilityRole="radiogroup" accessibilityLabel="How much time you have" style={styles.shortGroup}>
-          <Text style={[styles.readinessGroupLabel, live.readinessGroupLabel]}>Short on time</Text>
-          {[null, ...shortOptions].map((opt) => {
-            const selected = chosen === opt;
-            const title = opt ? `About ${opt.minutes} minutes` : `Full workout, about ${short.fullMinutes} minutes`;
-            const detail = opt ? opt.detail : 'Everything planned for today.';
-            return (
-              <PressableCard
-                key={opt?.key ?? 'full'}
-                style={[styles.intentOption, live.intentOption, styles.intentOptionCompact, selected && { borderColor: t.colors.primary }]}
-                onPress={() => { haptics.selection(); setChosen(opt); }}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
-                accessibilityLabel={`${title}. ${detail}`}
-                testID={`volyume-short-${opt?.key ?? 'full'}`}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.intentOptionLabel, live.intentOptionLabel]}>{title}</Text>
-                  <Text style={[styles.intentOptionSub, live.intentOptionSub]}>{detail}</Text>
-                </View>
-                <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={20} color={selected ? t.colors.primary : t.colors.textSecondary} />
-              </PressableCard>
-            );
-          })}
-          <Text style={[styles.intentOptionSub, live.intentOptionSub]}>For this workout only. Your plan stays as it is, and nothing you leave out counts as missed.</Text>
-        </View>
+        <ShortOptions fullMinutes={short.fullMinutes} options={shortOptions} selected={chosen} onSelect={setChosen} />
       ) : null}
 
       {/* The three answers: one tap starts the session instantly, carrying
@@ -370,9 +346,6 @@ const styles = StyleSheet.create({
   // line, is on screen instead of cut off mid-sentence (lead ruling 2026-12-23).
   intentOptionCompact: {
     paddingVertical: spacing.sm,
-  },
-  shortGroup: {
-    gap: spacing.sm,
   },
   intentSkip: {
     marginTop: spacing.xs,

@@ -10,6 +10,8 @@ import Button from '../Button';
 import { mealSlotLabel, slotOrder } from '../../lib/food/mealSlots';
 import { TRACKER_LABEL, trackerOfRef } from '../../lib/food/trackerSync/sources';
 import { plural } from '../../lib/displayFormat';
+import useHideNumbers from '../../hooks/useHideNumbers';
+import { HIDE_NUMBERS_COPY } from '../../lib/hideNumbers';
 
 /**
  * Sum each meal slot's macros from the day's enriched food_entries.
@@ -80,6 +82,8 @@ function MacroLine({ kcal, protein, carbs, fat, energyUnit, notSentBy = null, no
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
   const live = buildLiveStyles(t);
+  const hidden = useHideNumbers();
+  if (hidden) return <View style={styles.macroCell}><Text style={[styles.rowMacros, live.rowMacros]}>{HIDE_NUMBERS_COPY.word}</Text></View>;
   const pKcal = protein * 4;
   const cKcal = carbs * 4;
   const fKcal = fat * 9;

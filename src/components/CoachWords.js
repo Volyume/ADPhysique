@@ -6,7 +6,8 @@
  * line height, never from a hidden paragraph, so the checking lines and arriving words move nothing on the screen. Once the
  * outcome is known the place slides once to the height of what is shown (at once under reduced motion); one that never
  * waited is that height from its first frame (the owner, 25 Dec 2026: a short sentence left a large gap). Words that need
- * more than `lines` lines are not shown at all: the engine's sentence stands in, itself held to the same lines.
+ * more than `lines` lines are not shown at all: the engine's sentence stands in, itself held to the same lines. Words that
+ * arrive after the place has closed to that sentence are counted out of sight while it stays, then swapped in: one move.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -45,8 +46,12 @@ export default function CoachWords({
   // Whether this visit ever held the place open: only then is there anything to slide from.
   const waited = useRef(false);
   if (waiting && (exists || words)) waited.current = true;
+  // It has already closed to something else: words arriving now must not open it again.
+  const closed = useRef(false);
+  if (waited.current && !waiting && !words) closed.current = true;
+  const swapping = closed.current && !!words && known == null;
   // Arrived words are held for too, until their lines are counted, so the place moves once.
-  const holding = waiting || (waited.current && !!words && known == null);
+  const holding = waiting || (waited.current && !!words && known == null && !swapping);
   const sliding = waited.current && !holding && !reduceMotion;
 
   const height = useSharedValue(reserved);
@@ -67,14 +72,15 @@ export default function CoachWords({
   if (!exists && !words) return null;
 
   let content = null;
-  if (words && !tooLong) {
+  const count = (e) => setMeasured({ mark, count: e.nativeEvent.lines.length });
+  if (words && !tooLong && !swapping) {
     content = (
       <Type
         role="body"
         paragraph
         // Unseen until it is known to fit, so words that do not are never glimpsed cut off.
         style={known == null ? styles.unseen : null}
-        onTextLayout={(e) => setMeasured({ mark, count: e.nativeEvent.lines.length })}
+        onTextLayout={count}
       >
         {timesSign(words)}
       </Type>
@@ -91,9 +97,14 @@ export default function CoachWords({
         testID="coach-words-place"
       >
         <View onLayout={onContentLayout}>{content}</View>
+        {swapping ? (
+          <View style={styles.counting} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Type role="body" paragraph style={styles.unseen} onTextLayout={count}>{timesSign(words)}</Type>
+          </View>
+        ) : null}
       </Animated.View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({ place: { overflow: 'hidden' }, unseen: { opacity: 0 } });
+const styles = StyleSheet.create({ place: { overflow: 'hidden' }, unseen: { opacity: 0 }, counting: { position: 'absolute', top: 0, left: 0, right: 0 } });

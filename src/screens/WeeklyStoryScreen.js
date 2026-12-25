@@ -60,12 +60,15 @@ import useRaisedSafety from '../hooks/useRaisedSafety';
 import useDeficitHold from '../hooks/useDeficitHold';
 import { reviewShown } from '../lib/deficitHold';
 import { pregnancyIn } from '../lib/bodyAnswers';
+import useHideNumbers from '../hooks/useHideNumbers';
+import { coverFigures } from '../lib/hideNumbers';
 
 const EMPTY = { weekLabel: null, chapters: [] };
 
 export default function WeeklyStoryScreen() {
   const { user } = useAppStore(useShallow(s => ({ user: s.user })));
   const t = useTheme();
+  const hideNumbers = useHideNumbers();
   const [readInput, setStoryInput] = useState(null);
   // Item 42: a flag opened on this phone since the read withholds the numbers of the body chapter on this render.
   // So does a concerning Wellbeing check score (founder ruling, 24 Dec 2026).
@@ -169,7 +172,7 @@ export default function WeeklyStoryScreen() {
           <View key={c.key} style={styles.chapter}>
             <SectionHeader title={c.heading} />
             <Card padding="md">
-              <Type role="body" tone={c.empty ? 'muted' : 'ink'}>{c.body}</Type>
+              <Type role="body" tone={c.empty ? 'muted' : 'ink'}>{coverFigures(hideNumbers, c.body)}</Type>
             </Card>
           </View>
         ))}

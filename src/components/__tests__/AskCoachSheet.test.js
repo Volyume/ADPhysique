@@ -311,8 +311,8 @@ describe('the place held for the coach\'s own text', () => {
   });
   afterEach(() => { useAppStore.getState().accessibility.reduceMotion = true; jest.useRealTimers(); });
 
-  function Screen({ waits = true, enabled = true, keptOnly = false }) {
-    const out = useCoachText(enabled, ABOUT, { waits, keptOnly });
+  function Screen({ waits = true, enabled = true, keptOnly = false, holdMs = null }) {
+    const out = useCoachText(enabled, ABOUT, { waits, keptOnly, holdMs });
     if (out.pending) return <Text>loading</Text>;
     return (
       <View>
@@ -388,6 +388,42 @@ describe('the place held for the coach\'s own text', () => {
     expect(shots[0]).toContain(held);
     expect(new Set(shots.slice(2)).size).toBe(1);
     expect(shots[2]).not.toContain(held);
+  });
+
+  // The workout summary (emulator, 25 Dec 2026: about 230 px of blank for eleven seconds).
+  test('held no longer than the limit while this phone is still being read, then the sentence, then the late words', async () => {
+    let decide;
+    let done;
+    mockPeek.mockReturnValue({ words: null, headline: null });
+    mockOpenText.mockReturnValue({ slot: new Promise((r) => { decide = r; }), result: new Promise((r) => { done = r; }) });
+    const tree = await open({ waits: false, holdMs: 2500 });
+    const held = `"height":${coachWordsHeight(5, Dimensions.get('window').fontScale)}`;
+    const drawn = () => JSON.stringify(layoutOf(tree.toJSON()));
+    expect(drawn()).toContain(held);
+    await later(2500);
+    expect(drawn()).not.toContain(held);
+    expect(inPlace(tree)).toBe('');
+    await act(async () => { decide({ words: null, headline: ENGINE }); });
+    await flush();
+    expect(inPlace(tree)).toBe(ENGINE);
+    expect(drawn()).not.toContain(held);
+    await later(9000);
+    await act(async () => { done({ words: WORDS, stored: false }); });
+    await flush();
+    // Counted out of sight: the sentence stays and the place does not open up again.
+    expect(inPlace(tree)).toBe(`${ENGINE}|${WORDS}`);
+    expect(drawn()).not.toContain(held);
+    await act(async () => {
+      tree.root.find((n) => typeof n.type === 'string' && n.props.onTextLayout).props.onTextLayout({ nativeEvent: { lines: [{}, {}] } });
+    });
+    expect(inPlace(tree)).toBe(WORDS);
+    expect(drawn()).not.toContain(held);
+  });
+
+  test('the workout summary holds its place no longer than that', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'screens', 'WorkoutSummaryScreen.js'), 'utf8');
+    expect(src).toContain('holdMs: HOLD_AT_MOST_MS,');
+    expect(require('../../hooks/useCoachText').HOLD_AT_MOST_MS).toBe(2500);
   });
 
   test('five lines of the screen\'s body text, scaled with the text and no further than the text itself is', () => {

@@ -48,6 +48,8 @@ import {
 import { computeEWMA } from '../lib/weeklyCoach';
 import { formatBodyWeight } from '../lib/units';
 import { keepRangeUnbroken } from '../lib/displayFormat';
+import useHideNumbers from '../hooks/useHideNumbers';
+import { shown } from '../lib/hideNumbers';
 
 const APPROACH_SHORT = {
   standard:  'Enough for consistent training. Easy to sustain day to day.',
@@ -169,6 +171,7 @@ export default function ProGoalSetupScreen({ navigation }) {
   // The weight the targets are actually built from: the smoothed morning-weight
   // trend if there's history, otherwise the profile value. Read-only here, the
   // user changes it by logging a morning weight on Home, not in the builder.
+  const hideNumbers = useHideNumbers();
   const [displayWeightKg, setDisplayWeightKg] = useState(userProfile?.weightKg ?? null);
   useEffect(() => {
     let cancelled = false;
@@ -401,7 +404,7 @@ export default function ProGoalSetupScreen({ navigation }) {
           // the person's own unit by the one formatter. Text only; the value and the
           // calculation are untouched.
           <Type role="detail" tone="muted" style={styles.footerNoteIn}>
-            Targets use your last logged weight, {formatBodyWeight(displayWeightKg, weightUnit)}. Log a new weigh-in on Today.
+            Targets use your last logged weight{shown(hideNumbers, `, ${formatBodyWeight(displayWeightKg, weightUnit)}`)}. Log a new weigh-in on Today.
           </Type>
         ) : null}
 

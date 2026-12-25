@@ -11,6 +11,8 @@ import {
   restoreMissingScoffScore, withAnswer,
 } from '../lib/scoffScoreRaise';
 import { keepBodyAnswers, pregnancyOf } from '../lib/bodyAnswers';
+import { hideNumbersSaid } from '../lib/hideNumbers';
+import { keepHideNumbers, readKeptHideNumbers } from '../lib/hideNumbersKept';
 import { currentEpoch, isEpochCurrent } from '../lib/accountEpoch';
 import { isSignOutWiping } from '../lib/sync/signOutGuard';
 
@@ -2890,6 +2892,11 @@ const useAppStore = create((rawSet, get, _api, set = profileGuardedSet(rawSet)) 
     showSugar: true,
     showSodium: true,
   },
+  // "Hide numbers" as this phone last knew it: read by App.js before the first screen is drawn, so nothing flashes while the
+  // profile is still to be read (lib/hideNumbers.js numbersHiddenIn). Display only.
+  numbersHiddenLastKnown: false,
+  loadHideNumbers: async () => { set({ numbersHiddenLastKnown: await readKeptHideNumbers() }); },
+
   accessibilityLoaded: false,
   loadAccessibility: async () => {
     const parsed = await loadA11yPrefs();
@@ -3056,6 +3063,22 @@ useAppStore.subscribe((state, prev) => {
   // A cold start goes from no account to one: only leaving an account drops the stored draft.
   if (prev?.user?.id) writeStoredCheckInDraft(null);
   if (state.checkInDrafts && Object.keys(state.checkInDrafts).length) useAppStore.setState({ checkInDrafts: {} });
+});
+
+// "Hide numbers": once the profile says, this phone's copy says the same, for the next launch. Leaving an account forgets it;
+// the sign-out wipe clears the stored one. A cold start goes from no account to one, which is no leaving.
+let keptSaid = null;
+useAppStore.subscribe((state, prev) => {
+  if (prev?.user?.id && prev.user.id !== state?.user?.id) {
+    keptSaid = null;
+    if (state.numbersHiddenLastKnown) useAppStore.setState({ numbersHiddenLastKnown: false });
+    return;
+  }
+  const said = state.user?.id ? hideNumbersSaid(state) : null;
+  if (said === null || said === keptSaid) return;
+  keptSaid = said;
+  keepHideNumbers(said);
+  if (state.numbersHiddenLastKnown !== said) useAppStore.setState({ numbersHiddenLastKnown: said });
 });
 
 export default useAppStore;

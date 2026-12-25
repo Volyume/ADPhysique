@@ -472,3 +472,26 @@ describe('training days (D252)', () => {
     expect(isDisabled(tree)).toBe(true);
   });
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: the plan is offered with no calorie figure for a day, and Plan it hands back the same plan', async () => {
+  const useAppStore = require('../../../store/useAppStore').default;
+  const { expectNumbersHidden } = require('../../../__tests__/helpers/hiddenNumbers');
+  const before = useAppStore.getState().userProfile;
+  const plans = [];
+  try {
+    await expectNumbersHidden({
+      mount: async (hideNumbers) => {
+        act(() => { useAppStore.setState({ userProfile: { ...before, hideNumbers } }); });
+        const { tree, onApply } = mount();
+        press(tree, 'Apply the higher-calorie day');
+        plans.push(onApply.mock.calls.map(([{ appliedAt, ...plan }]) => plan));
+        return tree;
+      },
+      allow: /(?:^|\s)\+?150(?: kcal(?: extra)?)?$/, // the amount they are setting on the stepper, their own entry
+      keeps: ['Apply the higher-calorie day', 'Your weekly total stays the same.'],
+    });
+    expect(plans[0]).toHaveLength(1);
+    expect(plans[1]).toEqual(plans[0]);
+  } finally { act(() => { useAppStore.setState({ userProfile: before }); }); }
+});

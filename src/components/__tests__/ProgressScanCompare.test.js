@@ -188,3 +188,17 @@ describe('ProgressScanCompare component', () => {
     expect(revealButtons).toHaveLength(0);
   });
 });
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: two photo sets side by side draw no body weight', async () => {
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  const before = useAppStore.getState().userProfile;
+  try {
+    await expectNumbersHidden({
+      mount: async (hideNumbers) => {
+        act(() => { useAppStore.setState({ userProfile: { ...before, hideNumbers } }); });
+        return render([scan('new', 20, 66), scan('old', 1, 54)]);
+      },
+    });
+  } finally { act(() => { useAppStore.setState({ userProfile: before }); }); }
+});

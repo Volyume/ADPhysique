@@ -97,6 +97,7 @@ import { toBucket } from '../lib/telemetry/schema';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import { scalePickerOptions, isNumericScale } from '../lib/checkInChipText';
 import { CALORIE_ANSWER_WORDS, CALORIE_CHIP_OPTIONS } from '../lib/coachOutput/checkinVocabulary';
+import useHideNumbers from '../hooks/useHideNumbers';
 
 const NOTIF_PREFS_KEY = '@volyume_notification_prefs';
 const DAYS_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -674,6 +675,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
   });
 
   const showCycle = shouldShowCycleQuestion(bioSex, cycleEnabled);
+  const hideNumbers = useHideNumbers();
   const hasNutritionTarget = Boolean(nutritionTargets?.targetKcal);
 
   useEffect(() => {
@@ -1609,7 +1611,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
                     promises days and the engine credits one weigh-in per
                     local day. */}
                 <Type role="body">
-                  {weightSummaryLine({ days: weighInsThisWeek, trendText: trendKg && !withholdTrend ? formatBodyWeightShort(trendKg, bwu) : null })}
+                  {weightSummaryLine({ days: weighInsThisWeek, trendText: trendKg && !withholdTrend && !hideNumbers ? formatBodyWeightShort(trendKg, bwu) : null })}
                 </Type>
                 {!alreadyLoggedToday && (
                   <Type role="detail" tone="muted" style={styles.hint}>Not yet today</Type>
@@ -1678,9 +1680,9 @@ export default function WeeklyCheckInScreen({ navigation }) {
             {autoDerived.calsMeta && !scoreWithheld ? (
               autoDerived.calsMeta.daysLogged > 0 ? (
                 <Type role="sub" tone="muted" style={styles.note}>
-                  From your diary: {autoDerived.calsMeta.daysLogged} of 7 days logged,
-                  averaging {formatEnergy(autoDerived.calsMeta.avgKcal, energyUnit)} {energyUnitLabel(energyUnit)} a day
-                  {quiet ? null : (
+                  From your diary: {autoDerived.calsMeta.daysLogged} of 7 days logged{hideNumbers ? null : <>,
+                  averaging {formatEnergy(autoDerived.calsMeta.avgKcal, energyUnit)} {energyUnitLabel(energyUnit)} a day</>}
+                  {quiet || hideNumbers ? null : (
                     <>
                       {' '}against your {formatEnergy(autoDerived.calsMeta.target, energyUnit)} target ({
                         autoDerived.calsMeta.avgKcal <= autoDerived.calsMeta.target * 0.9 ? 'under target'
@@ -1930,7 +1932,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
         label: 'Weight',
         // F-080: one line, days logged and the trend once each; the trend is
         // dropped when withholdWeight holds, exactly as before.
-        value: weightSummaryLine({ days: weighInsThisWeek, trendText: trendKg && !withholdTrend ? formatBodyWeightShort(trendKg, bwu) : null }),
+        value: weightSummaryLine({ days: weighInsThisWeek, trendText: trendKg && !withholdTrend && !hideNumbers ? formatBodyWeightShort(trendKg, bwu) : null }),
       },
       // Progress scan context row (integration-plan.md §5): read-only,
       // shown only when a valid packet exists for this window; absent

@@ -45,6 +45,7 @@ import {
   planHigherDays, maxApplicableHigherDaysBumpKcal, bankPurpose, bankHigherDays,
   TRAINING_RULES, listDayLabels, MAX_BANK_DELTA_KCAL,
 } from '../../lib/food/calorieBank';
+import useHideNumbers from '../../hooks/useHideNumbers';
 
 const BUMP_STEP = 50;
 const DEFAULT_BUMP = 150;
@@ -180,6 +181,7 @@ export default function CalorieBankSheet({
   const trainingKcal = (baseTargetKcal || 0) + trainingPlan.appliedBumpKcal;
   const restKcal = (baseTargetKcal || 0)
     - (restCount > 0 ? Math.round((trainingPlan.appliedBumpKcal * picked.length) / restCount) : 0);
+  const hidden = useHideNumbers();
   const energy = (kcal) => `${formatEnergy(kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`;
   const canApply = training ? trainingPlan.ok : plan.ok;
 
@@ -231,6 +233,8 @@ export default function CalorieBankSheet({
     );
   } else if (training && picked.length === 0) {
     outcome = <Text style={[styles.intro, live.intro, styles.hint]}>Pick the days you are training.</Text>;
+  } else if (hidden && canApply) {
+    outcome = <Text style={[styles.preview, live.preview]}>Your weekly total stays the same.</Text>;
   } else if (training && trainingPlan.ok) {
     outcome = (
       <Text style={[styles.preview, live.preview]}>

@@ -546,3 +546,18 @@ describe('LOC-977: Progress at the page margin, and the approved training figure
 
 // keeps StyleSheet imported for any future style assertion without an unused-import warning
 void StyleSheet;
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: Progress draws no body-weight figure and still opens the weigh-in', () => {
+  const useAppStore = require('../../../store/useAppStore').default;
+  const state = useAppStore.getState();
+  const [figure] = formatBodyWeight(deriveWeightTrend({ ...trendBase, nowMs: NOW }).ewmaNow, 'kg').split(' ');
+  try {
+    expect(JSON.stringify(mount('normal').r.toJSON())).toContain(figure);
+    state.userProfile = { hideNumbers: true };
+    const { r } = mount('normal');
+    expect(JSON.stringify(r.toJSON())).not.toContain(figure);
+    expect(allText(r)).toContain('Your numbers are hidden.');
+    expect(allText(r)).toContain('Log weight');
+  } finally { delete state.userProfile; }
+});

@@ -161,8 +161,8 @@ async function flush() {
   await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); });
 }
 
-async function render(photos, { tier = 'pro', suppressed = false, scans = [], mode = 'unspecified' } = {}) {
-  useAppStore.mockImplementation((sel) => sel({ accessibility: { reduceMotion: false }, tier, user: { id: 'u-test' } }));
+async function render(photos, { tier = 'pro', suppressed = false, scans = [], mode = 'unspecified', userProfile = undefined } = {}) {
+  useAppStore.mockImplementation((sel) => sel({ userProfile, accessibility: { reduceMotion: false }, tier, user: { id: 'u-test' } }));
   useAppStore.getState = () => ({ tier, user: { id: 'u-test' } });
   usePhotoSuppression.mockReturnValue(suppressed);
   await AsyncStorage.setItem(WELLBEING_KEY, mode);
@@ -280,5 +280,17 @@ describe('hidden photo figures (review item 53)', () => {
   test('the flag line gives a reason without naming the flag', () => {
     expect(PHOTO_FIGURES_OFF_PAUSED).toBe('Scores are off for now, to keep this space calm.');
     expect(PHOTO_FIGURES_OFF_PAUSED).not.toMatch(/eating|disorder|flag|screening|failed/i);
+  });
+});
+
+// "Hide numbers" (D321 item 6): the figures go, what the person logs with stays.
+test('Hide numbers: a photo set draws no body weight and is still listed', async () => {
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  const weighed = [NEW, OLD].map((p) => ({ ...p, weightKg: 82.4 }));
+  await expectNumbersHidden({
+    mount: async (hideNumbers) => {
+      const tree = await render(weighed, { userProfile: { hideNumbers } });
+      return tree;
+    },
   });
 });

@@ -28,6 +28,7 @@ import { energyUnitLabel, formatEnergy } from '../../lib/format';
 import { colors, spacing, type } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { plural } from '../../lib/displayFormat';
+import useHideNumbers from '../../hooks/useHideNumbers';
 
 // "3 entries · 1,850 kcal"; "3 entries" alone while the Diary withholds its
 // figures under the wider chain (F-257, LOC-1214): a day's total is the same
@@ -41,6 +42,7 @@ export function copyDayMeta(day, energyUnit = 'kcal', figuresWithheld = false) {
 
 export default function CopyFromDaySheet({ days, onClose, onPick, energyUnit = 'kcal', figuresWithheld = true }) {
   const t = useTheme();
+  const hidden = useHideNumbers();
   const live = buildLiveStyles(t);
   return (
     <BottomSheet
@@ -59,7 +61,7 @@ export default function CopyFromDaySheet({ days, onClose, onPick, energyUnit = '
               key={d.entry_date}
               icon="calendar-outline"
               label={friendlyDate(d.entry_date)}
-              sub={copyDayMeta(d, energyUnit, figuresWithheld)}
+              sub={copyDayMeta(d, energyUnit, figuresWithheld || hidden)}
               haptic={false}
               onPress={() => onPick?.(d.entry_date)}
             />

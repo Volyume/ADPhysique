@@ -9,6 +9,8 @@ import { energyUnitLabel, formatEnergy, spokenEnergy } from '../../lib/format';
 import { resolveServingG, scaleMacros } from '../../lib/food/macros';
 import useAppStore from '../../store/useAppStore';
 import { plural } from '../../lib/displayFormat';
+import useHideNumbers from '../../hooks/useHideNumbers';
+import { shown } from '../../lib/hideNumbers';
 
 // O18 (comprehension/trust audit 2026-08-06): 'OFF' read as "food gone off"
 // to a first-time user (it is the Open Food Facts source code). Readable
@@ -146,7 +148,8 @@ export default function FoodRow({
   // Food audit follow-up 2026-10-16: the row SPEAKS "calories" ("kilojoules" in
   // kJ), the word EntryRow uses, never "kcal" or "kilocalories"; the visible
   // text keeps the unit label.
-  const energyText = `${formatEnergy(kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`;
+  const hidden = useHideNumbers();
+  const energyText = shown(hidden, `${formatEnergy(kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`);
   const metaLine = [food.brand || null, portion.text, energyText, sourceTag].filter(Boolean).join(' · ');
   const spokenMacros = `${p} ${plural(p, 'gram')} of protein, ${c} carbs, ${f} fat`;
   // Back-compat: callers that still pass `isFav` get the legacy
@@ -164,7 +167,7 @@ export default function FoodRow({
   const mutedLine = isDislike ? t.colors.textMuted : undefined;
   return (
     <Press
-      label={`${food.name}${a11yBrand}, ${portion.spoken}, ${spokenEnergy(kcal, energyUnit)}, ${spokenMacros}.${a11yPref}${allergenLine ? ` ${allergenLine}.` : ''}`}
+      label={`${food.name}${a11yBrand}, ${portion.spoken}${shown(hidden, `, ${spokenEnergy(kcal, energyUnit)}, ${spokenMacros}`, '')}.${a11yPref}${allergenLine ? ` ${allergenLine}.` : ''}`}
       onPress={onPress}
       onLongPress={onLongPress}
       accessibilityActions={swipeA11y?.accessibilityActions}
@@ -188,7 +191,7 @@ export default function FoodRow({
           ) : null}
         </View>
         <Type role="detail" tone="muted" numberOfLines={2} style={styles.rowLine}>{metaLine}</Type>
-        <Type role="detail" tone="muted" numberOfLines={1} style={styles.rowLine}>{`${p} P · ${c} C · ${f} F`}</Type>
+        {hidden ? null : <Type role="detail" tone="muted" numberOfLines={1} style={styles.rowLine}>{`${p} P · ${c} C · ${f} F`}</Type>}
         {allergenLine ? (
           <View style={styles.allergenLine}>
             <Icon name="warning-outline" role="inline" color={t.colors.textPrimary} />

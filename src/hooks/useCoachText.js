@@ -10,6 +10,10 @@
  * engine's own sentence, and a later text waits for the next open. Under reduced motion there are no lines. With
  * `keptOnly` there is no place to hold: kept words or nothing, never put in later.
  *
+ * With `holdMs` (the workout summary; owner, 25 Dec 2026: a blank about 230 px tall stayed for eleven seconds) the place
+ * is never held blank longer than that, whatever is still being read or asked for: the engine's sentence stands at its own
+ * height (nothing, until this phone's read has given one), and words that arrive later are put in.
+ *
  * `about` is what openCoachText takes.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -20,6 +24,7 @@ import { subscribeCoachWords } from '../lib/askCoach/consent';
 export const CHECKING_FLOOR_MS = 1200;
 // The read before first paint is local; a screen is never held longer than this for it.
 export const DECIDE_WITHIN_MS = 1500;
+export const HOLD_AT_MOST_MS = 2500;
 
 const NOTHING = Object.freeze({ exists: false, words: null, checking: null, engine: null });
 
@@ -35,7 +40,7 @@ const reducedMotion = () => useAppStore.getState?.()?.accessibility?.reduceMotio
  *   engine: string|null }}
  */
 export default function useCoachText(enabled, about, {
-  ready = true, waits = false, closed = false, keptOnly = false, send = true, justFinished = false, hasSets = false,
+  ready = true, waits = false, closed = false, keptOnly = false, send = true, justFinished = false, hasSets = false, holdMs = null,
 } = {}) {
   const openedAt = useRef(Date.now());
   const latest = useRef(about);
@@ -66,6 +71,15 @@ export default function useCoachText(enabled, about, {
   const pending = waits && ready && !!key && !lock.current;
   if (ready && !pending) drawn.current = true;
 
+  // The item whose place this visit holds. Its time limit runs from the first held frame, before any read has started.
+  const holds = lock.current && lock.current.item === item && lock.current.slot ? item : null;
+  const [heldOut, setHeldOut] = useState(null);
+  useEffect(() => {
+    if (!holds || holdMs == null) return undefined;
+    const timer = setTimeout(() => setHeldOut(holds), Math.max(0, openedAt.current + holdMs - Date.now()));
+    return () => clearTimeout(timer);
+  }, [holds, holdMs]);
+
   useEffect(() => {
     if (!pending) return undefined;
     const timer = setTimeout(() => setState({ key, looked: true, slot: null }), DECIDE_WITHIN_MS);
@@ -81,7 +95,7 @@ export default function useCoachText(enabled, about, {
     const timers = [];
     const later = (ms, fn) => timers.push(setTimeout(() => { if (alive) fn(); }, ms));
     const set = (next) => { if (alive) setState((was) => ({ ...(was?.key === key ? was : { key }), ...next })); };
-    const left = () => openedAt.current + SHOW_WITHIN_MS - Date.now();
+    const left = () => openedAt.current + (holdMs ?? SHOW_WITHIN_MS) - Date.now();
     const onChecking = (lines) => {
       if (!alive || keptOnly || reducedMotion() || lines.length < 2 || left() <= 0) return;
       startedAt = Date.now();
@@ -95,7 +109,7 @@ export default function useCoachText(enabled, about, {
     result.then((out) => {
       if (!alive) return;
       arrived = true;
-      const inTime = !!out && (out.stored || (!late && left() >= 0));
+      const inTime = !!out && (holdMs != null || out.stored || (!late && left() >= 0));
       const settle = () => set(inTime ? { words: out.words } : { late: true });
       const wait = startedAt ? Math.min(CHECKING_FLOOR_MS - (Date.now() - startedAt), left()) : 0;
       if (wait > 0) later(wait, settle);
@@ -104,7 +118,7 @@ export default function useCoachText(enabled, about, {
     // Turned off while the words are on screen: they go.
     const unswitch = subscribeCoachWords(({ off }) => { if (alive) setTurnedOff(off === true); });
     return () => { alive = false; unswitch(); timers.forEach(clearTimeout); };
-  }, [key, send, keptOnly, justFinished]);
+  }, [key, send, keptOnly, justFinished, holdMs]);
 
   const held = lock.current && lock.current.item === item && !closed && !turnedOff ? lock.current.slot : null;
   if (!held) return { ...NOTHING, pending };
@@ -114,11 +128,12 @@ export default function useCoachText(enabled, about, {
     return { ...NOTHING, pending, words };
   }
   const place = { ...NOTHING, pending, exists: true };
-  if (!looked) return { ...place, waiting: true };
+  const over = heldOut === item;
+  if (!looked) return over ? { ...place, engine: held.headline } : { ...place, waiting: true };
   if (!state.slot) return { ...NOTHING, pending }; // closed since it was remembered
   // The engine's sentence goes with the words: CoachWords shows it instead when they do not fit their place.
   if (state.slot.words) return { ...place, words: state.slot.words, engine: state.slot.headline };
   if (state.words) return { ...place, words: state.words, engine: state.slot.headline };
-  if (state.late || state.slot.spent) return { ...place, engine: state.slot.headline };
+  if (over || state.late || state.slot.spent) return { ...place, engine: state.slot.headline };
   return { ...place, waiting: true, checking: state.lines ? { lines: state.lines } : null };
 }
