@@ -124,7 +124,7 @@ describe('searchUsda / lookupBarcodeUsda (through the proxy)', () => {
     global.fetch = jest.fn();
     mockInvoke.mockResolvedValue({ data: { foods: [] }, error: null });
     await searchUsda('apple', 5);
-    expect(mockInvoke).toHaveBeenCalledWith('usda-proxy', { body: { op: 'search', query: 'apple', limit: 5 } });
+    expect(mockInvoke).toHaveBeenCalledWith('usda-proxy', { body: { op: 'search', query: 'apple', limit: 5 }, region: 'eu-west-1' });
     expect(global.fetch).not.toHaveBeenCalled();
     global.fetch = undefined;
   });

@@ -33,6 +33,7 @@ describe('confirmPurchase platform routing', () => {
     expect(res.ok).toBe(true);
     expect(mockInvoke).toHaveBeenCalledWith('play-billing-rtdn', {
       body: { purchaseToken: 'play-tok', subscriptionId: 'pro_monthly' },
+      region: 'eu-west-1',
     });
   });
 
@@ -42,6 +43,7 @@ describe('confirmPurchase platform routing', () => {
     expect(res.ok).toBe(true);
     expect(mockInvoke).toHaveBeenCalledWith('app-store-verify', {
       body: { jws: 'jws-tok', productId: 'pro_annual' },
+      region: 'eu-west-1',
     });
   });
 

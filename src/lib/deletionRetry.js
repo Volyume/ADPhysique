@@ -25,6 +25,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { logError, logInfo } from './errorLog';
+import { FUNCTIONS_REGION } from './functionsRegion';
 
 export const DELETION_AUTH_PENDING_PREFIX = '@volyume_deletion_auth_pending_';
 
@@ -158,6 +159,7 @@ export async function retryPendingAuthDeletion(userId, { client } = {}) {
     }
     if (!sb) return { attempted: false, pending: true };
     const result = await sb.functions.invoke('delete-account', {
+      region: FUNCTIONS_REGION,
       body: { reason: 'auth_removal_retry', app_version: null, platform: Platform.OS },
     });
     if (result?.error) {
@@ -190,6 +192,7 @@ export async function retryCredentialDeletion(sb) {
   if (!sb?.functions?.invoke) return false;
   try {
     const result = await sb.functions.invoke('delete-account', {
+      region: FUNCTIONS_REGION,
       body: { reason: 'auth_removal_retry', app_version: null, platform: Platform.OS },
     });
     if (result?.error) {

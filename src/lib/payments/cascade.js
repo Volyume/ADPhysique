@@ -35,6 +35,7 @@
 import { Platform } from 'react-native';
 import { getSupabaseClient } from '../supabase';
 import { logError, logWarn, logInfo } from '../errorLog';
+import { FUNCTIONS_REGION } from '../functionsRegion';
 
 // ────────────────────────────────────────────────────────────────────
 // RPC wrappers
@@ -236,6 +237,7 @@ export async function confirmPurchase({ purchaseToken, subscriptionId } = {}) {
   try {
     const { data, error } = await sb.functions.invoke(fnName, {
       body: fnBody,
+      region: FUNCTIONS_REGION,
     });
     if (error) {
       logWarn('payments.cascade.confirmPurchase.invoke', error.message ?? 'invoke_failed', {});

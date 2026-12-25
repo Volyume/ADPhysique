@@ -19,6 +19,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { healthConsentCacheKey } from '../lib/consent/healthConsentRead';
 import { countDeviceOnlyMedia, deviceOnlyMediaWarning, accountRemovalNote } from '../lib/deviceOnlyMedia';
 import { backUpDeviceOnlyMedia } from '../lib/deviceOnlyMediaBackup';
+import { FUNCTIONS_REGION } from '../lib/functionsRegion';
 
 // The account-level destructive flows (sign-out, delete account, withdraw
 // health-data consent) live here, in one hook, rather than being duplicated
@@ -314,6 +315,7 @@ export default function useAccountActions() {
               appVersion = Application.nativeApplicationVersion ?? null;
             } catch (_) { /* tolerate */ }
             const result = await sb.functions.invoke('delete-account', {
+              region: FUNCTIONS_REGION,
               body: {
                 reason,
                 app_version: appVersion,

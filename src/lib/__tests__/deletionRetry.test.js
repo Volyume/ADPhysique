@@ -209,6 +209,7 @@ describe('retryCredentialDeletion (F-004)', () => {
     expect(await retryCredentialDeletion({ functions: { invoke } })).toBe(true);
     expect(invoke).toHaveBeenCalledWith('delete-account', expect.objectContaining({
       body: expect.objectContaining({ reason: 'auth_removal_retry' }),
+      region: 'eu-west-1',
     }));
   });
 

@@ -56,7 +56,7 @@ describe('F-258: the lookup disclosure', () => {
     expect(OFF).not.toMatch(/user_?id|userId|Authorization|access_token|session/i);
     expect(OFF).toMatch(/headers: \{ 'User-Agent': USER_AGENT, Accept: 'application\/json' \}/);
     // The app never calls USDA itself: only our function, by name.
-    expect(USDA).toMatch(/sb\.functions\.invoke\('usda-proxy', \{ body \}\)/);
+    expect(USDA).toMatch(/sb\.functions\.invoke\('usda-proxy', \{ body, region: FUNCTIONS_REGION \}\)/);
     expect(USDA).not.toMatch(/api\.nal\.usda\.gov|fdc\.nal|X-Api-Key|api_key/i);
     // The proxy's one outbound call carries the accept header and the server key, nothing about the person.
     const proxy = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'supabase/functions/usda-proxy/index.ts'), 'utf8');

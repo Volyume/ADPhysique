@@ -29,6 +29,7 @@
 import { getSupabaseClient, hasLiveSession } from '../supabase';
 import { isSignOutWiping } from '../sync/signOutGuard';
 import { logError } from '../errorLog';
+import { FUNCTIONS_REGION } from '../functionsRegion';
 
 /**
  * The codes the server raises, plus the four this transport raises
@@ -231,7 +232,7 @@ export async function invokeCommunityFunction(name, body = {}) {
   const scope = `Community.${name}`;
   await assertCommunityGates();
   try {
-    const { data, error } = await client().functions.invoke(name, { body });
+    const { data, error } = await client().functions.invoke(name, { body, region: FUNCTIONS_REGION });
     if (error) rethrow(scope, error);
     return data;
   } catch (e) {

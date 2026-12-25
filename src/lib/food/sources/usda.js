@@ -16,6 +16,7 @@
 import { normaliseUsdaFood } from '../normalisers/usdaToFood';
 import { getSupabaseClient } from '../../supabase';
 import { logWarn } from '../../errorLog';
+import { FUNCTIONS_REGION } from '../../functionsRegion';
 
 const USDA_TIMEOUT_MS = 3000;
 
@@ -34,7 +35,7 @@ async function _callProxy(body) {
     const sb = getSupabaseClient();
     if (!sb?.functions?.invoke) return null;
     const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve({ timedOut: true }), USDA_TIMEOUT_MS); });
-    const result = await Promise.race([sb.functions.invoke('usda-proxy', { body }), timeout]);
+    const result = await Promise.race([sb.functions.invoke('usda-proxy', { body, region: FUNCTIONS_REGION }), timeout]);
     if (result?.timedOut) { _warnOnce(new Error('usda-proxy timed out')); return null; }
     if (result?.error) { _warnOnce(result.error); return null; }
     return result?.data ?? null;

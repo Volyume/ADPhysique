@@ -135,7 +135,7 @@ describe('calling', () => {
     invoke.mockResolvedValue({ data: { ok: true }, error: null });
     await expect(invokeCommunityFunction('community-notify', { kind: 'follow' }))
       .resolves.toEqual({ ok: true });
-    expect(invoke).toHaveBeenCalledWith('community-notify', { body: { kind: 'follow' } });
+    expect(invoke).toHaveBeenCalledWith('community-notify', { body: { kind: 'follow' }, region: 'eu-west-1' });
   });
 });
 
