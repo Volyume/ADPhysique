@@ -166,7 +166,7 @@
     "adjustments": {
      "training": {
       "signal": "hold",
-      "note": "Your sets stay the same this week. Your coach adds more only when your lifts are going up and your recovery is good in the same week."
+      "note": "Your sets stay the same this week. Your coach adds more only when neither your training nor your recovery that week points to holding back."
      },
      "calories": null,
      "steps": {
@@ -410,7 +410,7 @@
     "adjustments": {
      "training": {
       "signal": "hold",
-      "note": "Your sets stay the same this week. Your coach adds more only when your lifts are going up and your recovery is good in the same week."
+      "note": "Your sets stay the same this week. Your coach adds more only when neither your training nor your recovery that week points to holding back."
      },
      "calories": null,
      "steps": {
@@ -654,7 +654,7 @@
     "adjustments": {
      "training": {
       "signal": "hold",
-      "note": "Your sets stay the same this week. Your coach adds more only when your lifts are going up and your recovery is good in the same week."
+      "note": "Your sets stay the same this week. Your coach adds more only when neither your training nor your recovery that week points to holding back."
      },
      "calories": null,
      "steps": {
@@ -899,7 +899,7 @@
     "adjustments": {
      "training": {
       "signal": "hold",
-      "note": "Your sets stay the same this week. Your coach adds more only when your lifts are going up and your recovery is good in the same week."
+      "note": "Your sets stay the same this week. Your coach adds more only when neither your training nor your recovery that week points to holding back."
      },
      "calories": null,
      "steps": {
@@ -1144,7 +1144,7 @@
     "adjustments": {
      "training": {
       "signal": "hold",
-      "note": "Your sets stay the same this week. Your coach adds more only when your lifts are going up and your recovery is good in the same week."
+      "note": "Your sets stay the same this week. Your coach adds more only when neither your training nor your recovery that week points to holding back."
      },
      "calories": null,
      "steps": {
@@ -1389,7 +1389,7 @@
     "adjustments": {
      "training": {
       "signal": "hold",
-      "note": "Your sets stay the same this week. Your coach adds more only when your lifts are going up and your recovery is good in the same week."
+      "note": "Your sets stay the same this week. Your coach adds more only when neither your training nor your recovery that week points to holding back."
      },
      "calories": null,
      "steps": {

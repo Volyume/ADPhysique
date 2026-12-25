@@ -349,7 +349,7 @@ describe('GAP C(i): CoachOutputScreen Apply (training) persists the clamped valu
       });
     }
 
-    const applyLabel = `Apply: Add ${realResult.volumeSignal} sets to each muscle group`;
+    const applyLabel = `Apply: Next week: ${realResult.volumeSignal} more sets for each muscle that can take them`;
     const applyButtons = tree.root
       .findAllByProps({ accessibilityLabel: applyLabel })
       .filter((n) => typeof n.props.onPress === 'function');

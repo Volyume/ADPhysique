@@ -70,6 +70,7 @@ import { goalNamed } from '../lib/deficitHold';
 import { goalLockApplies } from '../lib/goalLockApplies';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { COACH_OFFERED_APPLY_KEY_FOR, readOfferedApplyKeys } from '../lib/home/unseenCoachChange';
+import { readTrainingAsDrawn } from '../lib/coachOutput/readTrainingAsDrawn';
 import {
   buildCoachHomeCopy, decisionVerdictLine, decisionNumbersLine, decisionAsDrawn, checkinDueLine, limitationsLine,
   COMMUNITY_TARGET, PROFILE_ROW_LABEL, PROFILE_ROW_SUB,
@@ -225,6 +226,8 @@ export default function YouScreen({ navigation }) {
   // about to replace with this week's decision.
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  // What the decision screen's training card says of the latest decision, whether or not it has been opened.
+  const [trainingDrawn, setTrainingDrawn] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   // LOC-742 Step 8 (suggestion S7): how many limitations are applied. null until
   // read, and null again on a failed read, so the Coach home draws the
@@ -338,6 +341,13 @@ export default function YouScreen({ navigation }) {
         });
         if (historyResult.status === 'fulfilled' && !decisionsFailed) {
           const split = splitCoachDecisions(decisions);
+          // Read before the decision is set, so its line is never drawn first with a change its own screen does not make.
+          const shown = split.thisWeek || split.past;
+          const training = await readTrainingAsDrawn(shown, {
+            userId: user.id, profile: userProfile, autonomy: userProfile?.coachAutonomy ?? 'collaborative',
+          });
+          if (!alive) return;
+          setTrainingDrawn(training ? { weekStart: shown.weekStart, training } : null);
           setThisWeekDecision(split.thisWeek);
           setPastDecision(split.past);
           setCheckedInNoReview((history || []).some((row) => row?.hasEnoughData === false));
@@ -392,6 +402,7 @@ export default function YouScreen({ navigation }) {
   // the status verdict is neutral (calm mode, an open ED flag, a positive screening score, a failed read).
   const drawn = (decision) => decisionAsDrawn(decision, {
     autonomy: userProfile?.coachAutonomy ?? 'collaborative', offered: readOfferedApplyKeys(coachOfferedRaw, decision?.weekStart),
+    live: trainingDrawn && trainingDrawn.weekStart === decision?.weekStart ? trainingDrawn.training : null,
   });
   // Under 18 or a low BMI a calorie cut from an earlier review no longer stands (the target went back up), so neither line states it.
   const cutUndone = (decision) => !!deficitHeld && Number(decision?.adjustments?.calories?.change) < 0;

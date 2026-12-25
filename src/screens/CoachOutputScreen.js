@@ -157,6 +157,8 @@ import { GLOSSARY } from '../lib/coachGlossary';
 // swap into the settled row state (Applied chip, or the NU-3 hold line).
 import Button from '../components/Button';
 import { pendingApplyKeys, offeredChangeKeys, combinedApplyRow, decisionChangeState, trainingOffersApply, caloriesOfferApply, dietBreakOffersApply } from '../lib/coachOutput/applyAll';
+import { NO_SETS_IN_RECOVERY_WEEK, addedSetsLine, trainingOffer, trainingWeekFacts } from '../lib/coachOutput/trainingAsDrawn';
+import { checkinPreviewInput } from '../lib/coachOutput/readTrainingAsDrawn';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import CoachingPausedCard from '../components/CoachingPausedCard';
 import useCoachingPause, { useResumeCoaching } from '../hooks/useCoachingPause';
@@ -508,8 +510,8 @@ function TrainingNextWeekCard({
   // C18: the shared state sentence, or null when there is nothing to say.
   const recoveryReviewLine = reviewRecoveryLine(currentRecoveryState);
   const label =
-    (upwardBlocked || upwardInRecovery) ? 'No sets are added in your recovery week'
-    : signal > 0 ? `Add ${mag} ${setWord} to each muscle group`
+    (upwardBlocked || upwardInRecovery) ? NO_SETS_IN_RECOVERY_WEEK
+    : signal > 0 ? addedSetsLine(mag)
     : signal < 0 ? `Pull back ${mag} ${setWord} per muscle group`
     : 'Sets stay the same';
   // D219 lane A3 (design 4.10): on a plan the new planner built the card names
@@ -596,7 +598,7 @@ function TrainingNextWeekCard({
               // actually in. Inside the scheduled recovery week there is
               // no next week in this block at all, so the note used to
               // fall through to "These are next week's planned sets"
-              // beside a row reading "Add 2 sets to each muscle group".
+              // beside a row that adds sets.
               // Copy gate only: weeklyCoach's numbers are unchanged and
               // the Apply button was already absent (canApply is false).
               // C18 recovery-visibility amendment: the state SENTENCE comes
@@ -1162,7 +1164,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // and blockAwaitingDecision is false too (the block is in 'recovery', not
   // 'completed_awaiting_decision'), which left the card's note falling
   // through to the generic "These are next week's planned sets" beside a
-  // row reading "Add 2 sets to each muscle group". There is no next week.
+  // row that adds sets. There is no next week.
   const [currentWeekIsDeload, setCurrentWeekIsDeload] = useState(false);
   const [currentRecoveryState, setCurrentRecoveryState] = useState(null);
   // Stage 8: the live block position for the training card's ramp line.
@@ -2727,10 +2729,12 @@ export default function CoachOutputScreen({ navigation, route }) {
       try {
         const cur = await getCurrentMesocycleWeek(user.id);
         const next = cur?.id ? await getNextMesocycleWeek(cur.id) : null;
-        setNextTrainingWeekId(next?.id ?? null);
+        // getNextMesocycleWeek returns the raw row (snake_case is_deload); read in trainingWeekFacts, which the
+        // Coach tab reads too.
+        const weekFacts = trainingWeekFacts(cur, next);
+        setNextTrainingWeekId(weekFacts.nextTrainingWeekId);
         setBlockAwaitingDecision(!!cur?.awaitingDecision);
-        // getNextMesocycleWeek returns the raw row (snake_case is_deload).
-        setNextWeekIsDeload(next?.is_deload === 1);
+        setNextWeekIsDeload(weekFacts.nextWeekIsDeload);
         // T2-25: the reintroduction ramp's durable line. Current week
         // and next week both count - the account is written at the
         // boundary about the coming week, and the line should hold
@@ -2753,7 +2757,7 @@ export default function CoachOutputScreen({ navigation, route }) {
             : null);
         } catch (_e) { setRampNote(null); }
         // FB-06: the signal was already loaded here, just never read.
-        setCurrentWeekIsDeload(!!cur?.isDeload && !cur?.awaitingDecision);
+        setCurrentWeekIsDeload(weekFacts.currentWeekIsDeload);
         // C18: the GATED state, same as Home and Train.
         // eslint-disable-next-line global-require
         const { resolveProgrammePosition } = require('../lib/programmePosition');
@@ -2824,18 +2828,11 @@ export default function CoachOutputScreen({ navigation, route }) {
         return;
       }
       try {
-        const signal = output.volumeSignal ?? 0;
         // An increase never reaches a muscle held by a capability limit or a
         // soreness answer; a failed read shows the card without that line and
         // the Apply tap re-checks (and waits if it still cannot read). The read
         // is only made for an increase on a plan the new planner built.
-        const resolved = await resolveCheckinPlan({
-          userId: user.id,
-          profile: userProfile,
-          signal,
-          withheld: checkinWithheld(output),
-          holdMuscles: () => loadVolumeIncreaseHolds(user.id),
-        });
+        const resolved = await resolveCheckinPlan(checkinPreviewInput(output, { userId: user.id, profile: userProfile }));
         if (!cancelled) setCheckinV2(resolved ? resolved.card : null);
       } catch (e) {
         logError('CoachOutputScreen.checkinPreview', e, { userId: user?.id });
@@ -3218,14 +3215,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // the cards use, so the combined Apply only carries changes a card offers
   // and every change a card offers is in it (lib/coachOutput/applyAll.js).
   const applyOffers = {
-    training: trainingOffersApply({
-      checkin: !isApplied(output, 'training') && !output?.deloadSuggested ? checkinV2 : null,
-      canApply: !!nextTrainingWeekId,
-      signal: output?.volumeSignal ?? 0,
-      applied: isApplied(output, 'training'),
-      upwardBlocked: (output?.volumeSignal ?? 0) > 0 && nextWeekIsDeload,
-      declined: isDeclined(output, 'training'),
-    }),
+    training: trainingOffer(output, { checkin: checkinV2, nextTrainingWeekId, nextWeekIsDeload }),
     calories: caloriesOfferApply({
       calories: adjustments?.calories ? { ...adjustments.calories, applied: isApplied(output, 'calories') } : null,
       hold: caloriePreview?.kind === 'floor_hold' || !!applyNotice.calories,

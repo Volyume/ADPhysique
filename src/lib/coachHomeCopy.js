@@ -14,6 +14,7 @@
 import { format } from 'date-fns/format';
 import { joinSep, plural } from './displayFormat';
 import { decisionChangeState } from './coachOutput/applyAll';
+import { addedSetsLine } from './coachOutput/trainingAsDrawn';
 import { formatEnergy, energyUnitLabel } from './format';
 import { formatUnlockDate } from './coachLedger';
 
@@ -172,8 +173,11 @@ function signedEnergyChange(change, energyUnit = 'kcal') {
 /**
  * The Coach home's one line stating the latest decision in numbers (owner order 19 Dec 2026): the calorie
  * target change and the training change, worded exactly as the decision screen words them (its row labels:
- * signedEnergyChange for the calories, "Add 1 set to each muscle group" / "Pull back 1 set per muscle group" for
- * training), read from the saved decision's own fields and never recomputed. "Targets unchanged" when neither moves.
+ * signedEnergyChange for the calories, "Pull back 1 set per muscle group" for training), read from the saved
+ * decision's own fields and never recomputed. A muscle at its limit gets no more sets, so added sets are never said to
+ * go to each muscle: they read as that screen's check-in card says it, "for each muscle that can take them". When
+ * decisionAsDrawn has put the screen's own row on the decision (`trainingLine`), that is the training half.
+ * "Targets unchanged" when neither moves.
  * Null when there is nothing to read, and, like the status verdict, whenever the state is not known to be clear
  * (calm mode, an open ED flag, a positive screening score, a failed read) or the decision carries an ED-pattern
  * lockout: a calorie figure is weight-adjacent, so under any of those the line is simply absent.
@@ -189,11 +193,15 @@ export function decisionNumbersLine(decision, { suppressed = true, energyUnit = 
   let training = null;
   if (decision.deloadSuggested) {
     training = 'Recovery week suggested';
+  } else if (decision.trainingLine) {
+    training = decision.trainingLine;
   } else {
     const signal = Number(decision.volumeSignal ?? 0);
     const mag = Math.abs(signal);
     if (Number.isFinite(signal) && mag > 0) {
-      training = `${signal > 0 ? 'Add' : 'Pull back'} ${mag} ${plural(mag, 'set')} ${signal > 0 ? 'to each' : 'per'} muscle group`;
+      training = signal > 0
+        ? addedSetsLine(mag)
+        : `Pull back ${mag} ${plural(mag, 'set')} per muscle group`;
     }
   }
   if (!calories && !training) return 'Targets unchanged';
@@ -203,14 +211,27 @@ export function decisionNumbersLine(decision, { suppressed = true, energyUnit = 
 /**
  * The decision as its own screen draws it. A light step up on a plan that climbs by itself is that climb, and a step
  * up is not made into a recovery week: in both the decision screen says next week stays as planned and draws no Apply,
- * so "Add 1 set to each muscle group" and "A change is suggested" here named a change that is not being made.
- * `offered` is what that screen last offered for this decision; null (not drawn yet) and Manual mode change nothing.
+ * so a line naming added sets and "A change is suggested" here named a change that is not being made.
+ *
+ * `offered` is what that screen last offered for this decision (null: not opened yet). `live` is the same answer worked
+ * out now from the screen's own inputs (coachOutput/trainingAsDrawn.js), so the line is right before the screen is ever
+ * opened and in Manual mode, where the screen offers nothing and its record says nothing about the change. The words
+ * (`live.line`) hold with and without a record, so opening the screen does not change them. With neither, the decision
+ * comes back as it is.
+ * @param {object|null} decision
+ * @param {{ offered?: string[]|null, autonomy?: string, live?: { offered: string[], line: string|null, recoveryWeek: boolean, nothingToDo: boolean }|null }} [opts]
  */
-export function decisionAsDrawn(decision, { offered = null, autonomy } = {}) {
-  if (!decision || autonomy === 'manual' || !Array.isArray(offered) || offered.includes('training')) return decision;
-  if (decision.deloadSuggested || !(Number(decision.volumeSignal) > 0)) return decision;
-  if (decision.appliedAdjustments?.training || decision.declinedAdjustments?.training) return decision;
-  return { ...decision, volumeSignal: 0 };
+export function decisionAsDrawn(decision, { offered = null, autonomy, live = null } = {}) {
+  if (!decision || decision.deloadSuggested) return decision;
+  const recorded = autonomy !== 'manual' && Array.isArray(offered) ? offered : null;
+  const keys = recorded ?? live?.offered ?? null;
+  if (!keys) return decision;
+  const settled = !!(decision.appliedAdjustments?.training || decision.declinedAdjustments?.training || decision.adjustments?.training?.applied);
+  const notMade = !settled && !keys.includes('training')
+    && (Number(decision.volumeSignal) > 0 || (Number(decision.volumeSignal) < 0 && !!live?.nothingToDo));
+  const line = live?.line && (!notMade || live.recoveryWeek) ? live.line : null;
+  if (!notMade && !line) return decision;
+  return { ...decision, ...(notMade ? { volumeSignal: 0 } : null), ...(line ? { trainingLine: line } : null) };
 }
 
 /**

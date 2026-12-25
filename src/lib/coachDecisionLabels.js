@@ -5,6 +5,7 @@
  * same words. Pure, display only: nothing here decides or recomputes anything.
  */
 import { signedEnergyChange } from './coachApplyView';
+import { moreSetsWords } from './coachOutput/trainingAsDrawn';
 
 // F-139: the decision screen's own words for the same event
 // (CoachOutputScreen TrainingNextWeekCard / NextWeekCard), so a past decision
@@ -19,7 +20,7 @@ export function trainingLabel(week) {
   const rightWay = signal === 'push' ? count > 0 : count < 0;
   const known = mag > 0 && rightWay;
   const setWord = mag === 1 ? 'set' : 'sets';
-  if (signal === 'push') return known ? `Add ${mag} ${setWord} to each muscle group` : 'Add sets to each muscle group';
+  if (signal === 'push') return moreSetsWords(known ? mag : null);
   return known ? `Pull back ${mag} ${setWord} per muscle group` : 'Pull back sets per muscle group';
 }
 

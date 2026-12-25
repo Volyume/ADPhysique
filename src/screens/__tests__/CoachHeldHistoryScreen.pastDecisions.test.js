@@ -6,7 +6,7 @@
  *  - F-139, RE-PINNED (LOC-978, render pass 2): the screen is called "Coaching history", as the approved
  *    decision frame names the row that opens it (HELD.title); the Coach home row stays "Past decisions";
  *  - F-139: a decision line reads as the Coaching decision screen reads the same
- *    event ("Add 2 sets to each muscle group", "Pull back 1 set per muscle group",
+ *    event ("2 more sets for each muscle that can take them", "Pull back 1 set per muscle group",
  *    "Take a recovery week", the signed calorie figure), not "More work added this
  *    week" / "Volume pulled back this week" / "A lighter week this week"; a week saved
  *    with no usable set count says the direction with no number;
@@ -100,7 +100,7 @@ describe('Coaching history (F-139, render pass 2)', () => {
       week(WEEK_A, { volumeSignal: 2, adjustments: { calories: { change: 150, note: 'Intake has run under target.' }, training: { signal: 'push', note: 'Recovery is good.' } } }),
       week(WEEK_B, { volumeSignal: -1, adjustments: { calories: null, training: { signal: 'reduce', note: 'Recovery is low.' } }, deloadSuggested: true, deloadNote: 'Fatigue is building.' }),
     ]);
-    expect(text).toContain('Add 2 sets to each muscle group');
+    expect(text).toContain('2 more sets for each muscle that can take them');
     expect(text).toContain('Pull back 1 set per muscle group');
     expect(text).toContain('Take a recovery week');
     expect(text).toContain('Calorie target +150 kcal');
@@ -111,8 +111,8 @@ describe('Coaching history (F-139, render pass 2)', () => {
     const { text } = await mount([
       week(WEEK_A, { adjustments: { calories: null, training: { signal: 'push', note: 'Recovery is good.' } } }),
     ]);
-    expect(text).toContain('Add sets to each muscle group');
-    expect(text).not.toMatch(/Add \d+ sets?/);
+    expect(text).toContain('More sets for each muscle that can take them');
+    expect(text).not.toMatch(/\d+ more sets?/);
   });
 
   test('a recovery week that was applied reads as set, as the decision screen words it', async () => {

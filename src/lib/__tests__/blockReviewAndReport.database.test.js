@@ -78,8 +78,8 @@ test('the block\'s facts: the lift\'s change, workouts against planned, and what
   expect(facts.workouts).toBe('You did 6 of the 6 workouts planned in this block.');
   expect(facts.deficitHeld).toBe(false);
   const labels = (withheld) => coachChanges({ ...facts.coach, figuresWithheld: withheld }).rows.map((r) => r.label);
-  expect(labels(false)).toEqual([expect.stringMatching(/^Calorie target -150/), 'Add 1 set to each muscle group', 'Chest -1 set']);
-  expect(labels(true)).toEqual(['Add 1 set to each muscle group', 'Chest -1 set']);
+  expect(labels(false)).toEqual([expect.stringMatching(/^Calorie target -150/), '1 more set for each muscle that can take it', 'Chest -1 set']);
+  expect(labels(true)).toEqual(['1 more set for each muscle that can take it', 'Chest -1 set']);
 });
 
 test('the finished block says what the next one would do; any other block says nothing', async () => {

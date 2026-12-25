@@ -126,7 +126,7 @@ describe('what your coach changed, and why', () => {
   test('worked example: applied decisions and real set changes, oldest first', () => {
     expect(call().rows.map((r) => [r.label, r.detail])).toEqual([
       [expect.stringMatching(/^Calorie target -150.kcal$/), 'Your weight trend was slower than planned.'],
-      ['Add 1 set to each muscle group', 'Your recovery is good, so there is room for more sets.'],
+      ['1 more set for each muscle that can take it', 'Your recovery is good, so there is room for more sets.'],
       ['Recovery week set for next week', 'Fewer sets next week, with the same exercises and the same weights.'],
       ['Chest -1 set, in 2 workouts', 'Chest is still sore from Monday. 1 set fewer today.'],
     ]);
@@ -136,8 +136,8 @@ describe('what your coach changed, and why', () => {
     const spoken = history.map((w, i) => (i === 0 ? { ...w, adjustments: { ...w.adjustments, training: { signal: 'push', note: 'Your weight trend is steady.' } } } : w));
     const rows = call({ history: spoken, figuresWithheld: true }).rows;
     expect(JSON.stringify(rows)).not.toMatch(/calori|weight trend|kcal/i);
-    expect(rows.map((r) => r.label)).toContain('Add 1 set to each muscle group');
-    expect(rows.find((r) => r.label.startsWith('Add')).detail).toBeNull();
+    expect(rows.map((r) => r.label)).toContain('1 more set for each muscle that can take it');
+    expect(rows.find((r) => r.label.startsWith('1 more set')).detail).toBeNull();
   });
 
   test('fails closed when nobody says whether figures are withheld', () => {

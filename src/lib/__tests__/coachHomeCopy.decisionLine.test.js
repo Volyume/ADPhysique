@@ -25,13 +25,13 @@ describe('decisionNumbersLine', () => {
 
   test('a calorie change and a training change read as the decision screen words them', () => {
     const d = decision({ volumeSignal: 1, adjustments: { calories: { change: 150 } } });
-    expect(decisionNumbersLine(d, { suppressed: false })).toBe(`Calorie target ${signedEnergyChange(150)} \u00B7 Add 1 set to each muscle group`);
+    expect(decisionNumbersLine(d, { suppressed: false })).toBe(`Calorie target ${signedEnergyChange(150)} \u00B7 Next week: 1 more set for each muscle that can take it`);
     const down = decision({ volumeSignal: -2, adjustments: { calories: { change: -100 } } });
     expect(decisionNumbersLine(down, { suppressed: false })).toBe(`Calorie target ${signedEnergyChange(-100)} \u00B7 Pull back 2 sets per muscle group`);
   });
 
   test('training moves while the calories do not', () => {
-    expect(decisionNumbersLine(decision({ volumeSignal: 1 }), { suppressed: false })).toBe('Calorie target unchanged \u00B7 Add 1 set to each muscle group');
+    expect(decisionNumbersLine(decision({ volumeSignal: 1 }), { suppressed: false })).toBe('Calorie target unchanged \u00B7 Next week: 1 more set for each muscle that can take it');
     expect(decisionNumbersLine(decision({ deloadSuggested: true }), { suppressed: false })).toBe('Calorie target unchanged \u00B7 Recovery week suggested');
   });
 

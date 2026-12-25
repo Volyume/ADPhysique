@@ -227,7 +227,7 @@ describe('the report parts (competitor audit D2, section 4)', () => {
     // This file's database mock cannot read the safety flag, so the state is a failed read: withheld.
     const { text } = await withFacts();
     expect(text).toContain('What your coach changed, and why');
-    expect(text).toMatch(/Add 1\sset to each muscle group/);
+    expect(text).toMatch(/1\smore\sset for each muscle that can take it/);
     expect(text).toContain('9 Jun'.replace(' ', NBSP));
     expect(text).not.toMatch(/Calorie|Slower than planned/);
   });

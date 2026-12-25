@@ -628,7 +628,7 @@ const WHY_LIBRARY = {
     "Tiredness and hunger usually build up over a long cut. A short break lets both settle before the next stretch.",
   ],
   push_volume: [
-    "Recovery is good and your lifts are going up, so your coach adds some sets.",
+    "Your recovery is good and your training does not point to holding back, so there is room for more sets.",
   ],
   // D15 (founder ruling 2026-07-09): fires only when exceededEscalationApplied
   // is true, i.e. only on the week the bounded one-step escalation actually

@@ -87,6 +87,7 @@ jest.mock('@react-navigation/native', () => ({
   useRoute: () => ({ params: {} }),
   useFocusEffect: (cb) => { require('react').useEffect(() => cb(), [cb]); },
   useIsFocused: () => true,
+  useScrollToTop: jest.fn(),
 }));
 jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: jest.fn(), hide: jest.fn() }), ToastProvider: ({ children }) => children }));
 jest.mock('../../hooks/useTheme', () => ({
@@ -187,8 +188,8 @@ async function mount() {
 }
 
 // What the engine decides for this person (Excellent recovery, a full week): the training step-up.
-const CHANGE = 'Add 2 sets to each muscle group';
-const NOTE = 'Your recovery is excellent and your lifts are going up, so there is room for a bigger step up in sets.';
+const CHANGE = 'Next week: 2 more sets for each muscle that can take them';
+const NOTE = 'Neither your training nor your recovery points to holding back, so there is room for a bigger step up in sets.';
 const APPLY = `Apply: ${CHANGE}`;
 // The drawn button: the node that carries its name AND its box (Button hands both to PressableCard).
 const drawnButton = (tree, label) => tree.root.findAll((n) => n.props?.accessibilityLabel === label && typeof n.props.onPress === 'function' && styleOf(n).minHeight != null)[0];
@@ -212,6 +213,7 @@ afterEach(async () => {
 // for its module graph inside its own limit (added by the LOC-1095 combine; this suite landed on main after LOC-948).
 const { preloadModuleGraph } = require('../../__tests__/mountGuards');
 preloadModuleGraph(require.resolve('../CoachOutputScreen'));
+preloadModuleGraph(require.resolve('../YouScreen'));
 
 describe('F-135: the Coaching decision matches the approved Decision frame', () => {
   test('the engine really chose the training step-up here (the fixture is the case the register describes)', async () => {
@@ -226,7 +228,7 @@ describe('F-135: the Coaching decision matches the approved Decision frame', () 
       expect(o.primary).toEqual({ domain: 'training', reasonKey: 'push_volume' });
       expect(o.adjustments.training.note).toBe(NOTE);
       // The engine's reason, which the screen draws in the foot of the panel (LOC-1018, DC4).
-      expect(o.whyThisWeek).toBe('Recovery is good and your lifts are going up, so your coach adds some sets.');
+      expect(o.whyThisWeek).toBe('Your recovery is good and your training does not point to holding back, so there is room for more sets.');
     }
   });
 
@@ -287,7 +289,7 @@ describe('F-135: the Coaching decision matches the approved Decision frame', () 
     await arrange();
     const { tree } = await mount();
     const text = flat(tree);
-    const WHY = 'Recovery is good and your lifts are going up, so your coach adds some sets.';
+    const WHY = 'Your recovery is good and your training does not point to holding back, so there is room for more sets.';
     expect(text).toContain(NOTE);
     expect(text).toContain(WHY);
     const all = textsOf(tree);
@@ -499,5 +501,80 @@ describe('F3-4: Apply says how to change your mind', () => {
     await arrange();
     const { tree } = await mount();
     expect(flat(tree)).not.toContain('You can adjust your calories at any time in Nutrition targets.');
+  });
+});
+
+/**
+ * The Coach tab's one line and this screen say the same about training, from the first moment (25 Dec 2026).
+ *
+ * The fault: until this screen had been opened and had saved what it offers, and always in Manual mode, the tab read
+ * "Add N sets to each muscle group" from the saved count alone, on plans where this screen makes no such change (a
+ * recovery week next, a plan that climbs by itself) or a different one (2 becomes 3, muscles at their limit get none).
+ * Both REAL screens are mounted over the same reads, with the REAL engine's decision (2 sets) and the REAL
+ * describeCheckin's words. The tab is read with no saved record, then with the one this screen has just saved.
+ */
+describe('the Coach tab says what this screen says', () => {
+  const checkinPlan = require('../../lib/checkinPlan');
+  const { describeCheckin, CHECKIN_KIND } = require('../../lib/plan/checkinPlacement');
+  const { COACH_OFFERED_APPLY_KEY_FOR } = require('../../lib/home/unseenCoachChange');
+  function unmount() {
+    TestRenderer.act(() => { currentTree.unmount(); });
+    currentTree = null;
+  }
+  async function tabLine() {
+    const YouScreen = require('../YouScreen').default;
+    await TestRenderer.act(async () => {
+      currentTree = TestRenderer.create(React.createElement(YouScreen, { navigation: makeNav(), route: { params: {} } }));
+    });
+    await settle();
+    const [node] = currentTree.root.findAll((n) => n.props?.testID === 'coach-decision-line' && n.type === Text);
+    const line = node ? [].concat(node.props.children).join('').replace(/[\u00a0\u202f]/g, ' ') : null;
+    unmount();
+    return line;
+  }
+
+  const NORMAL = { id: 'mw-next', is_deload: 0 };
+  const RECOVERY = { id: 'mw-next', is_deload: 1 };
+  const placed = describeCheckin({
+    kind: CHECKIN_KIND.INCREASE, step: 3, applies: true, plannedClimb: 2, notRaised: [{ muscle: 'back', why: 'top' }],
+    muscles: [{ muscle: 'chest', added: 3, moves: [], opened: [], unplaced: 0 }],
+  });
+  const climb = describeCheckin({ kind: CHECKIN_KIND.PLANNED_CLIMB, plannedClimb: 2 });
+
+  // [what, the plan, the decision screen's training row, the training half of the tab's line (null: none)]
+  const CASES = [
+    ['2 sets placed as 3, one muscle at its limit', { nextWeek: NORMAL, card: placed }, 'Next week: 3 more sets for each muscle that can take them', 'Next week: 3 more sets for each muscle that can take them'],
+    ['a plan that climbs by itself', { nextWeek: NORMAL, card: climb }, "Your plan's planned climb goes ahead.", null],
+    ['next week is the recovery week', { nextWeek: RECOVERY }, 'No sets are added in your recovery week', 'No sets are added in your recovery week'],
+    ['this week is the recovery week that ends the block', { nextWeek: null, currentIsDeload: true }, 'No sets are added in your recovery week', 'No sets are added in your recovery week'],
+    ['a plan the new planner did not build', { nextWeek: NORMAL }, CHANGE, CHANGE],
+  ];
+
+  describe.each(['collaborative', 'coached', 'manual'])('%s mode', (autonomy) => {
+    test.each(CASES)('%s: the tab says it before the decision is opened, and the same after', async (_what, plan, row, training) => {
+      await arrange();
+      useAppStore.setState({ userProfile: { ...useAppStore.getState().userProfile, coachAutonomy: autonomy } });
+      const { nextWeek, currentIsDeload = false, card = null } = plan;
+      patch(database, 'getCurrentMesocycleWeek', async () => ({ id: 'mw-cur', isDeload: currentIsDeload, awaitingDecision: false, weekIndex: 2, plannedWeeks: 6 }));
+      patch(database, 'getNextMesocycleWeek', async () => nextWeek);
+      patch(checkinPlan, 'resolveCheckinPlan', async () => (card ? { card } : null));
+      const { tree } = await mount();
+      expect(textsOf(tree)).toContain(row);
+      unmount();
+      const [saved] = savedOutputs();
+      expect(saved.volumeSignal).toBe(2);
+      const record = await AsyncStorage.getItem(COACH_OFFERED_APPLY_KEY_FOR('u1'));
+      expect(JSON.parse(record).weekStart).toBe(THIS_WEEK);
+
+      patch(database, 'getCoachOutputHistory', async () => [saved]);
+      await AsyncStorage.removeItem(COACH_OFFERED_APPLY_KEY_FOR('u1'));
+      const before = await tabLine();
+      await AsyncStorage.setItem(COACH_OFFERED_APPLY_KEY_FOR('u1'), record);
+      const after = await tabLine();
+
+      expect(before).toBe(training ? `Calorie target unchanged \u00B7 ${training}` : 'Targets unchanged');
+      expect(after).toBe(before);
+      expect(before).not.toMatch(/each muscle group/);
+    });
   });
 });

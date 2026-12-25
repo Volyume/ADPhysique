@@ -1,0 +1,78 @@
+/**
+ * trainingAsDrawn: what the decision screen's training card says and offers, worked out from the inputs that screen uses,
+ * so the Coach tab's one line says the same before the screen is ever opened. Pure: the reads are in
+ * readTrainingAsDrawn.js. CoachOutputScreen takes its own facts from here too, so the two cannot drift.
+ */
+import { isApplied, isDeclined } from '../coachApply';
+import { offeredChangeKeys, trainingOffersApply } from './applyAll';
+
+/** The training card's row when a step up meets a recovery week. */
+export const NO_SETS_IN_RECOVERY_WEEK = 'No sets are added in your recovery week';
+
+/**
+ * The training card's row for added sets, on every plan: the check-in card's own words (checkinPlacement.describeCheckin).
+ * A muscle at its limit gets none (coachApply.computeVolumeApply), so it never says "each muscle group".
+ */
+export function addedSetsLine(count) {
+  return `Next week: ${moreSetsWords(count)}`;
+}
+
+/** The same words with no week named, for a list of past decisions; a null count (none saved) names no number. */
+export function moreSetsWords(count) {
+  if (count === 1) return '1 more set for each muscle that can take it';
+  return `${count == null ? 'More' : `${count} more`} sets for each muscle that can take them`;
+}
+
+/**
+ * Where the plan stands, from getCurrentMesocycleWeek's week and getNextMesocycleWeek's raw row (null when there is none).
+ */
+export function trainingWeekFacts(cur, next) {
+  return {
+    nextTrainingWeekId: next?.id ?? null,
+    nextWeekIsDeload: next?.is_deload === 1,
+    currentWeekIsDeload: !!cur?.isDeload && !cur?.awaitingDecision,
+  };
+}
+
+/** Does the training card draw an Apply for this decision now? `checkin` is the check-in card, or null. */
+export function trainingOffer(output, { checkin = null, nextTrainingWeekId = null, nextWeekIsDeload = false } = {}) {
+  return trainingOffersApply({
+    checkin: !isApplied(output, 'training') && !output?.deloadSuggested ? checkin : null,
+    canApply: !!nextTrainingWeekId,
+    signal: output?.volumeSignal ?? 0,
+    applied: isApplied(output, 'training'),
+    upwardBlocked: (output?.volumeSignal ?? 0) > 0 && nextWeekIsDeload,
+    declined: isDeclined(output, 'training'),
+  });
+}
+
+/**
+ * The training half of a decision as its screen draws it, for coachHomeCopy.decisionAsDrawn.
+ *
+ * Manual mode takes the Apply off a change, not the change off the screen, so the question asked for it is the one a
+ * confirm-first mode asks.
+ *
+ * @returns {{ offered: string[], line: string|null, recoveryWeek: boolean, nothingToDo: boolean }|null}
+ *   offered: ['training'] when the card stands behind a change; line: the card's row in its own words, or null where the
+ *   caller words the saved count; recoveryWeek: the step up gives way to a recovery week; nothingToDo: a pull back that
+ *   has nothing to take off
+ */
+export function trainingAsDrawn(output, {
+  autonomy, checkin = null, nextTrainingWeekId = null, nextWeekIsDeload = false, currentWeekIsDeload = false, liveWeekStartMs,
+} = {}) {
+  if (!output || output.deloadSuggested) return null;
+  const applied = isApplied(output, 'training');
+  const card = applied ? null : checkin;
+  const signal = output.volumeSignal ?? 0;
+  const offered = offeredChangeKeys(output, {
+    autonomy: autonomy === 'manual' ? 'collaborative' : autonomy,
+    nextTrainingWeekId, nextWeekIsDeload, liveWeekStartMs,
+    offers: { training: trainingOffer(output, { checkin, nextTrainingWeekId, nextWeekIsDeload }), calories: false, dietBreak: false },
+  }).filter((key) => key === 'training');
+  const recoveryWeek = !applied && !card && signal > 0 && (nextWeekIsDeload || currentWeekIsDeload);
+  let line = null;
+  if (applied) line = output.appliedAdjustments?.training?.checkinHeading ?? null;
+  else if (recoveryWeek) line = NO_SETS_IN_RECOVERY_WEEK;
+  else if (card && (signal !== 0 || card.showApply)) line = card.heading || null;
+  return { offered, line, recoveryWeek, nothingToDo: !!card && signal < 0 && !card.showApply };
+}
