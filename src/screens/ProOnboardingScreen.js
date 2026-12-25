@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { appAlert } from '../components/AppAlert';
 import { useToast } from '../components/Toast';
 import { View, StyleSheet, ScrollView, ActivityIndicator, Platform, Animated, AccessibilityInfo, BackHandler, Keyboard } from 'react-native';
@@ -113,6 +113,7 @@ import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { DOT_JOIN, unitLabel } from '../lib/format';
 import { gymUnitOfProfile } from '../lib/gymLoad';
 import { keepRangeUnbroken, holdHyphens } from '../lib/displayFormat';
+import { themedStyles, useThemedStyles } from '../hooks/useThemedStyles';
 
 const NOTIF_PREFS_KEY = '@volyume_notification_prefs';
 
@@ -305,10 +306,9 @@ function clockWords({ hour, minute = 0 }) {
 }
 
 // CP-10 batch G lane 1 (2026-07-11): each of these three helpers is a
-// sibling function-component scope (not prop-drilled `live`/`t` from
+// sibling function-component scope (not prop-drilled `t` from
 // ProOnboardingScreen), so its own useTheme() call is cleaner than
-// threading two extra props through every call site. Same shared
-// buildLiveStyles(t) as the wizard screen itself.
+// threading extra props through every call site.
 // RA-3 (D96, Review A): the wizard's first visible screen was labelled
 // "Step 2 of 6". Step 1 is the account leg, which every real user completes
 // before this stack renders (and no producer of user.isLocal exists), so the
@@ -347,7 +347,7 @@ export function isMinorAnswer(age) {
 // Design round 4 (2026-12-20, Z-013): the coaching run draws the same bar as the full run, from its own count (step 4 of 5).
 function ProOnboardingProgressBar({ step, coaching = false }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   // Endowed Progress Effect: the bar opens with a small amount already filled
   // rather than empty, so step 1 doesn't read as "0% done, long way to go".
   const BASE = 0.12;
@@ -355,8 +355,8 @@ function ProOnboardingProgressBar({ step, coaching = false }) {
   const advanced = d.total > 1 ? (d.n - 1) / (d.total - 1) : 1;
   const filled = Math.round((BASE + (1 - BASE) * advanced) * 100);
   return (
-    <View style={[styles.progressTrack, live.progressTrack]}>
-      <View style={[styles.progressFill, live.progressFill, { width: `${filled}%` }]} />
+    <View style={styles.progressTrack}>
+      <View style={[styles.progressFill, { width: `${filled}%` }]} />
     </View>
   );
 }
@@ -375,7 +375,7 @@ export function setupStepCount(step, { coaching = false } = {}) {
 // step 8 and used to wear its "Check-in rhythm" label and that step's "Sets:" line); it then carries no "Sets:" line.
 function ProOnboardingHeader({ step, title, sub, onBack, coaching = false, stepLabel: stepLabelOverride = null, onSkip = null }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const stepLabel = stepLabelOverride || STEP_LABELS[step - 1] || 'Setup';
   const outcomes = stepLabelOverride ? [] : (STEP_OUTCOMES[step] || []).map((o) => o.label);
   const { n, total } = setupStepCount(step, { coaching });
@@ -405,17 +405,17 @@ function ProOnboardingHeader({ step, title, sub, onBack, coaching = false, stepL
       {/* F-035: the line is the count only. The step's name is the title just
           below it, so it is not said twice; a screen reader still hears which
           step it is. */}
-      <Text style={[styles.stepCount, live.stepCount]} accessibilityLabel={`Step ${n} of ${total}, ${stepLabel}`}>
+      <Text style={styles.stepCount} accessibilityLabel={`Step ${n} of ${total}, ${stepLabel}`}>
         {`Step ${n} of ${total}`}
       </Text>
       <Type role="pageTitle" accessibilityRole="header" style={styles.stepTitle}>{title}</Type>
-      {sub ? <Text style={[styles.stepSub, live.stepSub]}>{sub}</Text> : null}
+      {sub ? <Text style={styles.stepSub}>{sub}</Text> : null}
       {/* F-030: how long setup takes, from the same count as the step line. */}
       {step === 2 ? (
-        <Text style={[styles.stepMeta, live.stepMeta]} testID="onboarding-duration">{`About 2 minutes, ${total} short steps`}</Text>
+        <Text style={styles.stepMeta} testID="onboarding-duration">{`About 2 minutes, ${total} short steps`}</Text>
       ) : null}
       {outcomes.length ? (
-        <Text style={[styles.stepMeta, live.stepMeta]}>{`Sets: ${outcomes.join(', ')}`}</Text>
+        <Text style={styles.stepMeta}>{`Sets: ${outcomes.join(', ')}`}</Text>
       ) : null}
     </View>
   );
@@ -423,7 +423,8 @@ function ProOnboardingHeader({ step, title, sub, onBack, coaching = false, stepL
 
 // D147: one stage row. The row's box never changes; only its status
 // treatment does: the tick fades in, the text steps between muted and full.
-function StageRow({ label, state, reduceMotion, t, live }) {
+function StageRow({ label, state, reduceMotion, t }) {
+  const styles = useThemedStyles(buildStyles);
   const textOpacity = useRef(new Animated.Value(state === 'upcoming' ? 0.55 : 1)).current;
   const tickOpacity = useRef(new Animated.Value(state === 'done' ? 1 : 0)).current;
   useEffect(() => {
@@ -444,12 +445,12 @@ function StageRow({ label, state, reduceMotion, t, live }) {
     <View style={styles.seqRow} accessibilityLabel={`${label}, ${state === 'done' ? 'done' : state === 'current' ? 'in progress' : 'next'}`}>
       <View style={styles.seqIcon}>
         {state === 'current' ? <ActivityIndicator size="small" color={t.colors.primary} /> : null}
-        {state === 'upcoming' ? <View style={[styles.seqDot, live.seqDot]} /> : null}
+        {state === 'upcoming' ? <View style={styles.seqDot} /> : null}
         <Animated.View style={[StyleSheet.absoluteFill, styles.seqIconCentre, { opacity: tickOpacity }]} pointerEvents="none">
           <Icon name="checkmark-circle" role="row" color={t.colors.textPrimary} />
         </Animated.View>
       </View>
-      <Animated.Text style={[styles.seqLine, live.seqLine, state === 'current' && live.seqLineCurrent, { opacity: textOpacity }]}>
+      <Animated.Text style={[styles.seqLine, state === 'current' && styles.seqLineCurrent, { opacity: textOpacity }]}>
         {label}
       </Animated.Text>
     </View>
@@ -463,18 +464,18 @@ function StageRow({ label, state, reduceMotion, t, live }) {
 // that do have a head.
 function QuestionGroup({ icon, title, sub, children }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const hasHead = !!(title || sub);
   return (
-    <View style={[styles.questionGroup, live.questionGroup]}>
+    <View style={styles.questionGroup}>
       {hasHead ? (
         <View style={styles.questionGroupHead}>
           {icon ? <Icon name={icon} role="row" color={t.colors.textMuted} /> : null}
           <View style={styles.questionGroupCopy}>
             {/* RA-7 (D96, Review A): title optional. On a step with exactly
                 one group it grouped nothing and restated the header. */}
-            {title ? <Text style={[styles.questionGroupTitle, live.questionGroupTitle]}>{title}</Text> : null}
-            {sub ? <Text style={[styles.questionGroupSub, live.questionGroupSub]}>{sub}</Text> : null}
+            {title ? <Text style={styles.questionGroupTitle}>{title}</Text> : null}
+            {sub ? <Text style={styles.questionGroupSub}>{sub}</Text> : null}
           </View>
         </View>
       ) : null}
@@ -489,10 +490,10 @@ function QuestionGroup({ icon, title, sub, children }) {
 // away, and the step reads as label, one hint, field.
 function FieldLabel({ label, note }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   return (
     <View style={styles.labelRow}>
-      <Text style={[styles.fieldLabel, live.fieldLabel, styles.labelRowText]}>{label}</Text>
+      <Text style={[styles.fieldLabel, styles.labelRowText]}>{label}</Text>
       {note ? <InfoTooltip text={note} /> : null}
     </View>
   );
@@ -501,6 +502,7 @@ function FieldLabel({ label, note }) {
 // "Finish later", from step 4 on (F-030). A quiet text action under the step's
 // main button: the person leaves setup with coaching marked as not set up.
 function FinishLater({ onPress }) {
+  const styles = useThemedStyles(buildStyles);
   return (
     <View style={styles.finishLater}>
       <Button
@@ -522,6 +524,7 @@ function FinishLater({ onPress }) {
 // review's session lengths and the other ways forward. `active` is a choice made
 // (a tick); an action row passes `trailing` (a chevron) and is never "active".
 function ChoiceRow({ label, active = false, onPress, disabled, accessibilityRole = 'radio', accessibilityState, trailing, children }) {
+  const styles = useThemedStyles(buildStyles);
   const t = useTheme();
   const choice = selectedChoice(t, !!active, { horizontal: spacing.md, vertical: spacing.md });
   return (
@@ -545,6 +548,7 @@ function ChoiceRow({ label, active = false, onPress, disabled, accessibilityRole
 // button that cannot be pressed says why on a line under it (`disabledReason`);
 // while it is busy it shows the spinner instead, which is what `loading` is.
 function StepContinue({ title, onPress, accessibilityLabel, loading, disabled, disabledReason, trailingIcon = 'arrow-forward', testID }) {
+  const styles = useThemedStyles(buildStyles);
   return (
     <View style={styles.cta}>
       <Button
@@ -633,7 +637,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
   // height/weight/age validation), the plan-generation sequence and every
   // saved value are untouched -- colours only.
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
 
   // RA-3 (D96, Review A): lazy initialiser. The advance-past-step-1 effect
   // below runs AFTER the first paint, so an already-signed-in user (every
@@ -2574,9 +2578,9 @@ export default function ProOnboardingScreen({ navigation, route }) {
 
   if (step === 1) {
     return (
-      <SafeAreaView key="step-1" style={[styles.safe, live.safe]}>
+      <SafeAreaView key="step-1" style={styles.safe}>
         <KeyboardAvoid style={{ flex: 1 }}>
-          <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
+          <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
               step={step} coaching={coachingMode}
               title="Set up your account safely"
@@ -2622,9 +2626,9 @@ export default function ProOnboardingScreen({ navigation, route }) {
     const errors2 = attempted2 ? validateStep2() : {};
     const needed2 = stillNeeded(errors2, ['sex', 'age', 'height', 'weight'], STEP2_LABELS);
     return (
-      <SafeAreaView key="step-2" style={[styles.safe, live.safe]}>
+      <SafeAreaView key="step-2" style={styles.safe}>
         <KeyboardAvoid style={{ flex: 1 }}>
-          <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
+          <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
               step={step} coaching={coachingMode}
               // F-030: coaching mode is a pushed screen and goes back to where it
@@ -2636,7 +2640,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
             {/* F-452: "Start with a plan" opened this setup because no training
                 goal is saved; one calm line says why. */}
             {coachingMode && route?.params?.reason === 'start_with_plan' ? (
-              <Text style={[styles.stepSub, live.stepSub]} testID="coaching-setup-start-with-plan-reason">
+              <Text style={styles.stepSub} testID="coaching-setup-start-with-plan-reason">
                 {COACHING_SETUP_COPY.startWithPlanReason}
               </Text>
             ) : null}
@@ -2666,8 +2670,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 {/* RA-4 (D96, Review A): the one field in the block with no
                     stated reason, because there is none an engine could
                     give - so it is optional and says what it is for. */}
-                <Text style={[styles.fieldLabel, live.fieldLabel]}>First name (optional)</Text>
-                <Text style={[styles.fieldHint, live.fieldHint]}>Only used to greet you.</Text>
+                <Text style={styles.fieldLabel}>First name (optional)</Text>
+                <Text style={styles.fieldHint}>Only used to greet you.</Text>
                 <TextField accessibilityLabel="First name, optional"
                   ref={nameRef}
                   value={firstName}
@@ -2687,7 +2691,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
               <View style={styles.section} onLayout={markY('sex')}>
                 {/* F-035: the words Settings > Profile uses for the same field. */}
                 <FieldLabel label="Biological sex" note={SENSITIVE_NOTES.sex} />
-                <Text style={[styles.fieldHint, live.fieldHint]}>Used for calorie floors and nutrition targets.</Text>
+                <Text style={styles.fieldHint}>Used for calorie floors and nutrition targets.</Text>
                 <SegmentedControl
                   options={SEX_OPTIONS}
                   value={sex}
@@ -2700,7 +2704,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
 
               <View style={styles.section} onLayout={markY('age')}>
                 <FieldLabel label="Age" note={SENSITIVE_NOTES.age} />
-                <Text style={[styles.fieldHint, live.fieldHint]}>Used for calorie floors and nutrition targets.</Text>
+                <Text style={styles.fieldHint}>Used for calorie floors and nutrition targets.</Text>
                 <TextField accessibilityLabel="Age"
                   ref={ageRef}
                   value={age}
@@ -2716,7 +2720,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
 
               <View style={styles.section} onLayout={markY('height')}>
                 <FieldLabel label="Height" note={SENSITIVE_NOTES.height} />
-                <Text style={[styles.fieldHint, live.fieldHint]}>Used for calorie floors and nutrition targets.</Text>
+                <Text style={styles.fieldHint}>Used for calorie floors and nutrition targets.</Text>
                 {/* The unit picker is the same control as the weight one
                     below, so the two read as one family (D146). */}
                 <SegmentedControl
@@ -2775,7 +2779,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
 
               <View style={styles.section} onLayout={markY('weight')}>
                 <FieldLabel label="Current body weight" note={SENSITIVE_NOTES.weight} />
-                <Text style={[styles.fieldHint, live.fieldHint]}>Sets your starting trend and first calorie target.</Text>
+                <Text style={styles.fieldHint}>Sets your starting trend and first calorie target.</Text>
                 <SegmentedControl
                   options={[
                     // Design round 3 (2026-12-20, X-032): the same set, order and labels as Settings, Units (kg, Stone, lb).
@@ -2848,7 +2852,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 >
                   <View>
                     <FieldLabel label="Body fat estimate %" note={SENSITIVE_NOTES.bodyFat} />
-                    <Text style={[styles.fieldHint, live.fieldHint]}>
+                    <Text style={styles.fieldHint}>
                       Enter your best current estimate or a measured value. Not sure? Leave it blank.
                     </Text>
                     <TextField
@@ -2866,7 +2870,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                       <View style={{ marginTop: spacing.sm }}>
                         {/* U-E-1: gloss the body fat method abbreviations (BIA/Caliper/DEXA). */}
                         <View style={styles.measuredRow}>
-                          <Text style={[styles.fieldHint, live.fieldHint, styles.labelRowText]}>Estimate source</Text>
+                          <Text style={[styles.fieldHint, styles.labelRowText]}>Estimate source</Text>
                           <InfoTooltip text={GLOSSARY.bodyFatMethod} />
                         </View>
                         <SegmentedControl
@@ -2892,7 +2896,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
             </View>
 
             {needed2 ? (
-              <Text style={[styles.continueHint, live.continueHint]}>{needed2}</Text>
+              <Text style={styles.continueHint}>{needed2}</Text>
             ) : null}
 
             <StepContinue title="Continue" onPress={advanceFrom2} />
@@ -2909,9 +2913,9 @@ export default function ProOnboardingScreen({ navigation, route }) {
     const needed4 = stillNeeded(errors4, ['experience', 'sessionLength', 'days', 'equipment'], STEP4_LABELS);
 
     return (
-      <SafeAreaView key="step-4" style={[styles.safe, live.safe]}>
+      <SafeAreaView key="step-4" style={styles.safe}>
         <KeyboardAvoid style={{ flex: 1 }}>
-          <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
+          <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
               step={step} coaching={coachingMode}
               title="Shape your training week"
@@ -2939,8 +2943,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
               </View>
 
               <View style={styles.section} onLayout={markY('sessionLength')}>
-                <Text style={[styles.fieldLabel, live.fieldLabel]}>Workout length</Text>
-                <Text style={[styles.fieldHint, live.fieldHint]}>Pick the time you can usually finish, including warm-ups. It changes how much each workout holds.</Text>
+                <Text style={styles.fieldLabel}>Workout length</Text>
+                <Text style={styles.fieldHint}>Pick the time you can usually finish, including warm-ups. It changes how much each workout holds.</Text>
                 <SegmentedControl
                   options={SESSION_LENGTH_OPTIONS}
                   value={sessionLengthMinutes}
@@ -2952,8 +2956,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
               </View>
 
               <View style={styles.section} onLayout={markY('days')}>
-                <Text style={[styles.fieldLabel, live.fieldLabel]}>Training days per week</Text>
-                <Text style={[styles.fieldHint, live.fieldHint]}>Choose the number of days you can repeat most weeks. Two is enough to train everything, so pick the honest number rather than the ambitious one.</Text>
+                <Text style={styles.fieldLabel}>Training days per week</Text>
+                <Text style={styles.fieldHint}>Choose the number of days you can repeat most weeks. Two is enough to train everything, so pick the honest number rather than the ambitious one.</Text>
                 <SegmentedControl
                   options={DAYS_PER_WEEK_OPTIONS.map(d => ({ label: String(d), value: d }))}
                   value={daysPerWeek}
@@ -2978,7 +2982,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
             </View>
 
             {needed4 ? (
-              <Text style={[styles.continueHint, live.continueHint]}>{needed4}</Text>
+              <Text style={styles.continueHint}>{needed4}</Text>
             ) : null}
 
             <StepContinue title="Continue" onPress={advanceFrom4} />
@@ -2996,8 +3000,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
 
   if (step === 6) {
     return (
-      <SafeAreaView key="step-6" style={[styles.safe, live.safe]}>
-        <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
+      <SafeAreaView key="step-6" style={styles.safe}>
+        <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
           <ProOnboardingHeader
             step={step} coaching={coachingMode}
             title="Anything Volyume should build your training around?"
@@ -3038,7 +3042,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
             )}
           </QuestionGroup>
 
-          <Text style={[styles.fieldHint, live.fieldHint]}>
+          <Text style={styles.fieldHint}>
             You can add this any time under Injuries and limitations, in the Coach tab or Settings.
           </Text>
           <FinishLater onPress={coachingMode ? finishCoachingLater : finishLater} />
@@ -3065,9 +3069,9 @@ export default function ProOnboardingScreen({ navigation, route }) {
     // The preview is read-only and never creates a revalidation marker.
 
     return (
-      <SafeAreaView key="step-7-goal" style={[styles.safe, live.safe]}>
+      <SafeAreaView key="step-7-goal" style={styles.safe}>
         <KeyboardAvoid style={{ flex: 1 }}>
-          <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
+          <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
               step={step} coaching={coachingMode}
               title="Set your training focus"
@@ -3104,8 +3108,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
                   for a competing category, which ignores it. */}
               {archetypeApplies(trainingGoal) ? (
                 <View style={styles.section} onLayout={markY('archetype')}>
-                  <Text style={[styles.wpLabel, live.wpLabel]}>Your training style</Text>
-                  <Text style={[styles.wpHint, live.wpHint]}>
+                  <Text style={styles.wpLabel}>Your training style</Text>
+                  <Text style={styles.wpHint}>
                     How your plan shares out its work. The muscle map shows where the extra work goes. You can change it later.
                   </Text>
                   <ArchetypePicker
@@ -3147,10 +3151,10 @@ export default function ProOnboardingScreen({ navigation, route }) {
                   is fine, it just means a balanced plan. */}
               {GOALS_WITH_WEAK_POINTS.includes(trainingGoal) && (
                 <View style={styles.wpSection}>
-                  <Text style={[styles.wpLabel, live.wpLabel]}>
-                    Anything to bring up? <Text style={[styles.wpOptional, live.wpOptional]}>(optional, up to 3)</Text>
+                  <Text style={styles.wpLabel}>
+                    Anything to bring up? <Text style={styles.wpOptional}>(optional, up to 3)</Text>
                   </Text>
-                  <Text style={[styles.wpHint, live.wpHint]}>
+                  <Text style={styles.wpHint}>
                     Pick one to three muscles you want to bring up. Not sure? Leave it blank for a balanced plan.
                   </Text>
                   <ChipRow
@@ -3173,11 +3177,11 @@ export default function ProOnboardingScreen({ navigation, route }) {
               >
                 <View style={styles.proteinCopy}>
                   <View style={styles.measuredRow}>
-                    <Text style={[styles.fieldLabel, live.fieldLabel, styles.labelRowText]}>Protein target</Text>
+                    <Text style={[styles.fieldLabel, styles.labelRowText]}>Protein target</Text>
                     {/* U-E-1: gloss the Standard/Optimised/Advanced protein tiers. */}
                     <InfoTooltip text={GLOSSARY.proteinTier} />
                   </View>
-                  <Text style={[styles.fieldHint, live.fieldHint]}>
+                  <Text style={styles.fieldHint}>
                     {PROTEIN_APPROACHES[proteinApproach]?.label}{DOT_JOIN}{keepRangeUnbroken(PROTEIN_APPROACHES[proteinApproach]?.range)}. Set for you, tap to change.
                   </Text>
                 </View>
@@ -3199,11 +3203,11 @@ export default function ProOnboardingScreen({ navigation, route }) {
                         label={`${opt.label}, ${opt.range}${recommended ? ', recommended' : ''}`}
                       >
                         <View style={styles.proteinOptTop}>
-                          <Text style={[styles.proteinOptLabel, live.proteinOptLabel]}>{opt.label}</Text>
-                          <Text style={[styles.proteinOptRange, live.proteinOptRange]}>{keepRangeUnbroken(opt.range)}</Text>
-                          {recommended ? <Text style={[styles.recNote, live.recNote]}>Recommended</Text> : null}
+                          <Text style={styles.proteinOptLabel}>{opt.label}</Text>
+                          <Text style={styles.proteinOptRange}>{keepRangeUnbroken(opt.range)}</Text>
+                          {recommended ? <Text style={styles.recNote}>Recommended</Text> : null}
                         </View>
-                        <Text style={[styles.proteinOptDesc, live.proteinOptDesc]}>{PROTEIN_SHORT[key]}</Text>
+                        <Text style={styles.proteinOptDesc}>{PROTEIN_SHORT[key]}</Text>
                       </ChoiceRow>
                     );
                   })}
@@ -3218,7 +3222,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
             </QuestionGroup>
 
             {errors7.phase || errors7.archetype ? (
-              <Text style={[styles.continueHint, live.continueHint]}>
+              <Text style={styles.continueHint}>
                 {`Still needed: ${[errors7.phase ? 'your focus' : null, errors7.archetype ? 'your training style' : null].filter(Boolean).join(' and ')}.`}
               </Text>
             ) : null}
@@ -3265,8 +3269,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
         : [];
 
       return (
-        <SafeAreaView key="step-8-fit" style={[styles.safe, live.safe]}>
-          <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
+        <SafeAreaView key="step-8-fit" style={styles.safe}>
+          <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
               step={step} coaching={coachingMode}
               title="Plan fit"
@@ -3275,12 +3279,12 @@ export default function ProOnboardingScreen({ navigation, route }) {
               onBack={() => setFitReview(null)}
             />
 
-            <View style={[styles.coachCard, live.coachCard]}>
+            <View style={styles.coachCard}>
               <View style={styles.coachCardHead}>
                 <Icon name="time-outline" role="row" color={t.colors.textMuted} />
-                <Text style={[styles.coachCardTitle, live.coachCardTitle]}>{copy.title}</Text>
+                <Text style={styles.coachCardTitle}>{copy.title}</Text>
               </View>
-              <Text style={[styles.coachCardBody, live.coachCardBody]}>{copy.body}</Text>
+              <Text style={styles.coachCardBody}>{copy.body}</Text>
             </View>
 
             {/* C16 DIVISION (completion pass): if this schedule cannot carry
@@ -3288,12 +3292,12 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 part of the fit answer and is said here rather than left for
                 them to discover in the plan. */}
             {coverageCopy(fitReview) ? (
-              <Text style={[styles.continueHint, live.continueHint]}>{coverageCopy(fitReview)}</Text>
+              <Text style={styles.continueHint}>{coverageCopy(fitReview)}</Text>
             ) : null}
 
             <View style={styles.section}>
-              <Text style={[styles.fieldLabel, live.fieldLabel]}>Workout length</Text>
-              <Text style={[styles.fieldHint, live.fieldHint]}>
+              <Text style={styles.fieldLabel}>Workout length</Text>
+              <Text style={styles.fieldHint}>
                 These are worked out from your own plan, so they will not match someone else's.
               </Text>
               <View style={styles.proteinOptions}>
@@ -3309,8 +3313,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
                       label={`${d.minutes} minute workouts, ${d.label}`}
                     >
                       <View style={styles.proteinOptTop}>
-                        <Text style={[styles.proteinOptLabel, live.proteinOptLabel]}>{d.minutes} min</Text>
-                        {d.label ? <Text style={[styles.recNote, live.recNote]}>{d.label}</Text> : null}
+                        <Text style={styles.proteinOptLabel}>{d.minutes} min</Text>
+                        {d.label ? <Text style={styles.recNote}>{d.label}</Text> : null}
                       </View>
                     </ChoiceRow>
                   );
@@ -3323,7 +3327,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 help, because it was calculated, not assumed. */}
             {moreCopy ? (
               <View style={styles.section}>
-                <Text style={[styles.fieldLabel, live.fieldLabel]}>Another option</Text>
+                <Text style={styles.fieldLabel}>Another option</Text>
                 <ChoiceRow
                   accessibilityRole="button"
                   onPress={() => acceptFit(moreSessions)}
@@ -3331,17 +3335,17 @@ export default function ProOnboardingScreen({ navigation, route }) {
                   trailing={<Icon name="chevron" role="inline" color={t.colors.textMuted} />}
                   label={`${moreCopy.label}. ${moreCopy.detail}`}
                 >
-                  <Text style={[styles.proteinOptLabel, live.proteinOptLabel]}>{moreCopy.label}</Text>
-                  <Text style={[styles.proteinOptDesc, live.proteinOptDesc]}>{moreCopy.detail}</Text>
+                  <Text style={styles.proteinOptLabel}>{moreCopy.label}</Text>
+                  <Text style={styles.proteinOptDesc}>{moreCopy.detail}</Text>
                 </ChoiceRow>
               </View>
             ) : null}
 
             {focusOptions.length > 0 ? (
               <View style={styles.section}>
-                <Text style={[styles.fieldLabel, live.fieldLabel]}>Your focus</Text>
+                <Text style={styles.fieldLabel}>Your focus</Text>
                 {focusLines.map((line, i) => (
-                  <Text key={`focus-line-${i}`} style={[styles.fieldHint, live.fieldHint]}>{line}</Text>
+                  <Text key={`focus-line-${i}`} style={styles.fieldHint}>{line}</Text>
                 ))}
                 {focusOptions.map((option) => (
                   <ChoiceRow
@@ -3352,7 +3356,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                     trailing={<Icon name="chevron" role="inline" color={t.colors.textMuted} />}
                     label={option.label}
                   >
-                    <Text style={[styles.proteinOptLabel, live.proteinOptLabel]}>{option.label}</Text>
+                    <Text style={styles.proteinOptLabel}>{option.label}</Text>
                   </ChoiceRow>
                 ))}
               </View>
@@ -3363,7 +3367,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 not offered here (the plan builder is not part of setup). */}
             {refusalText ? (
               <View style={styles.section}>
-                <Text style={[styles.fieldLabel, live.fieldLabel]}>More ways forward</Text>
+                <Text style={styles.fieldLabel}>More ways forward</Text>
                 {refusalNextSteps(fitReview.refusal, { avoidedCount: fitAvoidedCount })
                   .filter((st) => st.key === 'equipment' || st.key === 'avoided')
                   .map((st) => (
@@ -3377,8 +3381,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
                       trailing={<Icon name="chevron" role="inline" color={t.colors.textMuted} />}
                       label={`${st.label}. ${st.detail}`}
                     >
-                      <Text style={[styles.proteinOptLabel, live.proteinOptLabel]}>{st.label}</Text>
-                      <Text style={[styles.proteinOptDesc, live.proteinOptDesc]}>{st.detail}</Text>
+                      <Text style={styles.proteinOptLabel}>{st.label}</Text>
+                      <Text style={styles.proteinOptDesc}>{st.detail}</Text>
                     </ChoiceRow>
                   ))}
               </View>
@@ -3386,7 +3390,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
 
             {refusalText ? null : (
               <>
-                <Text style={[styles.continueHint, live.continueHint]}>{keep.detail}</Text>
+                <Text style={styles.continueHint}>{keep.detail}</Text>
                 <StepContinue
                   title={`Build my plan: ${keep.label}`}
                   onPress={fitBusy ? undefined : () => acceptFit(null)}
@@ -3410,32 +3414,32 @@ export default function ProOnboardingScreen({ navigation, route }) {
       const planLine2 = [payoff?.splitName, payoff?.days ? `${payoff.days} days` : null].filter(Boolean).join(' · ');
       const planLine3 = payoff ? `${payoff.buildWeeks} weeks of building, then 1 recovery week` : '';
       return (
-        <SafeAreaView key="step-8-building" style={[styles.safe, live.safe]}>
+        <SafeAreaView key="step-8-building" style={styles.safe}>
           <View style={styles.seqScroll}>
             <Animated.View style={[styles.seqWrap, { opacity: sequenceFade }]}>
               <View style={styles.brandRow}>
                 <VolyumeIcon size={22} />
               </View>
-              <View style={[styles.progressTrack, live.progressTrack]}>
-                <View style={[styles.progressFill, live.progressFill, { width: '100%' }]} />
+              <View style={styles.progressTrack}>
+                <View style={[styles.progressFill, { width: '100%' }]} />
               </View>
               {/* D147: one card, one size. The stage content is in flow and
                   complete from the first frame; the payoff is laid out
                   underneath at zero opacity and measured, so the card
                   reserves the taller of the two before anything is seen. */}
-              <View style={[styles.seqPanel, live.seqPanel, payoffH ? { minHeight: payoffH + spacing.lg * 2 } : null]}>
+              <View style={[styles.seqPanel, payoffH ? { minHeight: payoffH + spacing.lg * 2 } : null]}>
                 <Animated.View
                   style={{ opacity: stageContentOpacity }}
                   pointerEvents={payoffShown ? 'none' : 'auto'}
                   importantForAccessibility={payoffShown ? 'no-hide-descendants' : 'auto'}
                 >
-                  <Text style={[styles.seqHeading, live.seqHeading]}>Building your first plan</Text>
-                  <Text style={[styles.seqSub, live.seqSub]}>
+                  <Text style={styles.seqHeading}>Building your first plan</Text>
+                  <Text style={styles.seqSub}>
                     Using your goal, schedule and training setup to build your starting plan.
                   </Text>
                   <View style={styles.seqList} accessibilityLiveRegion="polite">
                     {lines.map((line, i) => (
-                      <StageRow key={i} label={line} state={stateFor(i)} reduceMotion={reduceMotion} t={t} live={live} />
+                      <StageRow key={i} label={line} state={stateFor(i)} reduceMotion={reduceMotion} t={t} />
                     ))}
                   </View>
                 </Animated.View>
@@ -3448,9 +3452,9 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 >
                   <View style={styles.seqEyebrowRow}>
                     <Icon name="checkmark-circle" role="inline" color={t.colors.textPrimary} />
-                    <Text style={[styles.seqEyebrow, live.seqEyebrow]}>Plan ready</Text>
+                    <Text style={styles.seqEyebrow}>Plan ready</Text>
                   </View>
-                  <Text style={[styles.seqHeading, live.seqHeading]} accessibilityRole="header">Your plan is ready</Text>
+                  <Text style={styles.seqHeading} accessibilityRole="header">Your plan is ready</Text>
                   {/* Founder device report 2026-09-07: planLine1 joins
                       the competition status and the goal+phase label
                       ("Not competing · Build muscle (lean gain)"), which
@@ -3459,14 +3463,14 @@ export default function ProOnboardingScreen({ navigation, route }) {
                       layout (onLayout above), so a taller line costs
                       nothing. */}
                   <View style={styles.seqPlanLines}>
-                    {planLine1 ? <Text style={[styles.seqPlanLine, live.seqPlanLine]} numberOfLines={2}>{planLine1}</Text> : null}
-                    {planLine2 ? <Text style={[styles.seqPlanLine, live.seqPlanLine]} numberOfLines={2}>{planLine2}</Text> : null}
-                    {planLine3 ? <Text style={[styles.seqPlanLine, live.seqPlanLine]} numberOfLines={1}>{planLine3}</Text> : null}
+                    {planLine1 ? <Text style={styles.seqPlanLine} numberOfLines={2}>{planLine1}</Text> : null}
+                    {planLine2 ? <Text style={styles.seqPlanLine} numberOfLines={2}>{planLine2}</Text> : null}
+                    {planLine3 ? <Text style={styles.seqPlanLine} numberOfLines={1}>{planLine3}</Text> : null}
                   </View>
                   {payoffNotes.map((note, i) => (
-                    <Text key={`payoff-note-${i}`} style={[styles.seqSub, live.seqSub]}>{note}</Text>
+                    <Text key={`payoff-note-${i}`} style={styles.seqSub}>{note}</Text>
                   ))}
-                  <Text style={[styles.seqSub, live.seqSub]}>Your targets and weekly check-in are ready too.</Text>
+                  <Text style={styles.seqSub}>Your targets and weekly check-in are ready too.</Text>
                   <View style={styles.seqPayoffCta}>
                     <StepContinue title="See my plan" onPress={seePlan} />
                   </View>
@@ -3479,8 +3483,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
     }
 
     return (
-      <SafeAreaView key="step-8" style={[styles.safe, live.safe]}>
-        <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
+      <SafeAreaView key="step-8" style={styles.safe}>
+        <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
           <ProOnboardingHeader
             step={step} coaching={coachingMode}
             title="Your reminders"
@@ -3495,18 +3499,18 @@ export default function ProOnboardingScreen({ navigation, route }) {
             onBack={goBack}
           />
 
-          <View style={[styles.coachCard, live.coachCard]}>
+          <View style={styles.coachCard}>
             <View style={styles.coachCardHead}>
               <Icon name="git-branch-outline" role="row" color={t.colors.textMuted} />
-              <Text style={[styles.coachCardTitle, live.coachCardTitle]}>How your coaching works</Text>
+              <Text style={styles.coachCardTitle}>How your coaching works</Text>
             </View>
-            <Text style={[styles.coachCardBody, live.coachCardBody]}>
+            <Text style={styles.coachCardBody}>
               Volyume uses your morning weigh-ins and weekly check-in to shape coaching. Food logging helps refine it, and the app stays cautious when data is missing.
             </Text>
           </View>
 
           <View style={styles.section}>
-            <Text style={[styles.fieldLabel, live.fieldLabel]}>Coaching reminders</Text>
+            <Text style={styles.fieldLabel}>Coaching reminders</Text>
             <View accessibilityRole="radiogroup" accessibilityLabel="Would you like reminders?">
               {[
                 { value: true, label: 'Yes, remind me' },
@@ -3529,15 +3533,15 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 arrives as the expected consequence of a choice already
                 explained above it. */}
             {weightOfferAllowed && remindersWanted !== false ? (
-              <Text style={[styles.fieldHint, live.fieldHint]}>{remindersOffLine}If you say yes, pick a morning time, and your phone will ask to allow notifications when you continue. Change them any time in your coaching reminder settings.</Text>
+              <Text style={styles.fieldHint}>{remindersOffLine}If you say yes, pick a morning time, and your phone will ask to allow notifications when you continue. Change them any time in your coaching reminder settings.</Text>
             ) : (
-              <Text style={[styles.fieldHint, live.fieldHint]}>{remindersOffLine}Pick a weekly check-in day. If you say yes, your phone will ask to allow notifications when you continue. Change it any time in your coaching reminder settings.</Text>
+              <Text style={styles.fieldHint}>{remindersOffLine}Pick a weekly check-in day. If you say yes, your phone will ask to allow notifications when you continue. Change it any time in your coaching reminder settings.</Text>
             )}
 
             {/* What the phone will show, before it asks: the sent words, rest alert first. */}
             {remindersWanted !== false ? (
-              <View style={[styles.notifSection, live.notifSection]} testID="notification-preview">
-                <Text style={[styles.notifTitle, live.notifTitle]}>What the notifications look like</Text>
+              <View style={styles.notifSection} testID="notification-preview">
+                <Text style={styles.notifTitle}>What the notifications look like</Text>
                 {[
                   { ...REST_PREVIEW, when: 'When a rest ends in a workout' },
                   weightOfferAllowed ? { ...MORNING_PREVIEW, when: morningHour != null ? `Every morning at ${morningShift.shifted ? clockWords(morningShift) : fmt12(morningHour)}` : 'Every morning at the time you pick' } : null,
@@ -3545,26 +3549,26 @@ export default function ProOnboardingScreen({ navigation, route }) {
                   safety.known && !safety.calm ? { ...CHECKIN_PREVIEW, when: `${DAYS[checkinDay]}s at ${checkinAt}` } : null,
                 ].filter(Boolean).map((n) => (
                   <View key={n.title} accessible accessibilityLabel={`${n.title}. ${n.body} ${n.when}.`}>
-                    <Text style={[styles.fieldLabel, live.fieldLabel]}>{n.title}</Text>
-                    <Text style={[styles.notifSub, live.notifSub]}>{n.body}</Text>
-                    <Text style={[styles.notifSub, live.notifSub]}>{n.when}</Text>
+                    <Text style={styles.fieldLabel}>{n.title}</Text>
+                    <Text style={styles.notifSub}>{n.body}</Text>
+                    <Text style={styles.notifSub}>{n.when}</Text>
                   </View>
                 ))}
               </View>
             ) : null}
 
             {weightOfferAllowed && remindersWanted !== false ? (
-            <View style={[styles.notifSection, live.notifSection]}>
+            <View style={styles.notifSection}>
               <View style={styles.notifHeader}>
                 <Icon name="scale-outline" role="row" color={t.colors.textMuted} />
                 <View style={styles.notifCopy}>
-                  <Text style={[styles.notifTitle, live.notifTitle]}>Morning weight reminder</Text>
+                  <Text style={styles.notifTitle}>Morning weight reminder</Text>
                   {/* C5-P28-03 (D96): a second daily weight prompt (19:30) is
                       laid alongside this one and was named on no screen the
                       user could reach. It is named here, where the morning
                       prompt is chosen. Nothing about what is scheduled
                       changes. */}
-                  <Text style={[styles.notifSub, live.notifSub]}>
+                  <Text style={styles.notifSub}>
                     A quick morning weigh-in gives a cleaner trend than occasional scale checks. If the morning gets away from you, a quiet backstop at 7.30 pm offers one more chance that day.
                   </Text>
                   {/* F-144: the reminders are optional now, so the old
@@ -3573,7 +3577,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
               </View>
 
               <View style={styles.timeRow}>
-                <Text style={[styles.timeLabel, live.timeLabel]}>Remind me at</Text>
+                <Text style={styles.timeLabel}>Remind me at</Text>
                 <View accessibilityRole="radiogroup" accessibilityLabel="Morning weight reminder time">
                 <ScrollView
                   horizontal
@@ -3596,26 +3600,26 @@ export default function ProOnboardingScreen({ navigation, route }) {
               </View>
               {/* C5-P28-01 (D96): the effective time, not just the picked one. */}
               {morningShift.shifted ? (
-                <Text style={[styles.notifSub, live.notifSub]}>
+                <Text style={styles.notifSub}>
                   Quiet hours currently run to {fmt12(morningShift.hour)}, so this reminder will arrive then. You can change quiet hours in Settings, Notifications.
                 </Text>
               ) : null}
             </View>
             ) : null}
 
-            <View style={[styles.notifSection, live.notifSection]}>
+            <View style={styles.notifSection}>
               <View style={styles.notifHeader}>
                 <Icon name="calendar-outline" role="row" color={t.colors.textMuted} />
                 <View style={styles.notifCopy}>
-                  <Text style={[styles.notifTitle, live.notifTitle]}>{holdHyphens('Weekly check-in reminder')}</Text>
-                  <Text style={[styles.notifSub, live.notifSub]}>
+                  <Text style={styles.notifTitle}>{holdHyphens('Weekly check-in reminder')}</Text>
+                  <Text style={styles.notifSub}>
                     Pick the day you are most likely to review training, food and recovery honestly.
                   </Text>
                 </View>
               </View>
 
               <View style={styles.timeRow}>
-                <Text style={[styles.timeLabel, live.timeLabel]}>Check in on</Text>
+                <Text style={styles.timeLabel}>Check in on</Text>
                 <View accessibilityRole="radiogroup" accessibilityLabel="Weekly check-in day">
                 <ScrollView
                   horizontal
@@ -3637,9 +3641,9 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 </View>
               </View>
               <View style={styles.measuredRow}>
-                <Text style={[styles.recNote, live.recNote]}>Recommended: Sunday</Text>
+                <Text style={styles.recNote}>Recommended: Sunday</Text>
               </View>
-              <Text style={[styles.notifSub, live.notifSub]}>
+              <Text style={styles.notifSub}>
                 The day you pick is when your coach reviews your week.{remindersWanted !== false && safety.known && !safety.calm ? ` With reminders on, one arrives at ${checkinAt} that day, the first at least ${FIRST_CHECKIN_MIN_DAYS} days from now.` : ''}
               </Text>
             </View>
@@ -3650,7 +3654,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
               An explicit answer; nothing is pre-selected. */}
           {coachingMode ? (
             <View style={styles.section}>
-              <Text style={[styles.wpLabel, live.wpLabel]}>Your plan</Text>
+              <Text style={styles.wpLabel}>Your plan</Text>
               {[
                 { value: 'keep', label: 'Keep my current plan and turn on weekly coaching around it' },
                 { value: 'rebuild', label: 'Build a new plan from my details' },
@@ -3666,13 +3670,13 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 />
               ))}
               {planChoiceAttempted && !planChoice ? (
-                <Text style={[styles.continueHint, live.continueHint]}>Still needed: keep your plan or build a new one.</Text>
+                <Text style={styles.continueHint}>Still needed: keep your plan or build a new one.</Text>
               ) : null}
             </View>
           ) : null}
 
           {reminderChoicesAttempted && Object.keys(validateReminderChoices()).length ? (
-            <Text style={[styles.continueHint, live.continueHint]}>
+            <Text style={styles.continueHint}>
               {`Still needed: ${[validateReminderChoices().hour ? 'a morning reminder time' : null, validateReminderChoices().day ? 'a check-in day' : null].filter(Boolean).join(' and ')}.`}
             </Text>
           ) : null}
@@ -3709,208 +3713,192 @@ export default function ProOnboardingScreen({ navigation, route }) {
 
 // Spacing, on the scale only (0 1 2 4 6 8 12 16 24 32 48): ONE value from a label
 // (or its hint) to its field, `spacing.sm`; ONE value between fields,
-// `spacing.xl` (F-034). Type and colour live in buildLiveStyles below, read from
+// `spacing.xl` (F-034). Type and colour are read from
 // the design roles, so nothing here names a size, a weight or a colour. A group,
 // a card and the build card are the borderless grey panel; the only boxed edges
 // left are the ones the shared parts draw (inputs, the selected option).
-const styles = StyleSheet.create({
-  planChoiceRow: { alignSelf: 'stretch', marginTop: spacing.xs },
-  safe: { flex: 1 },
-  scroll: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.xxxl },
+function buildStyles(t) {
+  const c = t.colors;
+  return StyleSheet.create({
+    planChoiceRow: { alignSelf: 'stretch', marginTop: spacing.xs },
+    safe: { flex: 1, backgroundColor: c.background },
+    scroll: { flexGrow: 1, paddingTop: spacing.xl, paddingBottom: spacing.xxxl, paddingHorizontal: t.screenPadding },
 
-  // Header
-  headerBlock: { marginBottom: spacing.lg },
-  brandRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  progressTrack: {
-    height: 3, borderRadius: radius.hair,
-    overflow: 'hidden', marginBottom: spacing.sm,
-  },
-  progressFill: { height: '100%', borderRadius: radius.hair },
+    // Header
+    headerBlock: { marginBottom: spacing.lg },
+    brandRow: {
+      flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+      marginBottom: spacing.md,
+    },
+    progressTrack: {
+      height: 3,
+      borderRadius: radius.hair,
+      overflow: 'hidden',
+      marginBottom: spacing.sm,
+      backgroundColor: c.border,
+      ...(t.resolvedTheme === 'light' ? { height: spacing.xs2, backgroundColor: c.surface3 } : null),
+    },
+    progressFill: { height: '100%', borderRadius: radius.hair, backgroundColor: c.primary },
 
-  stepCount: { marginBottom: spacing.xs },
-  stepTitle: { marginBottom: spacing.sm },
-  stepSub: {},
-  stepMeta: { marginTop: spacing.sm },
+    stepCount: { marginBottom: spacing.xs, ...role('detail', c.textMuted) },
+    stepTitle: { marginBottom: spacing.sm },
+    stepSub: { ...role('sub', c.textSecondary) },
+    stepMeta: { marginTop: spacing.sm, ...role('detail', c.textMuted) },
 
-  // COMP-013 plan setup sequence (replaces the step-5 button spinner).
-  seqScroll: {
-    flexGrow: 1,
-    padding: spacing.xl,
-    justifyContent: 'center',
-  },
-  seqWrap: { width: '100%', gap: spacing.lg },
-  // D147: a grey panel with no edge; its size is fixed from the first frame
-  // (see the render note).
-  seqPanel: {
-    borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
-    padding: spacing.lg,
-  },
-  seqHeading: { marginBottom: spacing.xs },
-  seqSub: {},
-  seqList: { gap: spacing.xs, marginTop: spacing.lg },
-  seqRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: 34,
-  },
-  seqIcon: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
-  seqIconCentre: { alignItems: 'center', justifyContent: 'center' },
-  seqDot: { width: 8, height: 8, borderRadius: circle(8) },
-  seqLine: { flex: 1 },
-  // The payoff sits under the stage content at zero opacity until it is
-  // revealed, inside the same padding, so it can never change the card.
-  seqPayoff: {
-    position: 'absolute', left: spacing.lg, right: spacing.lg, top: spacing.lg,
-  },
-  seqEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },
-  seqEyebrow: {},
-  seqPlanLines: { gap: spacing.xxs, marginTop: spacing.sm, marginBottom: spacing.md },
-  seqPlanLine: {},
-  seqPayoffCta: { marginTop: spacing.lg },
+    // COMP-013 plan setup sequence (replaces the step-5 button spinner).
+    seqScroll: {
+      flexGrow: 1,
+      padding: spacing.xl,
+      justifyContent: 'center',
+    },
+    seqWrap: { width: '100%', gap: spacing.lg },
+    // D147: a grey panel with no edge; its size is fixed from the first frame
+    // (see the render note).
+    seqPanel: {
+      borderRadius: redesignTokens.round.panel,
+      borderWidth: redesignTokens.color.panelEdgeWidth,
+      borderColor: redesignTokens.color.panelEdge,
+      padding: spacing.lg,
+      backgroundColor: c.surface,
+    },
+    seqHeading: { marginBottom: spacing.xs, ...role('section', c.textPrimary) },
+    seqSub: { ...role('sub', c.textSecondary) },
+    seqList: { gap: spacing.xs, marginTop: spacing.lg },
+    seqRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      minHeight: 34,
+    },
+    seqIcon: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
+    seqIconCentre: { alignItems: 'center', justifyContent: 'center' },
+    seqDot: { width: 8, height: 8, borderRadius: circle(8), backgroundColor: c.textMuted },
+    seqLine: { flex: 1, ...role('body', c.textPrimary) },
+    // The payoff sits under the stage content at zero opacity until it is
+    // revealed, inside the same padding, so it can never change the card.
+    seqPayoff: {
+      position: 'absolute', left: spacing.lg, right: spacing.lg, top: spacing.lg,
+    },
+    seqEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },
+    seqEyebrow: { ...role('eyebrow', c.textPrimary) },
+    seqPlanLines: { gap: spacing.xxs, marginTop: spacing.sm, marginBottom: spacing.md },
+    seqPlanLine: { ...role('body', c.textPrimary) },
+    seqPayoffCta: { marginTop: spacing.lg },
 
-  // Back affordance, inline at the left of the brand row so it reads as part of
-  // the header chrome instead of floating above the logo. Negative left margin
-  // pulls the chevron to the content edge so it lines up with the page padding.
-  brandBack: { marginLeft: -spacing.xs, marginRight: spacing.xxs },
-  headerSkip: { marginLeft: 'auto' },
+    // Back affordance, inline at the left of the brand row so it reads as part of
+    // the header chrome instead of floating above the logo. Negative left margin
+    // pulls the chevron to the content edge so it lines up with the page padding.
+    brandBack: { marginLeft: -spacing.xs, marginRight: spacing.xxs },
+    headerSkip: { marginLeft: 'auto' },
 
-  // Sections / inputs
-  section: { marginBottom: spacing.xl },
-  sectionLast: { marginBottom: 0 },
-  // Audit #104: a Dropdown already carries its own 24 below, so the section
-  // round it adds none (it used to stack to a 48 to 50 px gap between fields).
-  dropdownSection: {},
-  questionGroup: {
-    borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
-    padding: spacing.lg,
-    marginBottom: spacing.xl,
-  },
-  questionGroupHead: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-    marginBottom: spacing.lg,
-  },
-  questionGroupCopy: { flex: 1, minWidth: 0 },
-  questionGroupTitle: { marginBottom: spacing.xxs },
-  questionGroupSub: {},
-  continueHint: {
-    textAlign: 'center',
-    marginTop: -spacing.sm,
-    marginBottom: spacing.md,
-  },
-  fieldLabel: { marginBottom: spacing.sm },
-  fieldHint: { marginBottom: spacing.sm },
-  // A label with its info control beside it: the row carries the label-to-field
-  // gap, so the text inside it carries none.
-  labelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs, marginBottom: spacing.sm },
-  labelRowText: { marginBottom: 0, flexShrink: 1 },
-  // A3: provisional energy line under the focus dropdown (step 5).
-  measuredRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
-  // Protein target collapsible (step 3). Collapsed by default, the header
-  // shows the chosen tier; expanding reveals the three tiers to pick from.
-  proteinHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
-  proteinCopy: { flex: 1, minWidth: 0 },
-  proteinOptions: { marginTop: spacing.sm, gap: spacing.sm },
-  // An option row: its box is the shared selected grammar, drawn by ChoiceRow.
-  choiceRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64 },
-  choiceCopy: { flex: 1, minWidth: 0, gap: spacing.xxs },
-  proteinOptTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  proteinOptLabel: {},
-  proteinOptRange: {},
-  proteinOptDesc: {},
-  recNote: {},
+    // Sections / inputs
+    section: { marginBottom: spacing.xl },
+    sectionLast: { marginBottom: 0 },
+    // Audit #104: a Dropdown already carries its own 24 below, so the section
+    // round it adds none (it used to stack to a 48 to 50 px gap between fields).
+    dropdownSection: {},
+    questionGroup: {
+      borderRadius: redesignTokens.round.panel,
+      borderWidth: redesignTokens.color.panelEdgeWidth,
+      borderColor: redesignTokens.color.panelEdge,
+      padding: spacing.lg,
+      marginBottom: spacing.xl,
+      backgroundColor: c.surface,
+    },
+    questionGroupHead: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.md,
+      marginBottom: spacing.lg,
+    },
+    questionGroupCopy: { flex: 1, minWidth: 0 },
+    questionGroupTitle: { marginBottom: spacing.xxs, ...role('labelStrong', c.textPrimary) },
+    questionGroupSub: { ...role('detail', c.textSecondary) },
+    continueHint: {
+      textAlign: 'center',
+      marginTop: -spacing.sm,
+      marginBottom: spacing.md,
+      ...role('detail', c.textSecondary),
+    },
+    fieldLabel: { marginBottom: spacing.sm, ...role('label', c.textPrimary) },
+    fieldHint: { marginBottom: spacing.sm, ...role('detail', c.textMuted) },
+    // A label with its info control beside it: the row carries the label-to-field
+    // gap, so the text inside it carries none.
+    labelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs, marginBottom: spacing.sm },
+    labelRowText: { marginBottom: 0, flexShrink: 1 },
+    // A3: provisional energy line under the focus dropdown (step 5).
+    measuredRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
+    // Protein target collapsible (step 3). Collapsed by default, the header
+    // shows the chosen tier; expanding reveals the three tiers to pick from.
+    proteinHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
+    proteinCopy: { flex: 1, minWidth: 0 },
+    proteinOptions: { marginTop: spacing.sm, gap: spacing.sm },
+    // An option row: its box is the shared selected grammar, drawn by ChoiceRow.
+    choiceRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64 },
+    choiceCopy: { flex: 1, minWidth: 0, gap: spacing.xxs },
+    proteinOptTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
+    proteinOptLabel: { ...role('labelStrong', c.textPrimary) },
+    proteinOptRange: { ...role('detail', c.textMuted) },
+    proteinOptDesc: { ...role('detail', c.textSecondary) },
+    recNote: { ...role('detail', c.textMuted) },
 
-  // Weak-point selector (step 3). Chip grid, division-scoped options.
-  wpSection: { marginBottom: spacing.xl },
-  wpLabel: { marginBottom: spacing.xs },
-  wpOptional: {},
-  wpHint: { marginBottom: spacing.sm },
-  wpGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+    // Weak-point selector (step 3). Chip grid, division-scoped options.
+    wpSection: { marginBottom: spacing.xl },
+    wpLabel: { marginBottom: spacing.xs, ...role('label', c.textPrimary) },
+    wpOptional: { ...role('body', c.textMuted) },
+    wpHint: { marginBottom: spacing.sm, ...role('detail', c.textMuted) },
+    wpGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
 
-  // D146: a unit picker sits above its inputs; paired inputs share the row
-  // equally, whichever pair it is, so every box on the step is the same box.
-  pairRow: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.sm },
-  pairHalf: { flex: 1 },
-  pairFull: { flex: 1 },
+    // D146: a unit picker sits above its inputs; paired inputs share the row
+    // equally, whichever pair it is, so every box on the step is the same box.
+    pairRow: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.sm },
+    pairHalf: { flex: 1 },
+    pairFull: { flex: 1 },
 
-  // Notifications
-  notifSection: {
-    borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
-    padding: spacing.lg, marginBottom: spacing.md,
-  },
-  notifHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  notifCopy: { flex: 1, minWidth: 0 },
-  notifTitle: { marginBottom: spacing.xxs },
-  notifSub: {},
+    // Notifications
+    notifSection: {
+      borderRadius: redesignTokens.round.panel,
+      borderWidth: redesignTokens.color.panelEdgeWidth,
+      borderColor: redesignTokens.color.panelEdge,
+      padding: spacing.lg,
+      marginBottom: spacing.md,
+      backgroundColor: c.surface,
+    },
+    notifHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+    notifCopy: { flex: 1, minWidth: 0 },
+    notifTitle: { marginBottom: spacing.xxs, ...role('labelStrong', c.textPrimary) },
+    notifSub: { ...role('detail', c.textMuted) },
 
-  coachCard: {
-    borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
-    padding: spacing.lg, marginBottom: spacing.xl,
-  },
-  coachCardHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm },
-  coachCardTitle: {},
-  coachCardBody: {},
+    coachCard: {
+      borderRadius: redesignTokens.round.panel,
+      borderWidth: redesignTokens.color.panelEdgeWidth,
+      borderColor: redesignTokens.color.panelEdge,
+      padding: spacing.lg,
+      marginBottom: spacing.xl,
+      backgroundColor: c.surface,
+    },
+    coachCardHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm },
+    coachCardTitle: { ...role('labelStrong', c.textPrimary) },
+    coachCardBody: { ...role('sub', c.textSecondary) },
 
-  timeRow: { marginTop: spacing.md },
-  timeLabel: { marginBottom: spacing.sm },
-  hourScroll: { flexGrow: 0 },
-  hourScrollContent: { gap: spacing.xs, paddingRight: spacing.sm },
+    timeRow: { marginTop: spacing.md },
+    timeLabel: { marginBottom: spacing.sm, ...role('detail', c.textMuted) },
+    hourScroll: { flexGrow: 0 },
+    hourScrollContent: { gap: spacing.xs, paddingRight: spacing.sm },
 
-  // The one main action and the quiet one under it.
-  cta: { marginBottom: spacing.md },
-  finishLater: { marginBottom: spacing.md, alignItems: 'center' },
-  finishLaterButton: { minHeight: touchTarget.minimum },
-  oauthBusy: { alignItems: 'center', paddingVertical: spacing.lg },
-});
+    // The one main action and the quiet one under it.
+    cta: { marginBottom: spacing.md },
+    finishLater: { marginBottom: spacing.md, alignItems: 'center' },
+    finishLaterButton: { minHeight: touchTarget.minimum },
+    oauthBusy: { alignItems: 'center', paddingVertical: spacing.lg },
+
+    seqLineCurrent: role('labelStrong', c.textPrimary),
+  });
+}
 
 // The type and colour of every style above, read from the live theme and the
 // design roles (src/styles/designRole.js) so the screen carries no static
 // island under a theme change and names no size or weight itself (F-327). The
 // role carries its face, size and line height; only the colour is chosen here.
 const role = (name, color) => StyleSheet.flatten(designRole(name, color).style);
-function buildLiveStyles(t) {
-  const c = t.colors;
-  return {
-    scroll: { paddingHorizontal: t.screenPadding },
-    safe: { backgroundColor: c.background },
-    // Light (audit T-017): a 6 dp bar on the grey track step, the ink fill clear on it (dark keeps its 3 dp bar).
-    progressTrack: { backgroundColor: c.border, ...(t.resolvedTheme === 'light' ? { height: spacing.xs2, backgroundColor: c.surface3 } : null) },
-    progressFill: { backgroundColor: c.primary },
-    stepCount: role('detail', c.textMuted),
-    stepSub: role('sub', c.textSecondary),
-    stepMeta: role('detail', c.textMuted),
-    seqPanel: { backgroundColor: c.surface },
-    seqHeading: role('section', c.textPrimary),
-    seqSub: role('sub', c.textSecondary),
-    seqLine: role('body', c.textPrimary),
-    seqLineCurrent: role('labelStrong', c.textPrimary),
-    seqDot: { backgroundColor: c.textMuted },
-    seqEyebrow: role('eyebrow', c.textPrimary),
-    seqPlanLine: role('body', c.textPrimary),
-    questionGroup: { backgroundColor: c.surface },
-    questionGroupTitle: role('labelStrong', c.textPrimary),
-    questionGroupSub: role('detail', c.textSecondary),
-    continueHint: role('detail', c.textSecondary),
-    fieldLabel: role('label', c.textPrimary),
-    fieldHint: role('detail', c.textMuted),
-    proteinOptLabel: role('labelStrong', c.textPrimary),
-    proteinOptRange: role('detail', c.textMuted),
-    proteinOptDesc: role('detail', c.textSecondary),
-    recNote: role('detail', c.textMuted),
-    wpLabel: role('label', c.textPrimary),
-    wpOptional: role('body', c.textMuted),
-    wpHint: role('detail', c.textMuted),
-    notifSection: { backgroundColor: c.surface },
-    notifTitle: role('labelStrong', c.textPrimary),
-    notifSub: role('detail', c.textMuted),
-    coachCard: { backgroundColor: c.surface },
-    coachCardTitle: role('labelStrong', c.textPrimary),
-    coachCardBody: role('sub', c.textSecondary),
-    timeLabel: role('detail', c.textMuted),
-  };
-}
+

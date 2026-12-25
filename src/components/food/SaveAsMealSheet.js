@@ -11,9 +11,10 @@ import BottomSheet from '../BottomSheet';
 import SectionLabel from '../SectionLabel';
 import TextField from '../TextField';
 import Button from '../Button';
-import { colors, spacing, radius, type, fontSize } from '../../styles/theme';
+import { spacing, radius } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { plural } from '../../lib/displayFormat';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 // "{n} entries saved together. Give the meal a name."
 export function saveMealHint(count) {
@@ -25,7 +26,7 @@ export default function SaveAsMealSheet({
   visible, count = 0, name = '', onChangeName, onClose, onSave, busy = false,
 }) {
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const canSave = !!name.trim() && !busy;
   return (
     <BottomSheet
@@ -35,10 +36,10 @@ export default function SaveAsMealSheet({
       accessibilityLabel="Save as meal"
     >
       <SectionLabel heading style={styles.title}>Save as meal</SectionLabel>
-      <Text style={[styles.hint, live.hint]}>{saveMealHint(count)}</Text>
+      <Text style={styles.hint}>{saveMealHint(count)}</Text>
       <TextField
         fieldStyle={styles.inputField}
-        inputStyle={[styles.input, live.input]}
+        inputStyle={styles.input}
         value={name}
         onChangeText={onChangeName}
         placeholder="e.g. My breakfast"
@@ -56,7 +57,7 @@ export default function SaveAsMealSheet({
           size="sm"
           fullWidth={false}
           style={styles.btn}
-          textStyle={[styles.btnText, live.btnText]}
+          textStyle={styles.btnText}
           onPress={onClose}
           disabled={busy}
           accessibilityLabel="Cancel"
@@ -66,7 +67,7 @@ export default function SaveAsMealSheet({
           size="sm"
           fullWidth={false}
           style={styles.btn}
-          textStyle={[styles.btnTextPrimary, live.btnTextPrimary]}
+          textStyle={styles.btnTextPrimary}
           onPress={onSave}
           disabled={!canSave}
           disabledReason={!name.trim() && !busy ? 'Add a name to save' : undefined}
@@ -79,35 +80,22 @@ export default function SaveAsMealSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  title: {
-    paddingHorizontal: spacing.sm, paddingTop: spacing.xs, paddingBottom: spacing.sm,
-  },
-  hint: {
-    ...type.bodySm, color: colors.textMuted,
-    paddingHorizontal: spacing.sm, paddingBottom: spacing.md,
-  },
-  inputField: { borderRadius: radius.md, marginHorizontal: spacing.sm },
-  input: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    fontSize: fontSize.md,
-  },
-  actions: {
-    flexDirection: 'row', justifyContent: 'flex-end',
-    marginTop: spacing.md, gap: spacing.sm,
-  },
-  btn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.md },
-  btnText: { ...type.body, color: colors.textPrimary },
-  btnTextPrimary: { ...type.label, color: colors.textPrimary },
-});
-
-// The tree's frozen-plus-live pattern: colour- and type-bearing keys only.
-function buildLiveStyles(t) {
-  return {
-    hint: { ...t.type.bodySm, color: t.colors.textMuted },
-    input: { fontSize: t.fontSize.md },
+function buildStyles(t) {
+  return StyleSheet.create({
+    title: {
+      paddingHorizontal: spacing.sm, paddingTop: spacing.xs, paddingBottom: spacing.sm,
+    },
+    hint: { paddingHorizontal: spacing.sm, paddingBottom: spacing.md, ...t.type.bodySm, color: t.colors.textMuted },
+    inputField: { borderRadius: radius.md, marginHorizontal: spacing.sm },
+    input: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, fontSize: t.fontSize.md },
+    actions: {
+      flexDirection: 'row', justifyContent: 'flex-end',
+      marginTop: spacing.md, gap: spacing.sm,
+    },
+    btn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.md },
     btnText: { ...t.type.body, color: t.colors.textPrimary },
     btnTextPrimary: { ...t.type.label, color: t.colors.textPrimary },
-  };
+  });
 }
+
+

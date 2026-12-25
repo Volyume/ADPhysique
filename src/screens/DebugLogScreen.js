@@ -4,7 +4,7 @@ import { View, ScrollView, StyleSheet, TouchableOpacity, Share, useWindowDimensi
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, fontWeight, spacing, radius, type, fontFamily, redesignTokens } from '../styles/theme';
+import { fontWeight, spacing, radius, fontFamily, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
@@ -16,6 +16,7 @@ import { SkeletonRow } from '../components/Skeleton';
 import { getRecentErrors, clearErrors, exportErrorsAsText, getCrashLog, clearCrashLog, logInfo } from '../lib/errorLog';
 import { diagnoseSyncConflicts } from '../lib/database';
 import useAppStore from '../store/useAppStore';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // Errors auto-ship to Sentry (configured in App.js). This screen is the
 // on-device viewer for the last 200 buffered events, useful when a
@@ -39,7 +40,7 @@ export default function DebugLogScreen() {
   const largeText = useStackAtLargeText();
   const narrow = redesignTokens.space.pageSide(width) < redesignTokens.space.xl;
   const chipColumns = narrow || largeText ? 2 : 4;
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -103,7 +104,7 @@ export default function DebugLogScreen() {
   const counts = entries.reduce((acc, e) => { acc[e.level] = (acc[e.level] || 0) + 1; return acc; }, {});
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <PageHeader>
         <BackHeader
           title="Debug logs"
@@ -145,12 +146,12 @@ export default function DebugLogScreen() {
 
       <ScrollView style={styles.scroll} contentContainerStyle={[styles.scrollContent, { paddingHorizontal: t.screenPadding }]}>
         {crash && (
-          <View style={[styles.crashCard, live.crashCard]}>
-            <Text style={[styles.crashTitle, live.crashTitle]}>Most recent fatal crash</Text>
-            <Text style={[styles.crashWhen, live.crashWhen]}>{new Date(crash.ts).toLocaleString()}</Text>
-            <Text style={[styles.crashMsg, live.crashMsg]} selectable>{crash.message}</Text>
+          <View style={styles.crashCard}>
+            <Text style={styles.crashTitle}>Most recent fatal crash</Text>
+            <Text style={styles.crashWhen}>{new Date(crash.ts).toLocaleString()}</Text>
+            <Text style={styles.crashMsg} selectable>{crash.message}</Text>
             {crash.stack ? (
-              <Text style={[styles.crashStack, live.crashStack]} selectable>{crash.stack.slice(0, 1200)}</Text>
+              <Text style={styles.crashStack} selectable>{crash.stack.slice(0, 1200)}</Text>
             ) : null}
           </View>
         )}
@@ -173,16 +174,16 @@ export default function DebugLogScreen() {
         )}
 
         {filtered.map((e, i) => (
-          <View key={`${e.ts}-${i}`} style={[styles.entry, live.entry, buildLevelStyle(t, e.level)]}>
+          <View key={`${e.ts}-${i}`} style={[styles.entry, buildLevelStyle(t, e.level)]}>
             <View style={styles.entryHeader}>
-              <Text style={[styles.entryLevel, live.entryLevel, buildLevelLabelStyle(t, e.level)]}>{e.level}</Text>
-              <Text style={[styles.entryScope, live.entryScope]}>{e.scope}</Text>
-              <Text style={[styles.entryWhen, live.entryWhen]}>{formatWhen(e.ts)}</Text>
+              <Text style={[styles.entryLevel, buildLevelLabelStyle(t, e.level)]}>{e.level}</Text>
+              <Text style={styles.entryScope}>{e.scope}</Text>
+              <Text style={styles.entryWhen}>{formatWhen(e.ts)}</Text>
             </View>
-            <Text style={[styles.entryMessage, live.entryMessage]} selectable>{e.message}</Text>
-            {e.context ? <Text style={[styles.entryContext, live.entryContext]} selectable>ctx: {e.context}</Text> : null}
+            <Text style={styles.entryMessage} selectable>{e.message}</Text>
+            {e.context ? <Text style={styles.entryContext} selectable>ctx: {e.context}</Text> : null}
             {e.stack ? (
-              <Text style={[styles.entryStack, live.entryStack]} selectable numberOfLines={6}>{e.stack}</Text>
+              <Text style={styles.entryStack} selectable numberOfLines={6}>{e.stack}</Text>
             ) : null}
           </View>
         ))}
@@ -214,54 +215,64 @@ function buildLevelLabelStyle(t, level) {
   return { color: t.colors.textSecondary };
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  toolbar: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
-  filterRow: { flex: 1 },
-  // Round 8 (LQ8-001): at large text the trio stacks full width (the kit's 1.3 rule), so "Sync diag" wrapping to two lines no longer makes it taller than its neighbours.
-  actionCell: { flex: 1 },
-  actionsStacked: { flexDirection: 'column' },
-  actionCellStacked: { flex: 0, alignSelf: 'stretch' },
-  actionsRow: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
-  scroll: { flex: 1 },
-  scrollContent: { padding: spacing.lg, paddingTop: 0, gap: spacing.sm, paddingBottom: spacing.xxl },
-  crashCard: { backgroundColor: colors.errorBg, borderRadius: radius.md, borderWidth: 1, borderColor: colors.error, padding: spacing.md, gap: spacing.xs, marginBottom: spacing.sm },
-  crashTitle: { color: colors.error, fontSize: fontSize.sm, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold },
-  crashWhen: { ...type.num('caption'), color: colors.textMuted },
-  crashMsg: { ...type.label, color: colors.textPrimary },
-  crashStack: { color: colors.textSecondary, fontSize: fontSize.xs, fontFamily: 'monospace' },
-  loadingStack: { gap: spacing.sm },
-  entry: { backgroundColor: colors.surface, borderRadius: radius.md, borderLeftWidth: 3, padding: spacing.md, gap: spacing.xs },
-  entryHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  entryLevel: { fontSize: fontSize.xs, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, textTransform: 'uppercase', minWidth: 44 },
-  entryScope: { color: colors.textSecondary, fontSize: fontSize.xs, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium, flex: 1 },
-  entryWhen: { ...type.num('caption'), color: colors.textMuted },
-  entryMessage: { color: colors.textPrimary, fontSize: fontSize.sm },
-  entryContext: { color: colors.textMuted, fontSize: fontSize.xs, fontFamily: 'monospace' },
-  entryStack: { color: colors.textMuted, fontSize: fontSize.xs, fontFamily: 'monospace' },
-});
-
-// CP-10 batch F (2026-07-11): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/gap/padding/borderWidth/fontFamily, no token) are correctly
-// omitted -- there is nothing to unfreeze for them. Same pattern as
-// AddCustomFoodScreen.js's buildLiveStyles (batch D).
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    crashCard: { backgroundColor: t.colors.errorBg, borderColor: t.colors.error },
-    crashTitle: { color: t.colors.error, fontSize: t.fontSize.sm },
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    toolbar: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+    filterRow: { flex: 1 },
+    // Round 8 (LQ8-001): at large text the trio stacks full width (the kit's 1.3 rule), so "Sync diag" wrapping to two lines no longer makes it taller than its neighbours.
+    actionCell: { flex: 1 },
+    actionsStacked: { flexDirection: 'column' },
+    actionCellStacked: { flex: 0, alignSelf: 'stretch' },
+    actionsRow: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+    scroll: { flex: 1 },
+    scrollContent: { padding: spacing.lg, paddingTop: 0, gap: spacing.sm, paddingBottom: spacing.xxl },
+    crashCard: {
+      borderRadius: radius.md,
+      borderWidth: 1,
+      padding: spacing.md,
+      gap: spacing.xs,
+      marginBottom: spacing.sm,
+      backgroundColor: t.colors.errorBg,
+      borderColor: t.colors.error,
+    },
+    crashTitle: {
+      fontFamily: fontFamily.bold,
+      fontWeight: fontWeight.bold,
+      color: t.colors.error,
+      fontSize: t.fontSize.sm,
+    },
     crashWhen: { ...t.type.num('caption'), color: t.colors.textMuted },
     crashMsg: { ...t.type.label, color: t.colors.textPrimary },
-    crashStack: { color: t.colors.textSecondary, fontSize: t.fontSize.xs },
-    entry: { backgroundColor: t.colors.surface },
-    entryLevel: { fontSize: t.fontSize.xs },
-    entryScope: { color: t.colors.textSecondary, fontSize: t.fontSize.xs },
+    crashStack: { fontFamily: 'monospace', color: t.colors.textSecondary, fontSize: t.fontSize.xs },
+    loadingStack: { gap: spacing.sm },
+    entry: {
+      borderRadius: radius.md,
+      borderLeftWidth: 3,
+      padding: spacing.md,
+      gap: spacing.xs,
+      backgroundColor: t.colors.surface,
+    },
+    entryHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    entryLevel: {
+      fontFamily: fontFamily.bold,
+      fontWeight: fontWeight.bold,
+      textTransform: 'uppercase',
+      minWidth: 44,
+      fontSize: t.fontSize.xs,
+    },
+    entryScope: {
+      fontFamily: fontFamily.medium,
+      fontWeight: fontWeight.medium,
+      flex: 1,
+      color: t.colors.textSecondary,
+      fontSize: t.fontSize.xs,
+    },
     entryWhen: { ...t.type.num('caption'), color: t.colors.textMuted },
     entryMessage: { color: t.colors.textPrimary, fontSize: t.fontSize.sm },
-    entryContext: { color: t.colors.textMuted, fontSize: t.fontSize.xs },
-    entryStack: { color: t.colors.textMuted, fontSize: t.fontSize.xs },
-  };
+    entryContext: { fontFamily: 'monospace', color: t.colors.textMuted, fontSize: t.fontSize.xs },
+    entryStack: { fontFamily: 'monospace', color: t.colors.textMuted, fontSize: t.fontSize.xs },
+  });
 }
+
+

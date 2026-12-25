@@ -9,13 +9,14 @@ import Text from '../Text';
 import BottomSheet from '../BottomSheet';
 import SectionLabel from '../SectionLabel';
 import * as haptics from '../../lib/haptics';
-import { colors, spacing, radius, type } from '../../styles/theme';
+import { spacing, radius } from '../../styles/theme';
 import { touchTarget } from '../../styles/layout';
 import useTheme from '../../hooks/useTheme';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 export default function DiaryMoveSheet({ visible, onClose, mealSlots = [], onMove }) {
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   return (
     <BottomSheet
       visible={visible}
@@ -32,27 +33,24 @@ export default function DiaryMoveSheet({ visible, onClose, mealSlots = [], onMov
           accessibilityRole="button"
           accessibilityLabel={`Move to ${s.label}`}
         >
-          <Text style={[styles.optionText, live.optionText]}>{s.label}</Text>
+          <Text style={styles.optionText}>{s.label}</Text>
         </TouchableOpacity>
       ))}
     </BottomSheet>
   );
 }
 
-const styles = StyleSheet.create({
-  title: {
-    paddingHorizontal: spacing.sm, paddingTop: spacing.xs, paddingBottom: spacing.sm,
-  },
-  option: {
-    minHeight: touchTarget.minimum, justifyContent: 'center',
-    paddingHorizontal: spacing.sm, borderRadius: radius.md,
-  },
-  optionText: { ...type.bodyStrong, color: colors.textPrimary },
-});
-
-// The tree's frozen-plus-live pattern: colour- and type-bearing keys only.
-function buildLiveStyles(t) {
-  return {
+function buildStyles(t) {
+  return StyleSheet.create({
+    title: {
+      paddingHorizontal: spacing.sm, paddingTop: spacing.xs, paddingBottom: spacing.sm,
+    },
+    option: {
+      minHeight: touchTarget.minimum, justifyContent: 'center',
+      paddingHorizontal: spacing.sm, borderRadius: radius.md,
+    },
     optionText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-  };
+  });
 }
+
+

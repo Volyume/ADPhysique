@@ -216,22 +216,22 @@ describe('CP-10 stage 3 (Coach half): CoachOutputScreen source guard', () => {
 
   test('both early-return SafeAreaViews (loading, load-error) carry the live style append', () => {
     const loadingBlock = SCREEN.slice(SCREEN.indexOf('// ── Loading state'), SCREEN.indexOf('// ── Load error state'));
-    expect(loadingBlock).toMatch(/<SafeAreaView style=\{\[styles\.safe, live\.safe\]\}/);
+    expect(loadingBlock).toMatch(/<SafeAreaView style=\{styles\.safe\}/);
 
     const errorStart = SCREEN.indexOf('// ── Load error state');
     const errorBlock = SCREEN.slice(errorStart, SCREEN.indexOf('// ── Insufficient data state'));
-    expect(errorBlock).toMatch(/<SafeAreaView style=\{\[styles\.safe, live\.safe\]\}/);
+    expect(errorBlock).toMatch(/<SafeAreaView style=\{styles\.safe\}/);
   });
 
-  test('buildLiveStyles derives `safe` from the live t.colors, not the frozen static import', () => {
-    const fnStart = SCREEN.indexOf('function buildLiveStyles(t) {');
+  test('buildStyles derives `safe` from the live t.colors, not a static import', () => {
+    const fnStart = SCREEN.indexOf('function buildStyles(t) {');
     expect(fnStart).toBeGreaterThan(-1);
     const fnEnd = SCREEN.indexOf('\n}', fnStart);
     const fnBody = SCREEN.slice(fnStart, fnEnd);
-    expect(fnBody).toMatch(/safe:\s*\{\s*backgroundColor:\s*t\.colors\.background\s*\}/);
+    expect(fnBody).toMatch(/safe:\s*\{[^}]*backgroundColor:\s*t\.colors\.background\s*\}/);
   });
 
-  test('the top-level screen calls useTheme() and memoises the derived live styles', () => {
-    expect(SCREEN).toMatch(/const t = useTheme\(\);\s*\n\s*const live = useMemo\(\(\) => buildLiveStyles\(t\), \[t\]\);/);
+  test('the top-level screen calls useTheme() and reads the one style layer, cached per theme', () => {
+    expect(SCREEN).toMatch(/const t = useTheme\(\);\s*\n\s*const styles = themedStyles\(buildStyles, t\);/);
   });
 });

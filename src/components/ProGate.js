@@ -6,7 +6,7 @@ import Text from './Text';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
-import { colors, fontSize, fontWeight, spacing, radius, circle, type, fontFamily } from '../styles/theme';
+import { fontWeight, spacing, radius, circle, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BottomSheet from './BottomSheet';
 import Button from './Button';
@@ -15,6 +15,7 @@ import TodaysPlateTeaser from './food/TodaysPlateTeaser';
 import { restorePurchases } from '../lib/payments/restore';
 import { track as trackEvent } from '../lib/engineTelemetry';
 import { appAlert } from './AppAlert';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // COMP-CLARITY: one benefit line per gated feature, so the lock copy matches
 // what the user actually tapped instead of the old one-size pitch (every route
@@ -68,7 +69,7 @@ function benefitFor(feature) {
 export default function ProGate({ children, feature = 'This feature', style }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   // Only subscribe to tier, the unselected destructure re-rendered every
   // ProGated subtree on every store mutation (including each rest-timer
   // tick).
@@ -98,9 +99,9 @@ export default function ProGate({ children, feature = 'This feature', style }) {
           accessibilityRole="button"
           accessibilityLabel="Upgrade to Pro"
         >
-          <View style={[styles.lockChip, live.lockChip]}>
+          <View style={styles.lockChip}>
             <Ionicons name="lock-closed" size={13} color={t.colors.onPrimary} />
-            <Text style={[styles.lockChipText, live.lockChipText]}>Pro</Text>
+            <Text style={styles.lockChipText}>Pro</Text>
           </View>
         </TouchableOpacity>
       </View>
@@ -111,14 +112,14 @@ export default function ProGate({ children, feature = 'This feature', style }) {
         accessibilityLabel={`${feature} Pro upgrade`}
       >
         <View style={styles.sheetContent}>
-          <View style={[styles.sheetIconWrap, live.sheetIconWrap]} accessibilityElementsHidden importantForAccessibility="no">
+          <View style={styles.sheetIconWrap} accessibilityElementsHidden importantForAccessibility="no">
             <Ionicons name="lock-closed-outline" size={28} color={t.colors.primary} />
           </View>
 
-          <Text style={[styles.sheetTitle, live.sheetTitle]}>{feature}</Text>
+          <Text style={styles.sheetTitle}>{feature}</Text>
           {/* COMP-CLARITY: per-feature line so the inline sheet matches what
               the user tapped, falling back to the coaching-layer pitch. */}
-          <Text style={[styles.sheetBody, live.sheetBody]}>{benefitFor(feature)}</Text>
+          <Text style={styles.sheetBody}>{benefitFor(feature)}</Text>
 
           <Button
             title="Upgrade to Pro"
@@ -148,7 +149,7 @@ export default function ProGate({ children, feature = 'This feature', style }) {
 export function ProLocked({ feature = 'This' }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const navigation = useNavigation();
   const userId = useAppStore(s => s.user?.id);
   const [restoring, setRestoring] = useState(false);
@@ -200,7 +201,7 @@ export function ProLocked({ feature = 'This' }) {
   }
 
   return (
-    <SafeAreaView style={[styles.lockedSafe, live.lockedSafe]} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.lockedSafe} edges={['top', 'left', 'right']}>
       <ScrollView
         contentContainerStyle={[styles.lockedScroll, { paddingBottom: Math.max(spacing.xl, insets.bottom + spacing.sm) }]}
         showsVerticalScrollIndicator={false}
@@ -210,13 +211,13 @@ export function ProLocked({ feature = 'This' }) {
             piece of show-don't-tell, then the CTA. The full sell (prices,
             comparison, FAQ, held-seat reassurance) lives on ProUpgrade, which
             the CTA opens, duplicating it here read as a mess. */}
-        <View style={[styles.lockedIcon, live.lockedIcon]}>
+        <View style={styles.lockedIcon}>
           <Ionicons name="lock-closed" size={28} color={t.colors.primary} />
         </View>
-        <Text style={[styles.lockedTitle, live.lockedTitle]}>{feature} is part of Pro</Text>
+        <Text style={styles.lockedTitle}>{feature} is part of Pro</Text>
         {/* COMP-CLARITY: per-feature benefit line so each Pro route explains
             why it is Pro, instead of the same coaching pitch on every lock. */}
-        <Text style={[styles.lockedBody, live.lockedBody]}>{benefitFor(feature)}</Text>
+        <Text style={styles.lockedBody}>{benefitFor(feature)}</Text>
         {/* Show-then-sell (founder decision #6): the read-only example day,
             below the headline so it reads in context. Nutrition lock only.
             The teaser LOOKS tappable (four meal cards), so the whole block is
@@ -236,12 +237,12 @@ export function ProLocked({ feature = 'This' }) {
         ) : null}
         <TouchableOpacity accessibilityRole="button"
           accessibilityLabel="Upgrade to Pro"
-          style={[styles.lockedBtn, live.lockedBtn]}
+          style={styles.lockedBtn}
           onPress={() => navigation.navigate('ProUpgrade', { source: 'pro_gate' })}
           activeOpacity={0.88}
         >
           <Ionicons name="barbell-outline" size={16} color={t.colors.onPrimary} />
-          <Text style={[styles.lockedBtnText, live.lockedBtnText]}>Upgrade to Pro</Text>
+          <Text style={styles.lockedBtnText}>Upgrade to Pro</Text>
         </TouchableOpacity>
         <TouchableOpacity accessibilityRole="button"
           accessibilityLabel="Not now"
@@ -254,14 +255,14 @@ export function ProLocked({ feature = 'This' }) {
             else navigation.navigate('HomeTab');
           }}
         >
-          <Text style={[styles.lockedBackText, live.lockedBackText]}>Not now</Text>
+          <Text style={styles.lockedBackText}>Not now</Text>
         </TouchableOpacity>
         {/* COMP-CLARITY: Play-required restore, so a reinstalled paid user can
             recover Pro from the lock without buying again. Same read-only
             entitlement path as the sheet above (lib/payments/restore); no
             purchase is made here. */}
         <TouchableOpacity
-          style={[styles.lockedRestore, live.lockedRestore]}
+          style={styles.lockedRestore}
           onPress={handleRestore}
           disabled={restoring}
           accessibilityRole="button"
@@ -272,7 +273,7 @@ export function ProLocked({ feature = 'This' }) {
               guard.test.js "restore purchase action is contained chrome"): the
               literal now reads t.colors.textSecondary, same token, live read. */}
           <Ionicons name="refresh-outline" size={14} color={t.colors.textSecondary} />
-          <Text style={[styles.lockedRestoreText, live.lockedRestoreText]}>
+          <Text style={styles.lockedRestoreText}>
             {restoring ? 'Restoring...' : 'Restore purchases'}
           </Text>
         </TouchableOpacity>
@@ -311,7 +312,7 @@ export function withReadOnlyProGuard(Component, feature, hasHistory) {
   return function GuardedScreen(props) {
     // CP-10 theming batch (component sweep, 2026-07-10): live theme.
     const t = useTheme();
-    const live = buildLiveStyles(t);
+    const styles = themedStyles(buildStyles, t);
     const tier = useAppStore(s => s.tier);
     const userId = useAppStore(s => s.user?.id);
     const isFree = tier !== 'pro';
@@ -334,7 +335,7 @@ export function withReadOnlyProGuard(Component, feature, hasHistory) {
     if (!isFree) return <Component {...props} />;
     // Plain background while the existence read settles, so a user with
     // history never sees the lock flash before their data appears.
-    if (hasData === null) return <View style={[styles.lockedSafe, live.lockedSafe]} />;
+    if (hasData === null) return <View style={styles.lockedSafe} />;
     if (!hasData) return <ProLocked feature={feature} />;
     return <Component {...props} />;
   };
@@ -346,123 +347,131 @@ export function withReadOnlyProGuard(Component, feature, hasHistory) {
 export function ProBadge({ size = 'sm' }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const isSmall = size === 'sm';
   return (
-    <View style={[styles.badge, live.badge, isSmall ? styles.badgeSm : styles.badgeMd]}>
+    <View style={[styles.badge, isSmall ? styles.badgeSm : styles.badgeMd]}>
       <Ionicons name="barbell" size={isSmall ? 8 : 10} color={t.colors.onPrimary} />
-      <Text style={[styles.badgeText, live.badgeText, isSmall ? styles.badgeTextSm : styles.badgeTextMd]}>PRO</Text>
+      <Text style={[styles.badgeText, isSmall ? styles.badgeTextSm : styles.badgeTextMd]}>PRO</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  wrapper: { position: 'relative' },
-  contentDim: { opacity: 0.35 },
-  lockOverlay: {
-    position: 'absolute', top: 0, right: 0, bottom: 0, left: 0,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  lockChip: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
-    backgroundColor: colors.primaryFill, borderRadius: radius.sm,
-    paddingHorizontal: 10, paddingVertical: 5,
-  },
-  lockChipText: { ...type.captionStrong, color: colors.onPrimary },
-
-  sheetContent: { alignItems: 'center', gap: spacing.md },
-  sheetIconWrap: {
-    width: 60, height: 60, borderRadius: circle(60),
-    backgroundColor: colors.primaryBg, alignItems: 'center', justifyContent: 'center',
-  },
-  sheetTitle: {
-    fontSize: fontSize.xl, fontFamily: fontFamily.heavy, fontWeight: fontWeight.black, color: colors.textPrimary,
-    textAlign: 'center',
-  },
-  sheetBody: {
-    fontSize: fontSize.sm, color: colors.textSecondary, textAlign: 'center', lineHeight: 21,
-  },
-  upgradeBtn: { marginTop: spacing.sm },
-
-  lockedSafe: { flex: 1, backgroundColor: colors.background },
-  lockedScroll: {
-    flexGrow: 1, alignItems: 'center', justifyContent: 'center',
-    padding: spacing.xl, gap: spacing.md,
-  },
-  lockedIcon: {
-    width: 64, height: 64, borderRadius: circle(64),
-    backgroundColor: colors.primaryBg,
-    alignItems: 'center', justifyContent: 'center',
-    marginBottom: spacing.sm,
-  },
-  lockedTitle: {
-    fontSize: fontSize.xl, fontFamily: fontFamily.heavy, fontWeight: fontWeight.black,
-    color: colors.textPrimary, textAlign: 'center',
-  },
-  lockedBody: {
-    fontSize: fontSize.sm, color: colors.textSecondary,
-    textAlign: 'center', lineHeight: 21,
-    marginBottom: spacing.sm,
-  },
-  // The example-day card sits between the benefit line and the CTA; it owns
-  // no horizontal margin, so stretch it to the scroll's padded width.
-  lockedTeaser: { alignSelf: 'stretch', marginBottom: spacing.sm },
-  lockedBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: spacing.sm, backgroundColor: colors.primaryFill,
-    borderRadius: radius.lg, paddingVertical: spacing.md + 2,
-    paddingHorizontal: spacing.xxl, alignSelf: 'stretch',
-  },
-  lockedBtnText: { fontSize: fontSize.md, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.onPrimary },
-  lockedBack: { paddingVertical: spacing.sm },
-  lockedBackText: { fontSize: fontSize.sm, color: colors.textMuted },
-  lockedRestore: {
-    minHeight: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface2,
-    paddingHorizontal: spacing.md,
-  },
-  lockedRestoreText: { ...type.caption, color: colors.textSecondary },
-
-  badge: {
-    flexDirection: 'row', alignItems: 'center', gap: 3,
-    backgroundColor: colors.primaryFill, borderRadius: 4,
-  },
-  badgeSm: { paddingHorizontal: 5, paddingVertical: spacing.xxs },
-  badgeMd: { paddingHorizontal: 7, paddingVertical: 3 },
-  badgeText: { fontFamily: fontFamily.heavy, fontWeight: fontWeight.black, color: colors.onPrimary },
-  badgeTextSm: { fontSize: fontSize.micro },
-  badgeTextMd: { fontSize: fontSize.micro },
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BottomSheet.js's buildLiveStyles. wrapper/contentDim/lockOverlay/
-// sheetContent/upgradeBtn/lockedScroll/lockedTeaser/lockedBack/badgeSm/
-// badgeMd have no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    lockChip: { backgroundColor: t.colors.primaryFill },
+function buildStyles(t) {
+  return StyleSheet.create({
+    wrapper: { position: 'relative' },
+    contentDim: { opacity: 0.35 },
+    lockOverlay: {
+      position: 'absolute', top: 0, right: 0, bottom: 0, left: 0,
+      alignItems: 'center', justifyContent: 'center',
+    },
+    lockChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      borderRadius: radius.sm,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      backgroundColor: t.colors.primaryFill,
+    },
     lockChipText: { ...t.type.captionStrong, color: t.colors.onPrimary },
-    sheetIconWrap: { backgroundColor: t.colors.primaryBg },
-    sheetTitle: { color: t.colors.textPrimary },
-    sheetBody: { color: t.colors.textSecondary },
-    lockedSafe: { backgroundColor: t.colors.background },
-    lockedIcon: { backgroundColor: t.colors.primaryBg },
-    lockedTitle: { color: t.colors.textPrimary },
-    lockedBody: { color: t.colors.textSecondary },
-    lockedBtn: { backgroundColor: t.colors.primaryFill },
-    lockedBtnText: { color: t.colors.onPrimary },
-    lockedBackText: { color: t.colors.textMuted },
-    lockedRestore: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
+
+    sheetContent: { alignItems: 'center', gap: spacing.md },
+    sheetIconWrap: {
+      width: 60,
+      height: 60,
+      borderRadius: circle(60),
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.colors.primaryBg,
+    },
+    sheetTitle: {
+      fontSize: t.fontSize.xl,
+      fontFamily: fontFamily.heavy,
+      fontWeight: fontWeight.black,
+      textAlign: 'center',
+      color: t.colors.textPrimary,
+    },
+    sheetBody: { fontSize: t.fontSize.sm, textAlign: 'center', lineHeight: 21, color: t.colors.textSecondary },
+    upgradeBtn: { marginTop: spacing.sm },
+
+    lockedSafe: { flex: 1, backgroundColor: t.colors.background },
+    lockedScroll: {
+      flexGrow: 1, alignItems: 'center', justifyContent: 'center',
+      padding: spacing.xl, gap: spacing.md,
+    },
+    lockedIcon: {
+      width: 64,
+      height: 64,
+      borderRadius: circle(64),
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: spacing.sm,
+      backgroundColor: t.colors.primaryBg,
+    },
+    lockedTitle: {
+      fontSize: t.fontSize.xl,
+      fontFamily: fontFamily.heavy,
+      fontWeight: fontWeight.black,
+      textAlign: 'center',
+      color: t.colors.textPrimary,
+    },
+    lockedBody: {
+      fontSize: t.fontSize.sm,
+      textAlign: 'center',
+      lineHeight: 21,
+      marginBottom: spacing.sm,
+      color: t.colors.textSecondary,
+    },
+    // The example-day card sits between the benefit line and the CTA; it owns
+    // no horizontal margin, so stretch it to the scroll's padded width.
+    lockedTeaser: { alignSelf: 'stretch', marginBottom: spacing.sm },
+    lockedBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.sm,
+      borderRadius: radius.lg,
+      paddingVertical: spacing.md + 2,
+      paddingHorizontal: spacing.xxl,
+      alignSelf: 'stretch',
+      backgroundColor: t.colors.primaryFill,
+    },
+    lockedBtnText: {
+      fontSize: t.fontSize.md,
+      fontFamily: fontFamily.bold,
+      fontWeight: fontWeight.bold,
+      color: t.colors.onPrimary,
+    },
+    lockedBack: { paddingVertical: spacing.sm },
+    lockedBackText: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
+    lockedRestore: {
+      minHeight: 40,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.xs,
+      borderRadius: radius.full,
+      borderWidth: 1,
+      paddingHorizontal: spacing.md,
+      borderColor: t.colors.border,
+      backgroundColor: t.colors.surface2,
+    },
     lockedRestoreText: { ...t.type.caption, color: t.colors.textSecondary },
-    badge: { backgroundColor: t.colors.primaryFill },
-    badgeText: { color: t.colors.onPrimary },
-  };
+
+    badge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      borderRadius: 4,
+      backgroundColor: t.colors.primaryFill,
+    },
+    badgeSm: { paddingHorizontal: 5, paddingVertical: spacing.xxs },
+    badgeMd: { paddingHorizontal: 7, paddingVertical: 3 },
+    badgeText: { fontFamily: fontFamily.heavy, fontWeight: fontWeight.black, color: t.colors.onPrimary },
+    badgeTextSm: { fontSize: t.fontSize.micro },
+    badgeTextMd: { fontSize: t.fontSize.micro },
+  });
 }
+
+

@@ -6,7 +6,7 @@
  * list of the active block and past blocks, with tonnage bars. Blocks are
  * created by the plan flow (`activatePlanWithBlock`, 6 weeks), never here.
  */
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback } from 'react';
 import useReturnToTab from '../hooks/useReturnToTab';
 import {
   View, StyleSheet, useWindowDimensions,
@@ -48,6 +48,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { loadIn, unitLabel } from '../lib/format';
 import { gymUnitFor } from '../lib/gymLoad';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
+import { themedStyles, useThemedStyles } from '../hooks/useThemedStyles';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -61,7 +62,7 @@ export default function MesocycleBuilderScreen({ navigation, route }) {
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js). Memoised
   // because this screen renders a FlashList (renderItem runs once per row).
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const [mesocycles, setMesocycles] = useState([]);
   const [activePlan, setActivePlanData] = useState(null);  // coach/manual-built plan
   const [activeStats, setActiveStats] = useState(null);   // { tonnageBars, recovery, deload }
@@ -212,7 +213,7 @@ export default function MesocycleBuilderScreen({ navigation, route }) {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <PageHeader><BackHeader title="Training blocks" /></PageHeader>
       <FlashList
         // The active block is the open header; "Past blocks" are hairline rows below it.
@@ -357,6 +358,7 @@ export default function MesocycleBuilderScreen({ navigation, route }) {
 // A sibling function-component scope (rendered via ListHeaderComponent), so its own useTheme() call is cleaner than
 // threading `t` through. Plain sections under the block header: no card, one muted caption each.
 function ActiveMesoDashboard({ stats, currentWeek }) {
+  const styles = useThemedStyles(buildStyles);
   const t = useTheme();
   const { width: winW } = useWindowDimensions();
   // Bars are stored kilograms; they are drawn in the lifter's gym unit (the store's `units`).
@@ -420,25 +422,22 @@ function ActiveMesoDashboard({ stats, currentWeek }) {
 
 // ─── Styles ──────────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
-  safe:  { flex: 1, backgroundColor: colors.background },
-  list:  { paddingBottom: spacing.xxl },
-  pastHead: { marginBottom: spacing.sm },
-  sliceRest: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
-  sliceOpen: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-  currentPanel: { borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, padding: spacing.lg, gap: spacing.sm },
-  block: { gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg },
-  weekLine: { marginTop: spacing.xs },
-  dash: { gap: redesignTokens.space.sectionGap, marginBottom: spacing.lg },
-  tonnageWrap: { gap: redesignTokens.space.headingGap },
-  recovWrap: { gap: redesignTokens.space.headingGap },
-  recovHead: { gap: redesignTokens.space.xs },
-  skeletonWrap: { gap: spacing.md },
-});
-
-// The one colour-bearing style that moves with the live theme.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe:  { flex: 1, backgroundColor: t.colors.background },
+    list:  { paddingBottom: spacing.xxl },
+    pastHead: { marginBottom: spacing.sm },
+    sliceRest: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+    sliceOpen: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+    currentPanel: { borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, padding: spacing.lg, gap: spacing.sm },
+    block: { gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg },
+    weekLine: { marginTop: spacing.xs },
+    dash: { gap: redesignTokens.space.sectionGap, marginBottom: spacing.lg },
+    tonnageWrap: { gap: redesignTokens.space.headingGap },
+    recovWrap: { gap: redesignTokens.space.headingGap },
+    recovHead: { gap: redesignTokens.space.xs },
+    skeletonWrap: { gap: spacing.md },
+  });
 }
+
+

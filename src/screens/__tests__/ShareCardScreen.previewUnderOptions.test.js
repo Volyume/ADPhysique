@@ -336,7 +336,7 @@ describe('every preview state is the one card, in the page', () => {
 
   test('the spinner is the card\'s last branch', () => {
     const cardBlock = SCREEN.slice(SCREEN.indexOf('testID="share-preview-card"'), SCREEN.indexOf('{makingVideo ? (\n          <Text'));
-    expect(cardBlock).toMatch(/\) : \(\s*<View style=\{\[styles\.previewPlaceholder, live\.previewPlaceholder, \{ width: previewW, height: previewH \}\]\}>\s*<ActivityIndicator/);
+    expect(cardBlock).toMatch(/\) : \(\s*<View style=\{\[styles\.previewPlaceholder, \{ width: previewW, height: previewH \}\]\}>\s*<ActivityIndicator/);
   });
 
   test('the framer is in the card and its drag and pinch block the page scroll', async () => {

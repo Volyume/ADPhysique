@@ -55,7 +55,7 @@ import {
 import { View, StyleSheet, Pressable } from 'react-native';
 import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, fontWeight, spacing, radius, motion, type, fontFamily } from '../styles/theme';
+import { fontWeight, spacing, radius, motion, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import useAppStore from '../store/useAppStore';
 import * as haptics from '../lib/haptics';
@@ -63,11 +63,12 @@ import BottomSheet from './BottomSheet';
 import { useToast } from './Toast';
 import { logError } from '../lib/errorLog';
 import { dispatchPeekMenuAction } from './peekMenuDispatch';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 const PeekMenu = forwardRef(function PeekMenu(_, ref) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const [visible, setVisible] = useState(false);
   const [config, setConfig] = useState(null);
   const reduceMotion = useAppStore(s => s.accessibility?.reduceMotion);
@@ -141,10 +142,10 @@ const PeekMenu = forwardRef(function PeekMenu(_, ref) {
       {config ? (
         <>
           {config.title ? (
-            <Text style={[styles.title, live.title]} numberOfLines={1}>{config.title}</Text>
+            <Text style={styles.title} numberOfLines={1}>{config.title}</Text>
           ) : null}
           {config.subtitle ? (
-            <Text style={[styles.subtitle, live.subtitle]} numberOfLines={2}>{config.subtitle}</Text>
+            <Text style={styles.subtitle} numberOfLines={2}>{config.subtitle}</Text>
           ) : null}
           <View style={styles.itemList}>
             {config.items.map((item, i) => (
@@ -166,7 +167,6 @@ const PeekMenu = forwardRef(function PeekMenu(_, ref) {
                 <Text
                   style={[
                     styles.itemText,
-                    live.itemText,
                     item.destructive && { color: t.colors.error },
                   ]}
                 >
@@ -177,11 +177,11 @@ const PeekMenu = forwardRef(function PeekMenu(_, ref) {
           </View>
           <Pressable
             onPress={() => closeSheet()}
-            style={[styles.cancel, live.cancel]}
+            style={styles.cancel}
             accessibilityRole="button"
             accessibilityLabel="Cancel"
           >
-            <Text style={[styles.cancelText, live.cancelText]}>Cancel</Text>
+            <Text style={styles.cancelText}>Cancel</Text>
           </Pressable>
         </>
       ) : null}
@@ -191,56 +191,44 @@ const PeekMenu = forwardRef(function PeekMenu(_, ref) {
 
 export default PeekMenu;
 
-const styles = StyleSheet.create({
-  title: {
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
-  },
-  subtitle: {
-    ...type.caption,
-    color: colors.textMuted,
-    marginTop: spacing.xxs,
-  },
-  itemList: { marginTop: spacing.md, gap: spacing.xxs },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    borderRadius: radius.md,
-  },
-  itemText: {
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    color: colors.textPrimary,
-  },
-  cancel: {
-    marginTop: spacing.md,
-    paddingVertical: spacing.md,
-    alignItems: 'center',
-    backgroundColor: colors.surface2,
-    borderRadius: radius.md,
-  },
-  cancelText: {
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    color: colors.textSecondary,
-  },
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BottomSheet.js's buildLiveStyles. itemList/item have no colour tokens.
-// D36b (2026-07-10): backdrop/sheet/handle entries removed, that chrome now
-// lives in BottomSheet.js's own buildLiveStyles.
-function buildLiveStyles(t) {
-  return {
-    title: { color: t.colors.textPrimary },
-    subtitle: { ...t.type.caption, color: t.colors.textMuted },
-    itemText: { color: t.colors.textPrimary },
-    cancel: { backgroundColor: t.colors.surface2 },
-    cancelText: { color: t.colors.textSecondary },
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    title: {
+      fontSize: t.fontSize.md,
+      fontFamily: fontFamily.bold,
+      fontWeight: fontWeight.bold,
+      color: t.colors.textPrimary,
+    },
+    subtitle: { marginTop: spacing.xxs, ...t.type.caption, color: t.colors.textMuted },
+    itemList: { marginTop: spacing.md, gap: spacing.xxs },
+    item: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.md,
+      borderRadius: radius.md,
+    },
+    itemText: {
+      fontSize: t.fontSize.md,
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      color: t.colors.textPrimary,
+    },
+    cancel: {
+      marginTop: spacing.md,
+      paddingVertical: spacing.md,
+      alignItems: 'center',
+      borderRadius: radius.md,
+      backgroundColor: t.colors.surface2,
+    },
+    cancelText: {
+      fontSize: t.fontSize.md,
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      color: t.colors.textSecondary,
+    },
+  });
 }
+
+

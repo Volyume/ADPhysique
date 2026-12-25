@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
-import { fontSize, spacing, type } from '../../styles/theme';
+import { spacing } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import BottomSheet from '../BottomSheet';
 import Button from '../Button';
@@ -11,6 +11,7 @@ import SavedMealItemRow, { RemovedNotice, useDraftList } from './SavedMealItemRo
 import { energyUnitLabel, formatEnergy } from '../../lib/format';
 import { clampItemGrams, draftsFromItems, draftTotals, scaleDrafts } from '../../lib/food/savedMealItems';
 import useHideNumbers from '../../hooks/useHideNumbers';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 const PORTIONS_MIN = 0.5;
 const PORTIONS_MAX = 4;
@@ -57,7 +58,7 @@ export default function SavedMealDetailSheet({
 }) {
   const t = useTheme();
   const hidden = useHideNumbers();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const seed = useMemo(() => draftsFromItems(meal?.items), [meal]);
   const { drafts: kept, remove, undoRemove, lastRemoved } = useDraftList(seed);
   const [portions, setPortions] = useState(1);
@@ -85,7 +86,7 @@ export default function SavedMealDetailSheet({
     >
       {meal ? (
         <>
-          <Text style={[styles.title, live.title]} numberOfLines={2} accessibilityRole="header">{meal.name}</Text>
+          <Text style={styles.title} numberOfLines={2} accessibilityRole="header">{meal.name}</Text>
 
           {hadItems ? (
             <View style={styles.section}>
@@ -102,17 +103,17 @@ export default function SavedMealDetailSheet({
               ))}
               <RemovedNotice name={lastRemoved ? nameOf(lastRemoved) : null} onUndo={undoRemove} />
               {drafts.length === 0 ? (
-                <Text style={[styles.note, live.note]}>
+                <Text style={styles.note}>
                   Every food has been taken out. Put one back to add this meal.
                 </Text>
               ) : hidden ? null : (
-                <Text style={[styles.total, live.total]}>
+                <Text style={styles.total}>
                   {`Total: ${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}, ${totals.protein} g protein, ${totals.carbs} g carbs, ${totals.fat} g fat.`}
                 </Text>
               )}
             </View>
           ) : (
-            <Text style={[styles.note, live.note]}>No food-by-food detail is stored for this meal.</Text>
+            <Text style={styles.note}>No food-by-food detail is stored for this meal.</Text>
           )}
 
           {hadItems ? (
@@ -151,19 +152,15 @@ export default function SavedMealDetailSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  title: { ...type.title },
-  section: { gap: spacing.sm, paddingTop: spacing.xs },
-  portions: { gap: spacing.sm, alignItems: 'flex-start' },
-  note: { fontSize: fontSize.sm },
-  total: { ...type.bodyStrong, fontSize: fontSize.sm },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.xs },
-});
-
-function buildLiveStyles(t) {
-  return {
+function buildStyles(t) {
+  return StyleSheet.create({
     title: { ...t.type.title, color: t.colors.textPrimary },
+    section: { gap: spacing.sm, paddingTop: spacing.xs },
+    portions: { gap: spacing.sm, alignItems: 'flex-start' },
     note: { color: t.colors.textMuted, fontSize: t.fontSize.sm },
     total: { ...t.type.bodyStrong, color: t.colors.textPrimary, fontSize: t.fontSize.sm },
-  };
+    actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.xs },
+  });
 }
+
+

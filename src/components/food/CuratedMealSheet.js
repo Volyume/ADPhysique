@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, fontWeight, spacing, type, fontFamily } from '../../styles/theme';
+import { fontWeight, spacing, fontFamily } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import BottomSheet from '../BottomSheet';
 import SectionLabel from '../SectionLabel';
@@ -19,6 +19,7 @@ import useAppStore from '../../store/useAppStore';
 import { formatGrams } from '../../lib/displayFormat';
 import useHideNumbers from '../../hooks/useHideNumbers';
 import { shown } from '../../lib/hideNumbers';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 /**
  * CuratedMealSheet, "visit" a suggested curated meal before logging it
@@ -54,7 +55,7 @@ export default function CuratedMealSheet({
 }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   // Resolve the meal's component items from its id (the ranked suggestion only
   // carries macros, not the item list). Additions fall back to a safe generic
   // set if the meal isn't explicitly authored.
@@ -116,9 +117,9 @@ export default function CuratedMealSheet({
     <BottomSheet visible={visible} onClose={onClose} scroll footer={footer} accessibilityLabel="Meal details">
       {meal ? (
         <>
-          <Text style={[styles.title, live.title]} accessibilityRole="header">{meal.name}</Text>
+          <Text style={styles.title} accessibilityRole="header">{meal.name}</Text>
           {macros ? (
-            <Text style={[styles.subtitle, live.subtitle]}>
+            <Text style={styles.subtitle}>
               {joinDot('Adds to your diary', sizeWords, ...shown(hidden, [`${formatEnergy(macros.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${formatGrams(Math.round(macros.protein))} protein`, `${formatGrams(Math.round(macros.carbs))} carbs`, `${formatGrams(Math.round(macros.fat))} fat`], []))}
             </Text>
           ) : null}
@@ -128,8 +129,8 @@ export default function CuratedMealSheet({
               <SectionLabel heading>{meal.kind === 'recipe' ? 'In this recipe' : 'In this meal'}</SectionLabel>
               {items.map((it) => (
                 <View key={it.key ?? it.foodRef} style={styles.itemRow}>
-                  <Text style={[styles.itemName, live.itemName]}>{it.name}</Text>
-                  <Text style={[styles.itemMeta, live.itemMeta]}>
+                  <Text style={styles.itemName}>{it.name}</Text>
+                  <Text style={styles.itemMeta}>
                     {joinDot(it.fixed ? 'Quick add' : `${formatGrams(Math.round(it.quantityG))}`, shown(hidden, `${formatEnergy(it.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`))}
                   </Text>
                 </View>
@@ -171,14 +172,14 @@ export default function CuratedMealSheet({
                 <Ionicons name="leaf-outline" size={15} color={t.colors.primary} />
                 <SectionLabel heading>Optional extras</SectionLabel>
               </View>
-              <Text style={[styles.intro, live.intro]}>{ADDITIONS_INTRO}</Text>
+              <Text style={styles.intro}>{ADDITIONS_INTRO}</Text>
               {additions.map((a) => (
-                <View key={a.name} style={[styles.addRow, live.addRow]}>
-                  <Text style={[styles.addName, live.addName]}>{a.name}</Text>
-                  <Text style={[styles.addWhy, live.addWhy]}>{a.why}</Text>
+                <View key={a.name} style={styles.addRow}>
+                  <Text style={styles.addName}>{a.name}</Text>
+                  <Text style={styles.addWhy}>{a.why}</Text>
                 </View>
               ))}
-              <Text style={[styles.footnote, live.footnote]}>{ADDITIONS_FOOTNOTE}</Text>
+              <Text style={styles.footnote}>{ADDITIONS_FOOTNOTE}</Text>
             </View>
           ) : null}
         </>
@@ -187,44 +188,42 @@ export default function CuratedMealSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  title: { fontSize: fontSize.lg, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textPrimary },
-  subtitle: { fontSize: fontSize.sm, color: colors.textMuted, marginTop: -spacing.xs },
-  section: { gap: spacing.xs, paddingTop: spacing.sm },
-  itemRow: {
-    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  itemName: { flexGrow: 1, flexShrink: 1, flexBasis: '55%', fontSize: fontSize.md, color: colors.textPrimary },
-  itemMeta: { fontSize: fontSize.sm, color: colors.textMuted },
-  portions: { gap: spacing.sm, alignItems: 'flex-start', paddingTop: spacing.sm },
-  addHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  intro: { fontSize: fontSize.sm, color: colors.textSecondary, lineHeight: fontSize.sm + 5, marginBottom: spacing.xs },
-  addRow: {
-    paddingVertical: spacing.xs,
-    borderTopWidth: 1, borderTopColor: colors.borderSubtle,
-  },
-  addName: { fontSize: fontSize.md, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold, color: colors.textPrimary },
-  addWhy: { fontSize: fontSize.sm, color: colors.textSecondary, marginTop: spacing.hair },
-  footnote: { ...type.caption, color: colors.textMuted, marginTop: spacing.sm },
-  footer: { gap: spacing.sm },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: spacing.sm },
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BillingPeriodSelector.js's buildLiveStyles. section/itemRow/addHead/footer/
-// actions have no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    title: { color: t.colors.textPrimary },
-    subtitle: { color: t.colors.textMuted },
-    itemName: { color: t.colors.textPrimary },
-    itemMeta: { color: t.colors.textMuted },
-    intro: { color: t.colors.textSecondary },
-    addRow: { borderTopColor: t.colors.borderSubtle },
-    addName: { color: t.colors.textPrimary },
-    addWhy: { color: t.colors.textSecondary },
-    footnote: { color: t.colors.textMuted },
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    title: {
+      fontSize: t.fontSize.lg,
+      fontFamily: fontFamily.bold,
+      fontWeight: fontWeight.bold,
+      color: t.colors.textPrimary,
+    },
+    subtitle: { fontSize: t.fontSize.sm, marginTop: -spacing.xs, color: t.colors.textMuted },
+    section: { gap: spacing.xs, paddingTop: spacing.sm },
+    itemRow: {
+      flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md,
+      paddingVertical: spacing.xs,
+    },
+    itemName: { flexGrow: 1, flexShrink: 1, flexBasis: '55%', fontSize: t.fontSize.md, color: t.colors.textPrimary },
+    itemMeta: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
+    portions: { gap: spacing.sm, alignItems: 'flex-start', paddingTop: spacing.sm },
+    addHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    intro: {
+      fontSize: t.fontSize.sm,
+      lineHeight: t.fontSize.sm + 5,
+      marginBottom: spacing.xs,
+      color: t.colors.textSecondary,
+    },
+    addRow: { paddingVertical: spacing.xs, borderTopWidth: 1, borderTopColor: t.colors.borderSubtle },
+    addName: {
+      fontSize: t.fontSize.md,
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      color: t.colors.textPrimary,
+    },
+    addWhy: { fontSize: t.fontSize.sm, marginTop: spacing.hair, color: t.colors.textSecondary },
+    footnote: { ...t.type.caption, marginTop: spacing.sm, color: t.colors.textMuted },
+    footer: { gap: spacing.sm },
+    actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: spacing.sm },
+  });
 }
+
+

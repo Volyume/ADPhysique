@@ -52,7 +52,7 @@ describe('F-418, F-447: the workout editor card', () => {
     const chips = src.slice(src.indexOf('function MuscleTagRow'), src.indexOf('export default function RoutineDetailScreen'));
     expect(chips).not.toMatch(/<ScrollView[^>]*horizontal/);
     expect(chips).toContain('coverage.map(');
-    expect(src).toMatch(/muscleRow: \{[^}]*justifyContent: 'space-between'/);
+    expect(src).toMatch(/tagMuscleRow: \{[^}]*justifyContent: 'space-between'/);
   });
 });
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
-import { fontSize, spacing, type } from '../../styles/theme';
+import { spacing } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import BottomSheet from '../BottomSheet';
 import Button from '../Button';
@@ -12,6 +12,7 @@ import SavedMealItemRow, { RemovedNotice, useDraftList } from './SavedMealItemRo
 import { energyUnitLabel, formatEnergy } from '../../lib/format';
 import { draftToItem, draftTotals } from '../../lib/food/savedMealItems';
 import useHideNumbers from '../../hooks/useHideNumbers';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 /**
  * SavedMealEditSheet: "Edit this meal" (D230 R12), the same list as the log
@@ -48,7 +49,7 @@ export default function SavedMealEditSheet({
 }) {
   const t = useTheme();
   const hidden = useHideNumbers();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const [name, setName] = useState(seed?.name ?? '');
   // Lead ruling 2026-12-23: no "needs a food" message until a save has been tried with none.
   const [triedSave, setTriedSave] = useState(false);
@@ -71,7 +72,7 @@ export default function SavedMealEditSheet({
       keyboardAvoiding
       accessibilityLabel={title === 'Edit this meal' ? 'Edit saved meal' : title}
     >
-      <Text style={[styles.title, live.title]} accessibilityRole="header">{title}</Text>
+      <Text style={styles.title} accessibilityRole="header">{title}</Text>
       <TextField
         value={name}
         onChangeText={setName}
@@ -95,11 +96,11 @@ export default function SavedMealEditSheet({
         ))}
         <RemovedNotice name={lastRemoved ? nameOf(lastRemoved) : null} onUndo={undoRemove} />
         {drafts.length === 0 ? (triedSave ? (
-          <Text style={[styles.note, live.note]} accessibilityLiveRegion="polite">
+          <Text style={styles.note} accessibilityLiveRegion="polite">
             {lastRemoved ? 'This meal needs at least one food. Add one or put one back.' : 'This meal needs at least one food. Add one to save it.'}
           </Text>
         ) : null) : hidden ? null : (
-          <Text style={[styles.total, live.total]}>
+          <Text style={styles.total}>
             {`Total: ${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}, ${totals.protein} g protein, ${totals.carbs} g carbs, ${totals.fat} g fat.`}
           </Text>
         )}
@@ -131,18 +132,14 @@ export default function SavedMealEditSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  title: { ...type.title },
-  section: { gap: spacing.sm, paddingTop: spacing.xs },
-  note: { fontSize: fontSize.sm },
-  total: { ...type.bodyStrong, fontSize: fontSize.sm },
-  actions: { marginTop: spacing.xs },
-});
-
-function buildLiveStyles(t) {
-  return {
+function buildStyles(t) {
+  return StyleSheet.create({
     title: { ...t.type.title, color: t.colors.textPrimary },
+    section: { gap: spacing.sm, paddingTop: spacing.xs },
     note: { color: t.colors.textMuted, fontSize: t.fontSize.sm },
     total: { ...t.type.bodyStrong, color: t.colors.textPrimary, fontSize: t.fontSize.sm },
-  };
+    actions: { marginTop: spacing.xs },
+  });
 }
+
+

@@ -15,7 +15,7 @@ import * as hapticsVocab from '../lib/haptics';
 import { playSetLoggedSound } from '../lib/restSound';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { colors, spacing, redesignTokens } from '../styles/theme';
+import { spacing, redesignTokens } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import RestTimerPanel from '../components/RestTimer';
@@ -214,6 +214,7 @@ import useScreenReady from '../lib/telemetry/useScreenReady';
 import FeatureSeen from '../components/FeatureSeen';
 import useSessionVersionNotice from '../hooks/useSessionVersionNotice';
 import { joinDot, kgByReps, unitLabel, weightFigure } from '../lib/format';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // FQ-3 (D96): rir defaults to NULL. The per-set RIR picker is permanently
 // removed (D14/D19), so no set carries a genuine per-set effort rating, and
@@ -455,11 +456,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // as non-beginner so an athlete is never offered a crutch.
   const isBeginner = useAppStore(s => s.userProfile?.experience) === 'beginner';
 
-  // CP-10 stage 3 (theming FINAL batch): live theme (src/hooks/useTheme.js).
-  // See buildLiveStyles' header comment (defined further down this
-  // file, after the frozen `styles` block -- see the comment there for why).
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const pageSide = usePageSide();
   // D107-2/D109-2: the one visible surface this screen needs for a
   // constraints-read failure (the quiet avoided-pattern notice itself
@@ -7973,7 +7971,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const columnUnit = loadUnit === 'lbs' ? 'lb' : units;
   if (!exercise) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]}>
+      <SafeAreaView style={styles.safe}>
         <EmptyExerciseView
           onAdd={openAddExercisePicker}
           onFinish={handleFinishWorkout}
@@ -7996,7 +7994,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top']}>
       <KeyboardAvoid style={{ flex: 1 }}>
         {/* LOC-863 (piece 6 of LOC-855): the approved logger. The top bar is
             the exercise position, a segment bar and a labelled Finish; the
@@ -8869,50 +8867,43 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 // card, toolbar, banner and button styles are gone with the layout they drew.
 const valueFace = StyleSheet.flatten(designRole('valueSmall').style);
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  // T2-06/T2-20 (D112 R5): quiet standalone lines, never a banner.
-  omittedSessionNote: { paddingTop: spacing.xs, paddingBottom: spacing.xxs },
-  sideCarveNote: { paddingTop: spacing.xs, paddingBottom: spacing.xxs },
-  scroll: { flex: 1 },
-  // Holds the scroll and the toast slot at its foot (LOC-1016, L1); the same flex the scroll had.
-  scrollHost: { flex: 1 },
-  // The one swipe area: the top bar, the scroll area and the docked column.
-  swipeBody: { flex: 1 },
-  // The page: one focused exercise on the page padding the token gives (set
-  // inline from usePageSide), at the logger's own vertical rhythm.
-  sessionScrollContent: { paddingBottom: spacing.xl },
-  // The exercise name, the toolbar and the Best / Today strip, above the scroll.
-  pinnedHeader: { paddingTop: spacing.sm, paddingBottom: spacing.md },
-  focus: { gap: spacing.md },
-  notePanel: { marginTop: redesignTokens.space.md, backgroundColor: redesignTokens.color.surface, borderRadius: redesignTokens.round.panel, padding: redesignTokens.space.md },
-  // One line: the quiet label on the left, the exercise on the right, as a settings row reads. At large text it wraps.
-  upNext: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: redesignTokens.space.md, rowGap: redesignTokens.space.xxs },
-  upNextName: { flexShrink: 1, textAlign: 'right' },
-  advance: { marginTop: 0 },
-  advanceRow: { flexDirection: 'row', gap: spacing.sm },
-  advanceStacked: { flexDirection: 'column' },
-  advanceCell: { flex: 1, minWidth: 0 },
-  // LOC-1100 (R76): "Previous exercise" is a single line at 360; below the width where an equal half holds it, it keeps the
-  // width its label needs and Next takes the rest. From 400 dp up the two are equal halves (X10-014, usability round one).
-  advancePrevious: { flexShrink: 0 },
-  noteToggle: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' },
-  clusterInputRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  // sweep-allow container-border: the mini-set field's outline is the control outline (3:1), design system rule 9
-  clusterInput: {
-    flex: 1, minHeight: 44, backgroundColor: pv.color.paper, color: pv.color.ink,
-    borderRadius: pv.round.secondary, borderWidth: 1, borderColor: pv.color.outline,
-    paddingHorizontal: spacing.md, ...valueFace,
-  },
-});
-
-// CP-10 stage 3 (theming FINAL batch, 2026-07-10): buildLiveStyles is the
-// shared "frozen base + live override" map for this screen's function-component
-// scopes -- each calls `const t = useTheme(); const live = buildLiveStyles(t);`
-// and appends `live.KEY` after `styles.KEY`. Only the keys that still carry a
-// colour are mirrored here.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    // T2-06/T2-20 (D112 R5): quiet standalone lines, never a banner.
+    omittedSessionNote: { paddingTop: spacing.xs, paddingBottom: spacing.xxs },
+    sideCarveNote: { paddingTop: spacing.xs, paddingBottom: spacing.xxs },
+    scroll: { flex: 1 },
+    // Holds the scroll and the toast slot at its foot (LOC-1016, L1); the same flex the scroll had.
+    scrollHost: { flex: 1 },
+    // The one swipe area: the top bar, the scroll area and the docked column.
+    swipeBody: { flex: 1 },
+    // The page: one focused exercise on the page padding the token gives (set
+    // inline from usePageSide), at the logger's own vertical rhythm.
+    sessionScrollContent: { paddingBottom: spacing.xl },
+    // The exercise name, the toolbar and the Best / Today strip, above the scroll.
+    pinnedHeader: { paddingTop: spacing.sm, paddingBottom: spacing.md },
+    focus: { gap: spacing.md },
+    notePanel: { marginTop: redesignTokens.space.md, backgroundColor: redesignTokens.color.surface, borderRadius: redesignTokens.round.panel, padding: redesignTokens.space.md },
+    // One line: the quiet label on the left, the exercise on the right, as a settings row reads. At large text it wraps.
+    upNext: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: redesignTokens.space.md, rowGap: redesignTokens.space.xxs },
+    upNextName: { flexShrink: 1, textAlign: 'right' },
+    advance: { marginTop: 0 },
+    advanceRow: { flexDirection: 'row', gap: spacing.sm },
+    advanceStacked: { flexDirection: 'column' },
+    advanceCell: { flex: 1, minWidth: 0 },
+    // LOC-1100 (R76): "Previous exercise" is a single line at 360; below the width where an equal half holds it, it keeps the
+    // width its label needs and Next takes the rest. From 400 dp up the two are equal halves (X10-014, usability round one).
+    advancePrevious: { flexShrink: 0 },
+    noteToggle: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' },
+    clusterInputRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    // sweep-allow container-border: the mini-set field's outline is the control outline (3:1), design system rule 9
+    clusterInput: {
+      flex: 1, minHeight: 44, backgroundColor: pv.color.paper, color: pv.color.ink,
+      borderRadius: pv.round.secondary, borderWidth: 1, borderColor: pv.color.outline,
+      paddingHorizontal: spacing.md, ...valueFace,
+    },
+  });
 }
+
+

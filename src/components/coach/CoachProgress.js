@@ -38,7 +38,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
 import { format } from 'date-fns/format';
 
-import { colors, spacing, type, iconSize } from '../../styles/theme';
+import { spacing, iconSize } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import * as haptics from '../../lib/haptics';
 import Card from '../Card';
@@ -65,6 +65,7 @@ import {
   RECAP_GATE, YEAR_MS, recentMonthRecapParams, recapBannerText, recapDoorRows,
 } from '../../lib/progress/recapDoor';
 import useHideNumbers from '../../hooks/useHideNumbers';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 // LOC-742 Step 6: the recap door's pure rules moved to lib/progress/recapDoor.js
 // so the redesigned Progress tab reads the same gate, window and wording. They
@@ -124,7 +125,7 @@ export default function CoachProgress({ navigation, scrollRef, focusBody = false
   const hideNumbers = useHideNumbers();
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
 
   // COMP-004 "Body pillar". FOUNDER DECISION (fully free, no tier split):
   // morning weighing runs for every account now, so the Pro-only ternary
@@ -292,7 +293,7 @@ export default function CoachProgress({ navigation, scrollRef, focusBody = false
                 evidenceText={trainingRow.evidence}
                 onPress={() => navigation.navigate('LiftProgress')}
               />
-              <View style={[styles.answerDivider, live.answerDivider]} />
+              <View style={styles.answerDivider} />
               <View ref={bodyRowRef} collapsable={false}>
                 <PillarRow
                   icon="scale-outline"
@@ -304,7 +305,7 @@ export default function CoachProgress({ navigation, scrollRef, focusBody = false
               </View>
               {!visualPillar.suppressed && (
                 <>
-                  <View style={[styles.answerDivider, live.answerDivider]} />
+                  <View style={styles.answerDivider} />
                   {/* Founder device order 2026-08-17: the row is named after
                       the feature it reads from and opens - "Visual" was
                       internal architecture vocabulary users cannot decode. */}
@@ -322,7 +323,7 @@ export default function CoachProgress({ navigation, scrollRef, focusBody = false
                   feature now hard to find"): Recovery joins the card, after
                   the rows that were already there (their order is
                   unchanged), and opens the Recovery screen. */}
-              <View style={[styles.answerDivider, live.answerDivider]} />
+              <View style={styles.answerDivider} />
               <PillarRow
                 icon={ICON_MEANING.recovery}
                 label="Recovery"
@@ -427,7 +428,7 @@ export default function CoachProgress({ navigation, scrollRef, focusBody = false
 // status row is a fact.
 function PillarRow({ icon, label, stateText, evidenceText, onPress }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const a11y = spokenRowLabel(label, stateText, evidenceText);
   return (
     <Press
@@ -439,14 +440,14 @@ function PillarRow({ icon, label, stateText, evidenceText, onPress }) {
       <Icon name={icon} role="row" color={t.colors.textSecondary} />
       <View style={styles.pillarTextWrap}>
         <View style={styles.pillarLabelRow}>
-          <Text style={[styles.pillarLabel, live.pillarLabel]}>{label}</Text>
+          <Text style={styles.pillarLabel}>{label}</Text>
         </View>
         {/* Founder device order 2026-08-17: the two-line clamps cut
             pillar sentences mid-word ("Maintenance comes fr..."), so
             nearly every box ran out of space. Evidence text wraps in full
             now; the row grows instead of truncating. */}
-        {stateText ? <Text style={[styles.pillarState, live.pillarState]}>{stateText}</Text> : null}
-        {evidenceText ? <Text style={[styles.pillarEvidence, live.pillarEvidence]}>{evidenceText}</Text> : null}
+        {stateText ? <Text style={styles.pillarState}>{stateText}</Text> : null}
+        {evidenceText ? <Text style={styles.pillarEvidence}>{evidenceText}</Text> : null}
       </View>
       <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
     </Press>
@@ -455,36 +456,24 @@ function PillarRow({ icon, label, stateText, evidenceText, onPress }) {
 
 // ─── Styles ──────────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
-  section:     { gap: spacing.md },
+function buildStyles(t) {
+  return StyleSheet.create({
+    section:     { gap: spacing.md },
 
-  // ── Answer Block (R2) ──
-  answerBlock: {},
-  answerDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-  pillarRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
-    minHeight: 48,
-  },
-  pillarTextWrap: { flex: 1, gap: spacing.xxs },
-  pillarLabelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  pillarLabel: { ...type.overline, color: colors.textMuted },
-  pillarState: { ...type.bodyStrong, color: colors.textPrimary },
-  pillarEvidence: { ...type.bodySm, color: colors.textSecondary },
-});
-
-// CP-10 batch G (2026-07-11): the frozen `styles` block above stays byte-
-// identical in its colour/type keys. This mirrors ONLY the colour/type-bearing
-// sub-properties of the matching frozen style, at identical rest values, shared
-// by this file's function-component scopes (CoachProgress and its sibling
-// PillarRow) so they can never drift out of step with each other or the frozen
-// block. Pure layout keys (flex/gap/padding/width, no token) are correctly
-// omitted -- there is nothing to unfreeze for them.
-function buildLiveStyles(t) {
-  return {
-    answerDivider: { backgroundColor: t.colors.border },
+    // ── Answer Block (R2) ──
+    answerBlock: {},
+    answerDivider: { height: StyleSheet.hairlineWidth, backgroundColor: t.colors.border },
+    pillarRow: {
+      flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+      paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
+      minHeight: 48,
+    },
+    pillarTextWrap: { flex: 1, gap: spacing.xxs },
+    pillarLabelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     pillarLabel: { ...t.type.overline, color: t.colors.textMuted },
     pillarState: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     pillarEvidence: { ...t.type.bodySm, color: t.colors.textSecondary },
-  };
+  });
 }
+
+

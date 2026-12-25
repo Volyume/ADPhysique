@@ -70,6 +70,7 @@ import { touchTarget } from '../styles/layout';
 // Monday-anchored week end, matching every other "this week" reading on the
 // tab, instead of a rolling window off the wall clock (F4).
 import { localWeekEndMs } from '../lib/dayKey';
+import { themedStyles, useThemedStyles } from '../hooks/useThemedStyles';
 
 /*
  * Volume heatmap (register D214, build lane 5 of the Progress elevation; plan
@@ -256,7 +257,7 @@ export default function VolumeHeatmapScreen({ route }) {
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js). Memoised
   // because this screen renders a muscle-row list and a trend list.
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   // F-431: page side padding from the token, never typed here.
   const side = usePageSide();
   // NAV-8: first paint showed an empty diagram while sets loaded; skeleton
@@ -692,7 +693,7 @@ export default function VolumeHeatmapScreen({ route }) {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <PageHeader><BackHeader title="Volume" /></PageHeader>
         <View style={[styles.loadingStack, { paddingHorizontal: side }]} accessibilityLabel="Loading volume heatmap">
           <SkeletonCard height={220} />
@@ -705,7 +706,7 @@ export default function VolumeHeatmapScreen({ route }) {
 
   if (loadError) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <PageHeader><BackHeader title="Volume" /></PageHeader>
         <View style={[styles.content, { paddingHorizontal: side }]}>
           <EmptyState
@@ -722,7 +723,7 @@ export default function VolumeHeatmapScreen({ route }) {
   const bandTones = volumeFillColors(t.colors);
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <PageHeader><BackHeader title="Volume" /></PageHeader>
       <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingHorizontal: side }]}>
         {/* The window control sits ABOVE the figure it changes (VH-7). F-431: the wrapping picker, so a
@@ -829,7 +830,7 @@ export default function VolumeHeatmapScreen({ route }) {
                     <View style={styles.groupMeta} testID={`volume-group-${group.key}`}>
                       <View
                         style={group.status === NO_SETS_GROUP
-                          ? [styles.groupDot, styles.groupDotNone, live.groupDotNone]
+                          ? [styles.groupDot, styles.groupDotNone]
                           : [styles.groupDot, { backgroundColor: bandTones[toneForGroup(group.status)] }]}
                       />
                       <Type role="detail" tone="muted">{keep(plural(group.rows.length, 'muscle', 'muscles'))}</Type>
@@ -839,7 +840,7 @@ export default function VolumeHeatmapScreen({ route }) {
                 </View>
               ) : null}
               <View
-                style={[styles.panel, live.panel]}
+                style={styles.panel}
                 onLayout={(e) => { panelY.current[group.key] = e.nativeEvent.layout.y; }}
               >
                 {group.rows.map((row, i) => (
@@ -874,7 +875,7 @@ export default function VolumeHeatmapScreen({ route }) {
               accessibilityLabel="Volume trend window"
             />
             {!!volTakeaway && <Type role="sub" tone="muted">{volTakeaway}</Type>}
-            <View style={[styles.panel, live.panel]}>
+            <View style={styles.panel}>
               {trainedMuscles.map((muscle, i) => (
                 <MuscleTrendRow
                   key={muscle}
@@ -899,6 +900,7 @@ export default function VolumeHeatmapScreen({ route }) {
 // from. The row is ONE accessible control (a combined spoken label, >=44dp),
 // the real accessible path for the figure above it (AX-04).
 function VolumeRow({ row, first, expanded, onToggle, onLayout }) {
+  const styles = useThemedStyles(buildStyles);
   // D219: a tap explains the band for THIS muscle, in the one judgement's words
   // (the reason for a muscle the plan raised, the evidence sentence for the
   // band), where it used to name the landmark table the range came from.
@@ -952,6 +954,7 @@ function weeklyAverage(trendData, muscle) {
 }
 
 function MuscleTrendRow({ muscle, first, trendData, barMax, role: _role, weeks }) {
+  const styles = useThemedStyles(buildStyles);
   const t = useTheme();
   // LQ7-006: the bar grows with the text (8 dp at normal text, 14 at 1.75 and up).
   const barGrow = useGlyphScale();
@@ -962,18 +965,18 @@ function MuscleTrendRow({ muscle, first, trendData, barMax, role: _role, weeks }
   const fill = barMax > 0 ? Math.min(1, avg / barMax) : 0;
   return (
     <View
-      style={[trendStyles.row, !first && [styles.rowRuled, { borderTopColor: redesignTokens.color.lineInPanel }]]}
+      style={[styles.trendRow, !first && [styles.rowRuled, { borderTopColor: redesignTokens.color.lineInPanel }]]}
       accessible
       accessibilityLabel={`${MUSCLE_DISPLAY_NAMES[muscle]}, ${figureLabel}, last ${weeks} weeks`}
     >
-      <View style={trendStyles.head}>
-        <Type role="label" style={trendStyles.muscleName}>
+      <View style={styles.trendHead}>
+        <Type role="label" style={styles.trendMuscleName}>
           {MUSCLE_DISPLAY_NAMES[muscle]}
         </Type>
         <Type role="detail" tone="muted">{figureLabel}</Type>
       </View>
-      <View style={[trendStyles.track, { backgroundColor: t.colors.surface3, height: barPx }]}>
-        <View style={[trendStyles.fill, { height: barPx, width: `${Math.round(fill * 100)}%`, backgroundColor: t.colors.textSecondary }]} />
+      <View style={[styles.trendTrack, { backgroundColor: t.colors.surface3, height: barPx }]}>
+        <View style={[styles.trendFill, { height: barPx, width: `${Math.round(fill * 100)}%`, backgroundColor: t.colors.textSecondary }]} />
       </View>
     </View>
   );
@@ -981,91 +984,90 @@ function MuscleTrendRow({ muscle, first, trendData, barMax, role: _role, weeks }
 
 const S = redesignTokens.space;
 
-const trendStyles = StyleSheet.create({
-  row: {
-    gap: S.xs,
-    paddingVertical: S.md,
-  },
-  head: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    columnGap: S.md,
-  },
-  muscleName: { flexShrink: 1 },
-  track: { height: S.sm, borderRadius: S.xs, overflow: 'hidden' },
-  fill: { height: S.sm, borderRadius: S.xs },
-});
-
-const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  loadingStack: { paddingVertical: S.lg, gap: S.lg },
-  content: { paddingVertical: S.lg, gap: S.xl, paddingBottom: S.xl },
-  noteRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: S.xs,
-  },
-  noteText: { flex: 1 },
-  summaryBlock: { gap: S.xs },
-  summaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: S.sm,
-  },
-  summaryText: { flex: 1 },
-  listCard: { gap: S.sectionGap },
-  group: { gap: S.headingGap },
-  // One filled panel per group: radius and inset from the kit, rows split by
-  // an in-panel hairline.
-  panel: { borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, paddingHorizontal: S.lg, overflow: 'hidden' },
-  rowRuled: { borderTopWidth: StyleSheet.hairlineWidth },
-  groupHeader: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    columnGap: S.sm,
-  },
-  nameRow: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.sm, flexShrink: 1 },
-  groupDot: {
-    width: S.sm,
-    height: S.sm,
-    borderRadius: S.xs,
-  },
-  // "No sets" is the legend's own hollow swatch: no fill, a hairline.
-  groupDotNone: { borderWidth: StyleSheet.hairlineWidth },
-  groupMeta: { flexDirection: 'row', alignItems: 'center', columnGap: S.sm },
-  row: {
-    gap: S.xs,
-    // AX-04 (launch accessibility audit): this row is the real accessible +
-    // operable path for the volume-by-muscle data (the diagram above is a
-    // decorative/summary image for assistive tech), so it carries the same
-    // >=44dp minimum target/focus height as any other operable control.
-    minHeight: touchTarget.minimum,
-    justifyContent: 'center',
-    paddingVertical: S.md,
-  },
-  rowHead: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    columnGap: S.sm,
-  },
-  rowHeadStacked: { flexDirection: 'column', alignItems: 'flex-start', flexWrap: 'nowrap' },
-  muscleName: { flexShrink: 1 },
-  section: { gap: S.sm },
-  // Design round 4 (2026-12-20, Z-017): 12 from the heading to the window chips (it was 8).
-  trendSection: { gap: S.md },
-});
-
-// CP-10: the one light palette follows the live theme, so the colours read from the hook are
-// built here; every other colour on this screen comes from a shared component.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    groupDotNone: { borderColor: t.colors.border },
-    panel: { backgroundColor: t.colors.surface },
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    loadingStack: { paddingVertical: S.lg, gap: S.lg },
+    content: { paddingVertical: S.lg, gap: S.xl, paddingBottom: S.xl },
+    noteRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: S.xs,
+    },
+    noteText: { flex: 1 },
+    summaryBlock: { gap: S.xs },
+    summaryRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: S.sm,
+    },
+    summaryText: { flex: 1 },
+    listCard: { gap: S.sectionGap },
+    group: { gap: S.headingGap },
+    // One filled panel per group: radius and inset from the kit, rows split by
+    // an in-panel hairline.
+    panel: {
+      borderRadius: redesignTokens.round.panel,
+      borderWidth: redesignTokens.color.panelEdgeWidth,
+      borderColor: redesignTokens.color.panelEdge,
+      paddingHorizontal: S.lg,
+      overflow: 'hidden',
+      backgroundColor: t.colors.surface,
+    },
+    rowRuled: { borderTopWidth: StyleSheet.hairlineWidth },
+    groupHeader: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      columnGap: S.sm,
+    },
+    nameRow: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.sm, flexShrink: 1 },
+    groupDot: {
+      width: S.sm,
+      height: S.sm,
+      borderRadius: S.xs,
+    },
+    // "No sets" is the legend's own hollow swatch: no fill, a hairline.
+    groupDotNone: { borderWidth: StyleSheet.hairlineWidth, borderColor: t.colors.border },
+    groupMeta: { flexDirection: 'row', alignItems: 'center', columnGap: S.sm },
+    row: {
+      gap: S.xs,
+      // AX-04 (launch accessibility audit): this row is the real accessible +
+      // operable path for the volume-by-muscle data (the diagram above is a
+      // decorative/summary image for assistive tech), so it carries the same
+      // >=44dp minimum target/focus height as any other operable control.
+      minHeight: touchTarget.minimum,
+      justifyContent: 'center',
+      paddingVertical: S.md,
+    },
+    rowHead: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'baseline',
+      justifyContent: 'space-between',
+      columnGap: S.sm,
+    },
+    rowHeadStacked: { flexDirection: 'column', alignItems: 'flex-start', flexWrap: 'nowrap' },
+    muscleName: { flexShrink: 1 },
+    section: { gap: S.sm },
+    // Design round 4 (2026-12-20, Z-017): 12 from the heading to the window chips (it was 8).
+    trendSection: { gap: S.md },
+    // MuscleTrendRow.
+    trendRow: {
+      gap: S.xs,
+      paddingVertical: S.md,
+    },
+    trendHead: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'baseline',
+      justifyContent: 'space-between',
+      columnGap: S.md,
+    },
+    trendMuscleName: { flexShrink: 1 },
+    trendTrack: { height: S.sm, borderRadius: S.xs, overflow: 'hidden' },
+    trendFill: { height: S.sm, borderRadius: S.xs },
+  });
 }
+
+

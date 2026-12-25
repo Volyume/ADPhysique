@@ -24,10 +24,9 @@ import {
 import Text from './Text';
 import Button from './Button';
 import useAppStore from '../store/useAppStore';
-import {
-  colors, spacing, radius, type,
-} from '../styles/theme';
+import { spacing, radius } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 /**
  * @param {boolean}  props.visible  whether the picker is shown
@@ -43,7 +42,7 @@ export default function PhotoDatePicker({
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
 
   if (!visible) return null;
 
@@ -91,9 +90,9 @@ export default function PhotoDatePicker({
         animationType={reduceMotion ? 'none' : 'fade'}
         onRequestClose={onClose}
       >
-        <View style={[styles.backdrop, live.backdrop]}>
-          <View style={[styles.sheet, live.sheet]}>
-            <Text style={[styles.title, live.title]}>When was this taken?</Text>
+        <View style={styles.backdrop}>
+          <View style={styles.sheet}>
+            <Text style={styles.title}>When was this taken?</Text>
             <DateTimePicker
               value={value}
               mode="date"
@@ -127,26 +126,27 @@ export default function PhotoDatePicker({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1, backgroundColor: colors.scrim, alignItems: 'center', justifyContent: 'center',
-    padding: spacing.xl,
-  },
-  sheet: {
-    width: '100%', maxWidth: 420, backgroundColor: colors.surfaceElevated ?? colors.surface,
-    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.xl,
-  },
-  title: { ...type.title, color: colors.textPrimary, marginBottom: spacing.md },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: spacing.md },
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BillingPeriodSelector.js's buildLiveStyles. actions has no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    backdrop: { backgroundColor: t.colors.scrim },
-    sheet: { backgroundColor: t.colors.surfaceElevated ?? t.colors.surface, borderColor: t.colors.border },
-    title: { color: t.colors.textPrimary },
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.xl,
+      backgroundColor: t.colors.scrim,
+    },
+    sheet: {
+      width: '100%',
+      maxWidth: 420,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      padding: spacing.xl,
+      backgroundColor: t.colors.surfaceElevated ?? t.colors.surface,
+      borderColor: t.colors.border,
+    },
+    title: { ...t.type.title, marginBottom: spacing.md, color: t.colors.textPrimary },
+    actions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: spacing.md },
+  });
 }
+
+

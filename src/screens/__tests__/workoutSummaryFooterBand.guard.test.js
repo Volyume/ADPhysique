@@ -133,7 +133,7 @@ describe('WorkoutSummary footer/tab-band layout model (R2-5/R2-6, source)', () =
     expect(summary).not.toMatch(/(padding|margin)Bottom: insets\./);
     expect(summary).not.toMatch(/edges=\{\['top', 'bottom'\]\}/);
     // D104-2 phase 2c padding sweep (2026-10-09): the page gutter follows t.screenPadding
-    expect(summary).toMatch(/contentContainerStyle=\{\[styles\.content, live\.content\]\}/);
+    expect(summary).toMatch(/contentContainerStyle=\{styles\.content\}/);
     expect(summary).not.toMatch(/\[footerHeight, setFooterHeight\]/);
     expect(summary).not.toMatch(/setFooterHeight\(/);
   });

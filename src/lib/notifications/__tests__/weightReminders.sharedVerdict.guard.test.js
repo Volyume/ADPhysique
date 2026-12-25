@@ -129,7 +129,7 @@ describe('ProOnboardingScreen.js: the set-up offer', () => {
 
   test('the morning reminder row, its saved setting and its lay all follow the verdict', () => {
     // "No reminders" also hides the row (UX pass two, F2); the verdict still gates it.
-    expect(ONBOARDING).toMatch(/\{weightOfferAllowed && remindersWanted !== false \? \(\s*<View style=\{\[styles\.notifSection, live\.notifSection\]\}>/);
+    expect(ONBOARDING).toMatch(/\{weightOfferAllowed && remindersWanted !== false \? \(\s*<View style=\{styles\.notifSection\}>/);
     // LOC-876 F-144: the reminder is asked, not defaulted on, so the saved setting is the
     // lifter's answer; it is still written only when the shared verdict allows the offer,
     // and the lay needs both the verdict and a yes.

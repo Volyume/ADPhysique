@@ -232,12 +232,10 @@ describe('MacroRings chrome (D230 R2, R3, R15)', () => {
     expect(colour).not.toBe(live.marker); // the brand amber
   });
 
-  test('the frozen and the live style blocks both name the ink token (the live block wins at render)', () => {
-    // buildLiveStyles overrides the frozen colour at render, so a lone edit to
-    // the frozen block would leave the amber on screen. Both must say ink.
+  test('the planned-kcal style names the ink token in the one style layer', () => {
+    // One buildStyles(t) holds the colour (no second layer to leave amber on screen).
     const src = fs.readFileSync(path.resolve(__dirname, '../MacroRings.js'), 'utf8');
-    expect(src).toMatch(/kcalPlanned: \{\s*color: colors\.textSecondary/);
-    expect(src).toMatch(/kcalPlanned: \{ color: t\.colors\.textSecondary/);
+    expect(src).toMatch(/kcalPlanned: \{[^}]*color: t\.colors\.textSecondary/);
   });
 
   test('the standing "Planned means added ahead" line is absent, with or without planned food', () => {

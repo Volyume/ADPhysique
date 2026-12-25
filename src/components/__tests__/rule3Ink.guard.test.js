@@ -16,7 +16,7 @@ describe('rule 3: ink on the shared doors and block dots', () => {
     const src = code(read('NavRow.js'));
     expect(src).not.toMatch(/colors\.(primary|primaryBg|primaryDim|primaryFill|gold|warning)\b/);
     expect(src).toMatch(/color=\{t\.colors\.textSecondary\}/);
-    expect(src).toMatch(/navRowIcon: \{ backgroundColor: t\.colors\.surface2 \}/);
+    expect(src).toMatch(/navRowIcon: \{[^}]*backgroundColor: t\.colors\.surface2/);
     // RE-POINTED (LOC-865 piece 8): a caller may name the row itself (the Diary's Trends row); otherwise label and sub.
     expect(src).toMatch(/accessibilityLabel=\{accessibilityLabel \|\| \(sub \? `\$\{label\}\. \$\{sub\}` : label\)\}/);
   });
@@ -25,8 +25,8 @@ describe('rule 3: ink on the shared doors and block dots', () => {
     expect(src).not.toMatch(/colors\.(primary|primaryBg|primaryDim|primaryFill|gold|warning)\b/);
     expect(src).not.toMatch(/withAlpha/);
     expect(src).toMatch(/dotRecovery: \{[^}]*borderStyle: 'dashed'/);
-    expect(src).toMatch(/dotCurrent: \{[^}]*borderColor: colors\.textPrimary/);
-    expect(src).toMatch(/dotLabelCurrent: \{ color: colors\.textPrimary/);
+    expect(src).toMatch(/dotCurrent: \{[^}]*borderColor: t\.colors\.textPrimary/);
+    expect(src).toMatch(/dotLabelCurrent: \{[^}]*color: t\.colors\.textPrimary/);
   });
   test('the no-plan card\'s icon is ink (ProgressSections)', () => {
     const src = code(read('ProgressSections.js'));

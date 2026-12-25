@@ -30,7 +30,7 @@ describe('F-434: wellbeing check copy and chips', () => {
   });
 
   test('unanswered choices use the primary text colour, not the muted one', () => {
-    expect(SRC).toMatch(/btnText: \{\s*\.\.\.type\.label,\s*color: colors\.textPrimary,/);
+    expect(SRC).toMatch(/btnText: \{\s*\.\.\.t\.type\.label,\s*color: t\.colors\.textPrimary/);
     expect(SRC).toMatch(/btnText: \{ \.\.\.t\.type\.label, color: t\.colors\.textPrimary \}/);
     expect(SRC).not.toMatch(/btnText:[^}]*textMuted/);
   });

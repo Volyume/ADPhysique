@@ -47,7 +47,7 @@ import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { colors, spacing, type, redesignTokens } from '../styles/theme';
+import { spacing, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import AnimatedEntrance from './AnimatedEntrance';
 import InfoTooltip from './InfoTooltip';
@@ -101,6 +101,7 @@ import { recommendNextWorkout } from '../lib/recovery/nextWorkoutRecommendation'
 import { buildNextInPlanCard } from '../lib/recovery/nextInPlan';
 import { weekFigures as buildWeekFigures } from '../lib/recovery/muscleDetail';
 import { plural } from '../lib/displayFormat';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 const DAY_MS = 86400000;
 
@@ -474,11 +475,8 @@ export function checkinSummaryLine(checkin, nowMs = Date.now()) {
 export default function ReadinessCards({
   userId, onRateLastSession, sections = 'all', scrollRef = null, afterByMuscle = null, speedControl = null, moreFirstRow = null,
 }) {
-  // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-  // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
-  // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const [totalWorkouts, setTotalWorkouts] = useState(0);
   // RC-33 (D214): `totalWorkouts` starts at 0, so the milestone read "1 to
   // go: First session" until the read landed, and for ever if it failed.
@@ -884,7 +882,7 @@ export default function ReadinessCards({
   const ratingsBody = (
     <>
       {ratingsFailed ? (
-        <Text style={live.stateText}>Couldn't load your ratings just now.</Text>
+        <Text style={styles.stateText}>Couldn't load your ratings just now.</Text>
       ) : (
         <View style={styles.ratingList}>
           {ratingRows.map((r) => {
@@ -905,12 +903,12 @@ export default function ReadinessCards({
           when they start counting, so a missing figure is never
           unexplained. */}
       {!ratingsFailed && gaugesIncomplete && (
-        <Text style={live.captionText}>
+        <Text style={styles.captionText}>
           These read the soreness you report before a workout and the fatigue and joint discomfort you rate after it. They appear after two rated workouts in the last two weeks.
         </Text>
       )}
       {!ratingsFailed && anyRatingShown && (
-        <Text style={live.captionText}>Averages of your rated workouts in the last two weeks, the most recent counting most.</Text>
+        <Text style={styles.captionText}>Averages of your rated workouts in the last two weeks, the most recent counting most.</Text>
       )}
 
       {/* P3(a): a one-tap path to the latest completed session's
@@ -932,10 +930,10 @@ export default function ReadinessCards({
           only while the check-in is within 14 days (D214, RC-16). */}
       {checkinValuesLine ? (
         <>
-          <View style={[styles.recoveryDivider, live.recoveryDivider]} />
+          <View style={styles.recoveryDivider} />
           <View>
-            <Text style={live.checkinTitle}>From your weekly check-in</Text>
-            <Text style={live.checkinValues}>{checkinValuesLine}</Text>
+            <Text style={styles.checkinTitle}>From your weekly check-in</Text>
+            <Text style={styles.checkinValues}>{checkinValuesLine}</Text>
           </View>
         </>
       ) : null}
@@ -1010,7 +1008,7 @@ export default function ReadinessCards({
           for the workouts read (RC-33): before it lands, and if it fails, there
           is no "1 session logged" to claim. */}
       {sections !== 'recovery' && workoutsRead && (lastUnlocked || next) && (
-        milestoneLine ? <Text style={[styles.milestoneLine, live.milestoneLine]}>{milestoneLine}</Text> : null
+        milestoneLine ? <Text style={styles.milestoneLine}>{milestoneLine}</Text> : null
       )}
 
       {/* Recovery: the signals and muscle readiness folded into one block. */}
@@ -1054,14 +1052,14 @@ export default function ReadinessCards({
                   <Type role="detail" tone="muted" style={styles.mfSub}>Estimated from your workouts · last 14 days</Type>
                 </View>
                 {muscleRecoveryFailed ? (
-                  <Card><Text style={live.stateText}>Couldn't load the estimate just now.</Text></Card>
+                  <Card><Text style={styles.stateText}>Couldn't load the estimate just now.</Text></Card>
                 ) : (emptyLine || stillToDoRows.length > 0) ? (
                   <Card style={styles.answerBlock}>
                     {/* Design round 3 (2026-12-20, X-013): the count sentence is gone; each group heading below carries its count. */}
-                    {emptyLine ? <Text style={live.nextText}>{emptyLine}</Text> : null}
+                    {emptyLine ? <Text style={styles.nextText}>{emptyLine}</Text> : null}
                     {stillToDoRows.length > 0 ? (
                       // F-432: a titled panel, not a bare unstyled list under an uppercase label.
-                      <View style={[styles.stillToDo, emptyLine ? [styles.ruled, live.rule] : null]}>
+                      <View style={[styles.stillToDo, emptyLine ? [styles.ruled, styles.rule] : null]}>
                         <Type role="label">Still to do this plan week</Type>
                         {stillToDoRows.map((row) => (
                           // D219: the plan's list, a session's name per row (no
@@ -1101,7 +1099,7 @@ export default function ReadinessCards({
                       // a gap away from a four-line paragraph.
                       <View style={styles.captionRow}>
                         <InfoTooltip text={RECOVERY_PERCENT_NOTE} />
-                        <Text style={[live.rbmCaption, styles.captionText]}>
+                        <Text style={[styles.rbmCaption, styles.captionText]}>
                           {recoveryByMuscleCaption(muscleRecovery.personal)}
                         </Text>
                       </View>
@@ -1127,7 +1125,7 @@ export default function ReadinessCards({
 
         {recoveryTrendInsight && !slots && (
           <Card style={styles.trendInsightCard}>
-            <Text style={live.trendInsightText}>{recoveryTrendInsight.text}</Text>
+            <Text style={styles.trendInsightText}>{recoveryTrendInsight.text}</Text>
           </Card>
         )}
       </View>
@@ -1136,47 +1134,35 @@ export default function ReadinessCards({
   );
 }
 
-const styles = StyleSheet.create({
-  // Design pass round 2 (2026-12-19): one gap between sibling sections, one between a heading and its panel.
-  section: { gap: redesignTokens.space.sectionGap },
-  block: { gap: redesignTokens.space.headingGap },
-  milestoneLine: { ...type.bodySm, color: colors.textSecondary },
-
-  // F-432: the borderless grey panel (Card); only the gap between its rows is local.
-  recoveryCard: { gap: spacing.md },
-  ratingList: { gap: spacing.lg },
-  recoveryDivider: {
-    height: 1, backgroundColor: colors.border, marginVertical: spacing.xs,
-  },
-
-  trendInsightCard: {},
-
-  // The Recovery by muscle block: a flat column on the screen, no card of
-  // its own. The figure is its own card (BodyDiagramHeatmap's container), so
-  // nesting it in a second one cost it 13 percent of its width (lane 1
-  // measured 0.87 of full scale on a 412 dp phone).
-  byMuscle: { gap: redesignTokens.space.sectionGap },
-  answerBlock: { gap: spacing.md },
-  stillToDo: { gap: spacing.xs },
-  ruled: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md },
-  mfSub: { marginTop: spacing.xxs },
-  captionRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  captionText: { flex: 1 },
-});
-
-// The colours and type roles of the new D214 pieces are read LIVE from the
-// theme (the frozen-plus-live `buildLiveStyles` pattern the tree carries),
-// shared by the function scope in this file; the frozen `styles` block above
-// keeps the rating card chrome it always had. The milestone is a plain ink
-// sentence now (RC-35, CS-14: no amber, no gold on a status fact).
-function buildLiveStyles(t) {
-  return {
+function buildStyles(t) {
+  return StyleSheet.create({
+    // Design pass round 2 (2026-12-19): one gap between sibling sections, one between a heading and its panel.
+    section: { gap: redesignTokens.space.sectionGap },
+    block: { gap: redesignTokens.space.headingGap },
     milestoneLine: { ...t.type.bodySm, color: t.colors.textSecondary },
-    recoveryDivider: { backgroundColor: t.colors.border },
+
+    // F-432: the borderless grey panel (Card); only the gap between its rows is local.
+    recoveryCard: { gap: spacing.md },
+    ratingList: { gap: spacing.lg },
+    recoveryDivider: { height: 1, marginVertical: spacing.xs, backgroundColor: t.colors.border },
+
+    trendInsightCard: {},
+
+    // The Recovery by muscle block: a flat column on the screen, no card of
+    // its own. The figure is its own card (BodyDiagramHeatmap's container), so
+    // nesting it in a second one cost it 13 percent of its width (lane 1
+    // measured 0.87 of full scale on a 412 dp phone).
+    byMuscle: { gap: redesignTokens.space.sectionGap },
+    answerBlock: { gap: spacing.md },
+    stillToDo: { gap: spacing.xs },
+    ruled: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md },
+    mfSub: { marginTop: spacing.xxs },
+    captionRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+    captionText: { flex: 1, ...t.type.bodySm, color: t.colors.textMuted },
+
     // The card's primary facts at body size (they wrap under longer words);
-    // the check-in title below them is a label, never larger (review S2).
+      // the check-in title below them is a label, never larger (review S2).
     ratingRow: { ...t.type.body, color: t.colors.textPrimary },
-    captionText: { ...t.type.bodySm, color: t.colors.textMuted },
     stateText: { ...t.type.bodySm, color: t.colors.textSecondary },
     checkinTitle: { ...t.type.label, color: t.colors.textSecondary },
     checkinValues: { ...t.type.bodySm, color: t.colors.textSecondary, marginTop: spacing.xxs },
@@ -1185,5 +1171,7 @@ function buildLiveStyles(t) {
     nextText: { ...t.type.bodySm, color: t.colors.textSecondary },
     rbmCaption: { ...t.type.bodySm, color: t.colors.textMuted },
     rule: { borderTopColor: redesignTokens.color.lineInPanel },
-  };
+  });
 }
+
+

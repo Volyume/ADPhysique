@@ -179,8 +179,8 @@ test('the decline help keeps its paragraph, Sign out and Delete my account on sh
 
 test('layout rules: the withdraw note is in the consent text, the agreement is under it in the footer, no back affordance, title on one line', () => {
   const scrollEnd = SRC.indexOf('</ScrollView>');
-  const note = SRC.indexOf('styles.withdrawNote, live.withdrawNote]}>\n          You can withdraw');
-  const sentence = SRC.indexOf('styles.agreement, live.agreement]}>');
+  const note = SRC.indexOf('styles.withdrawNote}>\n          You can withdraw');
+  const sentence = SRC.indexOf('styles.agreement}>');
   expect(note).toBeGreaterThan(-1);
   expect(note).toBeLessThan(scrollEnd);
   expect(sentence).toBeGreaterThan(scrollEnd);

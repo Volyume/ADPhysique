@@ -1,8 +1,7 @@
-import { useMemo } from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import Text from '../Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, spacing, type, iconSize } from '../../styles/theme';
+import { spacing, iconSize } from '../../styles/theme';
 import { touchTarget } from '../../styles/layout';
 import useTheme from '../../hooks/useTheme';
 import BottomSheet from '../BottomSheet';
@@ -13,6 +12,7 @@ import { describePortion } from '../../lib/food/foodLine';
 import { plural } from '../../lib/displayFormat';
 import useHideNumbers from '../../hooks/useHideNumbers';
 import { shown } from '../../lib/hideNumbers';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 /**
  * FoodLineReviewSheet (D230 R13): the list a typed line of several foods
@@ -38,7 +38,7 @@ export default function FoodLineReviewSheet({
   onRowPress, onRemove, onAdd, onClose,
 }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const hidden = useHideNumbers();
   const matched = items.filter((it) => it.food);
   const skipped = items.length - matched.length;
@@ -46,7 +46,7 @@ export default function FoodLineReviewSheet({
 
   return (
     <BottomSheet visible={visible} onClose={onClose} scroll accessibilityLabel="Check these before adding">
-      <Text style={[styles.title, live.title]} accessibilityRole="header">Check these before adding</Text>
+      <Text style={styles.title} accessibilityRole="header">Check these before adding</Text>
 
       {items.map((it) => {
         const name = it.food ? it.food.name : `No match for '${it.part.name}'`;
@@ -70,16 +70,16 @@ export default function FoodLineReviewSheet({
           spoken = `${name}. Double tap to search for it.`;
         }
         return (
-          <View key={it.key} style={[styles.row, live.row]}>
+          <View key={it.key} style={styles.row}>
             <TouchableOpacity
               style={styles.rowMain}
               onPress={() => onRowPress?.(it)}
               accessibilityRole="button"
               accessibilityLabel={spoken}
             >
-              <Text style={[styles.rowName, live.rowName, !it.food && live.rowNameMuted]} numberOfLines={2}>{name}</Text>
-              <Text style={[styles.rowMeta, live.rowMeta]}>{detail}</Text>
-              {macroLine ? <Text style={[styles.rowMacros, live.rowMacros]}>{macroLine}</Text> : null}
+              <Text style={[styles.rowName, !it.food && styles.rowNameMuted]} numberOfLines={2}>{name}</Text>
+              <Text style={styles.rowMeta}>{detail}</Text>
+              {macroLine ? <Text style={styles.rowMacros}>{macroLine}</Text> : null}
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.removeBtn}
@@ -94,7 +94,7 @@ export default function FoodLineReviewSheet({
       })}
 
       {skipped > 0 ? (
-        <Text style={[styles.note, live.note]}>
+        <Text style={styles.note}>
           {skipped === 1
             ? 'The food with no match is left out. Tap it to search for it.'
             : 'The foods with no match are left out. Tap one to search for it.'}
@@ -116,37 +116,26 @@ export default function FoodLineReviewSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  title: { ...type.title, color: colors.textPrimary, marginBottom: spacing.sm },
-  row: {
-    flexDirection: 'row', alignItems: 'center',
-    borderBottomWidth: 1, borderBottomColor: colors.borderSubtle,
-  },
-  rowMain: {
-    flex: 1, minWidth: 0, minHeight: 64,
-    justifyContent: 'center', paddingVertical: spacing.md, paddingRight: spacing.sm,
-  },
-  rowName: { ...type.bodyStrong, color: colors.textPrimary },
-  rowMeta: { ...type.bodySm, color: colors.textSecondary, marginTop: spacing.xxs },
-  rowMacros: { ...type.caption, color: colors.textMuted, marginTop: spacing.xxs },
-  removeBtn: {
-    width: touchTarget.minimum, height: touchTarget.minimum,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  note: { ...type.bodySm, color: colors.textSecondary, marginTop: spacing.md },
-  addBtn: { marginTop: spacing.lg, minHeight: touchTarget.minimum },
-});
-
-// Live theme override for the frozen `styles` block above (the house pattern:
-// only the colour and type bearing keys are mirrored).
-function buildLiveStyles(t) {
-  return {
-    title: { ...t.type.title, color: t.colors.textPrimary },
-    row: { borderBottomColor: t.colors.borderSubtle },
+function buildStyles(t) {
+  return StyleSheet.create({
+    title: { marginBottom: spacing.sm, ...t.type.title, color: t.colors.textPrimary },
+    row: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: t.colors.borderSubtle },
+    rowMain: {
+      flex: 1, minWidth: 0, minHeight: 64,
+      justifyContent: 'center', paddingVertical: spacing.md, paddingRight: spacing.sm,
+    },
     rowName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    rowMeta: { marginTop: spacing.xxs, ...t.type.bodySm, color: t.colors.textSecondary },
+    rowMacros: { marginTop: spacing.xxs, ...t.type.caption, color: t.colors.textMuted },
+    removeBtn: {
+      width: touchTarget.minimum, height: touchTarget.minimum,
+      alignItems: 'center', justifyContent: 'center',
+    },
+    note: { marginTop: spacing.md, ...t.type.bodySm, color: t.colors.textSecondary },
+    addBtn: { marginTop: spacing.lg, minHeight: touchTarget.minimum },
+
     rowNameMuted: { color: t.colors.textMuted },
-    rowMeta: { ...t.type.bodySm, color: t.colors.textSecondary },
-    rowMacros: { ...t.type.caption, color: t.colors.textMuted },
-    note: { ...t.type.bodySm, color: t.colors.textSecondary },
-  };
+  });
 }
+
+

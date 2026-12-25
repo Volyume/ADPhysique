@@ -19,7 +19,7 @@
 import { useState, useCallback } from 'react';
 import { View, StyleSheet, Platform } from 'react-native';
 import Text from './Text';
-import { colors, spacing, fontSize, fontWeight, type, fontFamily } from '../styles/theme';
+import { spacing, fontWeight, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BottomSheet from './BottomSheet';
 import Button from './Button';
@@ -27,6 +27,7 @@ import Chip from './Chip';
 import ReasonPicker from './ReasonPicker';
 import { captureCancelReason } from '../lib/cancelReason';
 import { setStatedReturn } from '../lib/payments/winbackState';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // §4d: the optional break-window follow-up, shown only for temporary_break.
 // Keys match winbackState.STATED_RETURN_DELAY_DAYS so the single win-back lands
@@ -47,7 +48,7 @@ export default function CancelReasonSheet({
 }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const [reason, setReason] = useState(null);
   const [text, setText] = useState('');
   const [breakWindow, setBreakWindow] = useState(null);
@@ -89,8 +90,8 @@ export default function CancelReasonSheet({
       keyboardAvoiding
       accessibilityLabel="Before you go"
     >
-      <Text style={[styles.title, live.title]}>Before you go: what's the main reason?</Text>
-      <Text style={[styles.sub, live.sub]}>Optional. It helps us decide what to build.</Text>
+      <Text style={styles.title}>Before you go: what's the main reason?</Text>
+      <Text style={styles.sub}>Optional. It helps us decide what to build.</Text>
 
       <ReasonPicker
         reason={reason}
@@ -101,7 +102,7 @@ export default function CancelReasonSheet({
 
       {reason === 'temporary_break' ? (
         <View style={styles.breakBlock}>
-          <Text style={[styles.breakPrompt, live.breakPrompt]}>When do you think you'll be back?</Text>
+          <Text style={styles.breakPrompt}>When do you think you'll be back?</Text>
           <View style={styles.chipRow}>
             {BREAK_WINDOWS.map((w) => {
               const selected = breakWindow === w.key;
@@ -117,14 +118,14 @@ export default function CancelReasonSheet({
             })}
           </View>
           {Platform.OS === 'android' ? (
-            <Text style={[styles.pauseHint, live.pauseHint]}>
+            <Text style={styles.pauseHint}>
               Your subscription settings may also let you pause instead of cancel.
             </Text>
           ) : null}
         </View>
       ) : null}
 
-      <Text style={[styles.disclosure, live.disclosure]}>
+      <Text style={styles.disclosure}>
         You'll keep your features until the current billing period ends. Your
         training history, food log and check-ins all stay.
       </Text>
@@ -145,49 +146,32 @@ export default function CancelReasonSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  title: {
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
-  },
-  sub: {
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-  },
-  disclosure: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
-  breakBlock: {
-    gap: spacing.sm,
-  },
-  breakPrompt: {
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
-    color: colors.textPrimary,
-  },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  pauseHint: {
-    ...type.captionTight,
-    color: colors.textMuted,
-  },
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BottomSheet.js's buildLiveStyles. breakBlock/chipRow have no colour
-// tokens.
-function buildLiveStyles(t) {
-  return {
-    title: { color: t.colors.textPrimary },
-    sub: { color: t.colors.textMuted },
+function buildStyles(t) {
+  return StyleSheet.create({
+    title: {
+      fontSize: t.fontSize.lg,
+      fontFamily: fontFamily.bold,
+      fontWeight: fontWeight.bold,
+      color: t.colors.textPrimary,
+    },
+    sub: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
     disclosure: { ...t.type.bodySm, color: t.colors.textSecondary },
-    breakPrompt: { color: t.colors.textPrimary },
+    breakBlock: {
+      gap: spacing.sm,
+    },
+    breakPrompt: {
+      fontSize: t.fontSize.sm,
+      fontFamily: fontFamily.medium,
+      fontWeight: fontWeight.medium,
+      color: t.colors.textPrimary,
+    },
+    chipRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+    },
     pauseHint: { ...t.type.captionTight, color: t.colors.textMuted },
-  };
+  });
 }
+
+

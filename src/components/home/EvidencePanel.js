@@ -16,13 +16,15 @@ import React from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import Text from '../Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, spacing, radius, type, redesignTokens } from '../../styles/theme';
+import { spacing, radius, redesignTokens } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import PressableCard from '../PressableCard';
 import { DesignText } from './TodayDesign';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 function EvidencePanel({ panel, onPress, testID }) {
   const t = useTheme();
+  const styles = themedStyles(buildStyles, t);
   if (!panel) return null;
   const label = [
     panel.title,
@@ -65,11 +67,10 @@ function EvidencePanel({ panel, onPress, testID }) {
       </PressableCard>
     );
   }
-  const live = buildLiveStyles(t);
 
   return (
     <TouchableOpacity
-      style={[styles.wrap, live.wrap]}
+      style={styles.wrap}
       onPress={onPress}
       activeOpacity={0.85}
       accessibilityRole="button"
@@ -82,16 +83,16 @@ function EvidencePanel({ panel, onPress, testID }) {
       {panel.title ? (
         <>
           <View style={styles.headerRow}>
-            <Text style={[styles.title, live.title]}>{panel.title}</Text>
+            <Text style={styles.title}>{panel.title}</Text>
             <Ionicons name="chevron-forward" size={14} color={t.colors.textMuted} />
           </View>
           {panel.countdown ? (
-            <Text style={[styles.countdown, live.countdown]}>{panel.countdown}</Text>
+            <Text style={styles.countdown}>{panel.countdown}</Text>
           ) : null}
         </>
       ) : (
         <View style={styles.headerRow}>
-          <Text style={[styles.countdown, live.countdown]}>{panel.countdown}</Text>
+          <Text style={styles.countdown}>{panel.countdown}</Text>
           <Ionicons name="chevron-forward" size={14} color={t.colors.textMuted} />
         </View>
       )}
@@ -104,7 +105,7 @@ function EvidencePanel({ panel, onPress, testID }) {
             color={row.done ? t.colors.success : t.colors.textMuted}
             style={row.marker === 'neutral' ? styles.neutralDot : undefined}
           />
-          <Text style={[styles.rowText, live.rowText, (row.done || row.marker === 'neutral') && [styles.rowTextDone, live.rowTextDone]]}>
+          <Text style={[styles.rowText, (row.done || row.marker === 'neutral') && styles.rowTextDone]}>
             {row.label}
           </Text>
         </View>
@@ -115,49 +116,41 @@ function EvidencePanel({ panel, onPress, testID }) {
 
 export default React.memo(EvidencePanel);
 
-const styles = StyleSheet.create({
-  designPanel: {
-    backgroundColor: redesignTokens.color.surface,
-    borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 6,
-  },
-  designHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  designHeaderCopy: { flex: 1, minWidth: 0 },
-  designRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 24 },
-  designMark: { width: 18, alignItems: 'center' },
-  designRowText: { flex: 1, minWidth: 0 },
-  wrap: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    padding: spacing.md,
-    gap: spacing.xs,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  title: { ...type.caption, color: colors.textMuted },
-  countdown: { ...type.bodySm, color: colors.textSecondary },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  neutralDot: { width: 14, textAlign: 'center' },
-  rowText: { ...type.bodySm, color: colors.textSecondary, flex: 1, minWidth: 0 },
-  rowTextDone: { color: colors.textPrimary },
-});
-
-// Live-theme twins for the colour/type-bearing keys only, at identical rest
-// values (the CP-10 convention CoachDailyBrief used).
-function buildLiveStyles(t) {
-  return {
-    wrap: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
+function buildStyles(t) {
+  return StyleSheet.create({
+    designPanel: {
+      backgroundColor: redesignTokens.color.surface,
+      borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      gap: 6,
+    },
+    designHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    designHeaderCopy: { flex: 1, minWidth: 0 },
+    designRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 24 },
+    designMark: { width: 18, alignItems: 'center' },
+    designRowText: { flex: 1, minWidth: 0 },
+    wrap: {
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      padding: spacing.md,
+      gap: spacing.xs,
+      backgroundColor: t.colors.surface,
+      borderColor: t.colors.border,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+    },
     title: { ...t.type.caption, color: t.colors.textMuted },
     countdown: { ...t.type.bodySm, color: t.colors.textSecondary },
-    rowText: { ...t.type.bodySm, color: t.colors.textSecondary },
+    row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    neutralDot: { width: 14, textAlign: 'center' },
+    rowText: { flex: 1, minWidth: 0, ...t.type.bodySm, color: t.colors.textSecondary },
     rowTextDone: { color: t.colors.textPrimary },
-  };
+  });
 }
+
+

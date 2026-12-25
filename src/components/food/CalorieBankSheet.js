@@ -35,7 +35,7 @@ import Stepper from '../Stepper';
 import Button from '../Button';
 import SegmentedControl from '../SegmentedControl';
 import CollapsibleSection from '../CollapsibleSection';
-import { colors, fontSize, fontWeight, spacing, radius, type, fontFamily } from '../../styles/theme';
+import { fontWeight, spacing, radius, fontFamily } from '../../styles/theme';
 import { touchTarget } from '../../styles/layout';
 import useTheme from '../../hooks/useTheme';
 import { formatEnergy, energyUnitLabel } from '../../lib/format';
@@ -46,6 +46,7 @@ import {
   TRAINING_RULES, listDayLabels, MAX_BANK_DELTA_KCAL,
 } from '../../lib/food/calorieBank';
 import useHideNumbers from '../../hooks/useHideNumbers';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 const BUMP_STEP = 50;
 const DEFAULT_BUMP = 150;
@@ -99,7 +100,7 @@ export default function CalorieBankSheet({
 }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const [bigDay, setBigDay] = useState(defaultBigDay);
   const [requestedBump, setRequestedBump] = useState(DEFAULT_BUMP);
   // The four rules are collapsed each time the sheet opens (R3: on demand).
@@ -218,36 +219,36 @@ export default function CalorieBankSheet({
     // Founder ruling 2026-10-16: only today onwards can be used, so a week
     // that has already passed has no day left to plan.
     outcome = (
-      <Text style={[styles.error, live.error]}>
+      <Text style={styles.error}>
         This week has already passed. You can plan one for this week or a later one.
       </Text>
     );
   } else if (weekDates.length < 2) {
     // Only one day left (today is Sunday): no other day to make room.
     outcome = (
-      <Text style={[styles.error, live.error]}>
+      <Text style={styles.error}>
         {training
           ? 'Today is the last day of this week, so there is no rest day to make room. You can set training days from Monday.'
           : 'Today is the last day of this week, so there is no other day to make room. You can plan one from Monday.'}
       </Text>
     );
   } else if (training && picked.length === 0) {
-    outcome = <Text style={[styles.intro, live.intro, styles.hint]}>Pick the days you are training.</Text>;
+    outcome = <Text style={[styles.intro, styles.hint]}>Pick the days you are training.</Text>;
   } else if (hidden && canApply) {
-    outcome = <Text style={[styles.preview, live.preview]}>Your weekly total stays the same.</Text>;
+    outcome = <Text style={styles.preview}>Your weekly total stays the same.</Text>;
   } else if (training && trainingPlan.ok) {
     outcome = (
-      <Text style={[styles.preview, live.preview]}>
+      <Text style={styles.preview}>
         {picked.length === 1 ? 'Your training day' : 'Training days'}: {energy(trainingKcal)}. {restCount === 1 ? 'Your rest day' : 'Rest days'}: about {energy(restKcal)}. Your weekly total stays the same.
       </Text>
     );
   } else if (training) {
     outcome = (
-      <Text style={[styles.error, live.error]}>{TRAINING_ERROR_COPY[trainingPlan.reason] ?? TRAINING_ERROR_COPY.invalid_input}</Text>
+      <Text style={styles.error}>{TRAINING_ERROR_COPY[trainingPlan.reason] ?? TRAINING_ERROR_COPY.invalid_input}</Text>
     );
   } else if (plan.ok) {
     outcome = (
-      <Text style={[styles.preview, live.preview]}>
+      <Text style={styles.preview}>
         {/* R15 number grammar (food Diary audit 2026-10-16, item 12): the
             figures carry thousands grouping ("2,800 kcal"). Display only:
             every figure is the same plan value it was. */}
@@ -255,12 +256,12 @@ export default function CalorieBankSheet({
       </Text>
     );
   } else {
-    outcome = <Text style={[styles.error, live.error]}>{ERROR_COPY[plan.reason] ?? ERROR_COPY.invalid_input}</Text>;
+    outcome = <Text style={styles.error}>{ERROR_COPY[plan.reason] ?? ERROR_COPY.invalid_input}</Text>;
   }
 
   return (
     <BottomSheet visible={visible} onClose={onClose} accessibilityLabel="Plan this week">
-      <Text accessibilityRole="header" style={[styles.title, live.title]}>Plan this week</Text>
+      <Text accessibilityRole="header" style={styles.title}>Plan this week</Text>
       <View style={styles.modes}>
         <SegmentedControl
           options={MODE_OPTIONS}
@@ -269,7 +270,7 @@ export default function CalorieBankSheet({
           accessibilityLabel="What to plan"
         />
       </View>
-      <Text style={[styles.intro, live.intro]}>
+      <Text style={styles.intro}>
         {training
           ? 'Pick the days you are training this week. Those days get more food and your rest days make room for it.'
           : 'Pick a day to eat more on, and the rest of the week makes room for it.'}
@@ -280,14 +281,14 @@ export default function CalorieBankSheet({
       <View style={styles.rules}>
         <CollapsibleSection title="How this works" open={rulesOpen} onToggle={() => setRulesOpen((o) => !o)}>
           {(training ? TRAINING_RULES : BANK_RULES).map((line) => (
-            <Text key={line} style={[styles.ruleLine, live.ruleLine]}>{line}</Text>
+            <Text key={line} style={styles.ruleLine}>{line}</Text>
           ))}
         </CollapsibleSection>
       </View>
 
       {existingBank ? (
-        <View style={[styles.activeRow, live.activeRow]}>
-          <Text style={[styles.activeText, live.activeText]} numberOfLines={existingTraining ? undefined : 2}>
+        <View style={styles.activeRow}>
+          <Text style={styles.activeText} numberOfLines={existingTraining ? undefined : 2}>
             {existingTraining
               ? `Training days are set for ${listDayLabels(bankHigherDays(existingBank).map((d) => dayLabel(d)))}.`
               : `A higher-calorie day is planned for ${dayLabel(existingBank.bigDayKey)}.`}
@@ -392,56 +393,45 @@ export default function CalorieBankSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  title: { color: colors.textPrimary, fontSize: fontSize.lg, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  modes: { marginTop: spacing.md, marginBottom: spacing.sm },
-  intro: { ...type.bodySm, color: colors.textMuted, marginTop: spacing.xs },
-  hint: { marginTop: spacing.lg, textAlign: 'center' },
-  // Campaign 17B job 6: what the bank is, and what it is not. Held under the
-  // collapsed "How this works" row (R3).
-  rules: { marginTop: spacing.md },
-  ruleLine: { ...type.bodySm, color: colors.textMuted },
-  activeRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: colors.surface2, borderRadius: radius.md,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
-    marginTop: spacing.md, gap: spacing.sm,
-  },
-  activeText: { flex: 1, color: colors.textSecondary, fontSize: fontSize.sm },
-  sectionLabel: {
-    marginTop: spacing.lg, marginBottom: spacing.sm,
-  },
-  dayChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  // The house Chip is 44 dp on iOS by default; the day chips are the one-tap
-  // control of this sheet, so they take the 48 dp platform minimum everywhere.
-  dayChip: { minHeight: touchTarget.minimum },
-  stepper: { alignSelf: 'center' },
-  preview: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-    marginTop: spacing.lg, textAlign: 'center',
-  },
-  error: {
-    ...type.bodySm,
-    color: colors.warning,
-    marginTop: spacing.lg, textAlign: 'center',
-  },
-  applyBtn: { marginTop: spacing.lg },
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BillingPeriodSelector.js's buildLiveStyles. rules/sectionLabel/dayChips/
-// dayChip/stepper/applyBtn have no colour tokens (the chips, stepper and
-// button are house parts that follow the live theme themselves).
-function buildLiveStyles(t) {
-  return {
-    title: { color: t.colors.textPrimary },
-    intro: { color: t.colors.textMuted },
-    ruleLine: { color: t.colors.textMuted },
-    activeRow: { backgroundColor: t.colors.surface2 },
-    activeText: { color: t.colors.textSecondary },
-    preview: { color: t.colors.textSecondary },
-    error: { color: t.colors.warning },
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    title: {
+      fontSize: t.fontSize.lg,
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      color: t.colors.textPrimary,
+    },
+    modes: { marginTop: spacing.md, marginBottom: spacing.sm },
+    intro: { ...t.type.bodySm, marginTop: spacing.xs, color: t.colors.textMuted },
+    hint: { marginTop: spacing.lg, textAlign: 'center' },
+    // Campaign 17B job 6: what the bank is, and what it is not. Held under the
+    // collapsed "How this works" row (R3).
+    rules: { marginTop: spacing.md },
+    ruleLine: { ...t.type.bodySm, color: t.colors.textMuted },
+    activeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      borderRadius: radius.md,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      marginTop: spacing.md,
+      gap: spacing.sm,
+      backgroundColor: t.colors.surface2,
+    },
+    activeText: { flex: 1, fontSize: t.fontSize.sm, color: t.colors.textSecondary },
+    sectionLabel: {
+      marginTop: spacing.lg, marginBottom: spacing.sm,
+    },
+    dayChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+    // The house Chip is 44 dp on iOS by default; the day chips are the one-tap
+    // control of this sheet, so they take the 48 dp platform minimum everywhere.
+    dayChip: { minHeight: touchTarget.minimum },
+    stepper: { alignSelf: 'center' },
+    preview: { ...t.type.bodySm, marginTop: spacing.lg, textAlign: 'center', color: t.colors.textSecondary },
+    error: { ...t.type.bodySm, marginTop: spacing.lg, textAlign: 'center', color: t.colors.warning },
+    applyBtn: { marginTop: spacing.lg },
+  });
 }
+
+
