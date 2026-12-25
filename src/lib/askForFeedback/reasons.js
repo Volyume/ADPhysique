@@ -13,7 +13,7 @@
  * Pure: no I/O, no clock, no store.
  */
 import {
-  PROVENANCE, LAYOFF_DAYS, assembleEvidencePacket, resolveSetPrescription, discountOutliers, preBreakLoad,
+  PROVENANCE, LAYOFF_DAYS, assembleEvidencePacket, resolveSetPrescription, discountOutliers, preBreakLoad, decisionEvidence,
 } from '../livePrescription';
 import { kg, NBSP } from '../format';
 
@@ -61,13 +61,16 @@ const withoutJointFlag = (packet) => ({ ...packet, history: packet.history.map((
  *   basisAt, lastSkipped, rated, layoffDays, eased, privateHold, recoverySets, authoredPhase, assisted, source: 'rebuilt' }, plus `firstBack` (the first normal
  *   session after a break that already has another session since) and `towardsKg` (the weight from before the break)
  *   `rated` is the person's own effort rating (1 to 5) of the session it worked from, or null;
+ *   `easedAside` counts the sessions since that one which were eased on purpose; `easedApart` says an off day, another rep
+ *   range ('other') or a recovery week ('recovery') came since too, so it was not simply the session before;
+ *   `easedBetween` says one lies between the last two sessions it counted, or after them;
  *   `basisAt` is the session it worked from; `lastSkipped` says that was not the latest one (an off day it leaves out).
  */
 export function decisionFromPacket(packet, { before = null } = {}) {
   if (!packet || !Array.isArray(packet.history)) return null;
   if (before != null && packet.history.some((s) => s.at >= before)) return null;
   if (['duration', 'distance'].includes(packet.exercise?.exerciseType)) return null; // the engine sets no target for these
-  const p = atStart(packet);
+  const p = decisionEvidence(atStart(packet)); // without a session eased on purpose, when the engine looks past one
   const rx = resolveSetPrescription(p, 1);
   const assisted = p.exercise?.loadSemantics === 'assisted';
   const usable = discountOutliers(p.history.filter((s) => s.comparable));
@@ -76,6 +79,9 @@ export function decisionFromPacket(packet, { before = null } = {}) {
   // Past the 45-day evidence window nothing is comparable, but the eased return still starts from the last set.
   const last = top ?? topOf(p.history[0], assisted);
   const basisAt = (top ? usable[0] : p.history[0])?.at ?? null;
+  const asideSince = (p.easedAside ?? []).filter((s) => basisAt != null && s.at > basisAt);
+  const aside = asideSince.length;
+  const adjacent = basisAt === (p.history[0]?.at ?? null);
   const layoffDays = num(p.senior?.layoffDays);
   const tweak = p.senior?.readinessTweak;
   const eases = !!tweak?.reduces && Number.isFinite(tweak.loadFactor) && tweak.loadFactor < 1;
@@ -92,7 +98,11 @@ export function decisionFromPacket(packet, { before = null } = {}) {
     previousMatched: !!top && !!prior && same(top.weight, prior.weight) && top.reps === prior.reps,
     basisAt,
     rated: num(top ? usable[0]?.difficulty : null),
-    lastSkipped: basisAt != null && basisAt !== p.history[0].at,
+    lastSkipped: basisAt != null && (!adjacent || aside > 0),
+    ...(aside ? { easedAside: aside } : {}),
+    ...(aside && !adjacent ? { easedApart: 'other' } : {}),
+    ...(aside && adjacent && asideSince.some((s) => s.besideRecovery) ? { easedApart: 'recovery' } : {}),
+    ...(prior && (p.easedAside ?? []).some((s) => s.at > usable[1].at) ? { easedBetween: true } : {}),
     layoffDays: layoffDays != null && layoffDays > LAYOFF_DAYS ? layoffDays : null,
     ...(p.senior?.firstBack ? { firstBack: true } : {}),
     ...(rx.provenance === PROVENANCE.LOAD_ADVANCE_AFTER_BREAK ? { towardsKg: preBreakLoad(p) } : {}),
@@ -158,7 +168,11 @@ export function nextDecisionFromPacket(packet, { sets, at, difficulty = null, we
   if (!history.length || !history[0].working.length) return null;
   // Today was the return after a break, so the next session steps on from it, as it will when the phone reads it back.
   if (packet.senior?.layoffDays > LAYOFF_DAYS) history[0].afterBreak = true;
-  const read = [history[0], ...[...packet.history, ...(packet.older ?? [])].map((s) => (now - s.at > EVIDENCE_WINDOW_MS ? { ...s, comparable: false, pastWindow: !!(s.comparable || s.pastWindow) } : s))];
+  // Lowered by today's readiness answer: the next session looks past it, as it will from the answer stored with the
+  // workout. (The "ease back in" choice is not stored, so the phone cannot do the same for it.)
+  const tweak = packet.senior?.readinessTweak;
+  if (tweak?.reduces && tweak.loadFactor < 1 && tweak.because !== 'athlete_reentry_choice') history[0].eased = true;
+  const read = [history[0], ...[...packet.history, ...(packet.older ?? [])].map((s) => (now - s.at > EVIDENCE_WINDOW_MS ? { ...s, comparable: false, pastWindow: !!(s.comparable || s.pastWindow), stale: true } : s))];
   const next = decisionFromPacket({
     ...packet,
     senior: { isDeload: false, deloadTargets: null, blockFinished: false, readinessTweak: null, layoffDays: null },
@@ -166,7 +180,7 @@ export function nextDecisionFromPacket(packet, { sets, at, difficulty = null, we
     older: read.slice(3),
   });
   // Where the engine would look past today's session (a light day beside heavier ones), nothing is said about next time.
-  return next && next.weightKg > 0 && !next.lastSkipped ? next : null;
+  return next && next.weightKg > 0 && (!next.lastSkipped || (next.easedAside && next.easedApart !== 'other')) ? next : null;
 }
 
 /**
@@ -176,12 +190,23 @@ export function nextDecisionFromPacket(packet, { sets, at, difficulty = null, we
  */
 export function reasonSentence(d, units = 'kg') {
   if (!d) return null;
-  const main = mainReason(d, (n) => loadText(n, units));
+  const wt = (n) => loadText(n, units);
+  const reason = mainReason(d, wt);
+  const aside = d.easedAside && d.fromWeightKg != null && !d.privateHold && !d.recoverySets && (reason || d.eased) ? asideSentence(d, wt) : null;
+  const main = [aside, reason].filter(Boolean).join(' ') || null;
   if (!d.eased || d.recoverySets) return main;
   const eased = d.eased === 'reentry'
     ? 'I asked to ease back in, so it made today a little lighter on purpose.'
     : 'My answer about how I felt before the session lowered the weight a little, on purpose.';
   return main ? `${main} ${eased}` : eased;
+}
+
+function asideSentence(d, wt) {
+  const load = d.assisted ? `${wt(d.fromWeightKg)} of help` : wt(d.fromWeightKg);
+  if (d.easedApart) return `${d.easedAside === 1 ? 'A recent session was' : 'Recent sessions were'} eased on purpose, so it worked from an earlier one: ${load}.`;
+  return d.easedAside === 1
+    ? `My last session was eased on purpose, so it worked from the one before it: ${load}.`
+    : `My last ${['two', 'three', 'four', 'five'][d.easedAside - 2] ?? d.easedAside} sessions were eased on purpose, so it worked from the one before them: ${load}.`;
 }
 
 function mainReason(d, wt) {
@@ -198,7 +223,7 @@ function mainReason(d, wt) {
   if (d.recoverySets) {
     const first = d.recoverySets[0];
     return same(first?.weightKg, d.fromWeightKg)
-      ? 'Recovery week: the same weight as last time for less work, on purpose.'
+      ? `Recovery week: the same weight as ${d.easedAside ? 'the last session it counted' : 'last time'} for less work, on purpose.`
       : 'Recovery week: less work on purpose.';
   }
   if (d.layoffDays != null && up && d.code !== PROVENANCE.USER_CHOICE_RESPECTED) {
@@ -224,7 +249,7 @@ function mainReason(d, wt) {
           : `${capital(best)}, but another set at that weight fell below ${range}, so it kept the weight.`;
       }
       if (d.previousMatched) {
-        return `My best set was the same in the last two sessions${d.lastSkipped ? ' it counted' : ''}. The weight is held on purpose until ${d.authoredPhase ? 'every set reaches' : 'my best set reaches'} the top of the range.`;
+        return `${d.lastSkipped || d.easedBetween ? 'My best set was the same in the last two sessions it counted' : 'My best set has been the same for two sessions or more'}. The weight is held on purpose until ${d.authoredPhase ? 'every set reaches' : 'my best set reaches'} the top of the range.`;
       }
       return best ? `${capital(best)}, inside the range, so it kept the weight and is building reps first.` : null;
     case PROVENANCE.HOLD_BUILDING_RANGE:
@@ -249,18 +274,20 @@ function mainReason(d, wt) {
     case PROVENANCE.LOAD_DROP_CONSECUTIVE_MISS:
       if (!up) return null;
       return d.assisted
-        ? `Two sessions in a row fell below the range, so it gave more help (${up.to}, was ${up.from}) to rebuild reps.`
-        : `Two sessions in a row fell below the range, so it lowered the weight (${up.to}, was ${up.from}) to rebuild reps.`;
+        ? `${missedTwice(d)} fell below the range, so it gave more help (${up.to}, was ${up.from}) to rebuild reps.`
+        : `${missedTwice(d)} fell below the range, so it lowered the weight (${up.to}, was ${up.from}) to rebuild reps.`;
     case PROVENANCE.SENIOR_RECOVERY_HOLD:
       return d.layoffDays != null
         ? `${d.layoffDays} days since I last did this lift, so it did not raise the weight.`
-        : 'My training block has finished, so it asked for no more than last time.';
+        : `My training block has finished, so it asked for no more than ${d.easedAside ? 'I did in that session' : 'last time'}.`;
     case PROVENANCE.INSUFFICIENT_EVIDENCE:
       return 'There was no recent session in this rep range to set a target from.';
     default:
       return null;
   }
 }
+
+const missedTwice = (d) => (d.easedBetween ? 'The last two sessions it counted' : 'Two sessions in a row');
 
 /** ", towards the 100 kg I lifted before it", or that the step is back to it. */
 function towards(d, wt) {
@@ -298,7 +325,7 @@ export function reasonTag(d) {
  */
 export function nextSentence(d, units = 'kg', { plannedKg = null } = {}) {
   const ask = nextAsk(d, units);
-  if (!ask || plannedKg == null || same(plannedKg, d.fromWeightKg)) return ask;
+  if (!ask || d.easedAside || plannedKg == null || same(plannedKg, d.fromWeightKg)) return ask;
   return `the coach works from the ${loadText(d.fromWeightKg, units)} I used today, not the planned ${loadText(plannedKg, units)}, so ${ask}`;
 }
 
@@ -306,7 +333,8 @@ function nextAsk(d, units) {
   if (!d || d.weightKg == null) return null;
   const to = loadText(d.weightKg, units);
   const load = d.assisted ? `${to} of help` : to;
-  if (d.privateHold) return `keep ${load}.`;
+  if (d.privateHold) return `${d.easedAside ? 'ask for' : 'keep'} ${load}.`;
+  if (d.easedAside) return `ask for ${load}, worked out from an earlier session because today was eased on purpose.`;
   switch (d.code) {
     case PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED: return `move to ${load}, the normal step on from today's ${loadText(d.fromWeightKg, units)}, starting at ${d.repsMin} reps.`;
     case PROVENANCE.LOAD_ADVANCE_AFTER_BREAK: return `move to ${load}, stepping back up after my break${towards(d, (n) => loadText(n, units))}, starting at ${d.repsMin} reps.`;

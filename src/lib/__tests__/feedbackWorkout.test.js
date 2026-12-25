@@ -1,5 +1,5 @@
 /**
- * feedbackWorkout.test.js: the facts "Ask for feedback" hands the text builder (founder 24 Dec 2026).
+ * feedbackWorkout.test.js: the facts "Send to AI" hands the text builder (founder 24 Dec 2026).
  *
  * What must hold: the action is there exactly when the text may be built; body weight is offered only while weight
  * figures are allowed; a planned lift is never called missed when it may have been swapped or was left out for an
@@ -109,6 +109,14 @@ test('the set count is stated only when it is known', () => {
 test('recovery weeks do not use up the three sessions the coach learns from', () => {
   const s = (n, isDeload = false) => ({ at: n, isDeload });
   expect(evidenceSessions([s(6), s(5, true), s(4), s(3), s(2)]).map((x) => x.at)).toEqual([6, 5, 4, 3]);
+});
+
+test('a day eased on purpose does not use up the three sessions either', () => {
+  const s = (n, extra = {}) => ({ at: n, isDeload: false, ...extra });
+  // Two eased days in a row: the three ordinary sessions before them are still read.
+  expect(evidenceSessions([s(6, { eased: true }), s(5, { eased: true }), s(4), s(3), s(2), s(1)]).map((x) => x.at)).toEqual([6, 5, 4, 3, 2]);
+  // Never more than the six the logger reads.
+  expect(evidenceSessions([s(8, { eased: true }), s(7, { eased: true }), s(6, { eased: true }), s(5, { eased: true }), s(4), s(3), s(2)]).map((x) => x.at)).toEqual([8, 7, 6, 5, 4, 3]);
 });
 
 test('recovery targets come from the last session outside that week', () => {

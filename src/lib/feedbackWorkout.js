@@ -107,13 +107,17 @@ export function recoveryTargets(sessions, recoveryWeekId, fallbackSets = []) {
   return targets.length ? targets.map((t) => ({ weight: t.weight, reps: t.reps })) : null;
 }
 
-/** The sessions the logger's packet reads: the latest six, stopping once three that are not a recovery week are held. */
+/**
+ * The sessions the logger's packet reads: the latest six, stopping once three that count as evidence are held. A recovery
+ * week and a day eased on purpose (the readiness answer) do not use up one of the three, so two eased days in a row
+ * cannot push the session that decides the next weight out of view.
+ */
 export function evidenceSessions(sessions) {
   const out = [];
   let counted = 0;
   for (const s of sessions.slice(0, SESSIONS_READ)) {
     if (counted === EVIDENCE_SESSIONS) break;
-    if (!s.isDeload) counted += 1;
+    if (!s.isDeload && !s.eased) counted += 1;
     out.push(s);
   }
   return out;
@@ -351,6 +355,8 @@ export async function loadFeedbackWorkout({
         difficulty: w.sessionDifficulty ?? null,
         jointDiscomfort: w.jointDiscomfort ?? null,
         isDeload: Number(week?.is_deload ?? week?.isDeload) === 1,
+        // A workout started on a below-par answer was eased on purpose: the engine sets it aside (livePrescription, `eased`).
+        eased: w.preWorkoutIntent === 'below_par',
         weekRir: week?.rir_target ?? week?.rirTarget ?? null,
         mesocycleWeekId: w.mesocycleWeekId ?? null,
         sets,
