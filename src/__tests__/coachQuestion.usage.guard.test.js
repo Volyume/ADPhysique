@@ -29,7 +29,7 @@ describe('migrate_212', () => {
     for (const name of ['coach_question_claim', 'coach_note_claim']) {
       expect(fn(name)).toContain('c_whole_app constant integer := public.coach_question_app_ceiling();');
     }
-    expect([USES_PER_MONTH, USES_PER_MONTH_ALL]).toEqual([20, 2000]);
+    expect([USES_PER_MONTH, USES_PER_MONTH_ALL]).toEqual([20, 22000]);
     expect(fn('coach_note_claim')).toContain(`c_per_person constant integer := ${NOTES_PER_MONTH};`);
     expect(NOTES_PER_MONTH).toBe(35);
   });

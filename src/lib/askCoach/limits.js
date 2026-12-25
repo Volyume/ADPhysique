@@ -19,7 +19,7 @@ const ASKED_ANSWER_WORDS = 60; // what the service is told
 const MAX_ANSWER_WORDS = 90; // what is let through: a good answer that runs over is still shown
 
 const USES_PER_MONTH = 20; // one person
-const USES_PER_MONTH_ALL = 2000; // the whole app, questions and the coach's own short texts together
+const USES_PER_MONTH_ALL = 22000; // the whole app, questions and the coach's own short texts together
 const NOTES_PER_MONTH = 35; // one person: the texts nobody asks for, on their own count
 
 // Those texts: the note on a finished workout, the opening of the weekly review, and why the plan changed.

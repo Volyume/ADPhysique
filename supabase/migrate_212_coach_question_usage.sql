@@ -3,7 +3,7 @@
 -- Purpose:          "Ask your coach" (register D303) sends each question to a
 --                   paid service that words the answer. This counts the
 --                   questions, so one person has 20 a month and the whole app
---                   2,000 a month. Counts only: no question, no answer and no
+--                   22,000 a month (raised from 2,000 by migrate_214). Counts only: no question, no answer and no
 --                   fact is ever written here.
 --                     coach_question_usage   one row per person per month
 --                     coach_question_global  one row per month, no person
@@ -72,7 +72,7 @@ RETURNS integer
 LANGUAGE sql
 IMMUTABLE
 SET search_path = public, pg_temp
-AS $$ SELECT 2000 $$;
+AS $$ SELECT 22000 $$;
 REVOKE ALL ON FUNCTION public.coach_question_app_ceiling() FROM PUBLIC, anon, authenticated;
 
 -- Returns { granted: true, remaining, receipt }
