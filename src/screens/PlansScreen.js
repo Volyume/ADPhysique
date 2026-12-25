@@ -250,6 +250,9 @@ export default function PlansScreen({ navigation, route }) {
   // FB-15 (D96): the active block's id, for the decision card's summary link.
   const [activeBlockId, setActiveBlockId] = useState(null);
   const [blockSnoozed, setBlockSnoozed] = useState(false);
+  // A deliberate "Choose next block" (Today, Training blocks) shows the decision over the snooze and opens the chooser.
+  const [blockAskedFor, setBlockAskedFor] = useState(false);
+  const [openChooser, setOpenChooser] = useState(false);
   const [loaded, setLoaded] = useState(false);
   // The training style the active plan was built with (display only); null hides the line.
   useScreenReady('Plans', loaded);
@@ -638,6 +641,8 @@ export default function PlansScreen({ navigation, route }) {
   useEffect(() => {
     if (!focusBlockParam || !loaded) return undefined;
     navigation.setParams?.({ focusBlockDecision: undefined });
+    setBlockAskedFor(true);
+    setOpenChooser(true);
     const timer = setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, blockYRef.current - spacing.md), animated: true }), 50);
     return () => clearTimeout(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1027,6 +1032,7 @@ export default function PlansScreen({ navigation, route }) {
     const snoozeUntil = Date.now() + 7 * 24 * 60 * 60 * 1000;
     await AsyncStorage.setItem(BLOCK_SNOOZE_KEY_FOR(user?.id), String(snoozeUntil)).catch(() => {});
     setBlockSnoozed(true);
+    setBlockAskedFor(false);
   }
 
   async function handleStartNextWorkout(plan) {
@@ -1452,7 +1458,7 @@ export default function PlansScreen({ navigation, route }) {
   // Lane F6 (N-027): no block advice while coaching is paused (the plan itself, and choosing a new plan by hand, are untouched).
   const showBlockCard = blockAdvice && activePlan &&
     blockAdvice.action !== 'continue' &&
-    !blockSnoozed && !coachingPaused;
+    (!blockSnoozed || blockAskedFor) && !coachingPaused;
 
   // FB-04 (D96): exactly the week the advisor's dead 'continue' body is a
   // real warning -- the last accumulation week, with the recovery week next.
@@ -1684,6 +1690,8 @@ export default function PlansScreen({ navigation, route }) {
             }}
             onSummary={() => navigateCrossTab(navigation, 'ProfileTab', 'BlockReflection', { mesocycleId: activeBlockId, returnToTab: 'PlansTab' })}
             onSnooze={handleSnoozeBlock}
+            openChooser={openChooser}
+            onChooserOpened={() => setOpenChooser(false)}
           />
           </View>
         ) : null}

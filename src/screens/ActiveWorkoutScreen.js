@@ -75,7 +75,7 @@ import { buildExerciseHistory } from '../lib/exerciseHistory';
 import { recordsFloor, setsSince } from '../lib/recordsResets';
 import { sessionRecordsFor } from '../lib/sessionRecords';
 import { loggedSetFields, editedSetFields } from '../lib/loggedSetFields';
-import { plateCaption, plateGap } from '../lib/plateCaption';
+import { captionRevealY, plateCaption, plateGap } from '../lib/plateCaption';
 import { gymUnitFor, kgToLb, lbToKg, kgToEntryText, entryTextToKg, kgToUnit, showLoad, showSet } from '../lib/gymLoad';
 import { advanceWarmupQueue, warmupAfterWorkingSet, lastSessionEntry, restoreWarmupQueue, loadWarmupRamp, startManualWarmup, barKgFor, rampResume } from '../lib/warmupRamp';
 import { smartWarmup, warmupTarget, warmupReps, muscleAlreadyWorked, warmupStepsText, describeSmartWarmup } from '../lib/smartWarmup';
@@ -117,6 +117,7 @@ import { audit } from '../lib/observability';
 import { swapAdjacentBlocks } from '../lib/reorder';
 import {
   followLoggedSets, isShortened, leftOutAtFinish, restoreFullWorkout, settleRestored, shortCap, shortEvent,
+  workoutMinutes,
 } from '../lib/shortOnTime';
 import { appendSetToSlot, isSameSlot, restoreShortened, slotIndex, swapInList, joinSwappedSlots } from '../lib/loggerSlots';
 import {
@@ -1669,6 +1670,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const tableYRef = useRef(0);
   const rowYRef = useRef({});
   const scrollViewportRef = useRef(0);
+  const scrollOffsetRef = useRef(0);
+  const captionBoxRef = useRef(null);
   const [barHeight, setBarHeight] = useState(0);
   // On mount (a restore after a kill included) the sheet opens on the
   // active section, not on the title.
@@ -5340,9 +5343,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       restSec:           e.exercise?.restSec ?? 90,
       compoundIsolation: e.exercise?.compoundIsolation ?? 'isolation',
     }));
-    const estimate = (exs) => exs.reduce((t, ex) => t + (ex.sets * ((ex.restSec ?? 60) / 60 + 0.75)), 0);
     const { exercises: trimmed } = applyTimeCrunch(
-      asExercises, 15, estimate, { maxExercises: MAX_EX, maxSetsPerExercise: MAX_SETS },
+      asExercises, 15, workoutMinutes, { maxExercises: MAX_EX, maxSetsPerExercise: MAX_SETS },
     );
 
     // applyTimeCrunch's starter trim returns the first N entries in plan order,
@@ -5393,19 +5395,30 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const asExercises = remainingExercises.map(e => ({
       exerciseName:       e.exercise?.name ?? '',
       sets:               Math.max(1, (e.exercise?.recommendedSets ?? 3) - (e.sets?.length ?? 0)),
-      restSec:            e.exercise?.restSec ?? 90,
+      restSec:            restSecondsForEntry(e),
       compoundIsolation:  e.exercise?.compoundIsolation ?? 'isolation',
     }));
 
     // Target: fit remaining in half of a standard session (~25 min max)
     const targetMins = 25;
-    const { exercises: trimmed, restReduction, dropped } = applyTimeCrunch(
+    const { restReduction, dropped } = applyTimeCrunch(
       asExercises,
       targetMins,
-      (exs) => exs.reduce((t, ex) => t + (ex.sets * (ex.restSec / 60 + 0.75)), 0)
+      workoutMinutes
     );
 
-    const newEstimate = Math.round(trimmed.reduce((t, ex) => t + (ex.sets * ((ex.restSec ?? 60) / 60 + 0.75)), 0));
+    // The whole workout as it now stands, by the same rule as "Short on time", so the two figures compare.
+    const droppedNow = new Set(dropped);
+    const newEstimate = workoutMinutes(workoutExercises.map((e, i) => {
+      const planned = shortCap(e.routineExercise?.recommendedSets ?? e.exercise?.recommendedSets ?? 3, e);
+      const done = slotAllSets(e).length;
+      const ahead = i >= currentExerciseIndex;
+      const out = e._timeCrunchSkipped || (ahead && done === 0 && droppedNow.has(e.exercise?.name ?? ''));
+      return {
+        sets: out ? done : Math.max(done, planned),
+        restSec: Math.round(restSecondsForEntry(e) * (ahead ? 1 - restReduction : 1)),
+      };
+    }));
     const msg = getTimeCrunchMessage(dropped, restReduction, newEstimate);
 
     // Apply reduced rest to current session's pending exercises
@@ -6573,7 +6586,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const more = loggedSets.length > loggedCountRef.current;
     loggedCountRef.current = loggedSets.length;
     if (!more) return undefined;
-    const id = setTimeout(() => { if (nextRowOpenRef.current) scrollRowAboveBar('next', spacing.sm); }, 200);
+    const id = setTimeout(() => {
+      if (nextRowOpenRef.current) scrollRowAboveBar('next', spacing.sm);
+      revealCaption();
+    }, 200);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loggedSets.length]);
@@ -6591,6 +6607,16 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       const y = bottom + spare - visibleBottom + spacing.sm;
       scrollRef.current?.scrollTo({ y: Math.max(0, spare ? Math.min(y, top - 48) : y), animated: true });
     }
+  }
+  // The rest panel docks under the list and takes height from it, which could leave the plate caption cut in half at the
+  // panel's top edge. While resting, the list moves up by the hidden part, so the caption reads whole.
+  function revealCaption() {
+    if (userDraggingRef.current || inputOpenRef.current || !useAppStore.getState().restTimerActive) return;
+    const box = captionBoxRef.current;
+    if (!box) return;
+    const top = activeSectionYRef.current + tableYRef.current + box.y;
+    const y = captionRevealY({ top, height: box.height, offset: scrollOffsetRef.current, viewport: scrollViewportRef.current });
+    if (y != null) scrollRef.current?.scrollTo({ y, animated: true });
   }
   const inputRowRef = useRef(null);
   // The keyboard going away on its own (Android back, an iOS drag-down)
@@ -7865,7 +7891,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             // now ends at the keyboard (or the bar), so only a margin is
             // subtracted.
             if (inputOpenRef.current && inputRowRef.current) scrollRowAboveBar(inputRowRef.current, spacing.sm, 152);
+            else revealCaption();
           }}
+          onScroll={(e) => { scrollOffsetRef.current = e?.nativeEvent?.contentOffset?.y ?? 0; }}
+          scrollEventThrottle={32}
           keyboardShouldPersistTaps="handled"
           // 'interactive' on iOS: iOS fires 'on-drag' for the PROGRAMMATIC
           // auto-scroll that keeps the focused input visible, so the
@@ -8210,6 +8239,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             remainingCount={tickAllCount}
             caption={platesLine}
             captionTestID="volyume-plate-caption"
+            onCaptionLayout={(box) => { captionBoxRef.current = box; revealCaption(); }}
             onRowLayout={(id, y) => { rowYRef.current[id] = y; }}
           />
           {/* Owner review on the phone, 19 Dec 2026: the routine's plan note is NOT drawn here. It showed on some

@@ -64,3 +64,14 @@ export function plateGap(total, bar, unit = 'kg') {
   const u = lb ? 'lb' : 'kg';
   return `Load ${weightFigure(nearest)} ${u}: standard plates make ${weightFigure(under)} or ${weightFigure(under + step)} ${u}, not ${weightFigure(t)}`;
 }
+
+/**
+ * Where to scroll so a caption cut by the bottom edge of the list reads whole, or null when nothing is cut: it is all on
+ * show, or all below the edge (cleanly absent).
+ */
+export function captionRevealY({ top, height, offset, viewport }) {
+  if (!(viewport > 0) || !(height > 0)) return null;
+  const edge = offset + viewport;
+  if (top >= edge || top + height <= edge) return null;
+  return offset + (top + height - edge);
+}

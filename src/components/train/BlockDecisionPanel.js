@@ -11,7 +11,7 @@
  * Presentational only. The decision, the dry run, the receipts and the snooze stay in PlansScreen; this part
  * is handed what to say and what each tap does, so the coaching decision cannot change here.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Type from '../Type';
 import Button from '../Button';
@@ -35,14 +35,22 @@ import { spacing } from '../../styles/theme';
  *   onChange: () => void,
  *   onSummary: () => void,
  *   onSnooze: () => void,
+ *   openChooser?: boolean,
+ *   onChooserOpened?: () => void,
  * }} props
  */
 export default function BlockDecisionPanel({
   advice, decided, options, reachableCount, ledgerStory, adjustPreview, canShowSummary, preparing,
-  onChoose, onChange, onSummary, onSnooze,
+  onChoose, onChange, onSummary, onSnooze, openChooser = false, onChooserOpened,
 }) {
   const [whyOpen, setWhyOpen] = useState(false);
   const [chooseOpen, setChooseOpen] = useState(false);
+  const chooserAsked = openChooser && advice?.action === 'post_recovery';
+  useEffect(() => {
+    if (!chooserAsked) return;
+    setChooseOpen(true);
+    onChooserOpened?.();
+  }, [chooserAsked, onChooserOpened]);
   if (!advice) return null;
   const action = advice.action;
   const postRecovery = action === 'post_recovery';

@@ -490,3 +490,7 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 410. In a training block, leave out most of one muscle's sets by choice for the whole block, then open the block review. Expect: that muscle's line says too many of its sets were left out by choice to judge the dose, and the next block starts it where it was. Not yet run on a device.
 411. Finish the latest workout with the coach's words service off or slow. Expect: the space under "Nice work" is held while waiting, then slides once to fit the sentence shown, with no large gap above the figures. With Reduce Motion on it closes at once. Not yet run on a device.
 412. Log a set, swap an exercise (before and after logging a set), add a food: the tick settles, the new exercise's header fades in, the row arrives; all calm, none delays a tap. Repeat with Reduce motion on: each snaps.
+413. Finish a block, choose "Not quite ready. Remind me later.", then tap "Choose next block" on Today. Expect: the chooser opens.
+414. With a limitation on hold, start a planned workout. Expect: "Short on time" is offered.
+415. Compare the minutes on "Short on time" with "Shorten workout" in the logger. Expect: a shorter workout never reads longer than a fuller one.
+416. Rest after a set on a barbell lift whose load the plates cannot make. Expect: the plate caption reads whole above the rest panel.

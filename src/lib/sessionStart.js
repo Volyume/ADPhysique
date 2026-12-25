@@ -102,7 +102,8 @@ export async function loadShortOptions({ userId, pending }) {
     const { loadCapabilityResolveState, capabilityKnown } = require('./capability/resolve');
     const capability = await loadCapabilityResolveState(userId, {});
     if (!capabilityKnown(capability)) return none; // limitations that could not be read may still change the workout
-    if ((capability.restrictions ?? []).some((r) => r.role === 'episode' && r.effectiveChoice === 'applied')) return none;
+    // One on hold is changing nothing: the same exclusion as capability/injuryLines.
+    if ((capability.restrictions ?? []).some((r) => r.role === 'episode' && r.effectiveChoice === 'applied' && r.adaptationMode !== 'hold')) return none;
     const { allocation, planContext } = await getSessionWeeklyAllocation({
       workout: { mesocycleWeekId: weekId, routineId: pending.routineId }, exercises: pending.initialExercises,
     });

@@ -40,6 +40,9 @@ test('offered for a planned workout in a block, and only then', async () => {
   expect((await loadShortOptions({ userId: 'u1', pending: { ...pending, mesocycleWeekId: null } })).options).toEqual([]);
   mockCapability.mockResolvedValueOnce({ restrictions: [{ role: 'episode', effectiveChoice: 'applied' }] });
   expect((await loadShortOptions({ userId: 'u1', pending })).options).toEqual([]);
+  // On hold: it changes nothing, so it hides nothing.
+  mockCapability.mockResolvedValueOnce({ restrictions: [{ role: 'episode', effectiveChoice: 'applied', adaptationMode: 'hold' }] });
+  expect((await loadShortOptions({ userId: 'u1', pending })).options.length).toBeGreaterThan(0);
   mockCapability.mockResolvedValueOnce({ unavailable: true, restrictions: [] });
   expect((await loadShortOptions({ userId: 'u1', pending })).options).toEqual([]);
   mockCapability.mockRejectedValueOnce(new Error('locked'));

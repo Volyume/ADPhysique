@@ -193,6 +193,7 @@ export default function SetTable({
   remainingCount = 0,
   caption,
   captionTestID,
+  onCaptionLayout,
   onPressWell,
   onCheck,
   refuseCheck,
@@ -333,7 +334,9 @@ export default function SetTable({
       {/* A read-only line about the row being entered (the screen writes it). It belongs to the table,
           so it sits inside the panel under the rows, on the rows' left edge, never bare on the page below it. */}
       {caption ? (
-        <Type role="detailSmall" tone="muted" style={styles.caption} testID={captionTestID}>{caption}</Type>
+        <View onLayout={onCaptionLayout ? (e) => onCaptionLayout({ y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }) : undefined}>
+          <Type role="detailSmall" tone="muted" style={styles.caption} testID={captionTestID}>{caption}</Type>
+        </View>
       ) : null}
 
       {onAddSet || onLogRemaining ? (

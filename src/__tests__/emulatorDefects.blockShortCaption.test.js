@@ -1,0 +1,73 @@
+/** Emulator defects, 2026-12-25: the chooser, a held limitation, one length rule, and the cut plate caption. */
+import fs from 'fs';
+import path from 'path';
+import React from 'react';
+import { act, create } from 'react-test-renderer';
+import BlockDecisionPanel from '../components/train/BlockDecisionPanel';
+import { shortOptions, workoutMinutes } from '../lib/shortOnTime';
+import { captionRevealY } from '../lib/plateCaption';
+
+jest.mock('../components/Button', () => () => null);
+jest.mock('../components/BottomSheet', () => ({ __esModule: true, default: ({ visible, children }) => (visible ? children : null) }));
+jest.mock('../components/Type', () => () => null);
+jest.mock('../components/InfoTooltip', () => () => null);
+
+const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8').replace(/\r\n/g, '\n');
+
+describe('a deliberate "Choose next block" opens the chooser', () => {
+  test('the panel opens it with no further press, once', async () => {
+    const onChooserOpened = jest.fn();
+    let tree;
+    await act(async () => {
+      tree = create(React.createElement(BlockDecisionPanel, {
+        advice: { action: 'post_recovery', headline: 'Your block is done', nextBlock: {} },
+        decided: null, options: [{ intent: 'repeat', label: 'Repeat this block' }], reachableCount: 1,
+        ledgerStory: null, adjustPreview: null, canShowSummary: false, preparing: false,
+        onChoose: jest.fn(), onChange: jest.fn(), onSummary: jest.fn(), onSnooze: jest.fn(),
+        openChooser: true, onChooserOpened,
+      }));
+    });
+    expect(tree.root.findAll((n) => n.props?.title === 'Repeat this block').length).toBeGreaterThan(0);
+    expect(onChooserOpened).toHaveBeenCalledTimes(1);
+  });
+  test('Train lets the tap override the snooze, and snoozing again hides the decision', () => {
+    const plans = read('screens/PlansScreen.js');
+    expect(plans).toMatch(/setBlockAskedFor\(true\);\n\s*setOpenChooser\(true\);/);
+    expect(plans).toContain('(!blockSnoozed || blockAskedFor) && !coachingPaused');
+    expect(plans).toMatch(/setBlockSnoozed\(true\);\n\s*setBlockAskedFor\(false\);/);
+  });
+});
+
+describe('one rule for a shortened workout\'s length', () => {
+  const slot = (sets, i) => ({ rowId: i, name: `Lift ${i}`, sets, restSec: 120, compound: i === 0 });
+  const five = [4, 3, 3, 3, 3].map(slot);
+  test('fewer sets, fewer lifts or shorter rest never reads longer', () => {
+    const full = workoutMinutes(five);
+    expect(shortOptions(five).fullMinutes).toBe(full);
+    for (const fewer of [five.slice(0, 3), five.map((s) => ({ ...s, sets: 2 })), five.map((s) => ({ ...s, restSec: 84 }))]) {
+      expect(workoutMinutes(fewer)).toBeLessThanOrEqual(full);
+    }
+    for (const o of shortOptions(five).options) expect(o.minutes).toBeLessThan(full);
+  });
+  test('the logger has no estimate of its own', () => {
+    const logger = read('screens/ActiveWorkoutScreen.js');
+    expect(logger).not.toMatch(/\/ 60 \+ 0\.75/);
+    expect(logger).toContain('const newEstimate = workoutMinutes(');
+  });
+});
+
+describe('the plate caption is never left cut by the rest panel', () => {
+  test('a cut caption is scrolled up by the hidden part', () => {
+    expect(captionRevealY({ top: 380, height: 40, offset: 0, viewport: 400 })).toBe(20);
+  });
+  test('whole on show, or wholly below the edge: nothing moves', () => {
+    expect(captionRevealY({ top: 300, height: 40, offset: 0, viewport: 400 })).toBeNull();
+    expect(captionRevealY({ top: 420, height: 40, offset: 0, viewport: 400 })).toBeNull();
+    expect(captionRevealY({ top: 380, height: 40, offset: 0, viewport: 0 })).toBeNull();
+  });
+  test('the logger runs it when the list resizes, and only while resting', () => {
+    const logger = read('screens/ActiveWorkoutScreen.js');
+    expect(logger).toContain('else revealCaption();');
+    expect(logger).toContain('!useAppStore.getState().restTimerActive) return;');
+  });
+});

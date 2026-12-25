@@ -37,6 +37,12 @@ const count = (n, word) => `${n} ${plural(n, word)}`;
 const toFive = (minutes) => Math.max(5, Math.round(minutes / 5) * 5);
 const minutesFor = (slots, keep) => sessionMinutes(slots.map((s, i) => ({ sets: keep[i], restSec: s.restSec })));
 
+/**
+ * The one workout-length figure shown anywhere a workout is shortened: `slots` are `{ sets, restSec }`, a lift left out
+ * has 0 sets. The same rule both sides, so a workout with fewer sets or shorter rest never reads longer than the fuller one.
+ */
+export const workoutMinutes = (slots) => toFive(sessionMinutes(slots));
+
 /** The lifts as the rule trims them, in plan order: one lift, or one superset or circuit. */
 function unitsOf(slots) {
   const units = [];
@@ -102,12 +108,12 @@ const joined = (names) => (names.length < 2 ? names.join('') : `${names.slice(0,
 export function shortOptions(slots) {
   if (!Array.isArray(slots) || slots.length < 2) return { fullMinutes: 0, options: [] };
   const full = minutesFor(slots, slots.map((s) => s.sets));
-  const fullMinutes = toFive(full);
+  const fullMinutes = workoutMinutes(slots);
   const options = [];
   let last = fullMinutes;
   for (const share of SHARES) {
     const keep = trimToMinutes(slots, full * share);
-    const minutes = toFive(minutesFor(slots, keep));
+    const minutes = workoutMinutes(slots.map((s, i) => ({ sets: keep[i], restSec: s.restSec })));
     if (minutes >= last) continue;
     last = minutes;
     const kept = slots.map((s, i) => (keep[i] > 0 ? `${s.name} ${count(keep[i], 'set')}` : null)).filter(Boolean);
