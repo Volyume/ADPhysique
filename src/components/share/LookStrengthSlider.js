@@ -27,8 +27,9 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { colors, spacing, radius } from '../../styles/theme';
+import { spacing, radius } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 function clampPct(n) {
   if (!Number.isFinite(n)) return 0;
@@ -45,7 +46,7 @@ export default function LookStrengthSlider({
   disabled = false,
 }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const widthRef = useRef(0);
   // Non-null only while an actual drag is in progress, so the thumb tracks
   // the finger; null the rest of the time, when the committed `value` prop
@@ -119,41 +120,41 @@ export default function LookStrengthSlider({
           style={styles.hit}
           onLayout={(e) => { widthRef.current = e.nativeEvent.layout.width; }}
         >
-          <View style={[styles.base, live.base]} />
-          <View style={[styles.fill, live.fill, { width: `${shown}%` }]} />
-          <View style={[styles.thumb, live.thumb, { left: `${shown}%` }]} />
+          <View style={styles.base} />
+          <View style={[styles.fill, { width: `${shown}%` }]} />
+          <View style={[styles.thumb, { left: `${shown}%` }]} />
         </View>
       </GestureDetector>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: { paddingVertical: spacing.xs },
-  // The house disabled treatment (Button's one opacity).
-  disabled: { opacity: 0.5 },
-  hit: { height: 28, justifyContent: 'center' },
-  base: { height: 4, borderRadius: radius.hair, backgroundColor: colors.surface3 },
-  // The same track, fill and handle as the app's photo compare slider
-  // (ProgressPhotoCompare): the bright brand amber is the fill on both
-  // themes, and the handle is the same size.
-  fill: {
-    position: 'absolute', left: 0, height: 4, borderRadius: radius.hair,
-    backgroundColor: colors.primaryFill,
-  },
-  thumb: {
-    position: 'absolute', width: 17, height: 17, marginLeft: -8.5,
-    borderRadius: radius.full, backgroundColor: colors.primaryFill,
-  },
-});
-
-// Frozen-plus-live pattern (ShareCardScreen.buildLiveStyles precedent): the
-// frozen block above holds layout only, and every colour token is re-read
-// from the live theme here.
-function buildLiveStyles(t) {
-  return {
-    base: { backgroundColor: t.colors.surface3 },
-    fill: { backgroundColor: t.colors.primaryFill },
-    thumb: { backgroundColor: t.colors.primaryFill },
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    wrap: { paddingVertical: spacing.xs },
+    // The house disabled treatment (Button's one opacity).
+    disabled: { opacity: 0.5 },
+    hit: { height: 28, justifyContent: 'center' },
+    base: { height: 4, borderRadius: radius.hair, backgroundColor: t.colors.surface3 },
+    // The same track, fill and handle as the app's photo compare slider
+    // (ProgressPhotoCompare): the bright brand amber is the fill on both
+    // themes, and the handle is the same size.
+    fill: {
+      position: 'absolute',
+      left: 0,
+      height: 4,
+      borderRadius: radius.hair,
+      backgroundColor: t.colors.primaryFill,
+    },
+    thumb: {
+      position: 'absolute',
+      width: 17,
+      height: 17,
+      marginLeft: -8.5,
+      borderRadius: radius.full,
+      backgroundColor: t.colors.primaryFill,
+    },
+  });
 }
+
+

@@ -28,14 +28,14 @@
  * via the X surfaces a "Decide later" no-op (user remains in their
  * current trial state; the next gate fires the same screen again).
  */
-import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View, StyleSheet,
   ScrollView,
 } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, spacing, fontSize, fontWeight, radius, type, fontFamily } from '../styles/theme';
+import { spacing, fontWeight, radius, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import Button from '../components/Button';
 import BillingPeriodSelector from '../components/BillingPeriodSelector';
@@ -52,6 +52,7 @@ import { track as trackEvent } from '../lib/engineTelemetry';
 import { getRecapData, getWeeklyPRCount } from '../lib/database';
 import { localWeekStartMs } from '../lib/dayKey';
 import useAppStore from '../store/useAppStore';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // C5 / D72 (2026-07-11): a factual training recap above the trial-end choice.
 // RECAP_MIN_SESSIONS is the founder-set floor: below it the block is entirely
@@ -157,7 +158,7 @@ export default function CascadeGateScreen({ navigation, route }) {
   const [recapLine, setRecapLine] = useState(null);
   // CP-10 batch G lane 1 (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
 
   // Fire the paywall_shown impression once per mount (mirrors HomeScreen's
   // call signature), tagging the cascade gate as the surface and its variant as
@@ -332,29 +333,29 @@ export default function CascadeGateScreen({ navigation, route }) {
 
   if (!content) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]}>
+      <SafeAreaView style={styles.safe}>
         <View style={styles.center}>
-          <Text style={[styles.errorText, live.errorText]}>Unknown cascade variant: {variant}</Text>
+          <Text style={styles.errorText}>Unknown cascade variant: {variant}</Text>
         </View>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <ModalHeader title="Subscription" onClose={dismiss} />
 
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={[styles.title, live.title]}>{content.title}</Text>
-        <Text style={[styles.subtitle, live.subtitle]}>{content.subtitle}</Text>
+        <Text style={styles.title}>{content.title}</Text>
+        <Text style={styles.subtitle}>{content.subtitle}</Text>
 
         {/* C5 / D72: factual training recap, trial-end variant only. Render-only,
             not tappable, no accent. Training facts only, so it is identical for
             every user; absent below the floor or on any load failure. */}
         {recapLine && content.surface === 'cascade_trial_end_gate' ? (
-          <View style={[styles.recapCard, live.recapCard]}>
-            <Text style={[styles.recapTitle, live.recapTitle]}>During your trial</Text>
-            <Text style={[styles.recapLine, live.recapLine]}>{recapLine}</Text>
+          <View style={styles.recapCard}>
+            <Text style={styles.recapTitle}>During your trial</Text>
+            <Text style={styles.recapLine}>{recapLine}</Text>
           </View>
         ) : null}
 
@@ -418,71 +419,42 @@ export default function CascadeGateScreen({ navigation, route }) {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  scroll: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xl,
-    paddingBottom: spacing.xxl,
-  },
-  title: {
-    ...type.h2,
-    color: colors.textPrimary,
-    marginBottom: spacing.md,
-  },
-  subtitle: {
-    color: colors.textSecondary,
-    fontSize: fontSize.md,
-    lineHeight: 22,
-    marginBottom: spacing.xl,
-  },
-  periodSelector: { marginBottom: spacing.xl },
-  // C5 / D72: neutral recap card (no accent), consistent with the screen's
-  // surface ladder + hairline card edge. New keys only; frozen keys untouched.
-  recapCard: {
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderSubtle,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    marginBottom: spacing.xl,
-  },
-  recapTitle: {
-    color: colors.textMuted,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    marginBottom: spacing.xs,
-  },
-  recapLine: {
-    color: colors.textSecondary,
-    fontSize: fontSize.md,
-    lineHeight: 22,
-  },
-  ctaStack: {
-    gap: spacing.md,
-  },
-  errorText: { color: colors.error },
-});
-
-// CP-10 batch G lane 1 (2026-07-11): the frozen `styles` block above stays
-// byte-identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/padding/gap/alignItems/justifyContent, no token) are correctly
-// omitted -- there is nothing to unfreeze for them. No billing/purchase
-// logic touched -- colours only.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    title: { ...t.type.h2, color: t.colors.textPrimary },
-    subtitle: { color: t.colors.textSecondary, fontSize: t.fontSize.md },
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    scroll: {
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.xl,
+      paddingBottom: spacing.xxl,
+    },
+    title: { marginBottom: spacing.md, ...t.type.h2, color: t.colors.textPrimary },
+    subtitle: { lineHeight: 22, marginBottom: spacing.xl, color: t.colors.textSecondary, fontSize: t.fontSize.md },
+    periodSelector: { marginBottom: spacing.xl },
+    // C5 / D72: neutral recap card (no accent), consistent with the screen's
+    // surface ladder + hairline card edge.
+    recapCard: {
+      borderRadius: radius.lg,
+      borderWidth: StyleSheet.hairlineWidth,
+      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.lg,
+      marginBottom: spacing.xl,
+      backgroundColor: t.colors.surfaceElevated,
+      borderColor: t.colors.borderSubtle,
+    },
+    recapTitle: {
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      marginBottom: spacing.xs,
+      color: t.colors.textMuted,
+      fontSize: t.fontSize.sm,
+    },
+    recapLine: { lineHeight: 22, color: t.colors.textSecondary, fontSize: t.fontSize.md },
+    ctaStack: {
+      gap: spacing.md,
+    },
     errorText: { color: t.colors.error },
-    // C5 / D72: mirror only the colour/fontSize-bearing sub-properties of the
-    // recap keys (borderRadius/padding/margin are theme-invariant, so omitted).
-    recapCard: { backgroundColor: t.colors.surfaceElevated, borderColor: t.colors.borderSubtle },
-    recapTitle: { color: t.colors.textMuted, fontSize: t.fontSize.sm },
-    recapLine: { color: t.colors.textSecondary, fontSize: t.fontSize.md },
-  };
+  });
 }
+
+

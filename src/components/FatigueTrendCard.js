@@ -6,6 +6,7 @@ import Card from './Card';
 import SectionHeader from './SectionHeader';
 import SvgBarSparkline from './SvgBarSparkline';
 import { lastTwoSessionsLine } from '../lib/recovery/ratingWords';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 const DAY_ABBRS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -38,11 +39,8 @@ const FATIGUE_SCALE_MAX = 5;
 // `bare` (design round 4, 2026-12-20, X-013): the chart and its lines without the heading and panel, for a row that
 // opens in place in the Recovery screen's "More about your recovery" panel.
 export default function FatigueTrendCard({ sessions, bare = false }) {
-  // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-  // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
-  // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   if (!sessions || sessions.length < 2) return null;
 
   // Reverse so the oldest session is on the left and the newest on the right.
@@ -76,8 +74,8 @@ export default function FatigueTrendCard({ sessions, bare = false }) {
           (D214, CS-10: the dismiss had no handler, so it was a dead
           control). O23: the scale must stay visible, not exist only in the
           screen-reader label. */}
-      <Text style={live.scaleCaption}>Self-rated fatigue after each workout, 1 (fresh) to 5 (exhausted).</Text>
-      <Text style={live.coachLine}>{lastTwoSessionsLine(sessions)}</Text>
+      <Text style={styles.scaleCaption}>Self-rated fatigue after each workout, 1 (fresh) to 5 (exhausted).</Text>
+      <Text style={styles.coachLine}>{lastTwoSessionsLine(sessions)}</Text>
     </>
   );
   if (bare) return <View style={styles.card}>{body}</View>;
@@ -94,22 +92,20 @@ export default function FatigueTrendCard({ sessions, bare = false }) {
   );
 }
 
-const styles = StyleSheet.create({
-  section: { gap: redesignTokens.space.headingGap },
-  card: { gap: spacing.sm },
-  // Audit #60: the bars start on the card's text edge, under the title, rather
-  // than right-aligned inside a centred box (which sat them ~50 px off centre).
-  chartWrap: {
-    alignItems: 'flex-start',
-    paddingVertical: spacing.xs,
-  },
-});
+function buildStyles(t) {
+  return StyleSheet.create({
+    section: { gap: redesignTokens.space.headingGap },
+    card: { gap: spacing.sm },
+    // Audit #60: the bars start on the card's text edge, under the title, rather
+    // than right-aligned inside a centred box (which sat them ~50 px off centre).
+    chartWrap: {
+      alignItems: 'flex-start',
+      paddingVertical: spacing.xs,
+    },
 
-// The frozen block holds layout only; every colour and type role is live
-// (the frozen-plus-live pattern the tree carries).
-function buildLiveStyles(t) {
-  return {
     scaleCaption: { ...t.type.bodySm, color: t.colors.textMuted },
     coachLine: { ...t.type.bodySm, color: t.colors.textSecondary },
-  };
+  });
 }
+
+

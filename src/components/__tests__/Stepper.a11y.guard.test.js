@@ -36,12 +36,15 @@ describe('Stepper compact buttons are drawn at the 48dp touch minimum (F-028, re
   test('the compact row is a borderless surface fill with no padding to make room for a hit slop', () => {
     const rowCompact = src.match(/rowCompact:\s*\{[\s\S]*?\n\s*\},/);
     expect(rowCompact).toBeTruthy();
-    expect(rowCompact[0]).toMatch(/backgroundColor:\s*colors\.surface,/);
-    expect(rowCompact[0]).not.toMatch(/borderWidth|borderColor|padding/);
+    // The default fill is the `surface` token; only the light redesign draws the paper fill with its one outline.
+    expect(rowCompact[0]).toMatch(/backgroundColor:\s*t\.colors\.surface\b/);
+    expect(rowCompact[0]).not.toMatch(/padding/);
+    const beforeLightRedesign = rowCompact[0].split(/\.\.\.\(t\.redesign/)[0];
+    expect(beforeLightRedesign).not.toMatch(/borderWidth|borderColor/);
   });
 
   test('the value is a numeral role, not a hand-set weight', () => {
-    expect(src).toMatch(/\.\.\.type\.numBody,/);
+    expect(src).toMatch(/\.\.\.t\.type\.numBody,/);
     expect(src).not.toMatch(/fontWeight\b|fontFamily\.bold/);
   });
 });

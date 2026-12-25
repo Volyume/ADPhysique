@@ -114,6 +114,7 @@ import SectionLabel from './SectionLabel';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import Card from './Card';
 import { roleFor } from '../lib/volumeJudgement';
+import { themedStyles, useThemedStyles } from '../hooks/useThemedStyles';
 
 /** Group order and labels: the figure legend's own words, in the spec's row
  * order (recovering first, then nearly, then recovered). */
@@ -402,9 +403,10 @@ function capitalise(text) {
 }
 
 /** One section of the open detail: the app's section label, then its rows. */
-function DetailSection({ title, live, divided = true, children }) {
+function DetailSection({ title, divided = true, children }) {
+  const styles = useThemedStyles(buildStyles);
   return (
-    <View style={[styles.section, divided ? [styles.sectionDivided, live.divider] : null]}>
+    <View style={[styles.section, divided ? [styles.sectionDivided, styles.divider] : null]}>
       <SectionLabel heading>{title}</SectionLabel>
       {children}
     </View>
@@ -447,28 +449,28 @@ export function MuscleDetail({
   muscle, entry = null, role, week = null, nowMs, learnedSpeed = false, splits = null, withWeek = true,
 }) {
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const gloss = MUSCLE_PLAIN_WORDS[muscle];
   const facts = detailFacts({ muscle, entry, role, week: withWeek ? week : null, nowMs });
   const sessions = Array.isArray(entry?.contributingSessions) ? [...entry.contributingSessions].reverse() : [];
   const between = spacingValue(entry);
   const basis = entry ? muscleRecoveryBasisText(entry.basis, learnedSpeed) : null;
   return (
-    <View style={[styles.detail, live.detail]}>
+    <View style={styles.detail}>
       {gloss ? <Type role="sub" tone="muted">{capitalise(gloss)}</Type> : null}
 
-      <DetailSection title="Recovery" live={live} divided={!!gloss}>
+      <DetailSection title="Recovery" divided={!!gloss}>
         {facts.recovery.map((row) => <DetailRow key={row.label} label={row.label} value={row.value} />)}
       </DetailSection>
 
       {withWeek ? (
-        <DetailSection title="This week so far" live={live}>
+        <DetailSection title="This week so far">
           {facts.week.map((row) => <DetailRow key={row.label} label={row.label} value={row.value} />)}
         </DetailSection>
       ) : null}
 
       {sessions.length ? (
-        <DetailSection title="Workouts counted" live={live}>
+        <DetailSection title="Workouts counted">
           {sessions.map((cs, i) => (
             <DetailRow
               key={`${cs?.workoutId ?? 'session'}-${i}`}
@@ -480,7 +482,7 @@ export function MuscleDetail({
         </DetailSection>
       ) : null}
 
-      <DetailSection title="How this is worked out" live={live}>
+      <DetailSection title="How this is worked out">
         {basis ? <DetailRow label="Based on" value={basis} /> : null}
         <Type role="detail" tone="muted">{HALF_CREDIT_NOTE}</Type>
         <Type role="detail" tone="muted">{RECOVERY_ANSWER_NOTE}</Type>
@@ -497,8 +499,9 @@ function recencyShort(entry, nowMs, lastTrainedAt) {
 }
 
 function MuscleRecoveryRow({
-  entry, nowMs, lastTrainedAt, expanded, onToggle, t, live, learnedSpeed, splits, registerRow, extra, first = false,
+  entry, nowMs, lastTrainedAt, expanded, onToggle, t, learnedSpeed, splits, registerRow, extra, first = false,
 }) {
+  const styles = useThemedStyles(buildStyles);
   // Round 5 (M-016): at large text the ready-by clause and the trained-ago fact take a line each, so "Ready by tomorrow"
   // is not squeezed to three narrow lines beside "1 day ago".
   const stackMeta = useStackAtLargeText();
@@ -525,7 +528,7 @@ function MuscleRecoveryRow({
   // reason CollapsibleSection renders its body beside its toggle).
   return (
     <View
-      style={[styles.row, first ? null : [styles.rowRuled, live.rule]]}
+      style={[styles.row, first ? null : [styles.rowRuled, styles.rule]]}
       collapsable={false}
       ref={(node) => { if (registerRow) registerRow(entry.muscle, node); }}
     >
@@ -548,7 +551,7 @@ function MuscleRecoveryRow({
           </View>
           <Icon name={expanded ? 'chevron-up' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
         </View>
-        <View style={[styles.track, live.track, stackMeta && { height: Math.round(spacing.xs2 * Math.min(Math.max(Number(fontScaleNow) || 1, 1), 2)) }]}>
+        <View style={[styles.track, stackMeta && { height: Math.round(spacing.xs2 * Math.min(Math.max(Number(fontScaleNow) || 1, 1), 2)) }]}>
           <View
             style={[
               styles.fill,
@@ -612,7 +615,7 @@ export default function MuscleRecoveryList({
   sessionSplits = null, registerRow = null, registerNames = null, roles = null, weekFigures = null, footnote = null,
 }) {
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   // The recovered group is one line of names until the person asks for the
   // rows; a recovered muscle chosen on the figure opens it by itself.
   // Design round 4 (2026-12-20, X-013): every group is one line of names until the person asks for all the muscles; a
@@ -633,7 +636,6 @@ export default function MuscleRecoveryList({
       expanded={selectedMuscle === entry.muscle}
       onToggle={() => onSelect?.(selectedMuscle === entry.muscle ? null : entry.muscle)}
       t={t}
-      live={live}
       learnedSpeed={learnedSpeed}
       splits={sessionSplits?.[entry.muscle]}
       registerRow={registerRow}
@@ -699,42 +701,42 @@ export default function MuscleRecoveryList({
   );
 }
 
-// The frozen block holds layout and spacing only; every colour and type role comes from Type,
-// LabelValueRow and the live theme (buildLiveStyles below).
+// The sheet holds layout and spacing only; every colour and type role comes from Type,
+// LabelValueRow and the live theme.
 const S = redesignTokens.space;
 
-const styles = StyleSheet.create({
-  footnotePanel: { gap: S.md },
-  list: { gap: S.sectionGap },
-  group: { gap: S.headingGap },
-  // The panel's own vertical inset is a step less, so a row's padding makes up the 16 above its text.
-  panel: { paddingVertical: S.sm },
-  names: { paddingVertical: S.sm },
-  row: { paddingVertical: S.sm },
-  rowRuled: { borderTopWidth: StyleSheet.hairlineWidth },
-  rowBody: { gap: S.xs },
-  metaRow: { flexDirection: 'row', alignItems: 'baseline', columnGap: S.sm },
-  metaAgo: { marginLeft: 'auto', flexShrink: 0 },
-  metaReady: { flexShrink: 1 },
-  rowTop: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
-  rowTopText: { flex: 1, minWidth: 0 },
-  track: { height: spacing.xs2, borderRadius: radius.xs, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: radius.xs },
-  detail: {
-    marginTop: S.xs, padding: S.md, borderRadius: radius.sm,
-  },
-  section: { gap: S.xs, paddingVertical: S.md },
-  sectionDivided: { borderTopWidth: StyleSheet.hairlineWidth },
-  detailsLink: { minHeight: TARGET, justifyContent: 'center', alignSelf: 'flex-start' },
-});
+function buildStyles(t) {
+  return StyleSheet.create({
+    footnotePanel: { gap: S.md },
+    list: { gap: S.sectionGap },
+    group: { gap: S.headingGap },
+    // The panel's own vertical inset is a step less, so a row's padding makes up the 16 above its text.
+    panel: { paddingVertical: S.sm },
+    names: { paddingVertical: S.sm },
+    row: { paddingVertical: S.sm },
+    rowRuled: { borderTopWidth: StyleSheet.hairlineWidth },
+    rowBody: { gap: S.xs },
+    metaRow: { flexDirection: 'row', alignItems: 'baseline', columnGap: S.sm },
+    metaAgo: { marginLeft: 'auto', flexShrink: 0 },
+    metaReady: { flexShrink: 1 },
+    rowTop: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
+    rowTopText: { flex: 1, minWidth: 0 },
+    track: {
+      height: spacing.xs2,
+      borderRadius: radius.xs,
+      overflow: 'hidden',
+      backgroundColor: redesignTokens.color.meterTrack ?? t.colors.surface2,
+      ...(t.resolvedTheme === 'light' ? { height: spacing.sm } : null),
+    },
+    fill: { height: '100%', borderRadius: radius.xs },
+    detail: { marginTop: S.xs, padding: S.md, borderRadius: radius.sm, backgroundColor: t.colors.surface2 },
+    section: { gap: S.xs, paddingVertical: S.md },
+    sectionDivided: { borderTopWidth: StyleSheet.hairlineWidth },
+    detailsLink: { minHeight: TARGET, justifyContent: 'center', alignSelf: 'flex-start' },
 
-function buildLiveStyles(t) {
-  return {
-    // Light: a thicker bar (8 dp, not 6) on the grey track, so the fill reads as a bar and not a thread.
-    // Round 3 (Y-003): in light the track is the 1.6:1 meter grey (it was 1.2:1 on the panel); dark keeps surface2.
-    track: { backgroundColor: redesignTokens.color.meterTrack ?? t.colors.surface2, ...(t.resolvedTheme === 'light' ? { height: spacing.sm } : null) },
-    detail: { backgroundColor: t.colors.surface2 },
     divider: { borderTopColor: t.colors.borderSubtle },
     rule: { borderTopColor: redesignTokens.color.lineInPanel },
-  };
+  });
 }
+
+

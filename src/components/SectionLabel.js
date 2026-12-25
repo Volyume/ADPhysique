@@ -1,8 +1,9 @@
 import { StyleSheet } from 'react-native';
 import Text from './Text';
-import { colors, type, fontScaleCaps } from '../styles/theme';
+import { fontScaleCaps } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { designRole } from '../styles/designRole';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // AX-07 (launch accessibility audit, 2026-07-12): SectionLabel covers both
 // real section titles and overline/metadata labels across 133 call sites, so
@@ -21,11 +22,8 @@ export default function SectionLabel({
   inPanel = false,
   ...textProps
 }) {
-  // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-  // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
-  // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   if (t.redesign) {
     // LOC-742 Step 2: no capitals-and-tracking overline in the approved
     // design. A `title` is the section heading (18 semibold); an overline is
@@ -49,9 +47,9 @@ export default function SectionLabel({
       {...textProps}
       accessibilityRole={heading ? 'header' : textProps.accessibilityRole}
       style={[
-        variant === 'title' ? [styles.title, live.title] : [styles.label, live.label],
-        tone === 'muted' && [styles.muted, live.muted],
-        tone === 'primary' && [styles.primary, live.primary],
+        variant === 'title' ? styles.title : styles.label,
+        tone === 'muted' && styles.muted,
+        tone === 'primary' && styles.primary,
         style,
       ]}
       maxFontSizeMultiplier={fontScaleCaps.reading}
@@ -61,21 +59,13 @@ export default function SectionLabel({
   );
 }
 
-const styles = StyleSheet.create({
-  label: { ...type.overline, color: colors.textSecondary },
-  title: { ...type.title, color: colors.textPrimary },
-  muted: { color: colors.textMuted },
-  primary: { color: colors.primary },
-});
-
-// CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-// override for the frozen `styles` block above, same "frozen base + live
-// override" pattern as WorkoutSummaryScreen.js's buildLiveStyles.
-function buildLiveStyles(t) {
-  return {
+function buildStyles(t) {
+  return StyleSheet.create({
     label: { ...t.type.overline, color: t.colors.textSecondary },
     title: { ...t.type.title, color: t.colors.textPrimary },
     muted: { color: t.colors.textMuted },
     primary: { color: t.colors.primary },
-  };
+  });
 }
+
+

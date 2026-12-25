@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { View, StyleSheet, ScrollView } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, redesignTokens, spacing } from '../styles/theme';
+import { redesignTokens, spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import WelcomeOpening, { FromLine, Rise } from '../components/welcome/WelcomeOpening';
 import PillarSquares from '../components/welcome/PillarSquares';
@@ -11,6 +11,7 @@ import Button from '../components/Button';
 import AppearanceSwitch from '../components/AppearanceSwitch';
 import { designRole } from '../styles/designRole';
 import AuthSheet from '../components/auth/AuthSheet';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // The first screen's words, written once.
 const FIRST_SCREEN = {
@@ -38,7 +39,7 @@ export default function WelcomeScreen({ navigation, route }) {
   const [sheet, setSheet] = useState(route?.params?.sheet ?? null);
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
 
   function getStarted() {
     // E-1 (D96): the sheet opens in create-account mode; "Sign in" below
@@ -56,7 +57,7 @@ export default function WelcomeScreen({ navigation, route }) {
   const headline_ = designRole('big', t.colors.textPrimary);
   const free_ = designRole('detail', t.colors.textMuted);
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       {/* Founder ruling 26 Dec 2026: Light on a new install, and Dark one tap away, quiet in the top corner. */}
       <View style={[styles.appearance, { paddingHorizontal: t.screenPadding }]}>
         <AppearanceSwitch />
@@ -111,22 +112,16 @@ export default function WelcomeScreen({ navigation, route }) {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  appearance: { alignItems: 'flex-end', paddingTop: spacing.sm },
-  designPage: { flexGrow: 1, paddingTop: spacing.md, paddingBottom: spacing.md },
-  designWords: { gap: spacing.lg, paddingBottom: spacing.lg },
-  designHidden: { opacity: 0 },
-  designCentred: { textAlign: 'center' },
-  designActions: { gap: spacing.sm },
-});
-
-// CP-10 batch G (2026-07-11): the frozen `styles` block above stays the
-// base. This mirrors ONLY the colour-bearing sub-property of the matching
-// frozen style, so the screen carries no static island under a live theme
-// toggle. Pure layout keys are correctly omitted.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    appearance: { alignItems: 'flex-end', paddingTop: spacing.sm },
+    designPage: { flexGrow: 1, paddingTop: spacing.md, paddingBottom: spacing.md },
+    designWords: { gap: spacing.lg, paddingBottom: spacing.lg },
+    designHidden: { opacity: 0 },
+    designCentred: { textAlign: 'center' },
+    designActions: { gap: spacing.sm },
+  });
 }
+
+

@@ -5,11 +5,12 @@ import Text from '../Text';
 import { useSharedValue, useDerivedValue, withTiming } from 'react-native-reanimated';
 import { Canvas, Path, Skia } from '@shopify/react-native-skia';
 import RollingNumber from '../RollingNumber';
-import { colors, fontSize, fontWeight, spacing, radius, motion, fontFamily, fontScaleCaps, iconSize, withAlpha, alpha } from '../../styles/theme';
+import { colors, fontWeight, spacing, radius, motion, fontFamily, fontScaleCaps, iconSize, withAlpha, alpha } from '../../styles/theme';
 import { touchTarget } from '../../styles/layout';
 import useTheme from '../../hooks/useTheme';
 import { toEnergy, energyUnitLabel, formatEnergy, formatNumber } from '../../lib/format';
 import useAppStore from '../../store/useAppStore';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 const KCAL_SIZE = 132;
 const KCAL_STROKE = 14;
@@ -136,7 +137,7 @@ function MacroBar({ label, value, target, planned = 0, primary, sub = null, more
   // explicit tint, so this default is defensive); resolved against the
   // live theme here so a caller that omits it still tracks a theme flip.
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const resolvedTint = tint ?? t.colors.primary;
   const progress = target && target > 0 ? Math.max(0, Math.min(1, value / target)) : 0;
   const plannedProgress = target && target > 0 ? Math.max(0, Math.min(1, (value + planned) / target)) : 0;
@@ -154,24 +155,24 @@ function MacroBar({ label, value, target, planned = 0, primary, sub = null, more
   return (
     <View style={styles.macroBar}>
       <View style={styles.macroBarTop}>
-        <Text style={[styles.macroBarLabel, live.macroBarLabel, primary && [styles.macroBarLabelPrimary, live.macroBarLabelPrimary]]}>{label}</Text>
-        <Text style={[styles.macroBarValue, live.macroBarValue, primary && [styles.macroBarValuePrimary, live.macroBarValuePrimary], styles.macroBarValueWrap]}>
+        <Text style={[styles.macroBarLabel, primary && styles.macroBarLabelPrimary]}>{label}</Text>
+        <Text style={[styles.macroBarValue, primary && styles.macroBarValuePrimary, styles.macroBarValueWrap]}>
           {formatNumber(value)}{target != null ? ` of ${formatNumber(target)}` : ''} g
-          {planned > 0 ? <Text style={[styles.macroBarPlanned, live.macroBarPlanned]}>{`  +${formatNumber(Math.round(planned))} planned`}</Text> : null}
+          {planned > 0 ? <Text style={styles.macroBarPlanned}>{`  +${formatNumber(Math.round(planned))} planned`}</Text> : null}
         </Text>
       </View>
       {plain ? null : (
-      <View style={[styles.macroTrack, live.macroTrack]}>
+      <View style={styles.macroTrack}>
         {plannedProgress > progress ? (
-          <View style={[styles.macroFillPlanned, live.macroFillPlanned, { width: `${Math.round(plannedProgress * 100)}%`, backgroundColor: resolvedTint }]} />
+          <View style={[styles.macroFillPlanned, { width: `${Math.round(plannedProgress * 100)}%`, backgroundColor: resolvedTint }]} />
         ) : null}
-        <View style={[styles.macroFill, live.macroFill, { width: `${Math.round(progress * 100)}%`, backgroundColor: resolvedTint }]} />
+        <View style={[styles.macroFill, { width: `${Math.round(progress * 100)}%`, backgroundColor: resolvedTint }]} />
       </View>
       )}
       {(sub || remainingText) ? (
         <View style={styles.macroBarSubRow}>
-          <Text style={[styles.macroBarSub, live.macroBarSub]}>{sub ?? ''}</Text>
-          {remainingText ? <Text style={[styles.macroBarRemaining, live.macroBarRemaining]}>{remainingText}</Text> : null}
+          <Text style={styles.macroBarSub}>{sub ?? ''}</Text>
+          {remainingText ? <Text style={styles.macroBarRemaining}>{remainingText}</Text> : null}
         </View>
       ) : null}
     </View>
@@ -208,7 +209,7 @@ const DECOR = {
 // a slot at the card's foot (the Diary's "Targets updated. See why" chip).
 export default function MacroRings({ rollup, targets, planned, dayTypeLabel, onPress, onTargetPress, footer = null, totalsOnly = false }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const kcal = Math.round(rollup?.kcal_total ?? 0);
   const p = Math.round(rollup?.protein_g ?? 0);
   const c = Math.round(rollup?.carbs_g ?? 0);
@@ -314,10 +315,10 @@ export default function MacroRings({ rollup, targets, planned, dayTypeLabel, onP
   const a11yLabel = onPress ? `${a11ySummary}. Tap for the breakdown by meal.` : a11ySummary;
 
   return (
-    <View style={[styles.card, live.card]}>
+    <View style={styles.card}>
       <Pressable
         testID="macro-summary"
-        style={({ pressed }) => [styles.summaryLayer, pressed && onPress ? live.summaryPressed : null]}
+        style={({ pressed }) => [styles.summaryLayer, pressed && onPress ? styles.summaryPressed : null]}
         onPress={onPress}
         disabled={!onPress}
         accessible
@@ -330,17 +331,17 @@ export default function MacroRings({ rollup, targets, planned, dayTypeLabel, onP
       />
       <View style={styles.cardBody} pointerEvents="box-none">
       {dayTypeLabel ? (
-        <View style={[styles.dayTypeChip, live.dayTypeChip]} {...DECOR}>
-          <Text style={[styles.dayTypeChipText, live.dayTypeChipText]} numberOfLines={1}>{dayTypeLabel}</Text>
+        <View style={styles.dayTypeChip} {...DECOR}>
+          <Text style={styles.dayTypeChipText} numberOfLines={1}>{dayTypeLabel}</Text>
         </View>
       ) : null}
       <View style={styles.kcalRow} pointerEvents="box-none">
         {totalsOnly ? (
           <View style={styles.totalsKcal} {...DECOR}>
-            <RollingNumber value={toEnergy(kcal, energyUnit)} style={[styles.kcalValue, live.kcalValue]} maxFontSizeMultiplier={KCAL_MAX_FONT_SCALE} />
-            <Text style={[styles.kcalSubLabel, live.kcalSubLabel]}>{energyUnitLabel(energyUnit)}</Text>
+            <RollingNumber value={toEnergy(kcal, energyUnit)} style={styles.kcalValue} maxFontSizeMultiplier={KCAL_MAX_FONT_SCALE} />
+            <Text style={styles.kcalSubLabel}>{energyUnitLabel(energyUnit)}</Text>
             {hasPlanned ? (
-              <Text style={[styles.kcalPlanned, live.kcalPlanned]}>{`+${formatEnergy(plannedKcal, energyUnit)} planned`}</Text>
+              <Text style={styles.kcalPlanned}>{`+${formatEnergy(plannedKcal, energyUnit)} planned`}</Text>
             ) : null}
           </View>
         ) : (
@@ -359,16 +360,16 @@ export default function MacroRings({ rollup, targets, planned, dayTypeLabel, onP
               <>
                 <RollingNumber
                   value={toEnergy(over ? Math.abs(remaining) : remaining, energyUnit)}
-                  style={[styles.kcalValue, live.kcalValue]}
+                  style={styles.kcalValue}
                   accessibilityLabel={`${toEnergy(over ? Math.abs(remaining) : remaining, energyUnit)} ${energyWord} ${over ? 'over' : 'left'}`}
                   maxFontSizeMultiplier={KCAL_MAX_FONT_SCALE}
                 />
-                <Text style={[styles.kcalSubLabel, live.kcalSubLabel]} numberOfLines={1}>{over ? 'over' : 'left'}</Text>
+                <Text style={styles.kcalSubLabel} numberOfLines={1}>{over ? 'over' : 'left'}</Text>
               </>
             ) : (
               <>
-                <RollingNumber value={toEnergy(kcal, energyUnit)} style={[styles.kcalValue, live.kcalValue]} maxFontSizeMultiplier={KCAL_MAX_FONT_SCALE} />
-                <Text style={[styles.kcalSubLabel, live.kcalSubLabel]} numberOfLines={1}>{energyUnitLabel(energyUnit)}</Text>
+                <RollingNumber value={toEnergy(kcal, energyUnit)} style={styles.kcalValue} maxFontSizeMultiplier={KCAL_MAX_FONT_SCALE} />
+                <Text style={styles.kcalSubLabel} numberOfLines={1}>{energyUnitLabel(energyUnit)}</Text>
               </>
             )}
             {/* Item 13 (food Diary audit 2026-10-16): inside the ring's fixed
@@ -377,7 +378,7 @@ export default function MacroRings({ rollup, targets, planned, dayTypeLabel, onP
                 has the width); with no target that column is absent, so it
                 stays here at the ring's own text cap, as the numerals do. */}
             {hasPlanned && kcalTarget == null ? (
-              <Text style={[styles.kcalPlanned, live.kcalPlanned]} numberOfLines={1} maxFontSizeMultiplier={KCAL_MAX_FONT_SCALE}>{`+${formatEnergy(plannedKcal, energyUnit)} planned`}</Text>
+              <Text style={styles.kcalPlanned} numberOfLines={1} maxFontSizeMultiplier={KCAL_MAX_FONT_SCALE}>{`+${formatEnergy(plannedKcal, energyUnit)} planned`}</Text>
             ) : null}
           </View>
         </View>
@@ -385,7 +386,7 @@ export default function MacroRings({ rollup, targets, planned, dayTypeLabel, onP
         {kcalTarget != null ? (
           <View style={styles.kcalEatenWrap} pointerEvents="box-none">
             <View {...DECOR}>
-              <RollingNumber value={toEnergy(kcal, energyUnit)} style={[styles.kcalEatenValue, live.kcalEatenValue]} maxFontSizeMultiplier={KCAL_MAX_FONT_SCALE} />
+              <RollingNumber value={toEnergy(kcal, energyUnit)} style={styles.kcalEatenValue} maxFontSizeMultiplier={KCAL_MAX_FONT_SCALE} />
             </View>
             {onTargetPress ? (
               // D231 batch 3: the target is a button of its own, a full 48 dp
@@ -400,18 +401,18 @@ export default function MacroRings({ rollup, targets, planned, dayTypeLabel, onP
                 accessibilityLabel={`Target ${formatEnergy(kcalTarget, energyUnit)} ${energyWord}. Open nutrition targets.`}
               >
                 <View style={styles.kcalTargetRow}>
-                  <Text style={[styles.kcalEatenLabel, live.kcalEatenLabel]}>{`of ${formatEnergy(kcalTarget, energyUnit)} ${energyUnitLabel(energyUnit)}`}</Text>
+                  <Text style={styles.kcalEatenLabel}>{`of ${formatEnergy(kcalTarget, energyUnit)} ${energyUnitLabel(energyUnit)}`}</Text>
                   <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
                 </View>
               </Pressable>
             ) : (
               <View {...DECOR}>
-                <Text style={[styles.kcalEatenLabel, live.kcalEatenLabel]}>{`of ${formatEnergy(kcalTarget, energyUnit)} ${energyUnitLabel(energyUnit)}`}</Text>
+                <Text style={styles.kcalEatenLabel}>{`of ${formatEnergy(kcalTarget, energyUnit)} ${energyUnitLabel(energyUnit)}`}</Text>
               </View>
             )}
             {hasPlanned ? (
               <View {...DECOR}>
-                <Text style={[styles.kcalPlanned, live.kcalPlanned, styles.kcalPlannedBeside]}>{`+${formatEnergy(plannedKcal, energyUnit)} planned`}</Text>
+                <Text style={[styles.kcalPlanned, styles.kcalPlannedBeside]}>{`+${formatEnergy(plannedKcal, energyUnit)} planned`}</Text>
               </View>
             ) : null}
           </View>
@@ -445,11 +446,11 @@ export default function MacroRings({ rollup, targets, planned, dayTypeLabel, onP
         // words. Descriptive only: no colour, no target.
         <View {...DECOR}>
           <Text
-            style={[styles.macroSplit, live.macroSplit]}
+            style={styles.macroSplit}
             accessibilityLabel={`${macroSplit.p}% protein, ${macroSplit.c}% carbs, ${macroSplit.f}% fat of calories`}
           >
             {`${macroSplit.p}% protein · ${macroSplit.c}% carbs · ${macroSplit.f}% fat`}
-            <Text style={[styles.macroSplitCaption, live.macroSplitCaption]}> of calories</Text>
+            <Text style={styles.macroSplitCaption}> of calories</Text>
           </Text>
         </View>
       ) : null}
@@ -459,219 +460,174 @@ export default function MacroRings({ rollup, targets, planned, dayTypeLabel, onP
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.borderSubtle,
-    padding: spacing.lg,
-  },
-  // D231: the summary layer fills the card behind its content (see the
-  // component's header comment); the content's own gap lives on cardBody.
-  summaryLayer: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: radius.lg,
-  },
-  cardBody: { gap: spacing.lg },
-  // The card's foot slot: the chip inside is its own 48 dp target, so the
-  // slot gives back the card's gap and padding it would otherwise double.
-  footer: { alignItems: 'center', marginTop: -spacing.sm, marginBottom: -spacing.sm },
-  kcalRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-  },
-  kcalRingWrap: {
-    width: KCAL_SIZE, height: KCAL_SIZE,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  totalsKcal: { alignItems: 'flex-start' },
-  kcalCentre: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  kcalValue: {
-    color: colors.textPrimary,
-    // Hero numeral. Token-based so it scales with the Larger-Text accessibility
-    // setting (MFP-parity audit #21) instead of the old fixed 34.
-    fontSize: fontSize.xxxl,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    lineHeight: Math.round(fontSize.xxxl * 1.1),
-    fontVariant: ['tabular-nums'],
-  },
-  kcalSubLabel: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
-    marginTop: spacing.xxs,
-  },
-  // R2 (D230, food level-up): "+N planned" is a fact, not an action, so it is
-  // drawn in ink (textSecondary), not the brand amber. The chart marks (the
-  // ring, the bars) keep their tints.
-  kcalPlanned: {
-    color: colors.textSecondary,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
-    marginTop: spacing.xxs,
-  },
-  // The eaten total is now the quiet reference beside the remaining hero
-  // (founder decision 2026-06-29): secondary weight/colour, not a second hero.
-  kcalEatenWrap: {
-    alignItems: 'flex-end',
-    flexShrink: 1,
-    marginLeft: spacing.md,
-  },
-  kcalPlannedBeside: { textAlign: 'right' },
-  // D231: the target's own button, a real 48 dp tall (the platform minimum).
-  // Its label is a line of text, so the negative vertical margin hands the
-  // extra height back to the layout: the label sits where the old label sat,
-  // and the touch target reaches into the figures above and below it (both
-  // are decorative and let touches fall through to it).
-  kcalTargetPress: {
-    alignItems: 'flex-end', justifyContent: 'center',
-    minHeight: touchTarget.minimum, marginVertical: -spacing.md,
-  },
-  kcalTargetRow: { flexDirection: 'row', alignItems: 'center' },
-  kcalEatenValue: {
-    color: colors.textSecondary,
-    fontSize: fontSize.xl,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    fontVariant: ['tabular-nums'],
-  },
-  kcalEatenLabel: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
-    marginTop: spacing.xxs,
-  },
-  dayTypeChip: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.surface2,
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  dayTypeChipText: {
-    color: colors.textSecondary,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-  },
-  macroRow: {
-    gap: spacing.md,
-  },
-  macroBar: { gap: spacing.xs2 },
-  // Item 13 (food Diary audit 2026-10-16): at the largest text size the
-  // label, the figures and "+15 planned" ran past the card's edge; the row
-  // wraps, the figures staying on the right.
-  macroBarTop: {
-    flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center',
-    columnGap: spacing.sm,
-  },
-  macroBarLabel: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
-  },
-  macroBarLabelPrimary: {
-    color: colors.textSecondary,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-  },
-  macroBarValue: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontVariant: ['tabular-nums'],
-  },
-  macroBarValueWrap: { flexShrink: 1, marginLeft: 'auto', textAlign: 'right' },
-  macroBarValuePrimary: {
-    color: colors.textPrimary,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-  },
-  macroTrack: {
-    height: 6,
-    borderRadius: radius.full,
-    backgroundColor: colors.surface2,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  macroFill: {
-    position: 'absolute', left: 0, top: 0,
-    height: '100%',
-    borderRadius: radius.full,
-    backgroundColor: colors.primary,
-  },
-  macroFillPlanned: {
-    position: 'absolute', left: 0, top: 0,
-    height: '100%',
-    borderRadius: radius.full,
-    backgroundColor: colors.primary,
-    opacity: 0.32,
-  },
-  macroBarPlanned: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
-  },
-  // Quiet descriptive sub-row under a bar: protein g/kg on the left, the
-  // factual remaining ("Ng to go" / "Ng over") on the right. Both adherence-
-  // neutral (textMuted), never a colour judgement.
-  macroBarSubRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    marginTop: spacing.xxs,
-  },
-  macroBarSub: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontVariant: ['tabular-nums'],
-  },
-  macroBarRemaining: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontVariant: ['tabular-nums'],
-  },
-  // Descriptive %-of-calories split. Factual readout, neutral colour.
-  macroSplit: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontVariant: ['tabular-nums'],
-    textAlign: 'center',
-  },
-  macroSplitCaption: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
-  },
-});
-
-// CP-10 stage 4 (theming, Skia/chart consumers, 2026-07-10): buildLiveStyles
-// is the shared "frozen base + live override" map for this file's two
-// function-component scopes (MacroBar, MacroRings) -- each calls
-// `const t = useTheme(); const live = buildLiveStyles(t);` and appends
-// `live.KEY` after `styles.KEY` in every style array, same pattern as
-// WorkoutSummaryScreen.js's buildLiveStyles. Every key here mirrors only the
-// colour/fontSize sub-properties of the matching frozen style above, at
-// identical rest values; fontWeight/fontVariant/lineHeight/layout keys carry
-// no live token (fontWeight is not part of useTheme()'s returned `t`) and are
-// correctly omitted -- there is nothing to unfreeze for them. `macroBar`,
-// `macroBarTop`, `macroRow`, `macroBarSubRow`, `kcalRow`, `kcalRingWrap`,
-// `kcalCentre`, `kcalEatenWrap` have no colour/fontSize tokens at all, so
-// they stay untouched with no `live.*` entry.
-function buildLiveStyles(t) {
-  return {
-    card: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    summaryPressed: { backgroundColor: withAlpha(t.colors.textPrimary, alpha.ghost) },
-    kcalValue: { color: t.colors.textPrimary, fontSize: t.fontSize.xxxl, lineHeight: Math.round(t.fontSize.xxxl * 1.1) },
-    kcalSubLabel: { color: t.colors.textMuted, fontSize: t.fontSize.xs },
-    kcalPlanned: { color: t.colors.textSecondary, fontSize: t.fontSize.xs },
-    kcalEatenValue: { color: t.colors.textSecondary, fontSize: t.fontSize.xl },
-    kcalEatenLabel: { color: t.colors.textMuted, fontSize: t.fontSize.xs },
-    dayTypeChip: { backgroundColor: t.colors.surface2 },
-    dayTypeChipText: { color: t.colors.textSecondary, fontSize: t.fontSize.xs },
-    macroBarLabel: { color: t.colors.textMuted, fontSize: t.fontSize.xs },
-    macroBarLabelPrimary: { color: t.colors.textSecondary },
-    macroBarValue: { color: t.colors.textSecondary, fontSize: t.fontSize.sm },
-    macroBarValuePrimary: { color: t.colors.textPrimary },
-    macroTrack: { backgroundColor: t.colors.surface2 },
-    macroFill: { backgroundColor: t.colors.primary },
-    macroFillPlanned: { backgroundColor: t.colors.primary },
-    macroBarPlanned: { color: t.colors.textMuted, fontSize: t.fontSize.xs },
-    macroBarSub: { color: t.colors.textMuted, fontSize: t.fontSize.xs },
-    macroBarRemaining: { color: t.colors.textMuted, fontSize: t.fontSize.xs },
-    macroSplit: { color: t.colors.textSecondary, fontSize: t.fontSize.sm },
+function buildStyles(t) {
+  return StyleSheet.create({
+    card: {
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      padding: spacing.lg,
+      backgroundColor: t.colors.surface,
+      borderColor: t.colors.border,
+    },
+    // D231: the summary layer fills the card behind its content (see the
+    // component's header comment); the content's own gap lives on cardBody.
+    summaryLayer: {
+      ...StyleSheet.absoluteFillObject,
+      borderRadius: radius.lg,
+    },
+    cardBody: { gap: spacing.lg },
+    // The card's foot slot: the chip inside is its own 48 dp target, so the
+    // slot gives back the card's gap and padding it would otherwise double.
+    footer: { alignItems: 'center', marginTop: -spacing.sm, marginBottom: -spacing.sm },
+    kcalRow: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    },
+    kcalRingWrap: {
+      width: KCAL_SIZE, height: KCAL_SIZE,
+      alignItems: 'center', justifyContent: 'center',
+    },
+    totalsKcal: { alignItems: 'flex-start' },
+    kcalCentre: {
+      ...StyleSheet.absoluteFillObject,
+      alignItems: 'center', justifyContent: 'center',
+    },
+    kcalValue: {
+      fontFamily: fontFamily.bold,
+      fontWeight: fontWeight.bold,
+      fontVariant: ['tabular-nums'],
+      color: t.colors.textPrimary,
+      fontSize: t.fontSize.xxxl,
+      lineHeight: Math.round(t.fontSize.xxxl * 1.1),
+    },
+    kcalSubLabel: { marginTop: spacing.xxs, color: t.colors.textMuted, fontSize: t.fontSize.xs },
+    // R2 (D230, food level-up): "+N planned" is a fact, not an action, so it is
+    // drawn in ink (textSecondary), not the brand amber. The chart marks (the
+    // ring, the bars) keep their tints.
+    kcalPlanned: {
+      fontFamily: fontFamily.medium,
+      fontWeight: fontWeight.medium,
+      marginTop: spacing.xxs,
+      color: t.colors.textSecondary,
+      fontSize: t.fontSize.xs,
+    },
+    // The eaten total is now the quiet reference beside the remaining hero
+    // (founder decision 2026-06-29): secondary weight/colour, not a second hero.
+    kcalEatenWrap: {
+      alignItems: 'flex-end',
+      flexShrink: 1,
+      marginLeft: spacing.md,
+    },
+    kcalPlannedBeside: { textAlign: 'right' },
+    // D231: the target's own button, a real 48 dp tall (the platform minimum).
+    // Its label is a line of text, so the negative vertical margin hands the
+    // extra height back to the layout: the label sits where the old label sat,
+    // and the touch target reaches into the figures above and below it (both
+    // are decorative and let touches fall through to it).
+    kcalTargetPress: {
+      alignItems: 'flex-end', justifyContent: 'center',
+      minHeight: touchTarget.minimum, marginVertical: -spacing.md,
+    },
+    kcalTargetRow: { flexDirection: 'row', alignItems: 'center' },
+    kcalEatenValue: {
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      fontVariant: ['tabular-nums'],
+      color: t.colors.textSecondary,
+      fontSize: t.fontSize.xl,
+    },
+    kcalEatenLabel: { marginTop: spacing.xxs, color: t.colors.textMuted, fontSize: t.fontSize.xs },
+    dayTypeChip: {
+      alignSelf: 'flex-start',
+      borderRadius: radius.full,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs,
+      backgroundColor: t.colors.surface2,
+    },
+    dayTypeChipText: {
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      color: t.colors.textSecondary,
+      fontSize: t.fontSize.xs,
+    },
+    macroRow: {
+      gap: spacing.md,
+    },
+    macroBar: { gap: spacing.xs2 },
+    // Item 13 (food Diary audit 2026-10-16): at the largest text size the
+    // label, the figures and "+15 planned" ran past the card's edge; the row
+    // wraps, the figures staying on the right.
+    macroBarTop: {
+      flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center',
+      columnGap: spacing.sm,
+    },
+    macroBarLabel: {
+      fontFamily: fontFamily.medium,
+      fontWeight: fontWeight.medium,
+      color: t.colors.textMuted,
+      fontSize: t.fontSize.xs,
+    },
+    macroBarLabelPrimary: {
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      color: t.colors.textSecondary,
+    },
+    macroBarValue: { fontVariant: ['tabular-nums'], color: t.colors.textSecondary, fontSize: t.fontSize.sm },
+    macroBarValueWrap: { flexShrink: 1, marginLeft: 'auto', textAlign: 'right' },
+    macroBarValuePrimary: {
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      color: t.colors.textPrimary,
+    },
+    macroTrack: {
+      height: 6,
+      borderRadius: radius.full,
+      overflow: 'hidden',
+      position: 'relative',
+      backgroundColor: t.colors.surface2,
+    },
+    macroFill: {
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      height: '100%',
+      borderRadius: radius.full,
+      backgroundColor: t.colors.primary,
+    },
+    macroFillPlanned: {
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      height: '100%',
+      borderRadius: radius.full,
+      opacity: 0.32,
+      backgroundColor: t.colors.primary,
+    },
+    macroBarPlanned: {
+      fontFamily: fontFamily.medium,
+      fontWeight: fontWeight.medium,
+      color: t.colors.textMuted,
+      fontSize: t.fontSize.xs,
+    },
+    // Quiet descriptive sub-row under a bar: protein g/kg on the left, the
+    // factual remaining ("Ng to go" / "Ng over") on the right. Both adherence-
+    // neutral (textMuted), never a colour judgement.
+    macroBarSubRow: {
+      flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+      marginTop: spacing.xxs,
+    },
+    macroBarSub: { fontVariant: ['tabular-nums'], color: t.colors.textMuted, fontSize: t.fontSize.xs },
+    macroBarRemaining: { fontVariant: ['tabular-nums'], color: t.colors.textMuted, fontSize: t.fontSize.xs },
+    // Descriptive %-of-calories split. Factual readout, neutral colour.
+    macroSplit: {
+      fontVariant: ['tabular-nums'],
+      textAlign: 'center',
+      color: t.colors.textSecondary,
+      fontSize: t.fontSize.sm,
+    },
     macroSplitCaption: { color: t.colors.textMuted, fontSize: t.fontSize.xs },
-  };
+
+    summaryPressed: { backgroundColor: withAlpha(t.colors.textPrimary, alpha.ghost) },
+  });
 }
+
+

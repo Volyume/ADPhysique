@@ -12,17 +12,18 @@
 
 import { View, StyleSheet, Pressable } from 'react-native';
 import Text from './Text';
-import { colors, spacing, fontSize, fontWeight, radius, circle, fontFamily } from '../styles/theme';
+import { spacing, fontWeight, radius, circle, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { selection as hapticSelection } from '../lib/haptics';
 import { CANCEL_REASONS, FREE_TEXT_REASONS, FREE_TEXT_PROMPT } from '../lib/cancelReason';
 import TextField from './TextField';
 import { touchTarget } from '../styles/layout';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 export default function ReasonPicker({ reason, text, onSelectReason, onChangeText }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const showFreeText = reason != null && FREE_TEXT_REASONS.has(reason);
 
   function select(key) {
@@ -41,18 +42,17 @@ export default function ReasonPicker({ reason, text, onSelectReason, onChangeTex
               onPress={() => select(r.key)}
               style={({ pressed }) => [
                 styles.row,
-                live.row,
-                selected && [styles.rowSelected, live.rowSelected],
+                selected && styles.rowSelected,
                 pressed && { opacity: 0.7 },
               ]}
               accessibilityRole="radio"
               accessibilityState={{ checked: selected }}
               accessibilityLabel={r.label}
             >
-              <View style={[styles.radio, live.radio, selected && [styles.radioSelected, live.radioSelected]]}>
-                {selected ? <View style={[styles.radioDot, live.radioDot]} /> : null}
+              <View style={[styles.radio, selected && styles.radioSelected]}>
+                {selected ? <View style={styles.radioDot} /> : null}
               </View>
-              <Text style={[styles.rowText, live.rowText, selected && [styles.rowTextSelected, live.rowTextSelected]]}>
+              <Text style={[styles.rowText, selected && styles.rowTextSelected]}>
                 {r.label}
               </Text>
             </Pressable>
@@ -78,82 +78,58 @@ export default function ReasonPicker({ reason, text, onSelectReason, onChangeTex
   );
 }
 
-const styles = StyleSheet.create({
-  rows: {
-    gap: spacing.sm,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    minHeight: touchTarget.minimum,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  rowSelected: {
-    backgroundColor: colors.primaryBg,
-    borderColor: colors.primary,
-  },
-  radio: {
-    width: 20,
-    height: 20,
-    borderRadius: circle(20),
-    borderWidth: 2,
-    borderColor: colors.textMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioSelected: {
-    borderColor: colors.primary,
-  },
-  radioDot: {
-    width: 10,
-    height: 10,
-    borderRadius: circle(10),
-    backgroundColor: colors.primaryFill,
-  },
-  rowText: {
-    flex: 1,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.medium, fontWeight: fontWeight.medium,
-    color: colors.textSecondary,
-  },
-  rowTextSelected: {
-    color: colors.textPrimary,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-  },
-  inputContainer: {
-    gap: 0,
-  },
-  inputField: {
-    minHeight: 56,
-    alignItems: 'flex-start',
-  },
-  inputText: {
-    fontSize: fontSize.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    minHeight: 56,
-    textAlignVertical: 'top',
-  },
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BottomSheet.js's buildLiveStyles. rows/inputContainer/inputField/inputText
-// have no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    row: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
+function buildStyles(t) {
+  return StyleSheet.create({
+    rows: {
+      gap: spacing.sm,
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      minHeight: touchTarget.minimum,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      backgroundColor: t.colors.surface2,
+      borderColor: t.colors.border,
+    },
     rowSelected: { backgroundColor: t.colors.primaryBg, borderColor: t.colors.primary },
-    radio: { borderColor: t.colors.textMuted },
+    radio: {
+      width: 20,
+      height: 20,
+      borderRadius: circle(20),
+      borderWidth: 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderColor: t.colors.textMuted,
+    },
     radioSelected: { borderColor: t.colors.primary },
-    radioDot: { backgroundColor: t.colors.primaryFill },
-    rowText: { color: t.colors.textSecondary },
-    rowTextSelected: { color: t.colors.textPrimary },
-  };
+    radioDot: { width: 10, height: 10, borderRadius: circle(10), backgroundColor: t.colors.primaryFill },
+    rowText: {
+      flex: 1,
+      fontSize: t.fontSize.md,
+      fontFamily: fontFamily.medium,
+      fontWeight: fontWeight.medium,
+      color: t.colors.textSecondary,
+    },
+    rowTextSelected: { fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold, color: t.colors.textPrimary },
+    inputContainer: {
+      gap: 0,
+    },
+    inputField: {
+      minHeight: 56,
+      alignItems: 'flex-start',
+    },
+    inputText: {
+      fontSize: t.fontSize.sm,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.md,
+      minHeight: 56,
+      textAlignVertical: 'top',
+    },
+  });
 }
+
+

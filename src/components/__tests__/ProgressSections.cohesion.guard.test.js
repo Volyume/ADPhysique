@@ -51,9 +51,9 @@ describe('ProgressSections cohesion census (R2, re-anchored D214)', () => {
   });
 
   test('data numerals carry tabular figures', () => {
-    expect(SRC).toMatch(/loadHeadline:\s*\{\s*\.\.\.type\.num\('title'\)/);
+    expect(SRC).toMatch(/loadHeadline:\s*\{[^}]*\.\.\.t\.type\.num\('title'\)/);
     // RE-PINNED 2026-12-20 (design round 4): the bar values moved up a step to 'bodySm'; the rule (tabular figures via type.num) is unchanged.
-    expect(SRC).toMatch(/loadBarValue:\s*\{\s*\.\.\.type\.num\('bodySm'\)/);
+    expect(SRC).toMatch(/loadBarValue:\s*\{\s*\.\.\.t\.type\.num\('bodySm'\)/);
   });
 
   test('no hand-rolled raw <Modal>', () => {
@@ -66,10 +66,9 @@ describe('ProgressSections cohesion census (R2, re-anchored D214)', () => {
     expect(CODE).not.toMatch(/colors\.primaryDim/);
     expect(CODE).not.toContain('layers-outline');
     // The fills read the ink token.
-    expect(SRC).toMatch(/blockBarFill:\s*\{[^}]*backgroundColor: colors\.textSecondary/);
-    expect(SRC).toMatch(/loadBar:\s*\{[^}]*backgroundColor: colors\.textSecondary/);
-    expect(SRC).toMatch(/blockBarFill: \{ backgroundColor: t\.colors\.textSecondary \}/);
-    expect(SRC).toMatch(/loadBar: \{ backgroundColor: t\.colors\.textSecondary \}/);
+    expect(SRC).toMatch(/blockBarFill:\s*\{[^}]*backgroundColor: t\.colors\.textSecondary/);
+    expect(SRC).toMatch(/loadBar:\s*\{[^}]*backgroundColor: t\.colors\.textSecondary/);
+    expect(SRC).toMatch(/blockBarFill:\s*\{[^}]*backgroundColor: t\.colors\.textSecondary/);
   });
 
   test('the old surfaces are gone: no ratio card, no duration chart, no frequency table, no amber calendar', () => {

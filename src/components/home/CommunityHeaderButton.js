@@ -17,7 +17,6 @@
  * tab bar's dot. The spoken label says something is new, so the dot is never the
  * only signal.
  */
-import { useMemo } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
@@ -26,13 +25,12 @@ import useTheme from '../../hooks/useTheme';
 import * as haptics from '../../lib/haptics';
 import { openCommunityDoor } from '../../lib/community/communityDoor';
 import { radius, spacing, iconSize, redesignTokens } from '../../styles/theme';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 export default function CommunityHeaderButton({ navigation }) {
   const t = useTheme();
   const unseen = useAppStore((s) => !!s.community?.unseen);
-  const live = useMemo(() => ({
-    dot: { backgroundColor: t.colors.textPrimary, borderColor: t.colors.background },
-  }), [t]);
+  const styles = themedStyles(buildStyles, t);
   return (
     <Pressable
       onPress={() => {
@@ -49,21 +47,26 @@ export default function CommunityHeaderButton({ navigation }) {
     >
       <View>
         <Ionicons name="people-outline" size={iconSize.lg} color={t.colors.textPrimary} />
-        {unseen ? <View style={[styles.dot, live.dot]} pointerEvents="none" /> : null}
+        {unseen ? <View style={styles.dot} pointerEvents="none" /> : null}
       </View>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  icon: { width: iconSize.lg, height: iconSize.lg, alignItems: 'center', justifyContent: 'center' },
-  dot: {
-    position: 'absolute',
-    top: -spacing.xxs,
-    right: -spacing.xxs,
-    width: spacing.sm,
-    height: spacing.sm,
-    borderRadius: radius.full,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-});
+
+function buildStyles(t) {
+  return StyleSheet.create({
+    icon: { width: iconSize.lg, height: iconSize.lg, alignItems: 'center', justifyContent: 'center' },
+    dot: {
+      position: 'absolute',
+      top: -spacing.xxs,
+      right: -spacing.xxs,
+      width: spacing.sm,
+      height: spacing.sm,
+      borderRadius: radius.full,
+      borderWidth: StyleSheet.hairlineWidth,
+      backgroundColor: t.colors.textPrimary,
+      borderColor: t.colors.background,
+    },
+  });
+}

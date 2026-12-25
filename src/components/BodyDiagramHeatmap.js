@@ -9,6 +9,7 @@ import { GLOSSARY } from '../lib/coachGlossary';
 import { LOOKBACK_DAYS } from '../lib/recovery/constants';
 import { TONE, volumeFillColors } from '../lib/volumeJudgement';
 import { VOLUME_TONE_LABELS } from '../lib/volumeBandLabels';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // The body figure (register D214, build lane 1 of the Progress elevation;
 // plan docs/audit/progress-recovery-consistency-audit-2026-10-01/
@@ -473,7 +474,7 @@ export default function BodyDiagramHeatmap({
 }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const handle = muscle => () => {
     if (onMuscleTap) onMuscleTap(muscle);
   };
@@ -541,7 +542,7 @@ export default function BodyDiagramHeatmap({
   }
 
   return (
-    <View style={bare ? styles.bareContainer : [styles.container, live.container]}>
+    <View style={bare ? styles.bareContainer : styles.container}>
       <View style={styles.figureBox}>
         {/* AX-04: the SVG is one labelled summary image for assistive tech --
             see diagramSummaryLabel() above. Matches the existing
@@ -567,10 +568,10 @@ export default function BodyDiagramHeatmap({
         {/* Figure labels, centred under each view */}
         <View style={styles.labelRow}>
           <View style={styles.labelCell}>
-            <Text style={live.figureLabel}>Front</Text>
+            <Text style={styles.figureLabel}>Front</Text>
           </View>
           <View style={styles.labelCell}>
-            <Text style={live.figureLabel}>Back</Text>
+            <Text style={styles.figureLabel}>Back</Text>
           </View>
         </View>
       </View>
@@ -579,7 +580,7 @@ export default function BodyDiagramHeatmap({
           colour on the figure named once. The recovery legend carries no
           tooltip; the volume legend keeps the plain-English gloss of the band
           words (U-F-5). */}
-      <View style={[styles.legendWrap, live.legendWrap]}>
+      <View style={styles.legendWrap}>
         {recoveryByMuscle ? (
           <LegendRow items={recoveryLegendItems(t.colors)} />
         ) : neutralVolume ? (
@@ -603,7 +604,7 @@ export default function BodyDiagramHeatmap({
           the up triangle is ink, like the marker it names. */}
       {divisionMarkers && divisionLabel ? (
         <Text
-          style={live.divisionLegendText}
+          style={styles.divisionLegendText}
           accessibilityLabel={`Triangle up means the weekly target is raised for ${divisionLabel}, triangle down means it is capped`}
         >
           <Text style={{ color: t.colors.textPrimary }}>▲</Text>
@@ -616,53 +617,47 @@ export default function BodyDiagramHeatmap({
   );
 }
 
-// The frozen block holds only layout, spacing and radius; every colour and
-// type role is live (buildLiveStyles below), the same frozen-plus-live
-// pattern the tree carries.
-const styles = StyleSheet.create({
-  // Design audit 2026-12-19 (#58): the filled panel every other card on Recovery and Volume is (r12, no outline),
-  // not a bordered r16 box among them.
-  container: {
-    borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  bareContainer: { gap: spacing.md },
-  // The figure never grows past its drawing's own width, so the labels under
-  // it stay centred under each view on a wide screen too.
-  figureBox: {
-    width: '100%',
-    maxWidth: TOTAL_WIDTH,
-    alignSelf: 'center',
-  },
-  imageBox: {
-    width: '100%',
-    aspectRatio: TOTAL_WIDTH / FIGURE_HEIGHT,
-  },
-  // Each label cell is as wide as one view and sits under it: the two views
-  // are centred at 22.2% and 77.8% of the width.
-  labelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  labelCell: {
-    width: `${(FIGURE_WIDTH / TOTAL_WIDTH) * 100}%`,
-    alignItems: 'center',
-  },
-  legendWrap: {
-    paddingTop: spacing.sm,
-    borderTopWidth: 1,
-  },
-});
+// The sheet holds layout, spacing and radius; every colour and type role is
+// read from the live theme.
+function buildStyles(t) {
+  return StyleSheet.create({
+    // Design audit 2026-12-19 (#58): the filled panel every other card on Recovery and Volume is (r12, no outline),
+    // not a bordered r16 box among them.
+    container: {
+      borderRadius: redesignTokens.round.panel,
+      borderWidth: redesignTokens.color.panelEdgeWidth,
+      borderColor: redesignTokens.color.panelEdge,
+      padding: spacing.lg,
+      gap: spacing.md,
+      backgroundColor: t.colors.surface,
+    },
+    bareContainer: { gap: spacing.md },
+    // The figure never grows past its drawing's own width, so the labels under
+    // it stay centred under each view on a wide screen too.
+    figureBox: {
+      width: '100%',
+      maxWidth: TOTAL_WIDTH,
+      alignSelf: 'center',
+    },
+    imageBox: {
+      width: '100%',
+      aspectRatio: TOTAL_WIDTH / FIGURE_HEIGHT,
+    },
+    // Each label cell is as wide as one view and sits under it: the two views
+    // are centred at 22.2% and 77.8% of the width.
+    labelRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+    },
+    labelCell: {
+      width: `${(FIGURE_WIDTH / TOTAL_WIDTH) * 100}%`,
+      alignItems: 'center',
+    },
+    legendWrap: { paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: t.colors.border },
 
-// CP-10 theming batch (component sweep, 2026-07-10): live colours and type
-// for the frozen `styles` block above (same "frozen base + live override"
-// pattern as BottomSheet.js's buildLiveStyles).
-function buildLiveStyles(t) {
-  return {
-    container: { backgroundColor: t.colors.surface },
     figureLabel: { ...t.type.overline, color: t.colors.textMuted },
-    legendWrap: { borderTopColor: t.colors.border },
     divisionLegendText: { ...t.type.caption, color: t.colors.textMuted },
-  };
+  });
 }
+
+

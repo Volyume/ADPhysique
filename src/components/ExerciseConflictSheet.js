@@ -1,8 +1,8 @@
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { View, StyleSheet, ScrollView, Modal } from 'react-native';
 import Text from './Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, spacing, type, radius } from '../styles/theme';
+import { spacing, radius } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { useBodySide } from './Page';
 import useAppStore from '../store/useAppStore';
@@ -12,6 +12,7 @@ import ModalHeader from '../components/ModalHeader';
 import ExercisePickerModal from '../components/ExercisePickerModal';
 import { appAlert } from '../components/AppAlert';
 import { clearExerciseIntent } from '../lib/database';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 /**
  * ExerciseConflictSheet — Campaign 9 closeout, items 2 and 3.
@@ -56,7 +57,7 @@ export default function ExerciseConflictSheet({
   onClose,
 }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   // The page token, so the intro, list and footnote share the header's edge (LOC-975, D12).
   const side = useBodySide();
   const [pickerFor, setPickerFor] = useState(null);
@@ -121,7 +122,7 @@ export default function ExerciseConflictSheet({
         onRequestClose={onClose}
       >
         <View style={styles.backdrop}>
-        <SafeAreaView style={[styles.sheet, live.sheet]} edges={['bottom']} accessibilityViewIsModal>
+        <SafeAreaView style={styles.sheet} edges={['bottom']} accessibilityViewIsModal>
           <ModalHeader
             title={blocked
               ? 'These slots need your choice'
@@ -130,7 +131,7 @@ export default function ExerciseConflictSheet({
                 : 'This plan includes exercises you set aside'}
             onClose={onClose}
           />
-          <Text style={[styles.intro, live.intro, { paddingHorizontal: side }]}>
+          <Text style={[styles.intro, { paddingHorizontal: side }]}>
             {blocked
               ? 'Everything that would normally fit here is set aside, so Volyume has left these slots empty rather than putting back something you asked it not to suggest.'
               : hasCapability
@@ -142,15 +143,15 @@ export default function ExerciseConflictSheet({
               const state = resolved[c.exerciseId];
               return (
                 <Card key={c.exerciseId} radius="md" style={styles.row}>
-                  <Text style={[styles.name, live.name]}>{c.exerciseName}</Text>
+                  <Text style={styles.name}>{c.exerciseName}</Text>
                   {reasonCaption(c) ? (
-                    <Text style={[styles.intro, live.intro]}>{reasonCaption(c)}</Text>
+                    <Text style={styles.intro}>{reasonCaption(c)}</Text>
                   ) : null}
                   {c.workoutName ? (
-                    <Text style={[styles.where, live.where]}>{c.workoutName}</Text>
+                    <Text style={styles.where}>{c.workoutName}</Text>
                   ) : null}
                   {state ? (
-                    <Text style={[styles.done, live.done]}>
+                    <Text style={styles.done}>
                       {state === 'replaced' ? 'Replaced' : 'Kept in this plan'}
                     </Text>
                   ) : (
@@ -203,7 +204,7 @@ export default function ExerciseConflictSheet({
             })}
           </ScrollView>
           {!blocked ? (
-            <Text style={[styles.footnote, live.footnote, { paddingHorizontal: side }]}>
+            <Text style={[styles.footnote, { paddingHorizontal: side }]}>
               Keeping one here does not change what Volyume suggests elsewhere. It stays out of suggestions until you allow it again under Injuries and limitations.
             </Text>
           ) : null}
@@ -227,43 +228,35 @@ export default function ExerciseConflictSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  // colors.scrim is the app's single backdrop for every dimmed surface.
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrim },
-  sheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    maxHeight: '85%',
-    paddingBottom: spacing.lg,
-  },
-  intro: { ...type.caption, color: colors.textMuted, paddingBottom: spacing.md },
-  list: { gap: spacing.sm },
-  row: { padding: spacing.md, gap: spacing.xs },
-  name: { ...type.body, color: colors.textPrimary },
-  where: { ...type.captionTight, color: colors.textMuted },
-  done: { ...type.captionTight, color: colors.primary },
-  actions: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', paddingTop: spacing.xs },
-  // Round 17 (J2): the sm button is ~34dp effective with no hitSlop -
-  // under the styling law's 48 minimum, on the lane's own install-
-  // conflict surface. The floor rides on the buttons themselves so a
-  // wrapped row keeps every control at full height.
-  actionBtn: { minHeight: spacing.xxxl },
-  footnote: { ...type.captionTight, color: colors.textMuted, paddingTop: spacing.md },
-  // Round 18 (J2): the md button is ~46dp effective (12+22+12) with no
-  // hitSlop - 2dp under the styling law's 48 minimum, on the very sheet
-  // round 17 floored. Same per-call-site floor as the sm actions above.
-  doneBtn: { marginHorizontal: spacing.lg, marginTop: spacing.md, minHeight: spacing.xxxl },
-});
-
-function buildLiveStyles(t) {
+function buildStyles(t) {
   return StyleSheet.create({
-    sheet: { backgroundColor: t.colors.surface },
-    backdrop: { backgroundColor: t.colors.scrim },
-    intro: { ...t.type.caption, color: t.colors.textMuted },
+    // colors.scrim is the app's single backdrop for every dimmed surface.
+    backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: t.colors.scrim },
+    sheet: {
+      borderTopLeftRadius: radius.lg,
+      borderTopRightRadius: radius.lg,
+      maxHeight: '85%',
+      paddingBottom: spacing.lg,
+      backgroundColor: t.colors.surface,
+    },
+    intro: { paddingBottom: spacing.md, ...t.type.caption, color: t.colors.textMuted },
+    list: { gap: spacing.sm },
+    row: { padding: spacing.md, gap: spacing.xs },
     name: { ...t.type.body, color: t.colors.textPrimary },
     where: { ...t.type.captionTight, color: t.colors.textMuted },
     done: { ...t.type.captionTight, color: t.colors.primary },
-    footnote: { ...t.type.captionTight, color: t.colors.textMuted },
+    actions: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', paddingTop: spacing.xs },
+    // Round 17 (J2): the sm button is ~34dp effective with no hitSlop -
+    // under the styling law's 48 minimum, on the lane's own install-
+    // conflict surface. The floor rides on the buttons themselves so a
+    // wrapped row keeps every control at full height.
+    actionBtn: { minHeight: spacing.xxxl },
+    footnote: { paddingTop: spacing.md, ...t.type.captionTight, color: t.colors.textMuted },
+    // Round 18 (J2): the md button is ~46dp effective (12+22+12) with no
+    // hitSlop - 2dp under the styling law's 48 minimum, on the very sheet
+    // round 17 floored. Same per-call-site floor as the sm actions above.
+    doneBtn: { marginHorizontal: spacing.lg, marginTop: spacing.md, minHeight: spacing.xxxl },
   });
 }
+
+

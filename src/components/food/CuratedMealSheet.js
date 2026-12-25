@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { redesignTokens } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
+import { themedStyles } from '../../hooks/useThemedStyles';
 import BottomSheet from '../BottomSheet';
 import SectionHeader from '../SectionHeader';
 import Card from '../Card';
@@ -58,6 +59,7 @@ export default function CuratedMealSheet({
   visible, meal, logging = false, energyUnit = 'kcal', mealLabel = 'diary', onLog, onSave, saving = false, onClose,
 }) {
   const t = useTheme();
+  const styles = themedStyles(buildStyles, t);
   const stacked = useStackAtLargeText();
   // Resolve the meal's component items from its id (the ranked suggestion only
   // carries macros, not the item list). Additions fall back to a safe generic
@@ -92,8 +94,6 @@ export default function CuratedMealSheet({
   if (own) method = meal.steps?.length ? { steps: meal.steps } : null;
   else if (meal) method = getMealMethod(meal.id);
 
-  // Read at render: the panel hairline follows the theme.
-  const rule = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel };
   const figures = macros ? [
     { label: 'Protein', value: formatGrams(Math.round(macros.protein)) },
     { label: 'Carbs', value: formatGrams(Math.round(macros.carbs)) },
@@ -160,7 +160,7 @@ export default function CuratedMealSheet({
               <SectionHeader title={meal.kind === 'recipe' ? 'In this recipe' : 'In this meal'} />
               <NavGroup>
                 {items.map((it, i) => (
-                  <View key={it.key ?? it.foodRef} style={[styles.row, stacked && styles.rowStacked, i > 0 && rule]}>
+                  <View key={it.key ?? it.foodRef} style={[styles.row, stacked && styles.rowStacked, i > 0 && styles.rule]}>
                     <Type role="body" style={styles.rowMain}>{it.name}</Type>
                     <Type role="detail" tone="muted" style={!stacked && styles.rowFigure}>
                       {joinDot(it.fixed ? 'Quick add' : `${formatGrams(Math.round(it.quantityG))}`, shown(hidden, `${formatEnergy(it.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`))}
@@ -212,7 +212,7 @@ export default function CuratedMealSheet({
               <Type role="detail" tone="muted">{ADDITIONS_INTRO}</Type>
               <NavGroup>
                 {additions.map((a, i) => (
-                  <View key={a.name} style={[styles.addRow, i > 0 && rule]}>
+                  <View key={a.name} style={[styles.addRow, i > 0 && styles.rule]}>
                     <Type role="label">{a.name}</Type>
                     <Type role="detail" tone="muted">{a.why}</Type>
                   </View>
@@ -227,21 +227,27 @@ export default function CuratedMealSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  body: { gap: S.sectionGap },
-  section: { gap: S.headingGap },
-  titleBlock: { gap: S.xs },
-  energy: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: S.xs },
-  cells: { flexDirection: 'row', gap: S.md, marginTop: S.snug },
-  cell: { flex: 1, minWidth: 0 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.md, paddingVertical: S.md },
-  rowStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: S.xs },
-  rowMain: { flex: 1, minWidth: 0 },
-  rowFigure: { flexShrink: 0, textAlign: 'right' },
-  addHead: { flexDirection: 'row', alignItems: 'center', gap: S.xs },
-  addTitle: { flex: 1 },
-  addRow: { paddingVertical: S.md, gap: S.xxs },
-  footer: { gap: S.sm },
-  actions: { flexDirection: 'row', gap: S.sm },
-  actionCell: { flex: 1, minWidth: 0 },
-});
+// The sheet reads the redesign tokens, which follow the live theme; `t` keys the cache (useThemedStyles).
+// eslint-disable-next-line no-unused-vars
+function buildStyles(t) {
+  return StyleSheet.create({
+    // The panel hairline follows the theme.
+    rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel },
+    body: { gap: S.sectionGap },
+    section: { gap: S.headingGap },
+    titleBlock: { gap: S.xs },
+    energy: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: S.xs },
+    cells: { flexDirection: 'row', gap: S.md, marginTop: S.snug },
+    cell: { flex: 1, minWidth: 0 },
+    row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.md, paddingVertical: S.md },
+    rowStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: S.xs },
+    rowMain: { flex: 1, minWidth: 0 },
+    rowFigure: { flexShrink: 0, textAlign: 'right' },
+    addHead: { flexDirection: 'row', alignItems: 'center', gap: S.xs },
+    addTitle: { flex: 1 },
+    addRow: { paddingVertical: S.md, gap: S.xxs },
+    footer: { gap: S.sm },
+    actions: { flexDirection: 'row', gap: S.sm },
+    actionCell: { flex: 1, minWidth: 0 },
+  });
+}

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { setupFormSignature, SETUP_CHANGED_NOTICE, TRAIN_FORM_FIELDS } from '../lib/setupFormSeed';
 import {
@@ -78,6 +78,7 @@ import {
 import EquipmentChecklist from '../components/EquipmentChecklist';
 import { normaliseItems, seedEquipment } from '../lib/equipmentItems';
 import { confirmPlanSwitchMidBlock, readActiveBlockStatus } from '../lib/planSwitch';
+import { themedStyles, useThemedStyles } from '../hooks/useThemedStyles';
 
 // Training setup options, mirror the lists in ProOnboardingScreen and
 // ProGoalSetupScreen so a re-run here produces the same plan structure as a
@@ -245,7 +246,7 @@ export default function PlanUpdateScreen({ navigation, route }) {
   const [kindChecked, setKindChecked] = useState(false);
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   // F-430: page side padding from the token, never typed here.
   const side = usePageSide();
 
@@ -705,7 +706,7 @@ export default function PlanUpdateScreen({ navigation, route }) {
   const primaryLabel = goalOnly ? 'Review my goal change' : 'Review my plan changes';
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <PageHeader><BackHeader title="Adjust training plan" /></PageHeader>
 
       <ScrollView
@@ -997,6 +998,7 @@ export default function PlanUpdateScreen({ navigation, route }) {
 
 // Design round 5 (V5-005): a picker row, label left, the current value and a chevron right, with the panel's hairline above it.
 function ValueRow({ label, value, onPress, accessibilityLabel, first = false }) {
+  const styles = useThemedStyles(buildStyles);
   const t = useTheme();
   // Round 7 (LQ6-003, 2026-12-20): at large text the label sits over its value (the kit's 1.3 rule), whole words, no clamp; the chevron stays on the row's end.
   const stacked = useStackAtLargeText();
@@ -1024,46 +1026,41 @@ function ValueRow({ label, value, onPress, accessibilityLabel, first = false }) 
 
 const S = redesignTokens.space;
 
-const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  // Round 8 (V8-003): the last section already ends with its own 24 (S.xl), which is the form action gap to the pinned button.
-  scroll: { paddingTop: S.md, paddingBottom: FORM_ACTION_GAP - S.xl },
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    // Round 8 (V8-003): the last section already ends with its own 24 (S.xl), which is the form action gap to the pinned button.
+    scroll: { paddingTop: S.md, paddingBottom: FORM_ACTION_GAP - S.xl },
 
-  // One field gap for every field on the form: each field block ends with S.xl, the same gap the shared Dropdown
-  // leaves under itself (spacing.xl).
-  field: { marginBottom: S.xl },
-  // Design round 4 (X-017): a section is a heading over one panel; the panel's own gap sits between its fields.
-  section: { gap: S.md, marginBottom: S.xl },
-  group: { gap: S.lg },
-  flush: { marginBottom: 0 },
-  intro: { marginBottom: S.lg },
-  firstField: { marginTop: S.md },
-  fieldLabel: { marginBottom: S.sm },
-  sectionSub: { marginBottom: S.md },
+    // One field gap for every field on the form: each field block ends with S.xl, the same gap the shared Dropdown
+    // leaves under itself (spacing.xl).
+    field: { marginBottom: S.xl },
+    // Design round 4 (X-017): a section is a heading over one panel; the panel's own gap sits between its fields.
+    section: { gap: S.md, marginBottom: S.xl },
+    group: { gap: S.lg },
+    flush: { marginBottom: 0 },
+    intro: { marginBottom: S.lg },
+    firstField: { marginTop: S.md },
+    fieldLabel: { marginBottom: S.sm },
+    sectionSub: { marginBottom: S.md },
 
-  weakPointGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: S.xs,
-    marginBottom: S.md,
-  },
-  cta: { marginTop: S.xl },
-  footer: { paddingTop: 0, paddingBottom: S.md },
-  valuePanel: { overflow: 'hidden' },
-  valueNote: { padding: S.lg },
-  valueRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: S.md, paddingHorizontal: S.lg, paddingVertical: S.sm },
-  valueLabel: { flexShrink: 0 },
-  valueText: { flex: 1, textAlign: 'right' },
-  valueStack: { flex: 1, minWidth: 0, gap: S.xs },
-  kindLoading: { paddingVertical: S.xl, alignItems: 'center' },
-  circuitNotice: { marginTop: S.xl },
-});
-
-// CP-10: the one light palette follows the live theme, so the safe-area background is read from the
-// hook. Every other colour here comes from a shared component, which reads the live theme itself
-// (F-430: the local style table this used to mirror is gone).
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-  };
+    weakPointGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: S.xs,
+      marginBottom: S.md,
+    },
+    cta: { marginTop: S.xl },
+    footer: { paddingTop: 0, paddingBottom: S.md },
+    valuePanel: { overflow: 'hidden' },
+    valueNote: { padding: S.lg },
+    valueRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: S.md, paddingHorizontal: S.lg, paddingVertical: S.sm },
+    valueLabel: { flexShrink: 0 },
+    valueText: { flex: 1, textAlign: 'right' },
+    valueStack: { flex: 1, minWidth: 0, gap: S.xs },
+    kindLoading: { paddingVertical: S.xl, alignItems: 'center' },
+    circuitNotice: { marginTop: S.xl },
+  });
 }
+
+

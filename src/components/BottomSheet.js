@@ -65,9 +65,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import TextInput from './TextInput';
 import useAppStore from '../store/useAppStore';
 import { incrementOpenSheets, decrementOpenSheets } from '../lib/sheetA11yIsolation';
-import { colors, spacing, radius, motion, redesignTokens } from '../styles/theme';
+import { spacing, radius, motion, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { useBodySide } from './Page';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // Zero-duration spring config: the library accepts a WithSpringConfig or
 // WithTimingConfig for every internal animation (mount, snap, forceClose).
@@ -125,11 +126,8 @@ function OpenedBottomSheet({
   accessibilityLabel,
 }) {
   const [footerHeight, setFooterHeight] = useState(0);
-  // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-  // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
-  // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   // The body's side gutter is the page token with the redesign on (the approved sheet pads 24), so the header a
   // sheet bleeds to this gutter and the rows under it share one edge (LOC-975, D12).
   const gutter = useBodySide();
@@ -489,9 +487,9 @@ function OpenedBottomSheet({
       backdropComponent={renderBackdrop}
       backgroundComponent={QuietBackground}
       handleComponent={showHandle ? QuietHandle : NoHandle}
-      handleIndicatorStyle={[styles.handleIndicator, live.handleIndicator]}
+      handleIndicatorStyle={styles.handleIndicator}
       handleStyle={styles.handleWrap}
-      backgroundStyle={[styles.sheetBackground, live.sheetBackground, sheetStyle]}
+      backgroundStyle={[styles.sheetBackground, sheetStyle]}
       keyboardBehavior={keyboardAvoiding ? 'interactive' : 'extend'}
       // When the keyboard goes (Android Back closes it before it closes the sheet) the sheet returns to where it
       // opened. The library's default leaves it raised, with a blank panel under its last row.
@@ -528,7 +526,7 @@ function OpenedBottomSheet({
               paddingBottom: bottomPadding,
               paddingTop: spacing.sm,
               // Opaque: the body scrolls underneath it.
-              backgroundColor: StyleSheet.flatten([live.sheetBackground, sheetStyle])?.backgroundColor,
+              backgroundColor: StyleSheet.flatten([styles.sheetBackground, sheetStyle])?.backgroundColor,
             }]}
           >
             <InsideBottomSheetContext.Provider value>
@@ -572,62 +570,46 @@ function QuietHandle(props) {
   );
 }
 
-const styles = StyleSheet.create({
-  sheetBackground: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    borderTopWidth: 1,
-    borderColor: colors.border,
-  },
-  handleWrap: {
-    paddingTop: spacing.sm,
-  },
-  handleIndicator: {
-    width: 36,
-    height: 4,
-    borderRadius: radius.hair,
-    backgroundColor: colors.border,
-  },
-  // The side gutter is `useBodySide()`, applied inline where these are used (LOC-975, D12).
-  body: {
-    gap: spacing.md,
-  },
-  // Do not use flex: 1 here (see the pre-D24 note this replaces): the sheet
-  // panel is content-sized, a flex child can collapse to a tiny strip on
-  // Android. numericScrollMaxHeight gives long sheets a stable viewport.
-  scroll: { alignSelf: 'stretch', flexShrink: 1 },
-  scrollContent: {
-    gap: spacing.md,
-  },
-  footer: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-});
-
-// CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-// override for the frozen `styles` block above, same "frozen base + live
-// override" pattern as WorkoutSummaryScreen.js's buildLiveStyles -- the
-// component calls `const t = useTheme(); const live = buildLiveStyles(t);`
-// and appends `live.KEY` after `styles.KEY` in each style array. Only
-// mirrors the colour-bearing sub-properties of the matching frozen style,
-// at identical rest values; handleWrap/body/scroll/scrollContent have no
-// colour tokens at all, so there is nothing to unfreeze for them.
-function buildLiveStyles(t) {
-  if (t.redesign) {
-    // LOC-742 Step 2 (kit Sheet): white paper, an 18 radius, no outline, and a
-    // quiet grab bar; the scrim is the design's ink at a third.
-    return {
-      sheetBackground: {
-        backgroundColor: t.colors.background,
-        borderTopLeftRadius: redesignTokens.round.sheet,
-        borderTopRightRadius: redesignTokens.round.sheet,
-        borderTopWidth: 0,
-        borderColor: 'transparent',
-      },
-      handleIndicator: { backgroundColor: redesignTokens.color.outlineQuiet },
+function buildStyles(t) {
+  // LOC-742 Step 2 (kit Sheet): in the redesign the sheet is white paper, an 18 radius, no outline, and a quiet grab
+  // bar; the scrim is the design's ink at a third.
+  const sheetBackground = t.redesign
+    ? {
+      backgroundColor: t.colors.background,
+      borderTopLeftRadius: redesignTokens.round.sheet,
+      borderTopRightRadius: redesignTokens.round.sheet,
+      borderTopWidth: 0,
+      borderColor: 'transparent',
+    }
+    : {
+      backgroundColor: t.colors.surface,
+      borderTopLeftRadius: radius.xl,
+      borderTopRightRadius: radius.xl,
+      borderTopWidth: 1,
+      borderColor: t.colors.border,
     };
-  }
-  return {
-    sheetBackground: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    handleIndicator: { backgroundColor: t.colors.border },
-  };
+  return StyleSheet.create({
+    sheetBackground,
+    handleWrap: {
+      paddingTop: spacing.sm,
+    },
+    handleIndicator: {
+      width: 36,
+      height: 4,
+      borderRadius: radius.hair,
+      backgroundColor: t.redesign ? redesignTokens.color.outlineQuiet : t.colors.border,
+    },
+    // The side gutter is `useBodySide()`, applied inline where these are used (LOC-975, D12).
+    body: {
+      gap: spacing.md,
+    },
+    // Do not use flex: 1 here (see the pre-D24 note this replaces): the sheet
+    // panel is content-sized, a flex child can collapse to a tiny strip on
+    // Android. numericScrollMaxHeight gives long sheets a stable viewport.
+    scroll: { alignSelf: 'stretch', flexShrink: 1 },
+    scrollContent: {
+      gap: spacing.md,
+    },
+    footer: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  });
 }

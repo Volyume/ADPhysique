@@ -1,7 +1,7 @@
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, spacing, radius, type, iconSize, redesignTokens } from '../styles/theme';
+import { spacing, radius, iconSize, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import Card from './Card';
 import EmptyState from './EmptyState';
@@ -15,6 +15,7 @@ import TrainingDaysGrid from './TrainingDaysGrid';
 import { plural } from '../lib/displayFormat';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import useGlyphScale from '../hooks/useGlyphScale';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // Shared section cards for the Consistency surface: the twelve-week grid with
 // its caption, the block card and the load card, plus the one sessions line.
@@ -119,7 +120,7 @@ export function typicalSessionsLine(minutes) {
  */
 export function TrainingDaysSection({ trainedDayKeys, firstSessionAt = null, children = null }) {
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const now = Date.now();
   const dayKeys = localDayKeysEndingAt(84);
   const inWindow = new Set(dayKeys);
@@ -127,7 +128,7 @@ export function TrainingDaysSection({ trainedDayKeys, firstSessionAt = null, chi
   return (
     <Card style={styles.gridCard}>
       <TrainingDaysGrid dayKeys={dayKeys} trainedDayKeys={trained} todayKey={localDayKey(now)} />
-      <Text style={[styles.gridCaption, live.gridCaption]}>
+      <Text style={styles.gridCaption}>
         {trainingDaysCaption({ trainedDays: new Set(trained).size, firstSessionAt, now })}
       </Text>
       {/* The screen's lines about the same record (the milestone, the session length), under the panel's hairline. */}
@@ -164,7 +165,7 @@ export function BlockCard({
   meso, weekIndex, plannedWeeks, rirTarget, finished = false, note = null, onPress, onBuild, children,
 }) {
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const barGrow = useGlyphScale();
 
   if (!meso) {
@@ -212,15 +213,15 @@ export function BlockCard({
           {/* Founder, 2026-09-26 TestFlight screenshot: the generated name
               ("Men's Physique · Bulk · V-Taper 4×/week, 6-week block") was
               cut to "6..." on one line; two lines carry the whole name. */}
-          <Text style={[styles.mesoName, live.mesoName]} numberOfLines={2}>{name}</Text>
-          {isPlan ? <Text style={[styles.mesoWeek, live.mesoWeek]}>{planSub}</Text> : null}
+          <Text style={styles.mesoName} numberOfLines={2}>{name}</Text>
+          {isPlan ? <Text style={styles.mesoWeek}>{planSub}</Text> : null}
         </View>
         <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
       </TouchableOpacity>
 
       {children}
 
-      {note ? <Text style={[styles.blockNote, live.blockNote]}>{note}</Text> : null}
+      {note ? <Text style={styles.blockNote}>{note}</Text> : null}
 
       {showBar ? (
         <View
@@ -230,16 +231,16 @@ export function BlockCard({
           accessibilityLabel={weekText}
           accessibilityValue={{ min: 0, max: total, now: finished ? total : reached, text: weekText }}
         >
-          <Text style={[styles.blockBarLabel, live.blockBarLabel]}>{weekText}</Text>
-          <View style={[styles.blockBarTrack, live.blockBarTrack, barGrow > 1 && { height: Math.round(BLOCK_BAR_HEIGHT * (1 + (barGrow - 1) * 2)) }]}>
-            <View style={[styles.blockBarFill, live.blockBarFill, { width: `${Math.round(fill * 100)}%` }]} />
+          <Text style={styles.blockBarLabel}>{weekText}</Text>
+          <View style={[styles.blockBarTrack, barGrow > 1 && { height: Math.round(BLOCK_BAR_HEIGHT * (1 + (barGrow - 1) * 2)) }]}>
+            <View style={[styles.blockBarFill, { width: `${Math.round(fill * 100)}%` }]} />
           </View>
         </View>
       ) : null}
 
       {effort != null ? (
         <View style={styles.blockEffortRow}>
-          <Text style={[styles.blockEffort, live.blockEffort]}>This week's effort: {effort} of 5</Text>
+          <Text style={styles.blockEffort}>This week's effort: {effort} of 5</Text>
           {/* O15 (CS-7): GLOSSARY.effort, the one definition of the term the
               app's other effort chips already use. */}
           <InfoTooltip text={GLOSSARY.effort} size={12} />
@@ -256,11 +257,11 @@ export function BlockCard({
 // of them, there is no ratio and so no sentence (campaign6.longTerm pins this).
 function LoadComparison({ data }) {
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   if (!data || data.ratio === null) return null;
   const line = workloadTakeaway(data.comparison);
   if (!line) return null;
-  return <Text style={[styles.loadStatus, live.loadStatus]}>{line}</Text>;
+  return <Text style={styles.loadStatus}>{line}</Text>;
 }
 
 function loadBarLabel(label) {
@@ -293,7 +294,7 @@ function loadBarLines(label) {
  */
 export function LoadCard({ bars, unit = 'kg', comparison = null, average = null }) {
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   // LQ7-001 (2026-12-20): at large text four columns of figures run together, so the weeks become rows.
   const rows = useStackAtLargeText();
   const list = Array.isArray(bars) ? bars : [];
@@ -310,7 +311,7 @@ export function LoadCard({ bars, unit = 'kg', comparison = null, average = null 
   return (
     <Card style={styles.loadCard}>
       <View style={styles.rowBetween}>
-        <Text style={[styles.loadHeadline, live.loadHeadline]}>
+        <Text style={styles.loadHeadline}>
           {loadTotal(current, unit)} so far this week
         </Text>
         {/* D204: the plan sets each session; this is a picture of how the load
@@ -336,11 +337,11 @@ export function LoadCard({ bars, unit = 'kg', comparison = null, average = null 
             return (
               <View key={b.label ?? i} style={styles.loadRow}>
                 <View style={styles.loadRowText}>
-                  <Text style={[styles.loadBarLabel, styles.loadRowLabel, live.loadBarLabel]}>{loadBarLabel(b.label) + (isNow ? ' so far' : '')}</Text>
-                  <Text style={[styles.loadBarValue, live.loadBarValue]}>{formatNumber(isPoundUnit(unit) ? Math.round(loadIn(b.value, unit)) : b.value)}</Text>
+                  <Text style={[styles.loadBarLabel, styles.loadRowLabel]}>{loadBarLabel(b.label) + (isNow ? ' so far' : '')}</Text>
+                  <Text style={styles.loadBarValue}>{formatNumber(isPoundUnit(unit) ? Math.round(loadIn(b.value, unit)) : b.value)}</Text>
                 </View>
-                <View style={[styles.loadRowTrack, live.loadRowTrack]}>
-                  <View style={[styles.loadRowBar, live.loadBar, { width: `${Math.round(share * 100)}%` }]} />
+                <View style={styles.loadRowTrack}>
+                  <View style={[styles.loadRowBar, styles.loadBar, { width: `${Math.round(share * 100)}%` }]} />
                 </View>
               </View>
             );
@@ -352,12 +353,12 @@ export function LoadCard({ bars, unit = 'kg', comparison = null, average = null 
           const height = b.value > 0 ? Math.max(LOAD_BAR_MIN, Math.round((b.value / top) * LOAD_BAR_AREA)) : LOAD_BAR_MIN;
           return (
             <View key={b.label ?? i} style={styles.loadBarCol}>
-              <Text style={[styles.loadBarValue, live.loadBarValue]}>{formatNumber(isPoundUnit(unit) ? Math.round(loadIn(b.value, unit)) : b.value)}</Text>
+              <Text style={styles.loadBarValue}>{formatNumber(isPoundUnit(unit) ? Math.round(loadIn(b.value, unit)) : b.value)}</Text>
               <View style={styles.loadBarPlot}>
-                <View style={[styles.loadBar, live.loadBar, { height }]} />
+                <View style={[styles.loadBar, { height }]} />
               </View>
               {loadBarLines(b.label).map((line, li) => (
-                <Text key={li} style={[styles.loadBarLabel, live.loadBarLabel]}>{line}</Text>
+                <Text key={li} style={styles.loadBarLabel}>{line}</Text>
               ))}
             </View>
           );
@@ -368,11 +369,11 @@ export function LoadCard({ bars, unit = 'kg', comparison = null, average = null 
       {/* Census K5: the bars print bare figures ("12,430"), so one line under them
           names what they are and the person's unit. LOC-867 (F-408): "lifted" is said once, by the section heading
           above the card; the headline and this line no longer repeat it. */}
-      <Text style={[styles.loadUnitLine, live.loadUnitLine]}>{`Each bar is one week, in ${unitLabel(unit)}`}</Text>
+      <Text style={styles.loadUnitLine}>{`Each bar is one week, in ${unitLabel(unit)}`}</Text>
 
       <LoadComparison data={comparison} />
       {showAverage ? (
-        <Text style={[styles.loadAverage, live.loadAverage]}>
+        <Text style={styles.loadAverage}>
           {`${weeksN}-week average: ${loadTotal(average.chronic, unit)} a week`}
         </Text>
       ) : null}
@@ -380,77 +381,61 @@ export function LoadCard({ bars, unit = 'kg', comparison = null, average = null 
   );
 }
 
-const styles = StyleSheet.create({
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+function buildStyles(t) {
+  return StyleSheet.create({
+    rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
 
-  // ── Last 12 weeks ──
-  gridCard:         { gap: spacing.md },
-  gridMore:         { gap: spacing.sm, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
-  gridCaption:      { ...type.bodySm, color: colors.textSecondary },
+    // ── Last 12 weeks ──
+    gridCard:         { gap: spacing.md },
+    gridMore:         { gap: spacing.sm, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
+    gridCaption:      { ...t.type.bodySm, color: t.colors.textSecondary },
 
-  // ── Your block ──
-  // Its first child is a 48 dp row that already centres the name, so the top inset is small and the panel reads even
-  // (spacing pass, lead ruling 2026-12-23).
-  blockCard:        { gap: spacing.md, paddingTop: spacing.xs },
-  blockTop:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: spacing.xxxl },
-  blockName:        { flex: 1 },
-  mesoName:         { ...type.bodyStrong, color: colors.textPrimary },
-  mesoWeek:         { ...type.bodySm, color: colors.textSecondary, marginTop: spacing.xxs },
-  blockNote:        { ...type.bodySm, color: colors.textSecondary },
-  blockBarWrap:     { gap: spacing.xs },
-  blockBarLabel:    { ...type.bodySm, color: colors.textSecondary },
-  blockBarTrack: {
-    height: BLOCK_BAR_HEIGHT, borderRadius: radius.full,
-    backgroundColor: colors.surface2, overflow: 'hidden',
-  },
-  blockBarFill:     { height: '100%', borderRadius: radius.full, backgroundColor: colors.textSecondary },
-  blockEffortRow:   { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  blockEffort:      { ...type.bodySm, color: colors.textPrimary },
+    // ── Your block ──
+    // Its first child is a 48 dp row that already centres the name, so the top inset is small and the panel reads even
+    // (spacing pass, lead ruling 2026-12-23).
+    blockCard:        { gap: spacing.md, paddingTop: spacing.xs },
+    blockTop:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: spacing.xxxl },
+    blockName:        { flex: 1 },
+    mesoName:         { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    mesoWeek:         { marginTop: spacing.xxs, ...t.type.bodySm, color: t.colors.textSecondary },
+    blockNote:        { ...t.type.bodySm, color: t.colors.textSecondary },
+    blockBarWrap:     { gap: spacing.xs },
+    blockBarLabel:    { ...t.type.bodySm, color: t.colors.textSecondary },
+    blockBarTrack: {
+      height: BLOCK_BAR_HEIGHT,
+      borderRadius: radius.full,
+      overflow: 'hidden',
+      backgroundColor: redesignTokens.color.meterTrack ?? t.colors.surface2,
+    },
+    blockBarFill:     { height: '100%', borderRadius: radius.full, backgroundColor: t.colors.textSecondary },
+    blockEffortRow:   { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    blockEffort:      { ...t.type.bodySm, color: t.colors.textPrimary },
 
-  // ── Load ──
-  loadCard:         { gap: spacing.md },
-  loadHeadline:     { ...type.num('title'), color: colors.textPrimary, flex: 1 },
-  loadBars:         { flexDirection: 'row', gap: spacing.sm },
-  // Large text: one row per week, the label and the figure on a line (12 apart at least), the bar under them.
-  loadRows:         { gap: spacing.md },
-  loadRow:          { gap: spacing.xs },
-  loadRowText:      { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: spacing.md },
-  loadRowLabel:     { textAlign: 'left', flexShrink: 1 },
-  loadRowTrack:     { height: spacing.md, borderRadius: radius.xs, backgroundColor: colors.surface2, overflow: 'hidden' },
-  loadRowBar:       { height: '100%', borderRadius: radius.xs, backgroundColor: colors.textSecondary },
-  loadBarCol:       { flex: 1, alignItems: 'center', gap: spacing.xxs },
-  loadBarPlot:      { height: LOAD_BAR_AREA, justifyContent: 'flex-end', alignSelf: 'stretch', alignItems: 'center' },
-  loadBar:          { width: '60%', borderRadius: radius.xs, backgroundColor: colors.textSecondary },
-  loadBarValue:     { ...type.num('bodySm'), color: colors.textSecondary },
-  loadBarLabel:     { ...type.bodySm, color: colors.textMuted, textAlign: 'center' },
-  loadUnitLine:     { ...type.bodySm, color: colors.textMuted },
-  loadStatus:       { ...type.bodySm, color: colors.textSecondary },
-  loadAverage:      { ...type.bodySm, color: colors.textMuted },
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, the "frozen base + live override" pattern the
-// tree carries. Only the colour- and type-bearing keys are mirrored; layout-only
-// keys (rowBetween, gridCard, blockCard, blockTop, blockName, blockBarWrap,
-// blockEffortRow, loadCard, loadBars, loadBarCol, loadBarPlot) have nothing to
-// unfreeze. Everything here is ink or a surface tone: no amber on a fact.
-function buildLiveStyles(t) {
-  return {
-    gridCaption: { ...t.type.bodySm, color: t.colors.textSecondary },
-    mesoName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    mesoWeek: { ...t.type.bodySm, color: t.colors.textSecondary },
-    blockNote: { ...t.type.bodySm, color: t.colors.textSecondary },
-    blockBarLabel: { ...t.type.bodySm, color: t.colors.textSecondary },
-    blockBarTrack: { backgroundColor: redesignTokens.color.meterTrack ?? t.colors.surface2 },
-    blockBarFill: { backgroundColor: t.colors.textSecondary },
-    blockEffort: { ...t.type.bodySm, color: t.colors.textPrimary },
-    loadHeadline: { ...t.type.num('title'), color: t.colors.textPrimary },
-    loadBar: { backgroundColor: t.colors.textSecondary },
-    loadRowTrack: { backgroundColor: redesignTokens.color.meterTrack ?? t.colors.surface2 },
-    loadBarValue: { ...t.type.num('bodySm'), color: t.colors.textSecondary },
-    loadBarLabel: { ...t.type.bodySm, color: t.colors.textMuted },
-    loadUnitLine: { ...t.type.bodySm, color: t.colors.textMuted },
-    loadStatus: { ...t.type.bodySm, color: t.colors.textSecondary },
-    loadAverage: { ...t.type.bodySm, color: t.colors.textMuted },
-  };
+    // ── Load ──
+    loadCard:         { gap: spacing.md },
+    loadHeadline:     { flex: 1, ...t.type.num('title'), color: t.colors.textPrimary },
+    loadBars:         { flexDirection: 'row', gap: spacing.sm },
+    // Large text: one row per week, the label and the figure on a line (12 apart at least), the bar under them.
+    loadRows:         { gap: spacing.md },
+    loadRow:          { gap: spacing.xs },
+    loadRowText:      { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: spacing.md },
+    loadRowLabel:     { textAlign: 'left', flexShrink: 1 },
+    loadRowTrack:     {
+      height: spacing.md,
+      borderRadius: radius.xs,
+      overflow: 'hidden',
+      backgroundColor: redesignTokens.color.meterTrack ?? t.colors.surface2,
+    },
+    loadRowBar:       { height: '100%', borderRadius: radius.xs, backgroundColor: t.colors.textSecondary },
+    loadBarCol:       { flex: 1, alignItems: 'center', gap: spacing.xxs },
+    loadBarPlot:      { height: LOAD_BAR_AREA, justifyContent: 'flex-end', alignSelf: 'stretch', alignItems: 'center' },
+    loadBar:          { width: '60%', borderRadius: radius.xs, backgroundColor: t.colors.textSecondary },
+    loadBarValue:     { ...t.type.num('bodySm'), color: t.colors.textSecondary },
+    loadBarLabel:     { textAlign: 'center', ...t.type.bodySm, color: t.colors.textMuted },
+    loadUnitLine:     { ...t.type.bodySm, color: t.colors.textMuted },
+    loadStatus:       { ...t.type.bodySm, color: t.colors.textSecondary },
+    loadAverage:      { ...t.type.bodySm, color: t.colors.textMuted },
+  });
 }
+
+
