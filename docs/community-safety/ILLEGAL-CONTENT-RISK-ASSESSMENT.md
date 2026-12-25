@@ -308,3 +308,11 @@ via secondary summaries this session (Ofcom's own site returned HTTP 403
 to automated fetch); count and naming should be spot-checked against
 Ofcom's current published Register of Risks at the next review if a
 primary-source read becomes available.
+
+## Pending change: adult profile photos (25 Dec 2026, NOT LIVE)
+
+Built on main but not switched on: migrations 216 to 218 are unapplied and no build carries it, so this assessment is still true of the live service.
+Before it goes live this assessment must be revised by the founder, because it rests on Community carrying no images:
+- What changes: an adult member may upload one small profile photo. A member under 18, or whose date of birth is missing or unreadable, cannot add one and is not shown anyone else's, enforced on the server and in the app. Posts, comments and messages still carry no images. The photo can be reported, a moderator can remove it, blocking hides it both ways, and it is deleted with the account.
+- What to re-rate: every row and paragraph that cites "no image upload" as its reason (child sexual exploitation and abuse, intimate image abuse, terrorism, drugs, and the summary reasoning), and the children's access control "no images".
+- Known gap: a false date of birth defeats the age rule, as it does every age rule here. There is no automated image scanning.

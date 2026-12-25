@@ -681,6 +681,42 @@ describe('SetTable keeps a tap made while the set before it is saving', () => {
     expect(l.calls).toEqual(['log 1', 'log 2']);
   });
 
+  test('both ticks show as logged on the press itself, and both rows then log, once each', async () => {
+    const l = logger();
+    // Synchronous act, and the first save never settles: what shows here shows without waiting for it.
+    withWindow(390, 1, () => { act(() => { l.shown(0).onCheck(); }); });
+    expect(l.shown(0).check).toBe('logged');
+    withWindow(390, 1, () => { act(() => { l.shown(1).refuseCheck?.(null); l.shown(1).onCheck(); }); });
+    expect(l.shown(1).check).toBe('logged');
+    await act(async () => {});
+    expect(l.calls).toEqual(['log 1']);
+    await l.land();
+    expect(l.calls).toEqual(['log 1', 'log 2']);
+    expect(l.shown(1).check).toBe('logged');
+    await l.land();
+    expect(l.calls).toEqual(['log 1', 'log 2']);
+    expect([l.shown(0).check, l.shown(1).check]).toEqual(['logged', 'logged']);
+  });
+
+  test('a bounce of the same touch is never drawn as a second tick', async () => {
+    const l = logger({ refuseCheck: () => false });
+    await l.tick(0, { at: 1000, y: 200 });
+    await l.tick(1, { at: 1150, y: 204 });
+    expect(l.shown(1).check).toBe('next');
+    await l.land();
+    expect(l.calls).toEqual(['log 1']);
+  });
+
+  test('a box tap after a kept tick takes the drawn tick back and only opens the box', async () => {
+    const l = logger();
+    await l.tick(0);
+    await l.tick(1);
+    await l.tapWell(1, 'reps');
+    expect(l.shown(1).check).toBe('next');
+    await l.land();
+    expect(l.calls).toEqual(['log 1', 'open reps of 2']);
+  });
+
   test('a tap on one of its boxes opens that box on the same set', async () => {
     const l = logger();
     await l.tick(0);
@@ -703,9 +739,11 @@ describe('SetTable keeps a tap made while the set before it is saving', () => {
     const l = logger();
     await l.tick(0);
     await l.tick(1);
+    expect(l.shown(1).check).toBe('logged');
     await l.fail();
     expect(l.calls).toEqual(['log 1']);
     expect(l.shown(0).check).toBe('next');
+    expect(l.shown(1).check).toBe('pending');
   });
 
   test('the repeat-touch guard still judges a kept tap, by its own touch', async () => {

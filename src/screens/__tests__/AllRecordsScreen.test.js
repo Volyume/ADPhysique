@@ -103,6 +103,11 @@ test('lists every logged exercise, newest record first, each with its record nam
   expect(list[0].props.accessibilityLabel).toMatch(/Squat\. Heaviest lift, .*140/);
 });
 
+test('each row carries the exercise still, its box held before any picture arrives', async () => {
+  const tree = await mount();
+  expect(tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'volyume-exercise-thumb')).toHaveLength(3);
+});
+
 test('a row opens that exercise\'s Records tab', async () => {
   const tree = await mount();
   await act(async () => { rows(tree)[1].props.onPress(); });

@@ -60,10 +60,16 @@ export function classifyCalorieApply(nutrition, change, sex, bodyweightKg = null
 const macrosOf = (t) => ({ proteinG: t?.proteinG ?? null, fatG: t?.fatG ?? null, carbsG: t?.carbsG ?? null });
 
 /** Review section 7.9: the grams the tap also sets, so nothing moves unsaid. Null unless all three are known. */
-export function macroLine(macros) {
+export function macroLine(macros, from = null) {
   const { proteinG, fatG, carbsG } = macros ?? {};
   if (![proteinG, fatG, carbsG].every((g) => Number.isFinite(g))) return null;
-  return `Protein ${Math.round(proteinG)} g, fat ${Math.round(fatG)} g, carbs ${Math.round(carbsG)} g.`;
+  // Old figure and size of the change beside each new one, on the rounded grams shown, so the three always agree.
+  const was = (now, before) => {
+    if (!Number.isFinite(before)) return '';
+    const diff = Math.round(now) - Math.round(before);
+    return diff ? ` (was ${Math.round(before)} g, ${diff > 0 ? '+' : '-'}${Math.abs(diff)} g)` : ' (no change)';
+  };
+  return `Protein ${Math.round(proteinG)} g${was(proteinG, from?.proteinG)}, fat ${Math.round(fatG)} g${was(fatG, from?.fatG)}, carbs ${Math.round(carbsG)} g${was(carbsG, from?.carbsG)}.`;
 }
 
 // ── Row strings (NU-3 / NU-4) ────────────────────────────────────────────────
@@ -85,8 +91,11 @@ export function floorClampLine(newKcal, energyUnit = 'kcal') {
  * "Until your next check-in" is when the target is next reviewed; the write
  * itself has no expiry, so no "next week" framing.
  */
-export function preTapTargetLine(newKcal, energyUnit = 'kcal', { clampedToFloor = false } = {}) {
-  const base = `→ ${formatEnergy(newKcal, energyUnit)} ${energyUnitLabel(energyUnit)}/day, stays until your next check-in.`;
+export function preTapTargetLine(newKcal, energyUnit = 'kcal', { clampedToFloor = false, fromKcal = null, noDuration = false } = {}) {
+  const old = Number(fromKcal);
+  const has = fromKcal != null && Number.isFinite(old) && old > 0 && old !== newKcal;
+  const size = has ? ` (${signedEnergyChange(newKcal - old, energyUnit)})` : '';
+  const base = `${has ? `${formatEnergy(old, energyUnit)} ` : ''}→ ${formatEnergy(newKcal, energyUnit)} ${energyUnitLabel(energyUnit)}/day${size}${noDuration ? '.' : ', stays until your next check-in.'}`;
   return clampedToFloor ? `${base} That is your safe minimum.` : base;
 }
 

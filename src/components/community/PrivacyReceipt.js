@@ -43,16 +43,16 @@ import useTheme from '../../hooks/useTheme';
 // shared, and the right-hand column answers the question a band invites
 // ("does this say where I am?") before anyone has to ask it.
 const SHOWN = [
-  'Your username and name',
+  'Your username, name and profile photo if you add one',
   'Styles, goal, gym and area you type',
-  'Sessions you post, and automatic ones only while "Share what I did" is on',
+  'Sessions you post, with how many sets of each exercise, and automatic ones only while "Share what I did" is on',
   'Posts you write',
   'Training profile: only the bands you choose',
 ];
 const NEVER = [
   'Bodyweight or body data',
   'Food and nutrition',
-  'Progress Scan and photos',
+  'Progress Scan and progress photos',
   'Injuries, coaching, check-ins',
   'Where you are now, or exact times',
 ];

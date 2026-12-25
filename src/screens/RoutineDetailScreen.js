@@ -36,6 +36,7 @@ import {
   updateRoutineExerciseExercise, updateRoutineExerciseOrder, getActivePlan, getProgrammeById,
   getProgrammePlanFacts, setExerciseIntent, clearExerciseIntent, setExerciseSlotDefault,
   getActiveBlock, EXERCISE_INTENT, recordTypedSetCount,
+  getRecentlyUsedExerciseIds, getExerciseUsageStats,
 } from '../lib/database';
 import { styleKeyFromTags, stylePoolFor, styleLabelFor } from '../lib/exercise/stylePools';
 import {
@@ -53,6 +54,8 @@ import { muscleDisplayName } from '../lib/algorithms';
 import { getExerciseWhyThis, getSplitRationale } from '../lib/whyThisTemplates';
 import { explainSelection } from '../lib/planRationale';
 import { rankSwaps } from '../lib/swapEngine';
+import { recentSwaps, topUpSuggestions } from '../lib/exercise/swapSheet';
+import { buildRecentAndFrequentIds } from '../lib/exercisePickerSections';
 import { authoredSwapOptions, authoredWeekEffortLine, authoredPlanState } from '../lib/library/authored';
 import { swapAdjacentBlocks } from '../lib/reorder';
 import DragReorderList from '../components/DragReorderList';
@@ -252,6 +255,8 @@ export default function RoutineDetailScreen({ navigation, route }) {
   const savingEditRef = useRef(false);
   const [swapState, setSwapState] = useState(null);
   const [swapCandidates, setSwapCandidates] = useState([]);
+  // Lifts done lately that would also swap in, listed under the suggestions.
+  const [swapRecent, setSwapRecent] = useState([]);
   // T2-08 (D112 R5, closes audit T2-08): how many structurally-valid
   // candidates the capability lane alone narrowed out of the ranked list
   // just built, so the sheet can say so instead of silently narrowing.
@@ -933,6 +938,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
     // a safe default (0 = say nothing) rather than a stale count from a
     // previous open.
     let narrowedCount = 0;
+    let intent = null;
     try {
       const block = user?.id ? await getActiveBlock(user.id) : null;
       const state = await loadExerciseIntentState(user?.id, {
@@ -940,6 +946,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
         // Progression evidence is loaded only for the candidates on screen.
         progressionForIds: ranked.map((c) => c.exercise?.id).filter(Boolean),
       });
+      intent = state;
       ordered = rankPersonalised(state, ranked, {
         fromExerciseId: exercise?.id, routineId,
       }).slice(0, 12);
@@ -983,6 +990,13 @@ export default function RoutineDetailScreen({ navigation, route }) {
     // that go in without breaking the plan's checks are offered; the same
     // filter guards a pick from the full library (handleConfirmSwap).
     swapStructureFilterRef.current = null;
+    // The whole library through the same ranking and the person's own limits: what fills the list again and what Recent
+    // is picked from.
+    const wideRanked = rankSwaps(exercise, all, {
+      excludeIds: otherIds, numResults: all.length, equipment: userProfile?.equipment ?? null, stylePool,
+    });
+    const wide = intent ? rankPersonalised(intent, wideRanked, { fromExerciseId: exercise?.id, routineId }) : wideRanked;
+    let planAllows = null;
     try {
       const allowed = await structureSwapFilter(routine?.programmeId ?? null, {
         routineId, routineExerciseId: routineExercise?.id ?? null, exerciseId: exercise?.id ?? null,
@@ -990,9 +1004,27 @@ export default function RoutineDetailScreen({ navigation, route }) {
       if (allowed) {
         swapStructureFilterRef.current = allowed;
         ordered = ordered.filter((c) => allowed(c.exercise));
+        planAllows = allowed;
+        // The checks ran after the first twelve were taken, which left a coach-built plan a short list: fill it again
+        // from the rest of the ranking.
+        ordered = topUpSuggestions({ original: exercise, offered: ordered, wide, allowed, limit: 12 });
         if (proposal?.exerciseId && !allowed(all.find((e) => e.id === proposal.exerciseId) ?? { id: proposal.exerciseId })) proposal = null;
       }
     } catch (e) { logError('RoutineDetailScreen.structureSwapFilter', e, { routineId }); }
+    let recent = [];
+    if (user?.id) {
+      const [recentIds, usage] = await Promise.all([
+        getRecentlyUsedExerciseIds(user.id).catch(() => []), getExerciseUsageStats(user.id).catch(() => []),
+      ]);
+      recent = recentSwaps({
+        original: exercise,
+        exercises: wide.map((c) => c.exercise),
+        allowed: planAllows,
+        recentIds: buildRecentAndFrequentIds(recentIds, usage),
+        excludeIds: ordered.map((c) => c.exercise?.id),
+      });
+    }
+    setSwapRecent(recent.map((e) => wide.find((c) => c.exercise?.id === e.id)));
     setSwapCandidates(ordered);
     setDefaultProposal(proposal);
     setSwapNarrowedCount(narrowedCount);
@@ -1548,6 +1580,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
                 // Show all exercises as candidates rather than the
                 // recovery-narrow list, we don't know what muscle the
                 // original was so we can't filter intelligently.
+                setSwapRecent([]);
                 setSwapCandidates(allExercises.map(e => ({ exercise: e })));
                 // T2-08: this is the unfiltered full library, not a
                 // capability-narrowed ranked list - no narrowing to report.
@@ -2012,12 +2045,14 @@ export default function RoutineDetailScreen({ navigation, route }) {
             </View>
           ) : null}
           <FlashList
-            data={swapCandidates}
+            data={swapRecent.length ? [...swapCandidates, { heading: 'Recent' }, ...swapRecent] : swapCandidates}
             extraData={swapScope}
-            keyExtractor={item => item.exercise.id}
+            keyExtractor={item => item.heading ?? item.exercise.id}
+            getItemType={item => (item.heading ? 'heading' : 'row')}
             contentContainerStyle={{ padding: spacing.lg }}
             ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
             renderItem={({ item }) => {
+              if (item.heading) return <SectionLabel heading>{item.heading}</SectionLabel>;
               // D219 lane A4 (design 4.12): "From now on" into an exercise that trains
               // another primary muscle says what moves, before it is confirmed.
               const muscleMove = swapScope === SWAP_SCOPE.PROGRAMME && !swapState?.exercise?.unresolved

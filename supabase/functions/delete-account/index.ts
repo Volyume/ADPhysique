@@ -156,6 +156,22 @@ serve(async (req) => {
       console.error('[delete-account] partnership teardown failed (non-fatal)', e)
     }
 
+    // 4c. The Community profile photo (migrate_217) is a stored file, which the
+    //     SQL wipe cannot delete. The profile row is already gone, so nobody can
+    //     read it; this removes the file itself. A failure is logged with the uid
+    //     and does not block the deletion.
+    try {
+      const photos = adminClient.storage.from('community-avatars')
+      const { data: files, error: listErr } = await photos.list(user.id)
+      if (listErr) throw listErr
+      if (files && files.length > 0) {
+        const { error: removeErr } = await photos.remove(files.map((f: { name: string }) => `${user.id}/${f.name}`))
+        if (removeErr) throw removeErr
+      }
+    } catch (e) {
+      console.error('[delete-account] profile photo removal failed (non-fatal)', { uid: user.id }, e)
+    }
+
     // 5. Delete the auth.users row with the service-role client.
     const { error: adminErr } = await adminClient.auth.admin.deleteUser(user.id)
     if (adminErr) {

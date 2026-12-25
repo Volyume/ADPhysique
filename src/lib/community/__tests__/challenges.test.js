@@ -97,7 +97,7 @@ test('loadChallengeBoard returns counts only, own row first', async () => {
   expect(out.daysRemaining).toBe(4);
   expect(out.members.map((m) => m.userId)).toEqual(['u1', 'u2']);
   expect(Object.keys(out.members[0]).sort()).toEqual(
-    ['avatarPreset', 'displayName', 'handle', 'me', 'sessions', 'userId']);
+    ['avatarPhoto', 'avatarPreset', 'displayName', 'handle', 'me', 'sessions', 'userId']);
 });
 
 test('loadChallengeBoard answers null when the server withheld it', async () => {

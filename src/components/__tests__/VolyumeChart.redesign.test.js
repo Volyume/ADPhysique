@@ -170,3 +170,13 @@ describe('redesign off: the chart is exactly as it was', () => {
     expect(firstX).toBe(34);
   });
 });
+
+describe('a host may write the value labels itself (stones and pounds)', () => {
+  test('each rule carries the written label and the suffix, and the gutter fits it', () => {
+    const data = [{ value: 174 }, { value: 176 }];
+    const r = render(<VolyumeChart data={data} width={320} height={140} min={173} max={177} yTicks={[174, 176]} sections={3} yAxisSuffix=" lb" formatAxisLabel={(v) => `12 st ${v - 168}`} showViewData={false} />);
+    const labels = svgTexts(r).map((n) => n.text);
+    expect(labels).toEqual(['12 st 6 lb', '12 st 8 lb']);
+    expect(svgTexts(r)[0].x).toBeGreaterThan(textWidth('12 st 6 lb', dt.text.axisLabel.fontSize));
+  });
+});

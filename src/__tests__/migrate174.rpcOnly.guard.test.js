@@ -86,9 +86,9 @@ describe('Part 1: the under-18 check fails closed and changes nothing else', () 
 });
 
 describe('Part 2: the rules version the server requires is the one the client accepts', () => {
-  test('SELECT 3, and the client constant agrees', () => {
+  test('SELECT 3 here; the client has moved on to 4 with migrate_218', () => {
     expect(code(RULES)).toContain('SELECT 3;');
-    expect(COMMUNITY_RULES_VERSION).toBe(3);
+    expect(COMMUNITY_RULES_VERSION).toBe(4);
   });
 });
 

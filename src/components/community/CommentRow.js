@@ -27,7 +27,7 @@ import Text from '../Text';
 import TextInput from '../TextInput';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Button from '../Button';
-import ProfileAvatarMark from '../ProfileAvatarMark';
+import CommunityAvatar from './CommunityAvatar';
 import useTheme from '../../hooks/useTheme';
 import { spacing, radius, iconSize } from '../../styles/theme';
 import { touchTarget } from '../../styles/layout';
@@ -121,7 +121,8 @@ export default function CommentRow({
         accessibilityRole="button"
         accessibilityLabel={author?.display_name ? `Open ${author.display_name}'s profile` : 'Open profile'}
       >
-        <ProfileAvatarMark
+        <CommunityAvatar
+          photo={author?.avatar_photo}
           presetKey={author?.avatar_preset ?? null}
           displayName={author?.display_name ?? ''}
           size={AVATAR}

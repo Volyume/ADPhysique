@@ -72,6 +72,7 @@ import { isDeletedAccountFkError } from './sync/telemetry';
 import { cloudWithAnswers, profileForCloud, speaksOfBody } from './bodyAnswers';
 import { pushEdPatternFlags } from './sync/tables/edPatternFlags';
 import { logError, logWarn, logInfo } from './errorLog';
+import { UNILATERAL_KEY, UNILATERAL_ASKED_KEY, mergePerSideChoices } from './unilateral';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -2540,7 +2541,8 @@ export async function syncUserPref(supabaseUserId, key, value) {
     };
     // C14 job 2: never push a guarded value over a newer cloud edit.
     const keep = await _withCloudAnswers(sb, supabaseUserId, await _dropStaleGuardedPushes(sb, supabaseUserId, [row]));
-    if (!keep.length) return;
+    // The per-side lists only ever go up joined, with the bulk push.
+    if (!keep.length || _isPerSidePref(key)) return;
     const { error } = await sb.from('user_prefs').upsert(keep[0], { onConflict: 'user_id,key' });
     if (error) logPgErr('sync.syncUserPref', error);
     else await _noteSharedPrefs(supabaseUserId, [row]);
@@ -2569,6 +2571,56 @@ async function _noteSharedPrefs(supabaseUserId, rows) {
     for (const r of mine) values[r.key] = r.value == null ? '' : String(r.value);
     await AsyncStorage.setItem(PREFS_SHARED_KEY, JSON.stringify({ uid: supabaseUserId, values }));
   } catch (_) { /* best-effort: the value is simply offered again */ }
+}
+
+// The two "Log per side" lists hold a choice per exercise, so neither copy may
+// replace the other whole: they are joined against what this phone last shared.
+const PER_SIDE_KEYS = [UNILATERAL_KEY, UNILATERAL_ASKED_KEY];
+const _isPerSidePref = (key) => PER_SIDE_KEYS.includes(key);
+async function _joinPerSide(supabaseUserId, cloud) {
+  const [shared, pairs] = await Promise.all([_readSharedPrefs(supabaseUserId), AsyncStorage.multiGet(PER_SIDE_KEYS)]);
+  const local = Object.fromEntries(pairs);
+  const lists = (key) => ({ local: local[key], cloud: cloud.get(key), base: shared[key] });
+  const joined = mergePerSideChoices({ on: lists(UNILATERAL_KEY), asked: lists(UNILATERAL_ASKED_KEY) });
+  return new Map([[UNILATERAL_KEY, JSON.stringify(joined.on)], [UNILATERAL_ASKED_KEY, JSON.stringify(joined.asked)]]);
+}
+
+// Before a push: what goes up, and stays here, is the joined lists. When the
+// cloud's cannot be read they wait for the next push.
+async function _joinPerSideBeforePush(sb, supabaseUserId, rows) {
+  if (!rows.some((r) => _isPerSidePref(r.key))) return rows;
+  const others = rows.filter((r) => !_isPerSidePref(r.key));
+  try {
+    const { data, error } = await sb.from('user_prefs')
+      .select('key,value').eq('user_id', supabaseUserId).in('key', PER_SIDE_KEYS);
+    if (error) { logPgErr('sync._joinPerSideBeforePush', error); return others; }
+    const joined = await _joinPerSide(supabaseUserId, new Map((data ?? []).map((r) => [r.key, r.value])));
+    await AsyncStorage.multiSet([...joined]);
+    const { updated_at } = rows.find((r) => _isPerSidePref(r.key));
+    return [...others, ...PER_SIDE_KEYS.map((key) => ({ user_id: supabaseUserId, key, value: joined.get(key), updated_at }))];
+  } catch (e) { logBulkWarn('sync._joinPerSideBeforePush', e?.message); return others; }
+}
+
+// The worked-out nutrition figures keep the cloud-wins rule: the app writes them itself (calm mode puts the engine's
+// target back, energyChoiceEnforce.js), so a different value here is no sign of a person's own change. The person's own
+// place on the energy slider (energy_choice) is theirs, and is kept like any other setting.
+const _isAppWritten = (key) => /^@volyume_(nutrition_targets|perday_target_offsets)$/.test(key);
+
+// A pull: an ordinary setting changed here since it was last shared has not been
+// sent yet, so it stays (the next push sends it) and the cloud's is left out.
+async function _keepUnsentPrefs(supabaseUserId, kept) {
+  const mine = kept.filter((r) => _isOrdinaryPref(r.key));
+  if (!mine.length) return kept;
+  const perSide = mine.filter((r) => _isPerSidePref(r.key));
+  if (perSide.length) {
+    const joined = await _joinPerSide(supabaseUserId, new Map(perSide.map((r) => [r.key, r.value ?? ''])));
+    for (const r of perSide) r.value = joined.get(r.key);
+  }
+  const shared = await _readSharedPrefs(supabaseUserId);
+  const known = mine.filter((r) => !_isPerSidePref(r.key) && !_isAppWritten(r.key) && shared[r.key] !== undefined).map((r) => r.key);
+  if (!known.length) return kept;
+  const unsent = new Set((await AsyncStorage.multiGet(known)).filter(([k, v]) => v != null && v !== shared[k]).map(([k]) => k));
+  return kept.filter((r) => !unsent.has(r.key));
 }
 
 async function _pushAllUserPrefs(sb, supabaseUserId) {
@@ -2602,7 +2654,8 @@ async function _pushAllUserPrefs(sb, supabaseUserId) {
     const current = await _withCloudAnswers(sb, supabaseUserId, await _dropStaleGuardedPushes(sb, supabaseUserId, all));
     const offered = await _unionBeforePush(sb, supabaseUserId, current);
     const shared = await _readSharedPrefs(supabaseUserId);
-    const rows = offered.filter((r) => !_isOrdinaryPref(r.key) || shared[r.key] !== r.value);
+    const changed = offered.filter((r) => !_isOrdinaryPref(r.key) || shared[r.key] !== r.value);
+    const rows = await _joinPerSideBeforePush(sb, supabaseUserId, changed);
     if (!rows.length) return;
     for (let i = 0; i < rows.length; i += 200) {
       const { error } = await sb.from('user_prefs').upsert(
@@ -2615,6 +2668,173 @@ async function _pushAllUserPrefs(sb, supabaseUserId) {
 }
 
 // ─── Pull (new device) ────────────────────────────────────────────────────────
+
+// How far back the first stage of a restore brings every set (the coach's longest look back at recent sessions). An
+// exercise's whole history is fetched by itself (pullExerciseHistory).
+const RECENT_SETS_MS = 42 * 24 * 60 * 60 * 1000;
+// What the person may be shown and may safely train: read before their plan is.
+const SAFETY_TABLES = ['profiles', 'ed_pattern_flags', 'capability_constraints', 'session_constraint_effects', 'weekly_checkins_v2'];
+
+/** Sets as the cloud holds them, onto finished workouts this phone has. Throws on the first that cannot be written. */
+async function _applyCloudSets(supabaseUserId, sets, mark) {
+  // eslint-disable-next-line global-require
+  const { db, wasDeletedSince } = require('./database');
+  // eslint-disable-next-line global-require
+  const { isSignOutWiping } = require('./sync/signOutGuard');
+  const [d, pending] = [await db(), await require('./syncQueue').getPendingDeletedIds(supabaseUserId)]; // eslint-disable-line global-require
+  const here = new Set((await d.getAllAsync('SELECT id FROM workouts WHERE user_id = ?', [supabaseUserId])).map((w) => w.id));
+  for (const s of sets) {
+    if (isSignOutWiping()) throw new Error('signed out');
+    if (!here.has(s.workout_id) || pending.sets.has(s.id) || wasDeletedSince(s.id, mark) || wasDeletedSince(s.workout_id, mark)) continue;
+    // eslint-disable-next-line no-await-in-loop
+    await insertWorkoutSetFromCloud(supabaseUserId, s);
+  }
+}
+
+/** All of one exercise's sets, now (sync/historyHold.js). Throws unless every one arrived. */
+export async function pullExerciseHistory(supabaseUserId, exerciseId) {
+  const sb = getClient();
+  if (!sb || !supabaseUserId || await _blockedByDeadSession('sync.pullExerciseHistory')) throw new Error('no cloud session');
+  // Article 9 gate, as pullFromCloud: anything but a yes (an unreadable store throws) brings nothing down.
+  // eslint-disable-next-line global-require
+  if (require('../store/useAppStore').default.getState()?.healthConsent !== true) throw new Error('no health consent');
+  // eslint-disable-next-line global-require
+  const { cloudKeysForExercise, deletionMark } = require('./database');
+  const { ids, names } = await cloudKeysForExercise(exerciseId);
+  const mark = deletionMark();
+  const read = (column, values) => fetchByIdsChunked('sync.pullExerciseHistory', 'workout_sets', column, values,
+    (slice) => sb.from('workout_sets').select('*').eq('user_id', supabaseUserId).in(column, slice).is('deleted_at', null).order('id', { ascending: true }));
+  const [byId, byName] = await Promise.all([read('exercise_id', ids), read('exercise_name', names)]);
+  await _applyCloudSets(supabaseUserId, [...new Map([...byId, ...byName].map((s) => [s.id, s])).values()], mark);
+}
+
+/**
+ * The first stage of a restore on a new phone (runner.js; deviceRestore.js leaves the marker that asks for it): what a
+ * person needs to see and start their own plan, in this order: settings and profile, safety, exercises, the active
+ * plan's sessions, blocks and choices, every workout's own row, the recent sets, and the plan row last, so a plan is
+ * only ever shown whole. Then each of its exercises' full history. Everything else, and everything here again, comes
+ * from the ordinary pulls that follow, so this moves none of the cursors of a table it reads in part.
+ * Any failure leaves the plan to the ordinary pull. True when the plan stage landed.
+ */
+export async function pullTrainingFirst(supabaseUserId) {
+  const sb = getClient();
+  if (!sb || !supabaseUserId) return false;
+  /* eslint-disable global-require */
+  const hold = require('./sync/historyHold');
+  if (!(await hold.restoreOwed(supabaseUserId))) return false;
+  if (await _blockedByDeadSession('sync.pullTrainingFirst')) return false;
+  const store = () => require('../store/useAppStore').default.getState();
+  const { isSignOutWiping } = require('./sync/signOutGuard');
+  const { pullTable } = require('./sync/transport');
+  const database = require('./database');
+  /* eslint-enable global-require */
+  // Article 9 gate, as pullFromCloud: anything but a yes brings nothing down.
+  try { if (store().healthConsent !== true) return false; } catch (_) { return false; }
+
+  const errorsBefore = _pullErrors.count;
+  // The helpers below swallow their own failures: a stage that lost anything does not go on to show a plan.
+  const check = () => {
+    if (isSignOutWiping()) throw new Error('signed out');
+    if (_pullErrors.count !== errorsBefore) throw new Error(_pullErrors.lastError ?? 'a pull failed');
+  };
+  const every = async (rows, write) => {
+    for (const row of rows) { check(); await write(row); } // eslint-disable-line no-await-in-loop
+  };
+  const all = (table, narrow = (q) => q) => fetchAllRows(`sync.pullTrainingFirst.${table}`,
+    () => narrow(sb.from(table).select('*').eq('user_id', supabaseUserId).is('deleted_at', null)).order('id', { ascending: true }));
+  const show = () => { try { store().markDataPulled?.(); } catch (_) { /* tolerate */ } };
+
+  let planExercises;
+  try {
+    if (isSignOutWiping()) return false;
+    await hold.beginHistoryHold(supabaseUserId);
+    // The row with the Wellbeing check score decides what a plan may show: unread, no plan is shown (none is not a failure).
+    await _pullUserBodyProfile(sb, supabaseUserId);
+    check();
+    if (await _pullUserPrefs(sb, supabaseUserId) > 0) show();
+    check();
+    for (const table of SAFETY_TABLES) {
+      const res = await pullTable(table, { userId: supabaseUserId, localUserId: supabaseUserId }); // eslint-disable-line no-await-in-loop
+      if (res?.errors) throw new Error(`${table} did not arrive`);
+      check();
+    }
+
+    await _pullExercises(sb, supabaseUserId);
+    await _pullCustomExercises(sb, supabaseUserId);
+    check();
+    const plans = (await all('programmes', (q) => q.eq('is_active', true))).filter((p) => !p.is_library);
+    const routines = await fetchByIdsChunked('sync.pullTrainingFirst.routines', 'routines', 'programme_id', plans.map((p) => p.id));
+    await every(routines, (r) => insertRoutineFromCloud(supabaseUserId, r));
+    const slots = await fetchByIdsChunked('sync.pullTrainingFirst.slots', 'routine_exercises', 'routine_id', routines.map((r) => r.id));
+    await every(slots, (s) => insertRoutineExerciseFromCloud(s));
+    const slotIds = new Set(slots.map((s) => s.id));
+    // As they landed: an id from another phone may have been healed to this one's.
+    planExercises = [...new Set((await getAllRoutineExercisesForUser(supabaseUserId))
+      .filter((s) => slotIds.has(s.id)).map((s) => s.exerciseId).filter(Boolean))];
+
+    if (await _pullMesocycles(sb, supabaseUserId) === null) throw new Error('the blocks did not arrive');
+    const blocks = (await getAllMesocyclesForUser(supabaseUserId)).filter((m) => m.isActive).map((m) => m.id);
+    const weeks = [];
+    for (const id of blocks) weeks.push(...await database.getMesocycleWeeks(id)); // eslint-disable-line no-await-in-loop
+    const volume = await fetchByIdsChunked('sync.pullTrainingFirst.volume', 'planned_muscle_volume', 'mesocycle_week_id', weeks.map((w) => w.id));
+    await every(volume, (v) => database.insertOrUpdatePlannedMuscleVolumeFromCloud(supabaseUserId, v));
+    await _pullSessionResolutions(sb, supabaseUserId);
+    await _pullCoachOutputs(sb, supabaseUserId);
+    await _pullExerciseUserNotes(sb, supabaseUserId);
+    await _pullExerciseIntent(sb, supabaseUserId);
+    await _pullExerciseSwaps(sb, supabaseUserId);
+    await _pullExerciseSlotDefaults(sb, supabaseUserId);
+    check();
+
+    const mark = database.deletionMark();
+    const workouts = await all('workouts', (q) => q.eq('is_completed', true));
+    const pending = await require('./syncQueue').getPendingDeletedIds(supabaseUserId); // eslint-disable-line global-require
+    await every(workouts, async (w) => {
+      if (!pending.workouts.has(w.id) && !database.wasDeletedSince(w.id, mark)) await insertWorkoutFromCloud(supabaseUserId, w);
+    });
+    const since = Date.now() - RECENT_SETS_MS;
+    const recent = workouts.filter((w) => blocks.includes(w.mesocycle_id) || Date.parse(w.started_at) >= since);
+    await _applyCloudSets(supabaseUserId, await fetchByIdsChunked('sync.pullTrainingFirst.sets', 'workout_sets', 'workout_id', recent.map((w) => w.id)), mark);
+
+    await every(plans, async (p) => {
+      await insertProgrammeFromCloud(supabaseUserId, p);
+      if (p.folder_id !== undefined) await applyPlanFolderFromCloud(p.id, p.folder_id ?? null, p.updated_at);
+    });
+    check();
+    await hold.noteTrainingIn(supabaseUserId);
+    show();
+  } catch (e) {
+    logWarn('sync.pullTrainingFirst', e?.message, { supabaseUserId });
+    return false;
+  }
+  // One at a time, so the one a person opens first is never behind the whole list. A failure is left to the full pull.
+  for (const id of planExercises) {
+    if (isSignOutWiping()) break;
+    try { await hold.awaitExerciseHistory(supabaseUserId, id, { timeoutMs: 60_000 }); } // eslint-disable-line no-await-in-loop
+    catch (_) { break; }
+  }
+  return true;
+}
+
+// Which exercises the rows that could not be written belong to. When that cannot be told, everything stays held.
+async function _holdFailedRows(supabaseUserId, hold, failedRows, errors) {
+  try {
+    // eslint-disable-next-line global-require
+    const { db, localExerciseIdOfCloudSet } = require('./database');
+    const failed = [];
+    for (const { workout, set } of failedRows) {
+      const at = Date.parse(workout?.started_at);
+      const row = { at: Number.isFinite(at) ? at : null, block: workout?.mesocycle_id ?? null };
+      /* eslint-disable no-await-in-loop */
+      const ids = set ? [await localExerciseIdOfCloudSet(set)]
+        : [null, ...(await (await db()).getAllAsync('SELECT DISTINCT exercise_id AS id FROM workout_sets WHERE workout_id = ?', [workout.id])).map((r) => r.id)];
+      /* eslint-enable no-await-in-loop */
+      for (const id of ids) failed.push({ id: id ?? null, ...row });
+    }
+    const unique = [...new Map(failed.map((f) => [JSON.stringify(f), f])).values()];
+    await hold.noteHistoryPartial(supabaseUserId, unique, errors);
+  } catch (e) { logWarn('sync._holdFailedRows', e?.message, { supabaseUserId }); }
+}
 
 /**
  * Download cloud workouts that don't exist locally.
@@ -2673,7 +2893,11 @@ export async function pullFromCloud(supabaseUserId) {
   try {
     // The Wellbeing check score decides what every screen may show, so its row comes before everything that takes
     // time or can fail.
+    const errorsBeforeBody = _pullErrors.count;
     const bodyProfileFound = await _pullUserBodyProfile(sb, supabaseUserId);
+    // On a phone still being restored the plan waits for that row (as in pullTrainingFirst). An unreadable marker waits too.
+    const planWaitsForBody = _pullErrors.count !== errorsBeforeBody
+      && await require('./sync/historyHold').isRestorePending(supabaseUserId).catch(() => true); // eslint-disable-line global-require
     if (bailForWipe('body_profile')) return 0;
     // ─── 1. Exercises FIRST ──────────────────────────────────────────────
     // routine_exercises and workout_sets carry exercise_id references
@@ -2705,6 +2929,8 @@ export async function pullFromCloud(supabaseUserId) {
     // Sets stay fetched by the pulled workouts' IDs below, so semantics
     // are unchanged except for the rows we skip re-pulling.
     const wmWorkouts = await getPullWatermark(supabaseUserId, 'workouts');
+    // eslint-disable-next-line global-require
+    const deletesBefore = require('./database').deletionMark?.() ?? 0;
     const cloudWorkouts = await fetchAllRows(
       'sync.pullFromCloud.workouts',
       () => {
@@ -2727,6 +2953,8 @@ export async function pullFromCloud(supabaseUserId) {
       },
     );
     let workoutFailures = 0;
+    const errorsBeforeHistory = _pullErrors.count;
+    const failedRows = []; // { workout, set }: set null = the whole workout
     if (cloudWorkouts?.length) {
       // A tombstoned workout is applied as a LOCAL HARD DELETE rather than a
       // local tombstone. Keeping local rows either live-or-absent means every
@@ -2738,6 +2966,9 @@ export async function pullFromCloud(supabaseUserId) {
       // so removing the row destroys nothing the sync layer still needs.
       // eslint-disable-next-line global-require
       const pendingDeletes = await require('./syncQueue').getPendingDeletedIds(supabaseUserId);
+      // On a restore these loops can run for minutes after the rows were read: a delete made meanwhile stands.
+      // eslint-disable-next-line global-require
+      const deletedHere = (id) => !pendingDeletes.restored.has(id) && require('./database').wasDeletedSince?.(id, deletesBefore) === true;
       const tombstoned = cloudWorkouts.filter(w => w?.deleted_at);
       const liveWorkouts = cloudWorkouts.filter(w => !w?.deleted_at);
       for (const w of tombstoned) {
@@ -2748,15 +2979,16 @@ export async function pullFromCloud(supabaseUserId) {
           await deleteWorkoutAndSets(supabaseUserId, w.id);
         } catch (e) {
           workoutFailures++;
+          failedRows.push({ workout: w, set: null });
           logPullWarn('sync.pullFromCloud', 'workout tombstone apply failed', { workoutId: w?.id, error: e?.message });
         }
       }
       // First pass: insert every LIVE workout shell. Don't fetch sets per
       // workout (that was N+1 round-trips); batch them after.
       for (const w of liveWorkouts) {
-        if (pendingDeletes.workouts.has(w?.id)) continue; // deleted here, not yet in the cloud
+        if (pendingDeletes.workouts.has(w?.id) || deletedHere(w?.id)) continue; // deleted here, not yet in the cloud
         try { await insertWorkoutFromCloud(supabaseUserId, w); workoutCount++; }
-        catch (e) { workoutFailures++; logPullWarn('sync.pullFromCloud', 'workout insert failed', { workoutId: w?.id, error: e?.message }); }
+        catch (e) { workoutFailures++; failedRows.push({ workout: w, set: null }); logPullWarn('sync.pullFromCloud', 'workout insert failed', { workoutId: w?.id, error: e?.message }); }
       }
       // Second pass: one chunked query per ~200 workouts for their sets.
       // Only live workouts: a tombstoned one has just been removed locally.
@@ -2765,11 +2997,16 @@ export async function pullFromCloud(supabaseUserId) {
       const allSets = await fetchByIdsChunked(
         'sync.pullFromCloud.sets', 'workout_sets', 'workout_id', workoutIds,
       );
+      const workoutById = new Map(liveWorkouts.map((w) => [w.id, w]));
+      const lost = new Set(failedRows.map((f) => f.workout.id));
+      for (const s of allSets) if (lost.has(s.workout_id)) failedRows.push({ workout: workoutById.get(s.workout_id), set: s });
       for (const s of allSets) {
         if (pendingDeletes.sets.has(s?.id) || pendingDeletes.workouts.has(s?.workout_id)) continue;
+        if (deletedHere(s?.id) || deletedHere(s?.workout_id)) continue;
         try { await insertWorkoutSetFromCloud(supabaseUserId, s); setCount++; }
         catch (setErr) {
           setFailures++;
+          failedRows.push({ workout: workoutById.get(s?.workout_id), set: s });
           logPullWarn('sync.pullFromCloud', 'set insert failed', {
             workoutId: s?.workout_id, setId: s?.id, error: setErr?.message,
           });
@@ -2786,6 +3023,14 @@ export async function pullFromCloud(supabaseUserId) {
     // no-op. Sign-out clears the cursor, so sign-in always full-pulls.
     if (workoutFailures === 0 && setFailures === 0 && !isSignOutWiping()) {
       await setPullWatermark(supabaseUserId, 'workouts', nextWatermark(wmWorkouts, cloudWorkouts));
+    }
+    // A pass that wrote every row releases the history. One that could not write some keeps only their exercises, and the
+    // decisions that read them. The cursor above stayed put, so the next pull, on any sync, tries those rows again.
+    if (!isSignOutWiping()) {
+      // eslint-disable-next-line global-require
+      const hold = require('./sync/historyHold');
+      if (workoutFailures === 0 && setFailures === 0) await hold.noteHistoryComplete(supabaseUserId);
+      else await _holdFailedRows(supabaseUserId, hold, failedRows, _pullErrors.count - errorsBeforeHistory);
     }
 
     // Pro-state tables. Each runs independently regardless of whether
@@ -2836,7 +3081,7 @@ export async function pullFromCloud(supabaseUserId) {
     const peakWeekCount = await _pullPeakWeekPlans(sb, supabaseUserId);
     const plannedVolCount = await _pullPlannedMuscleVolume(sb, supabaseUserId);
     // Without its sessions or its block the plan waits for the next pull.
-    const programmeCount = routineCount === null || mesoCount === null
+    const programmeCount = routineCount === null || mesoCount === null || planWaitsForBody
       ? 0 : await _pullProgrammes(sb, supabaseUserId);
     const adaptCount = await _pullAdaptationEvents(sb, supabaseUserId);
     const customExerciseCount = await _pullCustomExercises(sb, supabaseUserId);
@@ -3437,7 +3682,10 @@ async function _pullUserPrefs(sb, supabaseUserId) {
     // calm mode) are filtered here, BEFORE the multiSet, so a stale
     // device can never silently discard a manual override or turn calm
     // mode back off.
-    const kept = await filterGuardedPulledPrefs(AsyncStorage, rows);
+    const fromCloud = await filterGuardedPulledPrefs(AsyncStorage, rows);
+    // What the cloud holds, before this phone's unsent changes are put back.
+    const sharedNow = fromCloud.map(({ key, value }) => ({ key, value }));
+    const kept = await _keepUnsentPrefs(supabaseUserId, fromCloud);
     // C14 job 2: a tombstone row DELETES the key locally, it does not write
     // an empty string. There is no pref-delete RPC, so an empty value has
     // always been the "no value" sentinel (the landmark reset has written it
@@ -3468,7 +3716,7 @@ async function _pullUserPrefs(sb, supabaseUserId) {
       try {
         noteProfileWriteStarting();
         await AsyncStorage.multiSet(entries);
-        await _noteSharedPrefs(supabaseUserId, kept);
+        await _noteSharedPrefs(supabaseUserId, sharedNow);
         // The running app takes the restored profile now, not at the next launch.
         const blob = entries.find(([k]) => k === profileKey && checksAnswered() === answeredBefore);
         // eslint-disable-next-line global-require

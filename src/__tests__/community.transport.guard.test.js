@@ -171,9 +171,11 @@ describe('client RPC arguments match the migration signatures', () => {
   const sql191 = fs.existsSync(MIGRATION_191) ? fs.readFileSync(MIGRATION_191, 'utf8') : null;
   // migrate_209: community_profile_posts (a profile's older posts).
   const sql209 = fs.readFileSync(path.join(ROOT, 'supabase', 'migrate_209_community_group_creator_nullable.sql'), 'utf8');
+  // migrate_217: community_set_avatar_photo, and later bodies with unchanged signatures.
+  const sql217 = fs.readFileSync(path.join(ROOT, 'supabase', 'migrate_217_community_profile_photos.sql'), 'utf8');
   const sql = [sql160, sql161, sql162, sql163, sql164, sql165, sql170, sql173, sql190, sql191].every((s2) => s2 === null)
     ? null
-    : `${sql160 ?? ''}\n${sql161 ?? ''}\n${sql162 ?? ''}\n${sql163 ?? ''}\n${sql164 ?? ''}\n${sql165 ?? ''}\n${sql170 ?? ''}\n${sql173 ?? ''}\n${sql190 ?? ''}\n${sql191 ?? ''}\n${sql209}`;
+    : `${sql160 ?? ''}\n${sql161 ?? ''}\n${sql162 ?? ''}\n${sql163 ?? ''}\n${sql164 ?? ''}\n${sql165 ?? ''}\n${sql170 ?? ''}\n${sql173 ?? ''}\n${sql190 ?? ''}\n${sql191 ?? ''}\n${sql209}\n${sql217}`;
 
   /**
    * The RPCs migrate_161 must declare (blueprint section 11), listed here
@@ -374,7 +376,7 @@ describe('client RPC arguments match the migration signatures', () => {
     const called = [...new Set(callSites().map((s2) => s2.name))];
     const unaccounted = called.filter((name) => !NAMES_160.has(name) && !NAMES_161.has(name)
       && !NAMES_162.has(name) && !NAMES_163.has(name) && !NAMES_170.has(name) && !NAMES_173.has(name)
-      && !NAMES_191.has(name) && !namesIn(sql209).has(name)
+      && !NAMES_191.has(name) && !namesIn(sql209).has(name) && !namesIn(sql217).has(name)
       && !RPCS_161.includes(name));
     expect({ unaccounted }).toEqual({ unaccounted: [] });
   });

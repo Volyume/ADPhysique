@@ -23,7 +23,7 @@ jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: mockToastS
 jest.mock('../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn() }));
 jest.mock('../../lib/errorLog', () => ({ logError: jest.fn(), logWarn: jest.fn(), logInfo: jest.fn() }));
 jest.mock('../../lib/community', () => ({
-  COMMUNITY_RULES_VERSION: 3,
+  COMMUNITY_RULES_VERSION: 4,
   acceptRules: jest.fn(),
   loadMe: jest.fn(() => Promise.resolve(null)),
   rulesTextBehindServer: jest.fn(() => false),

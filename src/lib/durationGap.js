@@ -9,6 +9,10 @@ export const INACTIVITY_THRESHOLD_MS = 3 * 60 * 60 * 1000;
 /** Three or more sets inside this were not trained in that time: they were written down afterwards. */
 export const SHORT_SESSION_MS = 2 * 60 * 1000;
 const SHORT_SESSION_SETS = 3;
+// A real session's worth of sets in under ten minutes, at less than a minute for each set and its rest, is asked about too.
+const QUICK_SESSION_MS = 10 * 60 * 1000;
+const QUICK_SESSION_SETS = 6;
+const QUICK_SET_MS = 60 * 1000;
 /** Longer than this without one long gap is a clock left running through a day. */
 export const LONG_SESSION_MS = 5 * 60 * 60 * 1000;
 // A set and its rest, for the length offered in place of a time that is plainly not the session's.
@@ -46,7 +50,8 @@ export function longestInactivityGap({ startTime, setTimes, endTime }) {
  * Suggested minutes = the recorded duration minus the longest gap: the time
  * from the start to the last set before the gap, plus any activity after it
  * (a gap after the last set drops the idle tail). At least 1 minute.
- * `reason` says why it asks: 'gap', 'short' (three or more sets in under two minutes) or 'long' (over five hours). For
+ * `reason` says why it asks: 'gap', 'short' (three or more sets in under two minutes,
+ * or six or more in under ten at less than a minute each) or 'long' (over five hours). For
  * the last two the offered length is the sets at three minutes each, since nothing in the clock can be trusted.
  * @returns {{ needsPrompt: boolean, reason: ?('gap'|'short'|'long'), setCount: number, recordedMinutes: number, suggestedMinutes: number, gapMinutes: number }}
  */
@@ -56,7 +61,8 @@ export function durationCorrectionOffer({ startTime, setTimes, endTime, threshol
   const recordedMinutes = Math.round(totalMs / 60000);
   const setCount = Array.isArray(setTimes) ? setTimes.length : 0;
   const reason = gapMs >= thresholdMs ? 'gap'
-    : totalMs > 0 && totalMs < SHORT_SESSION_MS && setCount >= SHORT_SESSION_SETS ? 'short'
+    : totalMs > 0 && ((totalMs < SHORT_SESSION_MS && setCount >= SHORT_SESSION_SETS)
+      || (totalMs < QUICK_SESSION_MS && setCount >= QUICK_SESSION_SETS && totalMs < setCount * QUICK_SET_MS)) ? 'short'
       : totalMs > LONG_SESSION_MS ? 'long' : null;
   if (reason === 'short' || reason === 'long') {
     return { needsPrompt: true, reason, setCount, recordedMinutes, suggestedMinutes: Math.max(1, setCount * MINUTES_PER_SET), gapMinutes: Math.round(gapMs / 60000) };

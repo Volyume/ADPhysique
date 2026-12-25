@@ -130,22 +130,30 @@ describe('D219 learner data path: the logger records whether an entry was typed 
     };
   }
 
-  async function withMountedLogger(exerciseId, run, { allTime = false, history = true } = {}) {
+  async function withMountedLogger(exerciseId, run, { allTime = false, history = true, entries = null, last = null, state = {} } = {}) {
     const database = require('../lib/database');
     const orig = { ...database };
     const histSets = mockHistory(database, exerciseId);
     if (!history) database.getLastNWorkoutSets = async () => [];
     // The record check reads every completed set of the exercise; with it a set above 80 x 12 is a record.
     if (allTime) database.getAllCompletedSetsForExercise = async () => histSets;
+    if (last) {
+      const at = Date.now() - 3 * 86400000;
+      const rows = last.map(([weight, actualReps], i) => ({
+        id: `l${i}`, exerciseId, workoutId: 'histW1', setNumber: i + 1, setType: 'straight', actualReps, weight, createdAt: at,
+      }));
+      database.getLastNWorkoutSets = async () => [rows];
+    }
+    database.updateWorkout = jest.fn(async () => ({}));
     const calls = recordWrites(database);
     let tree = null;
     try {
-      useAppStore.setState(baseState(mkEntry({ exerciseId })));
+      useAppStore.setState({ ...baseState(mkEntry({ exerciseId })), ...(entries ? { workoutExercises: entries } : {}), ...state });
       const Screen = require('../screens/ActiveWorkoutScreen').default;
       const result = await mountScreen(Screen);
       tree = result.tree;
       expect(tree).not.toBeNull();
-      await run({ tree, calls });
+      await run({ tree, calls, database });
     } finally {
       unmountTree(tree);
       Object.assign(database, orig);
@@ -304,6 +312,201 @@ describe('D219 learner data path: the logger records whether an entry was typed 
       expect(hostsWith(tree, 'volyume-record-line')).toHaveLength(0);
       expect(screenText(tree)).not.toMatch(/Most reps at|New heaviest weight|New estimated max/);
       expect(hostsWith(tree, 'volyume-record-flag').length).toBeGreaterThan(0);
+    }, { allTime: true });
+  });
+
+  // ── How a set is logged, against the rival apps (25 Dec 2026) ─────────────────────────────────────────────────────────
+  // Each test fails on the logger before it.
+  const added = (id, over = {}) => ({ exercise: { ...mkEntry({ exerciseId: id }).exercise, equipmentCategory: 'barbell', compoundIsolation: 'compound', ...over }, routineExercise: null, sets: [], _userAdded: true });
+  const LAST = [[80, 12], [85, 9], [77.5, 10], [70, 15]];
+
+  test('an added exercise brings back every set of last workout, each logged as it stands with one tick', async () => {
+    await withMountedLogger('exAD1', async ({ tree, calls }) => {
+      expect(hostsWith(tree, 'volyume-pending-row-4').length).toBeGreaterThan(0);
+      expect(hostsWith(tree, 'volyume-pending-row-5')).toHaveLength(0);
+      for (let i = 0; i < 4; i += 1) await tapLog(tree); // eslint-disable-line no-await-in-loop
+      expect(calls.map((c) => [c.weight, c.actualReps])).toEqual(LAST);
+      expect(calls.map((c) => c.entryTyped)).toEqual([0, 0, 0, 0]);
+    }, { entries: [added('exAD1')], last: LAST });
+  });
+
+  test('on an added exercise, a weight of the person\'s own is what the next set goes on from', async () => {
+    await withMountedLogger('exAD2', async ({ tree, calls }) => {
+      await typeWeight(tree, 90);
+      await tapLog(tree);
+      expect(calls[0].weight).toBe(90);
+      expect(wellValue(tree, 'weight')).toBe('90');
+    }, { entries: [added('exAD2')], last: LAST });
+  });
+
+  test('a planned exercise keeps the plan\'s sets and the coach\'s numbers, whatever last workout held', async () => {
+    await withMountedLogger('exAD3', async ({ tree }) => {
+      expect(hostsWith(tree, 'volyume-pending-row-3').length).toBeGreaterThan(0);
+      expect(hostsWith(tree, 'volyume-pending-row-4')).toHaveLength(0);
+    }, { entries: [mkEntry({ exerciseId: 'exAD3', sets: 3 })], last: LAST });
+  });
+
+  test('an added exercise rests for its type; a planned one is unchanged; a default set in Settings wins', async () => {
+    const restAfter = async (id, entry, state = {}) => {
+      let seconds = null;
+      await withMountedLogger(id, async ({ tree }) => {
+        await tapLog(tree);
+        await actFlush(() => new Promise((r) => setTimeout(r, 40)));
+        const s = useAppStore.getState();
+        expect(s.restTimerActive).toBe(true);
+        seconds = s.restTimerDuration;
+      }, { entries: [entry], last: LAST, state });
+      return seconds;
+    };
+    const { restForAdded } = require('../lib/exercise/swapCarry');
+    const big = restForAdded(added('exRS1'));
+    expect(big).toBeGreaterThan(90);
+    expect(await restAfter('exRS1', added('exRS1'))).toBe(big);
+    expect(await restAfter('exRS2', mkEntry({ exerciseId: 'exRS2' }))).toBe(90);
+    expect(await restAfter('exRS3', { ...added('exRS3'), _restSeconds: 45 })).toBe(45);
+  });
+
+  test('a rest the person sets on an added exercise is used, and still there when the logger is opened again', async () => {
+    const setRest = async (tree) => {
+      await actFlush(() => pressable(tree, 'volyume-rest-length').props.onPress());
+      const sheet = tree.root.findAll((n) => typeof n.props?.onSave === 'function' && n.props.visible === true)[0];
+      await actFlush(() => sheet.props.onSave(45));
+      await actFlush(() => sheet.props.onClose());
+    };
+    await withMountedLogger('exRP1', async ({ tree }) => {
+      await setRest(tree);
+      const again = (await mountScreen(require('../screens/ActiveWorkoutScreen').default)).tree;
+      try {
+        await tapLog(again);
+        await actFlush(() => new Promise((r) => setTimeout(r, 40)));
+        expect(useAppStore.getState().restTimerDuration).toBe(45);
+      } finally { unmountTree(again); }
+    }, { entries: [added('exRP1')], last: LAST });
+  });
+
+  test('ticking one half of a superset makes the partner\'s row the live one, and the keyboard stays down (founder, 2026-07-13)', async () => {
+    const pair = ['exSS1', 'exSS2'].map((id) => ({ ...mkEntry({ exerciseId: id }), supersetGroupId: 'g1' }));
+    await withMountedLogger('exSS1', async ({ tree }) => {
+      expect(textInput(tree, 'volyume-weight-input')).toBeUndefined();
+      await tapLog(tree);
+      await actFlush();
+      expect(useAppStore.getState().currentExerciseIndex).toBe(1);
+      const row = tree.root.findAll((n) => n.props?.testID === 'volyume-next-set-row')[0];
+      expect(row.findAll((n) => n.props?.testID === 'volyume-live-outline').length).toBeGreaterThan(0);
+      expect(textInput(tree, 'volyume-weight-input')).toBeUndefined();
+    }, { entries: pair });
+  });
+
+  test('numbers typed that would be a record carry the mark before the tick; the suggestion never does', async () => {
+    await withMountedLogger('exRH1', async ({ tree }) => {
+      expect(hostsWith(tree, 'volyume-record-ahead')).toHaveLength(0);
+      await typeWeight(tree, 100);
+      await actFlush();
+      expect(hostsWith(tree, 'volyume-record-ahead').length).toBeGreaterThan(0);
+      await typeReps(tree, 1);
+      await typeWeight(tree, 40);
+      expect(hostsWith(tree, 'volyume-record-ahead')).toHaveLength(0);
+    }, { allTime: true });
+  });
+
+  test('a weight the plates cannot make offers the one they can, and one tap uses it', async () => {
+    await withMountedLogger('exPL1', async ({ tree, calls }) => {
+      await typeWeight(tree, 61);
+      // One quiet line says what a barbell's figure counts.
+      expect(hostsWith(tree, 'volyume-load-note').length).toBeGreaterThan(0);
+      expect(screenText(tree)).toContain('Bar plus plates');
+      const use = pressable(tree, 'volyume-plate-use');
+      expect(use).toBeTruthy();
+      await actFlush(() => use.props.onPress());
+      await tapLog(tree);
+      expect(calls[0].weight).toBe(60);
+    });
+  });
+
+  test('the workout\'s clock starts at its first logged set, in the store and the stored workout, and never moves again', async () => {
+    const opened = Date.now() - 20 * 60000;
+    await withMountedLogger('exCL1', async ({ tree, database }) => {
+      const timers = () => tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'timer');
+      const before = timers().length;
+      await tapLog(tree);
+      const at = useAppStore.getState().workoutStartTime;
+      expect(at).toBeGreaterThan(opened + 19 * 60000);
+      expect(useAppStore.getState().activeWorkout.startedAt).toBe(at);
+      expect(database.updateWorkout).toHaveBeenCalledWith('w-d219', { startedAt: at });
+      expect(timers().length).toBeGreaterThan(before);
+      // The open exercise's segment fills with its first set.
+      expect(host(tree, 'volyume-segment-fill-0')).toBeTruthy();
+      await tapLog(tree);
+      expect(useAppStore.getState().workoutStartTime).toBe(at);
+      // What the finish stores is counted from there too, not from twenty minutes before.
+      database.getWorkoutSetsForWorkout = async () => useAppStore.getState().workoutExercises[0].sets;
+      const alert = jest.spyOn(require('../components/AppAlert'), 'appAlert').mockImplementation((_t, _m, buttons) => { buttons?.[buttons.length - 1]?.onPress?.(); });
+      try {
+        await actFlush(() => pressable(tree, 'volyume-workout-finish').props.onPress());
+        for (let i = 0; i < 5; i += 1) await actFlush(); // eslint-disable-line no-await-in-loop
+      } finally { alert.mockRestore(); }
+      const finish = database.updateWorkout.mock.calls.map((c) => c[1]).find((d) => d.isCompleted);
+      expect(finish.durationMinutes).toBeLessThan(2);
+    }, { state: { workoutStartTime: opened, activeWorkout: { id: 'w-d219', userId: 'u-d219', routineId: 'r-d219', startedAt: opened, isCompleted: false } } });
+  });
+
+  test('a correction left open is saved by ticking the next set: the corrected set first, then the new one', async () => {
+    await withMountedLogger('exED1', async ({ tree, calls, database }) => {
+      const order = [];
+      database.updateWorkoutSet = jest.fn(async (id, data) => { order.push(['edit', data.weight]); return { id, ...data }; });
+      await tapLog(tree);
+      const well = tree.root.findAll((n) => typeof n.props?.onPress === 'function' && /^Set 1 weight/.test(String(n.props.accessibilityLabel ?? n.props.label)))[0];
+      expect(well).toBeTruthy();
+      await actFlush(() => well.props.onPress());
+      await actFlush(() => textInput(tree, 'volyume-weight-input').props.onChangeText('82.5'));
+      // Two taps in one burst are still one correction and one new set.
+      const tick = logButton(tree).props.onPress;
+      await actFlush(() => { tick(); tick(); });
+      await actFlush();
+      expect(order).toEqual([['edit', 82.5]]);
+      expect(calls).toHaveLength(2);
+      expect(useAppStore.getState().workoutExercises[0].sets.map((s) => s.weight)[0]).toBe(82.5);
+    });
+  });
+
+  test('logged from the keyboard, Skip rest goes on to the next weight box; ticked as it stood, it only ends the rest', async () => {
+    const skip = async (tree) => {
+      await actFlush(() => new Promise((r) => setTimeout(r, 40)));
+      await actFlush(() => pressable(tree, 'volyume-rest-skip').props.onPress());
+    };
+    await withMountedLogger('exSK1', async ({ tree, calls }) => {
+      await typeWeight(tree, 82.5);
+      await actFlush(() => pressable(tree, 'volyume-bar-done').props.onPress());
+      expect(calls).toHaveLength(1);
+      await skip(tree);
+      expect(useAppStore.getState().restTimerActive).toBe(false);
+      expect(textInput(tree, 'volyume-weight-input')).toBeTruthy();
+      // The next one is ticked as it stands: Skip leaves the keyboard down.
+      await actFlush(() => pressable(tree, 'volyume-bar-ok').props.onPress());
+      await tapLog(tree);
+      expect(calls).toHaveLength(2);
+      await skip(tree);
+      expect(textInput(tree, 'volyume-weight-input')).toBeUndefined();
+    });
+    await withMountedLogger('exSK2', async ({ tree }) => {
+      await tapLog(tree);
+      await skip(tree);
+      expect(textInput(tree, 'volyume-weight-input')).toBeUndefined();
+    });
+  });
+
+  test('logging a set never rebuilds the exercise\'s whole record history, so the next tick is not held up by it', async () => {
+    const history = require('../lib/exerciseHistory');
+    const real = history.buildExerciseHistory;
+    await withMountedLogger('exSP1', async ({ tree }) => {
+      const spy = jest.fn(real);
+      history.buildExerciseHistory = spy;
+      try {
+        await tapLog(tree);
+        await tapLog(tree);
+        // Today's few sets are read again for the Today figure; the past (h1 to h3) is not.
+        expect(spy.mock.calls.filter(([a]) => a.sets.some((s) => /^h\d/.test(String(s.id))))).toHaveLength(0);
+      } finally { history.buildExerciseHistory = real; }
     }, { allTime: true });
   });
 });

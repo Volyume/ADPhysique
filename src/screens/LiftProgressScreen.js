@@ -16,6 +16,7 @@ import AnimatedEntrance from '../components/AnimatedEntrance';
 import Press from '../components/Press';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
+import ExerciseThumb from '../components/ExerciseThumb';
 import ChipRow from '../components/ChipRow';
 import Card from '../components/Card';
 import PeekMenu from '../components/PeekMenu';
@@ -32,10 +33,10 @@ import VolyumeChart from '../components/VolyumeChart';
 import { getCompletedWorkoutSets, getExerciseLookup, getLatestBodyWeight, getUserBodyProfile } from '../lib/database';
 import { buildLiftProgressRows, buildExerciseMetricSeries, seriesDeltaPct } from '../lib/liftProgress';
 import { buildLoadSemanticsById } from '../lib/algorithms';
-import { getStrengthLevel, hasStandardsForSex, summariseStrengthStanding, matchStandardKey } from '../lib/strengthStandards';
+import { getStrengthLevel, nextLevelLoadKg, hasStandardsForSex, summariseStrengthStanding, matchStandardKey } from '../lib/strengthStandards';
 import { describeSet } from '../lib/sessionSetFormat';
 import { buildWeeklyLoadSeries, getWeeklyLoadWindow, DEFAULT_LOAD_WEEKS } from '../lib/progressSeries';
-import { formatNumber, isPoundUnit, kg, loadIn, loadTotal, unitLabel } from '../lib/format';
+import { formatNumber, isPoundUnit, kg, kgByReps, loadIn, loadTotal, unitLabel } from '../lib/format';
 import { joinSep, plural } from '../lib/displayFormat';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -87,6 +88,17 @@ export function strengthRowSub({ level, bestE1rm, units, withheld }) {
   if (withheld) return distance;
   const ratio = `${level.ratio.toFixed(2)}x your body weight`;
   return joinSep(ratio, distance);
+}
+
+/**
+ * "Next level at 102.5 kg \u00d7 5": the next level as a set to aim for. Silent
+ * at the top level, without a logged best, and wherever body weight is
+ * withheld, since the load is a multiple of it. Pure.
+ */
+export function nextLevelLine({ level, bestE1rm, units, withheld }) {
+  if (withheld || !(Number(bestE1rm) > 0)) return null;
+  const load = nextLevelLoadKg(level, { units });
+  return load ? `Next level at ${kgByReps(load, 5, { units })}` : null;
 }
 
 /**
@@ -255,7 +267,8 @@ export default function LiftProgressScreen({ navigation, route }) {
       setSex(standardsSex);
       const exercises = lookup?.rows ?? [];
       const builtRows = buildLiftProgressRows(sets, lookup);
-      setRows(builtRows);
+      // Each row carries its library row, for the still beside its name.
+      setRows(builtRows.map((r) => ({ ...r, exercise: lookup?.get?.(r.exerciseId) ?? null })));
       // Recompute the alternate metric series from the same sets, so the
       // metric switcher has every lens ready without a reload. Pass an
       // exercise-type map so distance/duration exercises (which reuse the
@@ -492,6 +505,8 @@ export default function LiftProgressScreen({ navigation, route }) {
         strengthLevels={strengthLevels}
         bodyWeight={bodyWeight}
         withheld={withholdStanding || hideNumbers}
+        // A gym weight stays under Hide numbers; the safety state still withholds it (it is a multiple of body weight).
+        nextWithheld={withholdStanding}
         units={units}
         hasStanding={!!hasStanding}
         noMatchingStandard={!!noMatchingStandard}
@@ -692,6 +707,7 @@ function LiftRow({
       >
         {/* Design audit r8 V-075: name, ONE muted sub line, the value over its change, a chevron. No sparkline, no
             "Last time" line (the exercise screen has the history), so a row is two lines at 360 as at 412. */}
+        <ExerciseThumb exercise={item.exercise} />
         <View style={styles.rowMain}>
           <Type role="label" numberOfLines={nameLines}>{item.name}</Type>
           {meta ? <Type role="detail" tone="muted">{meta}</Type> : null}
@@ -722,7 +738,7 @@ function LiftRow({
 // ratio and the body weight go, the level word and the distance stay. The
 // fallbacks (no body weight yet, no matching lift) are one line each.
 function StandingSection({
-  standing, strengthLevels, bodyWeight, withheld, units, hasStanding, noMatchingStandard,
+  standing, strengthLevels, bodyWeight, withheld, nextWithheld, units, hasStanding, noMatchingStandard,
   showBodyWeightDoor, onAddBodyWeight,
 }) {
   const t = useTheme();
@@ -763,6 +779,9 @@ function StandingSection({
               const rowSub = strengthRowSub({
                 level: entry.level, bestE1rm: entry.bestE1rm, units, withheld,
               });
+              const nextLine = nextLevelLine({
+                level: entry.level, bestE1rm: entry.bestE1rm, units, withheld: nextWithheld,
+              });
               return (
                 <View key={key}>
                   <Divider />
@@ -770,6 +789,7 @@ function StandingSection({
                     <View style={styles.rowMain}>
                       <Type role="label" numberOfLines={2}>{entry.name}</Type>
                       {rowSub ? <Type role="detail" tone="muted">{rowSub}</Type> : null}
+                      {nextLine ? <Type role="detail" tone="muted">{nextLine}</Type> : null}
                     </View>
                     <Type role="labelStrong">{entry.level.label}</Type>
                   </View>

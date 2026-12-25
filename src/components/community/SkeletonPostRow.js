@@ -11,7 +11,7 @@ import { Skeleton } from '../Skeleton';
 import useTheme from '../../hooks/useTheme';
 import { spacing, circle } from '../../styles/theme';
 
-const AVATAR = 36;
+const AVATAR = 44;
 
 export default function SkeletonPostRow({ style }) {
   const t = useTheme();
@@ -23,7 +23,10 @@ export default function SkeletonPostRow({ style }) {
     >
       <View style={styles.identity}>
         <Skeleton width={AVATAR} height={AVATAR} radius={circle(AVATAR)} />
-        <Skeleton width="30%" height={14} />
+        <View style={styles.identityText}>
+          <Skeleton width="40%" height={14} />
+          <Skeleton width="20%" height={12} />
+        </View>
       </View>
       <Skeleton width="58%" height={16} style={styles.achievement} />
       <Skeleton width="72%" height={12} style={styles.stats} />
@@ -40,6 +43,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  identityText: { flex: 1, gap: spacing.xs2 },
   achievement: { marginTop: spacing.sm },
   stats: { marginTop: spacing.xs2 },
   reactions: { marginTop: spacing.lg },

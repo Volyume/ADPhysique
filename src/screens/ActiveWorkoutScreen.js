@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, useDeferredValue } from 'react';
 import { SET_TYPE_OPTIONS } from '../lib/setTypes';
 import { carryToFailure, isToFailure, toFailureFields, TO_FAILURE_MARKER } from '../lib/toFailure';
 import { appAlert } from '../components/AppAlert';
@@ -61,7 +61,8 @@ import KeyboardAvoid from '../components/KeyboardAvoid';
 import SessionSheets from '../components/workout/session/SessionSheets';
 import DurationCorrectionSheet from '../components/DurationCorrectionSheet';
 import { durationCorrectionOffer } from '../lib/durationGap';
-import { unlikelyEntry, unlikelyQuestion } from '../lib/unlikelyEntry';
+import { calculate1RM } from '../lib/algorithms';
+import { entryBests, unlikelyEntry, unlikelyQuestion } from '../lib/unlikelyEntry';
 // D229 addendum 5 (video shares): "Record a video of this set" in the exercise More sheet.
 import usePhotoSuppression from '../hooks/usePhotoSuppression';
 import useClipRecorder from '../components/clips/useClipRecorder';
@@ -75,10 +76,10 @@ import { buildExerciseHistory } from '../lib/exerciseHistory';
 import { recordsFloor, setsSince } from '../lib/recordsResets';
 import { sessionRecordsFor } from '../lib/sessionRecords';
 import { loggedSetFields, editedSetFields } from '../lib/loggedSetFields';
-import { captionRevealY, plateCaption, plateGap } from '../lib/plateCaption';
+import { captionRevealY, plateCaption, plateGap, nearestLoad } from '../lib/plateCaption';
 import { gymUnitFor, kgToLb, lbToKg, kgToEntryText, entryTextToKg, kgToUnit, showLoad, showSet } from '../lib/gymLoad';
 import { advanceWarmupQueue, warmupAfterWorkingSet, lastSessionEntry, restoreWarmupQueue, loadWarmupRamp, startManualWarmup, barKgFor, rampResume } from '../lib/warmupRamp';
-import { smartWarmup, warmupTarget, warmupReps, muscleAlreadyWorked, warmupStepsText, describeSmartWarmup } from '../lib/smartWarmup';
+import { smartWarmup, warmupShareText, warmupTarget, warmupReps, muscleAlreadyWorked, warmupStepsText, describeSmartWarmup } from '../lib/smartWarmup';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
 import { bump as bumpSessionCount, take as takeSessionCounts } from '../lib/telemetry/workoutSession';
@@ -91,9 +92,11 @@ import { useShallow } from 'zustand/react/shallow';
 import { SWAP_SCOPE } from '../lib/exercise/swapScope';
 import { applyExerciseSwap } from '../lib/exercise/swapApply';
 import {
-  restAfterSwap, carriedSetCount, slotMuscleOf,
+  restAfterSwap, restForAdded, carriedSetCount, slotMuscleOf,
 } from '../lib/exercise/swapCarry';
-import { getAllCompletedSetsForExercise, getRecordsResets, exerciseIdsFor, getWorkoutById, getRoutineById, getProgrammeById, createWorkoutSet, updateWorkout, deleteIncompleteWorkout, getAllExercises, getCurrentMesocycleWeek, getWeek1SetsForExercise, getMesocycleWeekById, getLastNWorkoutSets, getNextTimeNotes, markNoteShown, getWorkoutSetsForWorkout, updateWorkoutSet, deleteWorkoutSet, renumberWorkoutSets, getProgrammePlanFacts, getActiveBlock, EXERCISE_INTENT, getExerciseLookup, updateRoutineExercise, uid, getRoutineExercisesWithDetails, getSessionConstraintEffect, createAdaptationEvent } from '../lib/database';
+import { addedSetCount, lastSessionPlan } from '../lib/addedLift';
+import { loadNoteFor } from '../lib/loadNote';
+import { getAllCompletedSetsForExercise, getRecordsResets, exerciseIdsFor, getWorkoutById, getRoutineById, getProgrammeById, createWorkoutSet, updateWorkout, deleteIncompleteWorkout, getAllExercises, getRecentlyUsedExerciseIds, getExerciseUsageStats, getCurrentMesocycleWeek, getWeek1SetsForExercise, getMesocycleWeekById, getLastNWorkoutSets, getNextTimeNotes, markNoteShown, getWorkoutSetsForWorkout, updateWorkoutSet, deleteWorkoutSet, renumberWorkoutSets, getProgrammePlanFacts, getActiveBlock, EXERCISE_INTENT, getExerciseLookup, updateRoutineExercise, uid, getRoutineExercisesWithDetails, getSessionConstraintEffect, createAdaptationEvent } from '../lib/database';
 import { routineBaseline, finishedStructure, servedSetCounts, compareWorkoutStructure, updateAvailability, describeStructureChangeItems, excludeChanges } from '../lib/workoutStructure';
 import { updateRoutineStructure, saveAsNewRoutine, precheckStructureChanges, updateOutcomeMessage } from '../lib/routineStructureSave';
 import RoutineStructureSheet from '../components/RoutineStructureSheet';
@@ -110,7 +113,8 @@ import { rulePhrase } from '../lib/capability/phrase';
 import { useToast } from '../components/Toast';
 import { ToastSlot } from '../components/toastSlot';
 import { structureSwapFilter } from '../lib/structurePlanChange';
-import { fillSuggestions, orderLibrary, swapReasonLine, topSetOf } from '../lib/exercise/swapSheet';
+import { fillSuggestions, orderLibrary, recentSwaps, swapReasonLine, topSetOf } from '../lib/exercise/swapSheet';
+import { buildRecentAndFrequentIds } from '../lib/exercisePickerSections';
 import { enqueueSyncOp } from '../lib/syncQueue';
 import { logError } from '../lib/errorLog';
 import { audit } from '../lib/observability';
@@ -171,6 +175,7 @@ import {
   slotAllSets,
   classifyFinish,
   swapExerciseInSlot,
+  workoutHasSets,
   swapCarryWeight,
   formatSeconds,
   parseTimeToSeconds,
@@ -201,11 +206,14 @@ import { parseDecimalInput } from '../lib/parseDecimalInput';
 // be delivered. Both helpers are non-prompting reads plus the single ask;
 // nothing here touches quiet hours, categories or suppression.
 import useExerciseNote from '../hooks/useExerciseNote';
+import useHistoryArrival from '../hooks/useHistoryArrival';
+import { requireHistoryNow } from '../lib/sync/historyHold';
+import HistoryArrivingNotice from '../components/workout/session/HistoryArrivingNotice';
 import { getNotificationPermissionStatus, requestNotificationPermissions } from '../lib/notifications/permissions';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import FeatureSeen from '../components/FeatureSeen';
 import useSessionVersionNotice from '../hooks/useSessionVersionNotice';
-import { joinDot, kgByReps, unitLabel } from '../lib/format';
+import { joinDot, kgByReps, unitLabel, weightFigure } from '../lib/format';
 
 // FQ-3 (D96): rir defaults to NULL. The per-set RIR picker is permanently
 // removed (D14/D19), so no set carries a genuine per-set effort rating, and
@@ -817,6 +825,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const tickTouchRef = useRef(null);
   const loggedTouchRef = useRef(null);
   const loggedFromRef = useRef(null);
+  // Whether the last set was logged from the keyboard's bar (Skip then goes on to the next weight box).
+  const typedLogRef = useRef(false);
   function touchRepeats(touch) {
     return isRepeatTouch(loggedTouchRef.current, touch)
       || (completeSetInFlightRef.current && isRepeatTouch(tickTouchRef.current, touch));
@@ -1472,7 +1482,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // "Short on time" is a ceiling over all of it (shortCap): it never adds a set and never stacks with an easing.
   const adjustedSetCount = shortCap(ownSets != null ? ownSets : (Number.isFinite(readinessSetCount) && Number.isFinite(comp015SetCount))
     ? Math.min(comp015SetCount, readinessSetCount)
-    : (Number.isFinite(readinessSetCount) ? readinessSetCount : comp015SetCount), currentEntry);
+    : (Number.isFinite(readinessSetCount) ? readinessSetCount : (comp015SetCount ?? addedSetCount(currentEntry))), currentEntry);
 
   // Campaign 20 Phase 2, Stage 3/4 (design section 9.1, 9.3): the live
   // evidence packet, rebuilt PURELY IN MEMORY every render from the bounded
@@ -1779,6 +1789,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const id = entry?.exercise?.id;
     const chosen = id != null ? restOverrides[id] : undefined;
     if (Number.isFinite(chosen) && chosen > 0) return chosen;
+    // An exercise the person added has no plan row to carry a rest: the one they set for it, else the rest its type gets
+    // when the app plans it. A default they changed in Settings is their own choice and wins over the type.
+    if (Number(entry?._restSeconds) > 0) return entry._restSeconds;
+    const byType = (defaultRestSeconds || 90) === 90 ? restForAdded(entry) : null;
+    if (byType) return byType;
     return entry?.routineExercise?.restSeconds || defaultRestSeconds || 90;
   }
   async function handleSaveRestLength(seconds) {
@@ -1789,7 +1804,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     setRestOverrides((prev) => ({ ...prev, [id]: seconds }));
     audit('workout.rest.length', { exerciseId: id, seconds });
     const rowId = entry?.routineExercise?.id;
-    if (!rowId) return;
+    if (!rowId) {
+      // No plan row to write: kept on the workout itself, so it holds when the logger is left and opened again.
+      useAppStore.getState().setWorkoutExercises((list) => list.map((e, i) => (i === idx ? { ...e, _restSeconds: seconds } : e)));
+      return;
+    }
     try {
       await updateRoutineExercise(rowId, { restSeconds: seconds });
       useAppStore.getState().setWorkoutExercises((list) => list.map((e, i) => (
@@ -2401,11 +2420,24 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const personalise = (list) => (intent ? rankPersonalised(intent, list, {
       fromExerciseId: exercise?.id, routineId: activeWorkout?.routineId ?? null,
     }) : list);
+    let recent = [];
     if (!closedPool) {
-      const wide = rankSwaps(exercise, allExercises, {
+      const wide = personalise(rankSwaps(exercise, allExercises, {
         excludeIds: alreadyInWorkout, numResults: allExercises.length, excludeAssisted: !isBeginner, equipment: swapEquipment, stylePool,
-      });
-      ordered = fillSuggestions({ original: exercise, offered: ordered, wide: personalise(wide).filter(fitsGroup) });
+      })).filter(fitsGroup);
+      ordered = fillSuggestions({ original: exercise, offered: ordered, wide });
+      if (user?.id) {
+        const [recentIds, usage] = await Promise.all([
+          getRecentlyUsedExerciseIds(user.id).catch(() => []), getExerciseUsageStats(user.id).catch(() => []),
+        ]);
+        recent = recentSwaps({
+          original: exercise,
+          exercises: wide.map((c) => c.exercise),
+          recentIds: buildRecentAndFrequentIds(recentIds, usage),
+          excludeIds: ordered.map((c) => c.exercise?.id),
+          equipment: swapEquipment,
+        });
+      }
     }
     const conflicts = intent?.capability ? demandConflicts(intent.capability, exercise).filter((c) => !c.unknown) : [];
     const avoids = conflicts.length ? rulePhrase(conflicts[0]) : null;
@@ -2422,6 +2454,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       .filter((c) => !intent || isEligibleExercise(intent, c.exercise));
     setSwapLibrary(unavailable ? null : {
       exercises: orderLibrary(others),
+      recent,
       equipment: swapEquipment,
       held: new Set(),
       why: null,
@@ -3231,7 +3264,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     return () => { try { sub?.remove(); } catch (_) {} };
   }, []);
 
-  // Load previous performance and set defaults when exercise changes
+  // Load previous performance and set defaults when exercise changes, and when its history lands late on a new phone
+  const lateHistory = useHistoryArrival(exercise?.id, () => hasInProgressSetEntry() || currentSet.setType === 'warmup' || completeSetInFlightRef.current);
   useEffect(() => {
     if (!exercise || !activeWorkout) return;
     sessionSetsRef.current = [];
@@ -3602,6 +3636,29 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       if (localAuthored?.phase === 'reduction' && Number.isFinite(localAuthored.rirTarget)) {
         seeded.targetRir = localAuthored.rirTarget;
       }
+      // An exercise the person added, done before: last workout's sets come back as suggestions, one tick each, instead of
+      // the coach's three rows. Never where today is meant to be lighter (lastSessionPlan).
+      const again = currentSGI == null ? lastSessionPlan({
+        entry: currentEntry,
+        lastSets: lastDone,
+        position: seedPos,
+        coach: seedPrescription,
+        eased: localIsDeloadWeek || !!localAuthored || !!localReadinessTweak,
+        layoffDays,
+        assisted: base.exercise.loadSemantics === 'assisted',
+      }) : null;
+      if (again) {
+        useAppStore.getState().setWorkoutExercises((list) => list.map((e, i) => (
+          i === currentExerciseIndex && e?.exercise?.id === exercise.id ? { ...e, _lastSets: { exerciseId: exercise.id, count: again.count } } : e
+        )));
+        if (again.follow) {
+          setUseLastRunId(exercise.id);
+          if (again.set) {
+            const lastEntry = lastSessionEntry({ set: again.set }, setTableKind === 'reps_only' || setTableKind === 'duration', seeded.reps);
+            Object.assign(seeded, { weight: lastEntry.weight, reps: lastEntry.reps, isGhost: true });
+          }
+        }
+      }
       setCurrentSet({ ...DEFAULT_SET, ...seeded });
       seededEntryRef.current = { weight: seeded.weight, reps: seeded.reps };
       audit('workout.prescription.presented', {
@@ -3676,7 +3733,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     loadHistory();
     return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exercise?.id, currentExerciseIndex]);
+  }, [exercise?.id, currentExerciseIndex, lateHistory]);
 
   // Persist the in-progress set draft so leaving the app mid-set doesn't wipe
   // what was typed. iOS routinely terminates a memory-heavy app's JS process
@@ -3812,6 +3869,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     }
   }, [loggedSets.length]);
 
+
+  // The clock on screen, the finish, the summary and History all read these three, so they move together.
+  function startClockAtFirstSet(loggedAt) {
+    const at = Number(loggedAt) > 0 ? Number(loggedAt) : Date.now();
+    useAppStore.getState().startWorkoutClock?.(at);
+    updateWorkout(activeWorkout.id, { startedAt: at }).catch((e) => logError('ActiveWorkout.startClock', e, { workoutId: activeWorkout.id }));
+  }
 
   async function handleCompleteSet(overrides = {}) {
     if (!exercise || !activeWorkout) return;
@@ -4004,6 +4068,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         ...carryToFailure(currentSet),
       };
 
+      // The workout's clock starts at its first logged set, not when the page was opened.
+      if (!workoutHasSets(useAppStore.getState().workoutExercises)) startClockAtFirstSet(setData.createdAt);
       const newLoggedSets = [...loggedSets, setData];
       if (stillOnSlot()) {
         loggedFromRef.current = loggedSets;
@@ -4089,6 +4155,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       let priorUnknown = false;
       if (!historyLoadedRef.current) {
         try {
+          await requireHistoryNow(user?.id, exercise.id); // never waits: the rest timer is next
           priorSets = await getAllCompletedSetsForExercise(exercise.id, activeWorkout.id);
         } catch (_e) {
           priorSets = [];
@@ -4290,7 +4357,17 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         // entry reads as typed, exactly as a tap on the Last cell does.
         if (useLastRunId != null && useLastRunId === (exercise?.id ?? null) && !isClusterType(currentSet.setType)) {
           const lc = lastCellFor(seedPosForCompletedSet);
-          if (lc) {
+          const added = addedSetCount(currentEntry) != null;
+          const was = added ? lastCellFor(seedPosForCompletedSet - 1) : null;
+          if (added && was && Number(was.set.weight ?? 0) !== Number(setData.weight ?? 0)) {
+            // A weight of their own on an added exercise: the sets after it go on from that, not from last workout.
+            setUseLastRunId(null);
+          } else if (lc && added) {
+            nextWorkingEntry = { ...lastSessionEntry(lc, setTableKind === 'reps_only' || setTableKind === 'duration', nextWorkingEntry?.reps ?? currentSet.reps), isGhost: true };
+            const again = nextWorkingEntry;
+            setCurrentSet((cs) => ({ ...cs, ...again }));
+            seededEntryRef.current = { weight: again.weight, reps: again.reps };
+          } else if (lc) {
             applyLastSetToEntry(lc);
             nextWorkingEntry = lastSessionEntry(lc, setTableKind === 'reps_only' || setTableKind === 'duration', nextWorkingEntry?.reps ?? currentSet.reps);
           }
@@ -4618,6 +4695,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     if (!finishAfterEditRef.current || saving || savingEditRef.current) return;
     finishAfterEditRef.current = false;
     finishRef.current?.();
+  });
+  // A tick made with a correction still open: it logs once the correction is saved and drawn.
+  const tickAfterEditRef = useRef(null);
+  useEffect(() => {
+    if (!tickAfterEditRef.current || saving || savingEditRef.current || editingSet) return;
+    const settle = tickAfterEditRef.current;
+    tickAfterEditRef.current = null; // cleared first: the press below is the waiting tick itself
+    Promise.resolve(handleCompleteSetPressRef.current?.()).then(settle, settle);
   });
   async function handleSaveEditedSet() {
     const latestEdit = editValueRef.current;
@@ -5100,6 +5185,15 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   }
   function completeSetPress(_confirmed) {
     if (saving) return;
+    typedLogRef.current = false;
+    // Ticking the next set is leaving a correction, and leaving one saves it: the corrected set first, then this one.
+    if (tickAfterEditRef.current) return undefined; // that tick is already waiting for the correction to be saved
+    if (!_confirmed && editingSet && editIsDirty()) {
+      return new Promise((resolve) => {
+        tickAfterEditRef.current = resolve;
+        handleSaveEditedSet().then((saved) => { if (!saved) { tickAfterEditRef.current = null; resolve(); } });
+      });
+    }
     // R4 (D64): mid-pair, the permanent primary IS the side-two commit -
     // "Log other side" relabels the same button in the same position, so a
     // per-side set is exactly two taps on one stable control, no separate
@@ -6377,6 +6471,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // 2026-08-16/CAMPAIGN-20-PHASE-1-DESIGN.md §20's replay tests).
   useEffect(() => {
     if (!currentSet.isGhost) return;
+    // Last workout's own numbers are the suggestion on an added exercise: the coach's do not write over them.
+    if (addedSetCount(currentEntry) != null && useLastRunId === (exercise?.id ?? null) && lastCellFor(workingLogged)) return;
     // A "Log remaining" run saves the numbers its dialog stated, not the coach's next suggestion.
     if (tickAllRemainingRef.current > 0) return;
     const live = prescriptions[workingLogged];
@@ -6789,6 +6885,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // The same action as the row's check: mid-cluster that is Finish cluster
     // (2026-10-09 audit B3: handleCompleteSetPress would restart the cluster).
     if (cluster) finishCluster(); else handleCompleteSetPress();
+    typedLogRef.current = true; // after the press, which marks every log as a plain tick
+  }
+  // Skip on the rest panel. Someone who typed the last set and logged it from the keyboard is about to type the next one, so
+  // its weight box opens; someone ticking the numbers as they stand is left to tick.
+  function handleSkipRest() {
+    useAppStore.getState().stopRestTimer();
+    if (typedLogRef.current && nextRowShown && !inputOpen && !isWarmupEntry && !cluster && !perSide && setTableKind === 'weight_reps') openWell('weight');
+    typedLogRef.current = false;
   }
   function handleInputDone() {
     if (editingSet) {
@@ -7001,11 +7105,16 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // exercise, today's logged sets included (founder ruling 2026-08-23: the
   // bar moves during the session). Weight and reps exercises only.
   const todayWeight = parseDecimalInput(currentSet.weight);
+  // A tick redraws this whole screen, and a tap made meanwhile waits for it. The figures over the table (Best, Today, Last
+  // session) read every set ever logged on the lift, so they follow a moment later (useDeferredValue) in a draw of their
+  // own; the set rows never wait for them.
+  // Both lists move together, so a figure is never made from one lift's past and another's today.
+  const { past: laterPast, logged: laterLogged } = useDeferredValue(useMemo(() => ({ past: allTimeSets, logged: loggedSets }), [allTimeSets, loggedSets]));
   const exerciseLoadSemantics = exercise?.loadSemantics ?? exercise?.load_semantics ?? 'total';
   // Every kind has a history and records (D220 addendum 34, audit C16).
   const previousHistory = useMemo(() => (
-    buildExerciseHistory({ sets: allTimeSets, todayWeight, units, kind: setTableKind, loadSemantics: exerciseLoadSemantics })
-  ), [setTableKind, allTimeSets, todayWeight, units, exerciseLoadSemantics]);
+    buildExerciseHistory({ sets: laterPast, units, kind: setTableKind, loadSemantics: exerciseLoadSemantics })
+  ), [setTableKind, laterPast, units, exerciseLoadSemantics]);
   function handleUseHistorySet({ weight, reps }) {
     hapticsVocab.setLogged();
     audit('workout.history.use', { exerciseId: exercise?.id, setIndex: workingLogged });
@@ -7069,6 +7178,21 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         ?? plateGap(Math.round(kgToLb(warmupEntryWeight) * 10) / 10, kgToLb(barKgFor(barWeight, 'lbs')), 'lbs', plateGapOpts)
       : plateCaption(warmupEntryWeight, barKgFor(barWeight, 'kg'), units) ?? plateGap(warmupEntryWeight, barKgFor(barWeight, 'kg'), units, plateGapOpts))
     : null;
+  // The weight that line tells them to load, one tap away: it counts as typed, as a weight from the keyboard does.
+  const barLbs = entryUnit === 'lbs';
+  const nearest = platesLine == null ? null : nearestLoad(
+    barLbs ? Math.round(kgToLb(warmupEntryWeight) * 10) / 10 : warmupEntryWeight,
+    barLbs ? kgToLb(barKgFor(barWeight, 'lbs')) : barKgFor(barWeight, 'kg'), entryUnit, plateGapOpts,
+  );
+  const plateFix = nearest ? {
+    testID: 'volyume-plate-use',
+    label: `Use ${weightFigure(nearest.load)} ${barLbs ? 'lb' : 'kg'}`,
+    onPress: () => {
+      hapticsVocab.selection();
+      handleCurrentSetChange({ ...currentSet, weight: String(barLbs ? lbToKg(nearest.load) : nearest.load), isGhost: false });
+      replaceOnFirstKeyRef.current = true;
+    },
+  } : null;
   // Slice W (2026-12-18): ONE visible warm-up action above the table on every weight and reps exercise, compound or not,
   // until the last working set is logged (or once Add set has armed another). Not where the queue cannot run: supersets,
   // clusters, or between the two sides of a set. On a per-side exercise a warm-up is one tick for both sides. It reads "Smart warm-up" until warm-ups are lined up, then "Add
@@ -7284,8 +7408,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const weightWord = warmupIsAssisted ? 'assistance' : undefined;
   const setTableRows = [];
   // Marked on the box as it is typed (unlikelyEntry): judged against this lift's own past sets and today's.
-  const usualSets = [...allTimeSets, ...loggedSets];
-  const entryUnlikely = unlikelyEntry({ weight: currentSet.weight, reps: currentSet.reps, exercise, history: usualSets, assisted: warmupIsAssisted });
+  const usualBests = useMemo(() => entryBests([...allTimeSets, ...loggedSets]), [allTimeSets, loggedSets]);
+  const entryUnlikely = unlikelyEntry({ weight: currentSet.weight, reps: currentSet.reps, exercise, best: usualBests, assisted: warmupIsAssisted });
   // The notification's "Log set" has no way to ask, so it only opens the app on such a number.
   if (entryUnlikely.weight || entryUnlikely.reps) currentSetGhostRef.current = true;
   loggedSets.forEach((s, i) => {
@@ -7297,7 +7421,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const openLoggedRowSheet = () => { Keyboard.dismiss(); setRowSheet({ kind: 'logged', set: s, title: `${rowSheetTitleFor(s, warm, progressNum)} · ${shortSetText(s)}` }); };
     const values = editingThis && editValue ? editValue : { weight: s.weight, reps: s.actualReps ?? s.reps };
     const editUnlikely = editingThis && editValue
-      ? unlikelyEntry({ weight: editValue.weight, reps: editValue.reps, exercise, history: usualSets.filter((x) => x.id !== s.id), assisted: warmupIsAssisted })
+      ? unlikelyEntry({ weight: editValue.weight, reps: editValue.reps, exercise, history: [...allTimeSets, ...loggedSets].filter((x) => x.id !== s.id), assisted: warmupIsAssisted })
       : null;
     const lc = warm ? lastWarmupCellFor(warmNum - 1) : lastCellFor(progressNum - 1);
     setTableRows.push({
@@ -7352,13 +7476,20 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     audit('workout.beatline.apply', { exerciseId: exercise?.id, setIndex: workingLogged });
     applyLastSetToEntry(nextLast);
   }
+  // "50% of 60 kg" beside each lined-up warm-up, where last time's figure would be.
+  function warmupShare(weightKg) {
+    const text = setTableKind === 'weight_reps' ? warmupShareText({
+      weightKg, targetKg: warmupQueue?.resume?.weight, unit: loadUnit, assisted: warmupIsAssisted,
+    }) : null;
+    return text ? { text, note: true } : null;
+  }
   nextRowOpenRef.current = nextRowShown;
   if (nextRowShown) setTableRows.push({
     weightWord,
     id: 'next',
     marker: markerForSet(currentSet.setType, workingLogged + 1, isToFailure(currentSet)),
     // Between the two sides the row itself says what its check is waiting for.
-    last: perSide ? { text: 'Other side', note: true } : nextLast ? { text: nextLast.text, stale: nextLast.stale } : null,
+    last: perSide ? { text: 'Other side', note: true } : warmupQueued ? warmupShare(currentSet.weight) : nextLast ? { text: nextLast.text, stale: nextLast.stale } : null,
     wells: {
       weight: weightWellText(currentSet.weight),
       reps: currentSet.reps,
@@ -7404,7 +7535,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         weightWord,
         id: `pending-warmup-${i}`,
         marker: markerForSet('warmup', i + 1),
-        last: null,
+        last: warmupShare(row.weight),
         wells: { weight: row.weight === '' ? '' : (loadLb ? kgToEntryText(row.weight, 'lbs') : String(row.weight)), reps: String(row.reps), state: 'pending' },
         check: 'pending',
         onPressMarker: () => { Keyboard.dismiss(); setRowSheet({ kind: 'pending-warmup', title: `Warm-up ${i + 1}`, index: i }); },
@@ -7541,6 +7672,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         : null,
     };
   });
+  // An exercise the person added counts the sets it took from last workout, open or not.
+  outlineItems.forEach((item, i) => { if (i !== currentExerciseIndex) item.total = addedSetCount(workoutExercises[i]) ?? item.total; });
   // D219 (design 4.9): for a plan the new planner built, every row's total is
   // the week's served count (the same resolver the current exercise reads
   // above), so the outline never shows the stored week-1 number beside the
@@ -7578,13 +7711,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // LOC-1100 (R76, PDF p02): the label is "Estimated 1RM" and the figure is the SAME best Records shows: the same
   // sets (every earlier set plus today's), the same reset floor, the same builder. So the card and Records cannot
   // disagree (defect 13).
-  const recordsBest = useMemo(() => buildExerciseHistory({
-    sets: [...loggedSets, ...allTimeSets],
-    units,
-    kind: setTableKind,
-    loadSemantics: exerciseLoadSemantics,
-    floorMs: recordsFloorMs,
-  }).records.lifetime.bestEstimatedMax, [loggedSets, allTimeSets, units, setTableKind, exerciseLoadSemantics, recordsFloorMs]);
   // Owner review on the phone, 19 Dec 2026 ("What's the value of the estimated 1RM when you can't see what your target
   // 1RM on the active session or logged 1RM is?"): the estimate alone had no reference, and Hevy and MacroFactor show
   // none on the live screen. So the left cell is "Best", the all-time best set by estimated max (recordsBest above, the
@@ -7594,19 +7720,32 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // never count, the builder drops them), with its estimate against the best BEFORE today in words, so a set that beats
   // it reads "new best" (and is then the Best cell's figure too). Display only: PR detection is untouched.
   const priorBest = useMemo(() => buildExerciseHistory({
-    sets: allTimeSets,
+    sets: laterPast,
     units,
     kind: setTableKind,
     loadSemantics: exerciseLoadSemantics,
     floorMs: recordsFloorMs,
-  }).records.lifetime.bestEstimatedMax, [allTimeSets, units, setTableKind, exerciseLoadSemantics, recordsFloorMs]);
+  }).records.lifetime.bestEstimatedMax, [laterPast, units, setTableKind, exerciseLoadSemantics, recordsFloorMs]);
   const todayHistory = useMemo(() => buildExerciseHistory({
-    sets: loggedSets,
+    sets: laterLogged,
     units,
     kind: setTableKind,
     loadSemantics: exerciseLoadSemantics,
     floorMs: recordsFloorMs,
-  }), [loggedSets, units, setTableKind, exerciseLoadSemantics, recordsFloorMs]);
+  }), [laterLogged, units, setTableKind, exerciseLoadSemantics, recordsFloorMs]);
+  // "Last session" is one session's sets, which only change when the history is read: not worked out again on every draw.
+  const lastSessionKey = previousHistory?.history?.[0]?.sessionKey ?? null;
+  const lastSessionBest = useMemo(() => (lastSessionKey == null || setTableKind !== 'weight_reps' ? null : buildExerciseHistory({
+    sets: laterPast.filter((x) => String(x?.workoutId ?? x?.workout_id ?? '__none__') === lastSessionKey),
+    units,
+    kind: setTableKind,
+    loadSemantics: exerciseLoadSemantics,
+  }).records.lifetime.bestEstimatedMax), [lastSessionKey, laterPast, units, setTableKind, exerciseLoadSemantics]);
+  // Best is the better of the two bests above (the later set on a tie, as the builder ranks them), so a tick reads today's
+  // few sets and never the whole history again.
+  const todayBest = todayHistory.records.lifetime.bestEstimatedMax;
+  const recordsBest = todayBest && (!priorBest || calculate1RM(todayBest.weight, todayBest.reps) >= calculate1RM(priorBest.weight, priorBest.reps))
+    ? todayBest : priorBest;
   const headerStrip = (() => {
     const setText = (set) => {
       if (!set) return null;
@@ -7648,14 +7787,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // session with no estimate (reps only, timed, assisted, every set past the estimate's rep range) shows its best
       // set as History marks it, with no estimate line.
       const last = previousHistory?.history?.[0];
-      const lastE1rm = setTableKind === 'weight_reps' && last
-        ? buildExerciseHistory({
-          sets: allTimeSets.filter((x) => String(x?.workoutId ?? x?.workout_id ?? '__none__') === last.sessionKey),
-          units,
-          kind: setTableKind,
-          loadSemantics: exerciseLoadSemantics,
-        }).records.lifetime.bestEstimatedMax
-        : null;
+      const lastE1rm = last ? lastSessionBest : null;
       const value = setText(lastE1rm?.value != null ? lastE1rm : last?.sets.find((x) => x.isBest));
       if (value) recent = { kind: 'last', value, detail: lastE1rm?.value != null ? estimate(lastE1rm.value) : null };
     }
@@ -7758,7 +7890,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // The record check above already knows whether the set as it stands is a personal best, so its mark comes with the tick
   // instead of after the save. noteRecord still decides what is kept.
   const nextTableRow = setTableRows.find((row) => row.check === 'next');
-  if (nextTableRow) nextTableRow.recordAhead = nextSetWouldBePR;
+  if (nextTableRow) {
+    nextTableRow.recordAhead = nextSetWouldBePR;
+    // Numbers the person put in themselves that would be a record say so on the row before the tick, with the mark it will
+    // carry afterwards. A suggestion never does, nor where records are kept quiet (the same reading the Film row takes).
+    nextTableRow.wouldRecord = nextSetWouldBePR && !currentSet.isGhost && clipsSuppressed === false;
+  }
   const swappedIn = !!workoutExercises[currentExerciseIndex]?._swappedIn;
   useEffect(() => {
     publishWorkoutDetailContext(exercise ? {
@@ -7841,7 +7978,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           onAdd={openAddExercisePicker}
           onFinish={handleFinishWorkout}
           onCancel={handleCancelWorkout}
-          startTime={workoutStartTime}
+          startTime={workoutHasSets(workoutExercises) ? workoutStartTime : null}
           workoutExercises={workoutExercises}
           setCurrentExerciseIndex={setCurrentExerciseIndex}
           currentExerciseIndex={currentExerciseIndex}
@@ -7879,7 +8016,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           count={barItems.length}
           states={barItems.map((it) => (it.current ? 'current' : it.complete ? 'done' : 'todo'))}
           fills={barItems.map((it) => (it.total > 0 ? Math.min(1, it.done / it.total) : 0))}
-          startTime={workoutStartTime}
+          startTime={workoutHasSets(workoutExercises) ? workoutStartTime : null}
           onClose={() => { Keyboard.dismiss(); setShowLeaveSheet(true); }}
           onExercises={() => { Keyboard.dismiss(); setShowExercisesSheet(true); }}
           onFinish={handleFinishWorkout}
@@ -8249,6 +8386,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
               {entryContextLine}
             </Type>
           ) : null}
+          <HistoryArrivingNotice exerciseId={exercise?.id} userId={user?.id} />
           {firstTimeLine ? (
             <Type role="detail" tone="muted" style={styles.sideCarveNote}>{firstTimeLine}</Type>
           ) : null}
@@ -8275,7 +8413,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           {/* Closes the gap above the column labels only when something is drawn before it. */}
           <View />
           </View>
-          <SetColumns key={`${slotKey}-columns`} kind={setTableKind} units={units} columnsLabel={{ weight: warmupIsAssisted ? `Assist ${columnUnit}` : columnUnit }} />
+          <SetColumns key={`${slotKey}-columns`} kind={setTableKind} units={units} columnsLabel={{ weight: warmupIsAssisted ? `Assist ${columnUnit}` : columnUnit }} note={setTableKind === 'weight_reps' ? loadNoteFor(exercise, { oneSide: unilateralExercises.has(exercise?.id) }) : null} />
           <View key={`${slotKey}-sets`} style={styles.focus} onLayout={(e) => { tableYRef.current = e?.nativeEvent?.layout?.y ?? 0; revealCaption(); }}>
           <SetTable
             rows={setTableRows}
@@ -8288,6 +8426,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             remainingCount={tickAllCount}
             caption={platesLine}
             captionTestID="volyume-plate-caption"
+            captionAction={plateFix}
             onCaptionLayout={(box) => { captionBoxRef.current = box; revealCaption(); }}
             onRowLayout={(id, y) => { rowYRef.current[id] = y; }}
           />
@@ -8399,6 +8538,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             </View>
           ) : null}
           onRestLength={currentSGI == null ? () => setShowRestLengthFor(currentExerciseIndex) : null}
+          onSkip={handleSkipRest}
           restLengthSeconds={currentSGI == null ? restSecondsForEntry(workoutExercises[currentExerciseIndex]) : null}
         />
         {/* A3: the one quiet line under the strip, only while a rest runs, the phone has not been asked, and not with the keypad up. */}

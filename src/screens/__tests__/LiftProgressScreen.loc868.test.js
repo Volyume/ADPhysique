@@ -282,5 +282,8 @@ test('Hide numbers: strength against body weight loses its body-weight figures a
     expect(on).toContain('Based on your body weight');
     expect(on).not.toMatch(/80 kg body weight|x your body weight/);
     expect(on).toMatch(/\d kg/);
+    // The next level is a gym weight, so it stays.
+    expect(off).toMatch(/Next level at [\d.]+ kg/);
+    expect(on).toMatch(/Next level at [\d.]+ kg/);
   } finally { store.userProfile = before; }
 });

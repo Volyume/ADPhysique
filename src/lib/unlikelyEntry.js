@@ -20,7 +20,7 @@ const num = (v) => {
 const typeOf = (ex) => ex?.exerciseType || ex?.exercise_type || 'weight_reps';
 
 /** The heaviest weight, the best estimated max (Epley, reps to 12) and the most reps in the person's working sets. */
-function bests(history) {
+export function entryBests(history) {
   let weight = 0; let max = 0; let reps = 0;
   for (const s of Array.isArray(history) ? history : []) {
     if ((s?.setType ?? s?.set_type ?? 'straight') === 'warmup') continue;
@@ -35,13 +35,14 @@ function bests(history) {
 }
 
 /**
- * @param {{ weight: any, reps: any, exercise?: any, history?: Array<any>, assisted?: boolean }} args
+ * @param {{ weight: any, reps: any, exercise?: any, history?: Array<any>, best?: object, assisted?: boolean }} args
+ *   best: entryBests(history) worked out beforehand, so a long history is not read again for every key typed.
  *   assisted: the figure is the help, so a big one is a lighter set and never unlikely.
  * @returns {{ weight: boolean, reps: boolean, heaviest: number, mostReps: number }}
  */
-export function unlikelyEntry({ weight, reps, exercise = null, history = [], assisted = false }) {
+export function unlikelyEntry({ weight, reps, exercise = null, history = [], best: known = null, assisted = false }) {
   const type = typeOf(exercise);
-  const best = bests(history);
+  const best = known ?? entryBests(history);
   const out = { weight: false, reps: false, heaviest: best.weight, mostReps: best.reps };
   if (type === 'duration' || type === 'distance') return out;
   if (type !== 'reps_only' && !assisted) {

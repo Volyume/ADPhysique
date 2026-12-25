@@ -12,10 +12,10 @@
  * `BodyMetricsScreen.*` guards (weightUnitsAndDate)). The screen was rebuilt
  * on the same two laws, in their new places:
  *   A1: the chart's plotted value, its axis and its tooltip unit label must
- *   agree (a pounds user once read "82.5 lbs" on a true 82.5 kg). The chart
- *   still reads kilograms for a stone user, now with its one-line note
- *   ("The chart reads in kilograms."), and everything ELSE on the screen is
- *   in stones and pounds (item 11, BM-28): weights through `formatBodyWeight`
+ *   agree (a pounds user once read "82.5 lbs" on a true 82.5 kg). Since
+ *   25 Dec 2026 the chart reads in stones and pounds for a stone user too
+ *   (plotted in pounds, labels written by stoneAxisLabel), as everything
+ *   on the screen is in stones and pounds (item 11, BM-28): weights through `formatBodyWeight`
  *   (one spelling), changes and swings through `formatWeightAmount`, rates as
  *   "lb a week" through `formatWeightRatePerWeek`.
  *   A2: the "Weight - Today" header (which fell back to "Today" for an
@@ -48,10 +48,10 @@ describe('A1: the chart is wired to the shared unit mapping, not a hand-rolled l
     expect(SOURCE).not.toMatch(/title: `\$\{e\.body_weight\} \$\{unit\}`/);
   });
 
-  test('a stone user is told the chart reads in kilograms', () => {
-    expect(SOURCE).toMatch(/const note = chartUnitNote\(bwu\);/);
-    // LOC-867: the note is a detail-role line under the legend (the page parts' Role), no longer a card caption.
-    expect(SOURCE).toMatch(/\{note \? <Role role="detail" muted>\{note\}<\/Role> : null\}/);
+  test('a stone user reads the axis and the dot in stones and pounds', () => {
+    expect(SOURCE).toMatch(/formatAxisLabel=\{bwu === 'st' \? stoneAxisLabel : null\}/);
+    expect(SOURCE).toMatch(/trend \$\{bwu === 'st' \? formatBodyWeight\(w\.trend, bwu\)/);
+    expect(SOURCE).not.toMatch(/reads in kilograms/);
   });
 });
 

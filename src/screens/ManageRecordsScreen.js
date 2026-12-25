@@ -33,6 +33,7 @@ import { Skeleton } from '../components/Skeleton';
 import Button from '../components/Button';
 import Press from '../components/Press';
 import Icon from '../components/Icon';
+import ExerciseThumb from '../components/ExerciseThumb';
 import { appAlert } from '../components/AppAlert';
 import { redesignTokens as pv, spacing } from '../styles/theme';
 import { logError } from '../lib/errorLog';
@@ -145,6 +146,7 @@ export default function ManageRecordsScreen() {
           setExercises(rows.map((r) => ({
             id: r.exerciseId,
             name: lookup.nameFor({ exerciseId: r.exerciseId }),
+            exercise: lookup.get?.(r.exerciseId) ?? null,
           })));
         } catch (e) {
           logError('ManageRecords.listExercises', e);
@@ -202,9 +204,10 @@ export default function ManageRecordsScreen() {
                 key={e.id}
                 label={`${e.name}. See earlier records`}
                 onPress={() => navigation.navigate('WorkoutExerciseDetail', { exerciseId: e.id, exerciseName: e.name, tab: 'records', viewBefore: true })}
-                style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+                style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: pv.space.sm }}
                 testID={`volyume-manage-exercise-${e.id}`}
               >
+                <ExerciseThumb exercise={e.exercise} size="small" />
                 <Type role="label" style={{ flex: 1 }}>{e.name}</Type>
                 <Icon name="chevron" role="inline" />
               </Press>

@@ -20,6 +20,8 @@
 // Levels, ascending: [Beginner, Novice, Intermediate, Advanced, Elite]. A ratio
 // below Beginner is labelled "Untrained", so the next milestone still shows.
 import { survivorExerciseName } from './exercise/retiredIds';
+import { calculate1RM } from './algorithms';
+import { KG_PER_LB, isPoundUnit } from './format';
 
 export const STRENGTH_STANDARDS = {
   bench: {
@@ -105,6 +107,19 @@ export function getStrengthLevel(exercise, oneRm, bodyweight, sex) {
     nextTarget: nextRatio ? nextRatio * bodyweight : null,
     nextLabel: nextRatio ? LEVEL_LABELS[reached] : null,
   };
+}
+
+/**
+ * The lightest barbell load (kg), on the gym unit's plate steps (2.5 kg or
+ * 5 lb), whose set of `reps` estimates a max at the next level. It inverts the
+ * app's own estimate, so logging that set moves the level. Null at the top
+ * level or without a level.
+ */
+export function nextLevelLoadKg(level, { units = 'kg', reps = 5 } = {}) {
+  const target = level?.nextTarget;
+  if (!(target > 0)) return null;
+  const step = isPoundUnit(units) ? 5 * KG_PER_LB : 2.5;
+  return Math.ceil(target / calculate1RM(1, reps) / step - 1e-9) * step;
 }
 
 // All tiers low to high, including the below-Beginner "Untrained" floor, so a

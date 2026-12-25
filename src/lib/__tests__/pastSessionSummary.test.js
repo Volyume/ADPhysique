@@ -16,6 +16,7 @@
  */
 import {
   recordDetailText, personalBestRows, comparisonCopy, pastSessionTitle, sessionDateText,
+  postAudienceLine,
 } from '../pastSessionSummary';
 
 const NBSP = ' ';
@@ -137,5 +138,15 @@ describe('pastSessionTitle and sessionDateText (F-227)', () => {
     const ended = new Date(2026, 11, 3, 18, 0).getTime();
     expect(sessionDateText({ startedAt: new Date(2026, 11, 2, 23, 0).getTime(), endedAt: ended })).toBe('3 Dec 2026');
     expect(sessionDateText({ startedAt: new Date(2026, 0, 9, 7, 0).getTime() })).toBe('9 Jan 2026');
+  });
+});
+
+describe('postAudienceLine: who a post of the finished workout would reach', () => {
+  test('only an adult whose profile says everyone is told everyone', () => {
+    expect(postAudienceLine({ audience: 'everyone' })).toMatch(/everyone on Community/);
+    for (const audience of ['followers', 'groups', null, undefined]) {
+      expect(postAudienceLine({ audience })).toMatch(/people who follow you/);
+    }
+    expect(postAudienceLine({ audience: 'everyone', isMinor: true })).toMatch(/people who follow you/);
   });
 });

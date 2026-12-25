@@ -391,3 +391,37 @@ describe('a name typed without its punctuation is that name', () => {
     expect(fuzzySearch(items, 'push up', (e) => e.name)[0].name).toBe('Push-Up');
   });
 });
+
+describe('matchRanges: the typed letters, for showing them', () => {
+  const { matchRanges } = require('../exerciseFuzzySearch');
+  const shown = (name, q) => matchRanges(name, q).map(([a, b]) => name.slice(a, b));
+  test('word starts in name order, whatever order they were typed in', () => {
+    expect(shown('Barbell Bench Press', 'press ben')).toEqual(['Ben', 'Press']);
+    expect(shown('Bulgarian Split Squat', 'garian')).toEqual(['garian']);
+  });
+  test('accents do not move the marks', () => {
+    expect(shown('Jalón Pulldown', 'jalon pull')).toEqual(['Jalón', 'Pull']);
+  });
+  test('a typo or another name marks nothing', () => {
+    expect(matchRanges('Back Squat', 'sqaut')).toEqual([]);
+    expect(matchRanges('Romanian Deadlift', 'rdl')).toEqual([]);
+    expect(matchRanges('Romanian Deadlift', '')).toEqual([]);
+  });
+});
+
+describe('otherNamesFor: the other names shown under an exercise title', () => {
+  const { otherNamesFor } = require('../exerciseInstructions');
+  test('scraper notes, a shorter form of the title and another exercise\'s own name are left out', () => {
+    const aliases = ['Face pulls with yellow/green band', 'Leg curl with elastic', 'Leg Curl', 'Lying Leg Curl', 'Row (5kg)', 'Ham Curl (Banded)'];
+    expect(otherNamesFor({ name: 'Band Leg Curl', aliases })).toEqual(['Ham Curl (Banded)']);
+  });
+  test('only tidy ones that differ from the name, three at most', () => {
+    const aliases = ['bench press barbell', 'Flat Barbell Bench Press', 'Jal\u00f3n', 'Flat Bench', 'BB Bench', 'Flat Bench', 'Chest Press', 'Bench'];
+    expect(otherNamesFor({ name: 'Barbell Bench Press', aliases })).toEqual(['Flat Bench', 'BB Bench', 'Chest Press']);
+  });
+  test('a custom exercise, or one with no other name, shows none', () => {
+    expect(otherNamesFor({ name: 'My Press', isCustom: 1, aliases: ['Mine'] })).toEqual([]);
+    expect(otherNamesFor({ name: 'No Such Lift' })).toEqual([]);
+    expect(otherNamesFor(null)).toEqual([]);
+  });
+});

@@ -781,7 +781,14 @@ export async function computeAndLogSessionAdjustments({ userId, workout, exercis
     // so a set never given does not use up this week's one addition. A set the coach takes off still stands: the logger
     // uses the lower of the two counts, and it is there if the full workout is put back.
     const shortened = isShortened(exercises);
-    const decisions = computeSessionAdjustments(input).filter((d) => !(shortened && d.setDelta > 0));
+    // Nor while a new phone is still bringing the history back (sync/historyHold.js): what was trained, and the limits
+    // learned from it, are only partly here. Easing a session and the safety holds stand.
+    // eslint-disable-next-line global-require
+    const hold = require('./sync/historyHold');
+    // The last six weeks are what the volume counts and signals above are read from.
+    const noAdding = shortened || await hold.isHistoryMissing(userId, now - 6 * WEEK_MS, Infinity);
+    const whole = await hold.historyIsWhole(userId);
+    const decisions = computeSessionAdjustments(input).filter((d) => !(d.setDelta > 0 && (noAdding || !whole(d.exerciseId))));
 
     // Log every decision (adjustments AND interesting holds) with exerciseId.
     // Best-effort: a failed write still leaves the in-memory decision driving

@@ -40,13 +40,15 @@ import useTheme from '../hooks/useTheme';
 import { touchTarget } from '../styles/layout';
 import { plural } from '../lib/displayFormat';
 import { shortCap } from '../lib/shortOnTime';
+import { useRestOverSeconds } from '../lib/restOver';
+import { formatSeconds } from '../lib/workoutHelpers';
 
 // The whole bar is the tap target (PressableCard, below), so its height is
 // the platform minimum rather than a magic number.
 const BAR_HEIGHT = touchTarget.minimum;
 
-// Self-subscribing status slot: rest countdown while resting, set progress
-// otherwise, never a timer at 00:00, and never "Set 3 of 2" (past the
+// Self-subscribing status slot: rest countdown while resting, how far over it is once it has run out ("+0:12", as the
+// rest panel writes it, until a set is logged), set progress otherwise, never a timer at 00:00, and never "Set 3 of 2" (past the
 // recommended count it reads plain sets-done; that numbering confusion is
 // the class the founder retired on the Android notification).
 function MiniBarStatus() {
@@ -84,6 +86,7 @@ function MiniBarStatus() {
   // its own resolution the same way), so a logged set must not re-resolve it.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeWorkout?.id]);
+  const over = useRestOverSeconds();
   const target = served?.[exerciseId] ?? recommended;
   // The logger's RestTimer is the other ticker, and it is not mounted after the
   // app is swiped away and reopened: without this the restored countdown stands
@@ -104,6 +107,14 @@ function MiniBarStatus() {
       >
         <Ionicons name="timer-outline" size={13} color={t.colors.primary} />
         <Text style={[styles.statusTimer, { fontSize: t.fontSize.sm, color: t.colors.primary }]}>{`${mins}:${String(secs).padStart(2, '0')}`}</Text>
+      </Animated.View>
+    );
+  }
+  if (over != null) {
+    return (
+      <Animated.View style={styles.statusWrap} accessibilityLabel={`Rest over by ${formatSeconds(over)}`} testID="volyume-minibar-rest-over">
+        <Ionicons name="timer-outline" size={13} color={t.colors.textPrimary} />
+        <Text style={[styles.statusTimer, { fontSize: t.fontSize.sm, color: t.colors.textPrimary }]}>{`+${formatSeconds(over)}`}</Text>
       </Animated.View>
     );
   }

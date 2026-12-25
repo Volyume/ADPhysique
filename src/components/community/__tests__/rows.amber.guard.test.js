@@ -129,6 +129,8 @@ const AMBER_COUNTS = [
   ['PostRow.js', 3], // the ring dot fill, the PR mark's fill, the given-Respect heart (LOC-871: the PR label is ink, amber is never a text colour)
   ['PrivacyReceipt.js', 0], // D221 V7 (lane 2B): the shield glyph is textPrimary, not a permanent amber glyph
   ['ProfileCard.js', 0],
+  ['CommunityAvatar.js', 0], // a photo over the shared mark, no colour of its own
+  ['ProfilePhotoField.js', 0],
   ['ProfileMenuSheet.js', 0],
   ['PresenceBand.js', 0],
   ['ChallengeSheet.js', 0],

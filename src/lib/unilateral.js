@@ -132,6 +132,49 @@ export async function markUnilateralAsked(exerciseId) {
   }
 }
 
+const idList = (raw) => {
+  if (Array.isArray(raw)) return raw;
+  try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+};
+
+/**
+ * This phone's per-side choices joined with the cloud's, exercise by exercise. `base` is what this phone last shared
+ * (null: never). An exercise answered or switched here since then is decided here; every other one is the cloud's.
+ * Lists are stored JSON or arrays; a cloud list that does not exist (null) has nothing to say. Pure.
+ * @param {{ on: {local, cloud, base}, asked: {local, cloud, base} }} lists
+ * @returns {{ on: string[], asked: string[] }}
+ */
+export function mergePerSideChoices({ on, asked }) {
+  const local = { on: new Set(idList(on.local)), asked: new Set(idList(asked.local)) };
+  const base = { on: new Set(idList(on.base)), asked: new Set(idList(asked.base)) };
+  const cloud = { on: idList(on.cloud ?? on.base), asked: idList(asked.cloud ?? asked.base) };
+  const switched = [...local.on, ...base.on].filter((id) => local.on.has(id) !== base.on.has(id));
+  const answered = [...local.asked].filter((id) => !base.asked.has(id));
+  const decidedHere = new Set([...switched, ...answered]);
+  return {
+    on: [...new Set([...cloud.on.filter((id) => !decidedHere.has(id)), ...[...decidedHere].filter((id) => local.on.has(id))])],
+    // An id only leaves this list when its exercise merged into another (moveUnilateralChoice).
+    asked: [...new Set([...cloud.asked.filter((id) => local.asked.has(id) || !base.asked.has(id)), ...local.asked])],
+  };
+}
+
+/**
+ * An exercise's row merged into another id (the same exercise made on two phones, or a retired one): its choice goes
+ * with it. A choice already made for the other id stands. Never throws.
+ */
+export async function moveUnilateralChoice(fromId, toId) {
+  if (!fromId || !toId || fromId === toId) return;
+  try {
+    const [on, asked] = await Promise.all([loadUnilateralExercises(), loadUnilateralAsked()]);
+    if (!on.has(fromId) && !asked.has(fromId)) return;
+    if (on.has(fromId) && !asked.has(toId)) on.add(toId);
+    if (asked.has(fromId)) asked.add(toId);
+    on.delete(fromId);
+    asked.delete(fromId);
+    await AsyncStorage.multiSet([[UNILATERAL_KEY, JSON.stringify([...on])], [UNILATERAL_ASKED_KEY, JSON.stringify([...asked])]]);
+  } catch { /* the choice stays under the old id */ }
+}
+
 const isCustomRow = (row) => Number(row?.isCustom ?? row?.is_custom ?? 0) === 1;
 
 /**

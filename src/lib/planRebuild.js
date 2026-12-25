@@ -710,6 +710,9 @@ function storeProfile() {
 }
 
 async function run(userId, opts) {
+  // Not from part of a history: a restore still running is waited out, and the next open asks again.
+  // eslint-disable-next-line global-require
+  if (await require('./sync/historyHold').planChangeMustWait(userId)) return { status: 'retry', reason: 'restoring' };
   const programme = await getActivePlan(userId);
   if (!programme?.id) return { status: 'none' };
   // D222 phase 6 (R67, founder standing order): a protected programme is

@@ -57,6 +57,8 @@ export const PAUSE_COPY = Object.freeze({
   rowSub: 'Keep logging. Your targets and plan stay as they are until you resume.',
   // At pause time on a cut phase only, so the four-week bound is never a surprise.
   rowSubCut: 'Keep logging. Your targets and plan stay as they are until you resume. On a cut, check-ins restart after four weeks.',
+  // Said with the row, before and during a pause: what happens at the end.
+  rowSubEnd: 'When you resume, your first check-in starts fresh, and the weeks you paused are not counted against you.',
   // Shown under the row only while the pause stands down. Plain, no reason given.
   rowStandsDown: 'Your check-ins carry on for now, so your safety checks keep running.',
   toastOn: 'Coaching paused.',

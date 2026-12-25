@@ -35,7 +35,7 @@
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
 import PressableCard from '../PressableCard';
-import ProfileAvatarMark from '../ProfileAvatarMark';
+import CommunityAvatar from './CommunityAvatar';
 import { spacing, type, colors, circle } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { calendarRelativeLabel } from '../../lib/workoutDate';
@@ -92,7 +92,8 @@ export default function ActivityRow({ item, onPress, inBand = false }) {
       accessibilityLabel={[line, when, item.seen ? null : 'Unread'].filter(Boolean).join('. ')}
     >
       <View style={[styles.row, inBand && styles.inBand]}>
-        <ProfileAvatarMark
+        <CommunityAvatar
+          photo={item.actor?.avatar_photo}
           presetKey={item.actor?.avatar_preset}
           displayName={item.actor?.display_name || item.actor?.handle}
           size={AVATAR}

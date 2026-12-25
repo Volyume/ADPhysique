@@ -25,7 +25,7 @@ import ChipRow from './ChipRow';
 // top-level views of a screen (Community Feed/People/Groups/You, an exercise's Guide/History/Records). Every
 // other use (a time range, a metric, a sort, a single-choice filter, training days, session length) is the kit
 // chip row (ChipRow): equal chips, the house selected edge (no tick on a single choice). Same options, same order, same handler.
-export default function SegmentedControl({ options, value, onChange, accessibilityLabel, equalWidth = true, error = false, variant = 'chips' }) {
+export default function SegmentedControl({ options, value, onChange, accessibilityLabel, equalWidth = true, error = false, variant = 'chips', columns: asked }) {
   // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
   // (defined further down this file, after the frozen `styles` block).
@@ -33,7 +33,7 @@ export default function SegmentedControl({ options, value, onChange, accessibili
   const live = buildLiveStyles(t);
   if (t.redesign && variant !== 'tabs') {
     // A long label beside short ones (equalWidth false) takes two to a line, so no word breaks inside a chip.
-    const columns = !equalWidth && options.length > 3 ? 2 : undefined;
+    const columns = asked ?? (!equalWidth && options.length > 3 ? 2 : undefined);
     return (
       <ChipRow
         options={options}

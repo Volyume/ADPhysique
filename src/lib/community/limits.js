@@ -30,8 +30,12 @@
  * section 10) -- the welcome line, the privacy note and the
  * reporting/blocking copy no longer mention programmes. Same re-consent
  * mechanism as version 2, now gating on "accepted version < 3".
+ *
+ * Version 4 (2026-12-25): the text names the profile photo, that a report on
+ * someone covers it, and that a moderator can remove it. The server follows in
+ * migrate_218, after a build with this number is out.
  */
-export const COMMUNITY_RULES_VERSION = 3;
+export const COMMUNITY_RULES_VERSION = 4;
 
 /**
  * SD-10: a dimension (style, gym, area) is surfaced on the

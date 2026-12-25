@@ -232,9 +232,14 @@ async function readSuppression(userId) {
  */
 export async function computeAndStoreBlockLedger(userId, mesocycleId, { force = false, userProfile = null, tier = 'free' } = {}) {
   try {
+    // A ledger is written once and kept, so it is never judged from part of a restored history.
+    // eslint-disable-next-line global-require
+    const { isHistoryHeld, isBlockHistoryMissing } = require('./sync/historyHold');
+    if (await isHistoryHeld(userId)) return null;
     const mesos = await getAllMesocyclesForUser(userId);
     const meso = mesos.find((m) => m.id === mesocycleId);
     if (!meso) return null;
+    if ((force || !meso.blockLedger) && await isBlockHistoryMissing(userId, meso)) return null;
     const blockStart = toMs(meso.startDate);
     const blockWeeks = meso.plannedWeeks ?? meso.durationWeeks ?? 5;
     if (blockStart == null || !(blockWeeks >= 2)) return null;
@@ -852,6 +857,9 @@ export async function buildLearnedSeedRangesForActivation(userId, { userProfile 
   // stays an accepted (unused-here) option only for the pass-through call
   // to getAdaptedLandmarks below.
   if (!userId) return null;
+  // Nothing is learned from the part of a history a new phone has so far. setActivePlan refuses the activation itself.
+  // eslint-disable-next-line global-require
+  if (await require('./sync/historyHold').planChangeMustWait(userId)) return null;
   try {
     // CC30 (section 33.4): stale eligibility self-corrects at the durable
     // decision doors, before any ledger entry is consulted.
@@ -925,6 +933,8 @@ export async function buildLearnedSeedRangesForActivation(userId, { userProfile 
 }
 
 export async function buildSeedRangesForNextBlock(userId, { intent = 'adjust', userProfile = null, tier = 'free' } = {}) {
+  // eslint-disable-next-line global-require
+  if (await require('./sync/historyHold').planChangeMustWait(userId)) return null; // as above
   try {
     // C6 P9-01 (D97): judge any switched-away finished blocks first, so
     // the replay below reads the user's WHOLE history.

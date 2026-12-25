@@ -167,6 +167,8 @@ export default function VolyumeChart({
   // session. The hold-and-drag scrub keeps working: a tap is shorter than the
   // 300 ms hold, so the two gestures never both fire.
   onPointPress = null,
+  // Writes each value-axis label (before `yAxisSuffix`), for a unit that is not one plain number (stones and pounds).
+  formatAxisLabel = null,
 }) {
   const t = useTheme();
   // CP-10 stage 4: an explicit prop always wins; an omitted prop falls back
@@ -224,7 +226,7 @@ export default function VolyumeChart({
         const vals = Array.isArray(yTicks)
           ? yTicks.filter((tv) => Number.isFinite(tv) && tv >= min && tv <= max)
           : ticks(min, max, sections);
-        const fmt = axisLabelFormatter(vals, max - min);
+        const fmt = formatAxisLabel ?? axisLabelFormatter(vals, max - min);
         return vals.map((tv) => textWidth(`${fmt(tv)}${yAxisSuffix}`, labelSize));
       })())) + 12,
     )
@@ -441,7 +443,7 @@ export default function VolyumeChart({
       .filter((tv) => Number.isFinite(tv) && tv >= min && tv <= max)
       .map((tv) => ({ tv, y: baselineY - scale(tv, min, max, 0, box.height) }))
     : tickVals.map((tv, i) => ({ tv, y: baselineY - (box.height * i) / sections }));
-  const axisLabel = axisLabelFormatter(rules.map((r) => r.tv), span);
+  const axisLabel = formatAxisLabel ?? axisLabelFormatter(rules.map((r) => r.tv), span);
 
   // Redesign: a day label is drawn only if it does not touch the one drawn
   // before it (a 6 px gap), so two labels never overprint each other. The
@@ -470,7 +472,9 @@ export default function VolyumeChart({
   const active = activeIndex >= 0 && activeIndex < points.length ? points[activeIndex] : null;
   const tip = active && formatTooltip ? formatTooltip(activeIndex) : null;
   const TIP_W = 132;
-  const tipLeft = active ? Math.max(0, Math.min(width - TIP_W, active.x - TIP_W / 2)) : 0;
+  // A longer second line (a date with stones and pounds) widens the card instead of being cut off.
+  const tipW = tip?.sub ? Math.min(width, Math.max(TIP_W, Math.ceil(textWidth(tip.sub, t.type?.caption?.fontSize ?? 12)) + 20)) : TIP_W;
+  const tipLeft = active ? Math.max(0, Math.min(width - tipW, active.x - tipW / 2)) : 0;
 
   const chart = (
     <View
@@ -582,7 +586,7 @@ export default function VolyumeChart({
 
       {/* Tooltip card (RN overlay, easier to style than SVG text) */}
       {tip ? (
-        <View style={[styles.tooltip, live.tooltip, { left: tipLeft, width: TIP_W }]} pointerEvents="none">
+        <View style={[styles.tooltip, live.tooltip, { left: tipLeft, width: tipW }]} pointerEvents="none">
           <Text style={[styles.tooltipTitle, live.tooltipTitle]} numberOfLines={1}>{tip.title}</Text>
           {tip.sub ? <Text style={[styles.tooltipSub, live.tooltipSub]} numberOfLines={1}>{tip.sub}</Text> : null}
         </View>

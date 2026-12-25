@@ -41,6 +41,25 @@ export const WEIGHT_WINDOWS = Object.freeze([
   { key: 'Y',  label: '1 year',  days: 365 },
 ]);
 
+// The weight chart also offers the whole history. A separate list, so the four dated windows above stay the ones
+// the opening choice widens through; "All" is only ever chosen by the person (or kept from their last choice).
+// `days` is far past any log, so every weigh-in falls inside it.
+export const ALL_WINDOW_KEY = 'ALL';
+export const WEIGHT_CHART_WINDOWS = Object.freeze([
+  ...WEIGHT_WINDOWS,
+  { key: ALL_WINDOW_KEY, label: 'All', days: 36500 },
+]);
+
+// The most points the weight chart draws over a long history.
+export const MAX_CHART_POINTS = 180;
+
+/** An evenly spread sample of at most `max` rows, always holding the first and the last. */
+export function thinForDrawing(rows, max = MAX_CHART_POINTS) {
+  if (!Array.isArray(rows) || rows.length <= max || max < 2) return rows;
+  const step = (rows.length - 1) / (max - 1);
+  return Array.from({ length: max }, (_, i) => rows[Math.round(i * step)]);
+}
+
 // D214 addendum 9 (census H4, 6.3): the volume trend card's chips read in words,
 // "4 weeks" "8 weeks" "3 months" "6 months", the way the weight chart's do
 // (WEIGHT_WINDOWS above). The KEYS are unchanged: the person's chosen window is

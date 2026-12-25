@@ -90,3 +90,13 @@ test('with no profile read there is nothing to answer on', async () => {
   expect(tree.root.findAll((n) => n.type === 'chip-row' && n.props.accessibilityLabel === COPY.pregnancyLabel)).toHaveLength(0);
   expect(medicine().props.disabled).toBe(true);
 });
+
+// A pause starts only from a tap on the control that names it: arriving at the page, however, pauses nothing.
+test('arriving at the pause section pauses nothing', async () => {
+  useAppStore.setState({ user: { id: 'u1' }, userProfile: { ...PROFILE, firstName: 'Alex' }, saveLocalProfile });
+  await act(async () => {
+    tree = renderer.create(<SettingsCoachingScreen navigation={{ navigate() {}, goBack() {} }} route={{ params: { section: 'pause', pauseNow: true } }} />);
+  });
+  await act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); });
+  expect(saveLocalProfile).not.toHaveBeenCalled();
+});

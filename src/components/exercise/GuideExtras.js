@@ -1,6 +1,7 @@
 /**
  * GuideExtras: what the Guide tab of the exercise detail adds below the instructions, moved here, behaviour
  * unchanged, from the old Exercise detail screen when the app's two exercise screens became one:
+ *   - "Muscles worked": the app's body figure, the main muscle lit strongly and the others lightly;
  *   - "Ways to set this up": adapted setup guidance (gap-closure Phase G, GC-D9), setup and access only, never
  *     technique coaching and never clinical;
  *   - "Similar exercises": rows that open that exercise (ranked by swapEngine, through the capability resolver and an
@@ -16,8 +17,10 @@ import Button from '../Button';
 import SectionLabel from '../SectionLabel';
 import { appAlert } from '../AppAlert';
 import ExerciseThumb from '../ExerciseThumb';
+import BodyDiagramHeatmap, { BODY_FIGURE } from '../BodyDiagramHeatmap';
+import useTheme from '../../hooks/useTheme';
 import { useToast } from '../Toast';
-import { redesignTokens } from '../../styles/theme';
+import { redesignTokens, withAlpha, alpha } from '../../styles/theme';
 import { RowPanel, DetailRow, FactRow, Disclosure } from './DetailParts';
 import { sentenceCase, scoreWords } from './detailFormat';
 import { adaptedSetupFor } from '../../lib/exercise/adaptedSetup';
@@ -33,6 +36,41 @@ import useAppStore from '../../store/useAppStore';
 import { logError } from '../../lib/errorLog';
 
 const S = redesignTokens.space;
+
+// Read at draw time: a suite that stubs the figure component need not stub its paths.
+const figureKeys = () => new Set([...(BODY_FIGURE?.front.muscles ?? []), ...(BODY_FIGURE?.back.muscles ?? [])].map(([key]) => key));
+const muscleKey = (m) => String(m?.muscle ?? m ?? '').toLowerCase();
+
+/** The body figure with this exercise's muscles lit, spoken in words. Nothing when the figure draws none of them. */
+function MusclesWorked({ exercise }) {
+  const t = useTheme();
+  const main = muscleKey(exercise.primaryMuscle);
+  const others = (Array.isArray(exercise.secondaryMuscles) ? exercise.secondaryMuscles : [])
+    .map(muscleKey)
+    .filter((key) => key && key !== main);
+  const drawn = figureKeys();
+  const lit = [main, ...others].filter((key) => drawn.has(key));
+  if (!lit.length) return null;
+  const paint = Object.fromEntries(lit.map((key) => [key, {
+    color: key === main ? t.colors.primary : withAlpha(t.colors.primary, alpha.mid),
+  }]));
+  const words = (keys) => keys.map((key) => muscleDisplayName(key).toLowerCase()).join(', ');
+  const label = [
+    'Muscles worked, front and back.',
+    main ? `Main muscle: ${words([main])}.` : '',
+    others.length ? `Also works: ${words(others)}.` : '',
+  ].filter(Boolean).join(' ');
+  return (
+    <View style={styles.section}>
+      <SectionLabel variant="title" heading>Muscles worked</SectionLabel>
+      <RowPanel padded>
+        <View style={styles.figure}>
+          <BodyDiagramHeatmap compact volumeByMuscle={paint} compactLabel={label} />
+        </View>
+      </RowPanel>
+    </View>
+  );
+}
 
 /** Substitutes for an exercise, best first (at most four). Empty on any failure: this surface is navigation only. */
 async function loadSubstitutes(ex) {
@@ -162,6 +200,8 @@ export default function GuideExtras({ exercise, navigation, canDelete = true }) 
 
   return (
     <View>
+      <MusclesWorked exercise={exercise} />
+
       {adaptedLines.length > 0 ? (
         <View style={styles.section}>
           <SectionLabel variant="title" heading>Ways to set this up</SectionLabel>
@@ -238,5 +278,6 @@ export default function GuideExtras({ exercise, navigation, canDelete = true }) 
 const styles = StyleSheet.create({
   section: { marginTop: S.xl, gap: S.sm },
   prose: { gap: S.md },
+  figure: { width: '100%', maxWidth: 320, alignSelf: 'center' },
   loadNote: { paddingVertical: S.sm },
 });

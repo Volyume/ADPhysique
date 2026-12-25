@@ -193,6 +193,18 @@ export function smartWarmup({ kind = 'weight_reps', workingKg, reps = null, exer
 
 const figure = (kg, unit) => weightFigure(loadFigure(kg, unit), unit === 'lbs' ? 1 : 2);
 
+/**
+ * A warm-up row's share of the working weight it leads up to: "50% of 60 kg". Worked from the weight actually on the row,
+ * after plate and rack rounding, so the two figures always agree. Null where a share says nothing: no weight on the row
+ * (bodyweight, reps only, not yet typed), no working weight, a row that reaches it, or an assistance machine.
+ */
+export function warmupShareText({ weightKg, targetKg, unit = 'kg', assisted = false } = {}) {
+  const weight = positive(weightKg);
+  const target = positive(targetKg);
+  if (assisted || !weight || !target || weight >= target) return null;
+  return `${Math.round((weight / target) * 100)}% of ${showLoad(target, unit)}`;
+}
+
 /** The steps as figures in the gym unit: "20, 40, 60 kg". Blank rows the person has yet to fill in are left out. */
 export function warmupStepsText(weights, unit = 'kg') {
   const loads = (weights || []).filter((w) => w !== '' && w != null && Number.isFinite(Number(w))).map(Number);

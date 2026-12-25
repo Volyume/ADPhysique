@@ -71,7 +71,7 @@ import {
 import { shareSetRows } from '../lib/shareCard/musclesTrained';
 import { pastWorkoutPRs } from '../lib/pastWorkoutPRs';
 import {
-  personalBestRows, comparisonCopy, pastSessionTitle, sessionDateText,
+  personalBestRows, comparisonCopy, pastSessionTitle, sessionDateText, postAudienceLine,
 } from '../lib/pastSessionSummary';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -641,7 +641,9 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
         const member = !!me && hasProfile(me);
         setCommunityMember(member);
         if (!member) { setAmbientOutcome({ created: 0, queued: 0, skipped: 'no_profile' }); return; }
-        if (!share.share_sessions) { setAmbientOutcome({ created: 0, queued: 0, skipped: 'sharing_off' }); return; }
+        // Who a post of this workout would reach, for the quiet line under the headline numbers.
+        const reach = { audience: me.sessions_audience ?? null, isMinor: !!me.is_minor };
+        if (!share.share_sessions) { setAmbientOutcome({ created: 0, queued: 0, skipped: 'sharing_off', ...reach }); return; }
         // D228 item 1 (option B). The order below is the law: the calm / open
         // ED flag gate FIRST (it decides before anything is asked or posted;
         // a gate that cannot answer is closed), then the person's one-time
@@ -657,7 +659,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           // Founder order 2026-10-17: no pop-up. Unconfirmed: nothing is
           // posted and nothing is asked; the outcome is recorded silently.
           // Posting a session to Community happens from the share screen.
-          setAmbientOutcome({ created: 0, queued: 0, skipped: 'not_confirmed' });
+          setAmbientOutcome({ created: 0, queued: 0, skipped: 'not_confirmed', ...reach });
           return;
         }
         await runAmbientPublish();
@@ -1942,7 +1944,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     if (ambientOutcome.queued > 0) {
       return {
         title: 'Shares to Community when you are back online',
-        sub: 'It goes up on its own. Nothing to redo.',
+        sub: `It goes up on its own. Nothing to redo. ${sessionsSharingSentence(true, ambientOutcome.sessionAudience ?? 'followers')}`,
         action: null,
         link: null,
       };
@@ -1969,7 +1971,12 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // LOC-868 (piece 11): the title and eyebrow. A fresh finish is titled
   // "Workout complete" under its routine's name; a past session is titled by
   // its own name and dated, with no success tick (F-227).
-  const headerTitle = readOnly ? pastSessionTitle(routineName, startedAt ?? endedAt) : 'Workout complete';
+  // History sends the title its row shows (`sessionTitle`); other doors keep the routine's name or the time of day.
+  const headerTitle = readOnly ? (route.params?.sessionTitle || pastSessionTitle(routineName, startedAt ?? endedAt)) : 'Workout complete';
+  // A member whose finished workout was not posted on its own is told, in one quiet line, who a post of it would reach.
+  const audienceLine = communityMember && ['sharing_off', 'not_confirmed'].includes(ambientOutcome?.skipped)
+    ? postAudienceLine(ambientOutcome)
+    : null;
   const eyebrowText = readOnly ? sessionDateText({ startedAt, endedAt }) : routineName;
   const sessionState = needsSessionLoad && !sessionReady ? sessionLoadState : null;
 
@@ -2223,6 +2230,10 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
               ) : null}
             </Card>
           </RevealSection>
+        ) : null}
+
+        {!readOnly && workoutId && calmKnown && !calmSuppressed && audienceLine ? (
+          <Type role="detail" tone="muted" paragraph testID="summary-share-audience">{audienceLine}</Type>
         ) : null}
 
         {/* Communities revamp phase 3 (spec section 1, Q2; lead ruling,

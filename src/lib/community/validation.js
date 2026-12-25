@@ -89,6 +89,9 @@ export const POST_PAYLOAD_KEYS = Object.freeze({
   session: Object.freeze([
     'sessionName', 'workingSets', 'duration', 'tonnage', 'exerciseCount',
     'exercises', 'prCount', 'topSet', 'intensityTier', 'units', 'planName', 'date',
+    // Owner ruling 2026-12-25 (amends CR-05, migrate_216): one `{ id, sets }` per
+    // name in `exercises`, same order. A count of working sets, never a weight or reps.
+    'exerciseSets',
   ]),
   block: Object.freeze([
     'planName', 'weeks', 'sessions', 'sessionsPerWeek', 'completedAt', 'lifts',

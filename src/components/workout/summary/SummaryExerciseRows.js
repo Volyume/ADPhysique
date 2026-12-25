@@ -11,11 +11,14 @@
  *
  * Names and lines wrap whole; nothing here has a fixed height or a line cap.
  */
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
 import SetLockup from '../../SetLockup';
+import ExerciseThumb from '../../ExerciseThumb';
+import { getExerciseLookup } from '../../../lib/database';
 import { Divider } from '../../Page';
 import useTheme from '../../../hooks/useTheme';
 import { designRole } from '../../../styles/designRole';
@@ -61,12 +64,29 @@ function Lines({ exercise, units, setStyle }) {
 /**
  * @param {{ exercises: Array<object>, units: string, onOpenExercise?: (exerciseId: string) => void }} props
  */
+/** The library rows behind a session's exercises, for their stills. Null until read, or when the read fails. */
+function useLookup() {
+  const [lookup, setLookup] = useState(null);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const read = await getExerciseLookup();
+        if (live) setLookup(read ?? null);
+      } catch (_) { /* the rows keep their placeholder */ }
+    })();
+    return () => { live = false; };
+  }, []);
+  return lookup;
+}
+
 const NAME_SLOP = { top: (touchTarget.minimum - 20) / 2, bottom: (touchTarget.minimum - 20) / 2, left: 0, right: 0 };
 
 export default function SummaryExerciseRows({ exercises, units, onOpenExercise }) {
   const t = useTheme();
   const setStyle = designRole('valueSmall', t.colors.textPrimary).style;
   const list = Array.isArray(exercises) ? exercises : [];
+  const lookup = useLookup();
   return (
     <View>
       {list.map((ex, i) => {
@@ -76,6 +96,8 @@ export default function SummaryExerciseRows({ exercises, units, onOpenExercise }
           <View key={key}>
             {i > 0 ? <Divider /> : null}
             <View style={styles.block}>
+              <ExerciseThumb exercise={lookup?.get?.(ex.exerciseId) ?? null} />
+              <View style={styles.body}>
               {onOpenExercise && ex.exerciseId ? (
                 <Press
                   label={`See progress for ${ex.name}`}
@@ -88,6 +110,7 @@ export default function SummaryExerciseRows({ exercises, units, onOpenExercise }
                 </Press>
               ) : <View style={styles.nameRow}>{heading}</View>}
               <Lines exercise={ex} units={units} setStyle={setStyle} />
+              </View>
             </View>
           </View>
         );
@@ -97,7 +120,9 @@ export default function SummaryExerciseRows({ exercises, units, onOpenExercise }
 }
 
 const styles = StyleSheet.create({
-  block: { paddingVertical: spacing.sm, gap: spacing.xs },
+  // The still stands beside the name and its sets, so the name row keeps its height.
+  block: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.md, paddingVertical: spacing.sm },
+  body: { flex: 1, minWidth: 0, gap: spacing.xs },
   // Design audit 2026-12-19 (#64): one sets list. The name row is the same height whether it opens the exercise (a past
   // session) or not (a fresh finish); the touch target reaches 48 dp through its slop, not a taller row.
   nameRow: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.md },

@@ -99,3 +99,32 @@ export function topSetOf(sets = []) {
   }
   return top;
 }
+
+/**
+ * More suggestions from the same ranking, after a plan's own check has removed some of the first ones: what is already
+ * offered stays as it is, and `wide` (the whole library, ranked) fills the places left, close swaps first come.
+ */
+export function topUpSuggestions({ original, offered = [], wide = [], allowed = null, limit = 8 }) {
+  const shown = new Set(offered.map((c) => c?.exercise?.id));
+  const more = fillSuggestions({
+    original, wide: wide.filter((c) => !shown.has(c?.exercise?.id)), allowed, limit: Math.max(0, limit - offered.length),
+  });
+  return [...offered, ...more];
+}
+
+/**
+ * The person's recently used lifts that are valid swaps here, most recent first. `exercises` is what the sheet would let
+ * them pick at all (their limits and set-asides already applied); this keeps the close ones that fit their equipment and
+ * are not suggested above. `allowed` (a plan's check, which costs more) is asked last, and only until the list is full.
+ */
+export function recentSwaps({ original, exercises = [], recentIds = [], excludeIds = [], equipment = null, allowed = null, limit = 5 }) {
+  const byId = new Map(exercises.map((e) => [String(e.id), e]));
+  const skip = new Set([original?.id, ...excludeIds].map(String));
+  const out = [];
+  for (const id of recentIds) {
+    if (out.length >= limit) break;
+    const e = skip.has(String(id)) ? null : byId.get(String(id));
+    if (e && isCloseSwap(original, e) && fitsEquipment(e, equipment) && (!allowed || allowed(e))) out.push(e);
+  }
+  return out;
+}

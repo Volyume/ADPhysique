@@ -35,6 +35,7 @@
  * rate, gate or threshold did.
  */
 import { BODY_METRICS_FLAG_LINE } from './bodyMetricsPolicy';
+import { MAX_SAFE_LOSS_RATE } from './nutritionEngine';
 
 // State by number of morning-weight entries (matches the blueprint's
 // state ladder). State 0 means the card does not render at all.
@@ -122,6 +123,48 @@ export function coachVerdictInsight(coachVerdict, nowMs = Date.now()) {
   // goal is slower; on a bulk (goal above zero) a rate above the goal is faster.
   const faster = sign > 0 ? dir > 0 : dir < 0;
   return faster ? 'Moving faster than planned.' : 'Moving slower than planned.';
+}
+
+/**
+ * Said instead of a direction while there is too little to read one, with its
+ * denominator: "Not enough weigh-ins yet to show which way your weight is going: 3 of 7."
+ */
+export function notEnoughForDirectionLine(twoWeek) {
+  const count = Number(twoWeek?.count) || 0;
+  if (count >= DIRECTION_MIN_POINTS) {
+    const span = Math.max(0, Math.floor(Number(twoWeek?.spanDays) || 0));
+    return `Not enough time yet to show which way your weight is going: your weigh-ins cover ${Math.min(span, DIRECTION_MIN_SPAN_DAYS)} of ${DIRECTION_MIN_SPAN_DAYS} days.`;
+  }
+  return `Not enough weigh-ins yet to show which way your weight is going: ${count} of ${DIRECTION_MIN_POINTS}.`;
+}
+
+/** A saved pace smaller than this (kg a week) is a plan to hold weight. */
+export const PLAN_HOLDS_RATE_KG = 0.05;
+
+/**
+ * With no weekly coach verdict, how the weight is doing against the saved plan,
+ * in the coach verdict's own sentences (coachVerdictInsight), so Progress and
+ * Body metrics say the same words. The two-week pace is read against the plan's
+ * pace inside the coach's on-target band (weeklyCoach.js, per cent of body
+ * weight a week). Null without a plan, and whenever the weight is falling
+ * faster than the safe rate. The caller passes no plan wherever a verdict is
+ * withheld.
+ *
+ * @returns {?string}
+ */
+export function planVerdictLine({ twoWeek, weeklyChange = null, trendKg, plannedRate = null } = {}) {
+  const bw = Number(trendKg);
+  if (!(bw > 0) || plannedRate == null || !Number.isFinite(Number(plannedRate))) return null;
+  const fastest = Math.min(Number(twoWeek?.ratePerWeek) || 0, Number(weeklyChange) || 0);
+  if (-fastest / bw > MAX_SAFE_LOSS_RATE) return null;
+  if (!twoWeek?.enough) return notEnoughForDirectionLine(twoWeek);
+  const planned = Math.abs(Number(plannedRate)) < PLAN_HOLDS_RATE_KG ? 0 : Number(plannedRate);
+  const band = Math.max(0.2 * Math.abs(planned) + 0.0005 * bw, 0.0015 * bw);
+  const diff = twoWeek.ratePerWeek - planned;
+  const sign = Math.sign(planned);
+  let goalPhase = 'maint';
+  if (sign) goalPhase = sign < 0 ? 'mild_cut' : 'mild_bulk';
+  return coachVerdictInsight({ onTarget: Math.abs(diff) <= band, direction: Math.sign(diff), goalPhase });
 }
 
 // ─── D214 addendum 4: the display readings ──────────────────────────────────
@@ -314,7 +357,7 @@ function stepTrendLineFor(stepTrend) {
 
 export function deriveWeightTrend({
   ewmaData, weeklyChange, adaptiveBurn, edFlagOpen = false, stepTrend = null, intakeDaysLogged = 0, calm = false,
-  coachVerdict = null, lastWeighInMs = null, nowMs = Date.now(),
+  coachVerdict = null, lastWeighInMs = null, nowMs = Date.now(), plannedRate = null,
 } = {}) {
   const hasAnyWeighIn = (Array.isArray(ewmaData) && ewmaData.length > 0)
     || (Number.isFinite(lastWeighInMs) && lastWeighInMs > 0);
@@ -380,8 +423,13 @@ export function deriveWeightTrend({
   // direction from; the calm, flag and lapsed branches never carry it.
   const twoWeek = twoWeekTrend(data, nowMs);
 
+  // A fresh coach verdict is the only verdict; the plan is read only without one.
+  const coachLine = coachVerdictInsight(coachVerdict, nowMs);
+  const plan = coachLine ? null : plannedRate;
+
   // State 1: too little data to interpret. Compact prompt, no number, no maths.
   if (state === 1) {
+    const shortLine = `Not enough weigh-ins yet to show which way your weight is going: ${n} of ${DIRECTION_MIN_POINTS}.`;
     return {
       render: true,
       state,
@@ -396,7 +444,8 @@ export function deriveWeightTrend({
         ? ED_KEPT_INSIGHT
         // Body metrics draws a trend figure and line well before this, so what waits for the
         // count is the direction; said in Body metrics' own words (notEnoughForDirectionLine).
-        : `Not enough weigh-ins yet to show which way your weight is going: ${n} of ${DIRECTION_MIN_POINTS}.`,
+        : shortLine,
+      planLine: !edFlagOpen && plan != null ? shortLine : null,
       maintenance: null,
       edFlagOpen: !!edFlagOpen,
     };
@@ -434,6 +483,8 @@ export function deriveWeightTrend({
   const hasMaintenance = confidence !== 'insufficient_data'
     && Number.isFinite(adaptiveBurn?.adjustedTDEE) && adaptiveBurn.adjustedTDEE > 0;
 
+  const planLine = planVerdictLine({ twoWeek, weeklyChange, trendKg: ewmaNow, plannedRate: plan });
+
   // States 2: enough for a line, not yet for a verdict or an estimate.
   if (state === 2) {
     return {
@@ -443,7 +494,8 @@ export function deriveWeightTrend({
       hasSparkline: true,
       showRate: false,
       dot: 'neutral',
-      insight: 'Your trend is still taking shape. It becomes clearer with each weigh-in.',
+      insight: planLine ?? 'Your trend is still taking shape. It becomes clearer with each weigh-in.',
+      planLine,
       twoWeek,
       maintenance: hasMaintenance
         ? { kcal: adaptiveBurn.adjustedTDEE, label: confidenceLabel(confidence, weeks, intakeDaysLogged, adaptiveBurn?.source), weeks }
@@ -463,10 +515,11 @@ export function deriveWeightTrend({
   // D214 (PR-4): the coach's own verdict leads when it is fresh; the
   // actual-against-expected comparison and the "updated" sentence remain the
   // fallbacks for a week with no verdict.
-  const coachLine = coachVerdictInsight(coachVerdict, nowMs);
   let insight;
   if (coachLine) {
     insight = coachLine;
+  } else if (planLine) {
+    insight = planLine;
   } else if (!hasComparison) {
     insight = directionInsight(twoWeek);
   } else if (!diverging) {
@@ -489,8 +542,10 @@ export function deriveWeightTrend({
     showRate: true,
     weeklyChange: Number.isFinite(weeklyChange) ? weeklyChange : null,
     twoWeek,
-    dot: coachLine ? (coachVerdict.onTarget ? 'onTrack' : 'watch') : (diverging ? 'watch' : 'onTrack'),
+    dot: coachLine ? (coachVerdict.onTarget ? 'onTrack' : 'watch')
+      : ((planLine ? !/planned rate|as planned/.test(planLine) : diverging) ? 'watch' : 'onTrack'),
     insight,
+    planLine,
     pillarFigure: true,
     maintenance: hasMaintenance
       ? { kcal: adaptiveBurn.adjustedTDEE, label: confidenceLabel(confidence, weeks, intakeDaysLogged, adaptiveBurn?.source), weeks }

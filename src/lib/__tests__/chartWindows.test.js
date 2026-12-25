@@ -1,6 +1,8 @@
 import {
   TREND_WINDOWS,
   WEIGHT_WINDOWS,
+  WEIGHT_CHART_WINDOWS,
+  thinForDrawing,
   VOLUME_WINDOWS,
   DEFAULT_WINDOW_KEY,
   windowByKey,
@@ -334,4 +336,19 @@ describe('weightTakeaway: the steady amount', () => {
     expect(s).toMatch(/held steady/);
   });
   test('the amount floor is half a kilo', () => { expect(STEADY_AMOUNT_KG).toBe(0.5); });
+});
+
+describe('chartWindows: the whole history on the weight chart', () => {
+  test('"All" follows the four dated windows, which are unchanged', () => {
+    expect(WEIGHT_CHART_WINDOWS.map((w) => w.label)).toEqual(['1 month', '3 months', '6 months', '1 year', 'All']);
+  });
+
+  test('a long history is sampled evenly, first and last kept; a short one is left alone', () => {
+    const rows = Array.from({ length: 1000 }, (_, i) => i);
+    const drawn = thinForDrawing(rows, 100);
+    expect(drawn).toHaveLength(100);
+    expect([drawn[0], drawn[99]]).toEqual([0, 999]);
+    expect(new Set(drawn).size).toBe(100);
+    expect(thinForDrawing([1, 2, 3], 100)).toEqual([1, 2, 3]);
+  });
 });

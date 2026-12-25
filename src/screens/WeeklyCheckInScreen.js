@@ -11,7 +11,7 @@ import useAppStore from '../store/useAppStore';
 import { pregnancyIn } from '../lib/bodyAnswers';
 import { useShallow } from 'zustand/react/shallow';
 import { formatBodyWeightShort } from '../lib/units';
-import { computeEWMA, getLatestEwma, getEwmaSevenDaysAgo } from '../lib/weeklyCoach';
+import { computeEWMA, getLatestEwma, getEwmaSevenDaysAgo, parseNoteFlags } from '../lib/weeklyCoach';
 import {
   saveWeeklyCheckin,
   getLatestCheckin,
@@ -54,6 +54,7 @@ import { readWeekChangedDue } from '../lib/bestCoach/reads';
 import Button, { TextAction } from '../components/Button';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import CoachingPausedCard from '../components/CoachingPausedCard';
+import WeekDifferentOffer from '../components/checkin/WeekDifferentOffer';
 import useCoachingPause, { useResumeCoaching } from '../hooks/useCoachingPause';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
@@ -83,6 +84,9 @@ import { useToast } from '../components/Toast';
 // answer that has always meant "add the set" (recordAuthoredLegsAnswer 'yes' -> authoredCoach's +1 quad and hamstring
 // set, once a block), so the stored value and the coaching are unchanged; only the words are. The question is asked when
 // NEXT week is a Growth week and a "yes" adds the sets to that week (authoredLegsQuestionDue), so it says exactly that.
+// What a typed note does (weeklyCoach.js parseNoteFlags and assessDataConfidence); anything else is for the person.
+export const NOTE_HINT = 'Optional. Illness or an injury stops your coach adding sets. Any note marks the week as unusual, so your coach reads it with less certainty.';
+
 export const LEGS_QUESTION = 'Do you want more quad and hamstring work in your next Growth week?';
 export const LEGS_QUESTION_HINT = 'If you do, your plan adds 1 set each to quads and hamstrings, once a block';
 
@@ -1546,7 +1550,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
 
 
   const weekChangedQuestion = weekChangedDue ? (
-    <Question label={WEEK_CHANGED_QUESTION} hint={WEEK_CHANGED_HINT}>
+    <Question label={WEEK_CHANGED_QUESTION} hint={`${WEEK_CHANGED_HINT} Yes can hold off a calorie cut for one week.`}>
       <Choices
         options={[
           { value: 'no', label: 'No' },
@@ -1569,11 +1573,11 @@ export default function WeeklyCheckInScreen({ navigation }) {
           <Choices options={ENERGY_OPTIONS} value={energyScore} onChange={setEnergyScore} label="Energy and motivation this week" />
         </Question>
 
-        <Question label="Stress level this week" hint="Work, life, family, anything outside the gym">
+        <Question label="Stress level this week" hint="Work, life, family, anything outside the gym. High stress can stop your coach adding sets.">
           <Choices options={STRESS_OPTIONS} value={stressScore} onChange={setStressScore} label="Stress level this week" />
         </Question>
 
-        <Question label="Average sleep hours" hint="Optional">
+        <Question label="Average sleep hours" hint="Optional. Short sleep can stop your coach adding sets.">
           <TextField
             containerStyle={styles.shortFieldContainer}
             value={sleepHours}
@@ -1749,7 +1753,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
         </Question>
 
         {sorenessScore !== null && sorenessScore >= 2 && (
-          <Question label="Which muscles?" hint="Tap any that feel sore or fatigued (optional)">
+          <Question label="Which muscles?" hint="Tap any that feel sore or fatigued (optional). Your coach adds no sets to the ones you pick.">
             <View style={styles.muscleChipGrid}>
               {[
                 'Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps',
@@ -1783,9 +1787,9 @@ export default function WeeklyCheckInScreen({ navigation }) {
               : 'How did you get on training around your temporary change?'}
             hint={episodeOverdue
               ? (episodeSubject
-                ? `You thought you would be back to ${episodeSubject} by about now. When you are ready, you can end this under Injuries and limitations and everything comes back.`
-                : 'This has been going longer than you expected. If you are done with it, you can end it under Injuries and limitations.')
-              : undefined}
+                ? `You thought you would be back to ${episodeSubject} by about now. When you are ready, you can end this under Injuries and limitations and everything comes back. Your answer here does not change your plan.`
+                : 'This has been going longer than you expected. If you are done with it, you can end it under Injuries and limitations. Your answer here does not change your plan.')
+              : 'Your answer changes what your coach says about it, not your plan.'}
           >
             <Choices
               options={[
@@ -1799,7 +1803,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
             />
           </Question>
         ) : (
-          <Question label="Any joint or tendon pain?" hint="Joints and tendons, not normal muscle soreness">
+          <Question label="Any joint or tendon pain?" hint="Joints and tendons, not normal muscle soreness. Yes stops your coach adding sets.">
             <Choices
               options={[
                 { value: 'no', label: 'No' },
@@ -1827,7 +1831,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
           </Question>
         ) : null}
 
-        <Question label="Anything else to flag?" hint="Illness, travel, big life stress, anything unusual (optional)">
+        <Question label="Anything else to flag?" hint={withholdWeight || quiet ? NOTE_HINT : `${NOTE_HINT} Illness also holds off a calorie cut, and with fewer than 5 morning weights any note keeps your calorie target the same.`}>
           <TextField
             containerStyle={styles.notesFieldContainer}
             fieldStyle={styles.notesField}
@@ -1842,6 +1846,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
             returnKeyType="default"
           />
           <Type role="detailSmall" tone="muted" style={styles.charCount}>{notes.length}/280</Type>
+          {parseNoteFlags(notes).travel ? <WeekDifferentOffer navigation={navigation} /> : null}
         </Question>
       </>
     );
@@ -1987,7 +1992,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
             full form; skipped during an active injury episode, exactly as
             the full form replaces it there. */}
         {!hasActiveEpisode && (
-          <Question label="Any joint or tendon pain?" hint="Joints and tendons, not normal muscle soreness">
+          <Question label="Any joint or tendon pain?" hint="Joints and tendons, not normal muscle soreness. Yes stops your coach adding sets.">
             <Choices
               options={[
                 { value: 'no', label: 'No' },
@@ -2143,7 +2148,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
       {/* LOC-1205 (F-066): an early check-in is allowed, said once and calmly; there is no gate page and no second tap. */}
       {earlyReason ? (
         <Type role="body" tone="muted" style={styles.earlyNote} testID="checkin-early-note">
-          {earlyCheckinNote(earlyReason, { dayName: DAYS_FULL[checkinDayNum], minWeighIns: MIN_WEIGH_INS, firstCheckinMinDays: FIRST_CHECKIN_MIN_DAYS })}
+          {earlyCheckinNote(earlyReason, { dayName: DAYS_FULL[checkinDayNum], minWeighIns: MIN_WEIGH_INS, firstCheckinMinDays: FIRST_CHECKIN_MIN_DAYS, afterDay: (new Date().getDay() + 6) % 7 > (checkinDayNum + 6) % 7 })}
         </Type>
       ) : null}
 

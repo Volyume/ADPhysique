@@ -188,6 +188,8 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
       expect(addWarmupsAction(tree).props.accessibilityLabel).toMatch(/^Add another warm-up before /);
       await actFlush(() => addWarmupsAction(tree).props.onPress());
       expect(tree.root.findAll((n) => n.props && /^volyume-pending-warmup-row-/.test(String(n.props.testID)) && typeof n.type === 'string')).toHaveLength(3);
+      // Each generated warm-up says its share of the weight it leads up to (25 Dec 2026).
+      expect(JSON.stringify(tree.toJSON()).replace(/\u00a0/g, ' ')).toMatch(/\d+% of \d/);
       await tapLog(tree);
       await tapLog(tree);
       await tapLog(tree);

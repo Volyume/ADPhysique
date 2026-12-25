@@ -95,6 +95,34 @@ describe('LoggerTopBar: position, progress, a labelled Finish', () => {
     expect(flat(byId(tree, 'volyume-segment-0').props.style).backgroundColor).toBe(pv.color.amber);
   });
 
+  test('the current segment fills as its sets are ticked and keeps some amber while it is open', () => {
+    const pv = require('../../../../styles/theme').redesignTokens;
+    const width = (share) => {
+      const el = byId(render(<LoggerTopBar {...props()} index={0} count={2} states={['current', 'todo']} fills={[share, 0]} />), 'volyume-segment-fill-0');
+      return el ? flat(el.props.style) : null;
+    };
+    expect(width(0)).toBeNull();
+    const [third, whole] = [width(1 / 3), width(1)];
+    expect(third.backgroundColor).toBe(pv.color.ink);
+    expect(parseInt(third.width, 10)).toBeGreaterThan(0);
+    expect(parseInt(whole.width, 10)).toBeGreaterThan(parseInt(third.width, 10));
+    expect(parseInt(whole.width, 10)).toBeLessThan(100);
+  });
+
+  test('offline is said once, quietly, under the clock; online says nothing', () => {
+    const NetInfo = require('@react-native-community/netinfo').default;
+    let tell;
+    const spy = jest.spyOn(NetInfo, 'addEventListener').mockImplementation((fn) => { tell = fn; return () => {}; });
+    try {
+      const tree = render(<LoggerTopBar {...props()} />);
+      expect(byId(tree, 'volyume-logger-offline')).toBeUndefined();
+      act(() => tell({ isConnected: false }));
+      expect(textOf(byId(tree, 'volyume-logger-offline'))).toBe('Offline. Saved on this phone.');
+      act(() => tell({ isConnected: true }));
+      expect(byId(tree, 'volyume-logger-offline')).toBeUndefined();
+    } finally { spy.mockRestore(); }
+  });
+
   // The segment bar reports what is really done (review of LOC-863): jumping ahead must not make the
   // exercises passed on the way read as finished.
   test('segments follow each exercise\'s real state: only a finished exercise is ink, the current one is amber, the rest grey', () => {

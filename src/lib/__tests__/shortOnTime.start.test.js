@@ -3,7 +3,9 @@
  *   - sized from the sets the week serves; nothing outside a training block, while a temporary limitation is changing
  *     the workout, for a starter workout, or when a read fails;
  *   - the version chosen is marked on this workout's entries, and the prepared ones are not changed;
- *   - in a shortened workout the coach adds no set and logs none; an ordinary workout is adjusted as before.
+ *   - in a shortened workout the coach adds no set and logs none; an ordinary workout is adjusted as before;
+ *   - the same while a new phone is still bringing the training history back, or an exercise's own
+ *     history is not whole (sync/historyHold.js).
  */
 const mockDb = {};
 jest.mock('../database', () => new Proxy({}, { get: (_t, k) => (k === '__esModule' ? true : (...a) => (mockDb[k] ? mockDb[k](...a) : Promise.resolve(null))) }));
@@ -17,6 +19,8 @@ jest.mock('../algorithms', () => ({
     { exerciseId: 'row', muscle: 'back', setDelta: -1, adjustedSets: 3, reasonCode: 'session_drop_set' },
   ]),
 }));
+
+jest.mock('../sync/historyHold', () => ({ isHistoryMissing: jest.fn(async () => false), historyIsWhole: jest.fn(async () => () => true) }));
 
 const { commitSessionStart, loadShortOptions, NO_READINESS } = require('../sessionStart');
 const { computeAndLogSessionAdjustments } = require('../sessionAdjustments');
@@ -75,4 +79,9 @@ test('a shortened workout is given no extra set and logs none; an ordinary one i
   expect(await run(EXERCISES)).toEqual({ codes: ['session_add_set', 'session_drop_set'], logged: ['session_add_set', 'session_drop_set'] });
   const short = applyShortOption(EXERCISES, { keep: [{ rowId: 'r-curl', sets: 0, of: 3 }] });
   expect(await run(short)).toEqual({ codes: ['session_drop_set'], logged: ['session_drop_set'] });
+  const hold = require('../sync/historyHold');
+  hold.isHistoryMissing.mockResolvedValueOnce(true);
+  expect(await run(EXERCISES)).toEqual({ codes: ['session_drop_set'], logged: ['session_drop_set'] });
+  hold.historyIsWhole.mockResolvedValueOnce(() => false);
+  expect(await run(EXERCISES)).toEqual({ codes: ['session_drop_set'], logged: ['session_drop_set'] });
 });

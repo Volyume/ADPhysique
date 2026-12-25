@@ -213,6 +213,7 @@ import { navigateInStackOrCrossTab } from '../../navigation/navigateCrossTab';
 import { WELLBEING_KEY, WELLBEING_HELPLINE } from '../../lib/wellbeing';
 import { BODY_METRICS_CALM_LINE, BODY_METRICS_FLAG_LINE } from '../../lib/bodyMetricsPolicy';
 import { DAY_ZERO_LINE } from '../../lib/bodyMetricsDisplay';
+import { HIDE_NUMBERS_COPY } from '../../lib/hideNumbers';
 import { buildExerciseLookup } from '../../lib/exercise/lookup';
 import { FUTURE_DATE_MESSAGE, BODY_WEIGHT_RANGE_MESSAGE } from '../../lib/bodyMetricValidate';
 import { localDayKey } from '../../lib/dayKey';
@@ -620,6 +621,63 @@ describe('the normal screen, in the spec\'s order', () => {
     expect(visible(flagged.tree).filter((t) => /Your plan aims/.test(t))).toEqual([]);
   });
 
+  test('the plan verdict is the first line, and is silent wherever a verdict is withheld', async () => {
+    const falling = [];
+    for (let ago = 29; ago >= 0; ago -= 1) {
+      falling.push({ id: `f${ago}`, weightKg: Math.round((84 - (29 - ago) * 0.05) * 100) / 100, loggedAt: at(ago, 7, 0), notes: '', deletedAt: null });
+    }
+    const over = { morning: falling, logs: [], targets: { targetKcal: 2200, targetRateKgPerWeek: -0.32 } };
+    const said = (tree) => visible(tree).filter((t) => /^(Moving (at the planned rate|faster than planned|slower than planned)|Holding steady, as planned|Drifting (up|down))\.$/.test(t));
+    const open = await mount(over);
+    expect(said(open.tree)).toEqual(['Moving at the planned rate.']);
+    expect(visible(open.tree).indexOf('Moving at the planned rate.')).toBeLessThan(visible(open.tree).indexOf('Trend weight'));
+    await act(async () => { open.tree.unmount(); });
+    // Each state still draws its page (the line named), and says no verdict.
+    for (const [state, drawn] of [
+      [{ flagRead: () => Promise.resolve({ id: 'f1' }) }, BODY_METRICS_FLAG_LINE],
+      [{ flagRead: () => Promise.reject(new Error('read')) }, BODY_METRICS_FLAG_LINE],
+      [{ wellbeing: 'calm' }, BODY_METRICS_CALM_LINE],
+      [{ wellbeingFails: true }, BODY_METRICS_CALM_LINE],
+      [{ userProfile: { weightKg: 82, scoffScore: 2 } }, BODY_METRICS_FLAG_LINE],
+      [{ userProfile: { weightKg: 82, pregnancyAnswer: 'pregnant' } }, BODY_METRICS_FLAG_LINE],
+      [{ userProfile: { weightKg: 82, hideNumbers: true } }, HIDE_NUMBERS_COPY.line],
+      [{ userProfile: { weightKg: 82, age: 17 } }, /^Down [\d.]+ kg /],
+      [{ userProfile: { weightKg: 82, heightCm: 215 } }, /^Down [\d.]+ kg /],
+    ]) {
+      const read = AsyncStorage.getItem;
+      if (state.wellbeingFails) {
+        AsyncStorage.getItem = jest.fn((key) => (key === WELLBEING_KEY ? Promise.reject(new Error('read')) : read(key)));
+      }
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const { tree } = await mount({ ...over, ...state });
+        // Calm mode opens on its own pause screen; the page is behind "Continue".
+        // eslint-disable-next-line no-await-in-loop
+        if (visible(tree).includes('Continue')) await press(tree, 'continue');
+        const lines = visible(tree);
+        expect(lines.some((t) => (typeof drawn === 'string' ? t === drawn : drawn.test(t)))).toBe(true);
+        expect(said(tree)).toEqual([]);
+        // eslint-disable-next-line no-await-in-loop
+        await act(async () => { tree.unmount(); });
+      } finally { AsyncStorage.getItem = read; }
+    }
+  });
+
+  test('a coach verdict stays the only verdict, and too little to read is the first line', async () => {
+    const few = steadyMorning({ days: 3, skip: [] });
+    const { tree } = await mount({ morning: few, logs: [], targets: { targetKcal: 2200, targetRateKgPerWeek: -0.32 } });
+    const lines = visible(tree);
+    const needed = lines.filter((t) => /to show which way your weight is going/.test(t));
+    expect(needed).toHaveLength(1);
+    expect(lines.indexOf(needed[0])).toBeLessThan(lines.indexOf('Latest weigh-in') < 0 ? lines.indexOf('Trend weight') : lines.indexOf('Latest weigh-in'));
+    await act(async () => { tree.unmount(); });
+    const coach = { weekStart: at(3), weight: { onTarget: false, shortfall: -1, goalPhase: 'mild_cut' } };
+    const coached = await mount({ coach, targets: { targetKcal: 2200, targetRateKgPerWeek: -0.32 } });
+    const all = visible(coached.tree);
+    expect(all.filter((t) => /than planned|planned rate|as planned|^Drifting/.test(t))).toEqual(['Moving slower than planned.']);
+    expect(all.indexOf('Moving slower than planned.')).toBeGreaterThan(all.indexOf('Trend weight'));
+  });
+
   test('the Trend card: words for the windows, one line over faint dots, a legend that names both, 160 dp', async () => {
     const { tree } = await mount();
     const all = visible(tree);
@@ -850,14 +908,17 @@ describe('states: a failed read says so, and the rest of the screen stays', () =
 });
 
 describe('the person\'s units', () => {
-  test('stones and pounds everywhere, the chart axis in kilograms with its one-line note, rates in pounds', async () => {
+  test('stones and pounds everywhere, the chart axis included, rates in pounds', async () => {
     const { tree } = await mount({ bwu: 'st' });
     const all = visible(tree);
-    expect(all.filter((t) => /\bkg\b/.test(t) && !/chart reads in kilograms/.test(t))).toEqual([]);
-    expect(all).toContain('The chart reads in kilograms.');
+    expect(all.filter((t) => /\bkg\b/.test(t))).toEqual([]);
     expect(all.some((t) => /^Holding steady over the last 2 weeks, about [\d.]+ lb a week\.$/.test(t))).toBe(true);
     expect(all.some((t) => /^\d+ st( \d+(\.\d)? lb)?$/.test(t))).toBe(true);
-    expect(mockCaptured.chart.yAxisSuffix).toBe(' kg');
+    const chart = mockCaptured.chart;
+    expect(chart.yAxisSuffix).toBe(' lb');
+    for (const tick of chart.yTicks) expect(chart.formatAxisLabel(tick)).toMatch(/^\d+ st \d+(\.\d)?$/);
+    expect(chart.formatTooltip(0).title).toMatch(/^\d+ st( \d+(\.\d)? lb)?$/);
+    expect(chart.formatTooltip(0).sub).toMatch(/trend \d+ st/);
   });
 
   test('pounds: the chart reads in pounds and says nothing about kilograms', async () => {
@@ -1311,5 +1372,102 @@ describe('a save or a delete keeps the page where it was, and is quick', () => {
     await press(tree, 'Delete this entry');
     expect(rowDraws().length).toBeLessThanOrEqual(1);
     expect(mockToastShow).toHaveBeenCalledWith('Entry deleted.', expect.objectContaining({ variant: 'undo' }));
+  });
+});
+
+describe('rival-app shortfalls in how progress is shown (25 Dec 2026)', () => {
+  /** One weigh-in a day for `days` days, long enough to need thinning. */
+  const longMorning = (days) => steadyMorning({ days, skip: [] });
+
+  test('"All" draws the whole history from a sample that keeps both ends, and is kept as the choice', async () => {
+    const { tree } = await mount({ morning: longMorning(800) });
+    await press(tree, 'weight trend window: All');
+    expect(visible(tree)).toContain('Trend, all time');
+    expect(STORE.get('@volyume_chart_window_weight')).toBe('ALL');
+    const chart = mockCaptured.chart;
+    expect(chart.data).toHaveLength(180);
+    expect(chart.data2).toHaveLength(180);
+    expect(chart.data[0].t).toBe(new Date(at(799, 12, 0)).getTime());
+    expect(chart.data[179].t).toBe(new Date(at(0, 12, 0)).getTime());
+  });
+
+  test('a kept "All" opens on the whole history, older log rows included', async () => {
+    const logs = [{ id: 'old', loggedAt: at(500, 8, 0), weightKg: 90, waistCm: 95, notes: '' }];
+    setup({ logs: [...READING_LOGS, ...logs] });
+    STORE.set('@volyume_chart_window_weight', 'ALL');
+    const epoch = owned.epoch();
+    let tree;
+    await act(async () => { tree = create(<BodyMetricsScreen />); });
+    await owned.track(tree, epoch);
+    await settle();
+    expect(visible(tree)).toContain('Trend, all time');
+    expect(mockCaptured.chart.data[0].t).toBe(new Date(at(500, 12, 0)).getTime());
+  });
+
+  test('a delete leaves the trend weight and the verdict at once, not when Undo runs out', async () => {
+    const morning = steadyMorning();
+    morning[morning.length - 1].weightKg = 86;
+    const { tree } = await mount({ morning, logs: [] });
+    const trendBefore = visible(tree)[visible(tree).indexOf('Trend weight') + 1];
+    jest.useFakeTimers({ now: NOW, doNotFake: ['setImmediate', 'nextTick'] });
+    try {
+      await press(tree, 'Edit weigh-in. Thu 17 Sep, 86 kg');
+      await press(tree, 'Delete this entry');
+      const after = visible(tree)[visible(tree).indexOf('Trend weight') + 1];
+      expect(db.deleteMorningWeightById).not.toHaveBeenCalled();
+      expect(after).not.toBe(trendBefore);
+      const undo = mockToastShow.mock.calls.find((c) => c[0] === 'Entry deleted.')[1].action;
+      await act(async () => { undo.onPress(); });
+      await settle();
+      expect(visible(tree)[visible(tree).indexOf('Trend weight') + 1]).toBe(trendBefore);
+    } finally { jest.useRealTimers(); }
+  });
+
+  test('the measurements form: sites in use first, each with its last value and date; unused sites after', async () => {
+    const { tree } = await mount();
+    await press(tree, 'Add measurements');
+    const all = visible(tree);
+    const form = all.slice(all.lastIndexOf('Add measurements'));
+    expect(form.indexOf('Waist')).toBeLessThan(form.indexOf('Chest'));
+    expect(form[form.indexOf('Last 86 cm') + 1]).toBe('7 Sep');
+  });
+
+  test('a unit changed while editing converts nothing that was left alone', async () => {
+    const logs = [{ id: 'l10', loggedAt: at(10, 8, 0), weightKg: 82.1, waistCm: 86, notes: '' }];
+    const { tree } = await mount({ logs });
+    mockStore.setBodyWeightUnits = jest.fn((u) => { mockStore.bodyWeightUnits = u; });
+    await press(tree, 'Edit weigh-in. Mon 7 Sep, 82.1 kg');
+    await press(tree, 'Weight unit kg. Change the unit.');
+    await press(tree, 'method st');
+    await press(tree, 'Save changes');
+    expect(db.updateBodyMetric).toHaveBeenCalledWith('u1', 'l10', expect.objectContaining({ weightKg: 82.1, waistCm: 86 }));
+  });
+
+  test('a corrected weigh-in moves the trend weight as soon as it is saved', async () => {
+    const morning = steadyMorning();
+    const { tree, scenario } = await mount({ morning, logs: [] });
+    const figure = () => visible(tree)[visible(tree).indexOf('Trend weight') + 1];
+    const before = figure();
+    db.updateMorningWeightById.mockImplementation(async (uid, id, { weightKg }) => {
+      scenario.morning.find((r) => r.id === id).weightKg = weightKg;
+      return true;
+    });
+    await press(tree, 'Edit weigh-in. Thu 17 Sep, 82.4 kg');
+    await typeInto(tree, 'Weight in kilograms', '84');
+    await press(tree, 'Save changes');
+    expect(figure()).not.toBe(before);
+  });
+
+  test('the unit beside the weight box changes the setting, and what was typed keeps its weight', async () => {
+    const { tree } = await mount();
+    mockStore.setBodyWeightUnits = jest.fn((u) => { mockStore.bodyWeightUnits = u; });
+    await press(tree, 'Log weight');
+    await typeInto(tree, 'Weight in kilograms', '82');
+    await press(tree, 'Weight unit kg. Change the unit.');
+    await press(tree, 'method lb');
+    expect(mockStore.setBodyWeightUnits).toHaveBeenCalledWith('lbs');
+    expect(controls(tree, 'Weight in pounds').find((n) => n.type === 'TextInput').props.value).toBe('180.8');
+    await press(tree, 'Save entry');
+    expect(db.logBodyMetric.mock.calls[0][1].weightKg).toBeCloseTo(82, 1);
   });
 });

@@ -32,7 +32,7 @@
 
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
-import ProfileAvatarMark from '../ProfileAvatarMark';
+import CommunityAvatar from './CommunityAvatar';
 import { spacing, type, colors } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 
@@ -70,7 +70,8 @@ export default function AvatarStack({ people, size = 24, max = 3 }) {
           key={person?.user_id ?? i}
           style={i > 0 && { marginLeft: -spacing.sm }}
         >
-          <ProfileAvatarMark
+          <CommunityAvatar
+            photo={person?.avatar_photo}
             presetKey={person?.avatar_preset}
             displayName={person?.display_name || person?.handle}
             size={size}

@@ -128,6 +128,36 @@ export function shareCardTitle(routineName, startedAt) {
   return 'Night workout';
 }
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const partOfDay = (h) => (h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 14 ? 'lunchtime' : h >= 14 && h < 17 ? 'afternoon' : h >= 17 && h < 22 ? 'evening' : 'night');
+
+/**
+ * What a finished workout is called in History. The routine's name, else a name
+ * the person gave it (an imported title); else, for a blank workout, what was
+ * done and when: "Thursday lunchtime: Bench Press and Squat". The stored name
+ * counts as given only when it is not the app's own fill-in (the exercise join
+ * shareSessionName writes, or "Workout").
+ * @param {{ routineName?: ?string, name?: ?string }} workout
+ * @param {{ exerciseNames?: string[], atMs?: ?number }} [facts]
+ */
+export function historyWorkoutTitle(workout, { exerciseNames = [], atMs = null } = {}) {
+  const routine = workout?.routineName?.trim?.();
+  if (routine) return routine;
+  const names = (exerciseNames ?? []).filter(Boolean);
+  const stored = workout?.name?.trim?.() ?? '';
+  // The fill-in names one or two of the session's exercises; matched by name, not order, so it survives a re-sorted read.
+  const filledIn = !stored || stored === 'Workout' || stored === 'Workout complete'
+    || stored.replace(/ \+more$/, '').split(' & ').every((part) => names.includes(part));
+  if (!filledIn) return stored;
+  const at = Number(atMs);
+  if (!Number.isFinite(at) || at <= 0) return stored || 'Workout';
+  const d = new Date(at);
+  const when = `${WEEKDAYS[d.getDay()]} ${partOfDay(d.getHours())}`;
+  if (!names.length) return `${when} workout`;
+  const done = names.length < 3 ? names.join(' and ') : `${names[0]}, ${names[1]} and ${names.length - 2} more`;
+  return `${when}: ${done}`;
+}
+
 /**
  * The optional highlight line the athlete may add to a session's share image
  * (founder, 2026-09-26: "Are there any stats that could be included, like x%

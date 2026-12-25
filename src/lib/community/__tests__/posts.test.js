@@ -169,8 +169,40 @@ describe('builders over real rows', () => {
     expect(p.tonnage).toBe(2400);
     expect(p.exerciseCount).toBe(1);
     expect(p.exercises).toEqual(['Barbell Back Squat']);
+    expect(p.exerciseSets).toEqual([{ id: SQUAT, sets: 4 }]);
     expect(p.units).toBe('kg');
     expect(['solid', 'tough', 'epic']).toContain(p.intensityTier);
+  });
+
+  test('one count per name in the same order: warm-ups not counted, a custom exercise without an id, eight at most', async () => {
+    const now = Date.now();
+    const W2 = 'w-counts';
+    await conn.runAsync(
+      'INSERT INTO workouts (id, user_id, started_at, duration_minutes, is_completed, name, created_at, updated_at) VALUES (?, ?, ?, 40, 1, ?, ?, ?)',
+      [W2, U, now, 'Mixed', now, now],
+    );
+    // The person's own exercise shares a library name; it must still go without an id.
+    await conn.runAsync(
+      `INSERT INTO exercises (id, name, primary_muscle, compound_isolation, exercise_type, is_custom, created_at, updated_at)
+       VALUES ('mine', 'Leg Press', 'quads', 'compound', 'weight_reps', 1, ?, ?)`, [now, now],
+    );
+    _invalidateExercisesCache();
+    let n = 0;
+    const log = (id, name, type) => conn.runAsync(
+      `INSERT INTO workout_sets (id, user_id, workout_id, exercise_id, exercise_name, set_number, set_type, actual_reps, weight, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 1, ?, 8, 50, ?, ?)`, [`c-${n += 1}`, U, W2, id, name, type, now + n, now],
+    );
+    await log(SQUAT, 'Barbell Back Squat', 'warmup');
+    await log('mine', 'Leg Press', 'warmup');
+    await log('mine', 'Leg Press', 'straight');
+    await log('mine', 'Leg Press', 'straight');
+    for (let i = 0; i < 8; i += 1) await log(`gone-${i}`, `Unknown ${i}`, 'straight'); // eslint-disable-line no-await-in-loop
+    const p = await buildSessionPayload(W2, { userId: U, units: 'kg' });
+    expect(p.exerciseCount).toBe(10);
+    expect(p.exercises).toHaveLength(8);
+    expect(p.exercises.slice(0, 3)).toEqual(['Barbell Back Squat', 'Leg Press', 'Unknown 0']);
+    expect(p.exerciseSets).toEqual([{ id: SQUAT, sets: 0 }, { id: null, sets: 2 }, ...Array(6).fill({ id: null, sets: 1 })]);
+    expect(validatePostPayload('session', p).ok).toBe(true);
   });
 
   test('no personal key appears anywhere in a session payload', async () => {

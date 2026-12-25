@@ -592,8 +592,10 @@ describe('the client and the SQL agree', () => {
 
   test('the SQL payload allow-lists are the client allow-lists', () => {
     if (!sql) { expect(fs.existsSync(MIGRATION)).toBe(false); return; }
+    // migrate_216 re-issues the list with the set counts (owner ruling 2026-12-25).
+    const later = fs.readFileSync(path.join(ROOT, 'supabase/migrate_216_community_exercise_set_counts.sql'), 'utf8');
     for (const keys of Object.values(POST_PAYLOAD_KEYS)) {
-      for (const key of keys) expect(sql).toContain(`'${key}'`);
+      for (const key of keys) expect(`${sql}\n${later}`).toContain(`'${key}'`);
     }
   });
 });

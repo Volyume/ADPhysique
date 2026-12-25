@@ -6,10 +6,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import useAppStore from '../store/useAppStore';
 import useIsOffline from './useIsOffline';
 import { readRestoredCounts, restoreLine, runSignInRestore } from '../lib/deviceRestore';
+import { isPlanKnown } from '../lib/sync/historyHold';
 
 const POLL_MS = 2500;
 const DONE_MS = 10_000;
 const SLOW_MS = 45_000;
+
+/** For Train: a restore is running and whether there is a plan is not known yet. Re-read as each part lands. */
+export function useRestoringPlan() {
+  const running = useAppStore((s) => s.deviceRestore) === 'running';
+  const userId = useAppStore((s) => s.user?.id) ?? null;
+  useAppStore((s) => s.dataPulledVersion);
+  return running && !isPlanKnown(userId);
+}
 
 export default function useDeviceRestore() {
   const status = useAppStore((s) => s.deviceRestore) ?? 'idle';
@@ -24,8 +33,9 @@ export default function useDeviceRestore() {
     if (status === 'idle' || !userId) { setCounts(null); seenRef.current = ''; return undefined; }
     let alive = true;
     const read = async () => {
-      const next = await readRestoredCounts(userId).catch(() => null);
-      if (!alive || !next) return;
+      const read1 = await readRestoredCounts(userId).catch(() => null);
+      if (!alive || !read1) return;
+      const next = { ...read1, planKnown: isPlanKnown(userId) };
       setCounts(next);
       // Today re-reads as rows land, so the plan and the last workout appear as they arrive.
       const sig = JSON.stringify(next);
@@ -62,8 +72,8 @@ export default function useDeviceRestore() {
   return {
     status,
     line: restoreLine(status, counts, { offline, slow }),
-    // The plan is among the last things to land, and until it does "Choose your plan" would be untrue.
-    waitingForPlan: status === 'running' && !counts?.plans,
+    // Until the plan lands, or is known not to exist, "Choose your plan" would be untrue.
+    waitingForPlan: status === 'running' && !counts?.plans && !counts?.planKnown,
     waitingForWeighIns: status === 'running' && !counts?.weighIns,
     retry,
   };

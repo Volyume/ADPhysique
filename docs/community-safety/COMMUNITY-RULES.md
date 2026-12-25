@@ -1,6 +1,6 @@
 # Community Rules: Volyume Community
 
-**In-app rules text, version 3.** Shown on the Join screen before a
+**In-app rules text, version 4.** Shown on the Join screen before a
 profile is created, and reachable any time from Community settings and
 from the Community Rules screen. Written in Volyume's house voice: calm,
 plain, no shame, no guilt, no clipped commands.
@@ -9,7 +9,7 @@ Authority: `docs/social-discovery-2026-09-06/30-BLUEPRINT.md` §§2, 6;
 `40-DECISIONS.md` SD-04, SD-11; `docs/social-discovery-2026-09-06/
 70-DISCOVERY-BLUEPRINT.md` §§1, 2, 3, 6; `40-DECISIONS.md` SD-20, SD-21,
 SD-22, SD-25; `docs/communities-revamp-2026-09-10/20-BLUEPRINT.md`
-section 10 (CR-11). `COMMUNITY_RULES_VERSION = 3`.
+section 10 (CR-11). `COMMUNITY_RULES_VERSION = 4`.
 
 Version 2 added rules for messages, meeting a training partner in person,
 and an explanation of the training profile under "what stays private".
@@ -21,6 +21,10 @@ reporting/blocking copy are rewritten accordingly. The in-app
 `COMMUNITY_RULES_VERSION` constant must move to 3 in step with this
 document; that code change is for the screens lane to make, not this
 update.
+
+Version 4 (2026-12-25) names the profile photo, that a report on someone
+covers it, and that a moderator can remove it. The server requires it from
+`supabase/migrate_218_community_rules_version_4.sql`.
 
 ---
 
@@ -50,8 +54,8 @@ best when it stays about training. Here is what that means in practice.
 
 Community only ever shows what you choose to put there: a handle, a
 display name, a bio, up to three things you train for, a goal, a training
-setting, and (if you want) an area or gym label. Training-story posts show
-what you post and nothing more.
+setting, and (if you want) a profile photo and an area or gym label.
+Training-story posts show what you post and nothing more.
 
 The following never appear in Community, in any form, however you share:
 
@@ -67,7 +71,7 @@ The following never appear in Community, in any form, however you share:
 If you share a personal best, the weight and reps on that specific lift
 are shown because you chose to share that result. Your training weeks
 show days and session counts, never a weight on the scale, food or
-photos.
+progress photos.
 
 Your training profile works the same way. If you choose to share it, only
 the bands you have switched on are ever shown, and never anything more
@@ -79,6 +83,7 @@ afternoon, evening or late, and never where you are right now.
 Every profile, post, comment and group has a Report option with a
 short list of reasons to choose from, including a dedicated reason for
 harmful body or eating content. Reports go straight to a moderator queue.
+Reporting someone covers their profile photo as well.
 
 You can also block anyone. Blocking is two-way: once you block someone,
 neither of you can see the other's profile, posts, groups or
@@ -91,8 +96,8 @@ hidden automatically while a moderator looks at it.
 
 ## What moderators can do
 
-A moderator can dismiss a report, hide or delete content, or restrict or
-suspend an account. Every action a moderator takes is recorded, including
+A moderator can dismiss a report, hide or delete content, remove a profile
+photo, or restrict or suspend an account. Every action a moderator takes is recorded, including
 who did it and why, so it can always be checked.
 
 ## Contact
@@ -102,7 +107,7 @@ rather raise directly: **support@volyume.app**.
 
 ## Rules version
 
-Community rules version **3**, published **10 September 2026**. Any future
+Community rules version **4**, published **25 December 2026**. Any future
 change to these rules is a new version, and you will be asked to accept it
 before you can keep using Community.
 
@@ -113,7 +118,7 @@ before you can keep using Community.
 // Community Rules v3, paste-ready for CommunityRulesScreen.
 // Keep this file's content in step with docs/community-safety/COMMUNITY-RULES.md.
 
-export const COMMUNITY_RULES_VERSION = 3;
+export const COMMUNITY_RULES_VERSION = 4;
 
 export const COMMUNITY_RULES_TEXT = {
   title: 'Community rules',
@@ -156,7 +161,7 @@ export const COMMUNITY_RULES_TEXT = {
     intro:
       'Community only ever shows what you choose to put there: a handle, ' +
       'a display name, a bio, up to three things you train for, a goal, a ' +
-      'training setting, and (if you want) an area or gym label. ' +
+      'training setting, and (if you want) a profile photo and an area or gym label. ' +
       'Training-story posts show what you post and nothing more.',
     neverShown: [
       'Your bodyweight and body composition',
@@ -172,7 +177,7 @@ export const COMMUNITY_RULES_TEXT = {
       'If you share a personal best, the weight and reps on that specific ' +
       'lift are shown because you chose to share that result. Your ' +
       'training weeks show days and session counts, never a weight on ' +
-      'the scale, food or photos.',
+      'the scale, food or progress photos.',
     trainingProfileNote:
       'Your training profile works the same way. If you choose to share ' +
       'it, only the bands you have switched on are ever shown, and never ' +
@@ -186,7 +191,8 @@ export const COMMUNITY_RULES_TEXT = {
       'Every profile, post, comment and group has a Report option ' +
       'with a short list of reasons to choose from, including a ' +
       'dedicated reason for harmful body or eating content. Reports go ' +
-      'straight to a moderator queue.\n\n' +
+      'straight to a moderator queue. Reporting someone covers their ' +
+      'profile photo as well.\n\n' +
       'You can also block anyone. Blocking is two-way: once you block ' +
       'someone, neither of you can see the other’s profile, posts, ' +
       'groups or comments, and any follow between you is removed. ' +
@@ -198,8 +204,8 @@ export const COMMUNITY_RULES_TEXT = {
   moderatorActions: {
     heading: 'What moderators can do',
     body:
-      'A moderator can dismiss a report, hide or delete content, or ' +
-      'restrict or suspend an account. Every action a moderator takes is ' +
+      'A moderator can dismiss a report, hide or delete content, remove a ' +
+      'profile photo, or restrict or suspend an account. Every action a moderator takes is ' +
       'recorded, including who did it and why, so it can always be ' +
       'checked.',
   },
@@ -212,8 +218,8 @@ export const COMMUNITY_RULES_TEXT = {
   },
   version: {
     number: COMMUNITY_RULES_VERSION,
-    publishedDate: '2026-09-10',
-    label: 'Community rules version 3, published 10 September 2026.',
+    publishedDate: '2026-12-25',
+    label: 'Community rules version 4, published 25 December 2026.',
     changeNote:
       'Any future change to these rules is a new version, and you will ' +
       'be asked to accept it before you can keep using Community.',

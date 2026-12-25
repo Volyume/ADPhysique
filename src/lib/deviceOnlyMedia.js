@@ -29,9 +29,9 @@
  *     shown as a scan.
  *   - videos: this account's `workout_clips` rows.
  *   - avatars: this account's profile picture files (`<id>_<ms>.jpg` in
- *     profile_avatars/), which wipeProfileAvatarsForUser removes. Community
- *     only ever receives the preset key, so the picture itself exists only
- *     on this phone.
+ *     profile_avatars/), which wipeProfileAvatarsForUser removes. It is never
+ *     sent anywhere, so it exists only on this phone. (A Community profile
+ *     photo is picked separately and lives on the server, community/photo.js.)
  *
  * FAIL CLOSED. A read that throws tells us nothing, so it is never reported as
  * "none": the result carries `unknown: true` and the copy says what MAY be on

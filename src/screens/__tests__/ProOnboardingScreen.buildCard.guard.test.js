@@ -74,6 +74,10 @@ describe('completion is a payoff in place, from real plan state', () => {
     const payoff = SRC.slice(SRC.indexOf('styles.seqPayoff, { opacity: payoffOpacity }'), SRC.indexOf('</Animated.View>', SRC.indexOf('styles.seqPayoff, { opacity: payoffOpacity }')));
     expect(payoff).not.toMatch(/Log your weight|Coach reminders|Targets saved|Calm/);
   });
+  test('the card lasts as long as the work, with a 0.8 s floor, and none under Reduce Motion', () => {
+    expect(SRC).toMatch(/const STAGE_DWELL_MS = 200;\s*const SEQUENCE_TOTAL_MS = STAGE_DWELL_MS \* 4;/);
+    expect(SRC).toMatch(/if \(useSequence && !reduceMotion\) \{\s*const elapsed = Date\.now\(\) - startedAt;\s*if \(elapsed < SEQUENCE_TOTAL_MS\) await wait\(SEQUENCE_TOTAL_MS - elapsed\);/);
+  });
   test('success stays on the card; failure still goes to the completion screen', () => {
     const fn = SRC.slice(SRC.indexOf('async function advanceFrom8'), SRC.indexOf('// ── Step 1, Create account'));
     expect((fn.match(/navigation\.replace\('ProSetupComplete'\)/g) || []).length).toBe(1);

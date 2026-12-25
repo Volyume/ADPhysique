@@ -305,3 +305,26 @@ describe('the calorie card with its figures withheld', () => {
     expect(calorieStaysNote(null)).toBeNull();
   });
 });
+
+describe('what would change that', () => {
+  const { whatWouldChangeLine } = require('../coachOutput/coachLines');
+  const held = { primary: { reasonKey: 'stabilise_sessions' }, heldDecisions: [] };
+  test('one line from the engine reason, only where nothing changes', () => {
+    expect(whatWouldChangeLine(held, { figuresWithheld: false })).toBe('What would change that: completing your planned workouts, so there is a week to judge the plan on.');
+    expect(whatWouldChangeLine({ ...held, volumeSignal: 2 }, { figuresWithheld: false })).toBeNull();
+  });
+  test('the on-target line never sits beside another hold', () => {
+    const onTarget = { primary: {}, trend: { onTarget: true, inBand: true }, heldDecisions: [] };
+    const said = whatWouldChangeLine(onTarget, { figuresWithheld: false });
+    for (const reason of ['Calories held. Wellbeing screen flagged restriction concerns.', 'Your calories stay the same this week. You noted your cycle this week, so the scale is not a reliable guide.']) {
+      const line = whatWouldChangeLine({ ...onTarget, heldDecisions: [{ type: 'calories', reason }] }, { figuresWithheld: false });
+      expect(line).toBeNull();
+    }
+    expect(said).toBe('What would change that: your weight trend moving away from the rate your plan aims for.');
+  });
+  test('silent where figures are withheld or a safety line speaks', () => {
+    expect(whatWouldChangeLine(held)).toBeNull();
+    expect(whatWouldChangeLine({ ...held, heldDecisions: [{ type: 'ffm_floor' }] }, { figuresWithheld: false })).toBeNull();
+  });
+});
+

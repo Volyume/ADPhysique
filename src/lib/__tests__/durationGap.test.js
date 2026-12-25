@@ -53,6 +53,11 @@ describe('a length that is plainly not the time trained', () => {
   test('several sets in under two minutes ask, with the sets at three minutes each offered', () => {
     expect(offer(1.5, 12)).toMatchObject({ needsPrompt: true, reason: 'short', suggestedMinutes: 36, setCount: 12 });
   });
+  test('a real number of sets in a few minutes asks too; a short but possible workout does not', () => {
+    expect(offer(5, 12)).toMatchObject({ needsPrompt: true, reason: 'short' });
+    expect(offer(9, 8).needsPrompt).toBe(false);
+    expect(offer(12, 20).needsPrompt).toBe(false);
+  });
   test('one or two quick sets, and an ordinary workout, never ask', () => {
     expect(offer(1.5, 2).needsPrompt).toBe(false);
     expect(offer(2, 5).needsPrompt).toBe(false);

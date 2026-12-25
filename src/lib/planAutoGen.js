@@ -1039,6 +1039,9 @@ async function generateAndSavePlanInner(userId, profile, {
   ledger = null, allowLearnedCarry = true, continuityProposal = null, keepBlock = false,
 } = {}) {
   if (!userId) return { ok: false, error: 'No user' };
+  // Asked before anything is written: the activation at the end refuses while a restore is bringing the history back.
+  // eslint-disable-next-line global-require
+  if (await require('./sync/historyHold').planChangeMustWait(userId)) return { ok: false, error: 'history_arriving' };
   const inputs = buildPlanInputs(profile);
   if (!inputs) return { ok: false, error: 'Profile incomplete' };
 

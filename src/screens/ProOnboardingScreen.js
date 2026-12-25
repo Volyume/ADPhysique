@@ -82,6 +82,7 @@ import {
 } from '../lib/notifications';
 import { setPreference as setPrefRow } from '../lib/notifications/preferences';
 import { getQuietHours, shiftHourMinuteOutOfQuietHours } from '../lib/notifications/quietHours';
+import { REST_PREVIEW, MORNING_PREVIEW, CHECKIN_PREVIEW } from '../lib/notifications/previewCopy';
 import { ENROLMENT_WEIGHT_NOTE } from '../lib/checkinDerive';
 import {
   PHYSIQUE_GOALS,
@@ -154,12 +155,11 @@ const STEP_OUTCOMES = {
 };
 
 // COMP-013 plan setup sequence. Four honest stage lines, each mapped
-// to a real _generatePlanInner phase, displayed for a minimum 800ms dwell while
-// the real plan generation + DB writes run underneath. 3.2s total sits inside
-// the evidence band (>2s informative, ~3-5s the working range of plan-build
-// screens) without escalating into theatre. The sequence never completes before
+// to a real _generatePlanInner phase, while the real plan generation + DB writes
+// run underneath. It lasts as long as that work, with a 0.8s floor so it never
+// flashes (no floor under Reduce Motion). The sequence never completes before
 // the real work does; failure aborts it instantly (no completion tick).
-const STAGE_DWELL_MS = 800;
+const STAGE_DWELL_MS = 200;
 const SEQUENCE_TOTAL_MS = STAGE_DWELL_MS * 4;
 // D147: how long every tick is shown before the card turns into the payoff.
 const PAYOFF_HOLD_MS = 500;
@@ -299,6 +299,11 @@ function fmt12(h) {
   return `${h - 12} pm`;
 }
 
+// fmt12 with the minutes kept, for a time quiet hours has moved ("7:30 am").
+function clockWords({ hour, minute = 0 }) {
+  return minute ? fmt12(hour).replace(' ', `:${String(minute).padStart(2, '0')} `) : fmt12(hour);
+}
+
 // CP-10 batch G lane 1 (2026-07-11): each of these three helpers is a
 // sibling function-component scope (not prop-drilled `live`/`t` from
 // ProOnboardingScreen), so its own useTheme() call is cleaner than
@@ -368,7 +373,7 @@ export function setupStepCount(step, { coaching = false } = {}) {
 
 // `stepLabel` names a screen that sits inside a step but asks its own question (F-146: the plan-fit review sits in
 // step 8 and used to wear its "Check-in rhythm" label and that step's "Sets:" line); it then carries no "Sets:" line.
-function ProOnboardingHeader({ step, title, sub, onBack, coaching = false, stepLabel: stepLabelOverride = null }) {
+function ProOnboardingHeader({ step, title, sub, onBack, coaching = false, stepLabel: stepLabelOverride = null, onSkip = null }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const stepLabel = stepLabelOverride || STEP_LABELS[step - 1] || 'Setup';
@@ -389,6 +394,12 @@ function ProOnboardingHeader({ step, title, sub, onBack, coaching = false, stepL
           </Press>
         ) : null}
         <VolyumeIcon size={22} />
+        {/* An optional step's Skip, opposite Back. A required step passes none. */}
+        {onSkip ? (
+          <View style={styles.headerSkip}>
+            <Button variant="tertiary" size="sm" fullWidth={false} title="Skip" onPress={onSkip} accessibilityLabel="Skip this step" testID="onboarding-skip" />
+          </View>
+        ) : null}
       </View>
       <ProOnboardingProgressBar step={step} coaching={coaching} />
       {/* F-035: the line is the count only. The step's name is the title just
@@ -609,6 +620,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
   // already holds (a second run of set-up, or a restored account). Hiding
   // the offer writes nothing: a saved reminder setting is kept.
   const weightOfferAllowed = weightReminderPromptAllowed(useSafetyState());
+  // Read for the notification preview only: calm mode withholds the check-in reminder.
+  const safety = useSafetyState();
   // The fresh read taken when setup is finished (a render-behind screen value
   // is never trusted for the write); askAndLayReminders reads it. Fail closed.
   const weightOfferedRef = useRef(false);
@@ -956,6 +969,9 @@ export default function ProOnboardingScreen({ navigation, route }) {
   const morningShift = quietHours && morningHour != null
     ? shiftHourMinuteOutOfQuietHours(morningHour, 0, quietHours)
     : { shifted: false };
+  // The check-in reminder is laid at 18:00 (askAndLayReminders), moved out of quiet hours as the scheduler does.
+  const checkinShift = quietHours ? shiftHourMinuteOutOfQuietHours(18, 0, quietHours) : { hour: 18, minute: 0, shifted: false };
+  const checkinAt = clockWords(checkinShift);
   // Founder ruling 25 Dec 2026: the check-in day arrives chosen. The one already
   // saved on this phone (a quick start set in Settings), else Sunday.
   const [checkinDayAnswer, setCheckinDay] = useState(null);
@@ -1518,7 +1534,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
     // NV-3 (ux-world-class-audit-2026-07-09/cohesion-02-novice-psychology.md):
     // "volume" is resistance-training jargon a brand-new user has had zero
     // prior exposure to at this, the single highest-attention beat in
-    // onboarding. This is a transient ~800ms animated caption, not a static
+    // onboarding. This is a transient, brief animated caption, not a static
     // screen, so it can't carry an InfoTooltip; reworded to the plain
     // mechanism GLOSSARY.volume already uses ("the total work for a muscle").
     // No meaning lost, animation/staging untouched.
@@ -2473,10 +2489,9 @@ export default function ProOnboardingScreen({ navigation, route }) {
       return;
     }
 
-    // Success: hold the sequence on its final stage until the minimum display
-    // time has elapsed, so the real work (which may finish faster) never makes
-    // the sequence complete before the named labour reads as real.
-    if (useSequence) {
+    // Success: a very fast build still holds the card for the short floor, so it
+    // does not flash. Under Reduce Motion the result shows at once.
+    if (useSequence && !reduceMotion) {
       const elapsed = Date.now() - startedAt;
       if (elapsed < SEQUENCE_TOTAL_MS) await wait(SEQUENCE_TOTAL_MS - elapsed);
     }
@@ -2925,7 +2940,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
 
               <View style={styles.section} onLayout={markY('sessionLength')}>
                 <Text style={[styles.fieldLabel, live.fieldLabel]}>Workout length</Text>
-                <Text style={[styles.fieldHint, live.fieldHint]}>Pick the time you can usually finish, including warm-ups.</Text>
+                <Text style={[styles.fieldHint, live.fieldHint]}>Pick the time you can usually finish, including warm-ups. It changes how much each workout holds.</Text>
                 <SegmentedControl
                   options={SESSION_LENGTH_OPTIONS}
                   value={sessionLengthMinutes}
@@ -2988,10 +3003,12 @@ export default function ProOnboardingScreen({ navigation, route }) {
             title="Anything Volyume should build your training around?"
             sub="If you have an injury, pain, a long-term health condition or a disability, set it up now and every plan starts compatible. Plenty of people train seated, one-sided or without overhead work. If not, skip straight past."
             onBack={goBack}
+            // The one skip (D152). Once something is recorded, Continue is the way on.
+            onSkip={capabilityRecorded ? null : advanceFrom6}
           />
 
           {/* D152 / certification finding A-1: there used to be TWO skip
-              buttons here, "Nothing in particular" and "Later, from
+              buttons here (the one that is left is in the header), "Nothing in particular" and "Later, from
               Settings", running the identical handler. Nothing recorded a
               "later" and nothing ever followed up, so the second button
               promised a reminder that did not exist. One honest skip now,
@@ -3011,26 +3028,13 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 </View>
               </>
             ) : (
-              <>
-                <View style={styles.section}>
-                  <StepContinue
-                    title="Yes, set that up"
-                    trailingIcon={null}
-                    onPress={() => navigation.navigate('HowYouTrain')}
-                  />
-                </View>
-                <View style={styles.sectionLast}>
-                  {/* NOT "Not now": that phrase is reserved by the R8-3/R9
-                      guard for the button that actually DECLINES a capability
-                      change (HowYouTrainScreen.capabilityFlows.guard.test.js).
-                      This one writes nothing, so it says what it does. */}
-                  <Button
-                    title="Skip for now"
-                    variant="secondary"
-                    onPress={advanceFrom6}
-                  />
-                </View>
-              </>
+              <View style={styles.sectionLast}>
+                <StepContinue
+                  title="Yes, set that up"
+                  trailingIcon={null}
+                  onPress={() => navigation.navigate('HowYouTrain')}
+                />
+              </View>
             )}
           </QuestionGroup>
 
@@ -3530,6 +3534,25 @@ export default function ProOnboardingScreen({ navigation, route }) {
               <Text style={[styles.fieldHint, live.fieldHint]}>{remindersOffLine}Pick a weekly check-in day. If you say yes, your phone will ask to allow notifications when you continue. Change it any time in your coaching reminder settings.</Text>
             )}
 
+            {/* What the phone will show, before it asks: the sent words, rest alert first. */}
+            {remindersWanted !== false ? (
+              <View style={[styles.notifSection, live.notifSection]} testID="notification-preview">
+                <Text style={[styles.notifTitle, live.notifTitle]}>What the notifications look like</Text>
+                {[
+                  { ...REST_PREVIEW, when: 'When a rest ends in a workout' },
+                  weightOfferAllowed ? { ...MORNING_PREVIEW, when: morningHour != null ? `Every morning at ${morningShift.shifted ? clockWords(morningShift) : fmt12(morningHour)}` : 'Every morning at the time you pick' } : null,
+                  // Laid whether or not weighing is offered; calm mode withholds it (scheduler), so it is not shown then.
+                  safety.known && !safety.calm ? { ...CHECKIN_PREVIEW, when: `${DAYS[checkinDay]}s at ${checkinAt}` } : null,
+                ].filter(Boolean).map((n) => (
+                  <View key={n.title} accessible accessibilityLabel={`${n.title}. ${n.body} ${n.when}.`}>
+                    <Text style={[styles.fieldLabel, live.fieldLabel]}>{n.title}</Text>
+                    <Text style={[styles.notifSub, live.notifSub]}>{n.body}</Text>
+                    <Text style={[styles.notifSub, live.notifSub]}>{n.when}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+
             {weightOfferAllowed && remindersWanted !== false ? (
             <View style={[styles.notifSection, live.notifSection]}>
               <View style={styles.notifHeader}>
@@ -3613,6 +3636,12 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 </ScrollView>
                 </View>
               </View>
+              <View style={styles.measuredRow}>
+                <Text style={[styles.recNote, live.recNote]}>Recommended: Sunday</Text>
+              </View>
+              <Text style={[styles.notifSub, live.notifSub]}>
+                The day you pick is when your coach reviews your week.{remindersWanted !== false && safety.known && !safety.calm ? ` With reminders on, one arrives at ${checkinAt} that day, the first at least ${FIRST_CHECKIN_MIN_DAYS} days from now.` : ''}
+              </Text>
             </View>
           </View>
 
@@ -3747,6 +3776,7 @@ const styles = StyleSheet.create({
   // the header chrome instead of floating above the logo. Negative left margin
   // pulls the chevron to the content edge so it lines up with the page padding.
   brandBack: { marginLeft: -spacing.xs, marginRight: spacing.xxs },
+  headerSkip: { marginLeft: 'auto' },
 
   // Sections / inputs
   section: { marginBottom: spacing.xl },

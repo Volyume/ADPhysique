@@ -81,7 +81,7 @@
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
 import PressableCard from '../PressableCard';
-import ProfileAvatarMark from '../ProfileAvatarMark';
+import CommunityAvatar from './CommunityAvatar';
 import ClampedName from '../ClampedName';
 import Icon from '../Icon';
 import { useInPage } from './pageContext';
@@ -167,7 +167,7 @@ export default function PersonRow({
             </View>
           ) : null}
           <View style={[styles.avatarWrap, avatarSize !== AVATAR && { width: avatarSize, height: avatarSize }]}>
-            <ProfileAvatarMark presetKey={person.avatar_preset} displayName={name} size={avatarSize} />
+            <CommunityAvatar photo={person.avatar_photo} presetKey={person.avatar_preset} displayName={name} size={avatarSize} />
             {trainedToday ? (
               // The one ring-dot amber use this file carries (blueprint rule 5,
               // 7): filled `primary`, bordered in the ground behind it so it

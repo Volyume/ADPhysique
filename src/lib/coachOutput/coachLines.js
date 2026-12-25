@@ -148,6 +148,29 @@ export function calorieHoldLine(output, { bodyWeightUnits = 'st', energyUnit = '
   return null;
 }
 
+const ON_TARGET_REASON = 'Calorie target stays the same. Your weight trend is on target.';
+
+/**
+ * "What would change that", under a week where nothing changes. Keyed by the engine's own reason and hold codes, and
+ * said only in the terms those already use. Null where the lines above already say it (a week being waited out, a
+ * change still settling, recovery or strength holds), where figures are withheld, or where a safety line speaks.
+ */
+export function whatWouldChangeLine(output, { figuresWithheld = true } = {}) {
+  if (!output || figuresWithheld || safetySpeaks(output)) return null;
+  if (output.adjustments?.calories?.change || output.volumeSignal || output.deloadSuggested || output.dietBreakSuggested) return null;
+  const reason = output.primary?.reasonKey ?? null;
+  const code = (output.heldDecisions ?? []).find((d) => d?.type === 'calories')?.code ?? null;
+  const said = (words) => `What would change that: ${words}`;
+  if (reason === 'stabilise_sessions') return said('completing your planned workouts, so there is a week to judge the plan on.');
+  if (reason === 'holding_no_trend') return said('enough morning weigh-ins for your coach to read your weight trend.');
+  if (code === 'food_not_tracked') return said('food logged next week, so a change would not be a guess.');
+  if (code === 'step_too_small') return said('a bigger gap between your weight trend and the rate your plan aims for.');
+  if (code === 'three_weeks_close') return said('your weight trend moving further from the rate your plan aims for.');
+  // Only a plain on-target week: any other held row (wellbeing, cycle and the rest) has its own reason.
+  if ((output.heldDecisions ?? []).every((d) => d?.reason === ON_TARGET_REASON) && trendInBand(output.trend)) return said('your weight trend moving away from the rate your plan aims for.');
+  return null;
+}
+
 /** On-target weeks in a row, this one included, over calendar-adjacent saved reviews (newest first). */
 export function onTargetWeeks(output, history = [], weekStart = null) {
   if (!trendInBand(output?.trend)) return 0;

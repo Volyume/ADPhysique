@@ -25,11 +25,15 @@ import { coachingIntake } from '../lib/food/fullDays';
 import { computeEWMA, computeWeeklyWeightChange } from '../lib/nutritionEngine';
 import { resolveEffectiveMaintenanceForUser } from '../lib/effectiveMaintenanceService';
 import { deriveWeightTrend } from '../lib/weightTrend';
+import { hydrateLoadedTargets } from '../lib/nutritionTargetsView';
+import { numbersHiddenIn } from '../lib/hideNumbers';
 import { goalNamed, profileHoldReason } from '../lib/deficitHold';
 import { pregnancyIn } from '../lib/bodyAnswers';
 import { ageFromDateOfBirth } from '../lib/ageFromDateOfBirth';
 import { deriveSafetyState } from '../lib/safetyState';
 import useRaisedSafety from './useRaisedSafety';
+import { isWeighInDeleteHeld } from '../lib/heldWeighInDeletes';
+import { trendWindowRows } from '../lib/bodyMetricsHistoryMerge';
 import { buildMaintenanceInputs, latestWeighIn } from '../lib/maintenanceInputs';
 
 const EMPTY = { render: false, state: 0, ewmaData: [], rawData: [], loading: true };
@@ -80,10 +84,13 @@ export default function useWeightTrend(userId) {
         // Pregnant or postnatal: the weight read is off, in the same words that name no reason.
         || (!!pregnancyIn(require('../store/useAppStore').default.getState()) && !edFlag); // eslint-disable-line global-require
       const nowMs = Date.now();
+      // A weigh-in deleted on Body metrics is already gone from what is DRAWN here while its Undo is still open. The
+      // maintenance estimate and the age and BMI hold below still read the stored rows: the delete can yet be undone.
+      const drawnRows = (weights || []).filter((w) => !isWeighInDeleteHeld(w.id));
       // D214 addendum 4 (BM-3): the newest weigh-in of ANY age, read before
       // the windows below empty the series, so a trend that lapsed reads as
       // lapsed ("the last was 3 weeks ago"), never as no weigh-ins.
-      const lastWeighInMs = (weights || []).reduce((m, w) => {
+      const lastWeighInMs = drawnRows.reduce((m, w) => {
         const at = Number(w?.loggedAt);
         return Number.isFinite(at) && at > m ? at : m;
       }, 0) || null;
@@ -97,7 +104,7 @@ export default function useWeightTrend(userId) {
       // count, so a returning user's card drops to the honest sparse or
       // building state instead of narrating the gap as a live trend.
       const windowStart = Date.now() - 90 * 86400000;
-      let windowed = (weights || []).filter(
+      let windowed = drawnRows.filter(
         (w) => Number.isFinite(Number(w?.loggedAt)) && Number(w.loggedAt) >= windowStart,
       );
       // C6 RB6-1 (D97-25): the 90-day window alone still rendered a full
@@ -112,6 +119,8 @@ export default function useWeightTrend(userId) {
       const ewmaData = computeEWMA(windowed);
       const weeklyChange = computeWeeklyWeightChange(ewmaData);
 
+      const storedWindow = drawnRows.length === (weights || []).length ? windowed : trendWindowRows(weights);
+
       // D214 addendum 4 (BM-14): the resolver's inputs come from the ONE
       // mapping every surface uses (maintenanceInputs.js), so this hook, Body
       // metrics and the coach build the same formula context from the same
@@ -122,8 +131,8 @@ export default function useWeightTrend(userId) {
         userProfile = require('../store/useAppStore').default.getState().userProfile ?? null;
       } catch (_) { userProfile = null; }
       const authority = await resolveEffectiveMaintenanceForUser(userId, buildMaintenanceInputs({
-        profile, userProfile, targets, latestWeight: latestWeighIn(windowed), composition,
-      }), { weights: windowed, intake: recentIntake });
+        profile, userProfile, targets, latestWeight: latestWeighIn(storedWindow), composition,
+      }), { weights: storedWindow, intake: recentIntake });
       const resolved = authority.resolved;
       // The card consumes the canonical memo. It never recomputes a transient
       // adaptive estimate or substitutes the calorie prescription.
@@ -162,7 +171,13 @@ export default function useWeightTrend(userId) {
         }
         : null;
 
+      // The saved plan's pace, for a week with no coach verdict: none under 18, at a low BMI or with numbers hidden.
+      // eslint-disable-next-line global-require
+      const hidden = numbersHiddenIn(require('../store/useAppStore').default.getState());
+      const plannedRate = heldNow || hidden || !targets ? null : hydrateLoadedTargets(targets)?.targetRateKgPerWeek ?? null;
+
       const vm = deriveWeightTrend({
+        plannedRate,
         ewmaData,
         weeklyChange,
         adaptiveBurn,
@@ -178,9 +193,9 @@ export default function useWeightTrend(userId) {
         nowMs,
       });
 
-      setResult({ ...vm, ewmaData, rawData: weights || [], loading: false });
+      setResult({ ...vm, ewmaData, rawData: drawnRows, loading: false });
       setInputs({
-        ewmaData, weeklyChange, adaptiveBurn, coachVerdict, edFlagOpen: !!edFlag, calm, stepTrend,
+        ewmaData, weeklyChange, adaptiveBurn, coachVerdict, edFlagOpen: !!edFlag, calm, stepTrend, plannedRate,
         intakeDaysLogged: coachingIntake(recentIntake)?.daysLogged ?? 0, lastWeighInMs, nowMs,
       });
     } catch (_e) {

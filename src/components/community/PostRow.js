@@ -4,15 +4,19 @@
  * `surface`-band row, not a card: no radius, no border, `spacing.lg`
  * horizontal and `spacing.md` vertical padding, a hairline below.
  *
- * Top to bottom: the identity line (avatar 36 with the ring dot when the post
- * is from today, name, the time label right-aligned from `postTimeLabel`),
- * the achievement line (`num('bodyStrong')`, with a PR mark on a record), the
- * stats line (`num('label')`: minutes, sets, lift volume, PR count), the note
- * (3 lines, then "more"), and the reaction bar (heart and comment glyph, each
- * a 48 dp target, flush with the text column).
+ * Top to bottom (owner ruling 2026-12-25, "faces and what was trained"): the
+ * identity line (avatar 44 at the left edge with the ring dot when the post is
+ * from today, the name, the time label under it), the title (with a PR mark on
+ * a record post), the note (3 lines, then "more"), the figures, what was
+ * trained, and the reaction bar (heart and comment glyph, each a 48 dp target,
+ * flush with the text column).
  *
- * A session post also shows one top-lift line and the exercise names (CR-05:
- * names and one best set, never a per-exercise table).
+ * A session post draws up to three figures in a feed (time, volume, then
+ * records or sets), its top lift, and three exercises with their stills. Its
+ * own page draws every figure, the main-muscle split and every carried
+ * exercise. A line reads "3 sets Bench Press": a count of working sets, never a
+ * weight or reps (owner ruling 2026-12-25, amends CR-05). A post from before
+ * that carries names only and shows them. Every other kind has one stats line.
  *
  * Respect is optimistic: the heart and its count move on the tap, and revert
  * with a calm toast when the call fails (`respectFailureLine`). The 120 ms
@@ -38,11 +42,14 @@ import { useEffect, useRef, useState } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
 import Text from '../Text';
 import Type from '../Type';
+import Icon from '../Icon';
 // UI-thread scale for the Respect tap (motion fit rule 4: no JS-thread Animated).
 import Reanimated, { useSharedValue, useAnimatedStyle, withSequence, withTiming } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import PressableCard from '../PressableCard';
-import ProfileAvatarMark from '../ProfileAvatarMark';
+import CommunityAvatar from './CommunityAvatar';
+import ExerciseThumb, { THUMB_SIZES } from '../ExerciseThumb';
+import { BarRows } from '../Indicators';
 import { useToast } from '../Toast';
 import useTheme from '../../hooks/useTheme';
 import useAppStore from '../../store/useAppStore';
@@ -53,9 +60,10 @@ import { touchTarget } from '../../styles/layout';
 import { todayLocalKey, localDayKey } from '../../lib/dayKey';
 import { formatNumber, formatWithUnit, kg, kgByReps, loadTotal, toStoredKg, workoutMinutes } from '../../lib/format';
 import { postTimeLabel } from '../../lib/community/postTime';
+import { muscleSplit, postExercises } from '../../lib/community/postExercises';
 import { respectFailureLine } from '../../lib/community/restriction';
 
-const AVATAR = 36;
+const AVATAR = 44;
 const RING = 10;
 const PR_MARK_HEIGHT = 18;
 const MIDDOT = ' · ';
@@ -74,19 +82,17 @@ function count(value) {
 function plural(n, one, many) { return `${n} ${n === 1 ? one : many}`; }
 
 const FEED_EXERCISES = 3;
+const FEED_FIGURES = 3;
 const MAX_EXERCISES = 8;
 
-// Read defensively: an old or malformed payload draws nothing, never throws.
 function exerciseName(value) { return typeof value === 'string' ? value.trim() : ''; }
 
-/** The feed shows three names, the post's own page every carried one. */
-function exerciseLine(p, detail) {
-  const names = (Array.isArray(p.exercises) ? p.exercises : [])
-    .map(exerciseName).filter(Boolean).slice(0, MAX_EXERCISES);
-  if (!names.length) return '';
-  const shown = detail ? names : names.slice(0, FEED_EXERCISES);
-  const more = Math.max(count(p.exerciseCount), names.length) - shown.length;
-  return `${shown.join(MIDDOT)}${more > 0 ? ` and ${more} more` : ''}`;
+/** The feed shows three exercises, the post's own page every carried one; `more` counts the rest. */
+function sessionExercises(p, detail) {
+  const carried = postExercises({ exercises: p.exercises, exerciseSets: p.exerciseSets }, MAX_EXERCISES);
+  const shown = detail ? carried : carried.slice(0, FEED_EXERCISES);
+  const more = carried.length ? Math.max(count(p.exerciseCount), carried.length) - shown.length : 0;
+  return { shown, more, line: `${shown.map((e) => e.label).join(MIDDOT)}${more > 0 ? ` and ${more} more` : ''}` };
 }
 
 /**
@@ -98,10 +104,13 @@ function exerciseLine(p, detail) {
  * a session its plan name, as `extra`; these are the same allow-listed fields
  * the old card read. Never bodyweight, calories or a measurement.
  *
- * A session also answers `topLift` and `exercises`.
+ * A session also answers `topLift`, `exercises` (the spoken line), the drawn
+ * `figures`, and `exerciseRows` with `moreExercises`. A figure the post does
+ * not carry is left out, never drawn as a zero.
  *
  * @returns {{achievement: string, stats: string, extra: string, record: boolean, noteRest: string,
- *   topLift?: string, exercises?: string}}
+ *   topLift?: string, exercises?: string, exerciseRows?: ReturnType<typeof postExercises>, moreExercises?: number,
+ *   figures?: Array<{key: string, label: string, value: string}>}}
  */
 export function postRowLines(post, { detail = false, viewerUnits = null } = {}) {
   const p = post?.payload ?? {};
@@ -126,12 +135,21 @@ export function postRowLines(post, { detail = false, viewerUnits = null } = {}) 
       const prCount = count(p.prCount);
       const sets = count(p.workingSets);
       const volume = count(p.tonnage);
+      const minutes = workoutMinutes(p.duration);
+      const lifted = volume > 0 ? (viewerUnits ? loadTotal(w(volume), units) : formatWithUnit(formatNumber(Math.round(volume)), units)) : null;
       const stats = [
-        workoutMinutes(p.duration),
+        minutes,
         sets > 0 ? plural(sets, 'set', 'sets') : null,
-        volume > 0 ? (viewerUnits ? loadTotal(w(volume), units) : formatWithUnit(formatNumber(Math.round(volume)), units)) : null,
+        lifted,
         prCount > 0 ? plural(prCount, 'PR', 'PRs') : null,
       ].filter(Boolean).join(MIDDOT);
+      const figures = [
+        { key: 'time', label: 'Time', value: minutes },
+        { key: 'volume', label: 'Volume', value: lifted },
+        { key: 'records', label: 'Records', value: prCount > 0 ? String(prCount) : null },
+        { key: 'sets', label: 'Sets', value: sets > 0 ? String(sets) : null },
+      ].filter((f) => f.value);
+      const trained = sessionExercises(p, detail);
       const top = p.topSet ?? {};
       const topName = exerciseName(top.exerciseName);
       const topLift = topName && count(top.reps) > 0 && count(top.weight) > 0
@@ -141,7 +159,10 @@ export function postRowLines(post, { detail = false, viewerUnits = null } = {}) 
         achievement: p.sessionName || 'Workout',
         stats,
         topLift,
-        exercises: exerciseLine(p, detail),
+        exercises: trained.line,
+        exerciseRows: trained.shown,
+        moreExercises: trained.more,
+        figures: detail ? figures : figures.slice(0, FEED_FIGURES),
         extra: detail && p.planName ? `Plan: ${p.planName}` : '',
         record: prCount > 0,
         noteRest: caption,
@@ -187,6 +208,32 @@ function isToday(createdAt) {
   return Number.isFinite(ms) && localDayKey(ms) === todayLocalKey();
 }
 
+/** The main muscles as bars: by working sets, or by exercise on an older post. Drawn only when the library knows one. */
+function MuscleSplit({ exercises, exerciseTotal, setTotal }) {
+  const { bySets, known, rows } = muscleSplit(exercises);
+  if (!rows.length) return null;
+  const total = bySets ? setTotal : exerciseTotal;
+  const whole = bySets ? 'Share of sets by main muscle' : 'Main muscle of each exercise';
+  const part = `Main muscle of ${known} of ${total} ${bySets ? 'sets' : 'exercises'}`;
+  return (
+    <View style={styles.section}>
+      <Type role="label" accessibilityRole="header">Muscles worked</Type>
+      <Type role="detail" tone="muted">{known < total ? part : whole}</Type>
+      <BarRows rows={rows} max={known} />
+    </View>
+  );
+}
+
+/** One exercise: its still in a fixed square, so nothing moves when the picture arrives. */
+function ExerciseLine({ exercise, spoken }) {
+  return (
+    <View style={styles.exercise} accessible={spoken} accessibilityLabel={spoken ? exercise.label : undefined}>
+      <ExerciseThumb exercise={exercise.picture} />
+      <Type role="body" style={styles.exerciseName}>{exercise.label}</Type>
+    </View>
+  );
+}
+
 export default function PostRow({
   item, onPress, onPressWithLayout, onRespect, onRespectBlocked, onRespected, onOpenPerson, detail = false, last = false,
 }) {
@@ -210,7 +257,7 @@ export default function PostRow({
   const author = item?.author ?? null;
   const name = author ? (author.display_name || author.handle || 'A lifter') : 'A lifter';
   const {
-    achievement, stats, topLift, exercises, extra, record, noteRest,
+    achievement, stats, topLift, exercises, extra, record, noteRest, figures = [], exerciseRows = [], moreExercises = 0,
   } = postRowLines(post, { detail, viewerUnits });
   const mine = local ? local.mine : serverMine;
   const respects = local ? local.count : serverCount;
@@ -242,14 +289,15 @@ export default function PostRow({
     }
   }
 
+  // Spoken in the order it is drawn. On the post's own page each exercise and muscle bar is its own stop.
   const readOut = [
     `${name}, ${achievement || 'post'}`,
+    timeLabel || null,
+    showNote ? noteRest : null,
     stats || null,
     topLift || null,
-    exercises || null,
     extra || null,
-    showNote ? noteRest : null,
-    timeLabel || null,
+    detail ? null : exercises || null,
   ].filter(Boolean).join('. ');
   // The post is read out as a labelled group; the avatar, heart and comment
   // glyph are separate controls that carry their own labels (round 3R, SF2).
@@ -257,6 +305,16 @@ export default function PostRow({
   // The group is a button only when the post opens (N8: the post's own page
   // is not a dimmed button).
   const opens = !!(onPress || onPressWithLayout);
+  const moreLine = moreExercises > 0
+    ? `${opens ? 'See ' : ''}${plural(moreExercises, 'more exercise', 'more exercises')}`
+    : '';
+  const trained = exerciseRows.length ? (
+    <View style={styles.exercises}>
+      {/* The lines are one post's own, never reordered. */}
+      {exerciseRows.map((exercise, i) => <ExerciseLine key={`${i}:${exercise.name}`} exercise={exercise} spoken={detail} />)}
+      {moreLine ? <Type role="detail" tone="muted">{moreLine}</Type> : null}
+    </View>
+  ) : null;
   const CommentsTag = onPress ? Pressable : View;
 
   return (
@@ -283,7 +341,7 @@ export default function PostRow({
             importantForAccessibility={onOpenPerson ? 'auto' : 'no-hide-descendants'}
             accessibilityElementsHidden={!onOpenPerson}
           >
-            <ProfileAvatarMark presetKey={author?.avatar_preset} displayName={name} size={AVATAR} />
+            <CommunityAvatar photo={author?.avatar_photo} presetKey={author?.avatar_preset} displayName={name} size={AVATAR} />
             {isToday(post.created_at) ? (
               <View style={[styles.ringDot, { backgroundColor: t.colors.primary, borderColor: t.colors.surface }]} />
             ) : null}
@@ -314,26 +372,12 @@ export default function PostRow({
             <Text style={[t.type.num('bodyStrong'), styles.achievement, { color: t.colors.textPrimary }]}>
               {achievement}
             </Text>
-            {record ? (
+            {record && !figures.length ? (
               <View style={[styles.prMark, { backgroundColor: withAlpha(t.colors.primary, alpha.soft) }]}>
                 <Type role="detailSmall">PR</Type>
               </View>
             ) : null}
           </View>
-        ) : null}
-        {stats ? (
-          <Text style={[styles.stats, t.type.num('label'), { color: t.colors.textSecondary }]}>{stats}</Text>
-        ) : null}
-        {topLift ? (
-          <Text style={[styles.stats, t.type.num('label'), { color: t.colors.textSecondary }]}>{topLift}</Text>
-        ) : null}
-        {exercises ? (
-          <Text style={[styles.stats, t.type.num('label'), { color: t.colors.textSecondary }]} numberOfLines={detail ? undefined : 2}>
-            {exercises}
-          </Text>
-        ) : null}
-        {extra ? (
-          <Text style={[styles.stats, t.type.num('label'), { color: t.colors.textSecondary }]}>{extra}</Text>
         ) : null}
         {showNote ? (
           <Text style={[styles.note, t.type.bodySm, { color: t.colors.textPrimary }]} numberOfLines={detail ? undefined : NOTE_LINES}>
@@ -343,7 +387,44 @@ export default function PostRow({
         {showNote && noteLong && !detail ? (
           <Text style={[t.type.label, { color: t.colors.textSecondary }]}>more</Text>
         ) : null}
+        {figures.length ? (
+          <View style={styles.figures}>
+            {figures.map((f) => (
+              <View key={f.key}>
+                <Type role="detail" tone="muted">{f.label}</Type>
+                <View style={styles.figure}>
+                  {f.key === 'records' ? <Icon name="trophy-outline" role="inline" /> : null}
+                  <Type role="valueSmall">{f.value}</Type>
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {stats && !figures.length ? (
+          <Text style={[styles.stats, t.type.num('label'), { color: t.colors.textSecondary }]}>{stats}</Text>
+        ) : null}
+        {topLift ? (
+          <Text style={[styles.stats, t.type.num('label'), { color: t.colors.textSecondary }]}>{topLift}</Text>
+        ) : null}
+        {extra ? (
+          <Text style={[styles.stats, t.type.num('label'), { color: t.colors.textSecondary }]}>{extra}</Text>
+        ) : null}
+        {detail ? null : trained}
         </View>
+
+        {detail && trained ? (
+          <>
+            <MuscleSplit
+              exercises={exerciseRows}
+              exerciseTotal={exerciseRows.length + moreExercises}
+              setTotal={count(post.payload?.workingSets)}
+            />
+            <View style={styles.section}>
+              <Type role="label" accessibilityRole="header">Exercises</Type>
+              {trained}
+            </View>
+          </>
+        ) : null}
 
         <View style={styles.reactions}>
           <Pressable
@@ -393,8 +474,8 @@ const styles = StyleSheet.create({
     borderRadius: circle(RING),
     borderWidth: 1.5,
   },
-  identityText: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  name: { flex: 1 },
+  identityText: { flex: 1 },
+  name: { flexShrink: 1 },
   achievementRow: {
     flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs2, marginTop: spacing.sm,
   },
@@ -408,6 +489,12 @@ const styles = StyleSheet.create({
   },
   stats: { marginTop: spacing.xxs },
   note: { marginTop: spacing.xs2 },
+  figures: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.xl, rowGap: spacing.sm, marginTop: spacing.md },
+  figure: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  exercises: { gap: spacing.sm, marginTop: spacing.md },
+  exercise: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: THUMB_SIZES.row },
+  exerciseName: { flex: 1 },
+  section: { marginTop: spacing.lg },
   // The bar starts flush with the text column: each target carries
   // `spacing.md` of its own inline padding, taken back here.
   reactions: { flexDirection: 'row', marginLeft: -spacing.md, marginTop: spacing.xs },

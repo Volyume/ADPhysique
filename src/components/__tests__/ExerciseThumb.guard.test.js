@@ -28,6 +28,14 @@ test('the "Edit plan" rows carry the same small still as a workout\'s rows, and 
   expect(builder.match(/isCustom: exercise\.isCustom \?\? exercise\.is_custom \?\? null,/g)).toHaveLength(2);
 });
 
+test('the plan, session, record and lift lists carry the still, from the library row and never a bare name', () => {
+  expect(read('screens/PlanDetailScreen.js')).toContain('<ExerciseThumb exercise={line.exercise} size="small" />');
+  expect(read('components/workout/summary/SummaryExerciseRows.js')).toContain('<ExerciseThumb exercise={lookup?.get?.(ex.exerciseId) ?? null} />');
+  expect(read('screens/AllRecordsScreen.js')).toContain('<ExerciseThumb exercise={exercise} />');
+  expect(read('screens/ManageRecordsScreen.js')).toContain('<ExerciseThumb exercise={e.exercise} size="small" />');
+  expect(read('screens/LiftProgressScreen.js')).toContain('<ExerciseThumb exercise={item.exercise} />');
+});
+
 test('"About" is a 48 dp sibling of the row press and only opens the Guide', () => {
   const rowEnd = PICKER.indexOf('</TouchableOpacity>', PICKER.indexOf('style={styles.pickerRow}'));
   const about = PICKER.indexOf('label={`About ${item.name}`}');

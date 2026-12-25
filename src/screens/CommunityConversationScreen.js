@@ -47,7 +47,7 @@ import { CommunityListScreen } from '../components/community/CommunityScreen';
 import EmptyState from '../components/community/QuietEmpty';
 import Button from '../components/Button';
 import { Skeleton } from '../components/Skeleton';
-import ProfileAvatarMark from '../components/ProfileAvatarMark';
+import CommunityAvatar from '../components/community/CommunityAvatar';
 import { appAlert } from '../components/AppAlert';
 import { useToast } from '../components/Toast';
 import { ToastSlot } from '../components/toastSlot';
@@ -486,7 +486,8 @@ export default function CommunityConversationScreen({ navigation, route }) {
           disabled={!openProfile}
           label={`Open ${name}'s profile`}
         >
-          <ProfileAvatarMark
+          <CommunityAvatar
+            photo={other.avatar_photo}
             presetKey={other.avatar_preset}
             displayName={name}
             size={32}

@@ -11,10 +11,12 @@
  * of them depends on hue (F-188, F-189, F-422):
  *   logged       the whole row filled (F-202), a filled ink box with a white
  *                tick, values in ink
- *   next         the set you are on: the row sits on the surface tint, its
- *                check is a box with a heavy amber outline and a muted tick
+ *   next         the set you are on: the row sits on the surface tint inside an
+ *                amber outline, its check is a box with a heavy amber outline
+ *                and a muted tick
  *   pending      an empty box with the quiet outline (3:1 on white), not
- *                pressable
+ *                pressable, and fields with only a faint outline: nothing in
+ *                the row looks ready to type into
  * A value the coach prescribed and the person has not touched (a rep range
  * such as "12-15", or a ghost number) is drawn in the muted ink; only a value
  * the person entered, or a logged one, is in ink. A prescribed range is never a
@@ -304,7 +306,7 @@ function LastCell({ last, onPress, fills, testID, kind, units, stacked }) {
 // The personal best marker in the Last column: an amber dot and "PB" (and the chevron when it opens Records), in the
 // column's own width and height, so the record row lines up with every other row. For the first few seconds the same cell
 // adds what the set beat ("PB, was" over "60 kg"), then goes back to the mark by itself: nothing moves or is covered.
-function RecordCell({ name, onPress, beats, earnedAt }) {
+function RecordCell({ name, onPress, beats, earnedAt, ahead = false }) {
   const [telling, setTelling] = useState(false);
   useEffect(() => {
     if (!beats || !earnedAt) return undefined;
@@ -337,7 +339,7 @@ function RecordCell({ name, onPress, beats, earnedAt }) {
   );
   if (!onPress) {
     return (
-      <View style={[styles.lastCol, styles.pbCell]} testID="volyume-record-flag" accessible accessibilityLabel={`${name} is a personal best`}>
+      <View style={[styles.lastCol, styles.pbCell]} testID={ahead ? 'volyume-record-ahead' : 'volyume-record-flag'} accessible accessibilityLabel={ahead ? `${name} would be a personal best` : `${name} is a personal best`}>
         {face}
       </View>
     );
@@ -357,7 +359,7 @@ function RecordCell({ name, onPress, beats, earnedAt }) {
 // When a newly opened field checks that its keyboard really came up (Android).
 const KEYBOARD_RETRY_MS = [150, 400, 700];
 
-function WellCell({ field, word, text, spoken, isEditingThis, prescribed, input, onPressWell, testID, name, unitWord, unlikely }) {
+function WellCell({ field, word, text, spoken, isEditingThis, prescribed, input, onPressWell, testID, name, unitWord, unlikely, quiet }) {
   const t = useTheme();
   const onPress = onPressWell ? () => onPressWell(field) : undefined;
   // Focus through the input's own focus method, not autoFocus: on the new
@@ -388,7 +390,7 @@ function WellCell({ field, word, text, spoken, isEditingThis, prescribed, input,
   // on one line, never by growing it. The focused box keeps its outer size (the heavier border takes 1 dp of padding back).
   // A number far outside what the person has done on this lift: the box's own outline in the warning colour, at the focused
   // box's weight, so it is said by weight as well as by colour and nothing moves.
-  const box = [styles.field, isEditingThis || unlikely ? styles.fieldFocused : null, unlikely ? { borderColor: t.colors.warning } : null];
+  const box = [styles.field, quiet ? styles.fieldQuiet : null, isEditingThis || unlikely ? styles.fieldFocused : null, unlikely ? { borderColor: t.colors.warning } : null];
   const unlikelyWords = unlikely ? ', much more than usual' : '';
   if (input) {
     // The well itself is the field: a plain View, not a button, so the field is
@@ -489,6 +491,7 @@ export default function SetRow({
   check = 'pending',
   blockEdge,
   record = false,
+  wouldRecord = false, // the numbers in this row, put in by the person, would be a record once ticked
   onPressRecord,
   recordBeats = null, // what the record beat ("8 reps"), shown in the record cell for its first seconds
   recordAt = null,
@@ -520,6 +523,7 @@ export default function SetRow({
   const wellState = w.state || 'pending';
   const name = capitalise(markerName(marker));
   const unitWord = isPounds(units) ? 'pounds' : 'kilograms';
+  const ahead = wouldRecord && !record && check === 'next';
 
   const specs = wellsFor(kind, units);
   const editingInput = wellState === 'editing' && inputField ? inputField : null;
@@ -535,7 +539,9 @@ export default function SetRow({
           hint={onLongPressRow && !onPressMarker ? LONG_PRESS_HINT : undefined}
           stacked={stacked}
         />
-        {stacked ? null : record
+        {stacked ? null : ahead
+          ? <RecordCell name={name} ahead />
+          : record
           ? <RecordCell name={name} onPress={onPressRecord} beats={recordBeats} earnedAt={recordAt} />
           : <Last last={last} onPress={onPressLast} fills={lastFills} testID={ids.last} kind={kind} units={units} stacked={false} />}
         <View style={styles.wells}>
@@ -543,6 +549,7 @@ export default function SetRow({
             const value = w[spec.field];
             return (
               <Well
+                quiet={wellState === 'pending'}
                 key={spec.field}
                 field={spec.field}
                 word={spec.word === 'weight' ? weightWord : spec.word}
@@ -596,12 +603,13 @@ export default function SetRow({
               distinction between interactive and non-interactive). The plain row below has none. */}
           <Icon name="chevron" role="inline" />
         </Press>
-      ) : stacked && record ? (
-        <View style={styles.pbRow} testID="volyume-record-flag" accessible accessibilityLabel={`${name} is a personal best`}>
+      ) : stacked && (record || ahead) ? (
+        <View style={styles.pbRow} testID={ahead ? 'volyume-record-ahead' : 'volyume-record-flag'} accessible accessibilityLabel={ahead ? `${name} would be a personal best` : `${name} is a personal best`}>
           <View style={styles.pbDot} />
           <Type role="detail">Personal best</Type>
         </View>
       ) : null}
+      {check === 'next' ? <View pointerEvents="none" style={[styles.liveOutline, styles[`live_${blockEdge || 'single'}`]]} testID="volyume-live-outline" /> : null}
     </>
   );
 
@@ -692,6 +700,15 @@ const styles = StyleSheet.create({
     borderRadius: pv.round.secondary,
     backgroundColor: pv.color.paper,
   },
+  // A set still to come: no lit field, so only the live set reads as the one to type into. The box keeps its size.
+  fieldQuiet: { borderColor: pv.color.outlineQuiet, backgroundColor: 'transparent' },
+  // The live set's outline, over the whole row and out of its layout, so nothing moves when it goes to the next set.
+  // sweep-allow container-border: the one lit row of the logger, the tick box's own accent (3:1 in both themes)
+  liveOutline: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderWidth: 2, borderColor: pv.color.amberGraphic },
+  live_single: { borderRadius: pv.round.secondary },
+  live_first: { borderTopLeftRadius: pv.round.secondary, borderTopRightRadius: pv.round.secondary },
+  live_middle: {},
+  live_last: { borderBottomLeftRadius: pv.round.secondary, borderBottomRightRadius: pv.round.secondary },
   // The field being typed into: a heavier ink outline (the keypad is up for it).
   fieldFocused: {
     paddingHorizontal: pv.space.sm - 1,

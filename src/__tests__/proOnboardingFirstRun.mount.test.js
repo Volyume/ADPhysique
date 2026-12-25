@@ -816,3 +816,26 @@ describe('the name box takes the cursor on arrival only while it is empty', () =
     expect(src).not.toMatch(/setTimeout\(\(\) => nameRef\.current\?\.focus\(\), 350\)/);
   });
 });
+
+describe('optional steps carry Skip in the header, and the phone is not asked blind', () => {
+  test('injuries (optional) has one Skip, in the header; a required step has none', async () => {
+    seed({ draft: { step: 6, answers: ANSWERS_ALL } });
+    const { tree } = await mountWizard();
+    expect(tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'onboarding-skip')).toHaveLength(1);
+    expect(collectText(tree.toJSON())).not.toContain('Skip for now');
+
+    seed({ draft: { step: 2, answers: ANSWERS_STEP2 } });
+    const two = await mountWizard();
+    expect(two.tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'onboarding-skip')).toHaveLength(0);
+  });
+
+  test('the reminders step shows the notifications it will send, rest alert first', async () => {
+    seed({ draft: { step: 8, answers: ANSWERS_ALL } });
+    const { tree } = await mountWizard();
+    const text = [collectText(tree.toJSON())].flat().join(' ');
+    expect(text).toContain('What the notifications look like');
+    expect(text.indexOf('Rest done')).toBeGreaterThan(-1);
+    expect(text.indexOf('Rest done')).toBeLessThan(text.indexOf('How has your week gone?'));
+    expect(text).toContain('Recommended: Sunday');
+  });
+});

@@ -127,6 +127,7 @@ describe('post payload allow-lists', () => {
     expect(POST_PAYLOAD_KEYS.session).toEqual([
       'sessionName', 'workingSets', 'duration', 'tonnage', 'exerciseCount',
       'exercises', 'prCount', 'topSet', 'intensityTier', 'units', 'planName', 'date',
+      'exerciseSets', // owner ruling 2026-12-25 (amends CR-05): sets per exercise, never weights or reps
     ]);
     expect(POST_PAYLOAD_KEYS.block).toEqual(
       ['planName', 'weeks', 'sessions', 'sessionsPerWeek', 'completedAt', 'lifts'],

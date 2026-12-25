@@ -220,3 +220,32 @@ describe('getStrengthLevel, unit consistency (A2-043 regression)', () => {
     expect(mismatched / correct).toBeCloseTo(LB_PER_KG, 2);
   });
 });
+
+describe('nextLevelLoadKg: the set of five that reaches the next level', () => {
+  const { nextLevelLoadKg } = require('../strengthStandards');
+  const { calculate1RM } = require('../algorithms');
+  const { kgByReps, KG_PER_LB } = require('../format');
+  const BENCH_ROW = lift('Barbell Bench Press');
+  const level = getStrengthLevel(BENCH_ROW, 101, 80, 'male'); // next: Advanced at 120 kg
+
+  test('kilograms: the first 2.5 kg step that reaches it, and the step below does not', () => {
+    const load = nextLevelLoadKg(level, { units: 'kg' });
+    expect(load % 2.5).toBe(0);
+    expect(calculate1RM(load, 5)).toBeGreaterThanOrEqual(level.nextTarget);
+    expect(calculate1RM(load - 2.5, 5)).toBeLessThan(level.nextTarget);
+    expect(getStrengthLevel(BENCH_ROW, calculate1RM(load, 5), 80, 'male').label).toBe(level.nextLabel);
+  });
+
+  test('pounds: a 5 lb step, printed in pounds', () => {
+    const load = nextLevelLoadKg(level, { units: 'lbs' });
+    const lb = load / KG_PER_LB;
+    expect(lb / 5).toBeCloseTo(Math.round(lb / 5), 6);
+    expect(calculate1RM(load, 5)).toBeGreaterThanOrEqual(level.nextTarget - 1e-9);
+    expect(kgByReps(load, 5, { units: 'lbs' })).toMatch(/^\d+[05]\s*lb\s*\u00d7\s*5$/);
+  });
+
+  test('nothing at the top level or without a level', () => {
+    expect(nextLevelLoadKg(getStrengthLevel(BENCH_ROW, 200, 80, 'male'))).toBeNull();
+    expect(nextLevelLoadKg(null)).toBeNull();
+  });
+});

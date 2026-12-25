@@ -53,3 +53,12 @@ describe('PlanLibraryScreen shared empty states', () => {
   });
 });
 
+
+// A plan that does not fit the person's days or kit stays listed, muted, with its one-line reason.
+describe('PlanLibraryScreen plans that do not fit', () => {
+  test('the row is kept, its name muted and the reason drawn and spoken', () => {
+    expect(source).toContain('planUnfitReason(');
+    expect(source).toContain("tone={unfit ? 'muted' : undefined}");
+    expect(source).toContain('testID="plan-unfit-reason"');
+  });
+});

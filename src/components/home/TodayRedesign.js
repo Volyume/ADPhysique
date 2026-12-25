@@ -99,6 +99,7 @@ export default function TodayRedesign({ v }) {
     coachingSetUp,
     coachingPaused = false,
     todayWeight,
+    weightReadOff,
     bwu,
     recentWeights,
     userProfile,
@@ -343,7 +344,8 @@ export default function TodayRedesign({ v }) {
   // formula (calm mode, an open flag, a positive screening score, a failed read
   // or no facts yet all read `edFlagOpen !== false`).
   const withheld = firstReviewFacts?.edFlagOpen !== false;
-  const weighIn = !initialLoading && user?.id ? (
+  // Weight read off: the row never asks. A weight already logged today still shows, with its Edit.
+  const weighIn = !initialLoading && user?.id && !(weightReadOff && todayWeight == null) ? (
     <TodayStrip
       bwu={bwu}
       todayWeight={todayWeight}

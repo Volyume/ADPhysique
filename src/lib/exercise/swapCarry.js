@@ -83,6 +83,18 @@ export function restAfterSwap({ oldExercise, newExercise, restSeconds }) {
 }
 
 /**
+ * The rest for an exercise the person added to a workout: the planner's own default for its type (restFor), where its type is
+ * known. Null for a slot with a plan row, whose rest is the plan's, and for one that was not added.
+ */
+export function restForAdded(entry) {
+  const ex = entry?.exercise;
+  // An added slot gains a bare row (an id only) once a set is logged, so what counts is a plan's own figures.
+  const row = entry?.routineExercise;
+  if (!entry?._userAdded || row?.recommendedSets || row?.restSeconds || !(categoryOf(ex) || isolationOf(ex))) return null;
+  return restFor(kindOf(ex), false);
+}
+
+/**
  * The routine exercise of a slot after its exercise is swapped: the slot's own
  * row (sets, rep range, notes, group, id) with the new exercise in it, the load
  * cleared and rest per restAfterSwap. A new object; null when there is no row.

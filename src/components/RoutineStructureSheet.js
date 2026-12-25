@@ -2,6 +2,8 @@
 // (brief section 6). One decision, three choices, "This workout only" first and
 // chosen by default. Closing the sheet is the same as that default. The
 // completed workout is saved before this opens and whatever is chosen.
+// "Update existing workout" acts on its one tap (the previous version can be
+// restored from the plan); "Save as new workout" needs a name, then Save.
 import { useState, useEffect } from 'react';
 import { View, StyleSheet } from 'react-native';
 import BottomSheet from './BottomSheet';
@@ -33,7 +35,7 @@ export default function RoutineStructureSheet({ visible, hasRoutine, canUpdate, 
   // Pinned: a workout with many changes makes a list longer than the screen, and the button must stay in reach.
   const footer = (
     <Button
-      title={mode === 'update' ? 'Update workout' : mode === 'new' ? 'Save workout' : 'Continue'}
+      title={mode === 'new' ? 'Save workout' : 'Continue'}
       disabled={needsName}
       disabledReason={needsName ? 'Add a name to save' : undefined}
       onPress={() => onChoose(mode === 'new' ? { mode, name: trimmed } : { mode })}
@@ -60,8 +62,9 @@ export default function RoutineStructureSheet({ visible, hasRoutine, canUpdate, 
             icon="refresh-outline"
             label="Update existing workout"
             detail={`Future workouts of ${routineName || 'this workout'} use this version. You can restore the previous one from the plan.`}
-            active={mode === 'update'}
-            onPress={() => setMode('update')}
+            active={false}
+            accessibilityRole="button"
+            onPress={() => onChoose({ mode: 'update' })}
           />
         ) : null}
         <OptionCard

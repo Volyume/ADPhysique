@@ -66,6 +66,8 @@ export default function RecentSessionCard({
   // at finish with an exercise-derived summary, so it is only the right title
   // for a session with no routine; every session used to read "Session" here.
   const title = workout.routineName || workout.name || 'Workout';
+  // History's rows carry `workout.title`, which names a blank workout by what was done and when (historyWorkoutTitle).
+  const heading = workout.title || title;
   const at = atMs ?? workout.startedAt ?? workout.createdAt ?? workout.created_at ?? 0;
   // D214 (PR-1): the difficulty is rated 1 to 5, so the row prints the
   // person's own word ("Hard") and the spoken label carries "4 of 5", never
@@ -79,13 +81,13 @@ export default function RecentSessionCard({
   const hasNotes = typeof workout.notes === 'string' && workout.notes.trim().length > 0;
   const dateText = at && safeDate(at) ? safeFormatDate(at, 'EEE d MMM') : '';
   const base = diffWord
-    ? `View summary for ${title}, difficulty ${diffWord}, ${diff} of 5`
-    : `View summary for ${title}`;
+    ? `View summary for ${heading}, difficulty ${diffWord}, ${diff} of 5`
+    : `View summary for ${heading}`;
   const accessibilityLabel = stats ? `${base}, ${[dateText, ...factParts].filter(Boolean).join(', ')}${hasNotes ? ', has notes' : ''}` : base;
 
   // The row's swipe actions (Edit, Delete) as accessibility actions too, beside Options (src/components/SwipeActionsRow.js).
   const a11yActions = [
-    ...(onOptions ? [{ name: 'options', label: `Options for ${title}` }] : []),
+    ...(onOptions ? [{ name: 'options', label: `Options for ${heading}` }] : []),
     ...(swipeA11y?.accessibilityActions ?? []),
   ];
   const onA11yAction = (e) => {
@@ -104,7 +106,7 @@ export default function RecentSessionCard({
         style={styles.main}
       >
         <View style={styles.text}>
-          <Type role="label" numberOfLines={2}>{title}</Type>
+          <Type role="label" numberOfLines={2}>{heading}</Type>
           <Type role="detail" tone="muted" style={styles.tabular}>
             {at && safeDate(at) ? safeFormatDate(at, 'EEE d MMM') : ''}
             {facts ? `${at && safeDate(at) ? SEP : ''}${facts}` : ''}

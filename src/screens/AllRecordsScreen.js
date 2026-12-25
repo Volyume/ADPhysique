@@ -22,6 +22,7 @@ import Type from '../components/Type';
 import { SkeletonRow } from '../components/Skeleton';
 import Press from '../components/Press';
 import Icon from '../components/Icon';
+import ExerciseThumb from '../components/ExerciseThumb';
 import { redesignTokens as pv } from '../styles/theme';
 import { logError } from '../lib/errorLog';
 import {
@@ -51,6 +52,7 @@ async function loadEntries(userId, activeWorkoutId) {
       return {
         exerciseId: l.exerciseId,
         name: exercise?.name ?? '',
+        exercise,
         kind: exerciseKindOf(exercise),
         loadSemantics: exercise?.loadSemantics ?? exercise?.load_semantics ?? 'total',
         sets: recordSetsOf({ priorSets: src.priorSets, todaySets: src.todaySets, activeWorkoutId }),
@@ -66,7 +68,7 @@ async function loadEntries(userId, activeWorkoutId) {
   return entries.filter((e) => e && e.name);
 }
 
-function RecordRow({ row, onOpen }) {
+function RecordRow({ row, exercise, onOpen }) {
   const large = useLargeText();
   const { record } = row;
   return (
@@ -76,6 +78,7 @@ function RecordRow({ row, onOpen }) {
       style={{ minHeight: 64, paddingVertical: pv.space.sm, flexDirection: 'row', alignItems: 'center', gap: pv.space.sm }}
       testID={`volyume-all-records-row-${row.exerciseId}`}
     >
+      <ExerciseThumb exercise={exercise} />
       <View style={{ flex: 1, flexDirection: large ? 'column' : 'row', alignItems: large ? 'flex-start' : 'center', justifyContent: 'space-between', gap: large ? pv.space.xs : pv.space.sm }}>
         <View style={{ flexShrink: 1 }}>
           <Type role="label">{row.name}</Type>
@@ -116,6 +119,8 @@ export default function AllRecordsScreen() {
 
   const rows = useMemo(() => (entries ? buildAllRecordsList({ entries, units: unit }) : null), [entries, unit]);
 
+  const exerciseById = useMemo(() => new Map((entries ?? []).map((e) => [e.exerciseId, e.exercise])), [entries]);
+
   const open = useCallback((row) => {
     navigation.navigate('WorkoutExerciseDetail', { exerciseId: row.exerciseId, exerciseName: row.name, tab: 'records' });
   }, [navigation]);
@@ -148,7 +153,7 @@ export default function AllRecordsScreen() {
           {rows.map((row, i) => (
             <View key={row.exerciseId}>
               {i > 0 ? <Hairline inPanel /> : null}
-              <RecordRow row={row} onOpen={open} />
+              <RecordRow row={row} exercise={exerciseById.get(row.exerciseId) ?? null} onOpen={open} />
             </View>
           ))}
         </Panel>

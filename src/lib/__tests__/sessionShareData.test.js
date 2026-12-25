@@ -8,6 +8,7 @@ import {
   topSetFromExerciseData,
   intensityTier,
   shareSessionName,
+  historyWorkoutTitle,
   liftOptionsFromExerciseData,
   defaultLiftIndex,
   shareCardTitle,
@@ -334,5 +335,31 @@ describe('D218: a distance or duration set is never a lift', () => {
 
   test('the lift options leave the distance and duration exercises out', () => {
     expect(options(data).map((o) => o.exerciseName)).toEqual(['Bench Press']);
+  });
+});
+
+describe('historyWorkoutTitle: a blank workout names itself from what was done and when', () => {
+  // Thursday 24 December 2026, local time.
+  const at = (hour) => new Date(2026, 11, 24, hour, 15).getTime();
+  const names = ['Bench Press', 'Squat'];
+
+  test('the fill-in the app stored is replaced by the day, the time of day and the exercises', () => {
+    expect(historyWorkoutTitle({ name: 'Bench Press & Squat' }, { exerciseNames: names, atMs: at(12) }))
+      .toBe('Thursday lunchtime: Bench Press and Squat');
+    expect(historyWorkoutTitle({ name: 'Squat & Bench Press +more' }, { exerciseNames: [...names, 'Row'], atMs: at(15) }))
+      .toBe('Thursday afternoon: Bench Press, Squat and 1 more');
+    expect(historyWorkoutTitle({ name: null }, { exerciseNames: ['A', 'B', 'C', 'D'], atMs: at(18) }))
+      .toBe('Thursday evening: A, B and 2 more');
+    expect(historyWorkoutTitle({ name: 'Workout' }, { exerciseNames: [], atMs: at(8) }))
+      .toBe('Thursday morning workout');
+  });
+
+  test('a routine name or a name the person gave always wins', () => {
+    expect(historyWorkoutTitle({ routineName: 'Push', name: 'x' }, { exerciseNames: names, atMs: at(12) })).toBe('Push');
+    expect(historyWorkoutTitle({ name: 'Gym with Sam' }, { exerciseNames: names, atMs: at(12) })).toBe('Gym with Sam');
+  });
+
+  test('with no time it keeps what there is', () => {
+    expect(historyWorkoutTitle({ name: null }, {})).toBe('Workout');
   });
 });

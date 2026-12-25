@@ -272,6 +272,31 @@ describe('"Why this plan" on the plan screen, for a plan without facts, is uncha
     expect(flattenText(tree.toJSON())).not.toContain(`Bench Press ${first.id}`);
   });
 
+  test('a library plan shows each workout\'s estimated time and every week of its block before it is added', async () => {
+    setUp({ facts: null });
+    getRoutineExercisesWithDetails.mockImplementation(async (id) => [
+      { routineExercise: { id: `${id}-1`, recommendedSets: 4, restSeconds: 180 }, exercise: { id: 'e1', name: 'Bench Press' } },
+    ]);
+    getAllRoutineExerciseCounts.mockResolvedValue(Object.fromEntries(ROUTINES.map((r) => [r.id, 1])));
+    const { text: raw } = await renderScreen({ planId: 'lib1', isLibrary: true });
+    const text = raw.replace(/\u2060/g, '').replace(/\u00a0/g, ' ');
+    // 7.5 min overhead, 4 sets of 1 min, 3 rests of 3 min.
+    expect(text).toContain('about 21 min');
+    expect(text).toContain('Week by week');
+    for (let week = 1; week <= 6; week += 1) expect(text).toContain(`Week ${week} · `);
+    expect(text).toContain('Week 1 · Ease in');
+    expect(text).toContain('3 reps to spare on each set');
+    expect(text).toContain('Week 6 · Recover');
+    expect(text).toContain('Lighter week: fewer sets');
+  });
+
+  test('the person\'s own plan page draws no week list and no times', async () => {
+    setUp();
+    const { text } = await renderScreen();
+    expect(text).not.toContain('Week by week');
+    expect(text).not.toMatch(/about \d+ min/);
+  });
+
   test('facts that cannot be read: unchanged, and the screen still renders', async () => {
     setUp();
     getProgrammePlanFacts.mockRejectedValue(new Error('read failed'));

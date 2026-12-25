@@ -328,6 +328,11 @@ export async function syncAll({ userId, localUserId, triggeredBy = 'manual' } = 
         if (!dbDeferred && !isSignOutWiping() && (triggeredBy === 'sign_in' || triggeredBy === 'manual')) {
           await sync.pullBodyProfileFirst?.(userId).catch(() => {}); // pullFromCloud reads it again and reports
         }
+        // A new phone gets the plan and what today's workout needs before anything else; the pulls below then bring the
+        // whole of everything, this included. Does nothing unless a restore is owed.
+        if (!dbDeferred && !isSignOutWiping() && triggeredBy !== 'sign_out') {
+          await sync.pullTrainingFirst?.(userId).catch(() => {});
+        }
         // 3. Per-table pull for migrated tables.
         for (const tableName of MIGRATED_TABLES) {
           // Abort the pull track the moment a sign-out wipe is committing (audit

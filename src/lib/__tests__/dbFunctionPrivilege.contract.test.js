@@ -139,6 +139,8 @@ const CLIENT_RPCS = [
   // Community RPCs above: SECURITY DEFINER, `search_path = public, pg_temp`,
   // user from auth.uid(), granted to `authenticated` only, with the
   // `_community_*` helpers beneath them granted to nobody.
+  // migrate_217: the same contract; the photo is the caller's own.
+  'community_set_avatar_photo',
   'community_connect',
   'community_conversations',
   'community_delete_message',

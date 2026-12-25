@@ -79,7 +79,7 @@ export const COMMUNITY_RULES_TEXT = {
     intro:
       'Community only ever shows what you choose to put there: a username, '
       + 'a display name, a bio, up to three things you train for, a goal, a '
-      + 'training setting, and (if you want) an area or gym label. '
+      + 'training setting, and (if you want) a profile photo and an area or gym label. '
       + 'Posts show what you post and nothing more.',
     neverShown: [
       'Your bodyweight and body composition',
@@ -95,7 +95,7 @@ export const COMMUNITY_RULES_TEXT = {
       'If you share a personal best, the weight and reps on that specific '
       + 'lift are shown because you chose to share that result. Your '
       + 'training weeks show days and session counts, never a weight on '
-      + 'the scale, food or photos.',
+      + 'the scale, food or progress photos.',
     trainingProfileNote:
       'Your training profile works the same way. If you choose to share '
       + 'it, only the bands you have switched on are ever shown, and never '
@@ -109,7 +109,8 @@ export const COMMUNITY_RULES_TEXT = {
       'Every profile, post, comment and group has a Report option '
       + 'with a short list of reasons to choose from, including a '
       + 'dedicated reason for harmful body or eating content. Reports go '
-      + 'straight to a moderator queue.\n\n'
+      + 'straight to a moderator queue. Reporting someone covers their '
+      + 'profile photo as well.\n\n'
       + 'You can also block anyone. Blocking is two-way: once you block '
       + 'someone, neither of you can see the other’s profile, posts, '
       + 'groups or comments, and any follow between you is removed. '
@@ -121,8 +122,8 @@ export const COMMUNITY_RULES_TEXT = {
   moderatorActions: {
     heading: 'What moderators can do',
     body:
-      'A moderator can dismiss a report, hide or delete content, or '
-      + 'restrict or suspend an account. Every action a moderator takes is '
+      'A moderator can dismiss a report, hide or delete content, remove a '
+      + 'profile photo, or restrict or suspend an account. Every action a moderator takes is '
       + 'recorded, including who did it and why, so it can always be '
       + 'checked.',
   },
@@ -138,8 +139,8 @@ export const COMMUNITY_RULES_TEXT = {
   },
   version: {
     number: COMMUNITY_RULES_VERSION,
-    publishedDate: '2026-09-10',
-    label: 'Community rules version 3, published 10 September 2026.',
+    publishedDate: '2026-12-25',
+    label: 'Community rules version 4, published 25 December 2026.',
     changeNote:
       'Any future change to these rules is a new version, and you will '
       + 'be asked to accept it before you can keep using Community.',

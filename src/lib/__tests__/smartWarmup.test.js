@@ -145,3 +145,20 @@ describe('the quiet line', () => {
     expect(warmupStepsText([0])).toBe('bodyweight');
   });
 });
+
+describe('warmupShareText: each row beside the weight it leads up to', () => {
+  const { warmupShareText: share } = require('../smartWarmup');
+  // showLoad binds the figure to its unit with a non-breaking space.
+  const warmupShareText = (input) => share(input)?.replace(/\s/g, ' ') ?? null;
+  test('the share of the weight actually on the row', () => {
+    expect(warmupShareText({ weightKg: 30, targetKg: 60 })).toBe('50% of 60 kg');
+    expect(warmupShareText({ weightKg: '22.5', targetKg: 60 })).toBe('38% of 60 kg');
+  });
+  test('nothing where a share says nothing', () => {
+    expect(warmupShareText({ weightKg: '', targetKg: 60 })).toBeNull();
+    expect(warmupShareText({ weightKg: 0, targetKg: 60 })).toBeNull();
+    expect(warmupShareText({ weightKg: 30, targetKg: null })).toBeNull();
+    expect(warmupShareText({ weightKg: 60, targetKg: 60 })).toBeNull();
+    expect(warmupShareText({ weightKg: 50, targetKg: 40, assisted: true })).toBeNull();
+  });
+});

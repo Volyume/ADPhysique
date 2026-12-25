@@ -121,7 +121,7 @@ export async function logChallengeSession(challengeId, sessionKey, loggedOn) {
 
 /**
  * The board, or null when the server withheld it (calm mode or an open ED
- * flag). Members are `{userId, handle, displayName, avatarPreset, sessions,
+ * flag). Members are `{userId, handle, displayName, avatarPreset, avatarPhoto, sessions,
  * me}`; the caller's own row comes first.
  *
  * @returns {Promise<{challenge: object, groupTotal: number,
@@ -136,6 +136,7 @@ export async function loadChallengeBoard(challengeId) {
     handle: m.handle ?? null,
     displayName: m.display_name ?? '',
     avatarPreset: m.avatar_preset ?? null,
+    avatarPhoto: m.avatar_photo ?? null,
     sessions: Number(m.sessions) || 0,
     me: !!m.me,
   }));

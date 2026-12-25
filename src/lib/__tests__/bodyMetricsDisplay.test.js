@@ -19,7 +19,7 @@
 import {
   weightChartUnitLabel, weightChartValue, weightChartTooltipTitle, weightSnapshotDateLabel,
 } from '../bodyMetricsDisplay';
-import { kgToLbs } from '../units';
+import { kgToLbs, stoneLbsToKg } from '../units';
 
 describe('A1: weightChartUnitLabel / weightChartValue / weightChartTooltipTitle', () => {
   test('lbs: converts the number (one decimal, units.js kgToLbs) so the number and its label agree', () => {
@@ -28,10 +28,15 @@ describe('A1: weightChartUnitLabel / weightChartValue / weightChartTooltipTitle'
     expect(weightChartTooltipTitle(82.5, 'lbs')).toBe('181.9 lb');
   });
 
-  test('st: unchanged -- kg values with an honest kg label (stone is not a useful decimal chart axis)', () => {
-    expect(weightChartUnitLabel('st')).toBe('kg');
-    expect(weightChartValue(82.5, 'st')).toBe(82.5);
-    expect(weightChartTooltipTitle(82.5, 'st')).toBe('82.5 kg');
+  // 25 Dec 2026: replaces the kilogram axis (A1) for a stone reader.
+  test('st: plotted in pounds, the axis written as stones and pounds, the dot named as the person reads it', () => {
+    expect(weightChartUnitLabel('st')).toBe('lb');
+    expect(weightChartValue(82.5, 'st')).toBe(parseFloat(kgToLbs(82.5).toFixed(1)));
+    expect(weightChartTooltipTitle(82.5, 'st')).toBe('13 st');
+    expect(niceAxisTicks(170, 200, STONE_AXIS_STEPS)).toEqual([175, 182, 189, 196]);
+    expect(`${stoneAxisLabel(174)} lb`).toBe('12 st 6 lb');
+    expect(`${stoneAxisLabel(168)} lb`).toBe('12 st 0 lb');
+    expect(`${stoneAxisLabel(181.5)} lb`).toBe('12 st 13.5 lb');
   });
 
   test('kg: unchanged', () => {
@@ -92,7 +97,7 @@ import {
   trimDecimals, formatWeightAmount, formatWeightRatePerWeek, dayKeyLabel, shortDate, weekdayDate,
   clockTime, morningsCaption, twoWeekVerdictLine, notEnoughForDirectionLine, roundToDisplay,
   weekChangeStat, fortnightChangeStat, signedWeightChange, noiseLine, TREND_WEIGHT_INFO, DAY_ZERO_LINE, startingWeightLine, lastWeighInCaption,
-  coachVerdictFromOutput, trendTitle, chartUnitNote, trendInfo, fittedAxis, niceAxisTicks, axisGutterWidth,
+  coachVerdictFromOutput, trendTitle, stoneAxisLabel, STONE_AXIS_STEPS, formInUnit, trendInfo, fittedAxis, niceAxisTicks, axisGutterWidth,
   weeklyTickTimes, MAINTENANCE_MIN_WEIGH_IN_DAYS, MAINTENANCE_MIN_FOOD_DAYS, MAINTENANCE_FOOD_WINDOW_DAYS,
   MAINTENANCE_TITLE, MAINTENANCE_INFO, maintenanceModel, intakeLine, weekGroupHeader, noteForDisplay,
   historyRowTitle, historyRowDetail, replaceNotice, readingChangeLine, MEASURE_HOW_INFO,
@@ -286,13 +291,11 @@ describe('coachVerdictFromOutput maps the stored coaching output as useWeightTre
 });
 
 describe('the Trend card (section 3 item 4)', () => {
-  test('the title names the window; the chart note is for stone readers only (A1)', () => {
+  test('the title names the window, the whole history included', () => {
     expect(trendTitle('3M')).toBe('Trend, last 3 months');
     expect(trendTitle('1M')).toBe('Trend, last month');
     expect(trendTitle('Y')).toBe('Trend, last year');
-    expect(chartUnitNote('st')).toBe('The chart reads in kilograms.');
-    expect(chartUnitNote('kg')).toBeNull();
-    expect(chartUnitNote('lbs')).toBeNull();
+    expect(trendTitle('ALL')).toBe('Trend, all time');
   });
 
   test('the (i) says what the line, the dots and "steady" are, in the person\'s units; without "steady" under a withhold', () => {
@@ -553,5 +556,31 @@ describe('every sentence this module speaks (D204, D207, one dash style)', () =>
     ].join(' ');
     expect(spoken).not.toMatch(/\b(should|must|try to|you need to|make sure|keep logging|log your)\b/i);
     expect(spoken).not.toMatch(/\/10|\/5/);
+  });
+});
+
+describe('formInUnit: what is typed is written again in the unit just chosen', () => {
+  const blank = { body_weight: '', body_weight_st: '', body_weight_st_lbs: '0', waist: '' };
+  const sites = ['waist'];
+
+  test('a typed weight keeps its weight, not its digits', () => {
+    expect(formInUnit({ ...blank, body_weight: '82' }, { from: 'kg', to: 'lbs', sites }).body_weight).toBe('180.8');
+    const st = formInUnit({ ...blank, body_weight: '82' }, { from: 'kg', to: 'st', sites });
+    expect([st.body_weight, st.body_weight_st, st.body_weight_st_lbs]).toEqual(['', '12', '13']);
+  });
+
+  test('an untouched box is re-written from the stored figure, so nothing moves by rounding', () => {
+    const entry = { body_weight: stoneLbsToKg('12', '13'), waist: 86 };
+    const next = formInUnit(
+      { ...blank, body_weight_st: '12', body_weight_st_lbs: '13', waist: '33.9' },
+      { from: 'st', to: 'kg', entry, sites },
+    );
+    expect(next.body_weight).toBe('82.1');
+    expect(next.waist).toBe('86');
+  });
+
+  test('a typed tape figure follows the unit; an empty box stays empty', () => {
+    expect(formInUnit({ ...blank, waist: '80' }, { from: 'kg', to: 'st', sites }).waist).toBe('31.5');
+    expect(formInUnit(blank, { from: 'kg', to: 'lbs', sites })).toEqual(blank);
   });
 });

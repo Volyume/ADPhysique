@@ -506,3 +506,24 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 426. Open the summary and the Swap picker. Expect: titles never overlap the status bar. Add a food and close: the screen closes once.
 427. In pounds: hold a lift at 225 lb, then earn a step. Expect: 230 lb, never 200.1 or 248. A lift under 25 lb steps by 2.5 lb. In kilograms: targets as before.
 428. In a recovery week on a load the plates cannot make. Expect: the plate line names a weight at or below the target, never above.
+429. Tick two sets quickly. Expect: both show at once. The live set's whole row is outlined; later rows are quiet.
+430. Add a lift you have done before, mid-workout. Expect: last workout's sets, one tick each; rest suited to the lift.
+431. Type a record weight and reps before ticking. Expect: the record mark on that set. Type 61 kg on a barbell: "Use 60 kg" appears and works.
+432. Tick one half of a superset. Expect: the partner's row is outlined and in view; the keyboard stays down.
+433. Minimise the workout past the end of rest. Expect: the bar counts the time over. In aeroplane mode the header says sets are saved on the phone.
+434. Open a workout, wait two minutes, log a set, finish. Expect: the duration counts from the first set.
+435. Open a picker row's preview. Expect: "Add exercise" (or "Swap to this") at the bottom. Search "ben": typed letters stand out and lifts you have done show their count.
+436. Open a library plan. Expect: time per workout and every week listed. A plan that needs more days is muted with the reason.
+437. First run: the injuries step has Skip in the header; the notification step previews the notifications.
+438. Finish a workout shared to Community. Expect: one line saying who will see it. Change a routine mid-workout: updating it is one tap. A blank workout has a name in All sessions.
+439. Weekly check-in: extra questions say what they change; a late check-in says what it can still change. Write "away next week" in the note: the choices from Train are offered.
+440. Accept a calorie cut. Expect: old and new figures together before accepting, then Undo on the same screen. Accept a rise: no Undo.
+441. Under a hold. Expect: one line saying what would change it. "Ill or on holiday" opens the pause switch and pauses nothing until tapped.
+442. Body metrics with no coach verdict. Expect: the first line says whether the weight is on plan, in the same words as Progress. Not shown with numbers hidden.
+443. Weight chart: "All" shows the whole history. With stone chosen the axis and the dot read in stones and pounds. Tap the unit beside the weight box to change it.
+444. Lift progress: the next level reads as a set to aim for. Measurements show each last value with its date. Delete a weigh-in: the trend moves at once.
+445. Summary, history, records, lift progress and library workouts show exercise pictures with no jump as they load. The Guide shows the muscles. Help and about has "Email us".
+446. Sign in on a second phone. Expect: your plan is usable first, with "Your data is still arriving" where history is not yet in; nothing prescribes until its history has landed. Time it.
+447. With the pregnancy or postnatal answer set. Expect: Today shows no weigh-in prompt; Body metrics still logs one.
+448. Community feed. Expect: avatar at the left, three figures at most, three pictured exercises with their sets, "See N more exercises"; the post page shows the muscle split.
+449. Community profile: add, change and remove a photo. View as a follower, a stranger and a blocked member. As an under-18 member: no photo control and no photos anywhere.

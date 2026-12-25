@@ -40,6 +40,12 @@ describe('coach output view copy helpers', () => {
       {},
     )).toBe('Log your morning weight every day. Each weigh-in makes your weight trend clearer.');
 
+    // With the weight read off (pregnancy answer set or not read yet) no weigh-in is asked for.
+    expect(buildFocus(
+      { sessionsCompleted: 4, sessionsPlanned: 4, trend: { delta: 0, deltaLabel: 'Log morning weight' }, weightReadOff: true },
+      {},
+    ) ?? '').not.toMatch(/weigh/i);
+
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
     expect(buildFocus(
       { sessionsCompleted: 4, sessionsPlanned: 4, trend: { delta: 0.1, deltaLabel: 'up' } },

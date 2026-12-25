@@ -41,11 +41,13 @@ describe('SettingsFaq wiring (CP-9/D16)', () => {
 });
 
 describe('SettingsAboutScreen "Help & FAQ" row (CP-9/D16)', () => {
-  test('renders above "Send feedback" and navigates to SettingsFaq', () => {
+  test('renders above "Send feedback" and navigates to SettingsFaq', async () => {
     jest.resetModules();
     jest.doMock('../../components/FeedbackSheet', () => ({
       useFeedback: () => ({ open: jest.fn() }),
     }));
+    const toastShow = jest.fn();
+    jest.doMock('../../components/Toast', () => ({ useToast: () => ({ show: toastShow }) }));
     // CP-10 stage 3: SettingsAboutScreen now calls useTheme() too. Stub it
     // with the real PURE resolveTheme() (no React hooks inside) rather than
     // the real useTheme() hook -- after jest.resetModules() above, a dynamic
@@ -101,6 +103,22 @@ describe('SettingsAboutScreen "Help & FAQ" row (CP-9/D16)', () => {
     const helpRow = tree.root.findAll((n) => n.props.testID === 'Help and FAQ')[0];
     act(() => { helpRow.props.onPress(); });
     expect(navigation.navigate).toHaveBeenCalledWith('SettingsFaq');
+
+    // "Email us": the mail app with a plain subject; with none, the address is copied and said.
+    // eslint-disable-next-line global-require
+    const { Linking } = require('react-native');
+    // eslint-disable-next-line global-require
+    const Clipboard = require('expo-clipboard');
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const email = tree.root.findAll((n) => n.props.testID === 'Email us')[0];
+    await act(async () => { email.props.onPress(); });
+    expect(open).toHaveBeenCalledWith('mailto:support@volyume.app?subject=Volyume%20help');
+    expect(toastShow).not.toHaveBeenCalled();
+    open.mockRejectedValue(new Error('no mail app'));
+    await act(async () => { email.props.onPress(); });
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith('support@volyume.app');
+    expect(toastShow).toHaveBeenCalledWith('Could not open your mail app. Address copied: support@volyume.app');
+    open.mockRestore();
   });
 });
 

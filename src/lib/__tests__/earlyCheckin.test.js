@@ -68,3 +68,10 @@ describe('the coach still holds the calorie target on thin weights', () => {
     expect(assessDataConfidence({ weigh_ins: 2, adherenceKnown: true, weeksInPhase: 4, hasUnusualEvent: false }).level).toBe('data_hold');
   });
 });
+
+test('a late check-in says it is accepted and what it can still change, and is never called early', () => {
+  const n = earlyCheckinNote('off_day', { dayName: 'Tuesday', afterDay: true });
+  expect(n).toBe('Your check-in day was Tuesday. You can still check in for this week. A change you accept applies from then on: targets straight away, sets from your next training week. Days already logged stay as they are. If your next check-in is less than six days after this one, it does not count as another week off target.');
+  expect(earlyCheckinNote('day_late', { dayName: 'Sunday' })).toContain('Days already logged stay as they are.');
+});
+

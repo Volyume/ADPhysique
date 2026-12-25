@@ -92,14 +92,16 @@ function spokenLength(total) {
 // drawn. While a rest runs the strip carries only -15 s, +15 s and Skip (Round 3, 2026-12-20, usability round one:
 // rest controls in one tap, no Adjust link); the rest length is set from the idle panel. No onRestLength (a grouped
 // station rests by its group) means no rest length control.
-export default function RestTimer({ controlsHidden = false, footer = null, onRestLength = null, restLengthSeconds = null } = {}) {
+//
+// onSkip: what Skip does in place of only stopping the rest (the logger also opens the next weight box for someone typing).
+export default function RestTimer({ controlsHidden = false, footer = null, onRestLength = null, restLengthSeconds = null, onSkip = null } = {}) {
   // Subscribe to only the fields this component needs; using
   // `useAppStore()` without a selector re-renders this on every store
   // mutation (PR celebrations, set saves, profile updates, etc.) which
   // ran through every second of every workout.
   const {
     restTimerActive, restTimerRemaining, restTimerDuration,
-    stopRestTimer, tickRestTimer, addRestTime, reduceMotion,
+    stopRestTimer: endRest, tickRestTimer, addRestTime, reduceMotion,
   } = useAppStore(useShallow(s => ({
     restTimerActive: s.restTimerActive,
     restTimerRemaining: s.restTimerRemaining,
@@ -109,6 +111,7 @@ export default function RestTimer({ controlsHidden = false, footer = null, onRes
     addRestTime: s.addRestTime,
     reduceMotion: s.accessibility?.reduceMotion,
   })));
+  const stopRestTimer = onSkip ?? endRest;
 
   // The strip is the approved ink panel (LOC-863, piece 6 of LOC-855; the
   // approved Logger's rest frame): a charcoal block pinned under the sets, a

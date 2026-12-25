@@ -6,6 +6,7 @@ import ClampedName from '../components/ClampedName';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
+import ExerciseThumb from '../components/ExerciseThumb';
 import Type from '../components/Type';
 import { Divider, PageHeader } from '../components/Page';
 import { useFocusEffect } from '@react-navigation/native';
@@ -41,6 +42,8 @@ import { STRUCTURE_ENGINE } from '../lib/structure/release';
 import { isStructureFacts } from '../lib/structure/serve';
 import { fixedPlanNote } from '../lib/structure/messages';
 import { planHeadingName, planEquipmentLabel } from '../lib/planDisplay';
+import { blockWeekLines, routineMinutes } from '../lib/planSchedule';
+import { PHASE_WORD } from '../components/BlockShapeCard';
 import { getPlanDays } from '../lib/onboarding/freeStarter';
 import {
   BLOCK_START_SENTENCE, AUTHORED_BLOCK_START_SENTENCE, isAuthoredPlanTags,
@@ -76,14 +79,14 @@ import { formatRange, formatSetsByReps, plural } from '../lib/displayFormat';
 const WHY_ORDER = ['schedule', 'goal', 'experience', 'progression', 'equipment', 'recovery', 'nutrition', 'weakPoints'];
 
 /** The words of one workout row: its number (a figure, not a colour), name, exercise count and circuit lines. */
-function WorkoutRowBody({ routine, index, exerciseCounts, circuitGroups, open = null }) {
+function WorkoutRowBody({ routine, index, exerciseCounts, circuitGroups, open = null, minutes = null }) {
   const n = exerciseCounts[routine.id];
   return (
     <>
       <Type role="valueSmall" tone="muted" style={styles.workoutNumber}>{index + 1}</Type>
       <View style={styles.workoutInfo}>
         <Type role="label">{routine.name}</Type>
-        <Type role="detail" tone="muted">{n ? `${n} exercise${n !== 1 ? 's' : ''}` : 'No exercises yet'}</Type>
+        <Type role="detail" tone="muted">{n ? `${n} exercise${n !== 1 ? 's' : ''}${minutes ? ` · about ${minutes} min` : ''}` : 'No exercises yet'}</Type>
         {/* F-17 (evidence A10): a day that runs a circuit says so here, with its stations, rounds and round rest. */}
         {(circuitGroups[routine.id] ?? []).map(group => (
           <Type key={group.groupId} role="detail" tone="muted">{formatCircuitPreviewLine(group)}</Type>
@@ -133,6 +136,9 @@ export default function PlanDetailScreen({ navigation, route }) {
   // A library plan is read before it is added: each workout opens in place on its exercises, sets and reps.
   const [workoutLines, setWorkoutLines] = useState({});
   const [openWorkout, setOpenWorkout] = useState(null);
+  // And what it asks before it is added: each workout's estimated time and the weeks of the block it starts.
+  const [minutesByRoutine, setMinutesByRoutine] = useState({});
+  const [weekLines, setWeekLines] = useState([]);
   const [activePlan, setActivePlanData] = useState(null);
   const [whyThis, setWhyThis] = useState(null);
   // Owner ruling (LOC-1117 Q9): "Why this plan" is one row that opens its text.
@@ -230,8 +236,17 @@ export default function PlanDetailScreen({ navigation, route }) {
         .map(({ exercise, routineExercise: re }) => ({
           key: re?.id ?? exercise.id,
           name: exercise.name,
+          exercise,
           sets: re?.recommendedSets && re.recommendedRepsMin && re.recommendedRepsMax ? formatSetsByReps(re.recommendedSets, formatRange(re.recommendedRepsMin, re.recommendedRepsMax)) : null,
         }))])));
+      if (isLibrary) {
+        setMinutesByRoutine(Object.fromEntries(Object.entries(detailsByRoutine).map(([id, rows]) => [id, routineMinutes(rows)])));
+        // A failed read draws no weeks rather than another plan's ladder.
+        try { setWeekLines(blockWeekLines(await getProgrammePlanFacts(planId), PHASE_WORD)); } catch (e) {
+          logError('PlanDetailScreen.weeks', e, { planId });
+          setWeekLines([]);
+        }
+      }
       // D219: the same per-week sets the logger serves (sessionAdjustments),
       // only for the active plan and only when the new planner built it.
       // Best-effort: any failure leaves the stored counts, as before.
@@ -865,10 +880,10 @@ export default function PlanDetailScreen({ navigation, route }) {
                         onPress={() => setOpenWorkout((id) => (id === routine.id ? null : routine.id))}
                         disabled={!workoutLines[routine.id]?.length}
                         accessibilityState={{ expanded: openWorkout === routine.id }}
-                        label={[routine.name, `Workout ${i + 1} of ${workouts.length}`, exerciseCounts[routine.id] ? `${exerciseCounts[routine.id]} ${plural(exerciseCounts[routine.id], 'exercise')}` : 'No exercises yet'].join('. ')}
+                        label={[routine.name, `Workout ${i + 1} of ${workouts.length}`, exerciseCounts[routine.id] ? `${exerciseCounts[routine.id]} ${plural(exerciseCounts[routine.id], 'exercise')}` : 'No exercises yet', minutesByRoutine[routine.id] ? `about ${minutesByRoutine[routine.id]} minutes` : null].filter(Boolean).join('. ')}
                         testID={`plan-detail-library-workout-${i}`}
                       >
-                        <WorkoutRowBody routine={routine} index={i} exerciseCounts={exerciseCounts} circuitGroups={circuitGroups} open={workoutLines[routine.id]?.length ? openWorkout === routine.id : null} />
+                        <WorkoutRowBody routine={routine} index={i} exerciseCounts={exerciseCounts} circuitGroups={circuitGroups} open={workoutLines[routine.id]?.length ? openWorkout === routine.id : null} minutes={minutesByRoutine[routine.id]} />
                       </Press>
                     ) : (
                       <>
@@ -887,6 +902,7 @@ export default function PlanDetailScreen({ navigation, route }) {
                     <View style={styles.workoutLines}>
                       {workoutLines[routine.id].map((line) => (
                         <View key={line.key} style={styles.workoutLine}>
+                          <ExerciseThumb exercise={line.exercise} size="small" />
                           <Type role="sub" style={styles.workoutLineName}>{line.name}</Type>
                           {line.sets ? <Type role="sub" tone="muted">{line.sets}</Type> : null}
                         </View>
@@ -898,6 +914,23 @@ export default function PlanDetailScreen({ navigation, route }) {
             </Card>
           )}
         </View>
+
+        {isLibrary && workouts.length > 0 && weekLines.length > 0 ? (
+          <View style={styles.section} testID="plan-detail-weeks">
+            <SectionHeader title="Week by week" />
+            <Card padding="none" style={styles.workoutPanel}>
+              {weekLines.map((w, i) => (
+                <View key={w.week}>
+                  {i > 0 ? <Divider /> : null}
+                  <View style={styles.weekLine} accessible accessibilityLabel={`Week ${w.week}, ${w.word}. ${w.detail}`}>
+                    <Type role="label">{`Week ${w.week} · ${w.word}`}</Type>
+                    <Type role="detail" tone="muted">{w.detail}</Type>
+                  </View>
+                </View>
+              ))}
+            </Card>
+          </View>
+        ) : null}
 
         {activeOwn && workouts.length > 0 ? (
           <Button variant="primary" icon="play" title="Start workout" onPress={handleStartNextWorkout} accessibilityLabel="Start workout" />
@@ -1019,9 +1052,10 @@ const styles = StyleSheet.create({
   workoutRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },
   workoutBody: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
   workoutNumber: { width: 28 },
+  weekLine: { paddingVertical: spacing.md, gap: spacing.xxs },
   // Under the workout's name, in line with it (the number's width and the row's gap).
   workoutLines: { paddingLeft: 28 + spacing.md, paddingBottom: spacing.md, gap: spacing.sm },
-  workoutLine: { flexDirection: 'row', gap: spacing.md },
+  workoutLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   workoutLineName: { flex: 1, minWidth: 0 },
   workoutInfo: { flex: 1, minWidth: 0, gap: spacing.xxs },
   workoutStart: { minHeight: 48, justifyContent: 'center', alignItems: 'flex-end', paddingLeft: spacing.sm },

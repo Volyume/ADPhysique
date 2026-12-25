@@ -114,6 +114,20 @@ describe('ActiveSessionMiniBar', () => {
     }
   });
 
+  test('once the rest has run out it counts how far over, until the count is cleared', () => {
+    const { useRestOver } = require('../../lib/restOver');
+    setStore();
+    act(() => useRestOver.setState({ since: Date.now() - 12000 }));
+    let tree;
+    act(() => { tree = create(<ActiveSessionMiniBar navigation={{ navigate: jest.fn() }} />); });
+    const over = () => tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'volyume-minibar-rest-over');
+    expect(over()).toHaveLength(1);
+    expect(JSON.stringify(tree.toJSON())).toContain('+0:12');
+    act(() => useRestOver.setState({ since: null }));
+    expect(over()).toHaveLength(0);
+    act(() => tree.unmount());
+  });
+
   test('tapping returns to ActiveWorkout via the parent-tab form with initial: false', async () => {
     setStore();
     const navigate = jest.fn();

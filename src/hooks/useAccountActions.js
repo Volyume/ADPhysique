@@ -6,6 +6,7 @@ import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
 import { getSupabaseClient, signOut } from '../lib/supabase';
 import { wipeAllUserDataWithRetry } from '../lib/database';
+import { deleteOwnPhotos } from '../lib/community/transport';
 import { logError } from '../lib/errorLog';
 import {
   markAuthDeletionPending,
@@ -298,6 +299,10 @@ export default function useAccountActions() {
         // client keeps working until the function lands in production.
         const sb = getSupabaseClient();
         if (sb) {
+          // The Community profile photo is a stored file, which the database wipe
+          // cannot reach. The function deletes it as well; this covers the fallback
+          // below. It never stops the deletion: without the profile nobody can read it.
+          await deleteOwnPhotos(userId);
           let invokeErr = null;
           let fnBody = null;
           let fnErrorBody = null;

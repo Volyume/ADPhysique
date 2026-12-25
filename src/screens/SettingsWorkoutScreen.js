@@ -294,15 +294,15 @@ export default function SettingsWorkoutScreen() {
           <SettingRow
             icon="notifications-off-outline"
             label="Rest finished alert"
-            sub="Off in your phone's settings"
-            accessibilityLabel="Rest finished alert. Off in your phone's settings. Opens your phone's settings."
+            sub="Off in your phone's settings, so you get no alert when rest ends"
+            accessibilityLabel="Rest finished alert. Off in your phone's settings, so you get no alert when rest ends. Opens your phone's settings."
             onPress={() => { haptics.selection(); Linking.openSettings().catch(() => {}); }}
           />
         ) : (
           <SettingRow
             icon="notifications-outline"
             label="Rest finished alert"
-            sub="Sound and vibration when rest ends."
+            sub={restEndAlertEnabled ? 'Sound and vibration when rest ends.' : 'Off: you get no alert when rest ends.'}
             showArrow={false}
             rightElement={
               <Switch

@@ -5,3 +5,6 @@
 // One plain sentence, true of the product: the plan is rebuilt from what the
 // person logs. Change it here and nowhere else.
 export const TAGLINE = 'Your plan adjusts to what you log.';
+
+// The one support address: Credits and Help and about import it.
+export const SUPPORT_EMAIL = 'support@volyume.app';

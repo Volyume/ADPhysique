@@ -2006,6 +2006,12 @@ const useAppStore = create((rawSet, get, _api, set = profileGuardedSet(rawSet)) 
   // for the next screen focus.
   lastSetLoggedAt: 0,
 
+  // The workout's clock starts with its first logged set (the screen writes the same time to the stored workout).
+  startWorkoutClock: (at) => {
+    set((state) => (state.activeWorkout ? { workoutStartTime: at, activeWorkout: { ...state.activeWorkout, startedAt: at } } : {}));
+    _persistActiveWorkout(get());
+  },
+
   addSetToCurrentExercise: (setData) => {
     set((state) => {
       const entry = state.workoutExercises[state.currentExerciseIndex];

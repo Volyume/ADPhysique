@@ -26,7 +26,7 @@
  *   states         one state per exercise ('done', 'current', 'todo', 'skipped'): the
  *                  bar shows what is really done, not how far along the list you are
  *   fills          optional, one 0 to 1 share per exercise (sets logged over its target): a part-done
- *                  exercise that is not the current one fills that share of its segment
+ *                  exercise fills that share of its segment, the current one over its amber
  *   startTime      epoch ms the session started, for the clock; none, no clock
  *   onClose, onExercises, onFinish
  *   finishBusy
@@ -37,13 +37,15 @@ import Icon from '../../Icon';
 import Press from '../../Press';
 import { usePageSide } from '../../Page';
 import { redesignTokens } from '../../../styles/theme';
+import useIsOffline from '../../../hooks/useIsOffline';
 import SessionClock from './SessionClock';
 
 const pv = redesignTokens;
+const CURRENT_FILL = 85; // per cent of the open exercise's segment, filled once its sets are done
 
 /**
  * The segment bar, drawn here because the shared one in WorkoutMarks has no part fill. A finished
- * exercise is the done colour in full, the current one is amber, and a part-done one fills in
+ * exercise is the done colour in full, the current one is amber and fills in the done colour as its sets are ticked, and a part-done one fills in
  * proportion (sets logged over its target) in the done colour.
  */
 export function ProgressSegments({ count, index = 0, states, fills }) {
@@ -53,14 +55,34 @@ export function ProgressSegments({ count, index = 0, states, fills }) {
         // Without states the bar is a prefix: everything before the current one reads done.
         const state = states ? states[i] : (i < index ? 'done' : i === index ? 'current' : 'todo');
         if (state === 'done') return <View key={i} testID={`volyume-segment-${i}`} style={[styles.segment, { backgroundColor: pv.color.ink }]} />;
-        if (state === 'current') return <View key={i} testID={`volyume-segment-${i}`} style={[styles.segment, { backgroundColor: pv.color.amber }]} />;
         const share = Math.max(0, Math.min(1, Number(fills?.[i]) || 0));
+        if (state === 'current') {
+          // Amber marks where you are; the sets ticked fill it from the left in the done colour, as on every other segment. The
+          // last stretch stays amber while the exercise is open, so a finished one still shows as the one on screen.
+          return (
+            <View key={i} testID={`volyume-segment-${i}`} style={[styles.segment, { backgroundColor: pv.color.amber }]}>
+              {share > 0 ? <View testID={`volyume-segment-fill-${i}`} style={[styles.segmentFill, { width: `${Math.round(share * CURRENT_FILL)}%`, backgroundColor: pv.color.ink }]} /> : null}
+            </View>
+          );
+        }
         return (
           <View key={i} testID={`volyume-segment-${i}`} style={[styles.segment, { backgroundColor: pv.color.ringTrack }]}>
             {share > 0 ? <View testID={`volyume-segment-fill-${i}`} style={[styles.segmentFill, { width: `${Math.round(share * 100)}%`, backgroundColor: pv.color.ink }]} /> : null}
           </View>
         );
       })}
+    </View>
+  );
+}
+
+// No signal in the gym: said once, quietly, in the bar's own height, so nothing below moves when the signal comes and goes.
+// It listens for itself, so the screen is not drawn again for it. The spoken line is the one Today uses.
+function OfflineMark() {
+  const offline = useIsOffline();
+  if (!offline) return null;
+  return (
+    <View accessible accessibilityRole="text" accessibilityLiveRegion="polite" accessibilityLabel="Offline. Changes are saved on this phone." testID="volyume-logger-offline">
+      <Type role="detailSmall" tone="muted">Offline. Saved on this phone.</Type>
     </View>
   );
 }
@@ -92,6 +114,7 @@ export default function LoggerTopBar({ index, count, states, fills, startTime, o
             tabular figures, so the close glyph, the clock and Finish share one centre line and one size. */}
         <View style={styles.mid}>
           {startTime ? <SessionClock startTime={startTime} role="action" /> : null}
+          <OfflineMark />
         </View>
         <View style={styles.sideEnd}>
           <Press

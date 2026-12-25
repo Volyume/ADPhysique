@@ -25,7 +25,7 @@ const useAppStore = require('../../store/useAppStore').default;
 const { getNotificationPermissionStatus } = require('../../lib/notifications/permissions');
 import SettingsWorkoutScreen from '../SettingsWorkoutScreen';
 
-async function mount(status) {
+async function mount(status, store = {}) {
   getNotificationPermissionStatus.mockResolvedValue(status);
   jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width: 360, height: 800, scale: 2, fontScale: 1 });
   useAppStore.mockImplementation((sel) => sel({
@@ -33,7 +33,7 @@ async function mount(status) {
     defaultRestSeconds: 90, setDefaultRestSeconds: jest.fn(), autoStartRestTimer: true, setAutoStartRestTimer: jest.fn(),
     openRestViewAfterLog: false, setOpenRestViewAfterLog: jest.fn(), restEndAlertEnabled: true, setRestEndAlertEnabled: jest.fn(),
     restSoundsEnabled: true, setRestSoundsEnabled: jest.fn(), workoutPrefsLoaded: true, loadWorkoutPrefs: jest.fn(),
-    keepScreenAwake: true, restVibrationEnabled: true, setCompleteSoundEnabled: false, accessibility: {},
+    keepScreenAwake: true, restVibrationEnabled: true, setCompleteSoundEnabled: false, accessibility: {}, ...store,
   }));
   let tree;
   await act(async () => { tree = create(<SettingsWorkoutScreen />); });
@@ -47,7 +47,7 @@ test('denied: the row reads "Off in your phone\'s settings", has no switch, and 
   RN.Linking.openSettings = open;
   const tree = await mount('denied');
   const row = rowFor(tree, 'Rest finished alert');
-  expect(row.props.sub).toBe("Off in your phone's settings");
+  expect(row.props.sub).toBe("Off in your phone's settings, so you get no alert when rest ends");
   expect(row.props.rightElement).toBeUndefined();
   expect(typeof row.props.onPress).toBe('function');
   await act(async () => { row.props.onPress(); });
@@ -62,4 +62,9 @@ test('granted or not yet asked: the switch is there as before and nothing opens 
     expect(row.props.rightElement).toBeTruthy();
     expect(row.props.onPress).toBeUndefined();
   }
+});
+
+test('switched off in the app: the row says what that costs', async () => {
+  const tree = await mount('granted', { restEndAlertEnabled: false });
+  expect(rowFor(tree, 'Rest finished alert').props.sub).toBe('Off: you get no alert when rest ends.');
 });

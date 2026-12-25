@@ -164,10 +164,10 @@ export default function ExerciseRestSheet({ visible, value, onSave, onClose, ale
           <Press
             style={styles.alertsOff}
             onPress={() => { hapticSelection(); Linking.openSettings().catch(() => {}); }}
-            label="Rest alerts are off in your phone's settings. Opens your phone's settings"
+            label="Rest alerts are off in your phone's settings, so nothing tells you when rest ends. Opens your phone's settings"
             testID="volyume-rest-alerts-off"
           >
-            <Type role="sub" tone="muted" style={styles.alertsOffText}>Rest alerts are off on this phone.</Type>
+            <Type role="sub" tone="muted" style={styles.alertsOffText}>Rest alerts are off on this phone, so nothing tells you when rest ends.</Type>
             <SectionLinkFace label="Settings" />
           </Press>
         ) : null}

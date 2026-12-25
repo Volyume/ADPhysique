@@ -50,9 +50,10 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Type from '../../Type';
-import Button from '../../Button';
+import Button, { TextAction } from '../../Button';
 import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import { redesignTokens } from '../../../styles/theme';
+import { isRepeatTouch } from '../../../lib/setTickGuard';
 import { MemoSetRow, SET_COLUMNS, LARGE_TEXT, ROW_INSET, MARKER_STACKED } from './SetRow';
 import SwipeableSetRow from './SwipeableSetRow';
 
@@ -162,7 +163,8 @@ const TableRow = memo(function TableRow({ row, blockEdge, kind, units }) {
 
 // One label over each field, on the row's own grid. Its own component since 24 Dec 2026, so the screen can hold the labels
 // still while the rows scroll under them (SetTable then takes `columnsPinned`); opaque, because rows pass beneath it.
-export function SetColumns({ kind = 'weight_reps', units = 'kg', columnsLabel }) {
+// `note`: one quiet line saying what the weight counts ("Weight of one dumbbell"), under the weight label it explains.
+export function SetColumns({ kind = 'weight_reps', units = 'kg', columnsLabel, note = null }) {
   const { fontScale } = useWindowDimensions();
   const stacked = fontScale >= LARGE_TEXT;
   const weightLabel = (columnsLabel && columnsLabel.weight) || 'kg';
@@ -171,7 +173,7 @@ export function SetColumns({ kind = 'weight_reps', units = 'kg', columnsLabel })
   else if (kind === 'duration') wellLabels = ['Time'];
   else if (kind === 'distance') wellLabels = [units === 'kg' ? 'm' : 'yd', 'Time'];
   else wellLabels = [weightLabel, 'Reps'];
-  return (
+  const labels = (
       <View style={styles.columns} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Type role="detailSmall" tone="muted" style={[styles.colMarker, stacked ? styles.colMarkerStacked : null]} numberOfLines={1}>Set</Type>
         {stacked ? null : <Type role="detailSmall" tone="muted" style={styles.colLast} numberOfLines={1}>Last</Type>}
@@ -183,6 +185,17 @@ export function SetColumns({ kind = 'weight_reps', units = 'kg', columnsLabel })
         <View style={styles.colCheck}><Type role="detailSmall" tone="muted" style={styles.colDone} numberOfLines={1}>Done</Type></View>
       </View>
   );
+  if (!note) return labels;
+  return (
+    <View style={styles.columnsBlock}>
+      {labels}
+      <View style={styles.noteRow}>
+        <View style={stacked ? styles.colMarkerStacked : styles.colMarker} />
+        {stacked ? null : <View style={styles.colLast} />}
+        <Type role="detailSmall" tone="muted" style={styles.note} testID="volyume-load-note">{note}</Type>
+      </View>
+    </View>
+  );
 }
 
 export default function SetTable({
@@ -193,6 +206,7 @@ export default function SetTable({
   remainingCount = 0,
   caption,
   captionTestID,
+  captionAction = null, // { label, onPress, testID }: the one tap that does what the caption says
   onCaptionLayout,
   onPressWell,
   onCheck,
@@ -216,11 +230,21 @@ export default function SetTable({
   // render, while the screen saves the set (its render is a much larger one). `tickAhead` is the screen saying the tick
   // will log this row as it stands. It ends when the save does, saved or not, so a failed save puts the row back.
   const [ticked, setTicked] = useState(null);
+  // A tick made on the row after it, while that save is still running: drawn as logged at once, logged when it can be.
+  const [queued, setQueued] = useState(null);
   const ahead = ticked != null && ticked.logged === loggedIds.size ? list.findIndex((row) => row.check === 'next') : -1;
   const follower = ahead < 0 ? -1 : list.findIndex((row, i) => i > ahead && row.check === 'pending');
-  const shown = ahead < 0 ? list : list.map((row, i) => {
-    if (i === ahead) return { ...row, check: 'logged', record: !!row.recordAhead, wells: { ...row.wells, state: 'logged', ghost: false } };
-    return i === follower ? { ...row, check: 'next' } : row;
+  // The kept tick's row: the follower until the save before it lands, then the row being entered, while its numbers
+  // still say what was tapped. It stays drawn as logged until the tick is handed on or dropped.
+  let queuedAt = -1;
+  if (queued && queued.save === ticked && ahead >= 0) queuedAt = follower;
+  else if (queued && queued.save.logged + 1 === loggedIds.size) {
+    queuedAt = list.findIndex((row) => row.check === 'next' && row.tickAhead && saysTheSame(queued.wells, row.wells));
+  }
+  const asLogged = (row) => ({ ...row, check: 'logged', record: !!row.recordAhead, wells: { ...row.wells, state: 'logged', ghost: false } });
+  const shown = ahead < 0 && queuedAt < 0 ? list : list.map((row, i) => {
+    if (i === ahead || i === queuedAt) return asLogged(row);
+    return i === follower && queuedAt < 0 ? { ...row, check: 'next' } : row;
   });
   // The row that took the amber box is live from that same moment, though the set before it is still being saved: a tap on
   // its tick or a box is kept, and handed on once that save has ended and the row really is the set being entered. A
@@ -231,15 +255,26 @@ export default function SetTable({
     const tap = keptRef.current;
     if (!tap || !tap.save?.ended) return;
     keptRef.current = null;
+    // Cleared in the same batch as the tick below is marked, so the row never flickers back to "still to do".
+    setQueued(null);
     const l = latest.current;
     const [id, live] = [...l.byId].find(([, row]) => row.check === 'next') ?? [];
     if (!live || l.loggedCount !== tap.save.logged + 1) return;
     if (tap.field) {
       if (l.onPressWell) l.onPressWell(id, tap.field); else live.onPressWell?.(tap.field);
-    } else if (saysTheSame(tap.wells, live.wells) && !l.refuseCheck?.(tap.touch)) check(id);
+    } else if (saysTheSame(tap.wells, live.wells) && !l.refuseCheck?.(tap.touch)) {
+      pressRef.current = tap.touch;
+      check(id);
+    }
   };
-  const keep = (tap) => { keptRef.current = { ...tap, save: saveRef.current }; handOn(); };
+  const keep = (tap) => {
+    keptRef.current = { ...tap, save: saveRef.current };
+    // A box tap replaces a kept tick, so the row it had drawn as logged goes back to still to do.
+    setQueued(tap.field || saveRef.current?.ended ? null : { save: saveRef.current, wells: tap.wells });
+    handOn();
+  };
   const touchRef = useRef(null);
+  const pressRef = useRef(null); // the touch of the last tick the screen let through
   useEffect(handOn);
   const keysRef = useRef({ keys: new Map(), seq: 0 });
   keysRef.current = nextKeys(keysRef.current, list.map((row, i) => row.id ?? `row-${i}`), loggedIds);
@@ -262,7 +297,7 @@ export default function SetTable({
     const run = l.onCheck ? () => l.onCheck(id) : live?.onCheck;
     if (typeof run !== 'function') return undefined;
     if (live?.check !== 'next' || !live.tickAhead) return run(...args);
-    const mark = { logged: l.loggedCount, ended: false };
+    const mark = { logged: l.loggedCount, ended: false, touch: pressRef.current };
     saveRef.current = mark;
     setTicked(mark);
     const done = () => { mark.ended = true; setTicked((now) => (now === mark ? null : now)); };
@@ -299,14 +334,24 @@ export default function SetTable({
     if (onCheck || typeof row.onCheck === 'function') {
       out.onCheck = proxy(id, '@check', () => (...args) => check(id, ...args));
     } else delete out.onCheck;
-    if (refuseCheck) out.refuseCheck = proxy('table', '@refuse', (l) => l.refuseCheck);
+    if (refuseCheck) {
+      out.refuseCheck = proxy('table', '@refuse', (l) => (touch) => {
+        const refused = l.refuseCheck?.(touch);
+        if (!refused) pressRef.current = touch;
+        return refused;
+      });
+    }
     if (onRowLayout || typeof row.onLayout === 'function') {
       out.onLayout = proxy(id, '@layout', (l) => (l.onRowLayout
         ? (e) => l.onRowLayout(id, e?.nativeEvent?.layout?.y ?? 0)
         : l.byId.get(id)?.onLayout));
     } else delete out.onLayout;
     if (early) {
-      out.onCheck = proxy(id, '@early', (l) => () => { const wells = l.byId.get(id)?.wells; if (wells) keep({ touch: touchRef.current, wells }); });
+      out.onCheck = proxy(id, '@early', (l) => () => {
+        const wells = l.byId.get(id)?.wells;
+        // A bounce of the finger that started this save (setTickGuard) is never drawn as a second tick.
+        if (wells && !isRepeatTouch(saveRef.current?.touch, touchRef.current)) keep({ touch: touchRef.current, wells });
+      });
       out.refuseCheck = proxy(id, '@earlyTouch', () => (touch) => { touchRef.current = touch; return false; });
       out.onPressWell = proxy(id, '@earlyWell', () => (field) => keep({ field }));
     }
@@ -334,8 +379,9 @@ export default function SetTable({
       {/* A read-only line about the row being entered (the screen writes it). It belongs to the table,
           so it sits inside the panel under the rows, on the rows' left edge, never bare on the page below it. */}
       {caption ? (
-        <View onLayout={onCaptionLayout ? (e) => onCaptionLayout({ y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }) : undefined}>
-          <Type role="detailSmall" tone="muted" style={styles.caption} testID={captionTestID}>{caption}</Type>
+        <View style={captionAction ? styles.captionRow : null} onLayout={onCaptionLayout ? (e) => onCaptionLayout({ y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }) : undefined}>
+          <Type role="detailSmall" tone="muted" style={[styles.caption, captionAction ? styles.captionBeside : null]} testID={captionTestID}>{caption}</Type>
+          {captionAction ? <TextAction label={captionAction.label} onPress={captionAction.onPress} testID={captionAction.testID} /> : null}
         </View>
       ) : null}
 
@@ -385,7 +431,12 @@ const styles = StyleSheet.create({
   colWell: { flex: 1, minWidth: 0, paddingLeft: pv.space.sm + 1 },
   colCheck: { width: SET_COLUMNS.check, alignItems: 'center' },
   colDone: { textAlign: 'center' },
+  columnsBlock: { backgroundColor: pv.color.paper },
+  noteRow: { flexDirection: 'row', gap: pv.space.sm, paddingHorizontal: ROW_INSET, paddingBottom: pv.space.xs },
+  note: { flex: 1, minWidth: 0, paddingLeft: pv.space.sm + 1 },
   caption: { marginTop: pv.space.sm, paddingHorizontal: ROW_INSET },
+  captionRow: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, paddingRight: ROW_INSET },
+  captionBeside: { flex: 1, minWidth: 0, paddingRight: 0 },
   footer: { flexDirection: 'row', gap: pv.space.sm, marginTop: pv.space.sm },
   footerStacked: { flexDirection: 'column' },
   footerCell: { flex: 1, minWidth: 0 },

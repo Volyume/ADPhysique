@@ -70,6 +70,7 @@ jest.mock('../../lib/database', () => ({
   getLatestCoachOutput: jest.fn(async () => null),
   recordEngineTelemetry: jest.fn(async () => 'telemetry-1'),
   getOpenEdPatternFlag: jest.fn(async () => null),
+  getActivePlan: jest.fn(async () => ({ id: 'plan-1' })),
 }));
 
 import { BackHandler } from 'react-native';
@@ -82,6 +83,8 @@ import { getRollupsForRange } from '../../lib/food/db';
 import { localDayKey, localWeekStartMs } from '../../lib/dayKey';
 import { thinDiaryEatHint } from '../../lib/checkinDerive';
 import WeeklyCheckInScreen from '../WeeklyCheckInScreen';
+import WeekDifferentOffer, { WEEK_DIFFERENT_LINE, WEEK_DIFFERENT_PAUSE_LINE } from '../../components/checkin/WeekDifferentOffer';
+import ChoiceSheet from '../../components/ChoiceSheet';
 
 const database = require('../../lib/database');
 
@@ -777,4 +780,44 @@ describe('sleep hours out of range', () => {
 test('Hide numbers: the check-in draws no weight figure and still asks its questions', async () => {
   const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
   await expectNumbersHidden({ mount: (hideNumbers) => mount({ hideNumbers }), keeps: ['Energy and motivation this week'] });
+});
+
+describe('a note about being away leads somewhere', () => {
+  const mountOffer = async (navigation, userProfile = {}) => {
+    useAppStore.mockImplementation((sel) => sel({ user: { id: 'u-test' }, userProfile, activeWorkout: null, accessibility: {} }));
+    let tree;
+    await act(async () => { tree = create(<WeekDifferentOffer navigation={navigation} />); });
+    await flush();
+    _tree = tree;
+    return tree;
+  };
+
+  test('one line, and the choices open the flows the app already has', async () => {
+    const tabs = { navigate: jest.fn(), getState: () => ({ routes: [] }) };
+    const navigation = { navigate: jest.fn(), getParent: () => tabs };
+    const tree = await mountOffer(navigation);
+    expect(textOf(tree)).toContain(WEEK_DIFFERENT_LINE);
+    const sheet = tree.root.findByType(ChoiceSheet);
+    await act(async () => { sheet.props.onSelect('hurts'); });
+    expect(navigation.navigate).toHaveBeenCalledWith('HowYouTrainAdd', undefined);
+    await act(async () => { sheet.props.onSelect('away'); });
+    expect(tabs.navigate).toHaveBeenCalledWith('PlansTab', expect.objectContaining({ screen: 'BuildWorkout', params: { openTravel: true } }));
+    expect(textOf(tree)).toContain(WEEK_DIFFERENT_PAUSE_LINE);
+    await act(async () => { sheet.props.onSelect('pause'); });
+    expect(navigation.navigate).toHaveBeenCalledWith('SettingsCoaching', { section: 'pause' });
+  });
+
+  test('with coaching not set up there is no pause choice and no word about it', async () => {
+    const tree = await mountOffer({ navigate: jest.fn(), getParent: () => null }, { coachingDeferred: true });
+    expect(tree.root.findByType(ChoiceSheet).props.options.map((o) => o.key)).toEqual(['away', 'hurts']);
+    expect(textOf(tree)).not.toContain(WEEK_DIFFERENT_PAUSE_LINE);
+  });
+
+  test('the screen shows it only for a note that reads as time away', () => {
+    const { parseNoteFlags } = require('../../lib/weeklyCoach');
+    expect(parseNoteFlags('On holiday next week').travel).toBe(true);
+    expect(parseNoteFlags('Slept badly').travel).toBe(false);
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'WeeklyCheckInScreen.js'), 'utf8');
+    expect(src).toContain('{parseNoteFlags(notes).travel ? <WeekDifferentOffer navigation={navigation} /> : null}');
+  });
 });

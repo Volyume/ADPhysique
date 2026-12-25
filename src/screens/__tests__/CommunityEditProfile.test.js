@@ -130,6 +130,20 @@ jest.mock('../../lib/deviceLocation', () => ({
   getApproximatePosition: jest.fn(),
 }));
 
+jest.mock('../../lib/community/photo', () => ({
+  canHavePhoto: jest.requireActual('../../lib/community/photo').canHavePhoto,
+  setProfilePhoto: jest.fn(),
+  removeProfilePhoto: jest.fn(),
+}));
+jest.mock('../../lib/profileAvatar', () => ({
+  ...jest.requireActual('../../lib/profileAvatar'),
+  pickSquarePhoto: jest.fn(),
+}));
+jest.mock('../../components/AppAlert', () => ({ appAlert: jest.fn() }));
+
+import { setProfilePhoto, removeProfilePhoto } from '../../lib/community/photo';
+import { pickSquarePhoto } from '../../lib/profileAvatar';
+import { appAlert } from '../../components/AppAlert';
 import { upsertProfile, relationships, setConnectFrom, setPlace, checkHandle } from '../../lib/community';
 import { setGyms, placeCentroid, get as getGymModule } from '../../lib/gyms';
 import useCommunityMe from '../../hooks/useCommunityMe';
@@ -691,5 +705,56 @@ describe('F-052 edit profile headings, outlined add-gym and the Save reason', ()
     for (const f of ['../CommunityEditProfileScreen.js', '../../components/community/PlacePicker.js']) {
       expect(fs.readFileSync(path.join(__dirname, f), 'utf8')).not.toMatch(/type\.caption/);
     }
+  });
+});
+
+describe('the profile photo (owner ruling 2026-12-25)', () => {
+  const refresh = jest.fn();
+  const open = async (me) => {
+    useCommunityMe.mockReturnValue({ me: { is_minor: false, is_moderator: false, ...me }, loading: false, error: null, refresh });
+    return (await mount(CommunityEditProfileScreen)).tree;
+  };
+  const button = (tree, title) => tree.root.findAll((n) => typeof n.type === 'function' && n.props?.title === title && n.props?.onPress)[0];
+  const press = async (tree, title) => { await act(async () => { button(tree, title).props.onPress(); }); await flush(); };
+
+  test('add one: it is shared at once, without Save', async () => {
+    pickSquarePhoto.mockResolvedValue('file:///picked.jpg');
+    setProfilePhoto.mockResolvedValue({ avatar_photo: 'u1/a.jpg' });
+    const tree = await open({ profile: { ...PROFILE, avatar_photo: null } });
+    expect(flattenText(tree.toJSON())).toContain('Shown to people who can see your profile, never on a public link.');
+    expect(button(tree, 'Remove photo')).toBeUndefined();
+    await press(tree, 'Add a photo');
+    expect(setProfilePhoto).toHaveBeenCalledWith('file:///picked.jpg', null);
+    expect(refresh).toHaveBeenCalledWith(true);
+    expect(mockToastShow).toHaveBeenCalledWith('Profile photo updated');
+    expect(upsertProfile).not.toHaveBeenCalled();
+  });
+
+  test('changing your mind in the picker does nothing; a refusal is said plainly', async () => {
+    pickSquarePhoto.mockResolvedValueOnce(null).mockResolvedValueOnce('file:///picked.jpg');
+    const tree = await open({ profile: { ...PROFILE, avatar_photo: null } });
+    await press(tree, 'Add a photo');
+    expect(setProfilePhoto).not.toHaveBeenCalled();
+    expect(mockToastShow).not.toHaveBeenCalled();
+    setProfilePhoto.mockRejectedValue(Object.assign(new Error('rate_limited'), { code: 'rate_limited' }));
+    await press(tree, 'Add a photo');
+    expect(mockToastShow).toHaveBeenCalledWith('That is a lot of changes for one day. Try again tomorrow.', { variant: 'error' });
+  });
+
+  test('change or remove one, removing after a yes', async () => {
+    removeProfilePhoto.mockResolvedValue({ avatar_photo: null });
+    const tree = await open({ profile: { ...PROFILE, avatar_photo: 'u1/a.jpg' } });
+    expect(button(tree, 'Change photo')).toBeDefined();
+    await press(tree, 'Remove photo');
+    expect(removeProfilePhoto).not.toHaveBeenCalled();
+    await act(async () => { appAlert.mock.calls[0][2].find((b) => b.text === 'Remove').onPress(); });
+    await flush();
+    expect(removeProfilePhoto).toHaveBeenCalledTimes(1);
+    expect(mockToastShow).toHaveBeenCalledWith('Profile photo removed');
+  });
+
+  test('not offered under 18, nor before the server can hold one', async () => {
+    expect(button(await open({ is_minor: true, profile: { ...PROFILE, avatar_photo: null } }), 'Add a photo')).toBeUndefined();
+    expect(button(await open({ profile: PROFILE }), 'Add a photo')).toBeUndefined();
   });
 });

@@ -89,7 +89,8 @@ jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => true,
   useScrollToTop: jest.fn(),
 }));
-jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: jest.fn(), hide: jest.fn() }), ToastProvider: ({ children }) => children }));
+const mockToastShow = jest.fn();
+jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: mockToastShow, hide: jest.fn() }), ToastProvider: ({ children }) => children }));
 jest.mock('../../hooks/useTheme', () => ({
   __esModule: true,
   default: () => require('../../styles/theme').resolveTheme({ redesign: true, theme: 'dark' }),
@@ -494,7 +495,9 @@ describe('F-135: source pins for what a mount cannot reach', () => {
 describe('F3-4: Apply says how to change your mind', () => {
   test('the sentence sits under the calorie choice only while that choice is on offer, and nothing else claims an undo', () => {
     expect(SOURCE).toMatch(/\{rowProps\.onApply && !rowProps\.applied && !rowProps\.holdNote \? \(\s*<Type[^>]*testID="apply-reversal-note"[^>]*>\s*You can adjust your calories at any time in Nutrition targets\.\s*<\/Type>/);
-    expect(SOURCE).not.toMatch(/\bUndo\b/);
+    // An accepted calorie change now has a real Undo: the only one on this screen is that toast's action.
+    expect(SOURCE.match(/label: 'Undo'/g)).toHaveLength(1);
+    expect(SOURCE).toMatch(/function offerUndo\([\s\S]*?applyCoachCalorieAdjustmentAtomically\([\s\S]*?action: \{ label: 'Undo'/);
     expect(SOURCE).not.toMatch(/You can undo/i);
   });
   test('a screen with no calorie change on offer draws no reversal sentence', async () => {
@@ -576,6 +579,63 @@ describe('the Coach tab says what this screen says', () => {
       expect(after).toBe(before);
       expect(before).not.toMatch(/each muscle group/);
     });
+  });
+});
+
+describe('a proposed calorie change: old beside new, then Undo', () => {
+  const TARGETS = { targetKcal: 2500, proteinG: 160, fatG: 80, carbsG: 285, bmr: 1800, tdee: 2500, phase: 'maint' };
+  // The engine's decision with a calorie step on it, so the screen's own preview, Apply and Undo run over it.
+  async function applyStep(change, extra = {}) {
+    mockToastShow.mockClear();
+    await arrange();
+    let live = TARGETS;
+    patch(database, 'getNutritionTargets', async () => live);
+    const engine = require('../../lib/weeklyCoach');
+    const run = engine.runWeeklyCoach;
+    patch(engine, 'runWeeklyCoach', (inputs) => {
+      const out = run(inputs);
+      return { ...out, ...extra, adjustments: { ...out.adjustments, calories: { change, note: 'A step.' } } };
+    });
+    patch(database, 'applyCoachCalorieAdjustmentAtomically', jest.fn(async ({ targets }) => { live = targets; }));
+    const { tree } = await mount();
+    const before = flat(tree);
+    const apply = tree.root.findAll((n) => /^Apply/.test(n.props?.accessibilityLabel ?? '') && typeof n.props.onPress === 'function')[0];
+    await TestRenderer.act(async () => { apply.props.onPress(); });
+    await settle();
+    await settle();
+    expect(live.targetKcal).toBe(2500 + change);
+    const offered = () => mockToastShow.mock.calls.find(([, o]) => o?.action?.label === 'Undo');
+    return { before, offered, live: () => live };
+  }
+
+  test('an accepted cut: old figure and size before Apply, and Undo saves the earlier targets and decision back', async () => {
+    const { before, offered, live } = await applyStep(-100);
+    expect(before).toMatch(/2,500 → 2,400 kcal\/day \(-100 kcal\), stays until your next check.in\./);
+    expect(before).toContain('Planned sets next week: 10 now, 12 after this change (+2).');
+    expect(offered()[0]).toBe('Calorie target updated.');
+    await TestRenderer.act(async () => { offered()[1].action.onPress(); });
+    await settle();
+    expect(live()).toEqual(TARGETS);
+    const back = database.applyCoachCalorieAdjustmentAtomically.mock.calls.at(-1)[0].coachOutput;
+    expect(back.appliedAdjustments).toEqual({});
+    expect(back.adjustments.calories.applied).toBeUndefined();
+  });
+
+  test('a raise never offers Undo, so no tap can take the calories away again', async () => {
+    const { offered } = await applyStep(100);
+    expect(offered()).toBeUndefined();
+  });
+
+  test.each([
+    ['a safety line speaks', { ffmFloorHeld: true }],
+    ['a rapid-loss correction', { rapidLossCorrectionApplied: true }],
+  ])('no Undo when %s', async (_name, extra) => {
+    const { offered } = await applyStep(-100, extra);
+    expect(offered()).toBeUndefined();
+  });
+
+  test('the diet break, a raise, has no Undo path at all', () => {
+    expect(SOURCE.match(/offerUndo\(\{/g)).toHaveLength(2);
   });
 });
 

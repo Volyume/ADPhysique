@@ -101,7 +101,7 @@ import { getWeeklyLoadWindow, DEFAULT_LOAD_WEEKS } from '../../lib/progressSerie
 import { deriveSafetyState, SAFETY_STATE_UNKNOWN } from '../../lib/safetyState';
 import { getStrengthLevel } from '../../lib/strengthStandards';
 import { kg } from '../../lib/format';
-import LiftProgressScreen, { strengthRowSub } from '../LiftProgressScreen';
+import LiftProgressScreen, { strengthRowSub, nextLevelLine } from '../LiftProgressScreen';
 
 const LIFT_PROGRESS_SOURCE = require('fs').readFileSync(
   require('path').resolve(__dirname, '../LiftProgressScreen.js'),
@@ -914,6 +914,27 @@ describe('LiftProgressScreen -- the distance to the next level on each lift (D23
     const flagged = await headerFor({ weight: 140 });
     expect(flagged.text).not.toMatch(/x your body weight|% of your body weight|kg to /);
     expect(flagged.text).toContain('Elite');
+  });
+});
+
+describe('LiftProgressScreen -- the next level as a set to aim for', () => {
+  const level = { nextLabel: 'Advanced', nextTarget: 120 };
+
+  test('the line is a set in the gym unit, and silent without data, at the top or when weight is withheld', () => {
+    expect(nextLevelLine({ level, bestE1rm: 100, units: 'kg', withheld: false })).toMatch(/^Next level at 105\s*kg\s*\u00d7\s*5$/);
+    expect(nextLevelLine({ level, bestE1rm: 100, units: 'kg', withheld: true })).toBeNull();
+    expect(nextLevelLine({ level, bestE1rm: null, units: 'kg', withheld: false })).toBeNull();
+    expect(nextLevelLine({ level: { nextLabel: null, nextTarget: null }, bestE1rm: 100, units: 'kg', withheld: false })).toBeNull();
+    expect(nextLevelLine({ level: null, bestE1rm: 100, units: 'kg', withheld: false })).toBeNull();
+  });
+
+  test.each([['normal', false], ['calm', true]])('%s: on the lift row unless withheld', async (mode, withheld) => {
+    mockSafety.current = deriveSafetyState({ mode, edFlag: null });
+    getLatestBodyWeight.mockResolvedValue({ weightKg: 80 });
+    getCompletedWorkoutSets.mockResolvedValue([set({ exerciseId: 'bench', workoutId: 'w1', weight: 90, reps: 5, at: 1000 })]);
+    await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
+    await flush();
+    expect(/Next level at 105\s*kg\s*\u00d7\s*5/.test(footerText())).toBe(!withheld);
   });
 });
 

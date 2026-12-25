@@ -55,7 +55,9 @@ function mount(over = {}) {
   act(() => { tree = create(<SessionSheets {...props} />); });
   return { tree, props };
 }
-const texts = (tree) => tree.root.findAll((n) => n.type === 'Text').map((n) => [].concat(n.props.children).join(''));
+// A searched name is drawn in parts (the typed letters at full strength), so a text is read through its nested parts.
+const read = (c) => [].concat(c).map((x) => (x?.props ? read(x.props.children) : x ?? '')).join('');
+const texts = (tree) => tree.root.findAll((n) => n.type === 'Text').map((n) => read(n.props.children));
 const LIBRARY = [{ id: 'e2', name: 'Cable Row', primaryMuscle: 'back' }, { id: 'e3', name: 'Dumbbell Curl', primaryMuscle: 'biceps', equipmentProfiles: ['full_gym'] }];
 const lib = (over = {}) => ({ exercises: LIBRARY, equipment: null, held: new Set(), why: null, ...over });
 const press = (tree, start) => tree.root.findAll((n) => n.props && typeof n.props.onPress === 'function'
@@ -149,4 +151,22 @@ test('Android has no such limit: the picker opens at once, in swap mode', () => 
   try { act(() => { ownRow(tree).props.onPress(); }); } finally { Platform.OS = os; }
   expect(props.setPickerMode).toHaveBeenCalledWith('swap');
   expect(props.setShowExercisePicker).toHaveBeenCalledWith(true);
+});
+
+test('Recent sits under the suggestions, each lift once, and a search marks the typed letters', () => {
+  const { tree, props } = mount({
+    swapClosedList: false,
+    swapCandidates: [{ exercise: { id: 'e9', name: 'Chest Row' }, reason: 'Same muscle' }],
+    swapLibrary: lib({ recent: [LIBRARY[0]] }),
+  });
+  const all = texts(tree);
+  expect(all.indexOf('Suggested')).toBeLessThan(all.indexOf('Recent'));
+  expect(all.indexOf('Recent')).toBeLessThan(all.indexOf('All exercises'));
+  expect(all.filter((t) => t === 'Cable Row')).toHaveLength(1);
+  act(() => press(tree, 'Swap in Cable Row').props.onPress());
+  expect(props.handleConfirmSwap).toHaveBeenCalledWith(LIBRARY[0]);
+  const search = tree.root.findAll((n) => n.props?.testID === 'volyume-swap-search' && typeof n.props.onChangeText === 'function')[0];
+  act(() => search.props.onChangeText('cab'));
+  expect(texts(tree)).toContain('Cab');
+  expect(texts(tree)).not.toContain('Recent');
 });

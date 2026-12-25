@@ -45,16 +45,19 @@ export async function getEarlyCheckin(userId, weekStartMs) {
 }
 
 /** The calm line shown above the form for an early check-in. Plain words, no shame, no gate. */
-export function earlyCheckinNote(reason, { dayName, minWeighIns, firstCheckinMinDays } = {}) {
+export function earlyCheckinNote(reason, { dayName, minWeighIns, firstCheckinMinDays, afterDay = false } = {}) {
+  // What a late check-in can still change: a change takes hold when it is accepted, never on days already logged.
+  const late = 'A change you accept applies from then on: targets straight away, sets from your next training week. Days already logged stay as they are.';
   switch (reason) {
     case 'off_day':
+      if (afterDay) return `Your check-in day was ${dayName}. You can still check in for this week. ${late} If your next check-in is less than six days after this one, it does not count as another week off target.`;
       return `Your usual check-in day is ${dayName}. You can check in now, and it is saved as an early check-in.`;
     case 'first_week':
       return `Your first check-in usually waits for ${firstCheckinMinDays} days of data. You can check in now, and your coach will keep your targets the same until there is enough to go on. That first review sets your starting point.`;
     case 'few_weights':
       return `There are fewer than ${minWeighIns} morning weights this week. You can check in now, and your coach will keep your calorie target the same until there are enough readings.`;
     case 'day_late':
-      return `Your check-in day was ${dayName}. You can still review that week now.`;
+      return `Your check-in day was ${dayName}. You can still review that week now. ${late}`;
     default:
       return null;
   }

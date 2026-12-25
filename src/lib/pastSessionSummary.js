@@ -143,6 +143,17 @@ export function pastSessionTitle(routineName, startedAt) {
  * @param {{ startedAt?: number|string|null, endedAt?: number|string|null }} w
  * @returns {string}
  */
+/**
+ * The line that says who would see a workout the person posts themselves, from
+ * their profile's sharing audience, by the compose screen's own default: only
+ * an adult's "everyone" is everyone, anything else starts at followers.
+ */
+export function postAudienceLine({ audience = null, isMinor = false } = {}) {
+  return !isMinor && audience === 'everyone'
+    ? 'If you share this workout to Community, everyone on Community can see it.'
+    : 'If you share this workout to Community, people who follow you can see it.';
+}
+
 export function sessionDateText({ startedAt = null, endedAt = null } = {}) {
   const ms = workoutDayMs({ startedAt, endedAt });
   const d = new Date(Number.isFinite(Number(ms)) ? Number(ms) : Date.now());

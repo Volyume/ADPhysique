@@ -880,6 +880,23 @@ describe('Today, redesigned: the safety states (S15, Today rows 1 and 2)', () =>
     expect(nodeText(byTestID(tree, 'today-latest-review')[0])).not.toMatch(/2350/); // a date only, no figure from the review
     expect(text).not.toMatch(/Morning weight \d/);
   });
+
+  // Pregnant or after birth (bodyAnswers.js): Today asks for no weigh-in at all, and an answer not read yet holds too.
+  // With no answer the first test above stands unchanged.
+  test.each([
+    ['the pregnancy answer', { pregnancyAnswer: 'pregnant' }],
+    ['the after-birth answer', { pregnancyAnswer: 'postnatal' }],
+    ['an answer not read yet', { bodyAnswersUnread: true }],
+  ])('%s: no weigh-in row, button or prompt', async (_, answer) => {
+    useAppStore.setState({ ...PRO_USER, userProfile: { ...PRO_USER.userProfile, ...answer } });
+    fixture();
+    const { tree, errors } = await mountHome({});
+    expect(errors).toEqual([]);
+    expect(byTestID(tree, 'today-weigh-in')).toHaveLength(0);
+    expect(byLabel(tree, 'Log morning weight')).toHaveLength(0);
+    expect(flattenText(tree)).not.toContain('Morning weight');
+    expect(byTestID(tree, 'today-week-weighIns')).toHaveLength(0);
+  });
 });
 
 describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => {

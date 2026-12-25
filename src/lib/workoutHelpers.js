@@ -589,3 +589,8 @@ export function effectiveTargetSets(base, adjustment = 0) {
   const a = Number.isFinite(adjustment) ? adjustment : 0;
   return Math.max(1, b + a);
 }
+
+/** Whether any set is logged in the workout, on an exercise since swapped out included. */
+export function workoutHasSets(list) {
+  return (list || []).some((e) => (e?.sets?.length || 0) > 0 || (e?.swappedOutSets || []).some((g) => (g?.sets?.length || 0) > 0));
+}

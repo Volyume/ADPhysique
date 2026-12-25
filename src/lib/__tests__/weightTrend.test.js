@@ -254,3 +254,56 @@ describe('S6-1: calm mode withholds every figure in the shared derivation', () =
     expect(vm.weeklyChange).toBe(-0.3);
   });
 });
+
+describe('planVerdictLine: no coach verdict, the coach\'s own sentences', () => {
+  const { planVerdictLine, deriveWeightTrend, coachVerdictInsight } = require('../weightTrend');
+  const read = (rate, plannedRate, extra = {}) => planVerdictLine({
+    twoWeek: { enough: true, ratePerWeek: rate, deltaKg: rate * 2 }, trendKg: 80, plannedRate, ...extra,
+  });
+
+  test.each([
+    ['cut on plan', -0.35, -0.4, 'Moving at the planned rate.'],
+    ['cut faster, within the safe rate', -0.6, -0.3, 'Moving faster than planned.'],
+    ['cut slower', -0.05, -0.4, 'Moving slower than planned.'],
+    ['cut going up', 0.3, -0.4, 'Moving slower than planned.'],
+    ['gain on plan', 0.2, 0.2, 'Moving at the planned rate.'],
+    ['gain faster', 0.6, 0.2, 'Moving faster than planned.'],
+    ['gain slower', -0.1, 0.25, 'Moving slower than planned.'],
+    ['maintenance on plan', 0.05, 0, 'Holding steady, as planned.'],
+    ['maintenance up', 0.4, 0, 'Drifting up.'],
+    ['maintenance down', -0.4, 0, 'Drifting down.'],
+  ])('%s', (_name, rate, planned, expected) => {
+    expect(read(rate, planned)).toBe(expected);
+  });
+
+  test('too little to read says what is still needed; nothing without a plan', () => {
+    expect(planVerdictLine({ twoWeek: { enough: false, count: 3 }, trendKg: 80, plannedRate: -0.4 }))
+      .toBe('Not enough weigh-ins yet to show which way your weight is going: 3 of 7.');
+    expect(read(-0.3, null)).toBeNull();
+  });
+
+  test('loss faster than the safe rate is never judged, over two weeks or one', () => {
+    expect(read(-0.8, -0.8)).toBeNull();
+    expect(read(-0.3, -0.3, { weeklyChange: -1.3 })).toBeNull();
+  });
+
+  test('the on-target band is the weekly coach\'s own', () => {
+    const source = require('fs').readFileSync(require.resolve('../weeklyCoach'), 'utf8');
+    expect(source).toContain('Math.max(0.2 * Math.abs(phase.goalRatePct) + 0.05, 0.15)');
+  });
+
+  test('the shared derivation: the plan speaks only without a coach verdict', () => {
+    const now = Date.UTC(2026, 8, 17, 12);
+    const ewmaData = Array.from({ length: 30 }, (_, i) => ({ ewma: 84 - i * 0.05, date: now - (29 - i) * 86400000 }));
+    const base = { ewmaData, weeklyChange: -0.35, plannedRate: -0.35, nowMs: now };
+    const plain = deriveWeightTrend(base);
+    expect(plain.insight).toBe('Moving at the planned rate.');
+    expect(plain.planLine).toBe(plain.insight);
+    const coachVerdict = { onTarget: false, direction: 1, goalPhase: 'mild_cut', at: now };
+    const coached = deriveWeightTrend({ ...base, coachVerdict });
+    expect(coached.insight).toBe(coachVerdictInsight(coachVerdict, now));
+    expect(coached.planLine).toBeNull();
+    expect(deriveWeightTrend({ ...base, edFlagOpen: true }).planLine).toBeUndefined();
+    expect(deriveWeightTrend({ ...base, calm: true }).planLine).toBeUndefined();
+  });
+});

@@ -764,6 +764,7 @@ export default function CommunityHubScreen({ navigation, route }) {
   const myProfilePerson = joined ? {
     user_id: uid,
     avatar_preset: me?.profile?.avatar_preset ?? null,
+    avatar_photo: me?.profile?.avatar_photo ?? null,
     handle: me?.profile?.handle ?? null,
     display_name: me?.profile?.display_name || me?.profile?.handle || '',
     isYou: true,

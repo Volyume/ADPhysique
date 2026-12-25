@@ -336,13 +336,22 @@ export async function createPost({
   kind, payload, caption = null, programmeId = null, visibility = 'public',
   auto = false, clientRef = null, groupIds = null,
 }) {
-  return callCommunity('community_create_post', {
-    _kind: kind, _payload: payload, _caption: caption,
+  const send = (body) => callCommunity('community_create_post', {
+    _kind: kind, _payload: body, _caption: caption,
     _programme_id: programmeId, _visibility: visibility,
     _auto: !!auto,
     _client_ref: clientRef || null,
     _group_ids: Array.isArray(groupIds) && groupIds.length ? groupIds : null,
   });
+  try {
+    return await send(payload);
+  } catch (e) {
+    // A server without migrate_216 refuses the whole post for its set counts.
+    // The post matters more than the counts, so it goes once more without them.
+    if (e?.code !== 'invalid_input' || !payload?.exerciseSets) throw e;
+    const { exerciseSets: _counts, ...rest } = payload;
+    return send(rest);
+  }
 }
 
 /**

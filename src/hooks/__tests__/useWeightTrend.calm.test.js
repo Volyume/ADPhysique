@@ -39,6 +39,7 @@ jest.mock('../../lib/effectiveMaintenanceService', () => ({
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getMorningWeights, getOpenEdPatternFlag } from '../../lib/database';
+import { holdWeighInDelete, releaseWeighInDelete } from '../../lib/heldWeighInDeletes';
 import { WELLBEING_KEY } from '../../lib/wellbeing';
 import { CALM_INSIGHT } from '../../lib/weightTrend';
 import { BODY_METRICS_FLAG_LINE } from '../../lib/bodyMetricsPolicy';
@@ -180,5 +181,17 @@ describe('D228 Q2-A: the Analytics body pillar under the safety state', () => {
     const lapsed = await mountAndSettle();
     expect(lapsed.lapsed).toBe(true);
     expect(lapsed.insight).toBe(BODY_METRICS_FLAG_LINE);
+  });
+});
+
+describe('a weigh-in whose delete is waiting on Undo', () => {
+  test('is already out of the Progress figures', async () => {
+    const rows = twentyWeighIns().map((r, i) => ({ ...r, id: `w${i}` }));
+    getMorningWeights.mockResolvedValue(rows);
+    holdWeighInDelete([rows[rows.length - 1].id]);
+    try {
+      const vm = await mountAndSettle();
+      expect(vm.rawData).toHaveLength(rows.length - 1);
+    } finally { releaseWeighInDelete([rows[rows.length - 1].id]); }
   });
 });

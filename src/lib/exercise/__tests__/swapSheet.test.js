@@ -1,5 +1,6 @@
 import {
-  fillSuggestions, fitsEquipment, isCloseSwap, orderLibrary, ruledOutLine, swapReasonLine, topSetOf,
+  fillSuggestions, fitsEquipment, isCloseSwap, orderLibrary, recentSwaps, ruledOutLine, swapReasonLine, topSetOf,
+  topUpSuggestions,
 } from '../swapSheet';
 
 const bench = { id: 'b', name: 'Barbell Bench Press', primaryMuscle: 'chest', movementPattern: 'horizontal_push', equipmentCategory: 'barbell' };
@@ -59,4 +60,20 @@ test('equipment follows the swap engine: an untagged exercise always fits', () =
 test('last time is the heaviest working set, never a warm-up', () => {
   expect(topSetOf([{ weight: 100, reps: 5, setType: 'warmup' }, { weight: 60, actualReps: 8 }, { weight: 60, actualReps: 10 }])).toEqual({ weight: 60, reps: 10 });
   expect(topSetOf([])).toBeNull();
+});
+
+describe('a list a plan check has thinned, and the lifts done lately', () => {
+  test('the places the check emptied are filled from the rest of the ranking, what was offered staying first', () => {
+    const allowed = (e) => e.id !== 'd';
+    const out = topUpSuggestions({ original: bench, offered: [as(close)], wide: [as(dumbbell), as(close), as(fly), as(row)], allowed, limit: 12 });
+    expect(out.map((c) => c.exercise.id)).toEqual(['c', 'f']);
+    expect(topUpSuggestions({ original: bench, offered: [as(close)], wide: [as(fly)], limit: 1 }).map((c) => c.exercise.id)).toEqual(['c']);
+  });
+
+  test('recent lifts are close swaps that can be picked, newest first, never the one swapped out or already suggested', () => {
+    const exercises = [bench, dumbbell, fly, close, row];
+    const recentIds = ['r', 'f', 'b', 'd', 'gone', 'c'];
+    expect(recentSwaps({ original: bench, exercises, recentIds, excludeIds: ['d'] }).map((e) => e.id)).toEqual(['f', 'c']);
+    expect(recentSwaps({ original: bench, exercises, recentIds, limit: 1 }).map((e) => e.id)).toEqual(['f']);
+  });
 });

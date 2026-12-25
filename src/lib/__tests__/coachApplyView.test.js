@@ -19,6 +19,7 @@ import {
   floorHoldLine,
   floorClampLine,
   preTapTargetLine,
+  macroLine,
   signedEnergyChange,
 } from '../coachApplyView';
 import { computeCalorieTargets, kcalFloorForSex } from '../coachApply';
@@ -124,6 +125,13 @@ describe('row strings: exact wording, kJ preference, no em dash (NU-3/NU-4/NU-6)
     expect(preTapTargetLine(2350, 'kj')).toBe('→ 9,832 kJ/day, stays until your next check-in.');
     expect(preTapTargetLine(1200, 'kcal', { clampedToFloor: true }))
       .toBe('→ 1,200 kcal/day, stays until your next check-in. That is your safe minimum.');
+  });
+
+  test('old figure, new figure and the size of the change sit together', () => {
+    expect(preTapTargetLine(2350, 'kcal', { fromKcal: 2500 }))
+      .toBe('2,500 → 2,350 kcal/day (-150 kcal), stays until your next check-in.');
+    expect(macroLine({ proteinG: 160, fatG: 70, carbsG: 250 }, { proteinG: 160, fatG: 65, carbsG: 280 }))
+      .toBe('Protein 160 g (no change), fat 70 g (was 65 g, +5 g), carbs 250 g (was 280 g, -30 g).');
   });
 
   test('signed change figure', () => {

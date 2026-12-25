@@ -27,7 +27,7 @@ import { buildRampPositionLine } from '../lib/blockExplain';
 import { buildHoldReceipt } from '../lib/coachLedger';
 import {
   coachFiguresWithheld, buildCalorieWords, heldRowsLeft, heldRowsBesideClimb, plannedWeekWords, saysChangeIsSettling, calorieStaysNote, calorieFollowUpLine, holdFollowUpLine,
-  nextCheckinDateLabel, buildEarlyWarnings, buildCelebration, cutStartWeight, dietBreakLine, startingLineText,
+  nextCheckinDateLabel, buildEarlyWarnings, whatWouldChangeLine, safetySpeaks, buildCelebration, cutStartWeight, dietBreakLine, startingLineText,
 } from '../lib/coachOutput/coachLines';
 import { trendInBand } from '../lib/trendInBand';
 import { priorWeekRates, earlyRepeatReviews } from '../lib/bestCoach/trailingWeeks';
@@ -95,7 +95,7 @@ import { useToast } from '../components/Toast';
 import { isCompetitionGoal } from '../lib/coachingGoals';
 import { getCycleTracking } from '../lib/cyclePrefs';
 import { contestCountdown, parseShowDate } from '../lib/contestCountdown';
-import { getRecentIntakeSummary } from '../lib/food/db';
+import { getRecentIntakeSummary, getActiveMealPlan, updateMealPlan } from '../lib/food/db';
 import { coachingIntake, coachFoodAnswer } from '../lib/food/fullDays';
 import { localWeekStartMs, localWeekEndMs, localDayKey, civilDayDifference } from '../lib/dayKey';
 import { track as trackEngineEvent } from '../lib/engineTelemetry';
@@ -226,6 +226,7 @@ import useRaisedSafety from '../hooks/useRaisedSafety';
 import { isOwnMarked } from '../lib/ownTargets';
 import useHideNumbers from '../hooks/useHideNumbers';
 import { coverFigures } from '../lib/hideNumbers';
+import { awaitWholeRestore } from '../lib/sync/historyHold';
 
 // Usability round two (F4, lead review 2026-12-20): this screen is only open to a person who has set coaching up.
 // A row carrying the own-targets marker is that person's own typed figures from before setup (it can only survive
@@ -404,7 +405,7 @@ function NextWeekCard({
   // and footer (the reason, the last change, confidence, the link).
   eyebrow = null, footer = null,
   // Best coach 2.6: the numbered words for this week (coachLines.js); undefined / null = the saved sentence.
-  changeNote, holdNoteText = null,
+  changeNote, holdNoteText = null, currentTargets = null,
 }) {
   const { calories } = adjustments;
   const hideNumbers = useHideNumbers();
@@ -428,7 +429,7 @@ function NextWeekCard({
   const calorieDetail = calories?.applied
     ? (calories.clampedToFloor && calories.newKcal ? floorClampLine(calories.newKcal, energyUnit) : null)
     : ((caloriePreview?.kind === 'ok' || caloriePreview?.kind === 'floor_clamp')
-        ? [preTapTargetLine(caloriePreview.newKcal, energyUnit, { clampedToFloor: caloriePreview.kind === 'floor_clamp' }), macroLine(caloriePreview.macros)].filter(Boolean).join(' ')
+        ? [preTapTargetLine(caloriePreview.newKcal, energyUnit, { clampedToFloor: caloriePreview.kind === 'floor_clamp', fromKcal: hideNumbers ? null : currentTargets?.targetKcal }), macroLine(caloriePreview.macros, hideNumbers ? null : currentTargets)].filter(Boolean).join(' ')
         : null);
   // Only an actual change is applyable. "Hold at current target"
   // (change === 0) has nothing to write, so no button.
@@ -459,7 +460,8 @@ function NextWeekCard({
         <>
           <AdjustmentActions {...rowProps} />
           {/* F3-4 (N-023, 2026-12-20): the way back, said where the choice is made. True today: Nutrition targets
-              recalculates the calorie target from the goal whenever the person opens "Adjust". No undo is offered. */}
+              recalculates the calorie target from the goal whenever the person opens "Adjust". An accepted change also has an
+              Undo toast (offerUndo). */}
           {rowProps.onApply && !rowProps.applied && !rowProps.holdNote ? (
             <Type role="detail" tone="muted" style={styles.reverseNote} testID="apply-reversal-note">
               You can adjust your calories at any time in Nutrition targets.
@@ -507,6 +509,8 @@ function TrainingNextWeekCard({
   rampLine = null,
   // The coach's words on a change already applied (25 Dec 2026), or null.
   coachLine = null,
+  // Planned sets next week, before and after this change, or null.
+  setsPreview = null,
   eyebrow = null, footer = null,
 }) {
   const signal = output.volumeSignal ?? 0;
@@ -577,9 +581,16 @@ function TrainingNextWeekCard({
     emphasis: hero,
   };
 
+  // Whether this week's change of sets is still to be accepted, whichever button (this row's or the combined one) does it.
+  const setsOffered = deloadSuggested ? canApply && !deloadApplied && !deloadDeclined : applyable;
+  const setsLine = setsOffered && setsPreview && setsPreview.before !== setsPreview.after
+    ? `Planned sets next week: ${setsPreview.before} now, ${setsPreview.after} after this change (${setsPreview.after > setsPreview.before ? '+' : '-'}${Math.abs(setsPreview.after - setsPreview.before)}).`
+    : null;
+
   return (
     <DecisionPanel title="Training next week" tooltip={GLOSSARY.volume} footer={footer} actions={<AdjustmentActions {...rowProps} />}>
       {eyebrow}
+      {setsLine ? <Type role="label" testID="planned-sets-preview">{setsLine}</Type> : null}
       {deloadSuggested ? (
         <>
           <AdjustmentRow {...rowProps} />
@@ -656,10 +667,13 @@ function TrainingNextWeekCard({
   );
 }
 
+// What happens at the end, from what the code does: nothing ends the target on a date and nothing asks first.
+const DIET_BREAK_END_NOTE = 'Your training plan does not change. There is no end date and the app does not ask before carrying on: this target stays until you accept another change or edit it in Nutrition targets.';
+
 // NU-4: the button drops the old "week" claim (the write has no expiry) and
 // the card states the post-tap absolute + honest duration before the tap.
 // NU-3: a tap-time null renders its reason (notice) instead of silence.
-function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, declined = false, onApply, onDecline, applyState, onApplySettled, energyUnit, previewKcal, notice, allowApplyWithNotice = false, hero, eyebrow = null, footer = null, figuresWithheld = true }) {
+function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, declined = false, onApply, onDecline, applyState, onApplySettled, energyUnit, previewKcal, notice, allowApplyWithNotice = false, hero, eyebrow = null, footer = null, figuresWithheld = true, currentTargets = null, previewMacros = null }) {
   const combinedApplyCtx = useContext(CombinedApplyContext);
   const hideNumbers = useHideNumbers();
   const stacked = useStackAtLargeText();
@@ -698,7 +712,13 @@ function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, de
         Based on the MATADOR trial (2017). This is a suggestion, not a requirement.
       </Type>
       {!applied && previewKcal != null && !hideNumbers ? (
-        <Type role="label">{preTapTargetLine(previewKcal, energyUnit)}</Type>
+        <Type role="label">{preTapTargetLine(previewKcal, energyUnit, { fromKcal: figuresWithheld ? null : currentTargets?.targetKcal, noDuration: true })}</Type>
+      ) : null}
+      {!applied && previewKcal != null && !hideNumbers && !figuresWithheld && macroLine(previewMacros, currentTargets) ? (
+        <Type role="detail" tone="muted">{macroLine(previewMacros, currentTargets)}</Type>
+      ) : null}
+      {!applied && !declined ? (
+        <Type role="detail" tone="muted" testID="diet-break-end-note">{DIET_BREAK_END_NOTE}</Type>
       ) : null}
       {!applied && notice ? (
         <HoldEnter live>
@@ -1145,6 +1165,11 @@ export default function CoachOutputScreen({ navigation, route }) {
   // ref makes the entry guard synchronous, the same pattern the wizard and
   // the activation paths use.
   const applyingRef = useRef(false);
+  // The newest decision on screen, for an Undo tapped after later renders.
+  const outputRef = useRef(null);
+  // The last drawn withheld verdict, read by a handler when it offers Undo (true until a full render has said).
+  const withheldRef = useRef(true);
+  const [setsPreview, setSetsPreview] = useState(null);
   // C1: the Coached walk's once-per-week attempt record (see the auto-apply
   // effect). Keys are `${adjustment}:${output.weekStart}`.
   const autoApplyAttemptedRef = useRef(new Set());
@@ -1325,6 +1350,8 @@ export default function CoachOutputScreen({ navigation, route }) {
   // the coach output so the row flips to "Applied" and can't be applied
   // twice. Current targets are re-read at tap time so we never scale
   // from a stale snapshot.
+  outputRef.current = output;
+
   async function handleApplyCalories() {
     if (applyingRef.current || applyingKey || !user?.id || !output) return;
     if (isApplied(output, 'calories')) return;
@@ -1420,8 +1447,10 @@ export default function CoachOutputScreen({ navigation, route }) {
         '@volyume_nutrition_targets', JSON.stringify(computed.targets),
       ).catch(() => {});
       setOutput(updated);
+      outputRef.current = updated;
       setApplySettling(s => ({ ...s, calories: true }));
       trackEngineEvent(user.id, 'coach_recommendation_accepted', { kind: 'calories' }).catch(() => {});
+      let mealPlanBefore = null;
 
       // If the user is on a generated meal plan, pull the same calorie
       // change THROUGH the plan at the food level and show the coach
@@ -1440,6 +1469,7 @@ export default function CoachOutputScreen({ navigation, route }) {
           experienceLevel: userProfile?.experienceLevel ?? userProfile?.experience ?? null,
           trainingAgeYears: userProfile?.trainingAgeYears ?? null,
         });
+        mealPlanBefore = await getActiveMealPlan(user.id).catch(() => null);
         const { change: planChange } = await applyCoachAdjustmentToActivePlan(user.id, {
           adjustmentKcal: appliedChange,
           targetSnapshot: computed.targets,
@@ -1452,6 +1482,10 @@ export default function CoachOutputScreen({ navigation, route }) {
         // should be observable rather than vanish.
         logError('CoachOutputScreen.applyPlanEdit', e, { userId: user?.id });
       }
+      offerUndo({
+        previousTargets: current, previousAdjustment: output.adjustments?.calories ?? null,
+        newKcal: computed.newKcal, mealPlanBefore,
+      });
     } catch (e) {
       logError('CoachOutputScreen.handleApplyCalories', e, { userId: user?.id });
       // Nothing was written (the apply is one commit), so say so plainly.
@@ -1460,6 +1494,64 @@ export default function CoachOutputScreen({ navigation, route }) {
       setApplyingKey(null);
       applyingRef.current = false;
     }
+  }
+
+  // Undo of an accepted calorie CUT, offered on this screen. Never of a raise (a diet break and every protective
+  // raise are raises), so putting the old target back can only give calories, never take them below what the engine
+  // or a hold set; and never while figures are withheld or a safety line speaks. It puts back the targets and the
+  // decision row exactly as they were, through the same one-commit save the Apply used, and the meal plan if the
+  // Apply had pulled through it. An empty applied map (not a missing one) is what lets the save clear the receipt.
+  function offerUndo({ previousTargets, previousAdjustment, newKcal, mealPlanBefore = null }) {
+    const key = 'calories';
+    if (!(Number(previousTargets?.targetKcal) > Number(newKcal))) return;
+    if (withheldRef.current || safetySpeaks(output)) return;
+    const restore = async () => {
+      if (!user?.id) return;
+      // The combined Apply may still be writing the next change: wait for it rather than drop the tap.
+      for (let i = 0; i < 50 && applyingRef.current; i += 1) await new Promise((r) => setTimeout(r, 100));
+      if (applyingRef.current) {
+        toast.show('Another change is still being applied, so nothing was undone.', { variant: 'warning' });
+        return;
+      }
+      applyingRef.current = true;
+      try {
+        const live = await readCoachTargets(user.id);
+        const latest = outputRef.current;
+        if (Number(live?.targetKcal) !== Number(newKcal) || !latest || !isApplied(latest, key)) {
+          toast.show('Your targets have changed since, so nothing was undone.', { variant: 'warning' });
+          return;
+        }
+        const appliedAdjustments = { ...(latest.appliedAdjustments || {}) };
+        delete appliedAdjustments[key];
+        const restored = { ...latest, appliedAdjustments };
+        if (previousAdjustment) restored.adjustments = { ...restored.adjustments, [key]: previousAdjustment };
+        await applyCoachCalorieAdjustmentAtomically({
+          userId: user.id,
+          targets: previousTargets,
+          coachOutput: { weekStart, ...restored },
+        });
+        await AsyncStorage.setItem('@volyume_nutrition_targets', JSON.stringify(previousTargets)).catch(() => {});
+        if (mealPlanBefore) {
+          await updateMealPlan(user.id, mealPlanBefore.id, mealPlanBefore.plan)
+            .catch((e) => logError('CoachOutputScreen.undoPlanEdit', e, { userId: user?.id }));
+          setPlanEditNote(null);
+        }
+        outputRef.current = restored;
+        setCurrentTargets(previousTargets);
+        setOutput(restored);
+        setApplyNotice((n) => ({ ...n, [key]: null }));
+        toast.show('Undone. Your targets are as they were.');
+      } catch (e) {
+        logError('CoachOutputScreen.undoApply', e, { userId: user?.id, key });
+        toast.show('That could not be undone. Your targets are unchanged.', { variant: 'warning' });
+      } finally {
+        applyingRef.current = false;
+      }
+    };
+    toast.show('Calorie target updated.', {
+      variant: 'undo',
+      action: { label: 'Undo', onPress: () => { restore(); } },
+    });
   }
 
   // CAMPAIGN 18 JOB B. Declining is a deliberate act, not the absence of a
@@ -1787,6 +1879,7 @@ export default function CoachOutputScreen({ navigation, route }) {
         '@volyume_nutrition_targets', JSON.stringify(computed.targets),
       ).catch(() => {});
       setOutput(updated);
+      outputRef.current = updated;
       setApplySettling(s => ({ ...s, dietBreak: true }));
       // kind: 'other' -- dietBreak is not one of the calories/volume/deload
       // buckets and stays out of the small enum rather than growing it.
@@ -1805,6 +1898,8 @@ export default function CoachOutputScreen({ navigation, route }) {
 
   useEffect(() => {
     async function load() {
+      // A new phone's restore first: the weekly review is saved, so it is never made from part of the data.
+      await awaitWholeRestore(user.id, { weekStart });
       const checkin = await getLatestCheckin(user.id, weekStart);
       // PM-01(a) / PM-03 (D96): a week with no check-in is not a week the
       // coach has reviewed. Running the engine on it produced the
@@ -2927,6 +3022,55 @@ export default function CoachOutputScreen({ navigation, route }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [applyAllRequested, coachAutonomy, output, applyingKey, nextTrainingWeekId, nextWeekIsDeload, user?.id]);
 
+  // Old and new sets beside each other before a change to the plan is accepted: next week's planned total now, and
+  // the total the same functions the Apply uses would write. A display read only; a failed read shows no line.
+  useEffect(() => {
+    let cancelled = false;
+    setSetsPreview(null);
+    const delta = output?.volumeSignal ?? 0;
+    const deload = !!output?.deloadSuggested;
+    if (!user?.id || !nextTrainingWeekId || (!deload && !delta && !checkinV2?.showApply)) return undefined;
+    if (isApplied(output, deload ? 'deload' : 'training')) return undefined;
+    (async () => {
+      try {
+        const rows = await getPlannedMuscleVolume(nextTrainingWeekId);
+        let changes;
+        if (deload) {
+          // eslint-disable-next-line global-require
+          const { resolveAuthoredReductionApply } = require('../lib/library/authoredCoachIO');
+          const authored = await resolveAuthoredReductionApply(user.id, nextTrainingWeekId);
+          if (authored) changes = authored.changes;
+          else {
+            // eslint-disable-next-line global-require
+            const { getAchievedWeeklyPeaks } = require('../lib/blockLedgerRunner');
+            const peaks = await getAchievedWeeklyPeaks(user.id).catch(() => null);
+            const strainScore = output.recoveryFlag === 'deload_suggested' ? 4 : output.recoveryFlag === 'concerned' ? 2 : 0;
+            changes = computeDeloadVolume(rows, peaks ? { peaks, strainScore } : null);
+          }
+        } else {
+          const holds = delta > 0 ? await loadVolumeIncreaseHolds(user.id) : new Set();
+          if (holds === null) return;
+          const v2 = await resolveCheckinPlan({
+            userId: user.id, profile: userProfile, signal: delta, withheld: checkinWithheld(output), holdMuscles: holds,
+          });
+          changes = v2 ? v2.nextWeekChanges : computeVolumeApply(rows, delta, holds);
+        }
+        const after = new Map((changes ?? []).map((c) => [c.muscle, c.plannedSets]));
+        let before = 0;
+        let next = 0;
+        for (const row of rows ?? []) {
+          const sets = Number(row.planned_sets) || 0;
+          before += sets;
+          next += after.has(row.muscle) ? after.get(row.muscle) : sets;
+        }
+        if (!cancelled && before > 0) setSetsPreview({ before, after: next });
+      } catch (e) {
+        logError('CoachOutputScreen.setsPreview', e, { userId: user?.id });
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [user?.id, output, nextTrainingWeekId, checkinV2, userProfile]);
+
   // F-071: save what this screen offers an Apply for (offeredChangeKeys,
   // computed in the render below), so the Coach home line and the Coach tab
   // badge read the same "waiting" the buttons show. Written only when it
@@ -3033,6 +3177,7 @@ export default function CoachOutputScreen({ navigation, route }) {
 
   // The same gate for the words alone, with "Hide numbers": then too the number-free sentences are drawn.
   const wordsWithheld = figuresWithheld || hideNumbers;
+  withheldRef.current = figuresWithheld;
 
   // ── Insufficient data state ────────────────────────────────────────────────
   // The weight read is off (bodyAnswers.js), now or when this review was made: the page counts and asks for no weigh-ins.
@@ -3301,13 +3446,14 @@ export default function CoachOutputScreen({ navigation, route }) {
       allowApplyWithNotice: dietBreakPreviewChanged,
     }),
   };
-  const dietBreakPreviewKcal = dietBreakSuggested && !isApplied(output, 'dietBreak') && currentTargets
-    ? (computeDietBreakTargets(
+  const dietBreakPreview = dietBreakSuggested && !isApplied(output, 'dietBreak') && currentTargets
+    ? computeDietBreakTargets(
       currentTargets,
       profileSex,
       liveMaintenanceAuthority?.effectiveMaintenanceKcal ?? null,
-    )?.newKcal ?? null)
+    )
     : null;
+  const dietBreakPreviewKcal = dietBreakPreview?.newKcal ?? null;
   // ── D206 redesign (founder order 2026-09-26) ──────────────────────────────
   // "Redesign it in line with the rest of the app ... Cut the duplicate."
   // The decision leads the screen as ONE elevated card in Today's hero
@@ -3426,6 +3572,7 @@ export default function CoachOutputScreen({ navigation, route }) {
 
   const shownHeldDecisions = heldRowsLeft(visibleHeldDecisions(shown.heldDecisions), calorieWords.covers);
   const decisionReason = calorieWords.lead ?? whyThisWeek;
+  const changeLine = whatWouldChangeLine(output, { figuresWithheld: wordsWithheld });
   // LOC-1018 (DC4): the engine's "why this week" is always drawn, on a training step-up too. The
   // approved Decision frame carries both the line under the change and this reason (bold, in the
   // panel's foot); LOC-866 had left it out when the two were worded alike.
@@ -3439,6 +3586,7 @@ export default function CoachOutputScreen({ navigation, route }) {
         </Type>
       ) : null}
       {decisionReason ? <Type role="body">{coverFigures(hideNumbers, decisionReason)}</Type> : null}
+      {changeLine ? <Type role="sub" tone="muted" testID="what-would-change">{changeLine}</Type> : null}
       {/* CAMPAIGN 18 outcome follow-up: what came of the LAST accepted
           change, the thing the athlete has been waiting to hear. */}
       {weeklyStory?.outcome ? (settlingSaidAbove ? null :
@@ -3484,6 +3632,7 @@ export default function CoachOutputScreen({ navigation, route }) {
       footer={zones.heroKind === 'training' ? decisionFooter : null}
       navigation={navigation}
       coachLine={coachChange.words}
+      setsPreview={setsPreview}
     />
   );
   const nutritionCardEl = (
@@ -3496,6 +3645,7 @@ export default function CoachOutputScreen({ navigation, route }) {
       onApplySettled={onApplySettled}
       energyUnit={energyUnit}
       caloriePreview={caloriePreview}
+      currentTargets={currentTargets}
       calorieNotice={applyNotice.calories ?? null}
       changeNote={calorieWords.changeNote}
       holdNoteText={calorieWords.holdNote ?? calorieStaysNote(output)}
@@ -3518,6 +3668,8 @@ export default function CoachOutputScreen({ navigation, route }) {
       onApplySettled={() => onApplySettled('dietBreak')}
       energyUnit={energyUnit}
       previewKcal={dietBreakPreviewKcal}
+      previewMacros={dietBreakPreview?.targets ?? null}
+      currentTargets={currentTargets}
       notice={applyNotice.dietBreak ?? null}
       allowApplyWithNotice={dietBreakPreviewChanged}
       hero={zones.heroKind === 'dietBreak'}

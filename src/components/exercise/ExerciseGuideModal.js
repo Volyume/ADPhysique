@@ -3,13 +3,15 @@
  *
  * The picker is a native modal, so a screen pushed on the stack would open underneath it. This is a second modal over
  * it, drawn from the same parts as the Guide tab of the exercise detail screen (GuideBody, GuideExtras), and the picker
- * stays mounted beneath: its search, filters, ticks and scroll position are untouched. Nothing here adds an exercise.
+ * stays mounted beneath: its search, filters, ticks and scroll position are untouched. Reading adds nothing; the one
+ * button at the foot is the picker's own choice of the exercise on show (GuideChoiceContext), absent without a picker.
  * "Similar exercises" opens in place, and Back (the control or the phone's own) steps back through them, then closes.
  */
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { Modal, Platform, ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Type from '../Type';
+import Button from '../Button';
 import ClampedName from '../ClampedName';
 import { BackLink } from '../ScreenHeader';
 import GuideBody from '../workout/exerciseDetail/GuideBody';
@@ -19,13 +21,19 @@ import useTheme from '../../hooks/useTheme';
 import useExerciseNote from '../../hooks/useExerciseNote';
 import { getExerciseById } from '../../lib/database';
 import { exerciseMetaLine } from '../../lib/exerciseDisplay';
+import { otherNamesFor } from '../../lib/exerciseInstructions';
 import { markGuideOpened, guideKeyOf } from '../../lib/exerciseLoops';
 import { loadLastAndBest } from '../../lib/exercise/lastAndBest';
 import RestReadout from '../workout/RestReadout';
 import { logError } from '../../lib/errorLog';
 import { redesignTokens as pv } from '../../styles/theme';
 
+/** What the picker offers for the exercise on show: `labelFor(row)` and `choose(row)`. */
+export const GuideChoiceContext = createContext(null);
+
 function GuidePage({ exercise, onBack, onOpen }) {
+  const choice = useContext(GuideChoiceContext);
+  const otherNames = otherNamesFor(exercise);
   const { width } = useWindowDimensions();
   const side = pv.space.pageSide(width);
   const userId = useAppStore((s) => s.user?.id);
@@ -62,6 +70,7 @@ function GuidePage({ exercise, onBack, onOpen }) {
           <RestReadout />
         </View>
         <ClampedName name={exercise.name} role="pageTitle" lines={2} />
+        {otherNames.length ? <Type role="detail" tone="muted" numberOfLines={1} testID="volyume-guide-other-names">{`Also called ${otherNames.join(', ')}`}</Type> : null}
         {meta ? <Type role="eyebrow" tone="muted" style={{ marginTop: pv.space.xs }}>{meta}</Type> : null}
         {own ? <Type role="sub" style={{ marginTop: pv.space.xs }} testID="volyume-picker-guide-own">{own}</Type> : null}
       </View>
@@ -70,6 +79,11 @@ function GuidePage({ exercise, onBack, onOpen }) {
           <GuideExtras exercise={exercise} navigation={navigation} canDelete={false} />
         </GuideBody>
       </ScrollView>
+      {choice ? (
+        <View style={{ paddingHorizontal: side, paddingVertical: pv.space.sm }}>
+          <Button title={choice.labelFor(exercise)} onPress={() => choice.choose(exercise)} testID="volyume-picker-guide-choose" />
+        </View>
+      ) : null}
     </>
   );
 }

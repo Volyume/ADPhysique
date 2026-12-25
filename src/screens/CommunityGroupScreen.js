@@ -637,7 +637,7 @@ export default function CommunityGroupScreen({ navigation, route }) {
                     key={m.userId}
                     inBand
                     person={{
-                      user_id: m.userId, handle: m.handle, display_name: m.displayName, avatar_preset: m.avatarPreset, isYou: m.me,
+                      user_id: m.userId, handle: m.handle, display_name: m.displayName, avatar_preset: m.avatarPreset, avatar_photo: m.avatarPhoto, isYou: m.me,
                     }}
                     metric={m.sessions > 0 ? `${m.sessions} ${plural(m.sessions, 'workout')}` : undefined}
                     onPress={() => openProfile({ handle: m.handle })}

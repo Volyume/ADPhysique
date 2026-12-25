@@ -51,6 +51,8 @@ import useRepeatSession from '../hooks/useRepeatSession';
 import useTrainWeek from '../hooks/useTrainWeek';
 import useCoachingPause from '../hooks/useCoachingPause';
 import useInjuryLines from '../hooks/useInjuryLines';
+import useReloadOnPull from '../hooks/useReloadOnPull';
+import { useRestoringPlan } from '../hooks/useDeviceRestore';
 import { sessionSummaryParams } from '../lib/sessionReport';
 import PeekMenu from '../components/PeekMenu';
 import BottomSheet from '../components/BottomSheet';
@@ -65,7 +67,7 @@ import { isAuthoredFacts } from '../lib/library/authored';
 // D228 Q4-A: the ONE style-lock rule (PlanUpdateScreen and ProGoalSetupScreen
 // read the same module), so a block boundary cannot disagree with them.
 import { getBlockAdvice, buildNextBlockOptions, applyAdjustEvidence } from '../lib/blockAdvisor';
-import { confirmPlanSwitchMidBlock } from '../lib/planSwitch';
+import { confirmPlanSwitchMidBlock, saidHistoryIsArriving } from '../lib/planSwitch';
 import { ACTIVATION_MEANING_SENTENCE, blockStartSentenceFor, buildSeedReceipt } from '../lib/blockExplain';
 import { generateAndSavePlan } from '../lib/planAutoGen';
 // D219 lane C1b: the first open of an active plan the new planner did not build rebuilds it.
@@ -370,8 +372,9 @@ export default function PlansScreen({ navigation, route }) {
   // device sees the plan / template list populate without navigating
   // away and back.
   const cloudSyncVersion = useAppStore(s => s.cloudSyncVersion);
-  // On a new phone the plan lands late in the sign-in restore; until then "Choose your plan" would be untrue.
-  const restoringPlan = useAppStore(s => s.deviceRestore) === 'running';
+  // Until a new phone's restore has brought the plan, "Choose your plan" would be untrue; it shows as soon as it lands.
+  const restoringPlan = useRestoringPlan();
+  useReloadOnPull(() => { if (useAppStore.getState().deviceRestore === 'running') loadData(); });
   useEffect(() => {
     if (!user?.id || cloudSyncVersion === 0) return;
     loadData();
@@ -723,6 +726,8 @@ export default function PlansScreen({ navigation, route }) {
     // moment the athlete picks an option, independent of the review/confirm
     // that follows -- counts and enums only, fire-and-forget.
     if (user?.id) track(user.id, 'block_decision', { intent }).catch(() => {});
+    // A new phone still being restored: the next block is sized from past ones, so it waits for them.
+    if (await saidHistoryIsArriving(user?.id)) { restartingRef.current = false; return; }
 
     // Register D227 (spec B2): an AUTHORED plan's next block is the plan's own
     // (Growth from the level reached, then a reduction week), whichever option

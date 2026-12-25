@@ -630,6 +630,20 @@ describe('the fresh finish', () => {
     expect(community.publishAmbientItems).toHaveBeenCalledTimes(times);
   });
 
+  test.each([
+    ['a member, sharing off, everyone', { profile: { handle: 'rowan' }, sessions_audience: 'everyone' }, 'everyone on Community can see it'],
+    ['a member, sharing off, followers', { profile: { handle: 'rowan' }, sessions_audience: 'followers' }, 'people who follow you can see it'],
+    ['not in Community', null, null],
+  ])('who would see the workout is said for %s', async (_label, me, words) => {
+    setUpFresh();
+    community.readCachedMe.mockResolvedValue(me);
+    community.flushPendingAmbientItems.mockResolvedValue({});
+    const { tree } = await renderScreen(fresh());
+    if (words) expect(text(tree)).toContain(words);
+    else expect(text(tree)).not.toContain('If you share this workout');
+    expect(community.publishAmbientItems).not.toHaveBeenCalled();
+  });
+
   // Founder ruling 24 Dec 2026: on a fresh finish the score closes what an open flag closes: no milestone is claimed or
   // drawn, no offer, and nothing is posted to Community, even where the shared gate itself answers open.
   test.each([[2, 0], [1, 1]])('a Wellbeing check score of %i: milestone claims and Community posts %i', async (scoffScore, times) => {

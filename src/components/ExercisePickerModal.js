@@ -46,16 +46,18 @@ import useAppStore from '../store/useAppStore';
 import * as haptics from '../lib/haptics';
 import Button from './Button';
 import Chip from './Chip';
-import ExerciseGuideModal from './exercise/ExerciseGuideModal';
+import ExerciseGuideModal, { GuideChoiceContext } from './exercise/ExerciseGuideModal';
 import RestReadout from './workout/RestReadout';
 import ExerciseThumb from './ExerciseThumb';
 import Icon from './Icon';
 import ModalHeader from './ModalHeader';
+import MatchedName from './MatchedName';
 import Press from './Press';
 import SearchBar from './SearchBar';
 import SectionLabel from './SectionLabel';
 import TextField from './TextField';
 import { useToast } from './Toast';
+import { plural } from '../lib/displayFormat';
 
 // Shared exercise picker: search the library and, when the exercise you want
 // isn't there, create it inline as a custom exercise. Lifted out of
@@ -480,6 +482,9 @@ export default function ExercisePickerModal({
     [recentIds, usageStats],
   );
 
+  // How many workouts each lift has been in, all time, for the search results.
+  const doneTimes = useMemo(() => new Map(usageStats.map(s => [String(s.exerciseId), s.sessions])), [usageStats]);
+
   // The lifts this person logs come first among equal matches (order only).
   const usage = useMemo(() => usageRank(usageStats), [usageStats]);
 
@@ -536,10 +541,10 @@ export default function ExercisePickerModal({
     }
   }
 
-  function handleSelect(item, capReason) {
+  function handleSelect(item, capReason, chosen) {
     // Multi-pick: choosing ticks the row (the capability flows below still ask
     // first); a single pick adds and closes as before.
-    const commit = () => { if (multi) togglePick(item); else { onSelect(item); onClose(); } };
+    const commit = chosen || (() => { if (multi) togglePick(item); else { onSelect(item); onClose(); } });
     if (!capReason) { commit(); return; }
     if (capReason === CAPABILITY_BLOCK.CLINICIAN) {
       // No inline override for a clinician-reported rule (CAP-7).
@@ -593,6 +598,26 @@ export default function ExercisePickerModal({
       ],
     );
   }
+
+  // The button on the exercise read about from a row: the same choice as the row, without going back. In a multi-pick it
+  // adds what is ticked plus this one, and says how many.
+  const withRead = (item) => (isPicked(item.id) ? picked : [...picked, item]);
+  const guideChoice = {
+    labelFor: (item) => {
+      if (isSwapAction) return 'Swap to this';
+      const n = multi ? withRead(item).length : 1;
+      return n > 1 ? `Add ${n} exercises` : 'Add exercise';
+    },
+    choose: (item) => {
+      // The Guide stays up while anything is asked, so Cancel leaves the person reading; it goes with the choice.
+      const commit = () => { setGuideFor(null); if (multi) onSelectMany(withRead(item)); else onSelect(item); onClose(); };
+      haptics.commit();
+      // A ticked row was asked about when it was ticked; anything else is asked as a tap on its row would be.
+      if (multi && isPicked(item.id)) { commit(); return; }
+      const capReason = intentState?.capability ? capabilityBlockReason(intentState.capability, item) : null;
+      handleSelect(item, capReason, commit);
+    },
+  };
 
   async function handleCreate() {
     if (!createName.trim()) {
@@ -1107,6 +1132,9 @@ export default function ExercisePickerModal({
                   ? capabilityBlockReason(intentState.capability, item) : null;
                 const capCaption = capReason ? describeCapabilityConflict(intentState.capability, item, capReason) : null;
                 const ticked = multi && isPicked(item.id);
+                // Search results say how often the person has done each lift; nothing for none.
+                const done = query.trim() ? doneTimes.get(String(item.id)) ?? 0 : 0;
+                const times = done > 0 ? `${done} ${plural(done, 'time')}` : null;
                 // Re-pinned 2026-12-20: no bare text controls (lane T): an in-place action is the compact outlined button. At large
                 // text it sits under the row's words (lane V), so the name and its reason keep the row's width.
                 const allowAgainButton = setAside ? (
@@ -1134,6 +1162,7 @@ export default function ExercisePickerModal({
                   <TouchableOpacity accessibilityRole={multi ? 'checkbox' : 'button'}
                     accessibilityLabel={`${multi ? '' : `${isSwapAction ? 'Swap in' : 'Add'} `}${item.name}${setAside ? ', set aside' : ''}${capCaption ? `, ${capCaption}` : ''}`}
                     accessibilityState={multi ? { checked: ticked } : undefined}
+                    accessibilityHint={times ? `Done ${times}` : undefined}
                     style={styles.pickerRow}
                     onPress={() => {
                       haptics.selection();
@@ -1143,7 +1172,7 @@ export default function ExercisePickerModal({
                   >
                     <ExerciseThumb exercise={item} />
                     <View style={styles.pickerRowContent}>
-                      <Text style={[styles.pickerExName, live.pickerExName]}>{item.name}</Text>
+                      <MatchedName name={item.name} query={query} style={[styles.pickerExName, live.pickerExName]} />
                       {setAside ? (
                         <Text style={[styles.pickerSetAside, live.pickerSetAside]}>
                           {intentFor(intentState, item.id)?.kind === 'avoided_block'
@@ -1157,6 +1186,7 @@ export default function ExercisePickerModal({
                       ) : null}
                       {setAside && stackRows ? <View style={styles.pickerAllowAgain}>{allowAgainButton}</View> : null}
                     </View>
+                    {times ? <Text style={[styles.pickerSetAside, live.pickerSetAside]}>{times}</Text> : null}
                     {setAside ? (
                       stackRows ? null : allowAgain
                     ) : !multi ? (
@@ -1230,7 +1260,9 @@ export default function ExercisePickerModal({
             ) : null}
           </>
         )}
-        <ExerciseGuideModal exercise={guideFor} onClose={() => setGuideFor(null)} />
+        <GuideChoiceContext.Provider value={guideChoice}>
+          <ExerciseGuideModal exercise={guideFor} onClose={() => setGuideFor(null)} />
+        </GuideChoiceContext.Provider>
       </SafeAreaView>
       </SafeAreaProvider>
     </Modal>

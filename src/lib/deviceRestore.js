@@ -6,13 +6,14 @@
  *
  * The store's `deviceRestore` is 'idle' | 'running' | 'done' | 'failed'. It leaves 'idle' only when
  * the phone holds nothing of theirs, or an earlier restore here did not finish (a marker kept until
- * one does), so an ordinary launch says nothing. The sync itself is the existing runner, unchanged.
+ * one does), so an ordinary launch says nothing. The sync itself is the existing runner, which brings the
+ * plan down first while that marker stands (sync.js, pullTrainingFirst; sync/historyHold.js keeps the rest honest).
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { db } from './database';
 import { logError } from './errorLog';
+import { pendingKey, markRestorePending, noteRestoreEnded } from './sync/historyHold';
 
-const pendingKey = (userId) => `@volyume_restore_pending_${userId}`;
 // A lifecycle sync can hold the runner's lock when the restore starts; wait for it, not for ever.
 const LOCK_WAIT_MS = 60_000;
 const LOCK_TRIES = 3;
@@ -35,12 +36,15 @@ export async function readRestoredCounts(userId) {
 
 const isEmpty = (c) => !c.workouts && !c.weighIns && !c.plans;
 
-async function needsRestore(userId) {
+/** Null when nothing is owed, else whether the phone holds none of their data. */
+async function restoreNeeded(userId) {
   try {
-    if (await AsyncStorage.getItem(pendingKey(userId))) return true;
-    return isEmpty(await readRestoredCounts(userId));
+    const pending = await AsyncStorage.getItem(pendingKey(userId));
+    const counts = await readRestoredCounts(userId).catch((e) => { if (pending) return null; throw e; });
+    const empty = !!counts && isEmpty(counts);
+    return pending || empty ? { empty } : null;
   } catch (_) {
-    return false; // cannot tell: say nothing, sync as always
+    return null; // cannot tell: say nothing, sync as always
   }
 }
 
@@ -61,18 +65,20 @@ async function syncOnce(userId, triggeredBy) {
 
 /** Bring the account's data down, saying so on Today when this phone has none of it. */
 export async function runSignInRestore({ userId, triggeredBy = 'sign_in' }) {
-  const restoring = await needsRestore(userId);
+  const needed = await restoreNeeded(userId);
+  const restoring = needed !== null;
   const mine = () => store().user?.id === userId;
   if (!mine()) return;
   store().markCloudSyncing();
   if (restoring) {
     store().setDeviceRestore('running');
-    await AsyncStorage.setItem(pendingKey(userId), '1').catch(() => {});
+    await markRestorePending(userId, needed).catch(() => {});
   }
   let failure = null;
   try {
     const res = await syncOnce(userId, triggeredBy);
     if (restoring && (res?.status === 'skipped' || (res?.errored_count ?? 0) > 0)) {
+      if (res.status !== 'skipped') await noteRestoreEnded(userId, res.errored_count);
       failure = new Error(`restore incomplete (${res?.reason ?? `${res.errored_count} errors`})`);
     }
   } catch (e) {

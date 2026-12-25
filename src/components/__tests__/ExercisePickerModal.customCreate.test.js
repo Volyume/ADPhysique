@@ -54,6 +54,16 @@ jest.mock('../TextField', () => {
   return { __esModule: true, default: React.forwardRef((props, _ref) => React.createElement('TextField', props)) };
 });
 
+// The Guide over the picker, without its body: these cases are about its button and the line under its title.
+jest.mock('../exercise/GuideExtras', () => ({ __esModule: true, default: () => null }));
+jest.mock('../workout/exerciseDetail/GuideBody', () => ({ __esModule: true, default: () => null }));
+
+jest.mock('../../lib/capability/resolve', () => {
+  const actual = jest.requireActual('../../lib/capability/resolve');
+  return { ...actual, capabilityBlockReason: jest.fn(() => null), demandConflicts: jest.fn(() => []) };
+});
+jest.mock('../AppAlert', () => ({ appAlert: jest.fn() }));
+
 import ExercisePickerModal from '../ExercisePickerModal';
 import { getAllExercises, insertExercise } from '../../lib/database';
 
@@ -428,5 +438,103 @@ describe('R1-1 picker header and R1-2 tick gutter', () => {
     const mark = StyleSheet.flatten(boxes[0].children[0].props.style);
     expect(mark.borderWidth).toBe(2);
     expect(mark.borderRadius).toBeLessThan(mark.width / 2);
+  });
+});
+
+describe('read about it, then choose it, and how often it has been done', () => {
+  const { getExerciseUsageStats } = require('../../lib/database');
+  const useAppStore = require('../../store/useAppStore').default;
+  beforeEach(() => {
+    jest.clearAllMocks();
+    useAppStore.setState({ user: { id: 'u1' } });
+    getAllExercises.mockResolvedValue(EXS);
+    getExerciseUsageStats.mockResolvedValue([{ exerciseId: 'b', sessions: 12, lastTrainedMs: 0 }]);
+  });
+  afterEach(() => {
+    useAppStore.setState({ user: null });
+    getExerciseUsageStats.mockResolvedValue([]);
+    if (tree) { try { act(() => { tree.unmount(); }); } catch (_) { /* gone */ } tree = null; }
+  });
+
+  /** Press the row's "About" control, which opens the Guide over the list. */
+  async function about(name) {
+    const item = list().props.data.find((d) => d.name === name);
+    let r;
+    act(() => { r = create(list().props.renderItem({ item })); });
+    const info = r.root.findAll((n) => n.props.label === `About ${name}`)[0];
+    await act(async () => { info.props.onPress(); });
+    await flush();
+  }
+  const choose = () => tree.root.findAll((n) => n.props.testID === 'volyume-picker-guide-choose')[0];
+  const press = async () => { await act(async () => { choose().props.onPress(); }); await flush(); };
+
+  test('in a multi-pick the button adds what is ticked and this one, and says how many', async () => {
+    const onSelectMany = jest.fn();
+    const onClose = jest.fn();
+    await mount({ onSelect: jest.fn(), onSelectMany, onClose });
+    await tap('Alpha Squat');
+    await about('Bravo Press');
+    expect(choose().props.title).toBe('Add 2 exercises');
+    await press();
+    expect(onSelectMany).toHaveBeenCalledWith([EXS[0], EXS[1]]);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  test('in a swap it reads "Swap to this" and swaps that exercise', async () => {
+    const onSelect = jest.fn();
+    await mount({ onSelect, onClose: jest.fn(), actionLabel: 'Swap in' });
+    await about('Charlie Row');
+    expect(choose().props.title).toBe('Swap to this');
+    await press();
+    expect(onSelect).toHaveBeenCalledWith(EXS[2]);
+  });
+
+  test('an exercise the person keeps out is asked about from the Guide too, and nothing is added until they answer', async () => {
+    const { capabilityBlockReason, CAPABILITY_BLOCK } = require('../../lib/capability/resolve');
+    const { loadExerciseIntentState } = require('../../lib/exercise/intent');
+    const { appAlert } = require('../AppAlert');
+    loadExerciseIntentState.mockResolvedValue({ intents: new Map(), capability: { empty: false } });
+    capabilityBlockReason.mockImplementation((_state, e) => (e.id === 'c' ? CAPABILITY_BLOCK.CLINICIAN : null));
+    const onSelect = jest.fn();
+    const onClose = jest.fn();
+    await mount({ onSelect, onClose, actionLabel: 'Swap in' });
+    const showAll = tree.root.findAll((n) => n.props.accessibilityLabel === 'Show movements that clash with your limitations')[0];
+    await act(async () => { showAll.props.onPress(); });
+    await about('Charlie Row');
+    await press();
+    expect(appAlert).toHaveBeenCalledTimes(1);
+    expect(appAlert.mock.calls[0][0]).toBe('Charlie Row is one you are keeping out');
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    // The Guide is still there to go on reading.
+    expect(choose()).toBeTruthy();
+    loadExerciseIntentState.mockResolvedValue(null);
+    capabilityBlockReason.mockImplementation(() => null);
+  });
+
+  test('the Guide names the exercise\'s other names', async () => {
+    getAllExercises.mockResolvedValue([{ ...EXS[0], aliases: ['Back Squat Variation'] }]);
+    await mount({ onSelect: jest.fn(), onClose: jest.fn() });
+    await about('Alpha Squat');
+    const line = tree.root.findAll((n) => n.props.testID === 'volyume-guide-other-names')[0];
+    expect(line.props.children).toBe('Also called Back Squat Variation');
+  });
+
+  test('a search result says how often it has been done, and nothing for one never done', async () => {
+    await mount({ onSelect: jest.fn(), onClose: jest.fn() });
+    expect(rowFor('Bravo Press').flat).not.toContain('12 times');
+    const search = tree.root.findAll((n) => n.props.placeholder === 'Search exercises' && n.props.onChangeText)[0];
+    await act(async () => { search.props.onChangeText('pre'); });
+    await flush();
+    expect(rowFor('Bravo Press').flat).toContain('12 times');
+    // As written: the muscle line's capitalising style would draw it "12 Times".
+    const item = list().props.data.find((d) => d.name === 'Bravo Press');
+    let drawn;
+    act(() => { drawn = create(list().props.renderItem({ item })); });
+    const count = drawn.root.findAll((n) => typeof n.type === 'string' && n.props.children === '12 times')[0];
+    expect(Object.assign({}, ...[count.props.style].flat(3)).textTransform).toBeUndefined();
+    await act(async () => { search.props.onChangeText('alpha'); });
+    await flush();
+    expect(rowFor('Alpha Squat').flat).not.toMatch(/\d times?"/);
   });
 });

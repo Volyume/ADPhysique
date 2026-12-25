@@ -4451,6 +4451,15 @@ export async function deleteIncompleteWorkout(workoutId) {
 // the two; on failure it enqueues a 'workout_delete' op) so a restore pull
 // cannot resurrect the session. Scoped to the owning user as a guard against
 // a stale id crossing accounts on a shared device.
+// Workouts and sets deleted on this phone, in order. A pull can take minutes to write rows it read from the cloud
+// earlier: it takes a mark before it reads, and leaves out what was deleted after that mark. Only after it: an older
+// delete may since have been undone, by a backup for one.
+const _deletedHere = new Map();
+let _deletions = 0;
+const _noteDeletedHere = (id) => { _deletions += 1; _deletedHere.set(id, _deletions); };
+export function deletionMark() { return _deletions; }
+export function wasDeletedSince(id, mark) { return (_deletedHere.get(id) ?? 0) > mark; }
+
 export async function deleteWorkoutAndSets(userId, workoutId) {
   if (!userId || !workoutId) return false;
   const d = await db();
@@ -4458,6 +4467,7 @@ export async function deleteWorkoutAndSets(userId, workoutId) {
     'SELECT id FROM workouts WHERE id = ? AND user_id = ?', [workoutId, userId],
   );
   if (!row) return false;
+  _noteDeletedHere(workoutId);
   await d.runAsync('DELETE FROM workout_sets WHERE workout_id = ?', [workoutId]);
   await d.runAsync('DELETE FROM workouts WHERE id = ?', [workoutId]);
   // Round 12 (R12-4): the session's constraint-effects record dies with
@@ -4777,6 +4787,7 @@ export async function getRoutineWorkoutTonnages(userId, routineId, sinceMs, excl
 // second set a PR). Completed workouts only, no cap - the LiftProgress
 // pattern.
 export async function getCompletedSetHistoryForExercise(exerciseId, userId) {
+  await _historyArrived(exerciseId, userId);
   const d = await db();
   const ids = _exerciseIdsFor(exerciseId);
   const rows = await d.getAllAsync(
@@ -4799,6 +4810,14 @@ export async function getWorkoutSetsForExercise(exerciseId, userId, limit = 100)
     [...ids, userId, limit],
   );
   return rows.map(rowToCamel);
+}
+
+// While a new phone's restore is bringing the workouts back, a by-exercise read waits for that exercise's own sets, and
+// throws when they cannot be had, so part of a history is never read as the whole (sync/historyHold.js).
+async function _historyArrived(exerciseId, userId) {
+  if (!userId) return;
+  // eslint-disable-next-line global-require
+  await require('./sync/historyHold').awaitExerciseHistory(userId, exerciseId);
 }
 
 // The by-exercise reads below (previous, last N, all completed) scope themselves to the signed-in user, so a
@@ -4827,6 +4846,7 @@ export async function getLastNWorkoutSets(exerciseId, currentWorkoutId, n = 2, u
   const d = await db();
   const ids = _exerciseIdsFor(exerciseId);
   userId = userId ?? _signedInUserId();
+  await _historyArrived(exerciseId, userId);
   const rows = await d.getAllAsync(
     `SELECT ws.* FROM workout_sets ws
      JOIN workouts w ON w.id = ws.workout_id
@@ -4877,6 +4897,7 @@ export async function getAllCompletedSetsForExercise(exerciseId, currentWorkoutI
   const d = await db();
   const ids = _exerciseIdsFor(exerciseId);
   userId = userId ?? _signedInUserId();
+  await _historyArrived(exerciseId, userId);
   const owner = userId ? ' AND ws.user_id = ?' : '';
   const rows = await d.getAllAsync(
     `SELECT ws.* FROM workout_sets ws
@@ -5139,6 +5160,7 @@ export async function deleteWorkoutSet(userId, setId) {
     'SELECT id FROM workout_sets WHERE id = ? AND user_id = ?', [setId, userId],
   );
   if (!row) return false;
+  _noteDeletedHere(setId);
   await d.runAsync('DELETE FROM workout_sets WHERE id = ? AND user_id = ?', [setId, userId]);
   return true;
 }
@@ -6122,6 +6144,10 @@ export async function getActivePlan(userId) {
 }
 
 export async function setActivePlan(userId, planId) {
+  // Every activation starts here, before its first write. While a new phone's restore is bringing the past blocks back
+  // there is no plan change and no new block: it would be saved without what those blocks taught.
+  // eslint-disable-next-line global-require
+  if (await require('./sync/historyHold').planChangeMustWait(userId)) throw new Error('history_arriving');
   const d = await db();
   const now = Date.now();
   // C6 P44-02 + P9-08 (D97): one transaction (two interleaved activations
@@ -7325,7 +7351,11 @@ export async function getBlockTrainingData(userId, mesocycleId) {
 }
 
 /** Completed sets before the block (prior bests + the newness check). */
-export async function getPriorCompletedSets(userId, beforeMs, sinceMs) {
+export async function getPriorCompletedSets(userId, beforeMs, sinceMs, exerciseIds = null) {
+  // Every exercise at once, so it cannot fetch what is missing: part of a history would make false bests (shared posts).
+  // `exerciseIds`: the only ones the caller looks at, so a row missing from another does not stop it.
+  // eslint-disable-next-line global-require
+  if (await require('./sync/historyHold').isHistoryMissing(userId, sinceMs, beforeMs, exerciseIds)) throw new Error('the training history has not arrived yet');
   try {
     const d = await db();
     return await d.getAllAsync(
@@ -8664,6 +8694,7 @@ export async function clearWorkoutHistory(userId, { keepWorkoutId = '' } = {}) {
     // it like any other queued delete.
     const cleared = await d.getAllAsync('SELECT id FROM workouts WHERE user_id = ? AND id <> ?', [userId, keepWorkoutId]);
     if (cleared?.length) {
+      for (const w of cleared) _noteDeletedHere(w.id);
       const queuedAt = Date.now();
       await d.runAsync(
         `INSERT INTO pending_sync_ops (id, op_type, entity_id, user_id, payload, created_at, retries, next_attempt_at, last_error)
@@ -10574,6 +10605,9 @@ export async function getFirstWorkoutDateOnOrAfter(userId, sinceMs) {
 // same calculate1RM reduction, same 0.1% margin.
 export async function getPRCountInWindow(userId, sinceMs, untilMs) {
   const d = await db();
+  // No record is claimed for an exercise whose past sets are not all here (a new phone's restore).
+  // eslint-disable-next-line global-require
+  const whole = await require('./sync/historyHold').historyIsWhole(userId);
 
   // distance/duration reuse the weight column, so they must never enter an
   // e1RM (weight-based) comparison or they manufacture phantom PRs. LEFT JOIN
@@ -10586,7 +10620,7 @@ export async function getPRCountInWindow(userId, sinceMs, untilMs) {
   // here, and an assistance machine's help was read as load, so more help
   // looked like a record. An assisted exercise is judged by detectPR's own
   // rule instead (less assistance at no fewer reps), _assistedRecordCount.
-  const windowRows = await d.getAllAsync(
+  const windowRows = (await d.getAllAsync(
     `SELECT ws.exercise_id AS exerciseId, ws.weight AS weight, ws.actual_reps AS reps,
             ws.set_type AS setType, ws.evidence_class AS evidenceClass,
             COALESCE(ce.exercise_type, e.exercise_type, 'weight_reps') AS exerciseType,
@@ -10602,7 +10636,7 @@ export async function getPRCountInWindow(userId, sinceMs, untilMs) {
        AND (ws.set_type IS NULL OR ws.set_type != 'warmup')
        AND COALESCE(ce.exercise_type, e.exercise_type, 'weight_reps') NOT IN ('distance', 'duration')`,
     [userId, sinceMs, untilMs],
-  );
+  )).filter((r) => whole(r.exerciseId));
   if (!windowRows.length) return 0;
 
   const priorRows = await d.getAllAsync(
@@ -12452,6 +12486,41 @@ export async function getProgressionTeaser(userId, lastWorkoutId, prevWorkoutId)
   return { progressed, stalled };
 }
 
+/**
+ * Every id and name one exercise's sets may carry in the cloud: its own, the retired ones that became it, and (for a set
+ * logged under another phone's id) its name, which insertWorkoutSetFromCloud heals by.
+ */
+export async function cloudKeysForExercise(exerciseId) {
+  // eslint-disable-next-line global-require
+  const { survivorExerciseId, retiredIdPairs } = require('./exercise/retiredIds');
+  const id = survivorExerciseId(exerciseId);
+  const ids = [id, ...retiredIdPairs().filter((p) => p.to === id).map((p) => p.from)];
+  const d = await db();
+  const row = await d.getFirstAsync('SELECT name FROM exercises WHERE id = ?', [id]);
+  if (!row?.name) return { ids, names: [] };
+  // eslint-disable-next-line global-require
+  const { RETIRED_NAME_TO_SURVIVOR } = require('./exerciseCorpus');
+  // eslint-disable-next-line global-require
+  const { survivorExerciseName } = require('./exercise/retiredIds');
+  const retired = [...RETIRED_NAME_TO_SURVIVOR.keys()].filter((n) => survivorExerciseName(n) === row.name);
+  return { ids, names: [row.name, ...retired] };
+}
+
+/** The exercise a cloud set belongs to on this phone, found as insertWorkoutSetFromCloud finds it. */
+export async function localExerciseIdOfCloudSet(s) {
+  // eslint-disable-next-line global-require
+  const { survivorExerciseId, survivorExerciseName } = require('./exercise/retiredIds');
+  const id = survivorExerciseId(s.exercise_id) ?? null;
+  if (!id || !s.exercise_name) return id;
+  const d = await db();
+  if (await d.getFirstAsync('SELECT 1 FROM exercises WHERE id = ?', [id])) return id;
+  const byName = await d.getFirstAsync(
+    'SELECT id FROM exercises WHERE LOWER(name) = LOWER(?) OR LOWER(name) = LOWER(?) LIMIT 1',
+    [s.exercise_name, survivorExerciseName(s.exercise_name)],
+  );
+  return byName?.id ?? id;
+}
+
 export async function insertWorkoutSetFromCloud(userId, s) {
   const d = await db();
   // Same self-heal as insertRoutineExerciseFromCloud: rewrite the FK
@@ -12599,6 +12668,9 @@ export async function mergeExerciseIdInto(fromId, toId) {
   // this file so an exclusion, a remembered swap or an approved default
   // is not orphaned when two devices' canonical ids merge.
   await remapExerciseIdInIntentTables(d, fromId, toId);
+  // The person's "Log per side" choice is kept by exercise id outside this database.
+  // eslint-disable-next-line global-require
+  await require('./unilateral').moveUnilateralChoice(fromId, toId);
   // Remove the duplicate/retired row now that every reference points at
   // `toId`.
   await d.runAsync('DELETE FROM exercises WHERE id = ?', [fromId]);

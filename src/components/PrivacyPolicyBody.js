@@ -170,12 +170,20 @@ export default function PrivacyPolicyBody() {
           sessions you have done this week.
         </Body>
         <Body>
+          If you are 18 or over you can add a profile photo. It is cut to a small square on your phone, and
+          details such as where it was taken are removed before it is sent. It is stored in the EU and shown
+          only to signed-in people who can see your profile, never to anyone either of you has blocked and
+          never on a public link. If someone reports you, our moderators can see it and remove it. You can
+          change or remove it at any time. If you are under 18, or we do not have your date of birth, you cannot
+          add a photo and you are not shown anyone else's.
+        </Body>
+        <Body>
           Your workouts are not posted on their own. Finished workouts are posted to Community automatically
           only after you turn the switch on yourself, or join with it on; until then nothing is posted. You can post
           a session yourself and choose who sees it. An automatic post shows the workout's name and date, how
-          long it took, how many sets you did, the total weight you lifted, the exercises, your best set and
-          how many personal records you set, and up to three of those records are posted alongside it. It
-          never includes your body weight, measurements, food diary, photos or check-ins. Everyone in
+          long it took, how many sets you did, the total weight you lifted, the exercises and how many sets you
+          did of each, your best set and how many personal records you set, and up to three of those records are
+          posted alongside it. It never includes your body weight, measurements, food diary, photos or check-ins. Everyone in
           Community can see these posts, except that if you are under 18 only your followers can. The switch
           is shown, already on, before you create your profile.
         </Body>
@@ -206,8 +214,8 @@ export default function PrivacyPolicyBody() {
           automatically.
         </Body>
         <Body>
-          You can leave Community at any time in Community, under Privacy. Leaving deletes your profile, posts
-          and follows; your training, plans and food diary are not touched. Deleting your account deletes
+          You can leave Community at any time in Community, under Privacy. Leaving deletes your profile,
+          photo, posts and follows; your training, plans and food diary are not touched. Deleting your account deletes
           everything you shared in Community too. Reports you made are kept for moderation, with your account
           removed from them. We use this data to run the Community features you choose to use, which is part of
           our agreement with you, and to keep Community safe, which is our legitimate interest.

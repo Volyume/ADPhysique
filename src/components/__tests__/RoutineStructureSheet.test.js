@@ -41,3 +41,26 @@ describe('RoutineStructureSheet changes', () => {
     expect(t).not.toContain('Update existing workout');
   });
 });
+
+describe('carrying the change back to the plan', () => {
+  const press = async (r, label) => {
+    const node = r.root.findAll((n) => n.props && (n.props.label === label || n.props.title === label) && typeof n.props.onPress === 'function')[0];
+    await act(async () => { node.props.onPress(); });
+  };
+
+  test('one tap on Update existing workout updates it', async () => {
+    const onChoose = jest.fn();
+    const r = await mount({ onChoose, changes: ['Added Cable fly'] });
+    expect(onChoose).not.toHaveBeenCalled();
+    await press(r, 'Update existing workout');
+    expect(onChoose).toHaveBeenCalledTimes(1);
+    expect(onChoose).toHaveBeenCalledWith({ mode: 'update' });
+  });
+
+  test('keeping the plan is still the default and one tap on Continue', async () => {
+    const onChoose = jest.fn();
+    const r = await mount({ onChoose });
+    await press(r, 'Continue');
+    expect(onChoose).toHaveBeenCalledWith({ mode: 'session' });
+  });
+});

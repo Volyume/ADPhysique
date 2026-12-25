@@ -22,6 +22,7 @@ import { estimateWorkoutMinutes } from '../lib/planEngine';
 import { styleKeyFromTags, styleLabelFor } from '../lib/exercise/stylePools';
 import { seedRoutinesIfNeeded } from '../lib/seedRoutines';
 import { planHeadingName, planEquipmentLabel } from '../lib/planDisplay';
+import { planUnfitReason } from '../lib/planSchedule';
 import { getPlanDays, planEquipmentAllows, scorePlanRecommendation } from '../lib/onboarding/freeStarter';
 import { SkeletonCard } from '../components/Skeleton';
 import SearchBar from '../components/SearchBar';
@@ -177,7 +178,7 @@ function computeLibraryPlanStats(rows) {
       ? Math.round(perRoutine.reduce((a, b) => a + b, 0) / perRoutine.length)
       : null;
     const implementsList = [...equipment].map((e) => EQUIPMENT_IMPLEMENT_LABELS[e] ?? null).filter(Boolean);
-    out.set(planId, { minutes, implements: [...new Set(implementsList)] });
+    out.set(planId, { minutes, implements: [...new Set(implementsList)], equipment: [...equipment] });
   }
   return out;
 }
@@ -293,8 +294,9 @@ export default function PlanLibraryScreen({ navigation, route }) {
   // Round 3 (N-009): at large text a plan's name and its muted line wrap whole instead of ending in an ellipsis.
   const largeText = useStackAtLargeText();
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
-  const { user } = useAppStore(useShallow(s => ({
+  const { user, userProfile } = useAppStore(useShallow(s => ({
     user: s.user,
+    userProfile: s.userProfile,
   })));
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js). Memoised
   // because this screen renders a plan list (FlashList) and a chip list
@@ -650,6 +652,8 @@ export default function PlanLibraryScreen({ navigation, route }) {
           const styleKey = styleKeyFromTags(plan.tags);
           const styleLabel = styleKey ? styleLabelFor(styleKey) : null;
           const sessionMinutes = planStats.get(plan.id)?.minutes ?? null;
+          // A plan beyond the person's chosen days or kit stays listed and openable, greyed, with the reason.
+          const unfit = planUnfitReason(plan, planStats.get(plan.id)?.equipment, userProfile);
 
           return (
             // LOC-918 piece 7b: the list is ONE grey panel with hairline-divided rows (the approved Train form),
@@ -669,6 +673,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
                 onPress={() => navigation.navigate('PlanDetail', { planId: plan.id, isLibrary: true })}
                 label={[
                   rowName(plan),
+                  unfit,
                   styleLabel ? `${styleLabel} style` : null,
                   plan.difficulty != null ? (DIFFICULTY_LABELS[plan.difficulty] ?? 'Intermediate') : null,
                   equipmentLabel,
@@ -682,8 +687,8 @@ export default function PlanLibraryScreen({ navigation, route }) {
                     with CC28's compatibility fact when there is one, then days, minutes, difficulty and the plan's kind. */}
                 <View style={styles.planRowBody}>
                   <View style={styles.planRowText}>
-                    <Type role="label" numberOfLines={largeText ? undefined : 2}>{rowName(plan)}</Type>
-                    {(() => {
+                    <Type role="label" tone={unfit ? 'muted' : undefined} numberOfLines={largeText ? undefined : 2}>{rowName(plan)}</Type>
+                    {unfit ? <Type role="detail" tone="muted" testID="plan-unfit-reason">{unfit}</Type> : (() => {
                       const fit = compatibility?.byPlan?.get(plan.id);
                       // Design round 3 (2026-12-20, X-007): ONE sub line. The plan's kind (division, style, "For men")
                       // is dropped when the name already says it ("Bikini" under "Bikini Competition"), and the line

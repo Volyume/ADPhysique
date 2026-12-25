@@ -43,6 +43,7 @@ import Band, { BandGap } from '../components/community/Band';
 import SectionHeader from '../components/community/SectionHeader';
 import SkeletonReportRow from '../components/community/SkeletonReportRow';
 import ComposerInput from '../components/community/ComposerInput';
+import CommunityAvatar from '../components/community/CommunityAvatar';
 import { useToast } from '../components/Toast';
 import { appAlert } from '../components/AppAlert';
 import useTheme from '../hooks/useTheme';
@@ -62,6 +63,7 @@ import {
 } from '../lib/gyms';
 
 const PAGE = 30;
+const REPORT_PHOTO = 72;
 
 // The audit note a moderator may leave with an action. Optional, short,
 // and written to `community_moderation_log.note` by `community_moderate`
@@ -80,6 +82,7 @@ const ACTION_LABELS = {
   unrestrict_account: 'Remove the restriction',
   suspend_account: 'Suspend the account',
   unsuspend_account: 'Remove the suspension',
+  remove_photo: 'Remove the profile photo',
 };
 
 // The queue is read by a person, so the target is named in words, not by
@@ -260,7 +263,7 @@ export default function CommunityModerationScreen({ navigation } = {}) {
     try {
       // The note is the "why" in the audit row. Optional: an empty one is
       // sent as null rather than as a blank string.
-      await moderate(active.id, action, note.trim() || null);
+      await moderate(active.id, action, note.trim() || null, ...(action === 'remove_photo' ? [active.target_photo] : []));
       setRows((prev) => prev.filter((r) => r.id !== active.id));
       toast.show('Recorded');
       setActive(null);
@@ -484,6 +487,11 @@ export default function CommunityModerationScreen({ navigation } = {}) {
                   {item.priority ? <Chip label="Priority" selected accessibilityRole="text" /> : null}
                   <Chip label={TARGET_LABELS[item.target_kind] ?? 'Content'} accessibilityRole="text" />
                 </View>
+                {item.target_photo ? (
+                  <View accessible accessibilityLabel="The member's profile photo">
+                    <CommunityAvatar photo={item.target_photo} displayName={item.content?.display_name} size={REPORT_PHOTO} />
+                  </View>
+                ) : null}
                 {preview ? (
                   <Text
                     style={[t.type.bodySm, { color: t.colors.textPrimary }]}
@@ -586,7 +594,7 @@ export default function CommunityModerationScreen({ navigation } = {}) {
             accessibilityLabel="Note for the record"
           />
           <View style={styles.actions}>
-            {MODERATION_ACTIONS.map((action) => (
+            {MODERATION_ACTIONS.filter((action) => action !== 'remove_photo' || active?.target_photo).map((action) => (
               <Button
                 key={action}
                 variant={action === 'dismiss' ? 'primary' : 'secondary'}

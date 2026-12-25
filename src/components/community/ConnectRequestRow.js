@@ -51,7 +51,7 @@ import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
 import Button from '../Button';
 import PressableCard from '../PressableCard';
-import ProfileAvatarMark from '../ProfileAvatarMark';
+import CommunityAvatar from './CommunityAvatar';
 import { spacing, type, colors } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { CONNECT_REASONS } from '../../lib/community';
@@ -87,7 +87,7 @@ export default function ConnectRequestRow({
         accessibilityLabel={[name, line, reasons].filter(Boolean).join('. ')}
       >
         <View style={styles.row}>
-          <ProfileAvatarMark presetKey={card.avatar_preset} displayName={name} size={AVATAR} />
+          <CommunityAvatar photo={card.avatar_photo} presetKey={card.avatar_preset} displayName={name} size={AVATAR} />
           <View style={styles.body}>
             <Text style={[styles.name, { color: t.colors.textPrimary }]} numberOfLines={1}>
               {name}

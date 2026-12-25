@@ -24,6 +24,7 @@ import {
   colors, spacing, fontSize, type,
 } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { SUPPORT_EMAIL } from '../lib/brand';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
 import Card from '../components/Card';
@@ -92,7 +93,7 @@ export default function CreditsScreen() {
           <Text style={[styles.body, live.body]}>
             Research, design, and code by the Volyume team. Bug reports and missing-product reports are welcome.
           </Text>
-          <NavRow inPanel label="support@volyume.app" onPress={() => openUrl('mailto:support@volyume.app')} accessibilityLabel="Email support@volyume.app" />
+          <NavRow inPanel label={SUPPORT_EMAIL} onPress={() => openUrl(`mailto:${SUPPORT_EMAIL}`)} accessibilityLabel={`Email ${SUPPORT_EMAIL}`} />
         </Card>
       </ScrollView>
     </SafeAreaView>

@@ -305,6 +305,34 @@ export function normaliseExerciseName(str) {
 }
 
 /**
+ * Where the typed words sit in a name, for showing them: [start, end) ranges, in order, not overlapping. Only letters
+ * that are literally there (a word start first, else inside a word for two letters or more). A result found by typo or
+ * by another name has none, and is then shown as it is. Display only: nothing here filters or ranks.
+ */
+export function matchRanges(name, query) {
+  const text = String(name || '');
+  // Folded one character at a time, so a position in the folded text is a position in the name.
+  const folded = Array.from({ length: text.length }, (_, i) => normalise(text[i]).charAt(0) || ' ').join('');
+  const found = [];
+  for (const token of tokenize(query)) {
+    let at = -1;
+    for (let i = folded.indexOf(token); i >= 0; i = folded.indexOf(token, i + 1)) {
+      if (i === 0 || !/[a-z0-9]/.test(folded[i - 1])) { at = i; break; }
+    }
+    if (at < 0 && token.length >= 2) at = folded.indexOf(token);
+    if (at >= 0) found.push([at, at + token.length]);
+  }
+  found.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const [from, to] of found) {
+    const last = merged[merged.length - 1];
+    if (last && from <= last[1]) last[1] = Math.max(last[1], to);
+    else merged.push([from, to]);
+  }
+  return merged;
+}
+
+/**
  * Perf (EL-20: search must feel instant over a 1,500+ row library, on
  * every keystroke): tokenizing every name and alias is the same work
  * whichever query is typed next, so it is done exactly ONCE per

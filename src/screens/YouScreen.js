@@ -70,6 +70,7 @@ import { deriveSafetyState } from '../lib/safetyState';
 import useRaisedSafety from '../hooks/useRaisedSafety';
 import useDeficitHold from '../hooks/useDeficitHold';
 import { pregnancyIn } from '../lib/bodyAnswers';
+import useWeightReadOff from '../hooks/useWeightReadOff';
 import { goalNamed } from '../lib/deficitHold';
 import { goalLockApplies } from '../lib/goalLockApplies';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
@@ -224,6 +225,7 @@ export default function YouScreen({ navigation }) {
   // Item 42 (founder 24 Dec 2026): a score or flag raised since the read below makes this neutral on the same render.
   const raised = useRaisedSafety(user?.id);
   const deficitHeld = useDeficitHold(navigation);
+  const weightReadOff = useWeightReadOff();
   const coachReadiness = loadedReadiness && (raised.scoff || raised.edFlag) ? { ...loadedReadiness, edSuppressed: true } : loadedReadiness;
   // Item 20 (founder 24 Dec 2026): the Goal lock page speaks to an aggressive cut, so its row shows only for one.
   const [goalLockShown, setGoalLockShown] = useState(false);
@@ -397,7 +399,8 @@ export default function YouScreen({ navigation }) {
 
   const hideNumbers = useHideNumbers();
   const profileFocus = profileFocusLine(userProfile, deficitHeld);
-  const pendingCoachCopy = buildPendingCoachCopy(coachReadiness);
+  // Before the facts are read, the weight read being off already keeps the weigh-in ask out.
+  const pendingCoachCopy = buildPendingCoachCopy(coachReadiness ?? (weightReadOff ? { edSuppressed: true } : null));
   // The state is known and clear only once the read settled without a failure and neither calm mode,
   // an open ED flag nor a positive screening score applies (the same verdict buildPendingCoachCopy
   // and the Progress row used). Until then nothing here judges the person's training or weight.

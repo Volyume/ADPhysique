@@ -13,7 +13,7 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logError } from '../errorLog';
-import { callCommunity, CommunityError } from './transport';
+import { callCommunity, CommunityError, deleteOwnPhotos } from './transport';
 import { COMMUNITY_RULES_VERSION } from './limits';
 import { notifyCommunityEvent } from './notify';
 // F4 fix (fresh-eyes review, founder order 2026-09-22 item 2): a static
@@ -264,6 +264,13 @@ export async function acceptRules() {
   return card;
 }
 
+/** Keep the cached `me` in step with a profile card the server has just answered with. */
+export async function cacheProfileCard(card) {
+  const uid = currentUserId();
+  const cached = await readCachedMe(uid);
+  if (cached && card) await writeCachedMe(uid, { ...cached, profile: card });
+}
+
 /** Is this handle free? Used for the live "Available" / "Taken" line. */
 export async function checkHandle(handle) {
   return callCommunity('community_check_handle', { _h: String(handle ?? '').trim().toLowerCase() });
@@ -332,6 +339,9 @@ export async function leaveCommunity() {
   try {
     const out = await callCommunity('community_leave', {});
     const uid = currentUserId();
+    // The profile photo's file goes too. With the profile gone nobody else can
+    // read it, so a file that would not delete never undoes the leaving.
+    if (!(await deleteOwnPhotos(uid))) await deleteOwnPhotos(uid);
     await clearCachedMe(uid);
     // CR-14, review 2026-09-11 finding 5: the home-screen widget's friends
     // count goes too, and the snapshot is rewritten at once (no network

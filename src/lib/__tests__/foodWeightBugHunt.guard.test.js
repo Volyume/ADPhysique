@@ -22,8 +22,9 @@ describe('a comma after a leading zero is a decimal, whatever follows it', () =>
   });
 });
 
-test('the weight chart names a stone weigh-in in kilograms to one decimal', () => {
-  expect(weightChartTooltipTitle(stoneLbsToKg('12', '13'), 'st')).toBe('82.1 kg');
+// 25 Dec 2026: a stone reader's chart reads in stones and pounds; still no long decimal from the stored kilograms.
+test('the weight chart names a stone weigh-in as it was typed, and a kilogram one to one decimal', () => {
+  expect(weightChartTooltipTitle(stoneLbsToKg('12', '13'), 'st')).toBe('12 st 13 lb');
   expect(weightChartTooltipTitle(82.34567, 'kg')).toBe('82.3 kg');
 });
 

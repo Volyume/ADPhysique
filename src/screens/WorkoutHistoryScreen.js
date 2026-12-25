@@ -48,6 +48,7 @@ import { getRecentCompletedWorkouts, getCompletedWorkoutCount, getCompletedWorko
 import { logError } from '../lib/errorLog';
 import { buildSessionReport, sessionSummaryParams } from '../lib/sessionReport';
 import { workoutDayMs, workoutDayKey } from '../lib/workoutDate';
+import { historyWorkoutTitle } from '../lib/sessionShareData';
 import {
   groupRowsByMonth, flattenMonthSections, plainRowEntries, dayOutcome,
   noSessionOnLabel, sessionsOnDayLabel, sessionCountLabel, searchScopeLine,
@@ -117,7 +118,9 @@ function buildHistoryRows(page, pageSets, lookup) {
     const sets = setsByWorkout.get(w.id) || [];
     const report = buildSessionReport(sets, lookup);
     return {
-      workout: w,
+      // `title` is what the row, its menu and its summary call the session: a blank workout is named
+      // by what was done and when (historyWorkoutTitle); a routine or given name stands.
+      workout: { ...w, title: historyWorkoutTitle(w, { exerciseNames: report.allExerciseNames, atMs: w.startedAt ?? workoutDayMs(w) }) },
       sets,
       lookup,
       setCount: report.setCount,
@@ -382,6 +385,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
       // first two exercise names.
       routineId: item.workout.routineId ?? null,
       routineName: item.workout.routineName ?? null,
+      ...(item.workout.routineName ? {} : { sessionTitle: item.workout.title }),
     });
   }
 
@@ -404,6 +408,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
     const q = search.trim().toLowerCase();
     if (q) {
       result = result.filter(item =>
+        item.workout.title?.toLowerCase().includes(q) ||
         item.workout.name?.toLowerCase().includes(q) ||
         item.workout.routineName?.toLowerCase().includes(q) ||
         item.allExerciseNames.some(n => n.toLowerCase().includes(q)),

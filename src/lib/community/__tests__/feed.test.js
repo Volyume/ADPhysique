@@ -257,6 +257,23 @@ describe('createPost: auto, client_ref and group_ids', () => {
     }));
   });
 
+  test('set counts an older server refuses are dropped and the post goes once more', async () => {
+    const payload = { exercises: ['Row'], exerciseSets: [{ id: null, sets: 3 }] };
+    callCommunity.mockReset().mockRejectedValueOnce(refusal('invalid_input')).mockResolvedValueOnce({ id: 'p5' });
+    await expect(createPost({ kind: 'session', payload, auto: true, clientRef: 'w1' })).resolves.toEqual({ id: 'p5' });
+    expect(callCommunity.mock.calls.map((c) => c[1]._payload)).toEqual([payload, { exercises: ['Row'] }]);
+    expect(callCommunity.mock.calls[1][1]).toMatchObject({ _auto: true, _client_ref: 'w1' });
+  });
+
+  test('any other refusal, or one without set counts, is not sent again', async () => {
+    for (const [code, payload] of [['rate_limited', { exerciseSets: [] }], ['invalid_input', { exercises: ['Row'] }]]) {
+      callCommunity.mockReset().mockRejectedValue(refusal(code));
+      // eslint-disable-next-line no-await-in-loop
+      await expect(createPost({ kind: 'session', payload })).rejects.toMatchObject({ code });
+      expect(callCommunity).toHaveBeenCalledTimes(1);
+    }
+  });
+
   test('a real group_ids list travels through', async () => {
     server({ community_create_post: { id: 'p4' } });
     await createPost({ kind: 'session', payload: {}, visibility: 'groups', groupIds: ['g1', 'g2'] });

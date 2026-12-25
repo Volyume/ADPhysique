@@ -103,7 +103,7 @@ export function buildOffItems(output, checkin) {
 export function buildFocus(output, checkin) {
   if (!output) return null;
   const { sessionsCompleted, sessionsPlanned, trend } = output;
-  if (!trend?.delta && trend?.deltaLabel === 'Log morning weight') {
+  if (!output.weightReadOff && !trend?.delta && trend?.deltaLabel === 'Log morning weight') {
     return 'Log your morning weight every day. Each weigh-in makes your weight trend clearer.';
   }
   if (checkin?.sleepHours != null && checkin.sleepHours < 6.5) {

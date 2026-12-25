@@ -10,12 +10,18 @@
  */
 import { format } from 'date-fns/format';
 import { parseISO } from 'date-fns/parseISO';
-import { kgToLbs, lbsToKg, kgToStoneLbs, formatBodyWeight, cmToLength } from './units';
+import {
+  kgToLbs, lbsToKg, kgToStoneLbs, kgToStoneLbsStrings, formatBodyWeight, parseBodyWeightToKg,
+  cmToLength, lengthToCm, lengthUnitFor,
+} from './units';
+import { parseDecimalInput } from './parseDecimalInput';
 import { localDayKey, parseLocalDay } from './dayKey';
 import { formatNumber, formatWithUnit, toEnergy, energyUnitLabel } from './format';
 import {
-  trendDirection, STEADY_RATE_KG_PER_WEEK, DIRECTION_MIN_POINTS, DIRECTION_MIN_SPAN_DAYS, twoWeekWindowPhrase,
+  trendDirection, STEADY_RATE_KG_PER_WEEK, twoWeekWindowPhrase, notEnoughForDirectionLine, PLAN_HOLDS_RATE_KG,
 } from './weightTrend';
+
+export { notEnoughForDirectionLine };
 import { STEADY_AMOUNT_KG } from './chartWindows';
 import { coachingIntake } from './food/fullDays';
 
@@ -24,22 +30,34 @@ import { coachingIntake } from './food/fullDays';
 // THE DEFECT: the chart always plotted canonical kg (e.body_weight, min/max
 // from raw kg) but labelled the axis/tooltip straight from bodyWeightUnits --
 // for a pounds user that put "lb" on a true kg number (82.5 kg read
-// "82.5 lb"). 'st' is unchanged by design (kg values, an honest ' kg' label
-// -- stone itself is not a useful decimal chart axis); 'lbs' converts every
-// plotted number with the existing units.js conversion (one decimal,
-// matching formatBodyWeightRate's own rounding) so the number and its label
-// agree; 'kg' (or anything else) is unchanged.
+// "82.5 lb"). 'lbs' converts every plotted number with the existing units.js
+// conversion (one decimal) so the number and its label agree; 'kg' (or
+// anything else) is unchanged. 'st' (25 Dec 2026, replacing the kilogram axis):
+// the numbers are plotted in pounds and each axis label is written as stones
+// and pounds (stoneAxisLabel), so "12 st 6" plus the " lb" suffix.
 
 export function weightChartUnitLabel(bodyWeightUnits) {
-  return bodyWeightUnits === 'lbs' ? 'lb' : 'kg';
+  return bodyWeightUnits === 'lbs' || bodyWeightUnits === 'st' ? 'lb' : 'kg';
+}
+
+/** The rule steps for a stone axis, in pounds: halves and whole stones once the range is wide. */
+export const STONE_AXIS_STEPS = Object.freeze([0.2, 0.5, 1, 2, 3.5, 7, 14, 28, 56]);
+
+/** An axis value in pounds as the stone reading before its " lb" suffix: 174 is "12 st 6". */
+export function stoneAxisLabel(pounds) {
+  const total = Math.round(Number(pounds) * 10) / 10;
+  if (!Number.isFinite(total)) return '';
+  const stone = Math.floor(total / 14);
+  return `${stone} st ${trimDecimals(total - stone * 14, 1)}`;
 }
 
 export function weightChartValue(kg, bodyWeightUnits) {
   if (kg == null || isNaN(kg)) return kg;
-  return bodyWeightUnits === 'lbs' ? parseFloat(kgToLbs(kg).toFixed(1)) : kg;
+  return weightChartUnitLabel(bodyWeightUnits) === 'lb' ? parseFloat(kgToLbs(kg).toFixed(1)) : kg;
 }
 
 export function weightChartTooltipTitle(kg, bodyWeightUnits) {
+  if (bodyWeightUnits === 'st') return formatBodyWeight(kg, 'st');
   // One decimal: a weigh-in typed in stones is stored as 82.100152 kg.
   return `${trimDecimals(weightChartValue(kg, bodyWeightUnits), 1)} ${weightChartUnitLabel(bodyWeightUnits)}`;
 }
@@ -75,8 +93,7 @@ export function weightSnapshotDateLabel(metricDate, nowMs = Date.now()) {
 // is built here, pure, so the wording is tested against the real functions
 // and the screen only places them. Rules the sentences keep: they describe and
 // never instruct (D204), every number carries its unit and its referent, and a
-// stone or pound user reads stones and pounds everywhere except the chart axis
-// (which stays in kilograms with its one-line note, A1).
+// stone or pound user reads stones and pounds everywhere, the chart included.
 
 const DAY_MS = 86400000;
 
@@ -173,21 +190,8 @@ export function twoWeekVerdictLine(twoWeek, bwu = 'st') {
 export function plannedPaceLine(ratePerWeekKg, bwu = 'st') {
   if (ratePerWeekKg == null || !Number.isFinite(Number(ratePerWeekKg))) return null;
   const rate = Number(ratePerWeekKg);
-  if (Math.abs(rate) < 0.05) return 'Your plan aims to keep your weight steady.';
+  if (Math.abs(rate) < PLAN_HOLDS_RATE_KG) return 'Your plan aims to keep your weight steady.';
   return `Your plan aims for about ${formatWeightRatePerWeek(rate, bwu)} ${rate > 0 ? 'up' : 'down'}.`;
-}
-
-/**
- * Said instead of a direction while there is too little to read one, with its
- * denominator: "Not enough weigh-ins yet to show which way your weight is going: 3 of 7."
- */
-export function notEnoughForDirectionLine(twoWeek) {
-  const count = Number(twoWeek?.count) || 0;
-  if (count >= DIRECTION_MIN_POINTS) {
-    const span = Math.max(0, Math.floor(Number(twoWeek?.spanDays) || 0));
-    return `Not enough time yet to show which way your weight is going: your weigh-ins cover ${Math.min(span, DIRECTION_MIN_SPAN_DAYS)} of ${DIRECTION_MIN_SPAN_DAYS} days.`;
-  }
-  return `Not enough weigh-ins yet to show which way your weight is going: ${count} of ${DIRECTION_MIN_POINTS}.`;
 }
 
 /**
@@ -287,7 +291,7 @@ export function coachVerdictFromOutput(lastCoach) {
 
 /** The card title for a window key: "Trend, last 3 months". */
 export function trendTitle(windowKey) {
-  const words = { '1M': 'last month', '3M': 'last 3 months', '6M': 'last 6 months', Y: 'last year' };
+  const words = { '1M': 'last month', '3M': 'last 3 months', '6M': 'last 6 months', Y: 'last year', ALL: 'all time' };
   return `Trend, ${words[windowKey] ?? 'last 3 months'}`;
 }
 
@@ -296,11 +300,6 @@ export const TREND_LEGEND = Object.freeze([
   { key: 'trend', label: 'Trend' },
   { key: 'weighins', label: 'Weigh-ins' },
 ]);
-
-/** The note under a chart that reads in kilograms for a stone user (A1). */
-export function chartUnitNote(bwu) {
-  return bwu === 'st' ? 'The chart reads in kilograms.' : null;
-}
 
 /** The (i) on the Trend card: what the line, the dots and "steady" mean. */
 export function trendInfo(bwu = 'st', { includeSteady = true } = {}) {
@@ -338,9 +337,9 @@ export function fittedAxis(values, swingKg = 0) {
  * that gives two to five of them. The domain stays fitted to the data; only the
  * rules sit on round numbers.
  */
-export function niceAxisTicks(min, max) {
+export function niceAxisTicks(min, max, steps = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50]) {
   if (!(Number(max) > Number(min))) return [];
-  for (const step of [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50]) {
+  for (const step of steps) {
     const first = Math.ceil(min / step - 1e-9) * step;
     const out = [];
     for (let v = first; v <= max + 1e-9; v += step) out.push(Math.round(v * 100) / 100);
@@ -617,3 +616,54 @@ export const MEASURE_HOW_INFO = [
   'Hamstrings: around the back of the thigh at the same halfway point.',
   'Calves: around the fullest part of the calf, standing.',
 ].join(' ');
+
+// ── Changing the unit in the form ──
+
+// The form's weight boxes for a figure in kilograms, at the precision each unit shows.
+function weightBoxes(kg, bwu) {
+  const blank = { body_weight: '', body_weight_st: '', body_weight_st_lbs: '0' };
+  if (!(Number(kg) > 0)) return blank;
+  if (bwu === 'st') {
+    const { stoneStr, lbsStr } = kgToStoneLbsStrings(Number(kg));
+    return { ...blank, body_weight_st: stoneStr, body_weight_st_lbs: lbsStr };
+  }
+  return { ...blank, body_weight: String(Math.round((bwu === 'lbs' ? kgToLbs(kg) : Number(kg)) * 10) / 10) };
+}
+
+/**
+ * What is already typed, written again in the unit just chosen, so the same
+ * digits are never read as another unit. A box that still shows the entry's
+ * stored figure is re-written from that figure, so nothing moves by rounding.
+ * Tape measurements follow the body-weight unit, so they are re-written too.
+ * @param {object} form
+ * @param {{ from: string, to: string, entry?: ?object, sites: string[] }} p
+ * @returns {object} a new form
+ */
+export function formInUnit(form, { from, to, entry = null, sites = [] }) {
+  if (from === to) return form;
+  const next = { ...form };
+  const typed = from === 'st' ? form.body_weight_st : form.body_weight;
+  if (String(typed ?? '').trim()) {
+    let kg = parseBodyWeightToKg(typed, from, form.body_weight_st_lbs);
+    if (Number.isFinite(kg) && kg > 0) {
+      const stored = Number(entry?.body_weight);
+      if (stored > 0) {
+        const a = weightBoxes(kg, from);
+        const b = weightBoxes(stored, from);
+        if (Object.keys(a).every((k) => Number(a[k]) === Number(b[k]))) kg = stored;
+      }
+      Object.assign(next, weightBoxes(kg, to));
+    }
+  }
+  const fromLength = lengthUnitFor(from);
+  const toLength = lengthUnitFor(to);
+  if (fromLength !== toLength) {
+    for (const key of sites) {
+      const n = parseDecimalInput(form[key]);
+      if (!String(form[key] ?? '').trim() || !Number.isFinite(n)) continue;
+      const untouched = entry?.[key] != null && cmToLength(entry[key], fromLength) === n;
+      next[key] = String(cmToLength(untouched ? entry[key] : lengthToCm(n, fromLength), toLength));
+    }
+  }
+  return next;
+}

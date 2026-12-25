@@ -102,7 +102,7 @@ export default function useSessionOptions({ navigation, onDeleted }) {
 
   function openOptions(workout) {
     peekRef.current?.open({
-      title: workout.routineName || workout.name || 'Workout',
+      title: workout.title || workout.routineName || workout.name || 'Workout',
       items: [
         { icon: 'repeat-outline', label: 'Repeat', onPress: () => repeat(workout) },
         { icon: 'create-outline', label: 'Edit workout', onPress: () => editSession(workout) },

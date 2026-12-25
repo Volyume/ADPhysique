@@ -222,6 +222,30 @@ describe('the note for the record', () => {
   });
 });
 
+describe('the reported member\'s photo (migrate_217)', () => {
+  test('shown with the report, and removed with its own action', async () => {
+    const reported = { ...REPORT, target_photo: 'u9/face.jpg' };
+    moderationQueue.mockResolvedValue({ reports: [reported], cursor: null });
+    const tree = await mount();
+    const card = row(tree, reported);
+    expect(card.root.findAll((n) => n.props?.photo === 'u9/face.jpg').length).toBeGreaterThan(0);
+    const pressable = card.root.findAll((n) => n.props?.onPress && n.props?.accessibilityLabel)[0];
+    await act(async () => { pressable.props.onPress(); });
+    await act(async () => { action(tree, 'Remove the profile photo').props.onPress(); });
+    await flush();
+    expect(moderate).toHaveBeenCalledWith('r1', 'remove_photo', null, 'u9/face.jpg');
+    act(() => { card.unmount(); tree.unmount(); });
+  });
+
+  test('the action is not offered when there is no photo', async () => {
+    const tree = await mount();
+    await openSheet(tree);
+    expect(action(tree, 'Dismiss the report')).toBeDefined();
+    expect(action(tree, 'Remove the profile photo')).toBeUndefined();
+    act(() => { tree.unmount(); });
+  });
+});
+
 describe('the Actioned tab is the audit view', () => {
   test('it is named as one', async () => {
     const tree = await mount();

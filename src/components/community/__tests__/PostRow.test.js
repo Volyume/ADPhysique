@@ -1,8 +1,11 @@
 // lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * PostRow (D221 build spec 2.4; visual law V4). Pins:
- *   - the render per kind (session, pr, block, milestone, note): achievement
- *     line, stats line, the PR mark only on a record, the note;
+ *   - the render per kind (session, pr, block, milestone, note): title, the
+ *     session's figures or the other kinds' stats line, the PR mark on a record
+ *     post, the note;
+ *   - what was trained (owner ruling 2026-12-25): three exercises with stills in
+ *     a feed, all of them and the muscle split on the post's own page;
  *   - `postTimeLabel` at its boundaries (Today, Yesterday, weekday within 7
  *     days, "12 Oct" beyond, no clock time, local calendar days);
  *   - optimistic Respect: the heart and count move on the tap and revert, with
@@ -24,6 +27,14 @@ jest.mock('../../../store/useAppStore', () => ({
   default: (sel) => sel({ user: { id: 'u1' }, accessibility: { reduceMotion: true } }),
 }));
 
+jest.mock('../../../lib/community/transport', () => ({
+  ...jest.requireActual('../../../lib/community/transport'),
+  photoSource: jest.fn(() => null),
+  photosAllowed: jest.fn(() => true),
+  loadPhotoAccess: jest.fn(() => Promise.resolve()),
+}));
+
+import { loadPhotoAccess, photosAllowed, photoSource } from '../../../lib/community/transport';
 import PostRow, { postRowLines } from '../PostRow';
 import { postTimeLabel } from '../../../lib/community/postTime';
 import { respectFailureLine } from '../../../lib/community/restriction';
@@ -63,16 +74,24 @@ describe('render per kind', () => {
     expect(text).toContain('Sam');
     expect(text).toContain('Upper A');
     expect(text).toContain('52 min');
-    expect(text).toContain('18 sets');
-    expect(text).toMatch(/4,200\s*kg/);
-    expect(text).not.toMatch(/\bPR\b/);
+    expect(text).toMatch(/Time 52 min Volume 4,200\s*kg Sets 18/);
+    expect(text).not.toMatch(/\bPRs?\b|Records/);
     expect(text).toContain('Today');
   });
 
-  test('session with a PR count gets the PR mark and the count in the stats', () => {
-    const text = norm(flattenText(render({ item: item({}, { kind: 'session', payload: { ...SESSION, prCount: 2 } }) }).toJSON()));
-    expect(text).toContain('2 PRs');
-    expect(text).toMatch(/\bPR\b/);
+  test('session with records: the count is the third figure in a feed; its own page keeps the sets as well', () => {
+    const payload = { ...SESSION, prCount: 2 };
+    const feed = norm(flattenText(render({ item: item({}, { kind: 'session', payload }) }).toJSON()));
+    expect(feed).toMatch(/Time 52 min Volume 4,200\s*kg Records 2/);
+    expect(feed).not.toMatch(/Sets/);
+    const own = norm(flattenText(render({ item: item({}, { kind: 'session', payload }), detail: true }).toJSON()));
+    expect(own).toMatch(/Records 2 Sets 18/);
+    expect(postRowLines({ kind: 'session', payload }).stats).toContain('2 PRs');
+  });
+
+  test('a record post carries the PR mark', () => {
+    const payload = { exerciseName: 'Squat', weight: 140, reps: 5, units: 'kg' };
+    expect(norm(flattenText(render({ item: item({}, { kind: 'pr', payload }) }).toJSON()))).toMatch(/\bPR\b/);
   });
 
   test('pr: the lift line, the previous best, and the PR mark', () => {
@@ -240,17 +259,222 @@ describe('a session post shows its top lift and its exercises (CR-05)', () => {
     expect(lines({ exercises: Array.from({ length: 12 }, (_, i) => `E${i}`) }, { detail: true }).exercises.split(' · ')).toHaveLength(8);
   });
 
-  test('drawn and read aloud in order: stats, top lift, exercises, plan', () => {
-    const tree = render({ item: item({}, { payload }), detail: true });
+  test('drawn in order on its own page: title, line, figures, top lift, plan, muscles, exercises', () => {
+    const library = { ...payload, exercises: ['Barbell Bench Press', ...names.slice(1)] };
+    const tree = render({ item: item({}, { payload: library, caption: 'Felt strong' }), detail: true });
     const text = norm(flattenText(tree.toJSON()));
-    const at = ['52 min', 'Top lift:', 'Bench press · Row', 'Plan: Block A'].map((x) => text.indexOf(x));
+    const at = ['Sam', 'Upper A', 'Felt strong', '52 min', 'Top lift:', 'Plan: Block A', 'Muscles worked', 'Exercises Barbell Bench Press', 'Dip', '4 more exercises']
+      .map((x) => text.indexOf(x));
     expect(at.every((v) => v >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
-    const spoken = tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string' && n.props.accessibilityLabel.includes('Upper A'))
-      .map((n) => n.props.accessibilityLabel);
-    expect(spoken.every((l) => l.includes('Top lift:') && l.includes('Bench press · Row'))).toBe(true);
-    const feed = render({ item: item({}, { payload }) });
-    const list = feed.root.findAll((n) => n.props?.numberOfLines === 2 && /Overhead press and 6 more/.test(flattenText(n.children?.join?.('') ?? '')));
-    expect(list.length).toBeGreaterThan(0);
+  });
+
+  test('the top lift is read aloud after the figures, in a feed and on its own page', () => {
+    for (const detail of [false, true]) {
+      const spoken = render({ item: item({}, { payload }), detail }).root
+        .findAll((n) => typeof n.type === 'string' && /^Sam, Upper A/.test(n.props?.accessibilityLabel ?? ''));
+      expect(spoken).toHaveLength(1);
+      expect(spoken[0].props.accessibilityLabel).toMatch(/52 min.*\. Top lift: Bench press 100\s?kg/);
+    }
+  });
+});
+
+describe('what was trained (owner ruling 2026-12-25)', () => {
+  const { muscleSplit: splitRows, postExercises } = require('../../../lib/community/postExercises');
+  const { canonicalExerciseId } = require('../../../lib/exercise/canonicalId');
+  const muscleSplit = (names, exerciseSets) => splitRows(postExercises({ exercises: names, exerciseSets }, 8));
+  const { loopSlug } = require('../../../lib/exerciseLoops');
+  const ExerciseThumb = require('../../ExerciseThumb').default;
+  const ProfileAvatarMark = require('../../ProfileAvatarMark').default;
+  const LIB = ['Barbell Bench Press', 'Dumbbell Lateral Raise', 'Leg Press', 'Romanian Deadlift (Barbell)', 'My own press'];
+  const payload = { ...SESSION, exercises: LIB, exerciseCount: 5 };
+  const labels = (tree) => tree.root
+    .findAll((n) => typeof n.type === 'string' && n.props?.accessible === true && n.props.accessibilityLabel)
+    .map((n) => n.props.accessibilityLabel);
+
+  test('feed: three exercises, each beside its still, then the rest as a cue', () => {
+    const tree = render({ item: item({}, { payload }), onPress: () => {} });
+    expect(tree.root.findAllByType(ExerciseThumb).map((n) => n.props.exercise.name)).toEqual(LIB.slice(0, 3));
+    const text = norm(flattenText(tree.toJSON()));
+    expect(text).toContain('See 2 more exercises');
+    expect(text).not.toContain('Romanian');
+    expect(text).not.toContain('Muscles worked');
+    // The name alone finds the picture; the lookup is the thumbnail's own.
+    expect(LIB.slice(0, 3).every((n) => loopSlug(n))).toBe(true);
+  });
+
+  test('the names a post is built from are the library\'s own, so the picture and the muscle are found', () => {
+    const { buildSessionReport } = require('../../../lib/sessionReport');
+    const { buildExerciseLookup } = require('../../../lib/exercise/lookup');
+    const { CORPUS, corpusEntryToSeedRow } = require('../../../lib/exerciseCorpus');
+    const row = { ...corpusEntryToSeedRow(CORPUS.find((e) => e.name === LIB[0])), id: 'e1' };
+    const sets = [{ id: 's1', exerciseId: 'e1', weight: 100, actualReps: 5, setType: 'straight', completed: true }];
+    const names = buildSessionReport(sets, buildExerciseLookup([row])).allExerciseNames;
+    expect(names).toEqual([LIB[0]]);
+    expect(loopSlug(names[0])).toBe('barbell-bench-press');
+    expect(muscleSplit(names).rows[0].key).toBe('chest');
+  });
+
+  test('one more reads in the singular, and a preview that does not open never says See', () => {
+    const text = norm(flattenText(render({ item: item({}, { payload: { ...payload, exercises: LIB.slice(0, 4), exerciseCount: 4 } }) }).toJSON()));
+    expect(text).toMatch(/1 more exercise(?!s)/);
+    expect(text).not.toContain('See ');
+  });
+
+  test('feed read-out: name, title, day, the line, the figures, then the exercises', () => {
+    const spoken = labels(render({ item: item({}, { payload, caption: 'Felt strong' }), onPress: () => {} })).find((l) => l.startsWith('Sam'));
+    expect(spoken).toMatch(/^Sam, Upper A\. Today\. Felt strong\. 52 min · 18 sets · 4,200\s?kg\. Barbell Bench Press · .* and 2 more$/);
+  });
+
+  test('own page: every exercise and every muscle bar is its own stop, muscles first', () => {
+    const all = labels(render({ item: item({}, { payload }), detail: true }));
+    expect(all.filter((l) => LIB.includes(l))).toEqual(LIB);
+    expect(all.indexOf('Chest, 25%')).toBeGreaterThan(-1);
+    expect(all.indexOf('Chest, 25%')).toBeLessThan(all.indexOf(LIB[0]));
+  });
+
+  test('the split is by exercise, largest first; a custom exercise is left out and said so', () => {
+    expect(muscleSplit(['Leg Press', 'Barbell Bench Press', 'Barbell Bench Press', 'My own press'])).toEqual({
+      bySets: false,
+      known: 3,
+      rows: [
+        { key: 'chest', label: 'Chest', value: 2, valueText: '67%' },
+        { key: 'quads', label: 'Quads', value: 1, valueText: '33%' },
+      ],
+    });
+    expect(muscleSplit(null).rows).toEqual([]);
+    // A bar fills by its share of the whole, so four equal muscles are four quarter bars, not four full ones.
+    expect(JSON.stringify(render({ item: item({}, { payload }), detail: true }).toJSON()).match(/"width":"25%"/g)).toHaveLength(4);
+    const text = (exercises) => norm(flattenText(render({ item: item({}, { payload: { ...SESSION, exercises } }), detail: true }).toJSON()));
+    expect(text(LIB)).toContain('Main muscle of 4 of 5 exercises');
+    expect(text(LIB.slice(0, 2))).toContain('Main muscle of each exercise');
+    expect(text(['My own press'])).not.toContain('Muscles worked');
+    expect(text(['My own press'])).toContain('My own press');
+  });
+
+  test('a figure the post does not carry is left out, and a body or food figure in a payload is never drawn', () => {
+    const bare = norm(flattenText(render({ item: item({}, { payload: { sessionName: 'Upper A' } }), detail: true }).toJSON()));
+    expect(bare).not.toMatch(/Time|Volume|Records|Sets|Top lift|Muscles|Exercises/);
+    const tree = render({ item: item({}, { payload: { ...payload, bodyWeight: 987, calories: 6543, measurements: { waist: 321 } } }), detail: true });
+    expect(norm(flattenText(tree.toJSON())) + labels(tree).join(' ')).not.toMatch(/987|6,?543|321/);
+  });
+
+  describe('a post with set counts (owner ruling 2026-12-25, amends CR-05)', () => {
+    const counted = {
+      ...payload,
+      workingSets: 10,
+      // An old name with the exercise's id, two library exercises, and the person's own exercise under a library name.
+      exercises: ['Flat bench', 'Leg Press', 'Dumbbell Lateral Raise', 'Leg Press'],
+      exerciseSets: [
+        { id: canonicalExerciseId('Barbell Bench Press'), sets: 6 }, { id: canonicalExerciseId('Leg Press'), sets: 2 },
+        { id: canonicalExerciseId('Dumbbell Lateral Raise'), sets: 1 }, { id: null, sets: 1 },
+      ],
+      exerciseCount: 4,
+    };
+    const pictures = (tree) => tree.root.findAllByType(ExerciseThumb).map((n) => n.props.exercise);
+
+    test('rows read "3 sets Bench Press", drawn and spoken, with the picture found by id', () => {
+      const own = render({ item: item({}, { payload: counted }), detail: true });
+      expect(norm(flattenText(own.toJSON()))).toMatch(/6 sets Flat bench 2 sets Leg Press 1 set Dumbbell Lateral Raise 1 set Leg Press/);
+      expect(labels(own)).toContain('6 sets Flat bench');
+      expect(pictures(own)).toEqual([
+        { name: 'Barbell Bench Press' }, { name: 'Leg Press' }, { name: 'Dumbbell Lateral Raise' }, { name: 'Leg Press', isCustom: true },
+      ]);
+      const spoken = labels(render({ item: item({}, { payload: counted }), onPress: () => {} })).find((l) => l.startsWith('Sam'));
+      expect(spoken).toMatch(/6 sets Flat bench · 2 sets Leg Press · 1 set Dumbbell Lateral Raise and 1 more$/);
+    });
+
+    test('the split is by share of sets, and says when some sets are not in it', () => {
+      expect(muscleSplit(counted.exercises, counted.exerciseSets)).toMatchObject({ bySets: true, known: 9 });
+      const text = norm(flattenText(render({ item: item({}, { payload: counted }), detail: true }).toJSON()));
+      expect(text).toContain('Main muscle of 9 of 10 sets');
+      expect(text).toMatch(/Chest 67%/);
+      const all = { ...counted, workingSets: 9, exercises: counted.exercises.slice(0, 3), exerciseSets: counted.exerciseSets.slice(0, 3), exerciseCount: 3 };
+      expect(norm(flattenText(render({ item: item({}, { payload: all }), detail: true }).toJSON()))).toContain('Share of sets by main muscle');
+    });
+
+    test('an exercise with warm-ups only shows its name; an id this build does not know falls back to the name', () => {
+      const rows = postExercises({ exercises: ['Leg Press', 'New move'], exerciseSets: [{ id: canonicalExerciseId('Leg Press'), sets: 0 }, { id: 'ffffffff-0000-4000-8000-000000000000', sets: 2 }] }, 8);
+      expect(rows.map((x) => [x.label, x.picture])).toEqual([['Leg Press', { name: 'Leg Press' }], ['2 sets New move', { name: 'New move' }]]);
+    });
+
+    test('counts that do not line up with the names, or are not counts, are ignored', () => {
+      for (const exerciseSets of [[{ id: null, sets: 3 }], 'x', null, {}]) {
+        expect(postExercises({ exercises: LIB, exerciseSets }, 8).map((x) => x.label)).toEqual(LIB);
+      }
+      expect(postExercises({ exercises: ['Row'], exerciseSets: [{ sets: '3 at 60' }] }, 8)[0].label).toBe('Row');
+      expect(postExercises({ exercises: ['Row'], exerciseSets: [null] }, 8)[0].label).toBe('Row');
+    });
+  });
+
+  test('no picture: the initial stands at 44; no author still has a mark; a note has the same header and no workout parts', () => {
+    const mark = (tree) => tree.root.findByType(ProfileAvatarMark).props;
+    const plain = render({ item: item({}, { payload }) });
+    expect(mark(plain)).toMatchObject({ size: 44, presetKey: null });
+    expect(norm(flattenText(plain.toJSON()))).toMatch(/^S Sam Today/);
+    expect(norm(flattenText(render({ item: item({ author: null }, { payload }) }).toJSON()))).toMatch(/^A A lifter Today/);
+    const note = render({ item: item({}, { kind: 'note', caption: 'Hello there' }) });
+    expect(mark(note).size).toBe(44);
+    expect(norm(flattenText(note.toJSON()))).toMatch(/^S Sam Today Hello there/);
+    expect(note.root.findAllByType(ExerciseThumb)).toHaveLength(0);
+  });
+});
+
+describe('the member\'s photo (owner ruling 2026-12-25)', () => {
+  const PHOTO = 'u2/face.jpg';
+  const withPhoto = (avatar_photo) => item({ author: { user_id: 'u2', handle: 'sam', display_name: 'Sam', avatar_preset: null, avatar_photo } });
+  const faces = (tree) => tree.root.findAll((n) => n.type === 'Image' && n.props.testID === 'community-photo');
+  const source = (p) => (p ? { uri: `https://x/${p}`, headers: {}, cacheKey: p } : null);
+  const mounted = async (post) => {
+    let tree;
+    await act(async () => { tree = create(<PostRow item={post} />); });
+    return tree;
+  };
+  afterEach(() => { photoSource.mockReset().mockReturnValue(null); loadPhotoAccess.mockReset().mockResolvedValue(); });
+
+  test('is drawn over the initial, which stays underneath', async () => {
+    photoSource.mockImplementation(source);
+    const tree = await mounted(withPhoto(PHOTO));
+    expect(faces(tree)).toHaveLength(1);
+    expect(faces(tree)[0].props).toMatchObject({ source: source(PHOTO), recyclingKey: PHOTO, transition: 0 });
+    // The box is the mark's own size, so a parent that stretches its children cannot stretch the face.
+    expect(faces(tree)[0].parent.parent.props.style).toEqual({ width: 44, height: 44 });
+    expect(norm(flattenText(tree.toJSON()))).toMatch(/^S\b/);
+  });
+
+  test('waits for the sign-in, then appears', async () => {
+    loadPhotoAccess.mockImplementation(async () => { photoSource.mockImplementation(source); });
+    expect(faces(await mounted(withPhoto(PHOTO)))).toHaveLength(1);
+  });
+
+  test('no photo, a blocked viewer (the server sends null) or no connection: the initial, and nothing is asked for', async () => {
+    expect(faces(await mounted(withPhoto(null)))).toHaveLength(0);
+    expect(faces(await mounted(withPhoto(undefined)))).toHaveLength(0);
+    expect(loadPhotoAccess).not.toHaveBeenCalled();
+    loadPhotoAccess.mockRejectedValue(new Error('offline'));
+    const tree = await mounted(withPhoto(PHOTO));
+    expect(faces(tree)).toHaveLength(0);
+    expect(norm(flattenText(tree.toJSON()))).toMatch(/^S\b/);
+  });
+
+  test('a viewer who turns out to be under 18 is shown the initial, whatever the card says', async () => {
+    photoSource.mockImplementation(source);
+    const tree = await mounted(withPhoto(PHOTO));
+    expect(faces(tree)).toHaveLength(1);
+    photosAllowed.mockReturnValue(false);
+    await act(async () => { tree.update(<PostRow item={withPhoto(PHOTO)} />); });
+    expect(faces(tree)).toHaveLength(0);
+    photosAllowed.mockReturnValue(true);
+  });
+
+  test('a file the server refuses falls back to the initial, and a reused row never keeps the last face', async () => {
+    photoSource.mockImplementation(source);
+    const tree = await mounted(withPhoto(PHOTO));
+    await act(async () => { tree.update(<PostRow item={withPhoto('u3/other.jpg')} />); });
+    expect(faces(tree)[0].props.source.cacheKey).toBe('u3/other.jpg');
+    await act(async () => { faces(tree)[0].props.onError(); });
+    expect(faces(tree)).toHaveLength(0);
+    await act(async () => { tree.update(<PostRow item={withPhoto(null)} />); });
+    expect(faces(tree)).toHaveLength(0);
   });
 });

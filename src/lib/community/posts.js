@@ -30,6 +30,7 @@ import { topSetFromExerciseData, intensityTier, shareSessionName } from '../sess
 import { pickBestLift } from '../bestLift';
 import { logError } from '../errorLog';
 import { POST_PAYLOAD_KEYS } from './validation';
+import { libraryExerciseId } from './postExercises';
 
 const MAX_SESSION_EXERCISES = 8;
 const MAX_BLOCK_LIFTS = 3;
@@ -102,7 +103,7 @@ export async function buildSessionPayload(workoutId, { userId = null, units = nu
   const { workingSetCount, tonnage } = report;
   const order = report.allExerciseNames;
   const exerciseData = report.exercises.map((g) => ({ name: g.name, loggedSets: g.loggedSets }));
-  const exerciseNames = order.slice(0, MAX_SESSION_EXERCISES);
+  const carried = report.exercises.slice(0, MAX_SESSION_EXERCISES);
 
   let routineName = workout.name ?? null;
   let planName = null;
@@ -127,7 +128,11 @@ export async function buildSessionPayload(workoutId, { userId = null, units = nu
     duration: workout.durationMinutes ?? 0,
     tonnage: round(tonnage) ?? 0,
     exerciseCount: report.exerciseCount,
-    exercises: exerciseNames,
+    exercises: carried.map((g) => g.name),
+    exerciseSets: carried.map((g) => ({
+      id: libraryExerciseId({ id: g.exerciseId, name: g.name, isCustom: !!lookup?.get?.(g.exerciseId)?.isCustom }),
+      sets: g.workingSetCount,
+    })),
     prCount: prs ?? 0,
     topSet: topSetFromExerciseData(exerciseData),
     intensityTier: intensityTier(prs ?? 0, tonnage ?? 0, workingSetCount ?? 0),
@@ -154,7 +159,7 @@ async function countSessionPRs(workout, sets, lookup, userId, units) {
   const cutoff = times.length ? Math.min(...times) : (Number(workout.startedAt) || 0);
   if (!(cutoff > 0)) return 0;
   const ids = new Set(sets.map((s) => s.exerciseId ?? s.exercise_id).filter(Boolean));
-  const prior = await getPriorCompletedSets(userId, cutoff, 0);
+  const prior = await getPriorCompletedSets(userId, cutoff, 0, ids);
   const priorSetsByExercise = {};
   for (const r of prior ?? []) {
     const id = r.exercise_id ?? r.exerciseId;

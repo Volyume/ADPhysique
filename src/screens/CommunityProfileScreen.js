@@ -69,7 +69,7 @@ import SkeletonPostRow from '../components/community/SkeletonPostRow';
 import SectionHeader from '../components/community/SectionHeader';
 import HeaderGlyph from '../components/community/HeaderGlyph';
 import Band, { BandGap, BandLine } from '../components/community/Band';
-import ProfileAvatarMark from '../components/ProfileAvatarMark';
+import CommunityAvatar from '../components/community/CommunityAvatar';
 import ProfileCard from '../components/community/ProfileCard';
 import FollowButton from '../components/community/FollowButton';
 import ConnectButton from '../components/community/ConnectButton';
@@ -350,7 +350,8 @@ export default function CommunityProfileScreen({ navigation, route }) {
       <View style={styles.heroRow}>
         {/* The name beside it says who this is; the glyph alone read as a blank stop to a screen reader. */}
         <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-          <ProfileAvatarMark
+          <CommunityAvatar
+            photo={card.avatar_photo}
             presetKey={card.avatar_preset}
             displayName={card.display_name || card.handle}
             size={56}

@@ -1,15 +1,17 @@
 import { View, StyleSheet, Share, Platform, Linking } from 'react-native';
 import Text from '../components/Text';
 import Constants from 'expo-constants';
+import * as Clipboard from 'expo-clipboard';
 import { spacing } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 import Press from '../components/Press';
 import useTheme from '../hooks/useTheme';
 import { useFeedback } from '../components/FeedbackSheet';
+import { useToast } from '../components/Toast';
 import { SettingsPage, SettingRow, settingsStyles, useSettingsStyles } from '../components/SettingsPrimitives';
-import { TAGLINE } from '../lib/brand';
+import { TAGLINE, SUPPORT_EMAIL } from '../lib/brand';
 
-// Help & about: FAQ, feedback, store rating, credits, and the build footer.
+// Help & about: FAQ, feedback, email, store rating, credits, and the build footer.
 //
 // EP-21/P-09 (docs audit 2026-07-12, lead ruling D-EP21): in a production
 // build the version row must not advertise DebugLog at all -- the old
@@ -34,8 +36,23 @@ let debugTapTimestamps = [];
 // same reason as debugTapTimestamps above.
 let debugShareTimer = null;
 
+/** A blank message to support in the phone's mail app; with no mail app, the address is copied instead. */
+async function emailSupport(toast) {
+  try {
+    await Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Volyume help')}`);
+  } catch (_) {
+    try {
+      await Clipboard.setStringAsync(SUPPORT_EMAIL);
+      toast?.show(`Could not open your mail app. Address copied: ${SUPPORT_EMAIL}`);
+    } catch (__) {
+      toast?.show(`Could not open your mail app. You can write to ${SUPPORT_EMAIL}.`, { variant: 'error' });
+    }
+  }
+}
+
 export default function SettingsAboutScreen({ navigation }) {
   const feedback = useFeedback();
+  const toast = useToast();
   // CP-10 stage 3: live theme (src/hooks/useTheme.js) so this screen's own
   // footer text/version and the shared section card follow a theme change.
   const t = useTheme();
@@ -59,6 +76,12 @@ export default function SettingsAboutScreen({ navigation }) {
           label="Send feedback"
           sub="Tell Volyume how it is going. Adding a note is optional."
           onPress={() => feedback?.open({ trigger: 'settings' })}
+        />
+        <SettingRow
+          icon="mail-outline"
+          label="Email us"
+          sub="Write to the Volyume team"
+          onPress={() => emailSupport(toast)}
         />
         <SettingRow
           icon="star-outline"

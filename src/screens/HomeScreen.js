@@ -109,6 +109,7 @@ import useLocalDayChange from '../hooks/useLocalDayChange';
 import { shouldReloadHomeOnResume } from '../lib/home/homeReload';
 import { nutritionPhaseLabel } from '../lib/nutritionEngine';
 import { pregnancyIn } from '../lib/bodyAnswers';
+import useWeightReadOff from '../hooks/useWeightReadOff';
 import { goalNamed, readDeficitHold } from '../lib/deficitHold';
 import { readRemainingToday, raiseRemaining } from '../lib/food/remainingToday';
 import useHeldWhileCovered from '../hooks/useHeldWhileCovered';
@@ -147,6 +148,7 @@ import { coachingIntake } from '../lib/food/fullDays';
 // only after the athlete confirms in PlanPreviewSheet.
 import { prepareStartWithPlan, commitStartWithPlan } from '../lib/startWithPlan';
 import { prepareStartWithPlanOption, saveChosenProfile } from '../lib/startWithPlan';
+import { saidHistoryIsArriving } from '../lib/planSwitch';
 import PlanPreviewSheet from '../components/PlanPreviewSheet';
 import { logError, logWarn } from '../lib/errorLog';
 import { sessionSummaryParams } from '../lib/sessionReport';
@@ -379,6 +381,8 @@ export default function HomeScreen({ navigation, route }) {
     if (user?.id) loadDataRef.current?.().catch(() => { /* best-effort: the next focus reloads */ });
   });
   const bwu = bodyWeightUnits || 'st';
+  // Pregnant, after birth, or that answer not read yet: Today asks for no weigh-in. Body metrics still logs one.
+  const weightReadOff = useWeightReadOff();
 
   const [activePlan, setActivePlanData] = useState(null);
   const [nextWorkout, setNextWorkout] = useState(null);
@@ -1882,7 +1886,7 @@ export default function HomeScreen({ navigation, route }) {
       if (result.capabilityBlockedCount > 0) {
         toast.show(capabilityBlockedNote(result.capabilityBlockedCount), { variant: 'info', duration: 5000 });
       }
-    } else {
+    } else if (!(await saidHistoryIsArriving(user.id))) {
       logError('HomeScreen.startWithPlan', new Error(result.error ?? 'plan_generation_failed'), { userId: user?.id });
       toast.show('Could not start your plan. Please try again.', { variant: 'error', duration: 5000 });
     }
@@ -2585,6 +2589,7 @@ export default function HomeScreen({ navigation, route }) {
         coachingSetUp,
         coachingPaused,
         todayWeight,
+        weightReadOff,
         bwu,
         recentWeights,
         userProfile,
@@ -2670,7 +2675,7 @@ export default function HomeScreen({ navigation, route }) {
             vanish for someone who has already weighed in. The check-in's
             "Log my weight first" link still opens its input, because
             TodayStrip reads that signal when it mounts. ── */}
-        {!initialLoading && user?.id && coachingSetUp && todayWeight == null && (
+        {!initialLoading && user?.id && coachingSetUp && todayWeight == null && !weightReadOff && (
           <TodayStrip
             bwu={bwu}
             todayWeight={todayWeight}

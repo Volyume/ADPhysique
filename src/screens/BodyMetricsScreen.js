@@ -86,7 +86,8 @@ import { logError } from '../lib/errorLog';
 import { deriveRecomp, buildRecompShareParams, recompLines } from '../lib/recompReframe';
 import { localDayKey, localWeekStartMs } from '../lib/dayKey';
 import {
-  WEIGHT_WINDOWS, DEFAULT_WINDOW_KEY, windowByKey, pickInitialWindowKey, weightTakeaway,
+  WEIGHT_WINDOWS, WEIGHT_CHART_WINDOWS, ALL_WINDOW_KEY, DEFAULT_WINDOW_KEY, windowByKey, pickInitialWindowKey,
+  weightTakeaway, thinForDrawing,
 } from '../lib/chartWindows';
 import { track } from '../lib/engineTelemetry';
 import { getRecentIntakeSummary } from '../lib/food/db';
@@ -115,7 +116,7 @@ import {
   formatWeightAmount, formatWeightRatePerWeek, shortDate, weekdayDate, shortDateYear, weekdayDateYear,
   morningsCaption, plannedPaceLine, twoWeekVerdictLine, notEnoughForDirectionLine, weekChangeStat, fortnightChangeStat, noiseLine,
   TREND_WEIGHT_INFO, DAY_ZERO_LINE, startingWeightLine, lastWeighInCaption, coachVerdictFromOutput,
-  trendTitle, chartUnitNote, trendInfo, fittedAxis, weeklyTickTimes, niceAxisTicks, axisGutterWidth,
+  trendTitle, stoneAxisLabel, STONE_AXIS_STEPS, formInUnit, trendInfo, fittedAxis, weeklyTickTimes, niceAxisTicks, axisGutterWidth,
   MAINTENANCE_TITLE, MAINTENANCE_INFO, maintenanceModel, intakeLine,
   weekGroupHeader, noteForDisplay, historyRowTitle, historyRowTitleHidden, historyRowDetail, replaceNotice,
   BODY_FAT_METHOD_LABELS, readingChangeLine, MEASURE_HOW_INFO,
@@ -323,12 +324,18 @@ const HistoryRow = memo(function HistoryRow({ id, first, title, detail, note, la
 // The form's one label column and the note field's three lines, named so no
 // raw dp sits in the styles (styling rule; review N9).
 const FORM_LABEL_WIDTH = 96;
+const WEIGHT_UNIT_OPTIONS = [
+  { value: 'kg', label: 'kg', accessibilityLabel: 'Kilograms' },
+  { value: 'lbs', label: 'lb', accessibilityLabel: 'Pounds' },
+  { value: 'st', label: 'st', accessibilityLabel: 'Stones and pounds' },
+];
 const NOTE_FIELD_MIN_HEIGHT = 72;
 
 export default function BodyMetricsScreen() {
   const navigation = useNavigation();
   const route = useRoute();
-  const { user, session, units, bodyWeightUnits, userProfile, profileStamps } = useAppStore(useShallow((s) => ({
+  const { user, session, units, bodyWeightUnits, setBodyWeightUnits, userProfile, profileStamps } = useAppStore(useShallow((s) => ({
+    setBodyWeightUnits: s.setBodyWeightUnits,
     user: s.user,
     session: s.session,
     units: s.units,
@@ -441,6 +448,10 @@ export default function BodyMetricsScreen() {
   const [entries, setEntries] = useState([]);
   const [morningRows, setMorningRows] = useState([]);
   const [hasOlder, setHasOlder] = useState(false);
+  // Log rows from before the loaded range: read only for the "All" chart and the form's last values.
+  const [rangeStart, setRangeStart] = useState(null);
+  const [olderLogs, setOlderLogs] = useState([]);
+  const [showUnits, setShowUnits] = useState(false);
   const [entriesStatus, setEntriesStatus] = useState('loading');
   const [historyWeeks, setHistoryWeeks] = useState(HISTORY_PAGE_WEEKS);
   const historyWeeksRef = useRef(historyWeeks);
@@ -515,14 +526,18 @@ export default function BodyMetricsScreen() {
       if (!mountedRef.current) return;
       setClock(now);
       setEntries(pendingDeletesRef.current.size ? dayEntries.filter((e) => !pendingDeletesRef.current.has(e.id)) : dayEntries);
-      setMorningRows(morningAll);
+      // A held delete is out of the trend weight and the verdict at once, as it is out of the list and the chart.
+      const heldRows = new Set([...pendingDeletesRef.current.values()]
+        .flatMap(({ entry }) => (Number(entry.body_weight) > 0 ? entry.morningIds : [])));
+      setMorningRows(heldRows.size ? morningAll.filter((r) => !heldRows.has(r.id)) : morningAll);
       setHasOlder(older);
+      setRangeStart(rangeStartMs);
       if (!windowInitRef.current) {
         // The saved window if it holds two weigh-ins, else the narrowest that
         // does; read with the data so the chart never draws one window and
         // then flips to another (BM-48).
         windowInitRef.current = true;
-        setWindowKey(pickInitialWindowKey(
+        setWindowKey(pref === ALL_WINDOW_KEY ? pref : pickInitialWindowKey(
           weighInsOf(dayEntries), (w) => w.ms, WEIGHT_WINDOWS, pref || DEFAULT_WINDOW_KEY, now,
         ));
       }
@@ -590,6 +605,22 @@ export default function BodyMetricsScreen() {
     }, [readSafety, loadAll, user?.id]),
   );
 
+  const wantsOlder = hasOlder && rangeStart != null && (windowKey === ALL_WINDOW_KEY || !!formMode);
+  useEffect(() => {
+    if (!wantsOlder || !user?.id) return undefined;
+    let cancelled = false;
+    getBodyMetricLog(user.id, LOG_CAP, { untilMs: rangeStart })
+      .then((rows) => { if (!cancelled) setOlderLogs(Array.isArray(rows) ? rows : []); })
+      .catch((e) => logError('BodyMetricsScreen.loadOlder', e, { userId: user.id }));
+    return () => { cancelled = true; };
+  }, [wantsOlder, rangeStart, user?.id]);
+  const olderEntries = useMemo(() => {
+    if (!wantsOlder) return [];
+    const loaded = new Set(entries.map((e) => e.metric_date));
+    return buildDayEntries(olderLogs.map(logRowToEntry), morningRows.filter((r) => Number(r?.loggedAt) < rangeStart))
+      .filter((e) => !loaded.has(e.metric_date));
+  }, [wantsOlder, olderLogs, morningRows, rangeStart, entries]);
+
   // ── Derived values ──
   const todayKey = useMemo(() => localDayKey(clock), [clock]);
   const thisWeekStart = useMemo(() => localWeekStartMs(clock), [clock]);
@@ -630,7 +661,9 @@ export default function BodyMetricsScreen() {
     coachVerdict,
     lastWeighInMs: trendRead.lastWeighInMs,
     nowMs: clock,
-  }), [trendRead, adaptiveBurn, policy.edFlagOpen, coachVerdict, clock]);
+    // No plan is read wherever a verdict is withheld.
+    plannedRate: policy.show.verdict && !deficitHeld && !hideNumbers ? plannedRate : null,
+  }), [trendRead, adaptiveBurn, policy.edFlagOpen, policy.show.verdict, coachVerdict, clock, deficitHeld, hideNumbers, plannedRate]);
   const twoWeek = useMemo(() => twoWeekTrend(trendRead.ewmaData, clock), [trendRead, clock]);
   // The hero's name (closing review S2): "first weigh-in" only when it is the
   // person's only weigh-in ever; "latest weigh-in" when the trend's own 90-day
@@ -656,13 +689,15 @@ export default function BodyMetricsScreen() {
 
   // The chart: the trend over the weigh-ins, for the window shown (BM-5).
   const chart = useMemo(() => {
-    const win = windowByKey(WEIGHT_WINDOWS, windowKey) ?? windowByKey(WEIGHT_WINDOWS, DEFAULT_WINDOW_KEY);
+    const win = windowByKey(WEIGHT_CHART_WINDOWS, windowKey) ?? windowByKey(WEIGHT_CHART_WINDOWS, DEFAULT_WINDOW_KEY);
+    const all = win.key === ALL_WINDOW_KEY;
+    const series = all ? [...weighInsOf(olderEntries), ...weighIns] : weighIns;
     const windowStartKey = localDayKey(clock - win.days * DAY_MS);
     // The smoother is seeded from at least 90 days, so the first point of a
     // short window is already smoothed (and the last point matches the trend
     // weight above whenever both read the same weigh-ins).
     const seedStartKey = localDayKey(Math.min(clock - win.days * DAY_MS, clock - 90 * DAY_MS));
-    const seedSet = weighIns.filter((w) => w.dayKey >= seedStartKey);
+    const seedSet = series.filter((w) => w.dayKey >= seedStartKey);
     // The line's last point IS the trend weight above (closing review S2): the
     // smoother restarts where the hero's own series starts (the trailing 90
     // days, trendWindowRows), so older weigh-ins in a long window are smoothed
@@ -688,24 +723,27 @@ export default function BodyMetricsScreen() {
     const fmtDate = crossesYear ? shortDateYear : shortDate;
     const fmtDay = crossesYear ? weekdayDateYear : weekdayDate;
     const spanDays = (last.ms - first.ms) / DAY_MS;
-    const coversAll = !(hasOlder || weighIns.some((w) => w.dayKey < windowStartKey));
+    const coversAll = all || !(hasOlder || weighIns.some((w) => w.dayKey < windowStartKey));
     const averageKg = inWin.reduce((s, w) => s + w.kg, 0) / count;
+    // A long history is drawn from a sample; every figure and the sentence still come from all of it.
+    const drawn = all ? thinForDrawing(inWin) : inWin;
     const midT = (first.ms + last.ms) / 2;
     let midIdx = 0;
     let best = Infinity;
-    inWin.forEach((w, i) => {
+    drawn.forEach((w, i) => {
       const d = Math.abs(w.ms - midT);
       if (d < best) { best = d; midIdx = i; }
     });
-    const labelIdx = new Set([0, count - 1]);
-    if (count >= 3 && midIdx !== 0 && midIdx !== count - 1) labelIdx.add(midIdx);
+    const end = drawn.length - 1;
+    const labelIdx = new Set([0, end]);
+    if (drawn.length >= 3 && midIdx !== 0 && midIdx !== end) labelIdx.add(midIdx);
     // The axis fits the window's data plus the person's typical swing (never
-    // a fixed pad); it reads in kilograms for a stone user (A1, with a note).
+    // a fixed pad); a stone user's is plotted in pounds and written in stones.
     const axisKg = fittedAxis([...inWin.map((w) => w.kg), ...inWin.map((w) => w.trend)], swing ?? 0);
     const axisMin = weightChartValue(axisKg.min, bwu);
     const axisMax = weightChartValue(axisKg.max, bwu);
-    const yTicks = niceAxisTicks(axisMin, axisMax);
-    const gutter = axisGutterWidth(yTicks.map((v) => `${v} ${weightChartUnitLabel(bwu)}`));
+    const yTicks = niceAxisTicks(axisMin, axisMax, bwu === 'st' ? STONE_AXIS_STEPS : undefined);
+    const gutter = axisGutterWidth(yTicks.map((v) => `${bwu === 'st' ? stoneAxisLabel(v) : v} ${weightChartUnitLabel(bwu)}`));
     const takeawayArgs = {
       coversAll,
       from: first.dayKey,
@@ -727,7 +765,7 @@ export default function BodyMetricsScreen() {
       win,
       count,
       ready: true,
-      rows: inWin,
+      rows: drawn,
       first,
       last,
       takeaway,
@@ -736,16 +774,16 @@ export default function BodyMetricsScreen() {
       axis: { min: axisMin, max: axisMax },
       yTicks,
       gutter,
-      data: inWin.map((w, i) => ({
+      data: drawn.map((w, i) => ({
         value: weightChartValue(w.trend, bwu),
         t: w.ms,
         date: fmtDate(w.dayKey),
         label: labelIdx.has(i) ? fmtDate(w.dayKey) : '',
       })),
-      data2: inWin.map((w) => ({ value: weightChartValue(w.kg, bwu), t: w.ms })),
+      data2: drawn.map((w) => ({ value: weightChartValue(w.kg, bwu), t: w.ms })),
       xTicks: weeklyTickTimes(first.ms, last.ms),
     };
-  }, [weighIns, windowKey, clock, hasOlder, swing, bwu, policy.edFlagOpen]);
+  }, [weighIns, olderEntries, windowKey, clock, hasOlder, swing, bwu, policy.edFlagOpen]);
 
   const readings = useMemo(() => ({
     bodyFat: readingsOf(entries, 'body_fat'),
@@ -753,6 +791,16 @@ export default function BodyMetricsScreen() {
       .map((m) => ({ ...m, ...readingsOf(entries, m.key) }))
       .filter((r) => r.latest),
   }), [entries]);
+
+  // The form's sites: each with the last reading of any age, the sites the person uses first.
+  const formSites = useMemo(() => {
+    const known = olderEntries.length ? [...entries, ...olderEntries] : entries;
+    const rows = MEASUREMENTS.map((m) => ({ ...m, latest: readingsOf(known, m.key).latest }));
+    return {
+      sites: [...rows.filter((r) => r.latest), ...rows.filter((r) => !r.latest)],
+      bodyFat: readingsOf(known, 'body_fat').latest,
+    };
+  }, [entries, olderEntries]);
 
   // Recomposition: suppressed by the policy, never by a gate of this screen's.
   const recompVm = useMemo(
@@ -831,6 +879,7 @@ export default function BodyMetricsScreen() {
     showWeightFormRef.current = false;
     setFormMode(null);
     setEditingEntry(null);
+    setShowUnits(false);
     setShowMore(false);
     setShowDatePicker(false);
     setForm(blankMetricForm(localDayKey()));
@@ -846,7 +895,7 @@ export default function BodyMetricsScreen() {
     // The page goes to the weight form (showWeightForm). The measurements form opens where "Add measurements" was, so
     // the page stays put and the first site takes the cursor.
     showWeightFormRef.current = mode === 'weight';
-    if (mode === 'measure') setTimeout(() => siteRefs.current[MEASUREMENTS[0].key]?.focus?.(), 150);
+    if (mode === 'measure') setTimeout(() => siteRefs.current[formSites.sites[0].key]?.focus?.(), 150);
   }
 
   // Opened from Progress the form is laid out before the weigh-ins above it are read, and moves down when they are.
@@ -862,6 +911,14 @@ export default function BodyMetricsScreen() {
     setShowMore(entry.source === 'body_metric_log' && READING_FIELDS.some((k) => entry[k] != null));
     setFormMode('edit');
     if (openedFromYRef.current == null) openedFromYRef.current = scrollYRef.current; // not when one row follows another
+  }
+
+  // The unit tapped beside a weight box: the same setting Settings > Units writes. Stored figures are not converted.
+  function changeWeightUnit(next) {
+    setShowUnits(false);
+    if (next === bwu) return;
+    setForm((f) => formInUnit(f, { from: bwu, to: next, entry: editingEntry, sites: MEASUREMENTS.map((m) => m.key) }));
+    setBodyWeightUnits(next);
   }
 
   function selectWindow(key) {
@@ -1149,6 +1206,8 @@ export default function BodyMetricsScreen() {
     holdWeighInDelete([...entry.logIds, ...entry.morningIds]);
     pendingDeletesRef.current.set(entry.id, { timer, entry });
     setEntries((prev) => prev.filter((e) => e.id !== entry.id));
+    // The trend weight and the verdict read the morning rows, so the held one leaves those too (Undo reloads them).
+    if (Number(entry.body_weight) > 0) setMorningRows((prev) => prev.filter((r) => !entry.morningIds.includes(r.id)));
     closeForm();
     // Undo is never left waiting behind the line about the weigh-in just deleted.
     withdrawJump();
@@ -1276,22 +1335,26 @@ export default function BodyMetricsScreen() {
     // fresh sentence, else the two-week direction with its rate, else the
     // denominator that says how far from a direction the person is.
     const coachLine = coachVerdictInsight(coachVerdict, clock);
+    const hasTrend = weightTrendVm.render && !weightTrendVm.lapsed && weightTrendVm.ewmaNow != null;
+    // With no coach verdict, the plan verdict is the first line (the same
+    // sentence the Progress Body row reads).
+    const planLine = policy.show.verdict ? weightTrendVm.planLine ?? null : null;
     let verdict = null;
     if (policy.line) verdict = policy.line;
     else if (policy.show.verdict) {
       if (weightTrendVm.lapsed) verdict = weightTrendVm.insight;
       else if (coachLine && weightTrendVm.insight === coachLine) verdict = weightTrendVm.insight;
-      else verdict = twoWeekVerdictLine(twoWeek, bwu) ?? notEnoughForDirectionLine(twoWeek);
+      else verdict = twoWeekVerdictLine(twoWeek, bwu) ?? (planLine ? null : notEnoughForDirectionLine(twoWeek));
     }
-    const hasTrend = weightTrendVm.render && !weightTrendVm.lapsed && weightTrendVm.ewmaNow != null;
 
     let body;
     if (!dayZero && hasTrend) {
       const pace = policy.show.verdict && twoWeekVerdictLine(twoWeek, bwu) ? plannedPaceLine(plannedRate, bwu) : null;
       const noise = policy.show.noiseLine ? noiseLine(swing, bwu) : null;
-      shortfallSaid = saysShortfall(verdict);
+      shortfallSaid = saysShortfall(verdict) || saysShortfall(planLine);
       body = (
         <>
+          {planLine ? <Role role="label">{planLine}</Role> : null}
           {policy.show.trendWeight ? (
             <>
               <View style={styles.eyebrowRow}>
@@ -1376,20 +1439,22 @@ export default function BodyMetricsScreen() {
     return (
       <View style={styles.rowLabel}>
         <Text style={live.formLabel}>{text}</Text>
-        {last ? <Role role="detail" muted>{`Last ${last}`}</Role> : null}
+        {last ? <Role role="detail" muted>{`Last ${last.value}`}</Role> : null}
+        {last?.date ? <Role role="detail" muted>{last.date}</Role> : null}
       </View>
     );
   }
 
-  // The last value beside the box it is about to be compared with, in the unit being typed.
+  // The last value and its date beside the box it is about to be compared with, in the unit being typed.
   function lastReading(key) {
-    if (formMode !== 'measure' || hideNumbers) return null;
-    if (key === 'body_fat') {
-      const v = readings.bodyFat.latest?.value;
-      return v == null ? null : `${Math.round(v * 10) / 10}%`;
-    }
-    const v = readings.sites.find((r) => r.key === key)?.latest?.value;
-    return v == null ? null : `${cmToLength(v, lengthUnit)} ${lengthUnit}`;
+    if (formMode === 'edit' || hideNumbers) return null;
+    const latest = key === 'body_fat' ? formSites.bodyFat : formSites.sites.find((r) => r.key === key)?.latest;
+    if (!latest) return null;
+    const value = key === 'body_fat'
+      ? `${Math.round(latest.value * 10) / 10}%`
+      : `${cmToLength(latest.value, lengthUnit)} ${lengthUnit}`;
+    const thisYear = String(latest.metric_date).slice(0, 4) === todayKey.slice(0, 4);
+    return { value, date: (thisYear ? shortDate : shortDateYear)(latest.metric_date) };
   }
 
   // The line under a refused row, at the full width of the page.
@@ -1397,7 +1462,7 @@ export default function BodyMetricsScreen() {
     return fields.includes(formError?.field) ? <FieldError message={formError.message} /> : null;
   }
 
-  function unitField({ value, onChangeText, label, unit, keyboardType, maxLength, flex = true, field, inputRef, onAccessoryNext, onNext = null }) {
+  function unitField({ value, onChangeText, label, unit, keyboardType, maxLength, flex = true, field, inputRef, onAccessoryNext, onNext = null, changesUnit = false }) {
     const refused = !!field && formError?.field === field;
     return (
       <View style={[styles.unitField, flex ? styles.unitFieldFlex : null]}>
@@ -1414,7 +1479,18 @@ export default function BodyMetricsScreen() {
           maxLength={maxLength}
           accessibilityLabel={label}
         />
-        <Text style={live.unitText}>{unit}</Text>
+        {changesUnit ? (
+          <TouchableOpacity
+            style={styles.unitButton}
+            onPress={() => setShowUnits((open) => !open)}
+            accessibilityRole="button"
+            accessibilityLabel={`Weight unit ${unit}. Change the unit.`}
+            accessibilityState={{ expanded: showUnits }}
+          >
+            <Text style={live.unitText}>{unit}</Text>
+            <Ionicons name={showUnits ? 'chevron-up' : 'chevron-down'} size={iconSize.sm} color={t.colors.textSecondary} />
+          </TouchableOpacity>
+        ) : <Text style={live.unitText}>{unit}</Text>}
       </View>
     );
   }
@@ -1441,6 +1517,7 @@ export default function BodyMetricsScreen() {
                 field: 'weight',
                 label: 'Weight, stone',
                 unit: 'st',
+                changesUnit: true,
                 keyboardType: 'number-pad',
                 maxLength: 3,
               })}
@@ -1451,6 +1528,7 @@ export default function BodyMetricsScreen() {
                 field: 'weight',
                 inputRef: poundsRef,
                 unit: 'lb',
+                changesUnit: true,
                 keyboardType: 'decimal-pad',
                 maxLength: 4,
               })}
@@ -1462,10 +1540,20 @@ export default function BodyMetricsScreen() {
               field: 'weight',
               label: `Weight in ${bwu === 'kg' ? 'kilograms' : 'pounds'}`,
               unit: unitLabel(bwu),
+              changesUnit: true,
               keyboardType: 'decimal-pad',
             })
           )}
         </View>
+
+        {showUnits ? (
+          <SegmentedControl
+            options={WEIGHT_UNIT_OPTIONS}
+            value={bwu}
+            onChange={changeWeightUnit}
+            accessibilityLabel="Body weight unit"
+          />
+        ) : null}
 
         {refusal('weight')}
 
@@ -1526,7 +1614,7 @@ export default function BodyMetricsScreen() {
               <Text style={live.formLabel}>Measurements</Text>
               <InfoTooltip text={MEASURE_HOW_INFO} size={13} />
             </View>
-            {MEASUREMENTS.map((m, i) => (
+            {formSites.sites.map((m, i) => (
               <View key={m.key}>
                 <View style={styles.formRow}>
                   {rowLabel(m.label, lastReading(m.key))}
@@ -1538,7 +1626,7 @@ export default function BodyMetricsScreen() {
                     keyboardType: 'decimal-pad',
                     field: m.key,
                     inputRef: (node) => { siteRefs.current[m.key] = node; },
-                    onNext: i < MEASUREMENTS.length - 1 ? () => siteRefs.current[MEASUREMENTS[i + 1].key]?.focus?.() : null,
+                    onNext: i < formSites.sites.length - 1 ? () => siteRefs.current[formSites.sites[i + 1].key]?.focus?.() : null,
                   })}
                 </View>
                 {refusal(m.key)}
@@ -1656,21 +1744,19 @@ export default function BodyMetricsScreen() {
         ? `${heading}. ${takeaway}`
         : `${heading}. ${chart.count} weigh-ins from ${shortDate(chart.first.dayKey)} to ${shortDate(chart.last.dayKey)}.`)
       : heading;
-    const note = chartUnitNote(bwu);
     return (
       <View style={styles.section}>
         <SectionHeader title={heading} info={<InfoTooltip text={trendInfo(bwu, { includeSteady: policy.show.takeaway })} size={14} />} />
-        {weighIns.length >= 2 ? (
+        {weighIns.length >= 2 || hasOlder ? (
           // The shared SegmentedControl (a text switch with an underline), not a row of Chips: a selected Chip
           // carries a check, and "check + 3 months" is wider than a quarter of the card at 412, so the label wrapped or
           // was cut to "3..." (seen in the paper render). A segment draws only its words.
           <SegmentedControl
-            options={WEIGHT_WINDOWS.map((w) => ({ value: w.key, label: w.label }))}
+            options={WEIGHT_CHART_WINDOWS.map((w) => ({ value: w.key, label: w.label }))}
             value={windowKey}
             onChange={selectWindow}
-            // Design audit r8 V-072: four equal chips only where "3 months" fits one line; narrower phones take two
-            // columns (the chip row's own rule for a non-equal set) rather than wrapping the label text.
-            equalWidth={windowWidth >= 400}
+            // Five choices: three to a line, so no label wraps inside its chip (V-072).
+            columns={3}
             accessibilityLabel="Weight trend window"
           />
         ) : null}
@@ -1693,6 +1779,7 @@ export default function BodyMetricsScreen() {
                 yTicks={chart.yTicks}
                 yAxisWidth={chart.gutter}
                 yAxisSuffix={` ${unit}`}
+                formatAxisLabel={bwu === 'st' ? stoneAxisLabel : null}
                 xTicks={chart.xTicks}
                 showViewData={false}
                 backgroundColor={t.colors.surface}
@@ -1703,7 +1790,7 @@ export default function BodyMetricsScreen() {
                   if (!w) return null;
                   return {
                     title: weightChartTooltipTitle(w.kg, bwu),
-                    sub: `${(chart.fmtDay ?? weekdayDate)(w.dayKey)} · trend ${weightChartValue(w.trend, bwu).toFixed(1)} ${unit}`,
+                    sub: `${(chart.fmtDay ?? weekdayDate)(w.dayKey)} · trend ${bwu === 'st' ? formatBodyWeight(w.trend, bwu) : `${weightChartValue(w.trend, bwu).toFixed(1)} ${unit}`}`,
                   };
                 }}
                 onPointPress={policy.show.noiseLine ? openJumpPoint : null}
@@ -1714,7 +1801,6 @@ export default function BodyMetricsScreen() {
                 { key: 'weighins', label: 'Weigh-ins', swatch: { fill: t.colors.textMuted } },
               ]}
             />
-            {note ? <Role role="detail" muted>{note}</Role> : null}
             {/* The chart already says the takeaway, so the printed line is not read a second time. */}
             {policy.show.takeaway && takeaway ? (
               <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Role role="body" muted>{takeaway}</Role></View>
@@ -2038,6 +2124,10 @@ const styles = StyleSheet.create({
   weightInputs: { flex: 1, flexDirection: 'row', gap: spacing.sm },
   unitField: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   unitFieldFlex: { flex: 1 },
+  unitButton: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs,
+    minHeight: touchTarget.minimum, minWidth: touchTarget.minimum,
+  },
   fieldContainer: { flex: 1 },
   field: { borderRadius: radius.sm, minHeight: touchTarget.minimum },
   fieldText: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm },

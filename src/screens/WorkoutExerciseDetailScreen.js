@@ -55,6 +55,7 @@ import { useWorkoutDetailContext } from '../lib/workoutDetailBridge';
 import { logError } from '../lib/errorLog';
 import { useGuideMarker } from '../lib/exerciseLoops';
 import { exerciseMetaLine } from '../lib/exerciseDisplay';
+import { otherNamesFor } from '../lib/exerciseInstructions';
 import { gymUnitFor } from '../lib/gymLoad';
 import { formatSeconds } from '../lib/workoutHelpers';
 import { useRestOverSeconds } from '../lib/restOver';
@@ -313,6 +314,10 @@ export default function WorkoutExerciseDetailScreen() {
 
   const name = exercise?.name ?? params.exerciseName ?? '';
   const meta = exerciseMetaLine(exercise);
+  const otherNames = otherNamesFor(exercise);
+  const otherNamesLine = otherNames.length ? (
+    <Type role="detail" tone="muted" numberOfLines={1} testID="volyume-detail-other-names">{`Also called ${otherNames.join(', ')}`}</Type>
+  ) : null;
 
   // Design round 4 (2026-12-20, X-009): the label is always "Back" here; it used to alternate with the screen it came from.
   const backLabel = 'Back';
@@ -360,6 +365,7 @@ export default function WorkoutExerciseDetailScreen() {
       <View style={{ marginTop: pv.space.xxs }}>
         <ClampedName name={name} role="pageTitle" lines={2} fixedLines />
       </View>
+      {large ? null : otherNamesLine}
       {large || !meta ? null : <Type role="eyebrow" tone="muted" style={{ marginTop: pv.space.xs, marginBottom: pv.space.xs }}>{meta}</Type>}
     </View>
   );
@@ -493,6 +499,7 @@ export default function WorkoutExerciseDetailScreen() {
         contentContainerStyle={{ paddingHorizontal: side, paddingTop: pv.space.lg, paddingBottom: pv.space.lg }}
         testID="volyume-detail-scroll"
       >
+        {large ? otherNamesLine : null}
         {large && meta ? (
           <View style={{ marginBottom: pv.space.md }}>
             <Type role="eyebrow" tone="muted">{meta}</Type>

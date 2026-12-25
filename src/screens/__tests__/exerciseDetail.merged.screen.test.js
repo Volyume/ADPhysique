@@ -424,6 +424,17 @@ describe('Guide tab', () => {
     expect(text).not.toMatch(/\d\/5/);
   });
 
+  test('the Guide lights the muscles on the body figure and names them in words', async () => {
+    const tree = await mount({ tab: 'guide' });
+    const figure = all(tree, (p) => p.accessibilityRole === 'image' && /^Muscles worked/.test(p.accessibilityLabel || ''))[0];
+    expect(figure.props.accessibilityLabel).toBe('Muscles worked, front and back. Main muscle: chest. Also works: triceps.');
+    const fill = (muscle) => all(tree, (p) => p.testID === `muscle-${muscle}` && p.fill)[0].props.fill;
+    expect(fill('chest')).not.toBe('transparent');
+    expect(fill('triceps')).not.toBe('transparent');
+    expect(fill('triceps')).not.toBe(fill('chest'));
+    expect(fill('quads')).toBe('transparent');
+  });
+
   test('similar exercises open that exercise on its Guide', async () => {
     rankSwaps.mockReturnValue([{ exercise: { id: 'e9', name: 'Dumbbell Bench Press', primaryMuscle: 'chest', equipment: 'dumbbell' } }]);
     getAllExercises.mockResolvedValue([BENCH]);

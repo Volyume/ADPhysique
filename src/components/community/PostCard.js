@@ -42,7 +42,7 @@ import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import Text from '../Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Card from '../Card';
-import ProfileAvatarMark from '../ProfileAvatarMark';
+import CommunityAvatar from './CommunityAvatar';
 import useTheme from '../../hooks/useTheme';
 import { spacing, type, hitSlop, iconSize } from '../../styles/theme';
 import { formatNumber, formatWithUnit, kg, kgByReps, loadTotal, toStoredKg, workoutMinutes } from '../../lib/format';
@@ -160,7 +160,8 @@ export default function PostCard({
         accessibilityRole="button"
         accessibilityLabel={author?.display_name ? `Open ${author.display_name}'s profile` : 'Open profile'}
       >
-        <ProfileAvatarMark
+        <CommunityAvatar
+          photo={author?.avatar_photo}
           presetKey={author?.avatar_preset ?? null}
           displayName={author?.display_name ?? ''}
           size={32}

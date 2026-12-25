@@ -3,6 +3,21 @@ import { getActiveBlock } from './database';
 import { appAlert } from '../components/AppAlert';
 import { getBlockStatus } from './mesocycle';
 import { BLOCK_START_SENTENCE, ACTIVATION_MEANING_SENTENCE } from './blockExplain';
+import { planChangeMustWait } from './sync/historyHold';
+
+/**
+ * While a new phone's restore is still bringing the past blocks back, a plan change or a new block is refused
+ * (setActivePlan). Says so, and answers true, when that is the case.
+ */
+export async function saidHistoryIsArriving(userId) {
+  if (!(await planChangeMustWait(userId))) return false;
+  appAlert(
+    'Your data is still arriving',
+    'Volyume uses your past blocks to set up the next one, and they are not all on this phone yet. You can change plan or start a new block once they are. Today shows how it is going.',
+    [{ text: 'Got it', style: 'cancel' }],
+  );
+  return true;
+}
 
 /**
  * D139: the athlete's block position, read exactly the way the mid-block
@@ -51,6 +66,7 @@ export async function confirmPlanSwitchMidBlock(userId, opts = {}) {
   // shared sentence, unchanged.
   const { newPlanName, mode = 'switch', keepBlock = false, blockSentence = BLOCK_START_SENTENCE } = opts;
   if (!userId) return true;
+  if (await saidHistoryIsArriving(userId)) return false;
 
   const status = await readActiveBlockStatus(userId);
   if (!status) return true;

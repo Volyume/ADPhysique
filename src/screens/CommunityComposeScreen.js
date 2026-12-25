@@ -389,6 +389,13 @@ export default function CommunityComposeScreen({ navigation, route }) {
               <View style={styles.preview}>
                 <PostRow item={{ post: previewPost, author: profile, myReaction: false }} last />
               </View>
+              {kind === 'session' ? (
+                <BandBody>
+                  <Type role="detail" tone="muted">
+                    People also see how many sets you did of each exercise, but not the weight or reps of every set.
+                  </Type>
+                </BandBody>
+              ) : null}
             </Band>
             <BandGap />
 

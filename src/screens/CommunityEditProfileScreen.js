@@ -57,6 +57,7 @@ import PlacePicker from '../components/community/PlacePicker';
 import Band, { BandGap, BandBody } from '../components/community/Band';
 import SectionHeader from '../components/community/SectionHeader';
 import EntryRow from '../components/community/EntryRow';
+import ProfilePhotoField from '../components/community/ProfilePhotoField';
 import SkeletonFormBand from '../components/community/SkeletonFormBand';
 import { appAlert } from '../components/AppAlert';
 import { useToast } from '../components/Toast';
@@ -74,6 +75,7 @@ import {
   MAX_DISCIPLINES_PER_PROFILE, isValidHandle, checkHandle, HANDLE_CHANGE_DAYS,
 } from '../lib/community';
 import { RESTRICTION_REFUSALS } from '../lib/community/restriction';
+import { canHavePhoto } from '../lib/community/photo';
 
 const MAX_OTHER_GYMS = 3;
 
@@ -358,7 +360,7 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
   function confirmLeave() {
     appAlert(
       'Leave Community?',
-      'Your profile, posts and follows are deleted. Your training, plans and food diary are not touched.',
+      'Your profile, photo, posts and follows are deleted. Your training, plans and food diary are not touched.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -398,6 +400,14 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
             <SectionHeader title="Avatar" />
             <Band form>
               <BandBody>
+                {canHavePhoto(me) ? (
+                  <ProfilePhotoField
+                    photo={profile.avatar_photo}
+                    presetKey={preset}
+                    displayName={displayName || 'Athlete'}
+                    onChanged={() => refresh(true)}
+                  />
+                ) : null}
                 <View style={styles.presets}>
                   {AVATAR_PRESETS.map((p) => (
                     <Pressable

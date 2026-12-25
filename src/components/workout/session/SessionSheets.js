@@ -16,6 +16,8 @@ import RestReadout from '../RestReadout';
 import Icon from '../../Icon';
 import Press from '../../Press';
 import SearchBar from '../../SearchBar';
+import MatchedName from '../../MatchedName';
+import { designRole } from '../../../styles/designRole';
 import { styleLabelFor } from '../../../lib/exercise/stylePools';
 import { GLOSSARY } from '../../../lib/coachGlossary';
 import { joinSep, plural } from '../../../lib/displayFormat';
@@ -299,6 +301,10 @@ function SessionSheets({
           tag: c.line ? (c.line.startsWith(c.personal?.tag) ? null : c.personal?.tag) : c.personal?.tag,
         }));
       } else if (!swapClosedList || swapUnavailable) rows.push({ kind: 'none', key: 'none' });
+      // Close swaps this person has done lately, under the suggestions as the plan's own swap sheet has them.
+      const recent = swapLibrary?.recent ?? [];
+      if (recent.length) rows.push({ kind: 'head', key: 'h-recent', title: 'Recent' });
+      recent.forEach((e) => { suggested.add(e.id); rows.push({ kind: 'recent', key: `r-${e.id}`, exercise: e, line: exerciseMetaLine(e) }); });
     }
     const all = swapLibrary?.exercises ?? [];
     if (!swapUnavailable && (all.length || swapClosedList)) {
@@ -739,7 +745,9 @@ function SessionSheets({
                   >
                     <ExerciseThumb exercise={ex} />
                     <View style={styles.rowText}>
-                      <Type role="label" tone={why ? 'muted' : 'ink'}>{ex.name}</Type>
+                      {swapQuery.trim() && !why
+                        ? <MatchedName name={ex.name} query={swapQuery} style={designRole('label').style} />
+                        : <Type role="label" tone={why ? 'muted' : 'ink'}>{ex.name}</Type>}
                       {row.tag ? <Type role="detail" tone="muted">{row.tag}</Type> : null}
                       {line ? <Type role="detail" tone="muted">{line}</Type> : null}
                       {row.figure ? <Type role="detail">{row.figure}</Type> : null}

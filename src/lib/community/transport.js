@@ -21,6 +21,11 @@
  *     not determine", which must not switch Community off for someone
  *     whose Keychain was briefly unreadable.
  *
+ * Profile photos (migrate_217) are the one thing that is not an RPC: files in
+ * the private `community-avatars` bucket, whose storage policies ask the server
+ * who may read, add or delete. They go through the same gates, except deleting
+ * your own (see `deleteOwnPhotos`).
+ *
  * Every failure arrives at the caller as a `CommunityError` with a
  * `.code` from `COMMUNITY_ERROR_CODES`, so screens map codes to calm
  * copy and never parse a message string.
@@ -210,9 +215,11 @@ function rethrow(scope, error) {
 export async function callCommunity(name, params = {}) {
   const scope = `Community.${name}`;
   await assertCommunityGates();
+  const viewer = name === 'community_get_me' ? storeUserId() : null;
   try {
     const { data, error } = await client().rpc(name, params);
     if (error) rethrow(scope, error);
+    if (viewer) photoViewer = { userId: viewer, adult: data?.is_minor === false };
     return data;
   } catch (e) {
     rethrow(scope, e);
@@ -239,4 +246,111 @@ export async function invokeCommunityFunction(name, body = {}) {
     rethrow(scope, e);
     return null; // unreachable
   }
+}
+
+export const PHOTO_BUCKET = 'community-avatars';
+const PHOTO_ACCESS_MS = 5 * 60 * 1000;
+
+function photoBucket() {
+  return client().storage.from(PHOTO_BUCKET);
+}
+
+/** Add one of the caller's own photo files. `bytes` is a JPEG. */
+export async function uploadPhoto(path, bytes) {
+  await assertCommunityGates();
+  try {
+    const { error } = await photoBucket().upload(path, bytes.buffer, { contentType: 'image/jpeg', upsert: false });
+    if (error) rethrow('Community.uploadPhoto', error);
+  } catch (e) {
+    rethrow('Community.uploadPhoto', e);
+  }
+}
+
+/** A moderator deletes a reported member's photo file, after clearing it from the profile. */
+export async function deleteReportedPhoto(path) {
+  await assertCommunityGates();
+  const { data, error } = await photoBucket().remove([path]);
+  if (error) rethrow('Community.deleteReportedPhoto', error);
+  return (data ?? []).length > 0;
+}
+
+/**
+ * Delete every photo file of the signed-in person, except `keep`. Not behind the
+ * consent gate: withdrawing consent and deleting the account must still be able
+ * to remove what was shared. Never throws; false means a file may be left, which
+ * nobody else can read once the profile no longer points at it.
+ */
+export async function deleteOwnPhotos(userId, keep = null) {
+  if (!userId) return false;
+  try {
+    const { data, error } = await photoBucket().list(userId);
+    if (error) throw error;
+    const paths = (data ?? []).map((f) => `${userId}/${f.name}`).filter((p) => p !== keep);
+    if (!paths.length) return true;
+    const out = await photoBucket().remove(paths);
+    if (out.error) throw out.error;
+    // A delete the server refuses answers with fewer files, not with an error.
+    return (out.data ?? []).length === paths.length;
+  } catch (e) {
+    if (!looksOffline(e)) logError('Community.deleteOwnPhotos', e);
+    return false;
+  }
+}
+
+let photoViewer = null; // { userId, adult }: what the server last said about this person's age
+
+/**
+ * May the person signed in now be shown photos? Not under 18, and not until the
+ * server has said so in this run of the app: no date of birth reads as under 18.
+ */
+export function photosAllowed() {
+  return photoViewer?.adult === true && photoViewer.userId === storeUserId() && !isSignOutWiping();
+}
+
+let photoAccess = null; // { userId, until, headers }
+let photoAccessJob = null;
+
+function storeUserId() {
+  try {
+    // eslint-disable-next-line global-require
+    const state = require('../../store/useAppStore').default.getState();
+    return state.user?.id ?? state.session?.user?.id ?? null;
+  } catch (_e) {
+    return null;
+  }
+}
+
+/** Get ready to show photos. Every row on a page shares one answer. Throws a CommunityError. */
+export function loadPhotoAccess() {
+  if (!photoAccessJob) {
+    photoAccessJob = (async () => {
+      await assertCommunityGates();
+      if (photoViewer?.userId !== storeUserId()) await callCommunity('community_get_me', {});
+      if (!photosAllowed()) throw new CommunityError('minor_restricted');
+      const { data } = await client().auth.getSession();
+      const session = data?.session;
+      if (!session?.access_token) throw new CommunityError('not_signed_in');
+      photoAccess = {
+        userId: session.user?.id ?? null,
+        until: Math.min(Date.now() + PHOTO_ACCESS_MS, (session.expires_at ?? Infinity) * 1000 - 30000),
+        headers: { Authorization: `Bearer ${session.access_token}`, apikey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY },
+      };
+    })().finally(() => { photoAccessJob = null; });
+  }
+  return photoAccessJob;
+}
+
+/**
+ * What expo-image needs to show one photo, or null until `loadPhotoAccess` has
+ * answered for the person signed in now. The server decides again on every
+ * download whether they may see it.
+ */
+export function photoSource(path) {
+  if (!path || !photoAccess || !photosAllowed()) return null;
+  if (photoAccess.until <= Date.now() || photoAccess.userId !== storeUserId()) return null;
+  return {
+    uri: `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/authenticated/${PHOTO_BUCKET}/${path}`,
+    headers: photoAccess.headers,
+    cacheKey: path,
+  };
 }

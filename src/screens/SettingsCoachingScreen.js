@@ -508,7 +508,7 @@ export default function SettingsCoachingScreen({ navigation, route }) {
             <SettingRow
               icon="pause"
               label={PAUSE_COPY.rowLabel}
-              sub={pause.flagged && pause.standsDownFor ? `${PAUSE_COPY.rowSub} ${PAUSE_COPY.rowStandsDown}` : (isCutPhase(userProfile?.goalPhase) ? PAUSE_COPY.rowSubCut : PAUSE_COPY.rowSub)}
+              sub={pause.flagged && pause.standsDownFor ? `${PAUSE_COPY.rowSub} ${PAUSE_COPY.rowStandsDown}` : `${isCutPhase(userProfile?.goalPhase) ? PAUSE_COPY.rowSubCut : PAUSE_COPY.rowSub} ${PAUSE_COPY.rowSubEnd}`}
               showArrow={false}
               rightElement={
                 <Switch

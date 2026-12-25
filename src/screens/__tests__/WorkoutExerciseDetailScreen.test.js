@@ -460,3 +460,13 @@ describe('the footer and the way back', () => {
     expect(src).not.toMatch(/startRestTimer|stopRestTimer|clearRest/);
   });
 });
+
+describe('the other names under the title', () => {
+  const line = (r) => r.root.findAll((n) => n.props.testID === 'volyume-detail-other-names')[0];
+  test('one quiet line where the exercise has other names, none where it has none', async () => {
+    const named = await mount({ tab: 'guide' }, { exercise: { ...BENCH, aliases: ['Flat Bench Press', 'bench'] } });
+    expect(line(named).props.children).toBe('Also called Flat Bench Press');
+    const bare = await mount({ tab: 'guide' }, { exercise: { ...BENCH, name: 'My Own Lift', isCustom: 1 } });
+    expect(line(bare)).toBeUndefined();
+  });
+});

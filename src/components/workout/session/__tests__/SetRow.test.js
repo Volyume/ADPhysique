@@ -175,7 +175,40 @@ describe('SetRow grid', () => {
     });
   });
 
-  test.each([['logged'], ['next'], ['pending']])('%s: fields are outlined boxes (1 dp outline colour, secondary radius, paper, 44 dp)', (state) => {
+  // RE-PINNED (hands-on comparison, 25 Dec 2026: a set not reached yet looked as ready to type into as the live one): the
+  // pending row's fields keep the box's size and corner but take the quiet outline and no fill of their own.
+  test('pending: the fields are the same boxes in the quiet outline, unfilled', () => {
+    const tree = render({ check: 'pending', wells: { weight: 70, reps: 8, state: 'pending' } });
+    ['Set 2 weight', 'Set 2 reps'].forEach((label) => {
+      const box = flat(one(byLabel(tree, label)).props.style);
+      expect(box.borderWidth).toBe(1);
+      expect(box.borderColor).toBe(pv.color.outlineQuiet);
+      expect(box.backgroundColor).toBe('transparent');
+      expect(box.borderRadius).toBe(pv.round.secondary);
+      expect(box.minHeight).toBe(44);
+    });
+  });
+
+  test('only the live set carries the amber outline round the whole row, laid over it so nothing moves', () => {
+    const outline = (check) => render({ check, wells: { weight: 70, reps: 8, state: check } }).root
+      .findAll((n) => typeof n.type === 'string' && n.props.testID === 'volyume-live-outline');
+    expect(outline('logged')).toHaveLength(0);
+    expect(outline('pending')).toHaveLength(0);
+    const [live] = outline('next');
+    expect(flat(live.props.style)).toMatchObject({ position: 'absolute', borderColor: pv.color.amberGraphic, borderWidth: 2 });
+    expect(live.props.pointerEvents).toBe('none');
+  });
+
+  test('numbers that would be a record carry the mark before the tick, in words that say "would"; a logged record is unchanged', () => {
+    const ahead = render({ check: 'next', wouldRecord: true, wells: { weight: 70, reps: 8, state: 'next' } });
+    const mark = one(ahead.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'volyume-record-ahead'));
+    expect(mark.props.accessibilityLabel).toBe('Set 2 would be a personal best');
+    const done = render({ check: 'logged', record: true, wouldRecord: true, wells: { weight: 70, reps: 8, state: 'logged' } });
+    expect(done.root.findAll((n) => n.props.testID === 'volyume-record-ahead')).toHaveLength(0);
+    expect(done.root.findAll((n) => n.props.testID === 'volyume-record-flag').length).toBeGreaterThan(0);
+  });
+
+  test.each([['logged'], ['next']])('%s: fields are outlined boxes (1 dp outline colour, secondary radius, paper, 44 dp)', (state) => {
     const tree = render({ check: state, wells: { weight: 70, reps: 8, state } });
     ['Set 2 weight', 'Set 2 reps'].forEach((label) => {
       const box = flat(one(byLabel(tree, label)).props.style);

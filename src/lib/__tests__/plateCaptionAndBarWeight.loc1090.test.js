@@ -14,7 +14,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { plateCaption, plateGap } from '../plateCaption';
+import { plateCaption, plateGap, nearestLoad } from '../plateCaption';
 import { normaliseBarWeightKg, warmupRamp } from '../warmupRamp';
 
 const read = (rel) => fs.readFileSync(path.resolve(__dirname, '../../', rel), 'utf8');
@@ -64,6 +64,14 @@ describe('plateCaption (F-173)', () => {
       expect(20 + 2 * perSide).toBeCloseTo(w, 6);
     }
   });
+});
+
+test('nearestLoad is the weight the line names, as a number, and null wherever the line is', () => {
+  expect(nearestLoad(61, 20).load).toBe(60);
+  expect(nearestLoad(62, 20).load).toBe(62.5);
+  expect(nearestLoad(62, 20, 'kg', { atMost: true }).load).toBe(60);
+  expect(nearestLoad(137, 45, 'lbs').load).toBe(135);
+  expect(nearestLoad(60, 20)).toBeNull();
 });
 
 describe('plateGap in a recovery week (25 Dec 2026)', () => {

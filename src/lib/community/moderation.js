@@ -12,7 +12,7 @@
  * behind spam.
  */
 
-import { callCommunity, CommunityError } from './transport';
+import { callCommunity, CommunityError, deleteReportedPhoto } from './transport';
 import { REPORT_REASONS, REPORT_DETAIL_MAX, cleanOptionalText } from './validation';
 
 export const DEFAULT_PAGE_SIZE = 30;
@@ -20,6 +20,8 @@ export const DEFAULT_PAGE_SIZE = 30;
 export const MODERATION_ACTIONS = Object.freeze([
   'dismiss', 'hide_content', 'unhide_content', 'delete_content',
   'restrict_account', 'unrestrict_account', 'suspend_account', 'unsuspend_account',
+  // migrate_217: a report on a profile, or on anything a member shared, covers their photo.
+  'remove_photo',
 ]);
 
 /** `message` joins the list with the discovery campaign (blueprint
@@ -80,12 +82,16 @@ export async function moderationQueue(status = 'open', { cursor = null, limit = 
  * @param {string} reportId
  * @param {string} action one of MODERATION_ACTIONS
  * @param {string|null} note
+ * @param {string|null} photo the reported member's photo path, for 'remove_photo'
  */
-export async function moderate(reportId, action, note = null) {
+export async function moderate(reportId, action, note = null, photo = null) {
   if (!MODERATION_ACTIONS.includes(action)) {
     throw new CommunityError('invalid_input');
   }
-  return callCommunity('community_moderate', {
+  const out = await callCommunity('community_moderate', {
     _report_id: reportId, _action: action, _note: note,
   });
+  // The profile no longer shows it; the file itself goes as well when it can.
+  if (action === 'remove_photo' && photo) await deleteReportedPhoto(photo).catch(() => {});
+  return out;
 }

@@ -120,6 +120,7 @@ export const SETTINGS_SEARCH_INDEX = [
   { id: 'biological-sex', label: 'Biological sex', words: 'male female gender calorie', route: 'SettingsProfile', where: 'Profile', icon: 'male-female-outline' },
   { id: 'help', label: 'Help and FAQ', words: 'help and faq help & faq questions answers support', route: 'SettingsFaq', where: 'Help and about', icon: 'help-circle-outline' },
   { id: 'feedback', label: 'Send feedback', words: 'tell suggestion bug problem contact', route: 'SettingsAbout', where: 'Help and about', icon: 'chatbubble-ellipses-outline' },
+  { id: 'email-us', label: 'Email us', words: 'email mail support contact write help', route: 'SettingsAbout', where: 'Help and about', icon: 'mail-outline' },
   { id: 'rate', label: 'Rate Volyume', words: 'review store stars', route: 'SettingsAbout', where: 'Help and about', icon: 'star-outline' },
   { id: 'credits', label: 'Credits', words: 'open food facts attribution licences', route: 'Credits', where: 'Help and about', icon: 'information-circle-outline' },
   { id: 'version', label: 'App version', words: 'build number about', route: 'SettingsAbout', where: 'Help and about', icon: 'information-circle-outline' },

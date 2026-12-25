@@ -1,5 +1,5 @@
 import * as FileSystem from 'expo-file-system/legacy';
-import { copyPhotoStrippingExif } from './progressPhotos';
+import { base64ToBytes, copyPhotoStrippingExif, stripJpegExifBytes } from './progressPhotos';
 
 const BASE_DIR = `${FileSystem.documentDirectory}profile_avatars/`;
 
@@ -62,4 +62,55 @@ export async function wipeProfileAvatarsForUser(userId) {
     throw new Error('Profile avatar residue remains after wipe');
   }
   return true;
+}
+
+/** The side of a photo sent to Community, in pixels: sharp at the largest size it is drawn. */
+export const SHARED_AVATAR_SIDE = 256;
+
+/**
+ * Let the person pick a picture and crop it to a square.
+ * @returns {Promise<string|null>} its uri, or null when they changed their mind
+ * @throws when this phone has no picker
+ */
+export async function pickSquarePhoto() {
+  // eslint-disable-next-line global-require
+  const ImagePicker = require('expo-image-picker');
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ImagePicker.MediaTypeOptions?.Images ?? 'Images',
+    allowsEditing: true,
+    aspect: [1, 1],
+    quality: 0.8,
+  });
+  return result.canceled ? null : (result.assets?.[0]?.uri ?? null);
+}
+
+/**
+ * A picture made ready to leave the phone: cut to its centre square whatever the
+ * cropper gave back, 256 pixels a side, JPEG, with every EXIF field (place and
+ * camera included) taken out.
+ * @returns {Promise<Uint8Array>}
+ */
+export async function squareAvatarBytes(uri) {
+  // eslint-disable-next-line global-require
+  const { manipulateAsync, SaveFormat } = require('expo-image-manipulator');
+  const made = [];
+  try {
+    // The first pass turns the picture upright, so its width and height are the ones to cut from.
+    const upright = await manipulateAsync(uri, [], { compress: 1, format: SaveFormat.JPEG });
+    made.push(upright.uri);
+    const side = Math.min(upright.width, upright.height);
+    if (!(side > 0)) throw new Error('The picture has no size');
+    const small = await manipulateAsync(upright.uri, [
+      { crop: { originX: Math.floor((upright.width - side) / 2), originY: Math.floor((upright.height - side) / 2), width: side, height: side } },
+      { resize: { width: SHARED_AVATAR_SIDE, height: SHARED_AVATAR_SIDE } },
+    ], { compress: 0.8, format: SaveFormat.JPEG });
+    made.push(small.uri);
+    const bytes = base64ToBytes(await FileSystem.readAsStringAsync(small.uri, { encoding: FileSystem.EncodingType.Base64 }));
+    if (bytes.length < 4 || bytes[0] !== 0xFF || bytes[1] !== 0xD8) throw new Error('The picture did not become a JPEG');
+    // A copy of exactly these bytes, so its buffer holds nothing else when it is sent.
+    return Uint8Array.from(stripJpegExifBytes(bytes));
+  } finally {
+    await Promise.all(made.filter((f) => f && f !== uri)
+      .map((f) => FileSystem.deleteAsync(f, { idempotent: true }).catch(() => {})));
+  }
 }

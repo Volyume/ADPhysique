@@ -173,3 +173,18 @@ describe('RoutineDetailScreen swap sheet: quiet line + capability-aware empty st
     expect(modalBlock).toContain("{swapNarrowedCount > 0 ? 'No close matches within your limitations.' : 'No close matches yet.'}");
   });
 });
+
+describe('RoutineDetailScreen swap sheet: a plan check never leaves a short list, and Recent sits under the suggestions', () => {
+  test('the list is topped up after the structure filter, from the ranking with the person\'s own limits', () => {
+    expect(ROUTINE_DETAIL).toContain('const wide = intent ? rankPersonalised(intent, wideRanked, { fromExerciseId: exercise?.id, routineId }) : wideRanked;');
+    const filtered = ROUTINE_DETAIL.indexOf('ordered = ordered.filter((c) => allowed(c.exercise));');
+    const filled = ROUTINE_DETAIL.indexOf('ordered = topUpSuggestions({ original: exercise, offered: ordered, wide, allowed, limit: 12 });');
+    expect(filtered).toBeGreaterThan(-1);
+    expect(filled).toBeGreaterThan(filtered);
+  });
+  test('Recent asks the plan check last, and follows the suggestions in the one list', () => {
+    expect(ROUTINE_DETAIL).toContain('allowed: planAllows,');
+    expect(ROUTINE_DETAIL).not.toContain('.filter(planAllows)');
+    expect(ROUTINE_DETAIL).toContain("data={swapRecent.length ? [...swapCandidates, { heading: 'Recent' }, ...swapRecent] : swapCandidates}");
+  });
+});
