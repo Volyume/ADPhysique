@@ -13478,3 +13478,29 @@ The Community Join screen stands as it is after leaving first run.
 1. It is the screen everyone already uses; no wording is added to it.
 2. Stated plainly, because the outcome differs from the old first run: an adult who joins on the Join screen has "finished workouts are posted when you finish them, to people who follow you" ON by default (founder order 2026-09-22), shown on the switch row before Create profile and confirmed by a one-time line afterwards with "Change who sees this". A person who joined in the old first-run step posted nothing until they turned it on (D254). Under 18, or an age that cannot be read: sharing starts off and the profile is followers only, as before.
 3. Calm mode or an open wellbeing flag still holds automatic posting, as before.
+
+## D307 (2026-12-25, lead's ruling)
+
+One phrase for added sets, and the Coach tab reads the decision screen's own rule.
+
+1. Added sets read "N more sets for each muscle that can take them" (one: "1 more set for each muscle that can take it") on the decision screen, the Coach tab, Coaching history and Block review.
+2. What the training card shows is decided in one shared pure helper, used by the screen and the tab, so the two cannot drift.
+3. The tab's "Targets unchanged" stays as a one-line summary of the screen's two lines.
+4. Words and display only: no engine condition, threshold or figure changes.
+
+## D308 (2026-12-25, lead's ruling)
+
+Send to AI's message depends on when the workout was done.
+
+1. Done today: the text is unchanged.
+2. Another day, nothing trained since: "this workout", one line with its age, and the next session from the engine's own function with the real gap.
+3. Trained since: no forward-looking lines, one line saying what came next has already happened, and the closing question asks only how well the workout did what it was meant to do.
+4. The engine is read, not changed.
+
+## D309 (2026-12-25, lead's ruling)
+
+Every server function call names the project's EU region.
+
+1. The data rule is EU only. A call with no region runs in the one nearest the caller, so a person outside Europe could have had a request handled outside the EU.
+2. Every call takes the region from one constant, and a guard test fails if a call is added without it.
+3. Proven by tests and by the installed client library supporting the option. Not something to see on a device.

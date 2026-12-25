@@ -2,6 +2,22 @@
 
 Everything the cloud session held that was not already in the repo is in this folder. Nothing here is live code.
 
+## 25 December 2026, later
+
+**State of main:** `46f019969` (every server function call names the EU region) is on main. `31bc83df7` (the Coach
+tab's decision line) and `d41514ba5` (Send to AI on a workout not done today) land on main with these lines; check
+`git ls-remote origin main` before relying on them. This replaces the "State of main" line in the section below.
+
+**It adds:** the Coach tab says what the decision screen says, with one phrase for added sets; Send to AI's message
+depends on when the workout was done; EU region on every function call. Evidence `docs/ux-review.md` 3.16; phone steps
+`docs/DEVICE-CHECKLIST-4.6.md` 325 onwards; rulings D307 to D309.
+
+**Seen:** the first two on the Android emulator, on a clean build of those commits. Not seen: sets added with a
+recovery week next, a plan that climbs by itself, anything on an iPhone.
+
+**Owed:** next, the Coaching history week that shows "More sets" beside "Training sets stay the same". The rest is in
+`docs/TASKBOARD.md`, "NINTH PASS".
+
 ## 25 December 2026
 
 **State of main:** `d489a49b` (the 24 December evening landing below is on it). This landing sits in the working tree on

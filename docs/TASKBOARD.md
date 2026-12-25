@@ -720,3 +720,24 @@ Also owed:
 - [ ] Training week step: the dropdown's muted field label sits beside bold question labels; decide one treatment for that step
 - [ ] Under-18 Community behaviour after the first-run change: tests and code only, not seen on a device
 - [ ] First run is 22 taps against a standard of 20; training style default needs the founder (item 50)
+
+## NINTH PASS 2026-12-25 (Coach tab decision line, Send to AI on an older workout, EU region)
+
+`31bc83df7` and `d41514ba5` land on main with this block; `46f019969` is already on main. D307 to D309. Evidence
+docs/ux-review.md 3.16, checklist 325 onwards. Nothing seen on an iPhone.
+
+- [x] Coach tab's decision line says what the decision screen says; one phrase for added sets; three explanations reworded
+- [x] Send to AI tells the truth about a workout that was not done today (three cases)
+- [x] Every server function call names the EU region, with a guard test
+
+Owed:
+- [ ] Coaching history: one week (two check-ins recorded in it) shows a ticked "More sets" row, a reason about training carrying on as planned, and a "Training sets stay the same" row together (being fixed next)
+- [ ] The take-sets-out explanation still says "each muscle group"
+- [ ] "Recovery is excellent" / "recovery is strong" still in the block copy and the Methodology screen
+- [ ] Sets added with a recovery week next, and a plan that climbs by itself: not seen on a device (15 mounted tests only)
+- [ ] Send to AI: the hand-off to the share sheet took over six seconds on the emulator with no busy state on the row; a tap elsewhere meanwhile let the sheet appear over another tab
+- [ ] Send to AI: a weight lifted lighter than the plan is only noted as the person's choice when the first set was typed by hand
+- [ ] Send to AI: a change of plan since the workout is not detected
+- [ ] iPhone: neither screen change has been seen on one
+
+Kept on purpose, not owed: the Coach tab's "Targets unchanged" is a one-line summary of the screen's two lines.

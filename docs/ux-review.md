@@ -745,6 +745,43 @@ body weight turned on the address is plain and the message is only copied. No er
 really fills is unverified on both kinds of phone; a web page actually receiving the text; ChatGPT and Gemini reading the
 message; Gemini past its "Update your Google app" screen; anything on iPhone.
 
+### 3.16 Ninth pass, 25 December 2026: the Coach tab's decision line, Send to AI on an older workout
+
+Two commits, `31bc83df7` and `d41514ba5`. "Seen" means seen on the Android emulator, on a clean build of exactly these
+commits. Nothing was sent to any app and nothing was seen on an iPhone. Phone steps: checklist 325 onwards. A cold
+start of that build loads Today.
+
+**The Coach tab's decision line.** No rival is named for this.
+
+| Found | Changed | Evidence |
+| --- | --- | --- |
+| Before the decision screen had been opened, and always in Manual mode, the Coach tab could say "Add N sets to each muscle group" when the decision screen offered no such change (a recovery week that wins, or a plan that climbs by itself) | One shared pure helper decides what the training card shows, used by both the screen and the tab. Words and display only: no engine condition, threshold or figure changed | Seen, in "Ask me first" and in Manual (which adds its own "these are suggestions" note): the card reads "Plan kept as it is", "Latest weekly review · 24 Dec", "Targets unchanged", and the decision it opens reads "Sets stay the same" and "Calorie target stays the same". The two cases with added sets: 15 mounted tests only |
+| "To each muscle group" was not exact where sets were added | "N more sets for each muscle that can take them" on the decision screen and Coach tab (led by "Next week:"), Coaching history and Block review | Coaching history seen: rows read "1 more set for each muscle that can take it" and no row says "muscle group". The rest not seen with sets added |
+| Three explanations said "your lifts are going up" or "recovery is excellent", though they show whenever neither training nor recovery points to holding back | Reworded to say that | No sighting is recorded for this pass |
+
+**Send to AI on a workout that was not done today.** No rival is named for this.
+
+| Found | Changed | Evidence |
+| --- | --- | --- |
+| Send to AI is offered on every past workout, but the message called each one "today" and gave no age | Three cases. Done today: the text is unchanged. Another day, nothing trained since: "this workout" throughout and one line with its age | Seen, read from the text copied from Android's share sheet: a Legs workout from 18 December read "This workout was 7 days ago." and did not say "today" |
+| The next session was worked out as if it always came a week later, so a month on it could name a weight the coach would no longer give | It comes from the engine's own function with the real gap. The engine is read, not changed | Tests: proven against a direct engine call from 7 to 100 days. The same Legs workout read "What comes next: full training returns after this lighter spell. This session does not lower my targets." |
+| An old recovery week still promised that full training returns although later workouts were done | Trained since: no forward-looking lines, one line saying what came next has already happened, and the closing question asks only how well the workout did what it was meant to do | Seen: a Pull workout from 25 November read "This workout was 30 days ago.", had no Next lines, said "I have trained since this workout, so what came next has already happened." and did not say "today" |
+
+**Found, not fixed.**
+
+- Coaching history showed one week (two check-ins recorded in it) with a ticked "More sets" row, a reason about training
+  carrying on as planned, and a "Training sets stay the same" row together (being fixed next).
+- The take-sets-out explanation still says "each muscle group".
+- The block copy and the Methodology screen still say "Recovery is excellent" or "recovery is strong".
+- The tab's one line "Targets unchanged" sums up the screen's two lines. Kept on purpose.
+- The hand-off to the share sheet took over six seconds on the emulator with no busy state on the row. A tap elsewhere
+  meanwhile let the sheet appear over another tab.
+- A weight lifted lighter than the plan is only noted as the person's choice when the first set was typed by hand.
+- A change of plan since the workout is not detected.
+
+**Not seen or not tested.** A week where sets are added with a recovery week next, and a plan that climbs by itself (15
+mounted tests only); anything on iPhone.
+
 ## 4. Journeys
 
 Six core journeys are now walked end to end by the render harness
@@ -1154,6 +1191,8 @@ starting weight). Workout logger "Speed" stays **P**: the tick speed was measure
 iPhone cell changes.
 
 After the eighth pass (3.15): no cell changes on the strength of it.
+
+After the ninth pass (3.16): no cell changes on the strength of it.
 
 What the E cells rest on: a new account taken from Welcome through consent, setup and the first workout, food and
 weigh-in; a lived-in account used across all five tabs for a day's worth of logging; an audit of every prompt,
