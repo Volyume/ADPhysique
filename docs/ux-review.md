@@ -811,6 +811,9 @@ and invites questions a line cannot settle.
   Volume screen has no such group over two and four weeks; Traps and Side delts are shaded Low on the figure and have
   no row; Forearms, Adductors, Neck and Tibialis sit under "No sets". The legend still reads "Low, Steady, Growing,
   Very high, No sets, You". The latest review shows no volume lists on the test account.
+- Also landed with this pass (D312, founder approved): a concerning Wellbeing check score can no longer be lost to a
+  restore, a second phone, a profile edit, a restart or a sign-out. Proved by tests and on the local database, with the
+  released build's writes replayed against the new cloud rule. Not seen on a device: it needs two phones.
 - Found, not fixed: the Volume screen says "1 workout left" in a week with none logged, and the range bars carry an
   unexplained tick at the far right.
 

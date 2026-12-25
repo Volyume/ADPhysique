@@ -13522,3 +13522,13 @@ A muscle in the lowest weekly volume band is left off every per-muscle list.
 2. No row, no group and no band words for it on the workout summary, the Volume screen, the check-in review or the muscle detail. One filter decides it everywhere.
 3. Thresholds, counting and the judgement are unchanged. The body figure keeps its "Low" shade.
 4. A planned muscle with no sets yet sits under "No sets", so it never vanishes before its first set (lead's ruling).
+
+## D312 (2026-12-25, founder approved)
+
+A concerning Wellbeing check score is never lost or lowered except by the person finishing the check again.
+
+1. The answer carries the time it was given. One rule decides which answer stands wherever it is written: the later answer wins; when only one has a time it wins if it is later than the other copy's last edit; otherwise the higher score wins; a missing score never replaces a real one.
+2. Migration 213 enforces the same rule in the cloud for every app version. It was applied on 2026-12-25 after two independent reviews on the local stack, which replayed the released build's writes against it: none errors and none loses a score.
+3. After a push of a concerning score the app reads it back. A lower score in the cloud counts as a failed push, so sign-out does not wipe the phone while the cloud is wrong.
+4. Accepted: a person on the released build who finishes the check again with a lower score keeps the higher one in the cloud until they update and finish it again. A phone whose clock is more than ten minutes slow can have sign-out held until its clock catches up; "Sign out anyway" still works.
+5. Each change is more protective than before. Thresholds, questions and wording of the check are untouched.

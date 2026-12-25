@@ -752,3 +752,4 @@ onwards. Nothing seen on an iPhone.
 - [ ] Volume screen says "1 workout left" in a week with none logged
 - [ ] Unexplained tick at the far right of the Volume screen's range bars
 - [ ] Coaching history: an earlier applied calorie change is not listed when a later check-in that week has none
+- [x] Concerning Wellbeing check score can no longer be lost (D312; migration 213 applied 2026-12-25); checklist 342 and 343 not yet run on a device
