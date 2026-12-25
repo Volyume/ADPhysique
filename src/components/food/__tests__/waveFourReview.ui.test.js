@@ -100,6 +100,11 @@ describe('FoodDetailSheet with fixedMacros (item 3)', () => {
     expect(summary.props.accessibilityLabel).toBe('350 calories, 10 grams protein, 40 grams carbs, 12 grams fat');
   });
 
+  test('a four-figure energy is grouped as the synced block on the diary groups it', () => {
+    const { tree } = renderSheet({ food: standIn('Cronometer'), initialQuantityG: 0, fixedMacros: { ...fixed, kcal: 1781 } });
+    expect(textOf(tree)).toContain('1,781\u00a0kcal');
+  });
+
   test('a note edit saves with quantityG undefined and no amount warning', async () => {
     const { tree, props } = renderSheet({ food: standIn('Breakfast, from MyFitnessPal'), initialQuantityG: 0, initialNote: 'Breakfast, from MyFitnessPal', fixedMacros: fixed });
     act(() => tree.root.findAll((n) => n.props.accessibilityLabel === 'Note, optional' && typeof n.props.onChangeText === 'function')[0]

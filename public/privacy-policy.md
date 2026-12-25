@@ -1,7 +1,7 @@
 # Volyume Privacy Policy
 
 **Effective date:** 26 September 2026
-**Last updated:** 22 December 2026
+**Last updated:** 25 December 2026
 
 This policy explains what Volyume collects, why, how it is stored, and how to delete it. Volyume is a training and nutrition self-coaching tool. Your health data stays private: it is never shown to other people, used for advertising or sold. Community, where you can follow other lifters and share your workouts, is optional, and section 5 explains what it shares.
 
@@ -40,6 +40,8 @@ Local data is stored on your device. Your sign-in details use secure device stor
 
 Cloud-backed account data is stored in secure cloud storage in Dublin, Ireland, locked to your account so only you, and the team supporting your account when needed, can see it. Progress photo, scan image and workout video files are not cloud-synced by Volyume.
 
+One feature works differently. When the app puts some of your coach's notes into sentences, the request is handled by Cloudflare and may be processed outside the UK and EU. Cloudflare does not keep it after the answer is returned. You can switch this off in Settings under coaching ("Coach's words").
+
 ## 5. Community
 
 Community is optional. Nothing you log is shown to other people unless you join it.
@@ -73,6 +75,7 @@ We use a small number of processors to run the app:
 | Expo push | Push notification delivery | Device push token |
 | Resend (sends from Ireland, records kept in the United States under the standard contract clauses) | Sending the news emails | Your email address and the email itself |
 | Open Food Facts / USDA FoodData Central | Food lookup data | Search terms and barcode values only |
+| Cloudflare | Putting some of your coach's notes into sentences (Ask your coach, the note on a finished workout, the weekly review, a plan change) | Your coach's notes about your training and the question you tap. Never your name, email address, body weight, food or health data |
 
 We do not pass data to advertising networks or third-party analytics providers.
 

@@ -691,3 +691,35 @@ describe('Train under the redesign: one full-width Start workout, never a pair t
     expect(findLabelledRows(tree, /^View full plan$/)).toHaveLength(1);
   });
 });
+
+// The owner, 25 Dec 2026: the restore line left Today; Train says which workout was updated, on its own row.
+describe('Train: a workout updated by its last session says so on its row', () => {
+  const snap = require('../../lib/routineVersionSnapshot');
+  const db = () => trainDb({
+    getRoutineById: async (id) => ({ id, programmeId: null }),
+    getAllRoutineExerciseCounts: async () => ({ r3: 6, r4: 5 }),
+  });
+  async function mountWithSnapshot(prepare) {
+    useAppStore.setState(USER);
+    applyFixture({ db: db() });
+    withPosition(planPosition());
+    withAdvice(CONTINUE_ADVICE());
+    await snap.saveSnapshot('u1', snap.buildSnapshot({ routineId: 'r3', rows: [] }));
+    await prepare?.();
+    return (await mountTrain({})).tree;
+  }
+
+  test('only that row carries "Updated last time", in the row\'s own sub line', async () => {
+    const tree = await mountWithSnapshot();
+    const subs = hostNodes(tree, (n) => n.type === 'Text' && [].concat(n.props.children).join('').includes('Updated last time'))
+      .map((n) => [].concat(n.props.children).join(''));
+    expect(subs).toEqual(['Next workout · 6 exercises · Updated last time']);
+    // Restore is not on Train: it is on the workout's own screen, which the row opens.
+    expect(flattenText(tree)).not.toContain('Restore previous');
+  });
+
+  test('the line goes once that workout has been started since the update', async () => {
+    const tree = await mountWithSnapshot(() => snap.markSnapshotStarted('u1', 'r3'));
+    expect(flattenText(tree)).not.toContain('Updated last time');
+  });
+});

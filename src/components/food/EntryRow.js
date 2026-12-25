@@ -10,7 +10,7 @@ import { formatEnergy, energyUnitLabel, toEnergy } from '../../lib/format';
 import useAppStore from '../../store/useAppStore';
 import * as haptics from '../../lib/haptics';
 import { displayFoodNote } from '../../lib/food/entryNote';
-import { syncRowLine, isSyncRef } from '../../lib/food/trackerSync/sources';
+import { syncRowLine, isSyncRef, syncedRowName } from '../../lib/food/trackerSync/sources';
 import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 import { plural } from '../../lib/displayFormat';
 
@@ -19,6 +19,9 @@ const pv = redesignTokens;
 export function friendlyFoodName(entry) {
   if (entry?._name && typeof entry._name === 'string') return entry._name;
   const ref = entry?.food_ref ?? '';
+  // A tracker's unnamed group reads as the tracker, never "Meal".
+  const synced = syncedRowName(entry);
+  if (synced) return synced;
   // D230 R20: a quick add has no food to name it, so its note IS its name.
   if (ref.startsWith('quick:')) return displayFoodNote(entry?.note) ?? 'Quick add';
   if (ref.startsWith('custom:')) return 'Custom food';
@@ -146,9 +149,7 @@ export function EntryRow({
       accessibilityHint={selectionMode || readOnly ? undefined : 'Press and hold to select several entries.'}
     >
       {selectionMode ? (
-        <View style={[styles.checkbox, { borderColor: selected ? t.colors.primaryFill : t.colors.border, backgroundColor: selected ? t.colors.primaryFill : 'transparent' }]}>
-          {selected ? <Icon name="check" role="inline" color={t.colors.onPrimary} /> : null}
-        </View>
+        <SelectionBox selected={selected} />
       ) : null}
       <View style={styles.entryMain}>
         <View style={[styles.line, stacked && styles.lineStacked]}>
@@ -162,18 +163,29 @@ export function EntryRow({
       </View>
       {/* A row that opens something carries a chevron (operability review fault 8). In select mode the tick
           circle on the left is the mark, so the chevron gives way; a view-only row opens nothing. */}
-      {!selectionMode && !readOnly ? <View style={styles.chevron}><Icon name="chevron" role="inline" color={t.colors.textMuted} /></View> : null}
+      {!selectionMode && !readOnly ? <RowChevron /> : null}
     </Press>
   );
 }
 
-export function SwipeableEntryRow({
-  entry, onEdit, onDelete,
-  selectionMode = false, selected = false, onLongPress, onToggleSelect,
-  readOnly = false,
-  mealLabel = null,
-  figuresWithheld = false,
-}) {
+/** The mark a diary row carries when a tap opens something. */
+export function RowChevron() {
+  const t = useTheme();
+  return <View style={styles.chevron}><Icon name="chevron" role="inline" color={t.colors.textMuted} /></View>;
+}
+
+/** The multi-select tick box on a diary row. */
+export function SelectionBox({ selected }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.checkbox, { borderColor: selected ? t.colors.primaryFill : t.colors.border, backgroundColor: selected ? t.colors.primaryFill : 'transparent' }]}>
+      {selected ? <Icon name="check" role="inline" color={t.colors.onPrimary} /> : null}
+    </View>
+  );
+}
+
+/** Swipe to delete around a diary row. `children` gets the same delete for the row's screen-reader action. */
+export function SwipeToDelete({ entry, onDelete, enabled, children }) {
   const t = useTheme();
   const ref = useRef(null);
   const renderRightActions = useCallback(() => (
@@ -193,21 +205,37 @@ export function SwipeableEntryRow({
       overshootRight={false}
       rightThreshold={48}
       // E10 read-only lapse views: swipe-to-delete is a write; disabled entirely.
-      enabled={!selectionMode && !readOnly}
+      enabled={enabled}
     >
-      <EntryRow
-        entry={entry}
-        onEdit={onEdit}
-        selectionMode={selectionMode}
-        selected={selected}
-        onLongPress={onLongPress}
-        onToggleSelect={onToggleSelect}
-        readOnly={readOnly}
-        mealLabel={mealLabel}
-        figuresWithheld={figuresWithheld}
-        onAccessibilityDelete={() => onDelete?.(entry, () => ref.current?.close?.())}
-      />
+      {children(() => onDelete?.(entry, () => ref.current?.close?.()))}
     </Swipeable>
+  );
+}
+
+export function SwipeableEntryRow({
+  entry, onEdit, onDelete,
+  selectionMode = false, selected = false, onLongPress, onToggleSelect,
+  readOnly = false,
+  mealLabel = null,
+  figuresWithheld = false,
+}) {
+  return (
+    <SwipeToDelete entry={entry} onDelete={onDelete} enabled={!selectionMode && !readOnly}>
+      {(remove) => (
+        <EntryRow
+          entry={entry}
+          onEdit={onEdit}
+          selectionMode={selectionMode}
+          selected={selected}
+          onLongPress={onLongPress}
+          onToggleSelect={onToggleSelect}
+          readOnly={readOnly}
+          mealLabel={mealLabel}
+          figuresWithheld={figuresWithheld}
+          onAccessibilityDelete={remove}
+        />
+      )}
+    </SwipeToDelete>
   );
 }
 

@@ -43,8 +43,7 @@ re-verified before reuse if the app has been updated since this date.
 - **What is and is not AI in Volyume, because a blanket "no AI" line is
   FALSE and would be easy to disprove.** The COACHING ENGINE contains no
   model of any kind: no LLM, no generative step, no randomness (verified
-  2026-08-25, zero references to any LLM provider anywhere in `src/` or
-  `modules/`), so the weekly decision cannot hallucinate a number or invent
+  2026-08-25), so the weekly decision cannot hallucinate a number or invent
   a reason. But the app DOES ship a neural network: Progress Scan runs
   MediaPipe Selfie Segmentation on-device through TFLite
   (`assets/ml/selfie_segmentation_v2.tflite`,
@@ -52,10 +51,28 @@ re-verified before reuse if the app has been updated since this date.
   fallback) to find the body outline in the user's own photo. It is a
   vision segmentation model, not a generative one.
   COPY RULE: never write "no AI", "AI-free" or similar about the product as
-  a whole. Scope the claim to the decision: no language model is involved
+  a whole. The approved phrases (founder, 25 December 2026) are "No AI
+  decisions" (the short claim) and "not AI-driven" (where a description is
+  needed). Scope the claim to the decision: no language model is involved
   in the weekly call, so nothing about it is generated. This is the same
   conclusion CLAIMS-STANDARDS section 6 reaches, with the reason now
   recorded.
+- **Coach's words, including Ask your coach (built and on in the code; not in any released build yet).** In Ask your coach a person taps one of up to
+  four listed questions; nothing is typed. A language model also puts three other
+  things into sentences: a coach's note on a finished workout, an opening
+  paragraph on the weekly review and a line explaining a plan change. The person
+  picks the Coach's voice (Straight, Encouraging, Strict; Strict is not offered
+  under Calmer coaching or a safety state). The model is Gemma, Google's open
+  model, run on Cloudflare's own machines (Workers AI, free tier). Cloudflare
+  states zero data retention for it and does not say where a request is
+  processed, so it may be outside the EU (founder approved, this feature only).
+  Sent: the coach's own notes about the person's training and the tapped
+  question. Never their name, email address, body weight, food or health data.
+  A one-time notice explains this before anything is sent, with "Turn this off",
+  and a "Coach's words" switch sits in coaching settings. Limits: 20 questions
+  and 35 notes a person a month, 2,000 a month across the app. The model decides
+  nothing, writes no figures and cannot change a plan. These features are closed
+  wherever the safety system withholds figures, Calmer coaching included.
 - Onboarding delivers value before the first workout: it builds the training
   plan, sets calorie/macro targets, shows the rationale for those targets,
   supports meal planning, sets the first check-in date, and establishes the

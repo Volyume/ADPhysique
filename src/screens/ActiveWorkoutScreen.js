@@ -196,6 +196,7 @@ import useExerciseNote from '../hooks/useExerciseNote';
 import { getNotificationPermissionStatus, requestNotificationPermissions } from '../lib/notifications/permissions';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import FeatureSeen from '../components/FeatureSeen';
+import useSessionVersionNotice from '../hooks/useSessionVersionNotice';
 import { joinDot, kgByReps, unitLabel } from '../lib/format';
 
 // FQ-3 (D96): rir defaults to NULL. The per-set RIR picker is permanently
@@ -734,6 +735,18 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     }
     return () => { cancelled = true; };
   }, [activeWorkout?.id, activeWorkout?.routineId]);
+  // One-off: this saved workout was updated by an earlier session. Restoring from here is offered only before any
+  // set is logged, and changes the saved workout alone: the running session is never rebuilt under the lifter.
+  const versionNotice = useSessionVersionNotice({
+    userId: user?.id,
+    routineId: activeWorkout?.routineId ?? null,
+    routineName: routineTitle,
+    hasLoggedSet: loggedSets.length > 0 || workoutExercises.some((e) => (e?.sets?.length ?? 0) > 0),
+    canRestore: () => {
+      const live = useAppStore.getState();
+      return live.activeWorkout?.id === activeWorkout?.id && !(live.workoutExercises ?? []).some((e) => (e?.sets?.length ?? 0) > 0);
+    },
+  });
   const sessionTitle = (() => {
     const names = workoutExercises.map((e) => e?.exercise?.name).filter(Boolean);
     if (routineTitle && routineTitle.trim()) return routineTitle.trim();
@@ -5401,6 +5414,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // new-routine route. Routine writes carry structure, never achieved numbers.
   async function offerRoutineStructureSave(allSets, slots) {
     if (!user?.id || !activeWorkout?.id) return;
+    // The previous version was restored while this session was open: its exercises are the version the lifter
+    // just rejected, so nothing from it is offered back to the saved workout.
+    if (useAppStore.getState().activeWorkout?.restoredPreviousVersion) return;
     const routineId = activeWorkout.routineId ?? null;
     let routine = null;
     let rows = [];
@@ -7788,6 +7804,18 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
               keeps the slot id and changes the exercise, so it still resets. */}
           <View key={`${currentEntry?.routineExercise?.id ?? currentExerciseIndex}-${exercise?.id ?? 'none'}`} onLayout={handleActiveSectionLayout} style={styles.focus}>
           {canAddWarmups || warmupQueued ? <FeatureSeen feature="warmup_chip" /> : null}
+
+          {/* Inside the scroll, under the pinned header, so the header never moves when it goes. */}
+          {versionNotice.visible ? (
+            <Notice
+              testID="logger-version-notice"
+              text="This is the version you updated last time."
+              actions={[
+                { label: 'Restore previous', onPress: versionNotice.askRestore, accessibilityLabel: 'Restore previous version' },
+                { label: 'Dismiss', onPress: versionNotice.dismiss, accessibilityLabel: 'Dismiss this notice' },
+              ]}
+            />
+          ) : null}
 
           {/* D43 S2: the "N notes" accordion is retired. Content-labelled
               chips (StatusStrip) replace it -- Deload, Superset, Coach note,

@@ -31,17 +31,24 @@
  */
 import { create, act } from 'react-test-renderer';
 
+// "Ask your coach" is on by default (the owner, 25 Dec 2026); its own tests give the person an age, and the kill-switch
+// test turns it off.
+let mockAskCoachOn = true;
+let mockUserProfile = {};
+let mockSavedProfile = null;
+let mockLatestWorkout = 'w1';
+jest.mock('../../lib/askCoach/config', () => ({ get ASK_COACH_ENABLED() { return mockAskCoachOn; }, get COACH_NOTE_ENABLED() { return mockAskCoachOn; } }));
 jest.mock('zustand/react/shallow', () => ({ useShallow: (fn) => fn }));
 jest.mock('../../store/useAppStore', () => ({
   __esModule: true,
-  default: jest.fn((selector) => selector({
+  default: Object.assign(jest.fn((selector) => selector({
     user: { id: 'u1' },
     units: 'kg',
-    userProfile: {},
+    userProfile: mockUserProfile,
     session: { user: { id: 'u1' } },
     hasUnseenCoachChange: false,
     accessibility: { reduceMotion: true },
-  })),
+  })), { getState: () => ({ user: { id: 'u1' }, userProfile: mockUserProfile }) }), // "Ask your coach" reads it at the check
 }));
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -105,6 +112,9 @@ jest.mock('../../lib/database', () => ({
   getRoutineWorkoutTonnages: jest.fn(),
   getRoutineById: jest.fn(),
   getWorkoutById: jest.fn(),
+  getUserBodyProfile: jest.fn(async () => mockSavedProfile),
+  getMorningWeights: jest.fn(async () => []),
+  getLatestCompletedWorkoutId: jest.fn(async () => mockLatestWorkout),
   getOpenEdPatternFlag: jest.fn(),
   getSessionConstraintEffect: jest.fn(),
   getWorkoutSetsForWorkout: jest.fn(),
@@ -410,6 +420,33 @@ describe('F-234: loading, failure and an empty session are three different state
     expect(tree.root.findAll((n) => n.props?.accessibilityLabel === 'Loading').length).toBeGreaterThan(0);
     expect(text(tree)).not.toContain('No sets logged');
     expect(text(tree)).not.toMatch(/Could not load/);
+  });
+
+  // Emulator pass, 25 Dec 2026: the comparison arrived after the page was drawn and pushed "Your sets" down.
+  test('nothing of the page is drawn until its reads are in, and "Send to AI" already has its place under "Done"', async () => {
+    let arrive;
+    database.getWorkoutSetsForWorkout.mockReturnValue(new Promise((r) => { arrive = r; }));
+    const { tree } = await renderScreen(pastParams());
+    expect(text(tree)).not.toContain('Your sets');
+    expect(text(tree)).not.toContain('Send to AI');
+    expect(text(tree)).toContain('Done');
+    expect(tree.root.findAll((n) => n.props?.testID === 'summary-ask-feedback-place' && typeof n.type === 'string')).toHaveLength(1);
+    await act(async () => { arrive([]); });
+    await flush();
+    expect(text(tree)).toContain('Your sets');
+  });
+
+  test('a read that never answers holds the page no longer than the screen waits for anything else', async () => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+    try {
+      database.getWorkoutSetsForWorkout.mockReturnValue(new Promise(() => {}));
+      const { tree } = await renderScreen(pastParams());
+      expect(text(tree)).not.toContain('Your sets');
+      await act(async () => { jest.advanceTimersByTime(1500); });
+      expect(text(tree)).toContain('Your sets');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('a failed load says so calmly, offers Try again, and the retry loads the sets', async () => {
@@ -1092,5 +1129,150 @@ describe('"Send to AI": its own action under Share workout, absent whenever the 
     setUp({ sets: SETS.slice(0, 2) });
     const { tree } = await renderScreen(pastParams({ workingSetCount: 0 }));
     expect(byLabel(tree, ASK)).toHaveLength(0);
+  });
+});
+
+describe('"Ask your coach" (25 Dec 2026): a row under the sets, absent whenever it may not be asked', () => {
+  const ROW = /^Ask your coach/;
+  const row = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && ROW.test(n.props?.accessibilityLabel ?? '') && typeof n.props.onPress === 'function');
+  const freshParams = () => pastParams({ readOnly: false, exerciseData: [{ exerciseId: 'bench', name: 'Bench Press', exerciseType: 'weight_reps', loggedSets: [SETS[2]] }] });
+  const both = [['a past workout', () => pastParams()], ['a fresh finish', freshParams]];
+  const AskCoachSheet = require('../../components/AskCoachSheet').default;
+
+  beforeEach(() => { mockUserProfile = { age: 30 }; });
+  afterEach(() => { mockAskCoachOn = true; mockUserProfile = {}; mockSavedProfile = null; mockLatestWorkout = 'w1'; });
+
+  test.each(both)('%s: under "Your sets", and it opens the sheet for this workout', async (_name, params) => {
+    const { tree } = await renderScreen(params());
+    const all = text(tree);
+    expect(all).toContain('Why these weights, and what comes next.');
+    expect(all.indexOf('Ask your coach')).toBeGreaterThan(all.indexOf('Your sets'));
+    expect(tree.root.findByType(AskCoachSheet).props).toMatchObject({ visible: false, surface: 'summary', userId: 'u1', request: { workoutId: 'w1' } });
+    const opened = jest.spyOn(require('../../lib/askCoach/client'), 'openAskCoach').mockResolvedValue({ candidates: [] });
+    await act(async () => { row(tree)[0].props.onPress(); });
+    await flush();
+    expect(opened).toHaveBeenCalledWith(expect.objectContaining({ surface: 'summary', userId: 'u1' }));
+    expect(tree.root.findByType(AskCoachSheet).props.visible).toBe(true);
+    opened.mockRestore();
+  });
+
+  const absent = async (params) => {
+    const { tree } = await renderScreen(params);
+    expect(text(tree)).toContain('Done');
+    expect(row(tree)).toHaveLength(0);
+    expect(tree.root.findAllByType(AskCoachSheet)).toHaveLength(0);
+  };
+
+  test.each(both)('%s: the kill switch (EXPO_PUBLIC_ASK_COACH=0): no row, no sheet, and its code is never called', async (_name, params) => {
+    const client = require('../../lib/askCoach/client');
+    const spies = ['mayAskCoach', 'openAskCoach', 'askCoach'].map((name) => jest.spyOn(client, name));
+    try {
+      mockAskCoachOn = false;
+      await absent(params());
+      for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spies.forEach((spy) => spy.mockRestore());
+    }
+  });
+
+  test.each([
+    ['calm mode', { wellbeing: 'calm' }],
+    ['an open wellbeing flag', { edFlag: { id: 'f1' } }],
+    ['a safety read that failed', { wellbeingFails: true }],
+  ])('%s: absent', async (_name, state) => {
+    for (const [, params] of both) {
+      setUp(state);
+      await absent(params());
+    }
+  });
+
+  test.each([['no age on record', {}], ['under 18', { age: 16 }]])('%s: absent', async (_name, profile) => {
+    mockUserProfile = profile;
+    await absent(pastParams());
+  });
+
+  test('a workout with only warm-ups: absent', async () => {
+    setUp({ sets: SETS.slice(0, 2) });
+    await absent(pastParams({ workingSetCount: 0 }));
+  });
+
+  // "Next time" on an older workout is a decision later workouts have overtaken.
+  test.each(both)('%s that is not the latest finished one: absent', async (_name, params) => {
+    mockLatestWorkout = 'w2';
+    await absent(params());
+  });
+
+  // The sheet would close on them, so the row never shows, though the profile in memory has no score.
+  test('a positive screening score held only in the saved profile: absent', async () => {
+    mockSavedProfile = { scoffScore: 2 };
+    await absent(pastParams());
+  });
+});
+
+describe('the coach\'s note (25 Dec 2026): words at the top, and nothing else moves', () => {
+  const WORDS = 'You did every planned set. Your coach is holding the bar while your reps build.';
+  const notes = () => require('../../lib/askCoach/coachText');
+  const freshParams = () => pastParams({ readOnly: false, exerciseData: [{ exerciseId: 'bench', name: 'Bench Press', exerciseType: 'weight_reps', loggedSets: [SETS[2]] }] });
+  let spy;
+  // What an earlier read found, so the note has its place at first draw.
+  let peek;
+  const found = (out) => ({ slot: Promise.resolve(out ? { words: out.words, headline: 'Bench Press: held.' } : null), result: Promise.resolve(out) });
+  const answers = (out) => {
+    peek = jest.spyOn(notes(), 'peekCoachSlot').mockReturnValue(out ? { words: out.words, headline: 'Bench Press: held.' } : null);
+    return jest.spyOn(notes(), 'openCoachText').mockImplementation(() => found(out));
+  };
+  beforeEach(() => { mockUserProfile = { age: 30 }; mockAskCoachOn = true; });
+  afterEach(() => { spy.mockRestore(); peek.mockRestore(); mockUserProfile = {}; mockAskCoachOn = true; });
+
+  test.each([['a past workout', () => pastParams()], ['a fresh finish', freshParams]])('%s: with no note the summary is exactly the summary with the switch off', async (_name, params) => {
+    spy = answers(null);
+    const without = text((await renderScreen(params())).tree);
+    mockAskCoachOn = false;
+    setUp();
+    const off = text((await renderScreen(params())).tree);
+    // The one other thing the switch removes is the "Ask your coach" row.
+    expect(without.replace('Ask your coach\nWhy these weights, and what comes next.\n', '')).toBe(off);
+  });
+
+  test('a note is drawn as the coach\'s words: no heading, icon or word about how it was made', async () => {
+    spy = answers({ words: WORDS, stored: true });
+    const { tree } = await renderScreen(pastParams());
+    await flush();
+    const note = tree.root.findAll((n) => n.props?.testID === 'summary-coach-note' && typeof n.type !== 'string');
+    expect(note.length).toBeGreaterThan(0);
+    const inside = note[0].findAll((n) => typeof n.type === 'string' && typeof n.props.children === 'string').map((n) => n.props.children);
+    expect(inside).toEqual([WORDS]);
+    expect(note[0].findAll((n) => typeof n.props?.name === 'string')).toHaveLength(0);
+    expect(inside.join(' ')).not.toMatch(/\bAI\b|\bmodel\b|generated/i);
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ kind: 'note', userId: 'u1', id: 'w1' }));
+  });
+
+  test('nothing read before: no place on this visit, and nothing is put in later', async () => {
+    spy = answers({ words: WORDS, stored: true });
+    peek.mockReturnValue(null);
+    const { tree } = await renderScreen(pastParams());
+    await flush();
+    expect(spy).toHaveBeenCalled();
+    expect(text(tree)).not.toContain(WORDS);
+  });
+
+  test('a fresh finish: its place may come from memory, the notice is never put up, and nothing is asked twice', async () => {
+    spy = answers({ words: WORDS, stored: true });
+    const { tree } = await renderScreen(freshParams());
+    await flush();
+    expect(peek).toHaveBeenCalledWith('u1', 'note', 'w1', { hasSets: true });
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ ask: false, once: true }));
+    expect(text(tree)).toContain(WORDS);
+  });
+
+  test('calm mode: not even asked for', async () => {
+    spy = answers({ words: WORDS, stored: true });
+    setUp({ wellbeing: 'calm' });
+    const { tree } = await renderScreen(pastParams());
+    await flush();
+    expect(spy).not.toHaveBeenCalled();
+    expect(text(tree)).not.toContain(WORDS);
+    // Not even the empty place an earlier read would have left.
+    expect(tree.root.findAll((n) => n.props?.testID === 'coach-words-place')).toHaveLength(0);
   });
 });

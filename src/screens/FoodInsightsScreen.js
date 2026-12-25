@@ -280,20 +280,24 @@ export default function FoodInsightsScreen({ navigation, route }) {
 
   const adherence = useMemo(() => {
     if (!targets) return null;
-    let kcalDays = 0, pDays = 0, cDays = 0, fDays = 0, fibreDays = 0, logged = 0;
+    let kcalDays = 0, pDays = 0, cDays = 0, fDays = 0, fibreDays = 0, logged = 0, macroDays = 0;
     for (const d of days) {
       const r = rollupByDate.get(d);
       if (!r || r.entries_count === 0) continue;
       logged++;
       const day = dayTargets(d);
       if (within(r.kcal_total, day.targetKcal, ADHERENCE_TOLERANCE.kcal)) kcalDays++;
-      if (within(r.protein_g, targets.proteinG, ADHERENCE_TOLERANCE.protein)) pDays++;
-      if (within(r.carbs_g, day.carbsG, ADHERENCE_TOLERANCE.carbs)) cDays++;
-      if (within(r.fat_g, targets.fatG, ADHERENCE_TOLERANCE.fat)) fDays++;
-      // Fibre is "more is fine": a day counts at or above the aim, no ceiling.
-      if ((r.fibre_g ?? 0) >= FIBRE_AIM_G) fibreDays++;
+      // Calories-only tracker food: that day's protein, carbs, fat and fibre are unknown, so it is not counted for them.
+      if (!r.calories_only_ref) {
+        macroDays++;
+        if (within(r.protein_g, targets.proteinG, ADHERENCE_TOLERANCE.protein)) pDays++;
+        if (within(r.carbs_g, day.carbsG, ADHERENCE_TOLERANCE.carbs)) cDays++;
+        if (within(r.fat_g, targets.fatG, ADHERENCE_TOLERANCE.fat)) fDays++;
+        // Fibre is "more is fine": a day counts at or above the aim, no ceiling.
+        if ((r.fibre_g ?? 0) >= FIBRE_AIM_G) fibreDays++;
+      }
     }
-    return { kcalDays, pDays, cDays, fDays, fibreDays, logged };
+    return { kcalDays, pDays, cDays, fDays, fibreDays, logged, macroDays };
   }, [days, rollupByDate, targets, dayTargets]);
 
   // Nutrient averages (build gap #18): factual mean grams/day of each tracked
@@ -303,7 +307,10 @@ export default function FoodInsightsScreen({ navigation, route }) {
   // sodium/sugar, and micronutrients are decision-gated).
   const nutrientAverages = useMemo(() => {
     const windowRollups = days.map((d) => fullByDate.get(d)).filter(Boolean);
-    return summariseNutrients(windowRollups);
+    const all = summariseNutrients(windowRollups);
+    // Protein, carbs, fat and fibre average over the days that have macros.
+    const macros = summariseNutrients(windowRollups.filter((r) => !r.calories_only_ref));
+    return { days: all.days, macroDays: macros.days, avg: macros.avg };
   }, [days, fullByDate]);
 
   // Campaign 17B job 7. Every figure below this point is drawn from the days
@@ -363,7 +370,7 @@ export default function FoodInsightsScreen({ navigation, route }) {
   // Protein-grams-over-time line (same pattern, reusing the chart). Logged days
   // only; faint flat rule at the protein target.
   const proteinLine = useMemo(
-    () => loggedDayLine(days, rollupByDate, (r) => r.protein_g, weekLabel),
+    () => loggedDayLine(days.filter((d) => !rollupByDate.get(d)?.calories_only_ref), rollupByDate, (r) => r.protein_g, weekLabel),
     [days, rollupByDate],
   );
 
@@ -638,13 +645,13 @@ export default function FoodInsightsScreen({ navigation, route }) {
             (F-289): below the days the diary needs before it can say anything
             the count is not drawn (one logged day read "0 of 1"); the card then
             stands only for its chart. */}
-        {adherence && adherence.logged > 0 && (!quiet || proteinLine.length >= 2) && (!early || proteinLine.length >= 2) ? (
+        {adherence && adherence.macroDays > 0 && (!quiet || proteinLine.length >= 2) && (!early || proteinLine.length >= 2) ? (
           <Block heading={<BlockHeading>Protein</BlockHeading>}>
             {/* Quiet (D228 item 2, tier c): the hit count goes; the grams
                 over time and the target line stay. */}
             {quiet || early ? null : (
               <Type role="label">
-                You hit your protein on {adherence.pDays} of {adherence.logged} {adherence.logged === 1 ? 'day' : 'days'} you logged.
+                You hit your protein on {adherence.pDays} of {adherence.macroDays} {adherence.macroDays === 1 ? 'day' : 'days'} {adherence.macroDays < adherence.logged ? 'with macros' : 'you logged'}.
               </Type>
             )}
             {/* Protein grams over time (reuses the calorie-trend chart pattern):
@@ -702,16 +709,29 @@ export default function FoodInsightsScreen({ navigation, route }) {
           ) : adherence && adherence.logged > 0 ? (
             <>
               <AdherenceRow label="Calories" hit={adherence.kcalDays}  total={adherence.logged} />
-              <AdherenceRow label="Protein"  hit={adherence.pDays}     total={adherence.logged} />
-              <AdherenceRow label="Carbs"    hit={adherence.cDays}     total={adherence.logged} />
-              <AdherenceRow label="Fat"      hit={adherence.fDays}     total={adherence.logged} />
-              <AdherenceRow label="Fibre"    hit={adherence.fibreDays} total={adherence.logged} />
+              {adherence.macroDays > 0 ? (
+                <>
+                  <AdherenceRow label="Protein"  hit={adherence.pDays}     total={adherence.macroDays} />
+                  <AdherenceRow label="Carbs"    hit={adherence.cDays}     total={adherence.macroDays} />
+                  <AdherenceRow label="Fat"      hit={adherence.fDays}     total={adherence.macroDays} />
+                  <AdherenceRow label="Fibre"    hit={adherence.fibreDays} total={adherence.macroDays} />
+                </>
+              ) : null}
               <Type role="detail" tone="muted" style={styles.tight}>
                 Out of {adherence.logged} {adherence.logged === 1 ? 'day' : 'days'} logged.
               </Type>
-              <Type role="detail" tone="muted" style={styles.tight}>
-                Fibre counts on days you reached {FIBRE_AIM_G} g or more. More is fine.
-              </Type>
+              {adherence.macroDays < adherence.logged ? (
+                <Type role="detail" tone="muted" style={styles.tight}>
+                  {adherence.macroDays === 0
+                    ? 'Your tracker sent calories only, so there are no protein, carbs, fat or fibre counts.'
+                    : `Protein, carbs, fat and fibre from ${adherence.macroDays} ${adherence.macroDays === 1 ? 'day' : 'days'} with macros.`}
+                </Type>
+              ) : null}
+              {adherence.macroDays > 0 ? (
+                <Type role="detail" tone="muted" style={styles.tight}>
+                  Fibre counts on days you reached {FIBRE_AIM_G} g or more. More is fine.
+                </Type>
+              ) : null}
             </>
           ) : (
             <View style={styles.emptyActionStack}>
@@ -757,6 +777,13 @@ export default function FoodInsightsScreen({ navigation, route }) {
                   Average over {nutrientAverages.days} full {nutrientAverages.days === 1 ? 'day' : 'days'} logged.
                 </Type>
               )}
+              {nutrientAverages.macroDays < nutrientAverages.days ? (
+                <Type role="detail" tone="muted" style={styles.tight}>
+                  {nutrientAverages.macroDays === 0
+                    ? 'Your tracker sent calories only, so there is no protein average.'
+                    : `Protein, carbs, fat and fibre from ${nutrientAverages.macroDays} ${nutrientAverages.macroDays === 1 ? 'day' : 'days'} with macros.`}
+                </Type>
+              ) : null}
             </>
           ) : (
             <Type role="sub" tone="muted">

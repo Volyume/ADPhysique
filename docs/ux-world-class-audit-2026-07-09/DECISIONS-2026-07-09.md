@@ -13532,3 +13532,47 @@ A concerning Wellbeing check score is never lost or lowered except by the person
 3. After a push of a concerning score the app reads it back. A lower score in the cloud counts as a failed push, so sign-out does not wipe the phone while the cloud is wrong.
 4. Accepted: a person on the released build who finishes the check again with a lower score keeps the higher one in the cloud until they update and finish it again. A phone whose clock is more than ten minutes slow can have sign-out held until its clock catches up; "Sign out anyway" still works.
 5. Each change is more protective than before. Thresholds, questions and wording of the check are untouched.
+
+## D313 (2026-12-25, founder's rulings)
+
+The coach's words features: a language model puts some of the coach's notes into sentences, and only that.
+
+1. Four places: answers to ready-made questions in Ask your coach (nothing is typed; up to four listed questions), a coach's note on a finished workout, an opening paragraph on the weekly review, and a line explaining a plan change. The person picks the Coach's voice: Straight, Encouraging or Strict.
+2. Enhance, do not replace: the engine's text and figures stay as they are, with the words above or beside them. Build trust: no chat box, no AI look, and checking lines that name what the coach really did.
+3. Caps: 20 questions and 35 notes a person a month, 2,000 a month across the app.
+4. The service is Cloudflare Workers AI, free tier, model Gemma. Cloudflare states zero data retention and does not say where a request is processed, so it may be outside the EU. Approved for this feature only. Sent: the coach's own notes about the person's training and the tapped question; never name, email address, body weight, food or health data.
+5. A one-time notice explains this before anything is sent, with "Turn this off"; coaching settings carry a "Coach's words" switch.
+6. The product is described as "No AI decisions" and "not AI-driven", never a blanket "no AI".
+7. Voice logging is removed from the plans.
+8. The privacy policy's 30 days' notice of a new processor is not waited for, because the app has no real active users yet. The policy's wording of that promise is unchanged.
+9. In the code and on by default; not in any released build yet.
+
+## D314 (2026-12-25, lead's rulings)
+
+How the coach's words stay safe.
+
+1. The model's text carries no figures. Figures are shown only in the coach's own sentences.
+2. Two gates before anything is shown: a check in code, then a second model call that judges the text.
+3. Any failure of a text nobody asked for (the workout note, the review opening, plan-change words) is silent: the screen draws as before. A tapped question says plainly that there is no answer and, where it has them, shows the coach's own notes.
+4. Each unasked text is requested once and stored on the phone. A stored text is not reworded when the voice changes.
+5. "Strict" is not offered under Calmer coaching or a safety state. Where the safety system withholds figures, the features are closed altogether.
+
+## D315 (2026-12-25, founder's rulings)
+
+Food synced from a tracker.
+
+1. A finished day that has food synced from Cronometer or MyFitnessPal always counts as a fully logged day for the coach, whatever its size or number of meals. Before, a day needed three meals or 60% of the calorie target. Days with only Volyume-logged food keep the old rule.
+2. The weekly check-in's pre-filled food answer and its "N of 7 days" count use finished days only, not today's unfinished day. Four finished days plus today still pre-fills, as before.
+3. Food sent with calories but no macros shows protein, carbs and fat as not sent by the tracker, never as 0 g, on Today, the Nutrition tab, the by-meal sheet and Food insights (including fibre).
+4. Safety: the eating-disorder detector's input is never less cautious than before these rulings. An answer the app pre-filled is saved as "no" if either the finished-days reading or the previous every-logged-day reading says "no"; an answer the person taps is saved as tapped. No safety threshold, average, wording or screener code changed.
+5. Known and accepted for now: in a week where today's part-day is the only low day, the check-in can show "Hit your target" as the pre-fill while the saved answer reads "Off target" when reopened. Listed on the taskboard.
+
+## D316 (2026-12-25, lead's rulings)
+
+How tracker food, restoring a workout and tracker setup work.
+
+1. Synced food is its own block above Meal 1 on the Nutrition tab, one per tracker, titled with the tracker's name, with calories, macros and (on the phone that synced it) "Synced from Apple Health" or "Synced from Health Connect" and the time. The numbered meals hold only food logged in Volyume. Day totals are unchanged. The tracker's name replaces "Meal" in the delete message, saved meals, copies, the by-meal breakdown and the CSV and PDF exports.
+2. Copy yesterday and Copy to today skip a followed tracker's food, and are not offered when that is all there is.
+3. Today refreshes its Nutrition row when food is written while it is on screen.
+4. "Restore previous version" leaves the Today tab (founder's request). The Train row says "Updated last time"; restore lives on the workout's own screen; the logger shows a one-off notice under its header that goes for good on dismiss, on a logged set or on restore. Restoring from inside a started workout changes the saved workout only, and finishing that session does not offer to update the workout again.
+5. The Tracker sync screen asks which tracker first, then gives numbered steps for that tracker and phone, a waiting state, a checklist of likely causes when nothing arrives, and one line on when Volyume checks. No button opens the other app. The other apps' menu names came from their public help and are not yet checked on real devices.

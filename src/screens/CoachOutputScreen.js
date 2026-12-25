@@ -37,6 +37,10 @@ import { intakePatternReason } from '../lib/bestCoach/weekdayPatterns';
 import { frequencyLine } from '../lib/bestCoach/trainedFrequency';
 import { recoveryLinkLine } from '../lib/bestCoach/sixCheckins';
 import { isCompletedCoachDecision } from '../lib/coachDecision';
+import CoachWords from '../components/CoachWords';
+import useCoachText from '../hooks/useCoachText';
+import { COACH_CHANGE_ENABLED, COACH_REVIEW_ENABLED } from '../lib/askCoach/config';
+import { changeFacts, reviewFacts } from '../lib/askCoach/coachText';
 import { COACH_OUTPUT_VIEWED_KEY_FOR, COACH_OFFERED_APPLY_KEY_FOR } from '../lib/home/unseenCoachChange';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -494,6 +498,8 @@ function TrainingNextWeekCard({
   // block's own recovery week instead of calling both "your recovery week".
   currentRecoveryState = null,
   rampLine = null,
+  // The coach's words on a change already applied (25 Dec 2026), or null.
+  coachLine = null,
   eyebrow = null, footer = null,
 }) {
   const signal = output.volumeSignal ?? 0;
@@ -638,6 +644,7 @@ function TrainingNextWeekCard({
           ) : null}
         </>
       )}
+      <CoachWords words={coachLine} lines={3} testID="coach-change-words" />
     </DecisionPanel>
   );
 }
@@ -2047,9 +2054,20 @@ export default function CoachOutputScreen({ navigation, route }) {
             weekAvg = weekIntake?.avgKcal ?? null;
           } catch (_) { /* leave null; mapCals keeps a neutral off-target */ }
         }
+        // A saved 'no' whose finished days are under target reads 'under', whatever a day in progress adds.
+        let weekRows = [];
+        if (ci.weekStart && ci.calsAdherence === 'no') {
+          try {
+            weekRows = await require('../lib/food/db').getRollupsForRange(
+              user.id, localDayKey(ci.weekStart), localDayKey(ci.weekStart + 6 * 86400000),
+            );
+          } catch (_) { /* the average above still stands */ }
+        }
         return {
           energy: ci.energyScore ?? null,
-          adherence: mapCals(ci.calsAdherence, weekAvg),
+          adherence: require('../lib/checkinDerive').detectorCalsReading({
+            stored: ci.calsAdherence, mapped: mapCals(ci.calsAdherence, weekAvg), rollups: weekRows, targetKcal: nutrition?.targetKcal,
+          }),
           hasCheckin: true,
           // Food data presence is best-judged at the check-in row:
           // hasFoodData true when calsAdherence was tracked.
@@ -2916,6 +2934,25 @@ export default function CoachOutputScreen({ navigation, route }) {
   // goBack onto the WeeklyCheckIn screen just submitted), so both read as
   // one consistent "back" across every state of this screen.
 
+  // The coach's own words (25 Dec 2026), each asked for once. Closed states are read again inside; every card below is
+  // as it was, with or without them.
+  const coachTextReady = !loading && !!output?.hasEnoughData && !safety.suppressed && !calmMode;
+  const coachReview = useCoachText(COACH_REVIEW_ENABLED && coachTextReady, {
+    kind: 'review',
+    userId: user?.id,
+    units,
+    id: output ? `${output.weekStart}|${output.deloadSuggested ? 'd' : ''}${output.volumeSignal ?? 0}` : null,
+    load: () => reviewFacts({ userId: user.id, output, profile: userProfile }),
+  }, { ready: !loading, waits: true });
+  const changeKind = ['deload', 'training'].find((k) => output && isApplied(output, k));
+  const coachChange = useCoachText(COACH_CHANGE_ENABLED && coachTextReady && !!changeKind, {
+    kind: 'change',
+    userId: user?.id,
+    units,
+    id: changeKind ? `${output.weekStart}|${changeKind}` : null,
+    load: () => changeFacts({ userId: user.id, output }),
+  }, { ready: !loading, waits: true, keptOnly: true });
+
   // ── Setup gate (founder brief 2026-10-19) ─────────────────────────────────
   if (!coachingSetUp) {
     return (
@@ -2939,7 +2976,8 @@ export default function CoachOutputScreen({ navigation, route }) {
   }
 
   // ── Loading state ──────────────────────────────────────────────────────────
-  if (loading) {
+  // Held, too, for the one local read that says whether the coach's words have a place, so none arrives under a drawn page.
+  if (loading || coachReview.pending || coachChange.pending) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
         <Page header={<BackHeader title="Coaching decision" onBack={handleClose} />}>
@@ -3409,6 +3447,7 @@ export default function CoachOutputScreen({ navigation, route }) {
       eyebrow={zones.heroKind === 'training' ? decisionEyebrow : null}
       footer={zones.heroKind === 'training' ? decisionFooter : null}
       navigation={navigation}
+      coachLine={coachChange.words}
     />
   );
   const nutritionCardEl = (
@@ -3578,6 +3617,8 @@ export default function CoachOutputScreen({ navigation, route }) {
         {openingLine ? (
           <Type role="body" testID="coach-opening-line">{openingLine}</Type>
         ) : null}
+
+        <CoachWords {...coachReview} lines={4} testID="coach-review-words" />
 
         {/* 1. THE DECISION. One panel in the approved Decision frame. A change
             week's hero adjustment card carries the same eyebrow and footer;

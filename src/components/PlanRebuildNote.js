@@ -22,6 +22,8 @@ import useTheme from '../hooks/useTheme';
 import Card from './Card';
 import Button from './Button';
 import { getPlanRebuildNote, dismissPlanRebuildNote } from '../lib/planRebuild';
+import CoachWords from './CoachWords';
+import usePlanChangeWords from '../hooks/usePlanChangeWords';
 
 export default function PlanRebuildNote({ userId, reloadKey = null }) {
   const t = useTheme();
@@ -39,12 +41,15 @@ export default function PlanRebuildNote({ userId, reloadKey = null }) {
     return () => { alive = false; };
   }, [userId, reloadKey]);
 
+  const coachWords = usePlanChangeWords(userId, note, { waits: true });
+
   const dismiss = useCallback(() => {
     setNote(null);
     dismissPlanRebuildNote(userId).catch(() => {}); // best-effort: the card is gone for this view either way
   }, [userId]);
 
-  if (!note) return null;
+  // Drawn once, with the coach's words already known or absent.
+  if (!note || coachWords.pending) return null;
   return (
     <Card style={styles.card} accessibilityLabel={`${note.title}. ${note.subtitle}.`}>
       <View style={styles.head}>
@@ -56,6 +61,7 @@ export default function PlanRebuildNote({ userId, reloadKey = null }) {
           <Text style={[styles.subtitle, { color: t.colors.textSecondary }]}>{note.subtitle}</Text>
         </View>
       </View>
+      <CoachWords words={coachWords.words} lines={3} testID="plan-change-words" />
       <View style={styles.lines}>
         {note.lines.map((line) => (
           <Text key={line.id} style={[styles.line, { color: t.colors.textSecondary }]}>{line.text}</Text>

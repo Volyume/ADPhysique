@@ -916,6 +916,17 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
     }
   });
 
+  // Founder ruling 2026-12-25: calories-only tracker food has unknown protein, not none.
+  test('the Nutrition row says when the tracker sent no protein', async () => {
+    useAppStore.setState(PRO_USER);
+    trainingFixture({ getNutritionTargets: async () => TARGETS, getRollupForDay: async () => ({ kcal_total: 1250, calories_only_ref: 'quick:sync:cronometer' }) });
+    const { tree } = await mountHome({});
+    expect(rowText(foodRow(tree))).toBe('Nutrition|1,150 kcal left. Protein not sent by Cronometer|Log food');
+    TestRenderer.act(() => { tree.unmount(); });
+    currentTree = null;
+    restoreFixture();
+  });
+
   test('the Nutrition row shows the calories remaining, the Nutrition tab\'s own figure (and withholds it under an open flag, as the Diary does: s2 / F-257)', async () => {
     for (const flag of [false, true]) {
       useAppStore.setState(PRO_USER);
@@ -927,6 +938,24 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
       currentTree = null;
       restoreFixture();
     }
+  });
+
+  // Owner, 25 Dec 2026: Today and Nutrition showed different figures. A tracker sync writes food while Today is on
+  // screen; the Diary listens to the food lane's change feed, and so must this row, with no focus and no reload.
+  test('food written while Today is on screen reaches the Nutrition row', async () => {
+    useAppStore.setState(PRO_USER);
+    let logged = 1250;
+    trainingFixture({ getNutritionTargets: async () => TARGETS, getRollupForDay: async () => ({ kcal_total: logged }) });
+    const { tree } = await mountHome({});
+    expect(rowText(foodRow(tree))).toContain('1,150 kcal');
+    logged = 2000;
+    const { notifyDiaryChanges } = require('../../lib/food/db');
+    const { todayLocalKey } = require('../../lib/dayKey');
+    await TestRenderer.act(async () => {
+      notifyDiaryChanges(PRO_USER.user.id, [todayLocalKey()]);
+      await new Promise((r) => setTimeout(r, 300));
+    });
+    expect(rowText(foodRow(tree))).toContain('400 kcal');
   });
 
   // ux-review item 42 (founder 24 Dec 2026): the loaders run in the render the focus effect was made in, so a Wellbeing

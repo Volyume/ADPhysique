@@ -13,6 +13,8 @@ describe('changed Edge functions enforce actual streamed body limits', () => {
     // community-notify takes a three-field body and nothing else, so it gets
     // the same tight bound as partner-cheer.
     ['community-notify', '4096'],
+    // Its cap is the app's own constant (askCoach/limits.js, 12 KB).
+    ['coach-question', 'MAX_BODY_BYTES'],
   ])('%s uses the shared bounded reader (%s bytes)', (name, bound) => {
     const source = read(name);
     expect(source).toContain('readBoundedJson');

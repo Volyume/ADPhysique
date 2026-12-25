@@ -26,6 +26,7 @@ import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import useAppStore from '../store/useAppStore';
 import { track } from '../lib/engineTelemetry';
+import { ASK_COACH_ENABLED } from '../lib/askCoach/config';
 import CollapsibleSection from '../components/CollapsibleSection';
 import BackHeader from '../components/BackHeader';
 import Page from '../components/Page';
@@ -37,6 +38,12 @@ import Card from '../components/Card';
 // first section below carries what the coach reads (F-138: the old paragraph
 // repeated that section word for word).
 const INTRO = 'How your coach reads your week and decides what changes, what stays the same, and why.';
+
+// Said plainly, where the page explains who decides (the owner, 25 Dec 2026).
+const WORDS_PARAGRAPH =
+  'Your coach makes every decision from fixed rules. To put some of its notes into plain sentences, the app sends ' +
+  'those notes, and no personal details, to a language model run by Cloudflare. It cannot change your plan. You can ' +
+  'turn this off in Coaching settings.';
 
 // Collapsible sections. Each opens with the rule and closes with the
 // mechanism (the "why the rule works", not just what it is).
@@ -192,6 +199,10 @@ export default function MethodologyScreen({ route }) {
             ))}
           </Card>
         </View>
+
+        {ASK_COACH_ENABLED ? (
+          <Type role="detail" tone="muted" style={styles.credentialNote}>{WORDS_PARAGRAPH}</Type>
+        ) : null}
 
         <Type role="detail" tone="muted" style={styles.credentialNote}>
           Built on published training and sports-medicine science. Every change has

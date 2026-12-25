@@ -143,3 +143,15 @@ describe('Y10-001 stepper rows stack at large text', () => {
     rows.forEach((r) => expect(r.slice(0, r.indexOf('rightElement'))).toContain('stackControl={stackedText}'));
   });
 });
+
+// 25 Dec 2026: the switch for the coach's words sits beside the coach's voice and writes the device-local choice.
+describe("Coach's words", () => {
+  test('the row, its switch and what the switch does', () => {
+    expect(COACHING.indexOf('testID="coach-voice"')).toBeLessThan(COACHING.indexOf('label={WORDS_ROW_LABEL}'));
+    expect(COACHING.indexOf('label={WORDS_ROW_LABEL}')).toBeLessThan(COACHING.indexOf('title="Workout readiness"'));
+    expect(COACHING).toContain('sub={WORDS_ROW_SUB}');
+    expect(COACHING).toContain('value={wordsOn}');
+    expect(COACHING).toContain('await setCoachWordsOff(!value);');
+    expect(COACHING).toContain('readCoachWords().then(({ off }) => { if (alive) setWordsOn(!off); });');
+  });
+});

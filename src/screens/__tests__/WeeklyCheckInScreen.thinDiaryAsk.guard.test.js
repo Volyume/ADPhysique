@@ -15,7 +15,7 @@ const SCREEN = fs.readFileSync(path.join(__dirname, '..', 'WeeklyCheckInScreen.j
 
 describe('quick check-in, thin diary', () => {
   test('a derived answer from fewer than MIN_INTAKE_DAYS days is never pre-selected or stored', () => {
-    expect(SCREEN).toMatch(/if \(calsAdh && loggedRollups\.length >= MIN_INTAKE_DAYS\) setCalsAdherence\(calsAdh\);/);
+    expect(SCREEN).toMatch(/if \(calsAdh && everyDayCount >= MIN_INTAKE_DAYS\) \{\s+calsFromDiaryRef\.current = true;\s+setCalsAdherence\(calsAdh\);/);
     expect(SCREEN).not.toMatch(/\n\s+if \(calsAdh\) setCalsAdherence\(calsAdh\);/);
   });
 
@@ -33,7 +33,7 @@ describe('quick check-in, thin diary', () => {
   });
 
   test('it is asked when the diary is thin, under calm too, never under a flag, a failed read or the unknown state', () => {
-    expect(SCREEN).toMatch(/const calsLowCoverage = hasNutritionTarget\s+&& \(autoDerived\.calsMeta\?\.daysLogged \?\? 0\) < MIN_INTAKE_DAYS;/);
+    expect(SCREEN).toMatch(/const calsLowCoverage = hasNutritionTarget\s+&& \(autoDerived\.calsMeta\?\.everyDayCount \?\? 0\) < MIN_INTAKE_DAYS;/);
     // Founder 2026-10-21: the gate is the tier that withholds weight figures
     // (an open flag, a failed read, the unknown state; never calm alone).
     expect(SCREEN).toMatch(/const calsAsk = calsLowCoverage && !withholdWeight;/);
@@ -69,7 +69,7 @@ describe('quick check-in, thin diary', () => {
 
   test('re-opening a check-in with a legacy or empty answer never derives one from a thin diary', () => {
     // Lead review 2026-10-21.
-    expect(SCREEN).toMatch(/: \(\(calsAdh && loggedRollups\.length >= MIN_INTAKE_DAYS\) \? calsAdh : null\)\);/);
+    expect(SCREEN).toMatch(/const diaryCals = \(calsAdh && everyDayCount >= MIN_INTAKE_DAYS\) \? calsAdh : null;/);
     expect(SCREEN).not.toMatch(/existingCheckin\.calsAdherence : \(calsAdh \?\? null\)/);
   });
 });

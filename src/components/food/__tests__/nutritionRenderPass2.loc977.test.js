@@ -178,6 +178,8 @@ describe('N3: paired buttons stack at large text', () => {
     expect(diary).toMatch(/actionCellStacked: \{ flexBasis: '100%' \}/);
     expect(diary).not.toMatch(/actionRow: \{[^}]*flexWrap/);
     expect(diary).not.toMatch(/actionGrow|actionScan/);
+    // Copy yesterday has its own full-width line: three across wrapped their labels and drew unequal heights.
+    expect(diary).toMatch(/\{showCopyYesterday \? \(\s*<View style=\{styles\.actionCellStacked\}>/);
   });
 
   test('an equal pair (Save and Cancel) shares the row in halves, and stacks at 2.0x', () => {

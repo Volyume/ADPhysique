@@ -23,7 +23,7 @@
  * The Today weigh-in trend door (`focusWeightTrend`) is routed to the Progress tab by
  * navigation/shellRouting.js, so Coach never receives it.
  */
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -43,6 +43,9 @@ import useReloadOnPull from '../hooks/useReloadOnPull';
 import useCoachingPause, { useResumeCoaching } from '../hooks/useCoachingPause';
 import CoachingPausedCard from '../components/CoachingPausedCard';
 import { NavRow, NavGroup } from '../components/NavRow';
+import AskCoachSheet from '../components/AskCoachSheet';
+import useAskCoachOpen from '../hooks/useAskCoachOpen';
+import { ASK_COACH_TITLE, COACH_ROW_SUB, COACH_ROW_SUB_EARLIER } from '../lib/askCoach/copy';
 import { Dot } from '../components/Indicators';
 import { openCommunityDoor } from '../lib/community/communityDoor';
 import SectionHeader from '../components/SectionHeader';
@@ -72,7 +75,7 @@ import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { COACH_OFFERED_APPLY_KEY_FOR, readOfferedApplyKeys } from '../lib/home/unseenCoachChange';
 import { readTrainingAsDrawn } from '../lib/coachOutput/readTrainingAsDrawn';
 import {
-  buildCoachHomeCopy, decisionVerdictLine, decisionNumbersLine, decisionAsDrawn, checkinDueLine, limitationsLine,
+  buildCoachHomeCopy, trainingVerdict, decisionVerdictLine, decisionNumbersLine, decisionAsDrawn, checkinDueLine, limitationsLine,
   COMMUNITY_TARGET, PROFILE_ROW_LABEL, PROFILE_ROW_SUB,
   YOUR_WEEK_ROW_SUB, TARGETS_ROW_SUB, GOAL_LOCK_ROW_SUB, WELLBEING_ROW_SUB,
   CHECKIN_DONE_LINE,
@@ -229,6 +232,8 @@ export default function YouScreen({ navigation }) {
   // What the decision screen's training card says of the latest decision, whether or not it has been opened.
   const [trainingDrawn, setTrainingDrawn] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [askCoachVisible, setAskCoachVisible] = useState(false);
+  const closeAskCoach = useCallback(() => setAskCoachVisible(false), []);
   // LOC-742 Step 8 (suggestion S7): how many limitations are applied. null until
   // read, and null again on a failed read, so the Coach home draws the
   // Injuries and limitations line only when one is actually recorded.
@@ -447,6 +452,15 @@ export default function YouScreen({ navigation }) {
     ? { weekStart: Number(reviewWeek) }
     : undefined;
 
+  // "Ask your coach": only with a decision to ask about, never one the safety system has spoken on (no verdict), and only
+  // once the sheet's own check has passed for this person.
+  const askable = !!user?.id && !suppressed && !deficitHeld && trainingVerdict(latestDecision) !== null;
+  const { open: canAskCoach, prepared: askCoachFacts } = useAskCoachOpen(
+    navigation, askable ? { surface: 'coach', userId: user.id, decision: drawn(latestDecision) } : null,
+  );
+  // Withheld while the sheet is open: it stays closed when the row comes back.
+  useEffect(() => { if (!canAskCoach) setAskCoachVisible(false); }, [canAskCoach]);
+
   const weekRows = (first) => (
     <>
       <NavRow
@@ -459,6 +473,14 @@ export default function YouScreen({ navigation }) {
         <NavRow
           label="Coaching history"
           onPress={() => navigation.navigate('CoachHeldHistory')}
+        />
+      ) : null}
+      {canAskCoach ? (
+        <NavRow
+          label={ASK_COACH_TITLE}
+          sub={thisWeekDecision ? COACH_ROW_SUB : COACH_ROW_SUB_EARLIER}
+          onPress={() => setAskCoachVisible(true)}
+          testID="coach-ask-coach"
         />
       ) : null}
     </>
@@ -637,6 +659,16 @@ export default function YouScreen({ navigation }) {
           </NavGroup>
         </View>
       </Page>
+      {canAskCoach ? (
+        <AskCoachSheet
+          visible={askCoachVisible}
+          onClose={closeAskCoach}
+          surface="coach"
+          prepared={askCoachFacts}
+          userId={user?.id}
+          decision={drawn(latestDecision)}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

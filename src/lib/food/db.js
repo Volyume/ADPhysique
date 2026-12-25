@@ -1674,10 +1674,26 @@ export async function repairPulledEntryDays(userId, cloudRows) {
   return moved;
 }
 
+// How many eaten entries on a rollup's day came from a tracker: such a day is full (fullDays.js).
+const SYNCED_ENTRIES_SQL = `(SELECT COUNT(*) FROM food_entries e
+  WHERE e.user_id = r.user_id AND e.entry_date = r.entry_date
+    AND e.deleted_at IS NULL AND e.is_planned = 0 AND e.kcal > 0
+    AND e.food_ref LIKE 'quick:sync:%') AS synced_entries`;
+
+// The tracker of a day's synced food that came as calories only (no macros at all), else NULL. The stored
+// 0 g is then unknown, not none eaten, so protein, carbs and fat are not shown or averaged as certain.
+const CALORIES_ONLY_SQL = `(SELECT MIN(e.food_ref) FROM food_entries e
+  WHERE e.user_id = r.user_id AND e.entry_date = r.entry_date
+    AND e.deleted_at IS NULL AND e.is_planned = 0 AND e.kcal > 0
+    AND e.food_ref LIKE 'quick:sync:%'
+    AND COALESCE(e.protein_g, 0) = 0 AND COALESCE(e.carbs_g, 0) = 0 AND COALESCE(e.fat_g, 0) = 0
+    AND NOT EXISTS (SELECT 1 FROM tracker_links l
+      WHERE l.user_id = e.user_id AND l.entry_id = e.id AND l.macros_known = 1)) AS calories_only_ref`;
+
 export async function getRollupForDay(userId, entryDate) {
   const d = await db();
   return d.getFirstAsync(
-    `SELECT * FROM daily_intake_rollups WHERE user_id = ? AND entry_date = ?`,
+    `SELECT r.*, ${CALORIES_ONLY_SQL} FROM daily_intake_rollups r WHERE r.user_id = ? AND r.entry_date = ?`,
     [userId, entryDate]
   );
 }
@@ -1690,7 +1706,8 @@ const MEALS_LOGGED_SQL = `(SELECT COUNT(DISTINCT e.meal_slot) FROM food_entries 
 export async function getRollupsForRange(userId, startDate, endDate) {
   const d = await db();
   return d.getAllAsync(
-    `SELECT r.*, ${MEALS_LOGGED_SQL} FROM daily_intake_rollups r
+    `SELECT r.*, ${MEALS_LOGGED_SQL}, ${SYNCED_ENTRIES_SQL}, ${CALORIES_ONLY_SQL}
+     FROM daily_intake_rollups r
      WHERE r.user_id = ? AND r.entry_date BETWEEN ? AND ?
      ORDER BY r.entry_date`,
     [userId, startDate, endDate]
@@ -1720,7 +1737,7 @@ export async function getRecentIntakeSummary(userId, asOfDate = null) {
   const startStr = localDayKey(startDate.getTime());
   const { todayKey, fullStart, fullEnd } = daysThatAreOver(asOf);
   const allRows = await d.getAllAsync(
-    `SELECT r.entry_date, r.kcal_total, ${MEALS_LOGGED_SQL}
+    `SELECT r.entry_date, r.kcal_total, ${MEALS_LOGGED_SQL}, ${SYNCED_ENTRIES_SQL}
      FROM daily_intake_rollups r
      WHERE r.user_id = ? AND r.entry_date BETWEEN ? AND ? AND r.entries_count > 0
      ORDER BY r.entry_date`,

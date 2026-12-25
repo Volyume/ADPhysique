@@ -119,8 +119,15 @@ function weightRows(days = 14) {
   return Array.from({ length: days }, (_, i) => ({ weightKg: 80, loggedAt: Date.now() - i * 86400000 }));
 }
 function weekRollups(n) {
-  const start = localWeekStartMs(Date.now());
-  return Array.from({ length: n }, (_, i) => ({ entry_date: localDayKey(start + i * 86400000), kcal_total: 2000, entries_count: 1 }));
+  // Finished days: the check-in does not read today (founder ruling 2026-12-25).
+  return Array.from({ length: n }, (_, i) => ({ entry_date: localDayKey(Date.now() - (i + 1) * 86400000), kcal_total: 2000, entries_count: 1 }));
+}
+
+// Founder ruling 2026-12-25 with the safety rule: what is shown reads finished days; what is saved (the
+// eating-disorder detector reads it) is never less cautious than every logged day.
+function ownWeek(finished, todayKcal) {
+  const today = { entry_date: localDayKey(Date.now()), kcal_total: todayKcal, entries_count: 1 };
+  return [...weekRollups(finished).map((r) => ({ ...r, kcal_total: 2400 })), today];
 }
 
 // F3-3: the draft slice of the store, as the real one keeps it (memory only, keyed by the week's start).
@@ -183,6 +190,60 @@ preloadModuleGraph(require.resolve('../WeeklyCheckInScreen'));
 
 // LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
 require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
+
+describe('the saved food answer and the day in progress', () => {
+  const submit = async (tree) => {
+    // Energy, then soreness: two scales that read alike, one each.
+    const scales = () => findPressable(tree, 'Normal, 3 of 5');
+    await act(async () => { scales()[0].props.onPress(); });
+    await flush();
+    await act(async () => { scales()[scales().length - 1].props.onPress(); });
+    await flush();
+    const main = buttons(tree).find((n) => n.props.title === 'See my first review' || n.props.title === "See this week's coaching");
+    await act(async () => { main.props.onPress(); });
+    await flush();
+    return database.saveWeeklyCheckin.mock.calls[0]?.[1];
+  };
+  const mountWeek = async (rollups) => {
+    const tree = await mount({ diaryDays: 0 });
+    await act(async () => { tree.unmount(); });
+    getRollupsForRange.mockResolvedValue(rollups);
+    database.getNutritionTargets.mockResolvedValue({ targetKcal: 2400 });
+    let next;
+    await act(async () => { next = create(<WeeklyCheckInScreen navigation={nav} />); });
+    await flush();
+    _tree = next;
+    return next;
+  };
+
+  test("four finished days and today: pre-filled, not asked; today's low total still saves the under-target answer", async () => {
+    const tree = await mountWeek(ownWeek(4, 100));
+    expect(textOf(tree)).toContain('Hit your target');
+    expect(textOf(tree)).not.toContain('Did you mostly eat to your target');
+    expect((await submit(tree)).calsAdherence).toBe('no');
+  });
+
+  test('five finished days at target and an ordinary today: saved on target', async () => {
+    const tree = await mountWeek(ownWeek(5, 2000));
+    expect((await submit(tree)).calsAdherence).toBe('yes');
+  });
+
+  test('food logged only today is not called no food at all', async () => {
+    const tree = await mountWeek(ownWeek(0, 900));
+    await press(tree, 'Normal, 3 of 5');
+    await press(tree, 'Add more detail');
+    const next = () => tree.root.findAll((n) => n.props?.title === 'Next' && typeof n.props.onPress === 'function')[0];
+    await press(tree, 'Normal, 3 of 5');
+    await act(async () => { next().props.onPress(); });
+    await flush();
+    expect(textOf(tree)).toContain('No finished days of food yet this week');
+  });
+
+  test('three finished days and today is still too thin to pre-fill', async () => {
+    const tree = await mountWeek(ownWeek(3, 2000));
+    expect(textOf(tree)).toContain('Did you mostly eat to your target');
+  });
+});
 
 // Founder ruling 24 Dec 2026: a concerning Wellbeing check score withholds the trend weight, as an open flag does.
 describe('a concerning Wellbeing check score', () => {

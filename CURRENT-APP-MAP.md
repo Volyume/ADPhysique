@@ -42,7 +42,7 @@ These principles are enforced in code:
   dormant and unregistered (section 13).
 - **Offline first.** The phone's encrypted SQLite database is the source of
   truth. The cloud is a sync target (section 12).
-- **Predictable coaching, no AI.** Plan building, targets and weekly
+- **Predictable coaching, no AI decisions.** Plan building, targets and weekly
   adjustments are pure functions with fixed rules. No language model is
   called anywhere in the engine.
 - **Health data needs consent.** A separate consent screen must be accepted

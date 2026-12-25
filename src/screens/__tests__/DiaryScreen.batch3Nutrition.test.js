@@ -617,6 +617,74 @@ describe('Copy yesterday (F-279)', () => {
     expect(logFoodEntries).toHaveBeenCalledTimes(2);
   });
 
+  const follow = (tracker) => AsyncStorage.setItem(
+    '@volyume_tracker_sync_owner_u1', JSON.stringify({ device: 'phone-1', tracker }),
+  );
+
+  test('a followed tracker\'s food is left out of the copy, which takes the rest', async () => {
+    await follow('cronometer');
+    dayWith({ [TODAY]: [], [YDAY]: [yEntry('y1', 'meal_1', 'quick:sync:cronometer'), yEntry('y2', 'meal_2', 'global:rice')] });
+    const tree = await mountDiary();
+    await act(async () => { byLabel(tree, 'Copy everything you ate yesterday into this day')[0].props.onPress(); });
+    await flush();
+    expect(logFoodEntries.mock.calls[0][1].map((w) => w.foodRef)).toEqual(['global:rice']);
+    expect(mockToastShow.mock.calls.at(-1)[0]).toBe('Copied 1 food.');
+  });
+
+  test('when only the followed tracker\'s food was there, no copy is offered', async () => {
+    await follow('cronometer');
+    dayWith({ [TODAY]: [], [YDAY]: [yEntry('y1', 'meal_1', 'quick:sync:cronometer')] });
+    const tree = await mountDiary();
+    expect(byLabel(tree, 'Copy everything you ate yesterday into this day')).toHaveLength(0);
+    expect(logFoodEntries).not.toHaveBeenCalled();
+  });
+
+  test('with no tracker followed, synced food copies as the person\'s own quick add', async () => {
+    dayWith({ [TODAY]: [], [YDAY]: [yEntry('y1', 'meal_1', 'quick:sync:cronometer')] });
+    const tree = await mountDiary();
+    await act(async () => { byLabel(tree, 'Copy everything you ate yesterday into this day')[0].props.onPress(); });
+    await flush();
+    expect(logFoodEntries.mock.calls[0][1].map((w) => w.foodRef)).toEqual(['quick:adhoc']);
+  });
+
+  test('"To today" is not offered on a day holding only the followed tracker\'s food', async () => {
+    await follow('cronometer');
+    dayWith({ [TODAY]: [yEntry('t2', 'meal_1', 'quick:sync:cronometer')] });
+    const tree = await mountDiary();
+    const rows = tree.root.findAll((n) => typeof n.props?.onLongPress === 'function');
+    for (const n of rows) {
+      if (byLabel(tree, 'Cancel selection').length) break;
+      // eslint-disable-next-line no-await-in-loop
+      await act(async () => { n.props.onLongPress(); });
+    }
+    expect(byLabel(tree, 'Cancel selection').length).toBeGreaterThan(0);
+    expect(byLabel(tree, 'Copy to today')).toHaveLength(0);
+  });
+
+  test('"Copy to today" leaves a followed tracker\'s rows out too', async () => {
+    await follow('cronometer');
+    dayWith({ [TODAY]: [yEntry('t1', 'meal_1', 'global:rice'), yEntry('t2', 'meal_1', 'quick:sync:cronometer')] });
+    const tree = await mountDiary();
+    const rows = tree.root.findAll((n) => typeof n.props?.onLongPress === 'function' && n.props?.accessibilityRole === 'button'
+      && !String(n.props?.accessibilityLabel).endsWith('Jump to a date'));
+    await act(async () => { rows[0].props.onLongPress(); });
+    const other = tree.root.findAll((n) => typeof n.props?.onPress === 'function'
+      && String(n.props?.accessibilityLabel).includes('Not selected'))[0];
+    await act(async () => { other.props.onPress(); });
+    await act(async () => { await byLabel(tree, 'Copy to today')[0].props.onPress(); });
+    await flush();
+    const written = logFoodEntries.mock.calls.flatMap((c) => c[1].map((w) => w.foodRef));
+    expect(written).toEqual(['global:rice']);
+  });
+
+  test('a meal\'s own "Yesterday\'s" chip never offers synced food', async () => {
+    await follow('cronometer');
+    dayWith({ [TODAY]: [], [YDAY]: [yEntry('y1', 'meal_1', 'quick:sync:cronometer'), yEntry('y2', 'meal_1', 'global:rice')] });
+    const chip = byLabelStart(await mountDiary(), "Yesterday's");
+    expect(chip).toHaveLength(1);
+    expect(chip[0].props.accessibilityLabel).toContain('copy 1 entry');
+  });
+
   test('F2-1: on a started day, "Add the rest of yesterday" writes only the foods not already in the same meal and says what it skipped', async () => {
     dayWith({
       [TODAY]: [entry({ id: 't1', meal_slot: 'meal_1', food_ref: 'global:oats' })],

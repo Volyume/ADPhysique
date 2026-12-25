@@ -415,3 +415,41 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 341. iPhone, not yet run on a device: repeat steps 338 to 340. Expect: the same.
 342. Two phones on one account. On phone A, offline, finish the Wellbeing check with a concerning result. On phone B change your height. Bring A online and sign out, then sign in. Expect: the concerning result is still in force and B's height is kept. Not yet run on a device (proved by tests and on the local database).
 343. With a concerning result in force, edit height or goal, restart the app, and restore from a backup. Expect: the result stays in force each time. Finish the check again with a lower result. Expect: the lower result takes effect. Not yet run on a device.
+
+## 25 December 2026: the coach's words (needs a new build and the service's key set)
+
+344. With the notice never answered, finish a workout. Expect: before anything is sent, a sheet "Your coach, in words" with "OK" and "Turn this off"; closing it with neither sends nothing and it is asked again another time. Not yet run on a device.
+345. On that notice tap "Turn this off". Expect: no note, no review opening, no plan-change words and no "Ask your coach" row; the "Coach's words" switch in coaching settings is off. Not yet run on a device.
+346. With the notice accepted, finish a workout and stay on the summary, reduced motion off. Expect: checking lines one at a time, then the coach's note above the total weight lifted, with the rest of the summary unchanged. A note slower than about four seconds is not added then and shows the next time the summary is opened. Not yet run on a device.
+347. Open an older workout that never had a note. Expect: no checking lines and no note. Not yet run on a device.
+348. Open "Ask your coach" from the latest finished workout, then from the Coach tab. Expect: up to four listed questions and no text box; tapping one shows the answer with "From your coach" and the coach's own sentences beneath. Not yet run on a device.
+349. Open a new weekly decision with enough data. Expect: a short opening paragraph above the decision; the decision and its figures are unchanged. Not yet run on a device.
+350. Apply a training change or recovery week, and separately see a "plan updated" note. Expect: a line in words explaining the change, beside the coach's own lines. Not yet run on a device.
+351. In coaching settings choose each Coach's voice in turn (Straight, Encouraging, Strict), tapping a question after each. Expect: the tone of the wording changes and the coach's own sentences beneath do not. A note already on screen is not reworded. Not yet run on a device.
+352. Turn on Calmer coaching and open coaching settings. Expect: "Strict" is not offered; no note, review opening, plan-change words or "Ask your coach" row appears. Not yet run on a device.
+353. Turn the "Coach's words" switch off, then on again. Expect: off removes the words and the "Ask your coach" row; on brings them back without repeating an answered notice. Not yet run on a device.
+354. In airplane mode, finish a workout and open the weekly review. Expect: nothing new and no error. Tapping a question in "Ask your coach" says "You are offline. Try again when you have a connection." Not yet run on a device.
+
+## 25 December 2026: tracker food, restore version, tracker setup
+
+355. With Cronometer food synced for today, open the Nutrition tab. Expect: a "Cronometer" block above Meal 1 with its calories and macros, and empty meals beneath. Seen on the Android emulator 25 Dec 2026 with seeded food.
+356. Open a day where Cronometer sent calories but no macros. Expect: "Calories only" and "Protein, carbs and fat not sent by Cronometer", with no 0 g figure. Seen on the Android emulator 25 Dec 2026 with seeded food.
+357. Open Today on that calories-only day. Expect: "... kcal left. Protein not sent by Cronometer". Seen on the Android emulator 25 Dec 2026 with seeded food.
+358. After a workout has been updated, open Today. Expect: no restore line or button. Seen on the Android emulator 25 Dec 2026 with seeded food.
+359. Open Tracker sync. Expect: it asks which tracker first, then gives numbered steps for that tracker and phone. Seen on the Android emulator 25 Dec 2026 with seeded food.
+360. On the Tracker sync screen, decline the Health Connect permission. Expect: "Volyume was not allowed to read nutrition, so nothing is connected." Seen on the Android emulator 25 Dec 2026 with seeded food.
+361. On an iPhone, sync food from Cronometer. Expect: it arrives in its own block with "Synced from Apple Health · time". Not yet run on a device.
+362. On an iPhone, sync food from MyFitnessPal. Expect: the same, under "MyFitnessPal". Not yet run on a device.
+363. On Android, sync food from Cronometer. Expect: it arrives in its own block with "Synced from Health Connect · time". Not yet run on a device.
+364. On Android, sync food from MyFitnessPal. Expect: the same, under "MyFitnessPal". Not yet run on a device.
+365. With only tracker food yesterday, open the Nutrition tab today. Expect: Copy yesterday is not offered. Not yet run on a device.
+366. Have a finished synced day well under 60% of the calorie target, then open the weekly check-in. Expect: that day counts as logged. Not yet run on a device.
+367. Open the check-in on day five with four finished days logged and today part-logged. Expect: the food answer pre-fills from the four finished days. Not yet run on a device.
+368. Finish a workout that updates it, then open Train. Expect: the row says "Updated last time". Not yet run on a device.
+369. Start that updated workout. Expect: a one-off notice under the logger header. Not yet run on a device.
+370. Dismiss the notice, leave and start the workout again. Expect: it does not return. Not yet run on a device.
+371. With the notice showing, log a set. Expect: it goes for good. Not yet run on a device.
+372. With the notice showing, restore the previous version from it or from the workout's own screen. Expect: it goes for good. Not yet run on a device.
+373. Restore from inside a started workout, then finish it. Expect: the saved workout holds the restored version and there is no offer to update it again. Not yet run on a device.
+374. On a real phone, follow the Cronometer setup steps. Expect: every menu name in them matches the other app. Not yet run on a device.
+375. On a real phone, follow the MyFitnessPal setup steps. Expect: every menu name in them matches the other app. Not yet run on a device.

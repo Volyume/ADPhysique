@@ -817,6 +817,56 @@ and invites questions a line cannot settle.
 - Found, not fixed: the Volume screen says "1 workout left" in a week with none logged, and the range bars carry an
   unexplained tick at the far right.
 
+### 3.18 Eleventh pass, 25 December 2026: the coach's words
+
+Founder rulings D313 and lead's rulings D314: a language model puts some of the coach's notes into sentences; the
+engine still makes every decision and figure.
+
+- Built: answers to ready-made questions in Ask your coach, a coach's note on a finished workout, an opening paragraph
+  on the weekly review and a line explaining a plan change, in the chosen Coach's voice. No chat box and no AI look;
+  checking lines name what the coach really did. A one-time notice and a "Coach's words" switch.
+- Device evidence: to be added (checklist 344 onwards).
+
+### 3.19 Twelfth pass, 25 December 2026: tracker food, restore version, tracker setup
+
+Founder rulings D315 and lead's rulings D316. "Seen" means seen on the Android emulator on 25 December 2026 with seeded
+food. No real sync from Cronometer or MyFitnessPal has been run, and nothing was seen on an iPhone. Phone steps:
+checklist 355 onwards.
+
+For bringing in food from another tracker, MacroFactor and Cronometer's own importers set the bar on clarity of what
+came from where; Volyume now names the source and shows what was and was not sent.
+
+**Food synced from a tracker.**
+
+- Found: a finished synced day needed three meals or 60% of the calorie target to count as logged; the check-in's
+  pre-filled food answer counted today's unfinished day; food sent with calories and no macros saved protein as 0 g.
+- Changed: a finished synced day always counts; the pre-fill and its "N of 7 days" count use finished days only; macros
+  that were not sent say so, never 0 g. Synced food has its own block per tracker above Meal 1, and the numbered meals
+  hold only food logged in Volyume. Copy yesterday and Copy to today skip it. Today refreshes its Nutrition row when
+  food is written while it is on screen. The eating-disorder detector's input is never less cautious than before.
+- Seen: the Cronometer block above Meal 1 with its calories and macros and empty meals beneath; a calories-only day
+  reading "Calories only" and "Protein, carbs and fat not sent by Cronometer"; Today saying protein was not sent by
+  Cronometer.
+- Not seen on a device: real sync and its "Synced from ... · time" line, Copy yesterday hidden for tracker-only days,
+  and the check-in with synced days.
+
+**Restore previous version.**
+
+- Found: the restore line and button sat on Today; the founder asked for them to be in Train and in the workout only.
+- Changed: the Train row says "Updated last time"; restore is on the workout's own screen; the logger shows a one-off
+  notice that goes for good on dismiss, a logged set or restore. Restoring inside a started workout changes the saved
+  workout only, and finishing does not offer to update it again.
+- Seen: Today has no restore line or button.
+- Not seen on a device: the Train row, the logger notice and restore inside a started workout.
+
+**Tracker setup.**
+
+- Changed: the Tracker sync screen asks which tracker first, then gives numbered steps for that tracker and phone, a
+  waiting state, a checklist of likely causes when nothing arrives, and when Volyume checks. No button opens the other
+  app.
+- Seen: the choice and the numbered steps; declining Health Connect permission says nothing is connected.
+- Not seen on a device: each tracker's steps on a real phone. The other apps' menu names came from their public help.
+
 ## 4. Journeys
 
 Six core journeys are now walked end to end by the render harness

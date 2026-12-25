@@ -33,8 +33,6 @@ import TodayRedesignBody from './TodayRedesignBody';
 import TodayHero from './TodayHero';
 import TodayTargetReasonSheet from './TodayTargetReasonSheet';
 import { todayTargetReason } from '../../lib/home/todayTargetReason';
-import RoutineVersionNotice from '../RoutineVersionNotice';
-import useAppStore from '../../store/useAppStore';
 import { TodayRow, TodayTextAction, TodayPanel } from './TodayDesign';
 import { NavRow, NavGroup } from '../NavRow';
 import SectionHeader from '../SectionHeader';
@@ -64,7 +62,6 @@ import { openLiveWorkout } from '../../navigation/navigateCrossTab';
 export default function TodayRedesign({ v }) {
   // F-203: whether the on-demand reason behind today's calorie target is open.
   const [showTargetReason, setShowTargetReason] = useState(false);
-  const userId = useAppStore((st) => st.user?.id ?? null);
   const {
     navigation,
     route,
@@ -270,20 +267,6 @@ export default function TodayRedesign({ v }) {
         }}
       />
     );
-    // After a finished workout updated this routine: one quiet line to put the
-    // previous version back, until the routine is next started. Never blocks the start.
-    hero = (
-      <View>
-        {hero}
-        <RoutineVersionNotice
-          variant="start"
-          userId={userId}
-          routineId={displayWorkout?.routine?.id}
-          routineName={displayWorkout?.routine?.name}
-          onChanged={retryLoad}
-        />
-      </View>
-    );
   } else if (activePlan && planHasNoSessions) {
     hero = (
       <EmptyState
@@ -388,7 +371,10 @@ export default function TodayRedesign({ v }) {
     // F3-12 (N-012): protein steers a lifter's day, so the line names it too while there is protein still to eat.
     // The withhold above is unchanged: under it this branch never runs, so no figure and no protein figure show.
     const proteinLeft = remainingToday.remainingProteinG;
-    if (left >= 0 && Number.isFinite(proteinLeft) && proteinLeft > 0) {
+    if (left >= 0 && remainingToday.proteinNotSentBy) {
+      // Calories-only tracker food is in today's total, so no protein figure is worked out from it.
+      nutritionDetail = `${kcalText} left. Protein not sent by ${remainingToday.proteinNotSentBy}`;
+    } else if (left >= 0 && Number.isFinite(proteinLeft) && proteinLeft > 0) {
       // No-break spaces hold each figure to its unit, so on a narrow phone the line breaks once, after "and".
       nutritionDetail = `${kcalText.replace(/ /g, '\u00A0')} and ${Math.round(proteinLeft)}\u00A0g\u00A0protein\u00A0left`;
     } else {

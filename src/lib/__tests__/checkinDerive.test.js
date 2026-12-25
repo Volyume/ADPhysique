@@ -10,9 +10,16 @@ import {
   earliestWeightTs,
   deriveTrainingPerformance,
   deriveCalsAdherence,
+  finishedLoggedDays,
+  everyLoggedDays,
+  deriveCalsAdherenceEveryDay,
+  storedCalsAnswer,
+  detectorCalsReading,
   stripAutoNotes,
 } from '../checkinDerive';
 import { todayLocalKey, parseLocalDay } from '../dayKey';
+import { coachFoodAnswer } from '../food/fullDays';
+import { mapCalsAdherence } from '../weeklyCoach';
 
 describe('formatWeekRange', () => {
   test('spans Monday to the following Sunday', () => {
@@ -82,24 +89,118 @@ describe('deriveTrainingPerformance', () => {
   });
 });
 
+// The saved food answer is read by the eating-disorder detector: it is never less cautious than the
+// every-logged-day reading it was before the finished-days pre-fill.
+describe('storedCalsAnswer', () => {
+  const todayKey = '2026-01-11';
+  const week = (kcal, todayKcal, n = 5) => [
+    ...Array.from({ length: n }, (_, i) => ({ entry_date: `2026-01-0${5 + i}`, kcal_total: kcal })),
+    { entry_date: todayKey, kcal_total: todayKcal },
+  ];
+  const save = (rollups, targetKcal, over = {}) => storedCalsAnswer({
+    answer: deriveCalsAdherence({ rollups, targetKcal, todayKey }),
+    fromDiary: true,
+    everyDayAnswer: deriveCalsAdherenceEveryDay({ rollups, targetKcal }),
+    everyDayCount: everyLoggedDays(rollups).length,
+    minDays: 5,
+    ...over,
+  });
+  // The reading as it was before today's change, written out by hand.
+  const before = (rollups, target) => {
+    const avg = rollups.reduce((a, r) => a + r.kcal_total, 0) / rollups.length;
+    return Math.abs(avg - target) / target <= 0.1 ? 'yes' : 'no';
+  };
+
+  test("five finished days at target and a 1,781 kcal today: shown 'yes', saved exactly as before", () => {
+    const rollups = week(4460, 1781);
+    expect(deriveCalsAdherence({ rollups, targetKcal: 4460, todayKey })).toBe('yes');
+    expect(before(rollups, 4460)).toBe('no');
+    expect(save(rollups, 4460)).toBe('no');
+  });
+
+  test('finished days under target while today lifts the average: the lower reading is saved', () => {
+    const rollups = week(3600, 9000);
+    expect(before(rollups, 4460)).toBe('yes');
+    expect(save(rollups, 4460)).toBe('no');
+  });
+
+  test('never a yes where either reading says no', () => {
+    for (const finished of [1500, 3600, 4460, 5600]) {
+      for (const today of [100, 1781, 4460, 9000]) {
+        const rollups = week(finished, today);
+        if (before(rollups, 4460) === 'no') expect(save(rollups, 4460)).toBe('no');
+      }
+    }
+  });
+
+  // The detector reads the mapped value, not the saved one.
+  const detector = (rollups, targetKcal, stored) => {
+    const avg = rollups.reduce((a, r) => a + r.kcal_total, 0) / rollups.length;
+    return detectorCalsReading({ stored, mapped: mapCalsAdherence(stored, avg, targetKcal), rollups, targetKcal, todayKey });
+  };
+
+  test("the owner's week: the coach reads on target, the detector reads what it read before", () => {
+    const rollups = week(4460, 1781);
+    const stored = save(rollups, 4460);
+    const full = { avgKcal: 4460, daysLogged: 5 };
+    expect(coachFoodAnswer(stored, { avgKcal: 4014, full }, 4460).answer).toBe('yes');
+    expect(detector(rollups, 4460, stored)).toBe(mapCalsAdherence(before(rollups, 4460), 4013.5, 4460));
+    expect(detector(rollups, 4460, stored)).toBe('under');
+  });
+
+  test("finished days under target: the detector is told 'under' though today lifts the average over", () => {
+    const rollups = week(3600, 9000);
+    expect(mapCalsAdherence('no', 4500, 4460)).toBe('over');
+    expect(detector(rollups, 4460, save(rollups, 4460))).toBe('under');
+  });
+
+  test('otherwise the mapped value passes unchanged', () => {
+    expect(detector(week(5600, 100), 4460, 'no')).toBe('over');
+    expect(detector(week(3600, 100), 4460, 'yes')).toBe('hit');
+    expect(detector(week(3600, 100), 4460, 'untracked')).toBe('untracked');
+  });
+
+  test('the coach screen hands the detector that reading', () => {
+    const screen = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'screens', 'CoachOutputScreen.js'), 'utf8');
+    expect(screen).toMatch(/adherence: require\('\.\.\/lib\/checkinDerive'\)\.detectorCalsReading\(/);
+  });
+
+  test("a person's own answer is saved as given; a thin week adds nothing", () => {
+    expect(save(week(4460, 1781), 4460, { answer: 'yes', fromDiary: false })).toBe('yes');
+    expect(save(week(4460, 100, 2), 4460, { answer: null })).toBeNull();
+  });
+});
+
 describe('deriveCalsAdherence', () => {
+  const day = (kcal_total, entry_date = '2026-01-05') => ({ entry_date, kcal_total });
+
   test('null without a target or any logged day', () => {
-    expect(deriveCalsAdherence({ rollups: [{ kcal_total: 2000 }], targetKcal: 0 })).toBeNull();
+    expect(deriveCalsAdherence({ rollups: [day(2000)], targetKcal: 0 })).toBeNull();
     expect(deriveCalsAdherence({ rollups: [], targetKcal: 2000 })).toBeNull();
-    expect(deriveCalsAdherence({ rollups: [{ kcal_total: 0 }], targetKcal: 2000 })).toBeNull();
+    expect(deriveCalsAdherence({ rollups: [day(0)], targetKcal: 2000 })).toBeNull();
+  });
+
+  // Founder ruling 2026-12-25: the pre-filled answer reads finished days only.
+  test("today's unfinished day is left out; finished days read as before", () => {
+    const todayKey = '2026-01-11';
+    const six = ['05', '06', '07', '08', '09', '10'].map((d) => day(2000, `2026-01-${d}`));
+    expect(deriveCalsAdherence({ rollups: six, targetKcal: 2000, todayKey })).toBe('yes');
+    expect(deriveCalsAdherence({ rollups: [...six, day(100, todayKey)], targetKcal: 2000, todayKey })).toBe('yes');
+    expect(deriveCalsAdherence({ rollups: [day(2000, todayKey)], targetKcal: 2000, todayKey })).toBeNull();
+    expect(finishedLoggedDays([...six, day(100, todayKey)], todayKey)).toEqual(six);
   });
 
   test('ignores NaN/zero days when averaging', () => {
     // Only the 2000 day counts -> exactly on target -> yes.
     expect(deriveCalsAdherence({
-      rollups: [{ kcal_total: NaN }, { kcal_total: 0 }, { kcal_total: 2000 }],
+      rollups: [day(NaN), day(0), day(2000)],
       targetKcal: 2000,
     })).toBe('yes');
   });
 
   test('yes within 10% of target, no beyond it', () => {
-    expect(deriveCalsAdherence({ rollups: [{ kcal_total: 2180 }], targetKcal: 2000 })).toBe('yes'); // +9%
-    expect(deriveCalsAdherence({ rollups: [{ kcal_total: 2300 }], targetKcal: 2000 })).toBe('no');  // +15%
+    expect(deriveCalsAdherence({ rollups: [day(2180)], targetKcal: 2000 })).toBe('yes'); // +9%
+    expect(deriveCalsAdherence({ rollups: [day(2300)], targetKcal: 2000 })).toBe('no');  // +15%
   });
 });
 

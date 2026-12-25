@@ -164,6 +164,8 @@ const daysAgo = (at, startedAt, day) => {
   return days === 0 ? 'earlier that day' : `${plural(days, 'day')} before`;
 };
 
+// askCoach/facts.js reads the labels below ("Purpose of today:" or "Purpose of this workout:", "Why:", "Did:", " | " and
+// the rest) and the section keys: change both together.
 function liftText(r, i, { units, startedAt, historyKept, next, short, day }) {
   const did = setsText(r.sets, r.lift, units);
   if (short) {

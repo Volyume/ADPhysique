@@ -58,8 +58,8 @@ why the app suggested what it suggested.
 Three things a neighbouring app could not truthfully copy without building
 them:
 
-1. **A deterministic coaching engine — no AI, ever.** Pure functions, no LLM
-   calls, no randomness; identical inputs always give identical outputs
+1. **A deterministic coaching engine: no AI decisions, ever.** Pure functions,
+   no LLM calls in the engine, no randomness; identical inputs always give identical outputs
    (`planEngine.js`, `nutritionEngine.js`, `weeklyCoach.js`, `coachApply.js`).
    This is an inviolable constraint, not an implementation detail.
 2. **Training that is genuinely built around injury and disability**, through
@@ -138,8 +138,9 @@ anyone but the founder.
 
 ## Product Principles
 
-1. **Determinism over cleverness.** If a feature seems to need AI, it is the
-   wrong feature.
+1. **Determinism over cleverness.** Volyume is not AI-driven. Apart from Ask
+   your coach, which only puts the engine's own outputs into words, a feature
+   that seems to need AI is the wrong feature.
 2. **Numbers are the hero.** The interface frames data; the data is the
    product.
 3. **Safety is not a tier and not a toggle.** Guardrails never consult

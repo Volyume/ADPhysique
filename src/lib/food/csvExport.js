@@ -6,6 +6,7 @@
  *
  * Voice: no marketing copy, raw data only.
  */
+import { syncedRowName, syncedGroupName, isSyncRef } from './trackerSync/sources';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { resolveFoodRef } from './sources/localCache';
@@ -51,7 +52,7 @@ export function buildDiaryCsv(entries, foodLookup, water = []) {
     const row = [
       e.entry_date,
       e.meal_slot,
-      food?.name ?? e.food_ref,
+      food?.name ?? syncedRowName(e) ?? e.food_ref,
       food?.brand ?? '',
       e.quantity_g,
       e.kcal,
@@ -60,7 +61,8 @@ export function buildDiaryCsv(entries, foodLookup, water = []) {
       e.fat_g,
       e.fibre_g ?? '',
       '',
-      e.note ?? '',
+      // A tracker's unnamed group has no note of its own to export.
+      isSyncRef(e.food_ref) ? syncedGroupName(e) ?? '' : e.note ?? '',
     ];
     lines.push(row.map(csvEscape).join(','));
   }
@@ -134,7 +136,7 @@ export function buildDiaryHtml(entries, foodLookup, { startDate, endDate } = {})
       tot.c += Number(e.carbs_g) || 0;
       tot.f += Number(e.fat_g) || 0;
       const isQuick = String(e.food_ref || '').startsWith('quick:');
-      return `<tr><td>${htmlEscape(e.meal_slot)}</td><td>${htmlEscape(food?.name ?? e.food_ref)}`
+      return `<tr><td>${htmlEscape(e.meal_slot)}</td><td>${htmlEscape(food?.name ?? syncedRowName(e) ?? e.food_ref)}`
         + `${food?.brand ? ` <span class="brand">${htmlEscape(food.brand)}</span>` : ''}</td>`
         + `<td class="n">${isQuick ? '' : `${r0(e.quantity_g)} g`}</td>`
         + `<td class="n">${r0(e.kcal)}</td><td class="n">${r0(e.protein_g)}</td>`

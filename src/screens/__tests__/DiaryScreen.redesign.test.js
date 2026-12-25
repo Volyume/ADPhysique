@@ -105,8 +105,11 @@ import DiaryScreen from '../DiaryScreen';
 // cache is not paid inside the first test's 5 s budget.
 import '../../components/food/NutritionSummary';
 import '../../components/Indicators';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
+import { WELLBEING_KEY } from '../../lib/wellbeing';
 import useAppStore from '../../store/useAppStore';
-import { getRollupForDay } from '../../lib/food/db';
+import { getFoodEntriesForDay, getRollupForDay } from '../../lib/food/db';
 import { resolveMealReminderOfferEligible } from '../../lib/food/mealReminderOffer';
 
 const LOGGED_ROLLUP = { kcal_total: 1200, protein_g: 80, carbs_g: 120, fat_g: 30, fibre_g: 12 };
@@ -383,5 +386,82 @@ describe('the day moves on overnight (the tab stays mounted)', () => {
       await act(async () => { t.root.find((n) => typeof n.props.onPress === 'function' && (n.props.accessibilityLabel === 'Previous day' || n.props.label === 'Previous day')).props.onPress(); });
     });
     expect(textOf(tree)).toContain('Mon 21 Dec');
+  });
+});
+
+describe('food synced from a tracker has its own block on the Meals card', () => {
+  const row = (id, extra) => ({
+    id, user_id: 'u1', entry_date: '2026-01-01', meal_slot: 'meal_4', food_ref: 'quick:sync:cronometer', quantity_g: 0,
+    kcal: 1781, protein_g: 133, carbs_g: 254, fat_g: 27, is_planned: 0, note: 'Meal', ...extra,
+  });
+  const labels = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && typeof n.props.accessibilityLabel === 'string')
+    .map((n) => n.props.accessibilityLabel).join(' | ');
+
+  const realOS = Platform.OS;
+  const store = require('../../lib/food/trackerSync/store');
+  beforeEach(() => {
+    Platform.OS = 'ios';
+    getFoodEntriesForDay.mockResolvedValue([row('s1')]);
+    // This phone is the one that syncs, unless a test says otherwise.
+    jest.spyOn(store, 'getState').mockResolvedValue({ connected: 1, last_sync_at: null });
+    jest.spyOn(store, 'getSyncRowFacts').mockResolvedValue(new Map([['s1', { tracker: 'cronometer', macrosKnown: true }]]));
+  });
+  afterEach(() => {
+    Platform.OS = realOS;
+    getFoodEntriesForDay.mockResolvedValue([]);
+  });
+
+  test('synced food is one block above Meal 1, in no numbered meal, and never titled "Meal"', async () => {
+    const tree = await mountDiary();
+    const text = textOf(tree);
+    expect(text.indexOf('Cronometer')).toBeGreaterThan(-1);
+    expect(text.indexOf('Cronometer')).toBeLessThan(text.indexOf('Meal 1'));
+    expect(text).toContain('133 g protein · 254 g carbs · 27 g fat');
+    expect(text).toContain('Synced from Apple Health');
+    expect(text).not.toContain('From Cronometer');
+    expect(text).not.toMatch(/(^|\| )Meal( \||$)/);
+    // Meal 4 has no subtotal of its own: the synced figure is drawn once, by the block.
+    expect(text.match(/1,781 kcal/g)).toHaveLength(1);
+  });
+
+  test('a phone that does not sync names no health store', async () => {
+    store.getState.mockResolvedValue(null);
+    const text = textOf(await mountDiary());
+    // With no store name and no time there is no third line at all.
+    expect(text).toContain('133 g protein');
+    expect(text).not.toMatch(/Synced|Apple Health|Health Connect/);
+  });
+
+  test('a row this phone never linked names no health store, even while this phone syncs', async () => {
+    store.getSyncRowFacts.mockResolvedValue(new Map());
+    expect(textOf(await mountDiary())).not.toMatch(/Apple Health|Health Connect/);
+  });
+
+  test('a yesterday holding only the followed tracker offers no "Copy yesterday"', async () => {
+    const { ownerKey } = require('../../lib/sync/trackerPrefs');
+    const mine = row('own', { food_ref: 'global:oats' });
+    const userId = useAppStore.getState().user.id;
+    const yesterdayOnly = async (rows) => {
+      let first = null;
+      getFoodEntriesForDay.mockImplementation(async (_u, date) => {
+        first ??= date;
+        return date === first ? [] : rows;
+      });
+      return byId(await mountDiary(), 'diary-copy-yesterday');
+    };
+    await AsyncStorage.setItem(ownerKey(userId), JSON.stringify({ device: 'phone', tracker: 'cronometer' }));
+    expect(await yesterdayOnly([row('y')])).toHaveLength(0);
+    expect((await yesterdayOnly([row('y'), mine])).length).toBeGreaterThan(0);
+    await AsyncStorage.removeItem(ownerKey(userId));
+  });
+
+  test('wellbeing calm mode: the block draws and says no calorie or macro figure', async () => {
+    await AsyncStorage.setItem(WELLBEING_KEY, 'calm');
+    const tree = await mountDiary();
+    const all = `${textOf(tree)} | ${labels(tree)}`;
+    expect(all).toContain('Cronometer');
+    expect(all).toContain('synced from Apple Health');
+    expect(all).not.toMatch(/1,781|133 g|254|kilocalorie/);
+    await AsyncStorage.removeItem(WELLBEING_KEY);
   });
 });

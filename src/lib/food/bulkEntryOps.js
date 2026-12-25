@@ -19,7 +19,7 @@ import {
   logFoodEntries, updateFoodEntries, deleteFoodEntries, restoreFoodEntries, isLoggableFoodEntry,
 } from './db';
 import { parseLocalDay } from '../dayKey';
-import { isSyncRef } from './trackerSync/sources';
+import { isSyncRef, syncedRowName, trackerOfRef } from './trackerSync/sources';
 
 export function entryToPatch(entry, overrides = {}) {
   return {
@@ -77,6 +77,16 @@ export function eatenAtOnDate(sourceEatenAtMs, entryDate) {
 }
 
 /**
+ * A copy leaves out the food of a tracker that is still being followed: it
+ * brings its own, so a copy would count it twice. `followed` is that tracker,
+ * or null where none is followed and every row is the person's to copy.
+ */
+export function withoutFollowedRows(entries, followed) {
+  if (!followed) return entries ?? [];
+  return (entries ?? []).filter((e) => trackerOfRef(e.food_ref) !== followed);
+}
+
+/**
  * Replay a set of entries onto another date.
  *
  * D138 (per-meal "Copy from yesterday"): an optional `mealSlot` filter copies
@@ -116,6 +126,8 @@ export async function copyEntriesToDate(userId, entries, entryDate, { mealSlot =
   const rows = (entries ?? []).filter((e) => !e.is_planned && (!mealSlot || e.meal_slot === mealSlot));
   const payloads = rows.map((e) => {
     const eatenAt = eatenAtOnDate(e.eaten_at, entryDate);
+    // A copied tracker group with no name takes the tracker's, never "Meal".
+    const note = syncedRowName(e) ?? e.note;
     return {
       entryDate,
       mealSlot: e.meal_slot,
@@ -130,7 +142,7 @@ export async function copyEntriesToDate(userId, entries, entryDate, { mealSlot =
       weightState: e.weight_state,
       ...(eatenAt == null ? {} : { eatenAt }),
       // D230 R20: the note travels with the entry.
-      ...(typeof e.note === 'string' && e.note !== '' ? { note: e.note } : null),
+      ...(typeof note === 'string' && note !== '' ? { note } : null),
     };
   });
   // Judge the payload that would be written (eaten time and all), not the

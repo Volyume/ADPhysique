@@ -127,7 +127,7 @@ MAY NOT, because it is false or banned:
 - that it "sets", "chooses" or "decides" your weights as an authority.
   It suggests, from your own history, and you type over it
 - that it "learns", "judges what suits you", or "gets better at
-  understanding you". The engine is deterministic. No AI, ever
+  understanding you". The engine is deterministic. No AI decisions, ever
   (CLAUDE.md section 2). This phrasing is banned twice over: wrong
   mechanism, and an AI tell
 - that anything applies automatically

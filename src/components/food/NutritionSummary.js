@@ -50,6 +50,7 @@ import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 import { redesignTokens } from '../../styles/theme';
 import { energyUnitLabel, formatEnergy, spokenEnergy, toEnergy } from '../../lib/format';
 import { formatCount, formatGrams, joinSep } from '../../lib/displayFormat';
+import { TRACKER_LABEL, trackerOfRef } from '../../lib/food/trackerSync/sources';
 
 const pv = redesignTokens;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -179,6 +180,13 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
   const goals = { protein: targets?.proteinG ?? 0, carbs: targets?.carbsG ?? 0, fat: targets?.fatG ?? 0 };
   const totalsOnly = !targets;
   const loggedAnything = kcal > 0 || eaten.protein > 0 || eaten.carbs > 0 || eaten.fat > 0;
+  // Tracker food that came as calories only. With no macros at all the stored 0 g is unknown: no figure is
+  // drawn or said for it. With macros from other food too, those are shown and one line says what is missing.
+  const noMacrosFrom = TRACKER_LABEL[trackerOfRef(rollup?.calories_only_ref)];
+  const notSent = !!noMacrosFrom && !eaten.protein && !eaten.carbs && !eaten.fat;
+  let notSentLine = null;
+  if (notSent) notSentLine = `Protein, carbs and fat not sent by ${noMacrosFrom}`;
+  else if (noMacrosFrom) notSentLine = `Plus food from ${noMacrosFrom} with no macros`;
   const compact = loggedAnything && !open && !totalsOnly;
 
   const hero = kcalRemaining(kcal, kcalTarget, energyUnit);
@@ -190,6 +198,7 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
     ...m,
     value: eaten[m.key],
     max: goals[m.key],
+    total: notSent ? 'Not sent' : formatGrams(formatCount(eaten[m.key])),
     // F4-1c (2026-12-20): a macro with no target (a person's own targets set calories and protein only) shows what was
     // eaten and nothing to aim at: no "of 0 g", no "over". A coached person always has all three targets, so nothing changes for them.
     remaining: goals[m.key] > 0 ? macroRemainingText(eaten[m.key], goals[m.key]) : formatGrams(formatCount(eaten[m.key])),
@@ -202,8 +211,10 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
       plannedG[m.key] > 0 ? `+${formatGrams(formatCount(plannedG[m.key]))} planned` : null,
     ),
   }));
-  const fibre = fibreFigures(rollup?.fibre_g, targets?.fibreG);
-  const proteinPerKg = proteinPerKgToday(eaten.protein, goals.protein, targets?.proteinGPerKg);
+  if (notSent) macros.forEach((m) => Object.assign(m, { remaining: 'Not sent', full: 'Not sent' }));
+  let fibre = fibreFigures(rollup?.fibre_g, targets?.fibreG);
+  if (notSent && fibre && !fibre.value) fibre = { ...fibre, figures: 'Not sent' };
+  const proteinPerKg = notSent ? null : proteinPerKgToday(eaten.protein, goals.protein, targets?.proteinGPerKg);
   const split = macroSplit(eaten);
   // The approved full panel reads "eaten of target" ("1,625 of 2,650 kcal"; sampleWorld.js:506).
   const targetLine = `${formatCount(toEnergy(kcal, energyUnit))} of ${formatCount(toEnergy(kcalTarget, energyUnit))} ${energyUnitLabel(energyUnit)}`;
@@ -217,6 +228,7 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
     `Daily nutrition. ${hero.spoken}.`,
     `${macros.map((m) => `${m.label} ${m.remaining}`).join('. ')}.`,
     plannedKcal > 0 ? `${spokenEnergy(plannedKcal, energyUnit)} planned but not yet confirmed eaten.` : null,
+    notSentLine ? `${notSentLine}.` : null,
   ].filter(Boolean).join(' ');
 
   const targetAction = onTargetPress ? (
@@ -234,7 +246,7 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
     const eatenFigure = formatEnergy(kcal, energyUnit);
     const unit = energyUnitLabel(energyUnit);
     const totalsSpeak = loggedAnything
-      ? `Daily nutrition. ${spokenEnergy(kcal, energyUnit)} eaten. ${macros.map((m) => `${m.label} ${formatGrams(formatCount(m.value))}`).join('. ')}.`
+      ? `Daily nutrition. ${spokenEnergy(kcal, energyUnit)} eaten. ${macros.map((m) => `${m.label} ${m.total}`).join('. ')}.${notSentLine ? ` ${notSentLine}.` : ''}`
       : 'Daily nutrition. Nothing logged yet.';
     return (
       <View style={styles.panel} testID="nutrition-summary-totals">
@@ -255,12 +267,13 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
           </View>
           <View style={styles.cells} testID="summary-totals-cells" importantForAccessibility="no-hide-descendants">
             {macros.map((m) => (
-              <View key={m.key} style={styles.cell} accessible accessibilityLabel={`${m.label}, ${formatGrams(formatCount(m.value))}`}>
+              <View key={m.key} style={styles.cell} accessible accessibilityLabel={`${m.label}, ${m.total}`}>
                 <Label muted>{m.label}</Label>
-                <Label role="valueSmall" style={styles.cellValue}>{formatGrams(formatCount(m.value))}</Label>
+                <Label role="valueSmall" style={styles.cellValue}>{m.total}</Label>
               </View>
             ))}
           </View>
+          {notSentLine ? <Label muted style={styles.plannedCompact}>{notSentLine}</Label> : null}
         </Pressable>
         {footer ? <View style={styles.footer}>{footer}</View> : null}
       </View>
@@ -291,6 +304,7 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
             </View>
           ))}
           {fibre ? <MacroBar label="Fibre" figures={fibre.figures} value={fibre.value} max={fibre.max} /> : null}
+          {notSentLine ? <Label muted style={styles.split}>{notSentLine}</Label> : null}
         </View>
         {split ? (
           <Label muted style={styles.split} testID="summary-macro-split" accessibilityLabel={`${split.p}% protein, ${split.c}% carbs, ${split.f}% fat of calories`}>
@@ -350,6 +364,7 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
             ))}
           </View>
         )}
+        {notSentLine ? <Label muted style={styles.plannedCompact}>{notSentLine}</Label> : null}
       </Pressable>
       {footer ? <View style={styles.footer}>{footer}</View> : null}
       {lastRow ? <View style={styles.lastRow}>{lastRow}</View> : null}

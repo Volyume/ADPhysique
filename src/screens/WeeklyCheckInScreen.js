@@ -42,7 +42,8 @@ import { confidenceChipLabel } from '../lib/progressScanResultsContract';
 import { localDayKey, localWeekStartMs, localWeekEndMs } from '../lib/dayKey';
 import {
   formatWeekRange, hasLoggedToday, earliestWeightTs,
-  deriveTrainingPerformance, deriveCalsAdherence, stripAutoNotes,
+  deriveTrainingPerformance, deriveCalsAdherence, finishedLoggedDays, stripAutoNotes,
+  everyLoggedDays, deriveCalsAdherenceEveryDay, storedCalsAnswer,
   trainingSummarySentence, trainingSummaryPhrase, weightSummaryLine, coverageSentence, thinDiaryEatHint,
 } from '../lib/checkinDerive';
 import { WEEK_CHANGED_NOTE, WEEK_CHANGED_QUESTION, WEEK_CHANGED_HINT, saidWeekChanged } from '../lib/bestCoach/weekChanged';
@@ -504,6 +505,12 @@ export default function WeeklyCheckInScreen({ navigation }) {
 
   // Step 2, This week
   const [calsAdherence, setCalsAdherence] = useState(null);
+  // True while the answer shown is one the app read from the diary, not one the person gave (storedCalsAnswer).
+  const calsFromDiaryRef = useRef(false);
+  const chooseCals = useCallback((value) => {
+    calsFromDiaryRef.current = false;
+    setCalsAdherence(value);
+  }, []);
   // Days in the review week that still hold unconfirmed planned meals, so the
   // user can retroactively confirm "I ate as planned" (adherence backstop).
   const [unconfirmedPlannedDays, setUnconfirmedPlannedDays] = useState([]);
@@ -595,6 +602,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
         setEnergyScore(draft.energyScore ?? null);
         setStressScore(draft.stressScore ?? null);
         setSleepHours(draft.sleepHours ?? '');
+        calsFromDiaryRef.current = !!draft.calsFromDiary;
         setCalsAdherence(draft.calsAdherence ?? null);
         setSorenessScore(draft.sorenessScore ?? null);
         setSoreMuscles(Array.isArray(draft.soreMuscles) ? draft.soreMuscles : []);
@@ -637,6 +645,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
     store.setCheckInDraft(draftWeekKey, {
       energyScore, stressScore, sleepHours, calsAdherence, sorenessScore, soreMuscles, jointPain, notes,
       restrictionWeek, legsFlat, trainingPerformance, trainingPerfChosen, cycle, step, forceFullWizard,
+      calsFromDiary: calsFromDiaryRef.current,
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [answersSignature, step, forceFullWizard, submitSuccess, busy, gateState]);
@@ -875,9 +884,12 @@ export default function WeeklyCheckInScreen({ navigation }) {
         const existingCheckin = await getLatestCheckin(user.id, weekStartMs).catch(() => null);
         const alreadyDone = !!(existingCheckin && existingCheckin.energyScore != null);
 
-        // Days with a finite, positive logged intake (NaN/null/0 excluded), so
-        // the shown average can never render NaN.
-        const loggedRollups = rollups.filter(r => Number.isFinite(r.kcal_total) && r.kcal_total > 0);
+        // The finished days the verdict above is read from, so the shown average matches it.
+        const loggedRollups = finishedLoggedDays(rollups);
+        // Whether the week can be judged is still counted with today's food in, so four finished days plus
+        // today pre-fill as five days always did. The saved answer is read from these days too.
+        const everyDayCount = everyLoggedDays(rollups).length;
+        const everyDayAnswer = deriveCalsAdherenceEveryDay({ rollups, targetKcal: targets?.targetKcal ?? null });
 
         if (!cancelled) {
           setUnconfirmedPlannedDays(plannedDays);
@@ -887,6 +899,8 @@ export default function WeeklyCheckInScreen({ navigation }) {
             calsAdherence: calsAdh,
             calsMeta: targets?.targetKcal ? {
               daysLogged: loggedRollups.length,
+              everyDayCount,
+              everyDayAnswer,
               avgKcal: loggedRollups.length ? Math.round(loggedRollups.reduce((a, r) => a + r.kcal_total, 0) / loggedRollups.length) : 0,
               target: targets.targetKcal,
             } : null,
@@ -900,7 +914,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
             : calsAdh;
           setFastPrefilled(
             perfAtLoad != null && (!targets?.targetKcal
-              || loggedRollups.length < MIN_INTAKE_DAYS || calsAtLoad != null),
+              || everyDayCount < MIN_INTAKE_DAYS || calsAtLoad != null),
           );
           if (alreadyDone) {
             // Re-entry: prefill the user's saved answers so they edit, not
@@ -932,9 +946,11 @@ export default function WeeklyCheckInScreen({ navigation }) {
             // Item 12: a legacy or empty stored answer falls back to the diary
             // only when it can judge the week (MIN_INTAKE_DAYS), as on a first
             // check-in; otherwise the person answers it themselves.
-            setCalsAdherence(VALID_CALS.includes(existingCheckin.calsAdherence)
-              ? existingCheckin.calsAdherence
-              : ((calsAdh && loggedRollups.length >= MIN_INTAKE_DAYS) ? calsAdh : null));
+            const savedCals = VALID_CALS.includes(existingCheckin.calsAdherence)
+              ? existingCheckin.calsAdherence : null;
+            const diaryCals = (calsAdh && everyDayCount >= MIN_INTAKE_DAYS) ? calsAdh : null;
+            calsFromDiaryRef.current = !savedCals && !!diaryCals;
+            setCalsAdherence(savedCals ?? diaryCals);
             // Legacy rows (pre-fix) could hold a session-difficulty string in
             // training_performance, which matches no card. Fall back to the
             // derived verdict so the user never sees a stuck non-selection or
@@ -952,7 +968,10 @@ export default function WeeklyCheckInScreen({ navigation }) {
             // Item 12 (owner 2026-10-20): under MIN_INTAKE_DAYS logged days the
             // diary cannot judge the week, so nothing is derived and stored
             // from 1 to 4 days. The quick check-in asks one tap instead.
-            if (calsAdh && loggedRollups.length >= MIN_INTAKE_DAYS) setCalsAdherence(calsAdh);
+            if (calsAdh && everyDayCount >= MIN_INTAKE_DAYS) {
+              calsFromDiaryRef.current = true;
+              setCalsAdherence(calsAdh);
+            }
           }
         }
 
@@ -1142,7 +1161,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
   // unknown state (the same tier that withholds weight figures, never calm
   // alone) asks nothing food-adjacent; the answer stays unset.
   const calsLowCoverage = hasNutritionTarget
-    && (autoDerived.calsMeta?.daysLogged ?? 0) < MIN_INTAKE_DAYS;
+    && (autoDerived.calsMeta?.everyDayCount ?? 0) < MIN_INTAKE_DAYS;
   const calsAsk = calsLowCoverage && !withholdWeight;
   // `quickCardReady`: the answers the screen arrived with qualify for the quick
   // card. `fastEligible` also needs the person not to have opened the full form.
@@ -1190,14 +1209,21 @@ export default function WeeklyCheckInScreen({ navigation }) {
       const rollups = await getRollupsForRange(user.id, startIso, endIso).catch(() => []);
       const targetKcal = autoDerived.calsMeta?.target ?? null;
       const calsAdh = deriveCalsAdherence({ rollups, targetKcal });
-      const loggedRollups = rollups.filter((r) => Number.isFinite(r.kcal_total) && r.kcal_total > 0);
-      if (calsAdh && loggedRollups.length >= MIN_INTAKE_DAYS) setCalsAdherence(calsAdh);
+      const loggedRollups = finishedLoggedDays(rollups);
+      const everyDayCount = everyLoggedDays(rollups).length;
+      const everyDayAnswer = deriveCalsAdherenceEveryDay({ rollups, targetKcal });
+      if (calsAdh && everyDayCount >= MIN_INTAKE_DAYS) {
+        calsFromDiaryRef.current = true;
+        setCalsAdherence(calsAdh);
+      }
       setAutoDerived((prev) => ({
         ...prev,
         calsAdherence: calsAdh,
         calsMeta: prev.calsMeta ? {
           ...prev.calsMeta,
           daysLogged: loggedRollups.length,
+          everyDayCount,
+          everyDayAnswer,
           avgKcal: loggedRollups.length ? Math.round(loggedRollups.reduce((a, r) => a + r.kcal_total, 0) / loggedRollups.length) : 0,
         } : prev.calsMeta,
       }));
@@ -1241,7 +1267,13 @@ export default function WeeklyCheckInScreen({ navigation }) {
         sorenessScore,
         stressScore,
         sleepHours: sleepNum,
-        calsAdherence: calsAdherence ?? null,
+        calsAdherence: storedCalsAnswer({
+          answer: calsAdherence,
+          fromDiary: calsFromDiaryRef.current,
+          everyDayAnswer: autoDerived.calsMeta?.everyDayAnswer,
+          everyDayCount: autoDerived.calsMeta?.everyDayCount ?? 0,
+          minDays: MIN_INTAKE_DAYS,
+        }),
         stepsAdherence: stepsAdherence ?? null,
         stepsAvg: null,
         // cardio_adherence is deliberately OMITTED, not nulled: the write is
@@ -1415,6 +1447,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
     busy, submitSuccess, user?.id, energyScore, sorenessScore, stressScore, sleepHours,
     calsAdherence, stepsAdherence, trainingPerformance, trainingPerfChosen, jointPain, notes, weekStart, navigation,
     hasActiveEpisode, restrictionWeek, legsQuestionDue, legsFlat, hasPriorReview, earlyReason, weekChanged,
+    autoDerived.calsMeta,
   ]);
 
   // Growth telemetry: leaving the open form without submitting is an abandon.
@@ -1631,7 +1664,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
                 </Type>
               ) : (
                 <Type role="sub" tone="muted" style={styles.note}>
-                  No food logged in your diary this week. If you tracked elsewhere, set it below.
+                  No finished days of food yet this week. If you tracked elsewhere, set it below.
                 </Type>
               )
             ) : null}
@@ -1658,7 +1691,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
             <Choices
               options={EAT_OPTIONS}
               value={calsAdherence}
-              onChange={setCalsAdherence}
+              onChange={chooseCals}
               label="Calorie target: how did you get on?"
             />
           </Question>
@@ -1948,7 +1981,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
             <Choices
               options={EAT_OPTIONS}
               value={calsAdherence}
-              onChange={setCalsAdherence}
+              onChange={chooseCals}
               label="Did you mostly eat to your target this week?"
             />
           </Question>

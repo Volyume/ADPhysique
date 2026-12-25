@@ -109,7 +109,7 @@ database is the source of truth on device. Local migrations run via
 is absolute — all user data stays in Dublin (one founder exception,
 2026-10-17 "Keep Resend, say so": member and sign-in emails go through
 Resend, which sends from Ireland and keeps its records in the United States
-under the standard contract clauses; the privacy policy says so). Components NEVER query Supabase
+under the standard contract clauses; the privacy policy says so). One exception, by founder ruling (25 December 2026): the coach's words features send the coach's own notes and a tapped question, never personal details, to Cloudflare Workers AI, which may process them outside the EU and keeps nothing. Components NEVER query Supabase
 directly; everything flows through the sync layer. Cloud schema lives in
 `supabase/migrate_NNN_*.sql` (highest `migrate_210`, applied through 210, 049 HELD; migrations are canonical,
 `schema.sql`/`setup_complete.sql` are stale snapshots).
@@ -202,9 +202,7 @@ build reads comes from main -- a fix that is not on main does not exist.
 Still true: do not develop ON main (write on a branch), and a merge always
 happens over a green tree with the diff reviewed first. Never force-push main.
 
-**The coaching engine is deterministic. No AI. Ever.** No LLM calls, no
-randomness, no rewrites that alter outputs for identical inputs. Engine
-modules stay pure (no I/O). If a feature seems to need AI: stop and ask.
+**The coaching engine is deterministic. No AI decisions. Ever.** No LLM calls in the engine, no randomness, no rewrites that alter outputs for identical inputs. Engine modules stay pure (no I/O). Volyume is not AI-driven: every decision and every figure comes from the engine. One use of a language model exists outside the engine, by founder ruling (25 December 2026): the coach's words features (Ask your coach, the workout note, the weekly review opening and plan-change words), where a model only puts the engine's own outputs into words, writes no figures, cannot change a plan, and is closed wherever the safety system withholds figures. Any other use of AI: stop and ask.
 
 **ED-safety system — do not touch.** Woven through `nutritionEngine.js`,
 `edPatternDetector.js`, `wellbeing.js`, `weeklyCoach.js`, `coachApply.js`:

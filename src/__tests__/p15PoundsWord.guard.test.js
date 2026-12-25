@@ -249,6 +249,8 @@ describe('source guard: no file writes "lbs" as a word a person reads', () => {
       for (const file of walk(path.join(SRC, root))) {
         const lines = fs.readFileSync(file, 'utf8').split('\n');
         lines.forEach((line, i) => {
+          // 25 Dec 2026: the one line of COUNTED_WORDS, words an AI answer is refused for and nobody is shown.
+          if (/askCoach[\\/]lists\.js$/.test(file) && line.startsWith("  'kg', 'kgs', 'kilo',")) return;
           const hits = lbsDisplayHits(line);
           if (hits.length) offenders.push(`${path.relative(SRC, file)}:${i + 1} ${hits.join(' ')}`);
         });

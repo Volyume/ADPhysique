@@ -70,7 +70,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import useAppStore from '../../store/useAppStore';
 import { getRollupsForRange } from '../../lib/food/db';
 import { deriveSafetyState, SAFETY_STATE_UNKNOWN } from '../../lib/safetyState';
-import { localDayKey, localWeekStartMs } from '../../lib/dayKey';
+import { localDayKey } from '../../lib/dayKey';
 import WeeklyCheckInScreen from '../WeeklyCheckInScreen';
 
 const NOTIF_PREFS_KEY = '@volyume_notification_prefs';
@@ -100,11 +100,11 @@ function findPressable(tree, label) {
     && n.props.accessibilityLabel === label && typeof n.props.onPress === 'function');
 }
 
-// Five of the seven days of this check-in week, logged at 2,000 kcal against a
+// Five finished days of food, logged at 2,000 kcal against a
 // 2,400 target: the old note read "under target".
 function weekRollups() {
-  const start = localWeekStartMs(Date.now());
-  return [0, 1, 2, 3, 4].map((i) => ({ entry_date: localDayKey(start + i * 86400000), kcal_total: 2000, entries_count: 1 }));
+  // Finished days: the check-in does not read today (founder ruling 2026-12-25).
+  return [0, 1, 2, 3, 4].map((i) => ({ entry_date: localDayKey(Date.now() - (i + 1) * 86400000), kcal_total: 2000, entries_count: 1 }));
 }
 function weightRows(days = 14) {
   const rows = [];

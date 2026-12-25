@@ -26,6 +26,7 @@
  * the rollup reads as "no figure", never as zero eaten.
  */
 import { getRollupForDay } from './db';
+import { TRACKER_LABEL, trackerOfRef } from './trackerSync/sources';
 import {
   getNutritionTargets, getOpenEdPatternFlag, getLatestBodyWeight, getLatestBodyComposition,
 } from '../database';
@@ -130,14 +131,16 @@ export function raiseRemaining(loaded, { scoff = false, edFlag = false } = {}) {
  * @param {{ userId: string, dayKey: string, sex?: string|null, calorieBank?: object|null, scoffScore?: number }} args
  * @returns {Promise<{ withheld: boolean, eatenKcal: number, targetKcal: number|null, remainingKcal: number|null, remainingProteinG: number|null,
  *   target: { phase: string|null, targetKcal: number|null, floored: boolean }|null,
- *   effective: { kcal: number, protein: number, carbs: number, fat: number }|null }|null>}
+ *   effective: { kcal: number, protein: number, carbs: number, fat: number }|null,
+ *   proteinNotSentBy?: string }|null>}
  *   null when today's rollup could not be read. `target` is the stored target the figure starts
  *   from (its goal, its own kcal before any bank, whether a floor held it), for the on-demand
  *   reason Today offers (F-203, lib/home/todayTargetReason.js); null with no stored target.
  *   `withheld` (s2 / F-257): calm mode, an open flag, a positive screening score or a failed read;
  *   the eaten, target and remaining figures are then null and Today draws none of them.
  *   `effective` is the day's target as the Diary shows it (bank included), for sizing what
- *   goes on that day; null when withheld or with no target.
+ *   goes on that day; null when withheld or with no target. `proteinNotSentBy` (present only then) names the
+ *   tracker whose calories-only food is in today's total, so the protein figure is not the whole day.
  */
 export async function readRemainingToday({ userId, dayKey, sex = null, calorieBank = null, scoffScore, coachingSetUp = true }) {
   if (!userId) return null;
@@ -167,7 +170,11 @@ export async function readRemainingToday({ userId, dayKey, sex = null, calorieBa
     const sized = targetKcal == null ? null : {
       kcal: targetKcal, protein: effective.proteinG, carbs: effective.carbsG, fat: effective.fatG,
     };
-    return { withheld: false, eatenKcal, targetKcal, remainingKcal: targetKcal == null ? null : targetKcal - eatenKcal, remainingProteinG, target, effective: sized };
+    const noMacrosFrom = TRACKER_LABEL[trackerOfRef(rollup?.calories_only_ref)];
+    return {
+      withheld: false, eatenKcal, targetKcal, remainingKcal: targetKcal == null ? null : targetKcal - eatenKcal,
+      remainingProteinG, target, effective: sized, ...(noMacrosFrom ? { proteinNotSentBy: noMacrosFrom } : null),
+    };
   } catch (e) {
     logWarn('remainingToday.read', e?.message);
     return null;

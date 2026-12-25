@@ -116,8 +116,16 @@ import ShareChoiceSheet from '../components/workout/summary/ShareChoiceSheet';
 import PastSetsState from '../components/workout/summary/PastSetsState';
 // "Send to AI" (founder 25 Dec 2026): the workout as text, to the AI app the person chooses.
 import SendToAiSheet from '../components/SendToAiSheet';
+import AskCoachSheet from '../components/AskCoachSheet';
+import useAskCoachOpen from '../hooks/useAskCoachOpen';
+import CoachWords from '../components/CoachWords';
+import useCoachText, { DECIDE_WITHIN_MS } from '../hooks/useCoachText';
+import { COACH_NOTE_ENABLED } from '../lib/askCoach/config';
+import { noteFacts } from '../lib/askCoach/coachText';
+import { ASK_COACH_TITLE, SUMMARY_ROW_SUB } from '../lib/askCoach/copy';
 import { feedbackAvailable } from '../lib/feedbackWorkout';
 import useSafetyState from '../hooks/useSafetyState';
+import { SAFETY_STATE_UNKNOWN } from '../lib/safetyState';
 import useDeficitHold from '../hooks/useDeficitHold';
 
 // The full feedback explainer, verbatim, behind the info icon (design round 3, 2026-12-20, X-004; the F-063 and C5-P17-03 words are kept).
@@ -403,6 +411,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // load. The failure used to be swallowed, so a failed read looked like a
   // session with nothing in it.
   const [pastSetsState, setPastSetsState] = useState(readOnly ? 'loading' : 'ready');
+  // A past session's records are read after its sets; the coach's note is worded from them, so it waits for both.
+  const [recordsRead, setRecordsRead] = useState(!readOnly);
   // LOC-868 (F-227): the stored session note, shown on a past session. Display
   // only: the editable notes field is the live finish's, and a past session's
   // rating reopen never writes notes.
@@ -438,6 +448,12 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // same list.
   const sharePRs = readOnly ? historyPRs : detectedPRs;
   const [shareComparison, setShareComparison] = useState(null);
+  // Whether that read is over: null is also what "nothing to compare with" looks like.
+  const [shareComparisonRead, setShareComparisonRead] = useState(false);
+  // The week's read failed, so the wellbeing answer it ends with is not coming.
+  const [volumeReadFailed, setVolumeReadFailed] = useState(false);
+  // The "what changed for you" read is over: its card sits above the sets.
+  const [constraintRead, setConstraintRead] = useState(false);
   // C5-P16-02 (D96): the next planned session in the plan's rotation.
   const [nextSessionName, setNextSessionName] = useState('');
 
@@ -552,6 +568,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     // volume read leaves the sets on their skeleton with no Try again.
     loadVolumeAndHistory().catch((e) => {
       logError('WorkoutSummary.loadVolumeAndHistory', e, { workoutId });
+      setVolumeReadFailed(true);
     });
     if (readOnly && workoutId) loadPastSets();
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -775,7 +792,9 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
         if (cancelled) return;
         if (!substituted && !omitted) return;
         setConstraintEffect({ substituted, omitted, userChosen, lines });
-      } catch (_e) { /* best-effort: no line, no crash */ }
+      } catch (_e) { /* best-effort: no line, no crash */ } finally {
+        if (!cancelled) setConstraintRead(true);
+      }
     })();
     return () => { cancelled = true; };
   }, [user?.id, workoutId]);
@@ -851,7 +870,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     // said only when it has never been done (compareWithRoutineHistory).
     getRoutineWorkoutTonnages(user.id, routineId, 0, workoutId)
       .then((rows) => store(compareWithRoutineHistory(rows, tonnage || 0, { sinceMs: since, beforeMs: readOnly ? refMs : null })))
-      .catch(() => store(null));
+      .catch(() => store(null))
+      .finally(() => { if (readOnly) setShareComparisonRead(true); });
   }, [readOnly, routineId, user?.id, workoutId, tonnage, startedAt]);
 
   // COMP-008: pull the pre-workout soreness + sleep off the workout row so the
@@ -1243,6 +1263,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
       } catch (e) {
         logError('WorkoutSummary.historyPRs', e);
       }
+      setRecordsRead(true);
     } catch (e) {
       logError('WorkoutSummary.pastSets', e, { workoutId });
       setPastSetsState('error');
@@ -1733,6 +1754,56 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // Withheld while the sheet is open: it stays closed when the action comes back.
   useEffect(() => { if (!canAskFeedback) setAskFeedbackVisible(false); }, [canAskFeedback]);
   const givenRating = (field) => (realFieldsRef.current.has(field) ? feedback[field] : null);
+  // What both sheets read this workout with.
+  const feedbackRequest = {
+    userId: user?.id,
+    workoutId,
+    units,
+    userProfile,
+    bodyWeightUnits,
+    // Handed over by the workout just finished; a workout opened later has none and is worked out again.
+    openingDecisions: readOnly ? null : params.openingDecisions ?? null,
+    ratings: { difficulty: givenRating('sessionDifficulty'), jointDiscomfort: givenRating('jointDiscomfort') },
+    records: sharePRs,
+  };
+  // "Ask your coach": where the text above may be built, on the latest finished workout only, and only once the sheet's own
+  // check has passed for this person.
+  const { open: canAskCoach, prepared: askCoachFacts } = useAskCoachOpen(
+    navigation, canAskFeedback && !holdReason ? { surface: 'summary', userId: user.id, request: feedbackRequest } : null,
+  );
+  const [askCoachVisible, setAskCoachVisible] = useState(false);
+  const closeAskCoach = useCallback(() => setAskCoachVisible(false), []);
+  useEffect(() => { if (!canAskCoach) setAskCoachVisible(false); }, [canAskCoach]);
+  // The coach's note: the same gate, once the sets are read. Only the latest finished workout may ask for one (noteFacts).
+  const coachNote = useCoachText(
+    COACH_NOTE_ENABLED && canAskFeedback && !holdReason && sessionReady && (!readOnly || (pastSetsState === 'ready' && recordsRead)),
+    { kind: 'note', userId: user?.id, id: workoutId, units, load: () => noteFacts({ request: feedbackRequest }) },
+    // No loading state holds the top of this screen, so the note has a place only when memory knows it at first draw.
+    // Safety starts unknown, which is not yet a no: only a settled no takes a remembered place away.
+    {
+      ready: sessionReady,
+      justFinished: !readOnly,
+      hasSets: !readOnly && exerciseData.some((e) => e?.loggedSets?.length > 0),
+      closed: !COACH_NOTE_ENABLED || !!holdReason || raisedAny
+        || (feedbackSafety !== SAFETY_STATE_UNKNOWN && !(readOnly && pastSetsState !== 'ready') && !canAskFeedback),
+    },
+  );
+  // A past session is drawn once, complete: its sets, records, wellbeing read, changes and comparison sit above or among
+  // one another, so each one arriving late pushed the rest down. Held on the page's skeleton until they are in, for no
+  // longer than the screen waits for anything else, and never again once drawn. The live finish is not held: its
+  // controls must be there at once.
+  const [holdExpired, setHoldExpired] = useState(false);
+  const pastDrawnRef = useRef(false);
+  const comparisonDue = !!routineId && !!user?.id && !!(Number(startedAt) || Date.parse(startedAt));
+  const pastSettled = (pastSetsState === 'error' || (pastSetsState === 'ready' && recordsRead))
+    && (calmKnown || volumeReadFailed) && constraintRead && (!comparisonDue || shareComparisonRead);
+  const holding = readOnly && !!workoutId && !pastDrawnRef.current && !holdExpired && !pastSettled;
+  if (sessionReady && !holding) pastDrawnRef.current = true;
+  useEffect(() => {
+    if (!readOnly || !workoutId || !sessionReady) return undefined;
+    const timer = setTimeout(() => setHoldExpired(true), DECIDE_WITHIN_MS);
+    return () => clearTimeout(timer);
+  }, [readOnly, workoutId, sessionReady]);
   // D229: the video row's words, which change with the workout's videos, and
   // (addendum 9) name a PR set's video when one was recorded.
   const clipRowCopy = summaryClipRowCopy(clipFlow.clips, sharePRs);
@@ -1991,11 +2062,16 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
         bottomOffset={24}
         keyboardShouldPersistTaps="handled"
       >
+        {holding ? <SkeletonPage /> : (
+        <>
         <View style={styles.intro}>
           {eyebrowText ? <SectionLabel>{eyebrowText}</SectionLabel> : null}
           {!readOnly ? <Type role="subject">Nice work</Type> : null}
           {firstSessionLine ? <Type role="sub" tone="muted" paragraph>{firstSessionLine}</Type> : null}
         </View>
+
+        {/* The coach's note (25 Dec 2026): words only, in a place five lines high or none at all. */}
+        <CoachWords {...coachNote} lines={6} testID="summary-coach-note" />
 
         {/* D3 (design audit 03) and F-213: the total weight lifted leads the
             screen, then how long, how many sets and exercises; the record
@@ -2348,6 +2424,11 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                     : undefined}
                 />
               </Card>
+              {canAskCoach ? (
+                <NavGroup>
+                  <NavRow first label={ASK_COACH_TITLE} sub={SUMMARY_ROW_SUB} onPress={() => setAskCoachVisible(true)} testID="summary-ask-coach" />
+                </NavGroup>
+              ) : null}
             </View>
           );
         })()}</RevealSection>
@@ -2812,6 +2893,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             </RevealSection>
           );
         })()}
+        </>
+        )}
       </KeyboardAwareScrollView>
       </KeyboardGestureArea>
       {/* LOC-1086: the toast is in the flow, directly above the Done footer, so the scroll gives up the room
@@ -2884,6 +2967,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
               accessibilityLabel="Send this workout to AI"
               testID="summary-ask-feedback"
             />
+          ) : workoutId && user?.id && displayWorkingSets > 0 ? (
+            <SendToAiPlace />
           ) : null}
           {/* F-234: a live finish with no working sets says why there is no
               Share instead of silently dropping it. (A past session says it in
@@ -2904,17 +2989,18 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           onClose={closeAskFeedback}
           safety={feedbackSafety}
           holdReason={holdReason}
-          request={{
-            userId: user.id,
-            workoutId,
-            units,
-            userProfile,
-            bodyWeightUnits,
-            // Handed over by the workout just finished; a workout opened later has none and is worked out again.
-            openingDecisions: readOnly ? null : params.openingDecisions ?? null,
-            ratings: { difficulty: givenRating('sessionDifficulty'), jointDiscomfort: givenRating('jointDiscomfort') },
-            records: sharePRs,
-          }}
+          request={feedbackRequest}
+        />
+      ) : null}
+      {canAskCoach ? (
+        <AskCoachSheet
+          visible={askCoachVisible}
+          onClose={closeAskCoach}
+          surface="summary"
+          prepared={askCoachFacts}
+          userId={user.id}
+          units={units}
+          request={feedbackRequest}
         />
       ) : null}
       <ShareChoiceSheet visible={shareChoiceVisible} onClose={() => setShareChoiceVisible(false)} choices={shareChoices} />
@@ -2935,6 +3021,16 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
       )}
       {sessionOptions.menu}
     </SafeAreaView>
+  );
+}
+
+// The room "Send to AI" takes, held from the first draw so "Done" does not move when the reads that allow it are in.
+// The same button, unseen, so it is that height at every text size; it is not an action.
+function SendToAiPlace() {
+  return (
+    <View style={styles.unseen} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="summary-ask-feedback-place">
+      <Button title={'\u00a0'} icon="sparkles-outline" variant="tertiary" size="sm" disabled />
+    </View>
   );
 }
 
@@ -3088,4 +3184,5 @@ const styles = StyleSheet.create({
   },
   saveError: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.xs, paddingBottom: spacing.sm },
   footerStack: { rowGap: spacing.sm },
+  unseen: { opacity: 0 },
 });

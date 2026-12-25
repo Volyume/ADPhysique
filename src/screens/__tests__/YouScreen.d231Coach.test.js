@@ -48,6 +48,9 @@
  */
 
 // ─── Mock scaffold (copied from CoachProgress.stateMatrix.test.js) ─────────
+// "Ask your coach" is on by default (the owner, 25 Dec 2026); the kill-switch test turns it off.
+let mockAskCoachOn = true;
+jest.mock('../../lib/askCoach/config', () => ({ get ASK_COACH_ENABLED() { return mockAskCoachOn; } }));
 jest.mock('react-native-url-polyfill/auto', () => ({}));
 jest.mock('expo/virtual/env', () => ({ env: process.env }));
 jest.mock('expo-application');
@@ -1040,5 +1043,63 @@ describe('Coach: while the reads are pending', () => {
     expect(text).not.toContain('No weekly review yet');
     expect(text).not.toContain('Your first one follows your first check-in.');
     expect(tree.root.findAll((n) => n.props?.testID === 'coach-status-loading').length).toBeGreaterThan(0);
+  });
+});
+
+describe('"Ask your coach" (25 Dec 2026): one row with the week, absent whenever it may not be asked', () => {
+  const sheets = (tree) => tree.root.findAllByType(require('../../components/AskCoachSheet').default);
+  const ROW = /^Ask your coach/;
+  const thisWeek = { history: [output(THIS_WEEK, { volumeSignal: 1 })], checkins: [checkin(THIS_WEEK)], profile: { age: 30 } };
+
+  afterEach(() => { mockAskCoachOn = true; });
+
+  test('this week\'s decision: one row, and it opens the sheet on that decision', async () => {
+    await arrange(thisWeek);
+    const { tree } = await mountCoach();
+    expect(byLabel(tree, ROW)).toHaveLength(1);
+    expect(flattenText(tree)).toContain("About this week's decision.");
+    expect(sheets(tree)[0].props).toMatchObject({ visible: false, surface: 'coach', userId: 'u1', decision: { weekStart: THIS_WEEK } });
+    press(tree, ROW);
+    expect(sheets(tree)[0].props.visible).toBe(true);
+  });
+
+  test('an earlier decision is not called this week\'s', async () => {
+    await arrange({ history: [output(LAST_WEEK)], checkins: [checkin(LAST_WEEK)], profile: { age: 30 } });
+    const { tree } = await mountCoach();
+    expect(byLabel(tree, ROW)).toHaveLength(1);
+    expect(flattenText(tree)).toContain("About your coach's latest decision.");
+    expect(flattenText(tree)).not.toContain("About this week's decision.");
+  });
+
+  test.each([
+    ['calm mode', { wellbeing: 'calm' }],
+    ['an open wellbeing flag', { edFlag: { id: 'f1' } }],
+    ['a positive screening score', { profile: { age: 30, scoffScore: 2 } }],
+    ['no age on record', { profile: {} }],
+    ['under 18', { profile: { age: 16 } }],
+    ['no decision yet', { history: [], checkins: [] }],
+    ['a decision the safety system spoke on', { history: [output(THIS_WEEK, { volumeSignal: 1, heldDecisions: [{ type: 'ed_pattern_lockout' }] })] }],
+  ])('%s: absent', async (_name, over) => {
+    await arrange({ ...thisWeek, ...over });
+    const { tree } = await mountCoach();
+    expect(flattenText(tree)).toContain('Your coaching setup');
+    expect(byLabel(tree, ROW)).toHaveLength(0);
+    expect(sheets(tree)).toHaveLength(0);
+  });
+
+  test('the kill switch (EXPO_PUBLIC_ASK_COACH=0): no row, no sheet, and its code is never called', async () => {
+    const client = require('../../lib/askCoach/client');
+    const spies = ['mayAskCoach', 'openAskCoach', 'askCoach'].map((name) => jest.spyOn(client, name));
+    try {
+      mockAskCoachOn = false;
+      await arrange(thisWeek);
+      const { tree } = await mountCoach();
+      expect(flattenText(tree)).toContain('Your coaching setup');
+      expect(byLabel(tree, ROW)).toHaveLength(0);
+      expect(sheets(tree)).toHaveLength(0);
+      for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spies.forEach((spy) => spy.mockRestore());
+    }
   });
 });

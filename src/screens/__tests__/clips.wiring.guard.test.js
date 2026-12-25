@@ -260,11 +260,12 @@ describe('WorkoutSummaryScreen: the Videos row on a past session', () => {
     expect(SUMMARY).not.toMatch(/usePhotoSuppression/);
     // The row shows on the read-only flag alone.
     expect(SUMMARY).toContain('{readOnly ? <HistoryClipsRow userId={user?.id} workoutId={workoutId} /> : null}');
-    // The one safety read on this screen (founder 24 Dec 2026) decides "Send to AI" and nothing else: it is made
-    // once, asked once whether that action may show, and handed to its sheet.
+    // The one safety read on this screen (founder 24 Dec 2026) decides "Send to AI" and the coach's note, never a clip:
+    // it is made once, asked once whether they may show, handed to the sheet, and (25 Dec 2026) asked whether it has
+    // settled, so that a place remembered for the note is taken away only by a settled no.
     expect(SUMMARY.match(/useSafetyState\(/g)).toHaveLength(1);
     expect(SUMMARY).toContain('const feedbackSafety = useSafetyState(user?.id);');
-    expect(SUMMARY.match(/\bfeedbackSafety\b/g)).toHaveLength(3);
+    expect(SUMMARY.match(/\bfeedbackSafety\b/g)).toHaveLength(4);
     expect(SUMMARY).toContain('feedbackAvailable(feedbackSafety, ');
     expect(SUMMARY).toContain('safety={feedbackSafety}');
     const gated = SUMMARY.slice(SUMMARY.indexOf('summaryClipRowVisible({\n          readOnly'), SUMMARY.indexOf('label="Save this workout to reuse"'));

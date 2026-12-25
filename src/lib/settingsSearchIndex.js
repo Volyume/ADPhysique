@@ -30,6 +30,7 @@
  * }} SettingsSearchEntry
  */
 
+import { ASK_COACH_ENABLED } from './askCoach/config';
 import { ICON_MEANING } from './iconMeaning';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 
@@ -38,6 +39,8 @@ export const SETTINGS_SEARCH_INDEX = [
   // Training
   { id: 'coaching', label: 'Coaching', words: 'coach tone autonomy coached collaborative manual style', route: 'SettingsCoaching', where: 'Settings', icon: 'barbell-outline' },
   { id: 'calmer-coaching', label: 'Calmer coaching', words: 'calm mode quieter gentler wellbeing softer', route: 'SettingsCoaching', where: 'Coaching', icon: 'barbell-outline' },
+  { id: 'coach-voice', label: "Coach's voice", words: 'voice straight encouraging strict motivational wording how the coach talks', route: 'SettingsCoaching', where: 'Coaching', icon: 'barbell-outline' },
+  { id: 'coach-words', label: "Coach's words", words: 'sentences language model cloudflare notes ask your coach wording turn off', route: 'SettingsCoaching', where: 'Coaching', icon: 'barbell-outline' },
   { id: 'session-readiness', label: 'Workout readiness check', words: 'readiness check how do you feel before training pre-session', route: 'SettingsCoaching', where: 'Coaching', icon: 'barbell-outline' },
   { id: 'show-reasons', label: 'Show the reasons behind coaching', words: 'science explanations technical terms brackets', route: 'SettingsCoaching', where: 'Coaching', icon: 'flask-outline' },
   { id: 'menstrual-cycle', label: 'Menstrual cycle in coaching', words: 'period cycle tracking female', route: 'SettingsCoaching', where: 'Coaching', icon: 'calendar-outline' },
@@ -135,7 +138,10 @@ function wordMatches(stored, typed) {
   return typed.length > 3 && typed.endsWith('s') && stored.startsWith(typed.slice(0, -1));
 }
 
-const PREPARED = SETTINGS_SEARCH_INDEX.map((entry, order) => ({
+// With the coach's words switched off in this build, its two settings are not drawn, so neither is found.
+const COACH_WORDS_ENTRIES = ['coach-voice', 'coach-words'];
+
+const PREPARED = SETTINGS_SEARCH_INDEX.filter((entry) => ASK_COACH_ENABLED || !COACH_WORDS_ENTRIES.includes(entry.id)).map((entry, order) => ({
   entry,
   order,
   labelWords: normalise(entry.label).split(' '),

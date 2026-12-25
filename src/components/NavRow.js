@@ -69,6 +69,8 @@ export function NavRow({
   testID,
   // A row with nothing to open yet: its words only, no chevron and no press state (redesign rows).
   inert = false,
+  // A door that is shut for the moment (25 Dec 2026): dimmed and not pressable, and said to be so. Additive and optional.
+  disabled = false,
 }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
@@ -159,12 +161,14 @@ export function NavRow({
         testID={testID}
         onPress={handlePress}
         onLongPress={onLongPress}
+        disabled={disabled}
         accessibilityLabel={accessibilityLabel || (sub ? `${label}. ${sub}` : label)}
-        accessibilityState={expanded == null ? undefined : { expanded }}
+        accessibilityState={disabled ? { disabled, ...(expanded == null ? null : { expanded }) } : expanded == null ? undefined : { expanded }}
         accessibilityActions={accessibilityActions}
         onAccessibilityAction={onAccessibilityAction}
       >
-        {body}
+        {/* The dim is on the row's contents: PressableCard animates its own opacity over the row's. */}
+        {disabled ? <View style={[styles.designBody, styles.designBodyDisabled]}>{body}</View> : body}
       </PressableCard>
     );
   }
@@ -253,6 +257,8 @@ const styles = StyleSheet.create({
     paddingVertical: redesignTokens.space.row,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
+  // The house disabled look (Button, Chip, HeaderAction and the session sheets' rows).
+  designBodyDisabled: { flex: 1, opacity: 0.5 },
   designRowFirst: { borderTopWidth: 0 },
   // The row of a body and its own action: the container is TextBesideAction's (row at rest, column at large text),
   // so it carries only the row's rule and height.

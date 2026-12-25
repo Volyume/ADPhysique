@@ -1854,6 +1854,15 @@ const useAppStore = create((rawSet, get, _api, set = profileGuardedSet(rawSet)) 
     } catch (_) { /* best-effort; matches this file's other IO tails */ }
   },
 
+  // The saved workout behind the running session was put back to its previous version: the finish prompt must not
+  // offer to write this session over it. Lives on the session itself, so it survives a minimise or a process kill.
+  markPreviousVersionRestored: (routineId) => {
+    const w = get().activeWorkout;
+    if (!w || !routineId || w.routineId !== routineId) return;
+    set({ activeWorkout: { ...w, restoredPreviousVersion: true } });
+    _persistActiveWorkout(get());
+  },
+
   setActiveWorkout: (workout) => set({ activeWorkout: workout }),
   setWorkoutExercises: (next) => {
     set((state) => ({

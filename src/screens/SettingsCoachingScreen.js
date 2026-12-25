@@ -16,6 +16,11 @@ import { getCycleTracking, setCycleTracking } from '../lib/cyclePrefs';
 import { deleteUserPref, setUserPref } from '../lib/sync';
 import { SettingsPage, SettingRow, SectionHeader, settingsStyles, useSettingsStyles } from '../components/SettingsPrimitives';
 import SettingsChoice from '../components/SettingsChoice';
+import { COACH_VOICE_OPTIONS, effectiveVoice, getCoachVoice, setCoachVoice } from '../lib/askCoach/voice';
+import { ASK_COACH_ENABLED } from '../lib/askCoach/config';
+import { mayAskCoach } from '../lib/askCoach/client';
+import { readCoachWords, setCoachWordsOff, subscribeCoachWords } from '../lib/askCoach/consent';
+import { WORDS_ROW_LABEL, WORDS_ROW_SUB } from '../lib/askCoach/copy';
 import ChipRow from '../components/ChipRow';
 import ScalePicker from '../components/ScalePicker';
 import Type from '../components/Type';
@@ -77,6 +82,42 @@ export default function SettingsCoachingScreen({ navigation, route }) {
   // "stays on this device" claim on this comment.
   const [coachTone, setCoachToneState] = useState(userProfile?.coachTone ?? 'automatic');
   const [showScience, setShowScience] = useState(userProfile?.showScience === true);
+  // The coach's voice (25 Dec 2026): how the coach's own words are worded, never what it decides. 'Strict' is offered
+  // only once the coach is known to be allowed to answer this person and calmer coaching is off; until then it is not.
+  const [coachVoice, setCoachVoiceState] = useState('straight');
+  const [mayStrict, setMayStrict] = useState(false);
+  useEffect(() => {
+    if (!ASK_COACH_ENABLED) return undefined;
+    let alive = true;
+    getCoachVoice().then((v) => { if (alive) setCoachVoiceState(v); });
+    mayAskCoach(user?.id).then((may) => { if (alive) setMayStrict(may === true); }, () => { if (alive) setMayStrict(false); });
+    return () => { alive = false; };
+  }, [user?.id, calmEnabled, userProfile]);
+  const strictAllowed = mayStrict && !calmEnabled;
+  const voiceShown = effectiveVoice(coachVoice, strictAllowed);
+  const voiceOptions = COACH_VOICE_OPTIONS.filter((o) => o.key !== 'strict' || strictAllowed);
+
+  // Coach's words (25 Dec 2026): off stops every note and question that would be put into words by a model.
+  const [wordsOn, setWordsOn] = useState(true);
+  useEffect(() => {
+    if (!ASK_COACH_ENABLED) return undefined;
+    let alive = true;
+    readCoachWords().then(({ off }) => { if (alive) setWordsOn(!off); });
+    const unswitch = subscribeCoachWords(({ off }) => { if (alive) setWordsOn(!off); });
+    return () => { alive = false; unswitch(); };
+  }, []);
+
+  async function toggleWords(value) {
+    haptics.selection();
+    setWordsOn(value);
+    await setCoachWordsOff(!value);
+  }
+
+  async function setVoice(next) {
+    haptics.selection();
+    setCoachVoiceState(next);
+    await setCoachVoice(next).catch(() => {}); // best-effort: the app's own voice is what a failed write leaves
+  }
   // Ultimate-Audit item 11 (D16, founder ruling 2026-07-10,
   // pass3-v2-founder-decisions.md:166): named autonomy modes governing
   // apply-control (WHO confirms an adjustment), orthogonal to Coaching
@@ -243,6 +284,32 @@ export default function SettingsCoachingScreen({ navigation, route }) {
             </View>
           </CollapsibleSection>
         </View>
+        {ASK_COACH_ENABLED ? (
+          <SettingsChoice label="Coach's voice" sub={optionSub(voiceOptions, voiceShown)} testID="coach-voice">
+            <ChipRow
+              accessibilityLabel="Coach's voice"
+              options={voiceOptions.map(({ key, label }) => ({ value: key, label, accessibilityLabel: `Coach's voice ${label}` }))}
+              value={voiceShown}
+              onChange={setVoice}
+              columns={narrow ? 1 : undefined}
+            />
+          </SettingsChoice>
+        ) : null}
+        {ASK_COACH_ENABLED ? (
+          <SettingRow
+            icon="text-outline"
+            label={WORDS_ROW_LABEL}
+            sub={WORDS_ROW_SUB}
+            showArrow={false}
+            rightElement={
+              <Switch
+                value={wordsOn}
+                onValueChange={toggleWords}
+                accessibilityLabel={WORDS_ROW_LABEL}
+              />
+            }
+          />
+        ) : null}
       </View>
       <SectionHeader title="Workout readiness" />
       <View style={[settingsStyles.section, live.section]}>

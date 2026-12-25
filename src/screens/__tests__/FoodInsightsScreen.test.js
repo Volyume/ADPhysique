@@ -661,3 +661,37 @@ describe('a training day is judged against its own target (D252)', () => {
     await expectStoredTargetEverywhere();
   });
 });
+
+describe('FoodInsightsScreen: calories-only tracker days (founder ruling 2026-12-25)', () => {
+  afterEach(() => jest.clearAllMocks());
+  const noMacros = (date) => ({ ...rollup(date, false), protein_g: 0, carbs_g: 0, fat_g: 0, synced_entries: 1, calories_only_ref: 'quick:sync:cronometer' });
+
+  test('they are left out of the protein, carbs, fat and fibre counts and averages, and the captions say so', async () => {
+    const days = last7();
+    const text = await mountWith([
+      rollup(days[0], true), rollup(days[1], true), rollup(days[2], true), rollup(days[3], true),
+      noMacros(days[4]), noMacros(days[5]),
+    ]);
+    expect(text).toContain('You hit your protein on 4 of 4 days with macros.');
+    expect(text).toContain('Protein, carbs, fat and fibre from 4 days with macros.');
+    expect(text).toMatch(/Fibre\s*\d\/4/);
+    expect(text).toMatch(/Protein180\sg\/day/);
+  });
+
+  test('a week of calories only draws no protein figure or zero macro row', async () => {
+    const text = await mountWith(last7().slice(0, 5).map(noMacros));
+    expect(text).toContain('Your tracker sent calories only, so there is no protein average.');
+    expect(text).toContain('Your tracker sent calories only, so there are no protein, carbs, fat or fibre counts.');
+    expect(text).not.toContain('Fibre counts on days');
+    expect(text).not.toContain('0 days with macros');
+    expect(text).not.toContain('You hit your protein');
+    expect(text).not.toMatch(/(Protein|Carbs|Fat)(0\/0|0\sg)/);
+  });
+
+  test('with macros on every day the wording is unchanged', async () => {
+    const days = last7();
+    const text = await mountWith(days.slice(0, 5).map((d) => rollup(d, true)));
+    expect(text).toContain('days you logged.');
+    expect(text).not.toContain('with macros');
+  });
+});

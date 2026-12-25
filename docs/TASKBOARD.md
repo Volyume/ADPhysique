@@ -753,3 +753,35 @@ onwards. Nothing seen on an iPhone.
 - [ ] Unexplained tick at the far right of the Volume screen's range bars
 - [ ] Coaching history: an earlier applied calorie change is not listed when a later check-in that week has none
 - [x] Concerning Wellbeing check score can no longer be lost (D312; migration 213 applied 2026-12-25); checklist 342 and 343 not yet run on a device
+
+## ELEVENTH PASS 2026-12-25 (coach's words)
+
+Built, on by default, in no released build. D313 and D314; docs/ux-review.md 3.18; checklist 344 onwards.
+
+- [x] Ready-made questions in Ask your coach
+- [x] Note on a finished workout, weekly review opening and plan-change words
+- [x] Coach's voice setting, one-time notice, "Coach's words" switch and monthly caps
+- [x] Privacy policy rows
+- [ ] Coach's words: seen on the emulator
+- [ ] Coach's words: live answers from Gemma checked
+- [ ] Coach's words: iPhone
+
+## TWELFTH PASS 2026-12-25 (tracker food, restore version, tracker setup)
+
+Built, in no released build. D315 and D316; docs/ux-review.md 3.19; checklist 355 onwards.
+
+- [x] A finished synced day counts as logged, and the check-in pre-fill uses finished days only
+- [x] Macros a tracker did not send are shown as not sent, never 0 g
+- [x] Synced food in its own block per tracker, named in messages and exports, and skipped by copies
+- [x] Today refreshes its Nutrition row when food is written
+- [x] Restore previous version moved from Today to Train and the workout
+- [x] Tracker sync setup: choose the tracker, then numbered steps
+- [ ] Check-in pre-fill and saved answer can differ on a low part-day
+- [ ] Tracker menu names unconfirmed on real devices
+- [ ] "Stop and keep it" rows lose the synced-day rules (by design, review later)
+- [ ] Health Connect row on iPhone-synced data
+- [ ] Crash-report source maps not uploaded for builds (reports arrive without file and line)
+- [ ] Released build 4.7.1 crash when closing a scaled meal sheet: already fixed on main, mark resolved in the crash tracker after the next build
+- [ ] Workout summary: the four-week comparison card still arrives after first paint on a slow phone and pushes "Your sets" down (seen on the Android emulator 25 Dec 2026). The 1.5 second holding state does not cover it yet.
+- [ ] Workout summary: the coach's note has a fixed six-line place; a short note or the coach's own sentence leaves blank lines beneath it. Kept so nothing moves; review once real notes are seen on a phone.
+- [ ] Coach's words on a real phone with the live service: not yet seen. Emulator showed the stand-in only.

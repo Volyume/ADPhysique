@@ -105,7 +105,7 @@ export async function commitSessionStart({
   });
   startWorkout(workout, pending.initialExercises);
   // The routine has now been started since any update that kept a previous
-  // version: its "restore" line on the start surface goes. Never blocks or fails a start.
+  // version: Train's "Updated last time" line goes. Never blocks or fails a start.
   markSnapshotStarted(userId, pending.routineId).catch(() => { /* best effort */ });
   // Always pass starterSession explicitly so a normal start can never inherit
   // a stale starterSession:true param on a reused ActiveWorkout instance.

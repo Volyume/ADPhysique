@@ -8,6 +8,8 @@ const MEAL_NAME = Object.freeze({
   breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack',
 });
 const MAX_NAME_LENGTH = 60;
+// The stored title of a group the tracker gave neither a name nor a meal.
+const UNNAMED_GROUP = 'Meal';
 
 /** 'mfp', 'cronometer' or null (every other source is ignored). */
 export function trackerOf(sourceId, sourceName) {
@@ -35,7 +37,43 @@ export function isSyncRef(foodRef) {
 export function displayNameFor(group) {
   const name = typeof group?.name === 'string' ? group.name.trim() : '';
   if (name) return name.slice(0, MAX_NAME_LENGTH).trim();
-  return MEAL_NAME[group?.mealType] ?? 'Meal';
+  return MEAL_NAME[group?.mealType] ?? UNNAMED_GROUP;
+}
+
+/** A synced row's own group name, or null where the tracker sent none. */
+export function syncedGroupName(entry) {
+  const name = typeof entry?.note === 'string' ? entry.note.trim() : '';
+  return name && name !== UNNAMED_GROUP ? name : null;
+}
+
+/** What to call one synced row away from its block: the group, else the tracker. Null for any other row. */
+export function syncedRowName(entry) {
+  const tracker = trackerOfRef(entry?.food_ref);
+  return tracker ? syncedGroupName(entry) ?? TRACKER_LABEL[tracker] : null;
+}
+
+/**
+ * The day's synced rows as one block per tracker, in TRACKER_LABEL's order.
+ * A figure the tracker did not send is stored as 0, so a zero counts as known
+ * only where the sync recorded that every macro came (`_macrosKnown`).
+ */
+export function trackerBlocks(entries) {
+  return Object.keys(TRACKER_LABEL).map((tracker) => {
+    const rows = (entries ?? []).filter((e) => !e.is_planned && trackerOfRef(e.food_ref) === tracker);
+    const totalOf = (column) => {
+      const known = rows.filter((e) => e._macrosKnown === true || Number(e[column]) > 0);
+      return known.length ? known.reduce((sum, e) => sum + (Number(e[column]) || 0), 0) : null;
+    };
+    return {
+      tracker,
+      label: TRACKER_LABEL[tracker],
+      entries: rows,
+      kcal: rows.reduce((sum, e) => sum + (Number(e.kcal) || 0), 0),
+      proteinG: totalOf('protein_g'),
+      carbsG: totalOf('carbs_g'),
+      fatG: totalOf('fat_g'),
+    };
+  }).filter((block) => block.entries.length > 0);
 }
 
 /** The quiet second line of a synced diary row, or null for any other row. */

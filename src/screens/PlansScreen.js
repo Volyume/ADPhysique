@@ -33,6 +33,7 @@ import SwipePanelRow from '../components/train/SwipePanelRow';
 import useSessionOptions from '../hooks/useSessionOptions';
 import { scheduleSessionDelete, cancelSessionDelete } from '../lib/pendingSessionDelete';
 import { buildWorkoutSequence, blockProgress, recentSessionDetail, noPlanWeekLine } from '../lib/trainDisplay';
+import { loadCurrentSnapshot, noticeState } from '../lib/routineVersionSnapshot';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import TextField from '../components/TextField';
@@ -94,7 +95,7 @@ import { track } from '../lib/telemetry';
 import { logError, logInfo } from '../lib/errorLog';
 import * as haptics from '../lib/haptics';
 import useScreenReady from '../lib/telemetry/useScreenReady';
-import { DOT_JOIN, NBSP } from '../lib/format';
+import { DOT_JOIN, NBSP, joinDot } from '../lib/format';
 
 // Design round 6 (V6-003 / V5-016, 2026-12-20): a saved workout's auto-title ("Barbell Bench Press & Barbell Row (Bent Over)")
 // wrapped to leave "Over)" alone on its last line. The bracketed qualifier, and the last two words of a title without one,
@@ -226,6 +227,8 @@ export default function PlansScreen({ navigation, route }) {
   const [templates, setTemplates] = useState([]);
   const [planWorkoutCounts, setPlanWorkoutCounts] = useState({});
   const [exerciseCounts, setExerciseCounts] = useState({});
+  // Workouts whose row says "Updated last time" (routineVersionSnapshot).
+  const [updatedIds, setUpdatedIds] = useState(() => new Set());
   const [refreshing, setRefreshing] = useState(false);
   const [blockAdvice, setBlockAdvice] = useState(null);
   // B-1 (F-18): Train's next-workout row reads the SAME programme position
@@ -431,6 +434,14 @@ export default function PlansScreen({ navigation, route }) {
       } else {
         setWeekComplete(false);
       }
+
+      // Which of this screen's workouts were updated by their last session and not started since.
+      const rowIds = [...new Set([...(tmpl ?? []).map((r) => r.id), ...(position?.sessions ?? []).map((s) => s.routineId)].filter(Boolean))];
+      const updated = await Promise.all(rowIds.map(async (id) => (
+        noticeState(await loadCurrentSnapshot(user.id, id)).startLine ? id : null
+      )));
+      if (req !== ledgerLoadRef.current) return;
+      setUpdatedIds(new Set(updated.filter(Boolean)));
 
       if (block) {
         // FOUNDER DECISION (fully free, no tier split): every account gets
@@ -1504,7 +1515,9 @@ export default function PlansScreen({ navigation, route }) {
 
   const progress = blockProgress(blockAdvice?.blockStatus);
   const perWeek = activePlan ? planWorkoutCounts[activePlan.id] : 0;
-  const sequence = buildWorkoutSequence(trainWeek.position, exerciseCounts);
+  const updatedLine = (routineId) => (updatedIds.has(routineId) ? 'Updated last time' : null);
+  const sequence = buildWorkoutSequence(trainWeek.position, exerciseCounts)
+    .map((it) => ({ ...it, detail: joinDot(it.detail || null, updatedLine(it.routineId)) }));
   // Today's "Done today" rule and words, from the same newest workout (a deleted one has already left this list).
   const doneToday = recentSessions[0] && localDayKey(recentSessions[0].startedAt) === todayLocalKey()
     ? lastWorkoutRow(recentSessions[0])
@@ -1759,7 +1772,7 @@ export default function PlansScreen({ navigation, route }) {
                       first={first}
                       label={balancedTitle(routine.name)}
                       labelLines={2}
-                      sub={exerciseCounts[routine.id] ? `${exerciseCounts[routine.id]} ${plural(exerciseCounts[routine.id], 'exercise')}` : undefined}
+                      sub={joinDot(exerciseCounts[routine.id] ? `${exerciseCounts[routine.id]} ${plural(exerciseCounts[routine.id], 'exercise')}` : null, updatedLine(routine.id)) || undefined}
                       onPress={() => navigation.navigate('RoutineDetail', { routineId: routine.id })}
                       onLongPress={() => handleTemplateOptions(routine)}
                       accessibilityActions={accessibilityActions}

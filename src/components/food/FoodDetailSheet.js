@@ -4,7 +4,7 @@ import Type from '../Type';
 import Icon, { textIconScale } from '../Icon';
 import { spacing, radius } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
-import { toEnergy, energyUnitLabel } from '../../lib/format';
+import { toEnergy, formatEnergy, energyUnitLabel } from '../../lib/format';
 import useAppStore from '../../store/useAppStore';
 import { allergenTagsOf, allergenDetailsForFood } from '../../lib/food/allergenGuard';
 import { usePackTagsVersion } from '../../lib/food/packAllergenStore';
@@ -431,7 +431,8 @@ export default function FoodDetailSheet({
     : (energyValue === 1 ? 'calorie' : 'calories');
   const fibreShown = showFibre && macros.fibre != null;
   const summaryLine = [
-    `${energyValue} ${energyUnitLabel(energyUnit)}`,
+    // Grouped as the synced block on the diary groups it ("1,781 kcal").
+    `${formatEnergy(macros.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`,
     `${macros.protein} g protein`,
     `${macros.carbs} g carbs`,
     `${macros.fat} g fat`,

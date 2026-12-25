@@ -12,6 +12,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 // inside GestureHandlerRootView (the library's own requirement) and above
 // everything else. No screen needs to know it exists.
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
+import CoachWordsNotice from './src/components/CoachWordsNotice';
 // Campaign item 14 (D25): react-native-keyboard-controller. KeyboardProvider
 // must be an ancestor of every screen that uses the library's components
 // (KeyboardAwareScrollView, KeyboardAvoidingView, KeyboardGestureArea) —
@@ -526,6 +527,13 @@ export default function App() {
     } catch (_) { /* no native module in this build */ }
     return unsubscribe;
   }, [privacyUserId, healthConsented]);
+  // The coach's words: what a screen must know before its first paint. Read again once the profile has loaded (age and
+  // screening decide whether anything may show); emptied at sign-out.
+  const coachProfileOwner = useAppStore(s => s.userProfileOwnerId);
+  useEffect(() => {
+    // eslint-disable-next-line global-require
+    require('./src/lib/askCoach/coachText').preloadCoachWords(privacyUserId);
+  }, [privacyUserId, coachProfileOwner]);
   const [themeReady, setThemeReady] = useState(false);
   // CP-10 stage 2: drives the StatusBar below live. Reads the existing
   // accessibility slice (see src/hooks/useTheme.js) — cheap even before
@@ -1212,6 +1220,7 @@ export default function App() {
                 <CrashRecoveryToast priorCrash={priorCrash} />
                 <AppAlertHost />
                 <PostLapseSheetHost />
+                <CoachWordsNotice />
               </FeedbackProvider>
               </BottomSheetModalProvider>
             </ToastProvider>

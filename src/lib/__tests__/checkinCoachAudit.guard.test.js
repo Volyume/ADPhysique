@@ -121,7 +121,7 @@ describe('PIPE-005: historical calorie adherence keeps its direction', () => {
   test('source guard: reads each past week own intake average and maps with it', () => {
     expect(COACH).toMatch(/localDayKey\(ci\.weekStart \+ 6 \* 86400000\)/);
     expect(COACH).toMatch(/getRecentIntakeSummary\(user\.id, weekEndKey\)/);
-    expect(COACH).toMatch(/adherence: mapCals\(ci\.calsAdherence, weekAvg\)/);
+    expect(COACH).toMatch(/mapped: mapCals\(ci\.calsAdherence, weekAvg\)/);
   });
 });
 

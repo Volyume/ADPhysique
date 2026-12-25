@@ -39,7 +39,7 @@ import {
   logFoodEntries, updateFoodEntries, deleteFoodEntries, restoreFoodEntries, isLoggableFoodEntry,
 } from '../db';
 import {
-  entryToPatch, deleteEntries, restoreEntries, moveEntriesToSlot, copyEntriesToDate, eatenAtOnDate,
+  entryToPatch, deleteEntries, restoreEntries, moveEntriesToSlot, copyEntriesToDate, eatenAtOnDate, withoutFollowedRows,
 } from '../bulkEntryOps';
 
 const entry = (over = {}) => ({
@@ -308,5 +308,22 @@ describe('copyEntriesToDate', () => {
       expect(copied.getDate()).toBe(29);
       expect(copied.getHours()).toBe(2);
     });
+  });
+});
+
+describe('withoutFollowedRows', () => {
+  const rows = [
+    entry({ id: 'own' }),
+    entry({ id: 'c', food_ref: 'quick:sync:cronometer' }),
+    entry({ id: 'm', food_ref: 'quick:sync:mfp' }),
+  ];
+  const ids = (list) => list.map((e) => e.id);
+
+  test('leaves out only the followed tracker\'s rows', () => {
+    expect(ids(withoutFollowedRows(rows, 'cronometer'))).toEqual(['own', 'm']);
+  });
+
+  test('with no tracker followed every row is copied', () => {
+    expect(ids(withoutFollowedRows(rows, null))).toEqual(['own', 'c', 'm']);
   });
 });

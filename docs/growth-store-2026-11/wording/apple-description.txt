@@ -1,6 +1,6 @@
 Volyume is a free workout tracker, food diary and weekly coach for lifters who plan their own training. It builds your hypertrophy training plan, logs every set, tracks your food, and every week makes the training and nutrition decision and shows you why.
 
-It runs on fixed rules, not AI. The same numbers give the same decision every time, and the reason is written down.
+It runs on fixed rules and is not AI-driven. The same numbers give the same decision every time, and the reason is written down.
 
 TRAIN
 • Build a workout planner from your goal, 2 to 6 training days a week, session length, equipment and experience. Or pick a ready-made plan from the library, or build your own.

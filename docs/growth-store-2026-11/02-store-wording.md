@@ -10,12 +10,12 @@ Limits are the ones recorded in `evidence-1-store-search` (sections C and OP3): 
 | --- | --- | --- | --- |
 | Google Play | Title | `play-title.txt` | 30 / 30 |
 | Google Play | Short description | `play-short-description.txt` | 75 / 80 |
-| Google Play | Full description | `play-full-description.txt` | 2393 / 4000 |
+| Google Play | Full description | `play-full-description.txt` | 2406 / 4000 |
 | App Store | Name (unchanged) | (not changed) | 7 / 30 ("Volyume") |
 | App Store | Subtitle | `apple-subtitle.txt` | 28 / 30 |
 | App Store | Keyword field | `apple-keywords.txt` | 98 / 100 |
-| App Store | Promotional text | `apple-promotional-text.txt` | 163 / 170 |
-| App Store | Description | `apple-description.txt` | 2393 / 4000 |
+| App Store | Promotional text | `apple-promotional-text.txt` | 160 / 170 |
+| App Store | Description | `apple-description.txt` | 2406 / 4000 |
 
 The name "Volyume" does not change on either store. On Google Play the descriptive phrase after it is part of the title. On the App Store the phrase sits in the subtitle (Apple indexes name, subtitle and keywords together), and the keyword field holds the words not already in the name or subtitle, with no repeats, as Apple's guidance asks (evidence-1, section C).
 
@@ -38,7 +38,7 @@ Hypertrophy planner, gym log and food diary. Weekly decisions with reasons.
 ```
 Volyume is a free workout tracker, food diary and weekly coach for lifters who plan their own training. It builds your hypertrophy training plan, logs every set, tracks your food, and every week makes the training and nutrition decision and shows you why.
 
-It runs on fixed rules, not AI. The same numbers give the same decision every time, and the reason is written down.
+It runs on fixed rules and is not AI-driven. The same numbers give the same decision every time, and the reason is written down.
 
 TRAIN
 • Build a workout planner from your goal, 2 to 6 training days a week, session length, equipment and experience. Or pick a ready-made plan from the library, or build your own.
@@ -92,7 +92,7 @@ progressive,overload,gym,log,bodybuilding,workout,tracker,macro,calorie,counter,
 **Promotional text** (`apple-promotional-text.txt`; changeable at any time, no new version)
 
 ```
-Each week Volyume makes the training and food decision and shows you why. Fixed rules, no AI. Free, with no ads. Plan your split, log every set, track your macros.
+Each week Volyume makes the training and food decision and shows you why. No AI decisions. Free, with no ads. Plan your split, log every set, track your macros.
 ```
 
 **Description** (`apple-description.txt`)
@@ -100,7 +100,7 @@ Each week Volyume makes the training and food decision and shows you why. Fixed 
 ```
 Volyume is a free workout tracker, food diary and weekly coach for lifters who plan their own training. It builds your hypertrophy training plan, logs every set, tracks your food, and every week makes the training and nutrition decision and shows you why.
 
-It runs on fixed rules, not AI. The same numbers give the same decision every time, and the reason is written down.
+It runs on fixed rules and is not AI-driven. The same numbers give the same decision every time, and the reason is written down.
 
 TRAIN
 • Build a workout planner from your goal, 2 to 6 training days a week, session length, equipment and experience. Or pick a ready-made plan from the library, or build your own.
@@ -144,7 +144,7 @@ The App Store description is deliberately the same text as the Play full descrip
 | # | Statement in the new wording | Proof |
 | --- | --- | --- |
 | 1 | "free", "No ads" | `src/lib/proGate.js:43` (`FULL_ACCESS_FOR_ALL = true`); `src/screens/WelcomeScreen.js:146` ("Completely free · No ads"); no ad SDK in `package.json` (dossier 5i) |
-| 2 | "fixed rules, not AI"; "same numbers give the same decision every time, and the reason is written down" | `src/screens/WelcomeScreen.js:148` ("Your coach isn't an AI chatbot. It follows fixed rules."); `CLAUDE.md` section 2 ("deterministic. No AI. Ever."); `src/lib/weeklyCoach.js` (pure, `runWeeklyCoach`) |
+| 2 | "fixed rules", "not AI-driven", "No AI decisions"; "same numbers give the same decision every time, and the reason is written down" | `CLAUDE.md` section 2 ("deterministic. No AI decisions. Ever."); `src/lib/weeklyCoach.js` (pure, `runWeeklyCoach`) |
 | 3 | "workout tracker, food diary and weekly coach" | `src/screens/DiaryScreen.js` (food diary); `src/lib/weeklyCoach.js` and `src/screens/WeeklyCheckInScreen.js` (weekly check-in and coach); the set logger `src/screens/ActiveWorkoutScreen.js` |
 | 4 | "builds your hypertrophy training plan" / "Plans for hypertrophy and strength training, with the weekly sets set for each muscle" | `src/lib/structure/engine.js` (the live plan builder; refuses or returns a plan); `src/lib/planEngine.js` (sets per muscle against minimum and maximum volume landmarks, MEV/MAV/MRV, dossier 1.3); focus goals include lean gain, bulk and strength/size, `src/lib/coachingGoals.js:231-291` |
 | 5 | "from your goal, 2 to 6 training days a week, session length, equipment and experience" | `src/lib/structure/engine.js:324` ("days 2 to 6") and `:347`; inputs listed in dossier 1.3 from the same file |

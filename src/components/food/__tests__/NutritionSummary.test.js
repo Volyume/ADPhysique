@@ -312,3 +312,39 @@ describe('the day\'s name on the compact form', () => {
     act(() => r.unmount());
   });
 });
+
+// Founder ruling 2026-12-25: calories-only tracker food has unknown macros, not none.
+describe('calories-only tracker food', () => {
+  const note = 'Plus food from Cronometer with no macros';
+  const synced = { ...LOGGED, calories_only_ref: 'quick:sync:cronometer' };
+
+  test('nothing but calories: no 0 g and no "left" for a macro, one note', () => {
+    const only = { kcal_total: 900, protein_g: 0, carbs_g: 0, fat_g: 0, fibre_g: 0, calories_only_ref: 'quick:sync:cronometer' };
+    for (const targets of [TARGETS, null]) {
+      const shown = text(render({ rollup: only, targets }));
+      expect(shown).toContain('Protein, carbs and fat not sent by Cronometer');
+      expect(shown).toContain('Not sent');
+      expect(shown).not.toMatch(/\b0\s?g\b|180\s?g|to go/);
+    }
+  });
+
+  test('the compact panel keeps its figures, adds the note and speaks it', () => {
+    const r = render({ rollup: synced, targets: TARGETS });
+    expect(text(r)).toContain('100 g to go');
+    expect(text(r)).toContain(note);
+    const press = r.root.find((n) => n.props.accessibilityHint === 'Opens the full summary' && typeof n.props.onPress === 'function');
+    expect(press.props.accessibilityLabel).toContain(`${note}.`);
+  });
+
+  test('the full panel and the totals form carry it too', () => {
+    const r = render({ rollup: synced, targets: TARGETS });
+    act(() => { r.root.find((n) => n.props.accessibilityHint === 'Opens the full summary' && typeof n.props.onPress === 'function').props.onPress(); });
+    expect(text(r)).toContain(note);
+    expect(text(render({ rollup: synced, targets: null }))).toContain(note);
+  });
+
+  test('no note for food with macros, or under the withhold', () => {
+    expect(text(render({ rollup: LOGGED, targets: TARGETS }))).not.toContain('not sent');
+    expect(text(render({ rollup: synced, targets: TARGETS, withheld: true }))).not.toContain('not sent');
+  });
+});

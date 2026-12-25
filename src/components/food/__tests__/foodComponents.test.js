@@ -18,6 +18,7 @@
  * src/screens/__tests__/DiaryScreen.foodLevelUp.test.js.
  */
 import { act, create } from 'react-test-renderer';
+import { Platform, Text as RNText } from 'react-native';
 
 // Several of these components reach the themed in-app dialog (appAlert)
 // rather than the native Alert.alert.
@@ -42,6 +43,9 @@ jest.mock('react-native-gesture-handler/Swipeable', () => {
 });
 
 import FeatureRow from '../FeatureRow';
+import SyncedTrackerBlock from '../SyncedTrackerBlock';
+import { mealBreakdown } from '../MacroBreakdownSheet';
+import { trackerBlocks } from '../../../lib/food/trackerSync/sources';
 import SourceChip from '../SourceChip';
 import CuratedMealSheet from '../CuratedMealSheet';
 import MealSection from '../MealSection';
@@ -740,5 +744,145 @@ describe('CuratedMealSheet', () => {
     act(() => { tree = create(<CuratedMealSheet visible meal={meal} onClose={() => {}} />); });
     expect(() => act(() => { tree.update(<CuratedMealSheet visible={false} meal={null} onClose={() => {}} />); })).not.toThrow();
     act(() => tree.unmount());
+  });
+});
+
+// Food synced from a tracker: its block on the Meals card, and its name away from it.
+describe('SyncedTrackerBlock', () => {
+  const entry = (id, extra) => ({
+    id, meal_slot: 'meal_4', food_ref: 'quick:sync:cronometer', quantity_g: 0, note: 'Meal',
+    kcal: 1781, protein_g: 133, carbs_g: 254, fat_g: 27, _synced: true, _macrosKnown: true, ...extra,
+  });
+  const NAMED = [
+    entry('b', { note: 'Breakfast', kcal: 400, protein_g: 30, carbs_g: 50, fat_g: 7 }),
+    entry('l', { note: 'Lunch', kcal: 600, protein_g: 40, carbs_g: 60, fat_g: 20 }),
+  ];
+
+  function renderBlocks(entries, extra) {
+    const onOpen = jest.fn();
+    let tree;
+    act(() => {
+      tree = create(
+        <>
+          {trackerBlocks(entries).map((block, i) => (
+            <SyncedTrackerBlock key={block.tracker} block={block} first={i === 0} onOpen={onOpen} thisPhoneSyncs {...extra} />
+          ))}
+        </>,
+      );
+    });
+    return { tree, onOpen };
+  }
+  const blockText = (tree) => tree.root.findAllByType(RNText)
+    .map((n) => [].concat(n.props.children).join('')).join(' | ').replace(/\u00a0/g, ' ');
+  const hosts = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && typeof n.props.accessibilityLabel === 'string');
+  const labels = (tree) => [...new Set(hosts(tree).map((n) => n.props.accessibilityLabel))];
+  const pressables = (tree) => tree.root.findAll((n) => typeof n.props.onPress === 'function' && typeof n.props.label === 'string');
+
+  const realOS = Platform.OS;
+  beforeEach(() => { Platform.OS = 'ios'; });
+  afterAll(() => { Platform.OS = realOS; });
+
+  test('one unnamed group: the header is the whole block, with one spoken label', () => {
+    const at = new Date(); at.setHours(7, 15, 0, 0);
+    const { tree, onOpen } = renderBlocks([entry('a')], { syncedAt: at.getTime() });
+    const text = blockText(tree);
+    expect(text).toBe('Cronometer | 1,781 kcal | 133 g protein · 254 g carbs · 27 g fat | Synced from Apple Health · 07:15');
+    expect(labels(tree)).toContain('Cronometer, 1,781 kilocalories, 133 grams protein, 254 grams carbs, 27 grams fat, synced from Apple Health at 07:15. Tap for details.');
+    act(() => { pressables(tree)[0].props.onPress(); });
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }));
+  });
+
+  test('one named group: its name leads the macros line, shown and spoken', () => {
+    const { tree } = renderBlocks([entry('a', { note: 'Breakfast' })]);
+    expect(blockText(tree)).toContain('1,781 kcal | Breakfast · 133 g protein · 254 g carbs · 27 g fat | Synced from');
+    expect(labels(tree).join()).toContain('Cronometer, Breakfast, 1,781 kilocalories');
+    const own = renderBlocks([entry('a', { note: 'Pre-workout', protein_g: 0, carbs_g: 0, fat_g: 0, _macrosKnown: false })]).tree;
+    expect(blockText(own)).toContain('Pre-workout · Calories only');
+  });
+
+  test('a time from another day, or none, is left out', () => {
+    const { tree } = renderBlocks([entry('a')], { syncedAt: Date.now() - 3 * 86400000 });
+    expect(blockText(tree)).toMatch(/Synced from Apple Health$/);
+  });
+
+  test('two named groups: day totals on the header, a row each, and the rows open', () => {
+    const { tree, onOpen } = renderBlocks(NAMED);
+    const text = blockText(tree);
+    expect(text).toContain('Cronometer | 1,000 kcal | 70 g protein · 110 g carbs · 27 g fat');
+    expect(text).toContain('Breakfast | 400 kcal | Lunch | 600 kcal');
+    expect(pressables(tree).map((n) => n.props.label)).toEqual([
+      'Breakfast, 400 kilocalories. Tap for details.',
+      'Lunch, 600 kilocalories. Tap for details.',
+    ]);
+    act(() => { pressables(tree)[1].props.onPress(); });
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'l' }));
+  });
+
+  test('several unnamed groups read "Logged in Cronometer"', () => {
+    const { tree } = renderBlocks([entry('a'), entry('b')]);
+    expect(blockText(tree).match(/Logged in Cronometer/g)).toHaveLength(2);
+  });
+
+  test('calories only', () => {
+    const { tree } = renderBlocks([entry('a', { protein_g: 0, carbs_g: 0, fat_g: 0, _macrosKnown: false })]);
+    expect(blockText(tree)).toContain('1,781 kcal | Calories only');
+    expect(labels(tree).join()).toContain('calories only');
+  });
+
+  test('an unknown macro is left out; a known zero is shown', () => {
+    expect(blockText(renderBlocks([entry('a', { fat_g: 0, _macrosKnown: false })]).tree)).not.toContain('g fat');
+    expect(blockText(renderBlocks([entry('a', { fat_g: 0 })]).tree)).toContain('0 g fat');
+  });
+
+  test('two trackers, one block each', () => {
+    const { tree } = renderBlocks([entry('a'), entry('m', { food_ref: 'quick:sync:mfp', kcal: 100 })]);
+    const text = blockText(tree);
+    expect(text.indexOf('MyFitnessPal')).toBeGreaterThan(-1);
+    expect(text).toContain('Cronometer | 1,781 kcal');
+  });
+
+  test('figures withheld: no calorie or macro figure, shown or spoken', () => {
+    for (const rows of [[entry('a')], NAMED]) {
+      const { tree } = renderBlocks(rows, { figuresWithheld: true });
+      const all = `${blockText(tree)} | ${labels(tree).join(' | ')}`;
+      expect(all).not.toMatch(/kcal|calorie|protein|carbs|\bfat\b|1,781|1,000|400|600/i);
+      expect(all).toContain('Synced from Apple Health');
+    }
+  });
+
+  test('a phone that does not sync names no store and no time', () => {
+    const { tree } = renderBlocks([entry('a')], { thisPhoneSyncs: false, syncedAt: Date.now() });
+    // With neither there is nothing to add, so no third line; it is still spoken as synced.
+    expect(blockText(tree)).toBe('Cronometer | 1,781 kcal | 133 g protein · 254 g carbs · 27 g fat');
+    expect(labels(tree).join()).toContain('27 grams fat, synced. Tap for details.');
+    expect(labels(tree).join()).not.toMatch(/Apple Health|Health Connect| at /);
+  });
+
+  test('the by-meal sheet says "Not sent" instead of 0 g, and names what a mixed total is missing', () => {
+    const bare = entry('a', { protein_g: 0, carbs_g: 0, fat_g: 0 });
+    const oats = { id: 'o', meal_slot: 'meal_1', food_ref: 'global:oats', kcal: 100, protein_g: 4, carbs_g: 15, fat_g: 2 };
+    const Sheet = require('../MacroBreakdownSheet').default;
+    let tree;
+    act(() => { tree = create(<Sheet visible entries={[bare, oats]} noMacrosRef="quick:sync:cronometer" onClose={() => {}} />); });
+    // The text nodes are read whole, split figures joined.
+    const text = tree.root.findAllByType(RNText)
+      .map((n) => [].concat(n.props.children).filter((c) => typeof c !== 'object').join('')).join(' | ');
+    expect(text.replace(/ \| /g, '')).toContain('Not sent by Cronometer');
+    expect(text).toContain('plus food from Cronometer with no macros');
+    act(() => tree.unmount());
+  });
+
+  test('Android names Health Connect', () => {
+    Platform.OS = 'android';
+    const { tree } = renderBlocks([entry('a')]);
+    expect(blockText(tree)).toContain('Synced from Health Connect');
+    expect(labels(tree).join()).toContain('synced from Health Connect');
+  });
+
+  test('away from the block an unnamed group takes the tracker name, a named one keeps its own', () => {
+    expect(friendlyFoodName(entry('a'))).toBe('Cronometer');
+    expect(friendlyFoodName(entry('b', { note: 'Lunch' }))).toBe('Lunch');
+    const { rows } = mealBreakdown([entry('a'), { id: 'o', meal_slot: 'meal_1', food_ref: 'global:oats', kcal: 100 }]);
+    expect(rows.map((r) => r.label)).toEqual(['Cronometer', 'Meal 1']);
   });
 });

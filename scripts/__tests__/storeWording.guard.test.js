@@ -59,8 +59,8 @@ describe('claims the live pages got wrong stay out', () => {
     ['subscription', /\bsubscri/i],
     ['price figure', /[£$€]\s?\d/],
     ['price promise', /free (forever|for life|for ever)|forever free|always free|no card/i],
-    // "AI" may appear only in a denial ("not AI", "no AI").
-    ['AI', /(?<!\bnot )(?<!\bno )\bAI\b|artificial|machine learning|\bLLM\b/],
+    // "AI" may appear only in the two approved phrases (founder 25 December 2026).
+    ['AI', /(?<!\b[Nn]ot (?=AI-driven\b))(?<!\b[Nn]o (?=AI decisions\b))\bAI\b|artificial|machine learning|\bLLM\b/],
     ['learns', /\blearn/i],
     ['adapts to you', /adapts? to you|gets? better/i],
     ['cardio', /cardio/i],

@@ -137,7 +137,7 @@ import { summariseCircuitGroups, formatCircuitPreviewLine } from '../lib/circuit
 import EvidencePanel from '../components/home/EvidencePanel';
 import { resolveEvidencePanel } from '../lib/home/evidencePanel';
 import { formatBodyWeight } from '../lib/units';
-import { getRecentIntakeSummary, getRollupsForRange } from '../lib/food/db';
+import { getRecentIntakeSummary, getRollupsForRange, subscribeDiaryChanges } from '../lib/food/db';
 import { coachingIntake } from '../lib/food/fullDays';
 // D139: the no-plan "Start with a plan" action previews before it commits.
 // prepareStartWithPlan owns the capability pre-flight (CC27 section 9.6 red-team
@@ -183,6 +183,9 @@ function capabilityBlockedNote(n) {
     ? "1 movement clashed with an injury or limitation you have set, so your plan works without it."
     : `${n} movements clashed with your injuries or limitations, so your plan works without them.`;
 }
+
+// As the Diary's own debounce on the same feed.
+const DIARY_CHANGE_DEBOUNCE_MS = 250;
 
 export default function HomeScreen({ navigation, route }) {
   const toast = useToast();
@@ -436,6 +439,8 @@ export default function HomeScreen({ navigation, route }) {
   // Today's remaining calories (lib/food/remainingToday.js), for the Nutrition row.
   const [loadedRemaining, setRemainingToday] = useState(null);
   const remainingToday = useMemo(() => raiseRemaining(loadedRemaining, raised), [loadedRemaining, raised]);
+  const remainingReqRef = useRef(0);
+  const loadRemainingRef = useRef(null);
   useScreenReady('Home', !initialLoading);
   const [coachBannerDismissed, setCoachBannerDismissed] = useState(false);
   const [todayWeight, setTodayWeight] = useState(null);       // logged weight for today
@@ -683,15 +688,41 @@ export default function HomeScreen({ navigation, route }) {
 
   async function loadRemainingToday() {
     if (!user?.id) { setRemainingToday(null); return; }
-    setRemainingToday(await readRemainingToday({
+    const req = ++remainingReqRef.current;
+    const read = await readRemainingToday({
       userId: user.id,
       dayKey: todayLocalKey(),
       sex: userProfile?.sex ?? null,
       calorieBank: userProfile?.calorieBank ?? null,
       scoffScore: userProfile?.scoffScore,
       coachingSetUp,
-    }));
+    });
+    // The newest read wins: an older one finishing late must not put an earlier total back.
+    if (req === remainingReqRef.current) setRemainingToday(read);
   }
+  loadRemainingRef.current = loadRemainingToday;
+
+  // Food written while Today is on screen (a tracker sync on coming back to the app, a sync pull) reaches the Nutrition
+  // row as it reaches the Diary, through the food lane's change feed; a burst of writes reads once.
+  useEffect(() => {
+    if (!user?.id || typeof subscribeDiaryChanges !== 'function') return undefined;
+    let timer = null;
+    const unsubscribe = subscribeDiaryChanges((event) => {
+      if (event?.userId && event.userId !== user.id) return;
+      if (Array.isArray(event?.dates) && !event.dates.includes(todayLocalKey())) return;
+      // A5, as for a sync pull: no loads while Home is unfocused; the next focus reload covers it.
+      if (!homeFocusedRef.current) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        loadRemainingRef.current?.().catch(() => { /* best-effort: the next focus reloads */ });
+      }, DIARY_CHANGE_DEBOUNCE_MS);
+    });
+    return () => {
+      if (timer) clearTimeout(timer);
+      if (typeof unsubscribe === 'function') unsubscribe();
+    };
+  }, [user?.id]);
 
   async function loadData() {
     // HP-7: clear the loading spinner in a finally so a single rejected

@@ -1,7 +1,9 @@
-import { cloneElement, isValidElement } from 'react';
+import { cloneElement, createContext, isValidElement, useContext } from 'react';
 import { View, StyleSheet, ScrollView, Pressable } from 'react-native';
 import Text from './Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { NavigationContext, NavigationRouteContext } from '@react-navigation/native';
+import useAppStore from '../store/useAppStore';
 import Icon from './Icon';
 import { colors, fontSize, spacing, radius, type, redesignTokens } from '../styles/theme';
 import { holdHyphens } from '../lib/displayFormat';
@@ -186,6 +188,20 @@ export function SectionHeader({ title }) {
 // relying on the stack header, so this stays a no-op for them.
 // `scrollRef` (additive, 2026-09-03, D133): Injuries and limitations scrolls to the
 // card the add wizard just made, so a flow ends on the thing it created.
+// Where a test stands in for the navigation library these contexts are absent, which reads as "no tab bar".
+const NoContext = createContext(undefined);
+// VolyumeTabBar hides over a running workout for these two; the page then owns the bottom inset again.
+const FULL_SCREEN_OVER_WORKOUT = ['ManageRecords', 'AllRecords'];
+
+/** Is the tab band drawn under this page? It owns the system bottom inset wherever it is. */
+function useTabBarBelow() {
+  const navigation = useContext(NavigationContext ?? NoContext);
+  const route = useContext(NavigationRouteContext ?? NoContext);
+  const liveWorkout = useAppStore((s) => !!s.activeWorkout);
+  if (navigation?.getParent?.()?.getState?.()?.type !== 'tab') return false;
+  return !(liveWorkout && FULL_SCREEN_OVER_WORKOUT.includes(route?.name));
+}
+
 // `keepTapsWithKeyboard` (additive, F-037): the Settings search field keeps its
 // keyboard up while the results show, and without this the first tap on a
 // result only dismissed the keyboard. Off for every other page.
@@ -197,8 +213,10 @@ export function SettingsPage({ title, children, scrollRef, keepTapsWithKeyboard 
   const live = useSettingsStyles();
   // D104-2 phase 2c padding sweep (2026-10-09): the page gutter follows t.screenPadding.
   const t = useTheme();
+  // Claiming the bottom inset under the tab band counted it twice: a blank strip the content was cut off above.
+  const bottomEdge = useTabBarBelow() ? [] : ['bottom'];
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={title ? ['top', 'bottom'] : ['bottom']}>
+    <SafeAreaView style={[styles.safe, live.safe]} edges={title ? ['top', ...bottomEdge] : bottomEdge}>
       {/* The header takes the page side, the number the rows under it use (t.screenPadding is the page token), so the two share one edge (LOC-975, D12). */}
       {title ? <PageHeader><BackHeader title={title} /></PageHeader> : null}
       {/* L03-C5 (2026-07-09 design audit): SettingsProfileScreen's first-name

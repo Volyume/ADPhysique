@@ -112,20 +112,65 @@ export function deriveTrainingPerformance({ completed, planned, prs, volDeltaPct
 // own verdict logic (do not change the check-in side).
 export const CALS_ADHERENCE_BAND = 0.10;
 
-// Derive calorie adherence from the week's food rollups. Returns a verdict
-// from whatever days were logged (the screen shows the days-logged count and
-// the average alongside, so the user sees the confidence and can override).
-// Returns null only when there is no target or no logged day. Threshold:
-// within 10% of target on the average daily intake counts as "hit".
-export function deriveCalsAdherence({ rollups, targetKcal }) {
-  if (!targetKcal || !rollups || rollups.length === 0) return null;
-  // Number.isFinite excludes a NaN kcal_total (which `?? 0` would let through
-  // and poison the average) as well as null/0.
-  const logged = rollups.filter(r => Number.isFinite(r.kcal_total) && r.kcal_total > 0);
-  if (logged.length < 1) return null;
+/**
+ * The days the check-in's pre-filled food answer and its "From your diary" average read: over (before
+ * today's local day, as the coach reads them) with calories above zero. The STORED answer is safety input
+ * (the eating-disorder detector reads it): see storedCalsAnswer below.
+ */
+export function finishedLoggedDays(rollups, todayKey = todayLocalKey()) {
+  return everyLoggedDays(rollups).filter((r) => r.entry_date < todayKey);
+}
+
+// Every day with a logged intake, today's included. Number.isFinite excludes a NaN kcal_total, which
+// would poison the average.
+export function everyLoggedDays(rollups) {
+  return (rollups || []).filter((r) => Number.isFinite(r.kcal_total) && r.kcal_total > 0);
+}
+
+function calsVerdict(logged, targetKcal) {
+  if (!targetKcal || logged.length < 1) return null;
   const avg = logged.reduce((a, r) => a + r.kcal_total, 0) / logged.length;
-  const drift = Math.abs(avg - targetKcal) / targetKcal;
-  return drift <= CALS_ADHERENCE_BAND ? 'yes' : 'no';
+  return Math.abs(avg - targetKcal) / targetKcal <= CALS_ADHERENCE_BAND ? 'yes' : 'no';
+}
+
+// The same verdict over every logged day: what the stored answer has always been read from.
+export function deriveCalsAdherenceEveryDay({ rollups, targetKcal }) {
+  return calsVerdict(everyLoggedDays(rollups), targetKcal);
+}
+
+/**
+ * The food answer to SAVE. An answer the person tapped (or one already saved) is kept as it is. One the
+ * app pre-filled from finished days is never saved less cautious than the every-logged-day reading: a
+ * 'no' from either reading is saved, so the eating-disorder detector keeps every under-target week it
+ * had. The coach re-reads a saved 'no' against full days (coachFoodAnswer).
+ */
+export function storedCalsAnswer({ answer, fromDiary, everyDayAnswer, everyDayCount, minDays }) {
+  if (!fromDiary) return answer ?? null;
+  const everyDay = everyDayCount >= minDays ? everyDayAnswer : null;
+  if (answer === 'no' || everyDay === 'no') return 'no';
+  return answer ?? everyDay ?? null;
+}
+
+/**
+ * What the eating-disorder detector is given for one check-in week. `mapped` is the saved answer split by
+ * the every-logged-day average; where a saved 'no' has its finished days under target, the detector is
+ * told 'under' even if a big day in progress lifted that average over. It never turns 'under' into less.
+ */
+export function detectorCalsReading({ stored, mapped, rollups, targetKcal, todayKey }) {
+  if (stored !== 'no' || !(targetKcal > 0)) return mapped;
+  const finished = finishedLoggedDays(rollups, todayKey);
+  if (finished.length < 1) return mapped;
+  const avg = finished.reduce((a, r) => a + r.kcal_total, 0) / finished.length;
+  return avg < targetKcal * (1 - CALS_ADHERENCE_BAND) ? 'under' : mapped;
+}
+
+// Derive calorie adherence from the week's food rollups. Returns a verdict
+// from whatever finished days were logged (the screen shows the days-logged count and
+// the average alongside, so the user sees the confidence and can override).
+// Returns null only when there is no target or no finished logged day. Threshold:
+// within 10% of target on the average daily intake counts as "hit".
+export function deriveCalsAdherence({ rollups, targetKcal, todayKey }) {
+  return calsVerdict(finishedLoggedDays(rollups, todayKey), targetKcal);
 }
 
 // Recover the user's free-text note from a stored notes string by removing the

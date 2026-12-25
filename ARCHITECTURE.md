@@ -99,7 +99,7 @@ facts that supersede older detail in the numbered sections:
 
 - **Offline-first, local source of truth.** All data is stored in encrypted SQLite on-device. Components read from local storage / the store, never from Supabase directly. Supabase is the sync target; the app functions fully offline (`isSupabaseConfigured()` gate, lazy client).
 - **Real account required.** A real Supabase account is required to use the app; the old anonymous local-UUID mode is removed (`RootNavigator.js` forbids LOCAL_USER restore per `IDENTITY_AND_OWNERSHIP_LOCKED.md`).
-- **Deterministic coaching, no AI.** The Precision Coaching engine (`src/lib/weeklyCoach.js`, `coachApply.js`, `nutritionEngine.js`, …) and plan generation (`planEngine.js`/`planAutoGen.js`) are fully deterministic — no LLM, no `Math.random` in any decision path.
+- **Deterministic coaching, no AI decisions.** The Precision Coaching engine (`src/lib/weeklyCoach.js`, `coachApply.js`, `nutritionEngine.js`, …) and plan generation (`planEngine.js`/`planAutoGen.js`) are fully deterministic: no LLM, no `Math.random` in any decision path.
 - **ED safety is always-on and tier-blind.** Calorie floors (1500 male / 1200 female), FFM energy floor (30 kcal/kg FFM), rapid-loss gate (-1.5%/week), ED-pattern detector, and Beat UK signposting live in `src/lib/` and never consult tier (`proGate.js` mandate). Do not modify.
 - **Dark mode only.** `userInterfaceStyle: "dark"`, background `#0D0D0D`.
 - **British English** in user-facing strings; `en-GB` number formatting.

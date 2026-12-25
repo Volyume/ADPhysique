@@ -49,6 +49,7 @@ export function buildSnapshot({
     workoutId,
     changes: Array.isArray(changes) ? changes.filter((c) => typeof c === 'string') : [],
     startedSince: false,
+    noticeDone: false,
     partialRestore: [],
     identity: identity ?? null,
     planFacts: planFacts ?? null,
@@ -57,16 +58,28 @@ export function buildSnapshot({
 }
 
 /**
- * Where the restore option shows:
+ * Where the update is mentioned:
  * - plan: the notice on the routine's detail screen, while a snapshot exists.
- * - startLine: the one line where the routine is started, only until that
- *   routine has been started once since the update.
+ * - startLine: Train's "Updated last time" on the workout's row, only until
+ *   that routine has been started once since the update.
+ * The logger's one-off notice has its own rule, sessionNoticeDue.
  */
 export function noticeState(snapshot) {
   const has = !!snapshot && snapshot.v === SNAPSHOT_VERSION && Array.isArray(snapshot.rows);
   // After a restore that only partly worked, "the version you updated last time" is no longer true.
   const partial = has && Array.isArray(snapshot.partialRestore) && snapshot.partialRestore.length > 0;
   return { plan: has, startLine: has && !snapshot.startedSince && !partial };
+}
+
+/**
+ * The logger's one-off notice: until it is dismissed, a set is logged or the
+ * version is restored. Starting the workout alone does not use it up.
+ */
+export function sessionNoticeDue(snapshot) {
+  // A version the released build saved carries no noticeDone: if its workout has been started since, the
+  // update has been seen.
+  const done = snapshot?.noticeDone ?? snapshot?.startedSince;
+  return noticeState(snapshot).plan && !done && !(snapshot.partialRestore?.length > 0);
 }
 
 /** "16 Dec", the day the update was made. */
@@ -149,9 +162,17 @@ export async function clearSnapshot(userId, routineId) {
   try { await AsyncStorage.removeItem(snapshotKey(userId, routineId)); } catch (e) { logWarn('routineVersionSnapshot.clear', e?.message); }
 }
 
-/** The routine has been started once since the update: the start line goes. */
+/** The logger's one-off notice has been dealt with for this saved version. */
+export async function markSessionNoticeDone(userId, routineId) {
+  const s = await loadSnapshot(userId, routineId);
+  if (!s || s.noticeDone) return;
+  await saveSnapshot(userId, { ...s, noticeDone: true });
+}
+
+/** The routine has been started once since the update: Train's line goes. */
 export async function markSnapshotStarted(userId, routineId) {
   const s = await loadSnapshot(userId, routineId);
   if (!s || s.startedSince) return;
-  await saveSnapshot(userId, { ...s, startedSince: true });
+  // This start is the first since the update, so the logger's notice is still to be seen.
+  await saveSnapshot(userId, { ...s, startedSince: true, noticeDone: s.noticeDone ?? false });
 }

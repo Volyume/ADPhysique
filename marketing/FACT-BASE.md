@@ -33,7 +33,7 @@ UK-data / offline / quality, never on price.
 
 ## 1. WHAT THE APP IS
 
-**One line.** VOLYUME is a UK-first, deterministic (no-AI) physique app that puts
+**One line.** VOLYUME is a UK-first, deterministic physique app (no AI decisions) that puts
 training, nutrition and a weekly coaching check-in in one calm, privacy-first,
 ED-aware loop.
 
@@ -42,7 +42,8 @@ people building a physique. It logs your lifts, builds and adapts hypertrophy
 plans against MEV/MRV/MAV volume landmarks, and runs a weekly coaching review
 that adjusts your calories and training and tells you why in plain English. The
 whole coaching brain is pure, deterministic code: the same inputs always give the
-same answer, and there is no AI anywhere. It is built UK-first (British food data,
+same answer, and it is not AI-driven: every decision and every figure comes from
+fixed rules. It is built UK-first (British food data,
 EU-Dublin data residency), it is calm and ED-aware by design (fixed calorie
 floors, no leaderboards, no shame), and it is privacy-first (encrypted on your
 device, no ads, nothing sold). Training is Free; nutrition and coaching are Pro.
@@ -53,7 +54,7 @@ About. Founder ruling 2026-09-04 retired "Less thinking. More lifting." as a
 two-fragment slogan under CLAIMS-STANDARDS tell 2; never reuse it.)
 
 **Alternative angle lines (all drawn only from real capabilities):**
-- No AI. Same inputs, same answer, and it tells you why.
+- No AI decisions. Same inputs, same answer, and it tells you why.
 - Training, nutrition and a weekly check-in in one loop.
 - A weekly coach that adjusts your numbers and explains every change.
 - UK-first food data, searchable fully offline.
@@ -172,10 +173,11 @@ nutrition/coaching domain is Pro.
 Each answers a real competitor weakness (from Part 3 section 5, barcode
 corrected).
 
-1. **Deterministic, explainable, no-AI coaching.** Same inputs, same answer,
-   every time, with a written reason you can check. Answers black-box AI apps
-   whose advice you cannot interrogate or reproduce. The refusal to use AI is the
-   moat.
+1. **Deterministic, explainable coaching. No AI decisions.** Same inputs, same
+   answer, every time, with a written reason you can check. Every decision and
+   every figure comes from fixed rules. Answers black-box, AI-driven apps whose
+   advice you cannot interrogate or reproduce. Keeping AI out of every decision
+   is the moat.
 2. **Calm, no-comparison, ED-aware safety floors.** Calorie floors that never
    move (1,500 male / 1,200 female-unknown), FFM and rapid-loss gates, no
    leaderboards, no shame copy, resting never reads as failure. Answers
@@ -265,8 +267,8 @@ The one true hook per segment (Part 3 section 6, barcode corrected).
 
 - **Physique competitors.** "A coach that counts down to your show and holds the
   floors when prep gets aggressive." (contest countdown + safety floors)
-- **Evidence-based, anti-AI lifters.** "No AI. Same inputs, same answer, and it
-  tells you why." (deterministic explainable engine)
+- **Evidence-based, AI-sceptic lifters.** "No AI decisions. Same inputs, same
+  answer, and it tells you why." (deterministic explainable engine)
 - **MyFitnessPal refugees.** "UK-first food data, no ads, your data stays on your
   device, and the diary and the coach are one loop." (privacy + no ads + UK food
   data + integrated loop; NOT free barcode)
@@ -309,7 +311,8 @@ person." (Note: barcode scanning is a Pro feature here; do not claim it is free.
 - Do not claim it replaces a good human coach.
 - Do not claim guaranteed results, weight loss, or stage-ready outcomes.
 - Do not oversell AI in either direction ("smart", "learns you"); it is
-  deterministic, say so.
+  deterministic, say so. Say "No AI decisions" or "not AI-driven", never a
+  blanket "no AI".
 - Do not badmouth competitors by name beyond the factual, checkable difference.
 - Do not imply a free partner tier, medical monitoring, or clinical ED treatment.
 - Do not claim free barcode scanning; barcode is Pro.
@@ -330,7 +333,8 @@ person." (Note: barcode scanning is a Pro feature here; do not claim it is free.
 - iOS is TestFlight-only; no public App Store listing yet.
 - No restaurant / menu / takeaway database; food data is packaged-product (OFF)
   and generic-food (CoFID) only.
-- No photo-portion / meal-photo AI (and never will be, by the no-AI mandate).
+- No photo-portion / meal-photo AI (not a feature; any new use of AI needs a
+  founder ruling).
 - Sodium and sugar are view-only, not tracked or rolled up; no daily totals.
 - No micronutrient tracking at all in the shipped build.
 - Supersets are pairs only; no giant sets / tri-sets of 3+.
@@ -345,12 +349,12 @@ person." (Note: barcode scanning is a Pro feature here; do not claim it is free.
 ## 8. STORE AND AD-SAFE NOTES
 
 ### True, searchable keywords (all defensible, "free barcode" dropped)
-- "no AI workout app", "deterministic coaching", "MyFitnessPal alternative",
+- "workout app with no AI decisions", "deterministic coaching", "MyFitnessPal alternative",
   "UK food database", "offline workout tracker", "encrypted fitness app",
   "no ads gym app", "hypertrophy MEV MRV coach", "contest prep app",
   "training partner accountability", "calm fitness app".
 - Use only what is true: UK-food and offline are checkable. Do not keyword
-  "AI coach" (it is the opposite), "watch app" (not shipped), or "free barcode"
+  "AI coach" (the coach is not AI-driven), "watch app" (not shipped), or "free barcode"
   (barcode is Pro).
 
 ### Platform ad-policy cautions (health/fitness), keep adverts approvable
@@ -364,7 +368,7 @@ Google Play + Google Ads, Apple and Meta all restrict:
 - Health claims implying medical benefit or condition treatment, including any
   eating-disorder treatment framing. Do not use.
 
-Safe advert angles: methodology and trust ("no AI, it shows its working"),
+Safe advert angles: methodology and trust ("no AI decisions, it shows its working"),
 privacy ("your data stays on your phone, no ads"), UK food data, calm/no-shame
 framing kept non-medical, integrated training-plus-nutrition. Data-safety /
 privacy sections must match the real posture: encrypted at rest, EU residency,
@@ -375,7 +379,7 @@ no data sold, no PII to analytics.
 ## 9. CLAIMS WE CAN MAKE vs CLAIMS WE CANNOT MAKE
 
 ### CAN make (verified true)
-- "No AI. Same inputs, same answer, every time, and it tells you why."
+- "No AI decisions. Same inputs, same answer, every time, and it tells you why."
 - "Safety floors that never move: 1,500 kcal for men, 1,200 for women, whoever
   you are." (keep non-medical, no ED-treatment framing)
 - "Your data is encrypted on your device and stays in the EU. No ads. Nothing
@@ -401,6 +405,8 @@ no data sold, no PII to analytics.
 - Before/after or transformation imagery, or body-shame framing.
 - "AI", "smart", "learns you", "adapts intelligently"; the engine is
   deterministic.
+- "No AI", "no AI anywhere" or "AI-free": not true of the whole app. Say "No AI
+  decisions" or "not AI-driven".
 - "On the App Store" as general availability; iOS is TestFlight-only today.
 - "Watch app", "Wear OS", "syncs to your wearable"; not shipped.
 - "Exercise demo videos / animated guides"; not shipped.
@@ -422,6 +428,23 @@ no data sold, no PII to analytics.
 - Micronutrients / NRV (decision-gated MN-1, confirmed absent).
 - Exercise demo videos / animations (proposal only).
 - Wearable / watch app (Wear OS and watchOS are scoping memos, not shipped).
+- Coach's words, including Ask your coach (built and on in the code; not in any released build yet).
+  In Ask your coach a person taps one of up to
+  four listed questions; nothing is typed. A language model also puts three other
+  things into sentences: a coach's note on a finished workout, an opening
+  paragraph on the weekly review and a line explaining a plan change. The person
+  picks the Coach's voice (Straight, Encouraging, Strict; Strict is not offered
+  under Calmer coaching or a safety state). The model is Gemma, Google's open
+  model, run on Cloudflare's own machines (Workers AI, free tier). Cloudflare
+  states zero data retention for it and does not say where a request is
+  processed, so it may be outside the EU (founder approved, this feature only).
+  Sent: the coach's own notes about the person's training and the tapped
+  question. Never their name, email address, body weight, food or health data.
+  A one-time notice explains this before anything is sent, with "Turn this off",
+  and a "Coach's words" switch sits in coaching settings. Limits: 20 questions
+  and 35 notes a person a month, 2,000 a month across the app. The model decides
+  nothing, writes no figures and cannot change a plan. These features are closed
+  wherever the safety system withholds figures, Calmer coaching included.
 
 ---
 

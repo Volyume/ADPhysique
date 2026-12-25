@@ -149,12 +149,13 @@ import { ToastSlot } from '../components/toastSlot';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
 import { confirmFoodBeforeLogging, confirmItemsBeforeLogging, confirmPlannedBeforeEating } from '../lib/food/allergenGuard';
-import { deleteEntries, restoreEntries, moveEntriesToSlot, copyEntriesToDate, entryToPatch } from '../lib/food/bulkEntryOps';
+import { deleteEntries, restoreEntries, moveEntriesToSlot, copyEntriesToDate, entryToPatch, withoutFollowedRows } from '../lib/food/bulkEntryOps';
 import { shouldShowOffConsentCard, dismissOffConsentCard } from '../lib/food/writeback';
 import { buildMealSlots, foldedMealSlot, highestLoggedMeal, inferMealSlotForHour, mealSlotLabel, loadMealLabelOverrides, DEFAULT_MEALS_PER_DAY } from '../lib/food/mealSlots';
 import { scaleMacrosAsWeighed } from '../lib/food/cookYield';
 import { deriveDiaryDayViewModel } from '../lib/food/diaryViewModel';
-import { isSyncRef, trackerOfRef } from '../lib/food/trackerSync/sources';
+import { isSyncRef, trackerOfRef, trackerBlocks, TRACKER_LABEL } from '../lib/food/trackerSync/sources';
+import SyncedTrackerBlock from '../components/food/SyncedTrackerBlock';
 import SyncedMealSheet from '../components/food/SyncedMealSheet';
 import { parseLocalDay } from '../lib/dayKey';
 import { isFullDayOfEntries } from '../lib/food/fullDays';
@@ -357,6 +358,29 @@ export default function DiaryScreen({ navigation, route }) {
   // F4-1 (R7): an own-marked row under a set-up profile is no targets here, never coached ones.
   const targets = useMemo(() => (coachingSetUp && isOwnMarked(storedTargets) ? null : storedTargets), [coachingSetUp, storedTargets]);
   // Open ED-pattern flag disables calorie banking (CB-1 safety carve-out).
+  const [syncReadAt, setSyncReadAt] = useState(null);
+  // Only the phone that syncs knows which health store the rows came through.
+  const [thisPhoneSyncs, setThisPhoneSyncs] = useState(false);
+  // The tracker some phone is following, or null.
+  const [followed, setFollowed] = useState(null);
+  // A sync stamps its time after writing its rows, so the time is read again
+  // when a run finishes. A phone that has stopped syncing says no time.
+  useEffect(() => {
+    if (!userId) return undefined;
+    let active = true;
+    // eslint-disable-next-line global-require
+    const unsubscribe = require('../lib/food/trackerSync').onTrackerSyncChange(() => {
+      // eslint-disable-next-line global-require
+      require('../lib/food/trackerSync/store').getState(userId)
+        .then((state) => {
+          if (!active) return;
+          setSyncReadAt(state?.connected === 1 ? state.last_sync_at ?? null : null);
+          setThisPhoneSyncs(state?.connected === 1);
+        })
+        .catch((e) => { logError('DiaryScreen.syncReadAt', e, { userId }); });
+    });
+    return () => { active = false; unsubscribe(); };
+  }, [userId]);
   const [loadedFlagOpen, setEdFlagOpen] = useState(false);
   // Item 42: anything raised since the last load() withholds on this render.
   const raised = useRaisedSafety(userId);
@@ -459,7 +483,7 @@ export default function DiaryScreen({ navigation, route }) {
       // custom_foods tables in ONE batched read (D138 item 6; food_entries
       // denormalises macros at log time but NOT the name, so without this
       // enrichment the row falls through to a generic "Food" label).
-      const [foodMap, yEntries, syncFacts, followed] = await Promise.all([
+      const [foodMap, yEntries, syncFacts, followed, syncState] = await Promise.all([
         resolveRefsBatched(userId, (es ?? []).map((e) => e.food_ref)).catch((e) => { logError('DiaryScreen.resolveRefs', e, { userId }); return new Map(); }),
         needYesterday
           ? getFoodEntriesForDay(userId, shiftDate(selectedDate, -1)).catch(() => [])
@@ -470,10 +494,15 @@ export default function DiaryScreen({ navigation, route }) {
           // eslint-disable-next-line global-require
           ? require('../lib/food/trackerSync/store').getSyncRowFacts(userId, selectedDate).catch(() => null)
           : Promise.resolve(null),
-        // The tracker some phone follows: its rows are changed there, not here.
-        (es ?? []).some((e) => isSyncRef(e.food_ref))
+        // The tracker some phone follows: its rows are changed there, not here, and yesterday's are not copied.
+        needYesterday || (es ?? []).some((e) => isSyncRef(e.food_ref))
           // eslint-disable-next-line global-require
           ? require('../lib/food/trackerSync/shared').followedTracker(userId)
+          : Promise.resolve(null),
+        // When this phone last read the tracker. A failed read just leaves the time out.
+        (es ?? []).some((e) => isSyncRef(e.food_ref))
+          // eslint-disable-next-line global-require
+          ? Promise.resolve().then(() => require('../lib/food/trackerSync/store').getState(userId)).catch(() => null)
           : Promise.resolve(null),
       ]);
       const enriched = (es ?? []).map((entry) => {
@@ -493,6 +522,10 @@ export default function DiaryScreen({ navigation, route }) {
       // a newer load could have started and already committed its own result.
       if (!loadGuardRef.current.isCurrent(loadToken)) return;
       setEntries(enriched);
+      // Only a phone that is still syncing has a time worth saying.
+      setSyncReadAt(syncState?.connected === 1 ? syncState.last_sync_at ?? null : null);
+      setThisPhoneSyncs(syncState?.connected === 1);
+      setFollowed(followed);
       setRollup(r);
       setWaterMl(w);
       setTargets(targetsRow);
@@ -1159,7 +1192,11 @@ export default function DiaryScreen({ navigation, route }) {
     AsyncStorage.setItem(DIARY_WATER_HINT_KEY, 'true').catch(() => {}); // a hint marker is a convenience; the hint shows once more at worst
   }, []);
 
-  const mealsPerDay = Math.max(prefMeals + addedMeals, highestLoggedMeal(viewEntries));
+  // Food synced from a tracker has its own block at the top of the Meals card,
+  // so the numbered meals hold only what was logged here.
+  const ownEntries = useMemo(() => viewEntries.filter((e) => !isSyncRef(e.food_ref)), [viewEntries]);
+  const syncedBlocks = useMemo(() => trackerBlocks(viewEntries), [viewEntries]);
+  const mealsPerDay = Math.max(prefMeals + addedMeals, highestLoggedMeal(ownEntries));
   // Meal cards, item 22 (view only): a row stored under an old meal name
   // (Breakfast, Lunch, Dinner) is drawn inside the numbered meal it maps to
   // (Meal 1 to 3, never past the last meal), keeping its old name as a label
@@ -1167,18 +1204,18 @@ export default function DiaryScreen({ navigation, route }) {
   // meal_slot, the edit sheet and the cloud still see 'breakfast'. A 'snack'
   // row keeps its own card, and only while it holds food (buildMealSlots).
   const slotRows = useMemo(
-    () => viewEntries.map((e) => ({ meal_slot: foldedMealSlot(e.meal_slot, mealsPerDay) })),
-    [viewEntries, mealsPerDay],
+    () => ownEntries.map((e) => ({ meal_slot: foldedMealSlot(e.meal_slot, mealsPerDay) })),
+    [ownEntries, mealsPerDay],
   );
   // Bucket every entry by its (folded) slot, whatever the slot key (numbered,
   // legacy or peri-workout), so nothing logged is ever dropped.
   const entriesBySlot = useMemo(() => {
     const out = {};
-    for (const e of viewEntries) {
+    for (const e of ownEntries) {
       (out[foldedMealSlot(e.meal_slot, mealsPerDay)] ??= []).push(e);
     }
     return out;
-  }, [viewEntries, mealsPerDay]);
+  }, [ownEntries, mealsPerDay]);
   const mealSlots = useMemo(
     () => buildMealSlots(slotRows, mealsPerDay, periWorkoutSlots),
     // mealLabelsVersion is not read by the builder: it is the signal that a
@@ -1359,12 +1396,13 @@ export default function DiaryScreen({ navigation, route }) {
   const yesterdaySlotEntries = useMemo(() => {
     const out = {};
     const shownKeys = new Set(mealSlots.map((m) => m.key));
-    for (const e of (yesterdayEntries ?? [])) {
+    // A followed tracker's food arrives by itself, so a yesterday holding only that offers no copy.
+    for (const e of withoutFollowedRows(yesterdayEntries, followed)) {
       if (e.is_planned) continue;
       (out[shownSlotFor(e.meal_slot, shownKeys, mealsPerDay)] ??= []).push(e);
     }
     return out;
-  }, [yesterdayEntries, mealSlots, mealsPerDay]);
+  }, [yesterdayEntries, followed, mealSlots, mealsPerDay]);
 
   // LOC-1024 (F-279): what of yesterday's meal is NOT already in today's same meal, by food. The chip used to
   // vanish the moment the meal had any entry, so repeating yesterday's lunch after logging one item of it was not
@@ -1374,7 +1412,8 @@ export default function DiaryScreen({ navigation, route }) {
     const out = {};
     for (const [key, rows] of Object.entries(yesterdaySlotEntries)) {
       const have = new Set((entriesBySlot[key] ?? []).map((e) => e.food_ref));
-      const left = rows.filter((e) => !have.has(e.food_ref));
+      // A tracker's food is never offered as part of a meal.
+      const left = rows.filter((e) => !have.has(e.food_ref) && !isSyncRef(e.food_ref));
       if (left.length > 0) out[key] = left;
     }
     return out;
@@ -1724,8 +1763,19 @@ export default function DiaryScreen({ navigation, route }) {
     if (sel.length === 0) return;
     const today = isoDate(new Date());
     try {
-      if (!(await confirmItemsBeforeLogging(userId, sel, mealPlanExcludeTags))) return;
-      const { ids, skipped } = await copyEntriesToDate(userId, sel, today);
+      // A followed tracker's food arrives by itself, so it is never copied (as the whole-day copy does).
+      const followed = sel.some((e) => isSyncRef(e.food_ref))
+        // eslint-disable-next-line global-require
+        ? await require('../lib/food/trackerSync/shared').followedTracker(userId)
+        : null;
+      const source = withoutFollowedRows(sel, followed);
+      if (source.length < sel.length && !source.some((e) => !e.is_planned)) {
+        exitSelection();
+        toast.show(`Food from ${TRACKER_LABEL[followed]} syncs on its own.`, { variant: 'info' });
+        return;
+      }
+      if (!(await confirmItemsBeforeLogging(userId, source, mealPlanExcludeTags))) return;
+      const { ids, skipped } = await copyEntriesToDate(userId, source, today);
       exitSelection();
       if (selectedDate === today) await load();
       if (ids.length === 0) {
@@ -2074,8 +2124,20 @@ export default function DiaryScreen({ navigation, route }) {
         const haveHere = new Set((here ?? []).filter((e) => !e.is_planned)
           .map((e) => `${foldedMealSlot(e.meal_slot, mealsPerDay)}|${e.food_ref}`));
         const isDuplicate = (e) => !e.is_planned && haveHere.has(`${foldedMealSlot(e.meal_slot, mealsPerDay)}|${e.food_ref}`);
-        const fresh = srcEntries.filter((e) => !isDuplicate(e));
-        const already = srcEntries.filter((e) => !e.is_planned).length - fresh.filter((e) => !e.is_planned).length;
+        // A followed tracker's food arrives by itself, so it is never copied.
+        const followed = srcEntries.some((e) => isSyncRef(e.food_ref))
+          // eslint-disable-next-line global-require
+          ? await require('../lib/food/trackerSync/shared').followedTracker(userId)
+          : null;
+        const source = withoutFollowedRows(srcEntries, followed);
+        const trackerOnly = source.length < srcEntries.length
+          ? `Food from ${TRACKER_LABEL[followed]} syncs on its own.` : null;
+        const fresh = source.filter((e) => !isDuplicate(e));
+        const already = source.filter((e) => !e.is_planned).length - fresh.filter((e) => !e.is_planned).length;
+        if (fresh.filter((e) => !e.is_planned).length === 0 && trackerOnly) {
+          toast.show(trackerOnly, { variant: 'info' });
+          return;
+        }
         if (fresh.filter((e) => !e.is_planned).length === 0 && already > 0) {
           toast.show('Everything from that day is already logged.', { variant: 'info' });
           return;
@@ -2145,12 +2207,16 @@ export default function DiaryScreen({ navigation, route }) {
   // shows on today when it already has entries; on any other day it shows only while the day is empty.
   // F2-1: on a started day the door stays only while yesterday holds a food (by meal and food_ref) the day lacks.
   const haveToday = new Set(viewEntries.filter((e) => !e.is_planned).map((e) => `${foldedMealSlot(e.meal_slot, mealsPerDay)}|${e.food_ref}`));
-  const yesterdayHasMissing = (yesterdayEntries ?? []).some((e) => !e.is_planned
+  const yesterdayHasMissing = withoutFollowedRows(yesterdayEntries, followed).some((e) => !e.is_planned
     && !haveToday.has(`${foldedMealSlot(e.meal_slot, mealsPerDay)}|${e.food_ref}`));
   const showCopyYesterday = !selectionMode && !isFutureDay
     && Object.keys(yesterdaySlotEntries).length > 0 && yesterdayHasMissing
     && (isViewingToday || entries.length === 0);
   const dayHasEaten = viewEntries.some((e) => !e.is_planned);
+  // "To today" is not offered where all it would act on is a followed tracker's food.
+  const canCopySelection = viewEntries
+    .filter((e) => !selectedIds.size || selectedIds.has(e.id))
+    .some((e) => !e._synced);
   const showDayChips = loaded && !selectionMode;
   const stackActions = useStackAtLargeText();
   const dateHeading = isViewingToday ? 'Today' : friendlyDate(selectedDate);
@@ -2389,8 +2455,8 @@ export default function DiaryScreen({ navigation, route }) {
             style={styles.actionRow}
           />
           {showDayChips ? (
-            // One row of equal-width secondary doors under the one primary: Scan, Saved meals and, when it applies,
-            // Copy yesterday. They call the SAME handlers the sheet rows call (copyFromDate, the Meals sheet); Day
+            // One row of equal-width secondary doors under the one primary: Scan and Saved meals, and, when it applies,
+            // Copy yesterday on its own full-width line beneath (three across wrap their labels). They call the SAME handlers the sheet rows call (copyFromDate, the Meals sheet); Day
             // tools keeps its rows. "Copy yesterday" is offered when yesterday has food, on today or on an empty
             // day (never a future day); copying has its Undo toast and the in-flight guard in copyFromDate.
             // At large text each takes its own line, full width.
@@ -2422,7 +2488,7 @@ export default function DiaryScreen({ navigation, route }) {
                 />
               </View>
               {showCopyYesterday ? (
-                <View style={stackActions ? styles.actionCellStacked : styles.actionCell}>
+                <View style={styles.actionCellStacked}>
                   <Button
                     // F2-1: on a day that already has food the same door adds only what is not there yet.
                     title={dayHasEaten ? 'Add the rest of yesterday' : 'Copy yesterday'}
@@ -2488,6 +2554,29 @@ export default function DiaryScreen({ navigation, route }) {
             <View style={styles.section}>
             <SectionHeader title="Meals" linkLabel="Day tools" linkAccessibilityLabel={DAY_TOOLS_SPOKEN} onLinkPress={openDayTools} />
             <NavGroup>
+            {syncedBlocks.map((block, i) => (
+              <View
+                key={block.tracker}
+                onLayout={(e) => { mealLayoutY.current[`sync:${block.tracker}`] = e.nativeEvent.layout.y; }}
+              >
+                <SyncedTrackerBlock
+                  block={block}
+                  first={i === 0}
+                  // The planned line draws no rule of its own, so the last block closes itself off from it.
+                  ruledBelow={i === syncedBlocks.length - 1 && plannedCount > 0 && !selectionMode}
+                  syncedAt={isViewingToday ? syncReadAt : null}
+                  // Links are kept only on the phone that made them, so a row without one came from another phone.
+                  thisPhoneSyncs={thisPhoneSyncs && block.entries.every((e) => e._macrosKnown !== undefined)}
+                  onOpen={openEditSheet}
+                  onDelete={requestDelete}
+                  selectionMode={selectionMode}
+                  selectedIds={selectedIds}
+                  onLongPressEntry={enterSelection}
+                  onToggleSelect={toggleSelect}
+                  figuresWithheld={figuresWithheld}
+                />
+              </View>
+            ))}
             {plannedCount > 0 && !selectionMode ? (
               <View style={styles.plannedLineRow}>
                 <PlannedMealsLine
@@ -2506,7 +2595,7 @@ export default function DiaryScreen({ navigation, route }) {
                 <AnimatedEntrance index={i}>
                   <MealSection
                     slot={slot}
-                    first={i === 0 && !(plannedCount > 0 && !selectionMode)}
+                    first={i === 0 && !(plannedCount > 0 && !selectionMode) && syncedBlocks.length === 0}
                     entries={entriesBySlot[slot.key] ?? []}
                     usuals={slotUsuals[slot.key] ?? null}
                     onLogUsual={(food) => onLogUsual(food, slot.key)}
@@ -2785,6 +2874,7 @@ export default function DiaryScreen({ navigation, route }) {
       <MacroBreakdownSheet
         visible={breakdownVisible}
         entries={viewEntries}
+        noMacrosRef={rollup?.calories_only_ref ?? null}
         dateLabel={friendlyDate(selectedDate)}
         onClose={() => setBreakdownVisible(false)}
         onSelectMeal={jumpToMeal}
@@ -2817,10 +2907,12 @@ export default function DiaryScreen({ navigation, route }) {
                 bulk food-log write (diary-marking), excluded per the
                 campaign's ED-pattern-detection rule -- left without an
                 added haptic. */}
-            <Press onPress={doCopySelectedToToday} style={styles.selAction} label="Copy to today">
-              <Icon name="copy-outline" role="row" />
-              <Type role="detail">To today</Type>
-            </Press>
+            {canCopySelection ? (
+              <Press onPress={doCopySelectedToToday} style={styles.selAction} label="Copy to today">
+                <Icon name="copy-outline" role="row" />
+                <Type role="detail">To today</Type>
+              </Press>
+            ) : null}
             <Press onPress={() => { haptics.selection(); openSaveMeal(); }} style={styles.selAction} label="Save selected as a meal">
               <Icon name="bookmark-outline" role="row" />
               <Type role="detail">Save meal</Type>

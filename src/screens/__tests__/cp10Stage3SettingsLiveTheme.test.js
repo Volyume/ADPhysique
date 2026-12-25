@@ -23,6 +23,7 @@
  */
 import { create, act } from 'react-test-renderer';
 import { Text, StyleSheet } from 'react-native';
+import { NavigationContext, NavigationRouteContext } from '@react-navigation/native';
 import useAppStore from '../../store/useAppStore';
 import { useSettingsStyles, SettingsPage } from '../../components/SettingsPrimitives';
 import SettingsAccountScreen from '../SettingsAccountScreen';
@@ -30,6 +31,8 @@ import * as theme from '../../styles/theme';
 
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ goBack: jest.fn() }),
+  NavigationContext: require('react').createContext(undefined),
+  NavigationRouteContext: require('react').createContext(undefined),
 }));
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(() => Promise.resolve()),
@@ -163,5 +166,38 @@ describe('CP-10 stage 3 (Settings family): useSettingsStyles() reads the live th
     expect(lightChoiceColor).toBe(darkChoiceColor);
     expect(lightChoiceColor).toBe(lightColors.primary);
     act(() => { tree.unmount(); });
+  });
+});
+
+// Emulator pass, 25 Dec 2026: the tab band owns the bottom inset wherever it is drawn, so a page claiming it again left a
+// blank strip its content was cut off above. Without the band the page owns it.
+describe('SettingsPage and the bottom inset', () => {
+  const under = (type) => ({ getParent: () => ({ getState: () => ({ type }) }) });
+  function edges(type, name = 'TrackerSync') {
+    let tree;
+    act(() => {
+      tree = create(
+        <NavigationContext.Provider value={under(type)}>
+          <NavigationRouteContext.Provider value={{ name }}>
+            <SettingsPage title="Test"><Text>body</Text></SettingsPage>
+          </NavigationRouteContext.Provider>
+        </NavigationContext.Provider>,
+      );
+    });
+    const out = tree.root.findAll((n) => Array.isArray(n.props.edges))[0].props.edges;
+    act(() => { tree.unmount(); });
+    return out;
+  }
+  afterEach(() => { act(() => { useAppStore.setState({ activeWorkout: null }); }); });
+
+  test('under the tab band the page claims the top only; without one (onboarding) the bottom too', () => {
+    expect(edges('tab')).toEqual(['top']);
+    expect(edges('stack')).toEqual(['top', 'bottom']);
+  });
+
+  test('the records pages take the bottom back over a running workout, where the band is hidden', () => {
+    act(() => { useAppStore.setState({ activeWorkout: { id: 'w' } }); });
+    expect(edges('tab', 'ManageRecords')).toEqual(['top', 'bottom']);
+    expect(edges('tab', 'TrackerSync')).toEqual(['top']);
   });
 });

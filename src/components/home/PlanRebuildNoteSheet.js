@@ -19,11 +19,16 @@ import BottomSheet from '../BottomSheet';
 import Button from '../Button';
 import { spacing, type } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
+import useAppStore from '../../store/useAppStore';
 import { DesignText } from './TodayDesign';
+import CoachWords from '../CoachWords';
+import usePlanChangeWords from '../../hooks/usePlanChangeWords';
 
 export default function PlanRebuildNoteSheet({ visible, note, onClose, onGotIt }) {
   const t = useTheme();
   const lines = Array.isArray(note?.lines) ? note.lines : [];
+  // A closed sheet only reads what the phone holds, so the words are there when it opens; it asks for nothing.
+  const coachWords = usePlanChangeWords(useAppStore.getState?.()?.user?.id, note, { ready: visible && !!note, send: visible });
   if (t.redesign) {
     // LOC-742 Step 4: the approved note sheet. The title and the lines are the
     // pure composer's (planRebuildNote.js), unchanged; "Got it" is the sheet's
@@ -33,6 +38,7 @@ export default function PlanRebuildNoteSheet({ visible, note, onClose, onGotIt }
         {note ? (
           <>
             <DesignText role="sheetTitle" accessibilityRole="header">{note.title}</DesignText>
+            <CoachWords words={coachWords.words} lines={3} testID="plan-change-words" />
             <View style={styles.lines}>
               {lines.map((line) => (
                 <DesignText key={line.id} role="body">{line.text}</DesignText>
@@ -54,6 +60,7 @@ export default function PlanRebuildNoteSheet({ visible, note, onClose, onGotIt }
       {note ? (
         <>
           <Text style={[styles.title, { color: t.colors.textPrimary }]} accessibilityRole="header">{note.title}</Text>
+          <CoachWords words={coachWords.words} lines={3} testID="plan-change-words" />
           <View style={styles.lines}>
             {lines.map((line) => (
               <Text key={line.id} style={[styles.line, { color: t.colors.textSecondary }]}>{line.text}</Text>

@@ -82,6 +82,9 @@ export function useOpenSheetCount() {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
+/** Is any sheet up at this moment? For code outside a component. */
+export const anySheetOpenNow = () => openSheetCount > 0;
+
 export function useAnySheetOpen() {
   return useOpenSheetCount() > 0;
 }

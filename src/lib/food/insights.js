@@ -99,16 +99,19 @@ export function coverageInsight(coverage) {
 /**
  * "Protein was close to target on 6 of your last 7 logged days."
  *
+ * A day holding calories-only tracker food is left out: its protein is unknown, not low.
+ *
  * Counted over LOGGED days only and said so, because "3 of 14" would read as a
  * failure when eleven of those days simply were not logged. Returns null below
  * the minimum: no data, no claim.
  */
 export function proteinInsight({ rollups = [], targetProteinG = 0 } = {}) {
-  const logged = (rollups || []).filter((r) => (Number(r?.entries_count) || 0) > 0);
+  const all = (rollups || []).filter((r) => (Number(r?.entries_count) || 0) > 0);
+  const logged = all.filter((r) => !r.calories_only_ref);
   if (!targetProteinG || logged.length < MIN_LOGGED_DAYS) return null;
   const close = logged.filter((r) => within(Number(r.protein_g) || 0, targetProteinG, ADHERENCE_TOLERANCE.protein)).length;
   return {
-    headline: `Protein was close to target on ${close} of your last ${logged.length} logged days.`,
+    headline: `Protein was close to target on ${close} of your last ${logged.length} ${logged.length < all.length ? 'days with macros' : 'logged days'}.`,
     body: close === logged.length
       ? 'Nothing to change there.'
       : 'Protein is the one worth keeping steady; the rest can move around it.',

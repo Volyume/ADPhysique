@@ -8,6 +8,7 @@ import * as haptics from '../../lib/haptics';
 import BottomSheet from '../BottomSheet';
 import Button from '../Button';
 import { mealSlotLabel, slotOrder } from '../../lib/food/mealSlots';
+import { TRACKER_LABEL, trackerOfRef } from '../../lib/food/trackerSync/sources';
 import { plural } from '../../lib/displayFormat';
 
 /**
@@ -30,7 +31,9 @@ export function mealBreakdown(entries = []) {
   const total = { kcal: 0, protein: 0, carbs: 0, fat: 0, count: 0 };
   for (const e of entries) {
     if (e?.is_planned) continue;
-    const slot = e?.meal_slot;
+    // A tracker's food is its own line under the tracker's name, as on the Meals card.
+    const tracker = trackerOfRef(e?.food_ref);
+    const slot = tracker ? `sync:${tracker}` : e?.meal_slot;
     if (!bySlot[slot]) bySlot[slot] = { kcal: 0, protein: 0, carbs: 0, fat: 0, count: 0 };
     const s = bySlot[slot];
     s.kcal += e.kcal ?? 0;
@@ -44,9 +47,12 @@ export function mealBreakdown(entries = []) {
     total.fat += e.fat_g ?? 0;
     total.count += 1;
   }
+  // Tracker lines lead, as their blocks do on the Meals card.
+  const trackerLabel = (key) => (key.startsWith('sync:') ? TRACKER_LABEL[key.slice(5)] : null);
+  const order = (key) => (trackerLabel(key) ? -1 : slotOrder(key));
   const rows = Object.keys(bySlot)
-    .sort((a, b) => slotOrder(a) - slotOrder(b))
-    .map((key) => ({ key, label: mealSlotLabel(key), ...round(bySlot[key]) }));
+    .sort((a, b) => order(a) - order(b) || a.localeCompare(b))
+    .map((key) => ({ key, label: trackerLabel(key) ?? mealSlotLabel(key), ...round(bySlot[key]) }));
   return { rows, total: round(total) };
 }
 
@@ -70,7 +76,7 @@ function round(s) {
 // not its macros times 4, 4 and 9. No ruling (D230 R3, R4, R15) asks for the
 // formula, so it is gone: the meal's figure is the stored energy, the one the
 // ring and the meal card show, with thousands grouping ("2,246 kcal").
-function MacroLine({ kcal, protein, carbs, fat, energyUnit }) {
+function MacroLine({ kcal, protein, carbs, fat, energyUnit, notSentBy = null, noMacrosFrom = null }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
   const live = buildLiveStyles(t);
@@ -83,6 +89,17 @@ function MacroLine({ kcal, protein, carbs, fat, energyUnit }) {
   const split = macroKcal > 0
     ? `${Math.round((pKcal / macroKcal) * 100)}% protein · ${Math.round((cKcal / macroKcal) * 100)}% carbs · ${Math.round((fKcal / macroKcal) * 100)}% fat`
     : null;
+  // Calories-only tracker food with nothing else in the figure: 0 g would be a claim nobody made.
+  if (notSentBy) {
+    return (
+      <View style={styles.macroCell}>
+        <Text style={[styles.rowMacros, live.rowMacros]}>
+          {formatEnergy(kcal, energyUnit)} {energyUnitLabel(energyUnit)} · Not sent by {notSentBy}
+        </Text>
+      </View>
+    );
+  }
+  const missing = noMacrosFrom ? `plus food from ${noMacrosFrom} with no macros` : null;
   return (
     <View style={styles.macroCell}>
       <Text
@@ -91,7 +108,9 @@ function MacroLine({ kcal, protein, carbs, fat, energyUnit }) {
       >
         {formatEnergy(kcal, energyUnit)} {energyUnitLabel(energyUnit)} · {formatNumber(protein)} P · {formatNumber(carbs)} C · {formatNumber(fat)} F
       </Text>
-      {split ? <Text style={[styles.rowMacroSplit, live.rowMacroSplit]}>{split} of calories</Text> : null}
+      {split ? (
+        <Text style={[styles.rowMacroSplit, live.rowMacroSplit]}>{split} of calories{missing ? `, ${missing}` : ''}</Text>
+      ) : null}
     </View>
   );
 }
@@ -107,11 +126,14 @@ function MacroLine({ kcal, protein, carbs, fat, energyUnit }) {
  * used to state as a standing line; the caller (DiaryScreen) derives the flag
  * from its existing `plannedCount`, the sheet does not infer it.
  */
-export default function MacroBreakdownSheet({ visible, entries, dateLabel, onClose, onSelectMeal, hasPlanned = false }) {
+export default function MacroBreakdownSheet({ visible, entries, dateLabel, onClose, onSelectMeal, hasPlanned = false, noMacrosRef = null }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
   const live = buildLiveStyles(t);
   const { rows, total } = mealBreakdown(entries);
+  // The day's calories-only tracker, if it has one (the rollup's calories_only_ref).
+  const noMacrosFrom = TRACKER_LABEL[trackerOfRef(noMacrosRef)] ?? null;
+  const noMacros = (r) => !r.protein && !r.carbs && !r.fat;
   // Energy DISPLAY unit (kcal | kj). Display-only: the rollup kcal values stay
   // kcal; only the rendered energy number + label convert.
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
@@ -145,12 +167,27 @@ export default function MacroBreakdownSheet({ visible, entries, dateLabel, onClo
               accessibilityLabel={onSelectMeal ? `Go to ${r.label}` : undefined}
             >
               <Text style={[styles.rowLabel, live.rowLabel]}>{r.label}</Text>
-              <MacroLine kcal={r.kcal} protein={r.protein} carbs={r.carbs} fat={r.fat} energyUnit={energyUnit} />
+              <MacroLine
+                kcal={r.kcal}
+                protein={r.protein}
+                carbs={r.carbs}
+                fat={r.fat}
+                energyUnit={energyUnit}
+                notSentBy={noMacrosFrom && r.key.startsWith('sync:') && noMacros(r) ? r.label : null}
+              />
             </Pressable>
           ))}
           <View style={[styles.row, live.row, styles.totalRow]}>
             <Text style={[styles.totalLabel, live.totalLabel]}>Total</Text>
-            <MacroLine kcal={total.kcal} protein={total.protein} carbs={total.carbs} fat={total.fat} energyUnit={energyUnit} />
+            <MacroLine
+              kcal={total.kcal}
+              protein={total.protein}
+              carbs={total.carbs}
+              fat={total.fat}
+              energyUnit={energyUnit}
+              notSentBy={noMacros(total) ? noMacrosFrom : null}
+              noMacrosFrom={noMacrosFrom}
+            />
           </View>
         </View>
       )}

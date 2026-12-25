@@ -73,6 +73,25 @@ describe('NavRow (shared from YouScreen, D214 lane 5)', () => {
     expect(haptics.selection).not.toHaveBeenCalled();
   });
 
+  // 25 Dec 2026: on the phone a shut row looked like an open one, so the look is pinned, not only the prop.
+  test('a disabled row draws its label and chevron at half strength, and an open one does not', () => {
+    const drawnAt = (disabled) => {
+      const tree = render(<NavGroup><NavRow first label="Why?" disabled={disabled} onPress={() => {}} /></NavGroup>);
+      const card = tree.root.findByType('PressableCard');
+      expect(!!card.props.disabled).toBe(disabled);
+      const strength = (match) => {
+        let by = 1;
+        for (let n = card.findAll(match)[0]; n && n !== card; n = n.parent) {
+          if (typeof n.type === 'string') by *= [n.props.style].flat(Infinity).filter(Boolean).reduce((o, x) => x.opacity ?? o, 1);
+        }
+        return by;
+      };
+      return [strength((n) => n.children.includes('Why?')), strength((n) => n.props.name === 'chevron')];
+    };
+    expect(drawnAt(true)).toEqual([0.5, 0.5]);
+    expect(drawnAt(false)).toEqual([1, 1]);
+  });
+
   // Round 7 (LQ6-004, 2026-12-20): a named row clamps its name to `labelLines` at normal text and wraps whole at large text.
   test('labelLines clamps the name at normal text and not at large text', () => {
     const RN = require('react-native');

@@ -6,6 +6,8 @@
  *
  * One state at a time: not available on this phone, not connected, connected
  * and waiting, both trackers sharing (the person picks one), or receiving.
+ * Before connecting, the person says which tracker they log in and sees that
+ * app's own steps; the answer only picks the words, and nothing is stored.
  * On Android the permission screen is a separate app, so the answer is read
  * when Volyume returns to the front; it is never reopened by itself.
  */
@@ -33,25 +35,57 @@ import {
   chooseTracker, connectTracker, disconnectTracker, getTrackerSyncState,
   onTrackerSyncChange, openHealthSettings, recheckAccess, syncTrackerIntake,
 } from '../lib/food/trackerSync';
-import { TRACKER_LABEL } from '../lib/food/trackerSync/sources';
+import { TRACKER_LABEL, trackerBlocks } from '../lib/food/trackerSync/sources';
+import { getFoodEntriesForDay } from '../lib/food/db';
+import { todayLocalKey } from '../lib/dayKey';
+import {
+  CHECKLIST_TITLE, CHOOSE_TITLE, VOLYUME_STEPS_TITLE, WAITING_LINE, connectedLine, foundTodayTitle,
+  timingLine, trackerSteps, trackerStepsTitle, volyumeSteps, waitingChecklist, waitingTitle,
+} from '../lib/trackerSyncGuide';
 import { redesignTokens } from '../styles/theme';
 
 const S = redesignTokens.space;
-const STORE = Platform.OS === 'ios' ? 'Apple Health' : 'Health Connect';
 const CHECK_FAILED = 'The last check did not finish. Volyume tries again each time you open the app.';
 const NEEDS_CONNECTION = 'Volyume needs a connection to check your diary first. Nothing was changed.';
 const SAVED_OFFLINE = 'Saved. Volyume will check your diary when the connection is back.';
 
-const STEPS = [
-  `In MyFitnessPal or Cronometer, open its settings, connect ${STORE} and allow it to share nutrition.`,
-  'Tap Connect below and allow Volyume to read energy, protein, carbohydrates and fat.',
-];
-
-const WAITING_HELP = Platform.OS === 'ios'
-  ? 'If nothing appears, check that your tracker is sharing nutrition with Apple Health, and that Volyume is allowed to read it: Health app, Sharing, Apps, Volyume.'
-  : 'If nothing appears, check that your tracker is sharing nutrition with Health Connect.';
-
 const TRACKER_OPTIONS = Object.entries(TRACKER_LABEL).map(([value, label]) => ({ value, label }));
+
+// A numbered list, read by a screen reader one step at a time. A step's own
+// button sits outside the step's words, so it stays a stop of its own.
+function StepList({ items }) {
+  return (
+    <View accessibilityRole="list" style={local.stepList}>
+      {items.map(({ text, action }, i) => (
+        <View key={text} style={local.stepList}>
+          <View style={local.stepLine} accessible accessibilityLabel={`${i + 1}. ${text}`}>
+            <Type role="body" tone="muted" style={local.stepNumber}>{`${i + 1}.`}</Type>
+            <Type role="body" style={local.stepText}>{text}</Type>
+          </View>
+          {action}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// Whether today already holds food from the followed tracker. Only the fact is
+// used: no figure is shown here.
+async function hasFoodToday(userId, tracker) {
+  if (!tracker) return false;
+  try {
+    const rows = await getFoodEntriesForDay(userId, todayLocalKey());
+    return trackerBlocks(rows).some((block) => block.tracker === tracker);
+  } catch (e) {
+    logError('TrackerSyncScreen.today', e);
+    return false;
+  }
+}
+
+async function readSyncState(userId, options) {
+  const state = await getTrackerSyncState(userId, options);
+  return { ...state, foundToday: state.connected ? await hasFoodToday(userId, state.tracker) : false };
+}
 
 export default function TrackerSyncScreen({ navigation, route }) {
   // The Diary's two doors pass `returnToTab`, so Back goes to the Diary rather than Coach.
@@ -65,13 +99,15 @@ export default function TrackerSyncScreen({ navigation, route }) {
   const [busy, setBusy] = useState(null);
   const [denied, setDenied] = useState(false);
   const [confirmStop, setConfirmStop] = useState(false);
+  // Which app's steps to show before a tracker is being followed. Screen only.
+  const [guideTracker, setGuideTracker] = useState(null);
   // Set while the Health Connect permission screen is expected to be open.
   const awaitingRef = useRef(null);
 
   const load = useCallback(async () => {
     if (!userId) return;
     try {
-      setSync(await getTrackerSyncState(userId, { refresh: true }));
+      setSync(await readSyncState(userId, { refresh: true }));
       setLoadFailed(false);
     } catch (e) {
       logError('TrackerSyncScreen.load', e);
@@ -139,7 +175,7 @@ export default function TrackerSyncScreen({ navigation, route }) {
     setBusy('check');
     try {
       const result = await syncTrackerIntake(userId, { reason: 'screen' });
-      const next = await getTrackerSyncState(userId);
+      const next = await readSyncState(userId);
       setSync(next);
       if (result.status === 'ok') {
         const changed = result.added + result.updated + result.removed > 0;
@@ -219,6 +255,70 @@ export default function TrackerSyncScreen({ navigation, route }) {
     />
   );
 
+  const guideChooser = (
+    <>
+      <SectionHeader title={CHOOSE_TITLE} />
+      <View style={[styles.section, live.section]}>
+        <View style={local.panelInset}>
+          <ChipRow
+            columns={1}
+            accessibilityLabel={CHOOSE_TITLE}
+            options={TRACKER_OPTIONS}
+            value={guideTracker}
+            onChange={setGuideTracker}
+          />
+        </View>
+      </View>
+    </>
+  );
+
+  const stepsPanel = (title, lines) => (
+    <>
+      <SectionHeader title={title} />
+      <View style={[styles.section, live.section]}>
+        <View style={local.panelInset}>
+          <StepList items={lines.map((text) => ({ text }))} />
+        </View>
+      </View>
+    </>
+  );
+
+  const timing = <Type role="sub" tone="muted" style={local.gapAbove}>{timingLine(Platform.OS)}</Type>;
+
+  // Connected, and no tracker's food has arrived yet. The likely causes are
+  // listed once a check has finished and found nothing.
+  function waitingBody(accessNotice) {
+    const items = waitingChecklist(guideTracker, Platform.OS).map(({ key, text }) => ({
+      text,
+      // iOS has no page Volyume can open for this (openHealthSettings answers false there).
+      action: key === 'access' && Platform.OS === 'android'
+        ? <Button title="Open Health Connect" variant="secondary" onPress={openHealth} />
+        : null,
+    }));
+    return (
+      <>
+        {accessNotice}
+        {guideChooser}
+        <Card>
+          <Type role="labelStrong" accessibilityRole="header">{waitingTitle(guideTracker)}</Type>
+          {sync.lastError ? <Type role="sub" style={local.cardLine}>{CHECK_FAILED}</Type> : null}
+          {sync.lastSyncAt ? (
+            <>
+              <Type role="sub" style={local.cardLine}>{CHECKLIST_TITLE}</Type>
+              <View style={local.cardLine}>
+                <StepList items={items} />
+              </View>
+            </>
+          ) : (
+            <Type role="sub" style={local.cardLine}>{WAITING_LINE}</Type>
+          )}
+        </Card>
+        {checkButton}
+        {timing}
+      </>
+    );
+  }
+
   function connectedBody() {
     const accessNotice = sync.hasAccess === false ? (
       <PromptCard
@@ -235,12 +335,12 @@ export default function TrackerSyncScreen({ navigation, route }) {
     // Offered whenever both trackers share: to pick one, or to change it.
     const chooser = sync.needsChoice || sync.trackers.length > 1 ? (
       <>
-        <SectionHeader title="Which one do you log in?" />
+        <SectionHeader title={CHOOSE_TITLE} />
         <View style={[styles.section, live.section]}>
           <View style={local.panelInset}>
             <ChipRow
               columns={1}
-              accessibilityLabel="Which one do you log in?"
+              accessibilityLabel={CHOOSE_TITLE}
               options={TRACKER_OPTIONS}
               value={sync.tracker}
               onChange={choose}
@@ -261,27 +361,20 @@ export default function TrackerSyncScreen({ navigation, route }) {
       );
     }
 
-    if (sync.daysReceived === 0 && !sync.tracker) {
-      return (
-        <>
-          {accessNotice}
-          <Card>
-            <Type role="labelStrong" accessibilityRole="header">Connected</Type>
-            <Type role="sub" style={local.cardLine}>
-              {sync.lastError ? CHECK_FAILED : 'Nothing has arrived yet. Log a food in your tracker, then come back.'}
-            </Type>
-            <Type role="sub" tone="muted" style={local.cardLine}>{WAITING_HELP}</Type>
-          </Card>
-          {checkButton}
-        </>
-      );
-    }
+    if (sync.daysReceived === 0 && !sync.tracker) return waitingBody(accessNotice);
 
     const label = sync.trackerLabel;
     return (
       <>
         {accessNotice}
         {chooser}
+        <Card>
+          {sync.foundToday ? (
+            <Type role="labelStrong" accessibilityRole="header">{foundTodayTitle(sync.tracker)}</Type>
+          ) : (
+            <Type role="sub">{connectedLine(sync.tracker)}</Type>
+          )}
+        </Card>
         <View style={[styles.section, live.section]}>
           {chooser ? null : (
             <SettingRow icon="swap-horizontal-outline" label="Following" value={label ?? 'Not chosen yet'} showArrow={false} />
@@ -299,6 +392,7 @@ export default function TrackerSyncScreen({ navigation, route }) {
           ) : null}
         </View>
         {checkButton}
+        {timing}
       </>
     );
   }
@@ -389,16 +483,14 @@ export default function TrackerSyncScreen({ navigation, route }) {
           <Type role="body" paragraph>
             Log your food in MyFitnessPal or Cronometer and your diary, targets and coaching here keep up on their own. There is nothing to enter twice.
           </Type>
-          <View style={[styles.section, live.section, local.gapAbove]}>
-            <View style={local.panelInset} accessibilityRole="list">
-              {STEPS.map((line, i) => (
-                <View key={line} style={local.stepLine} accessible accessibilityLabel={`${i + 1}. ${line}`}>
-                  <Type role="body" tone="muted" style={local.stepNumber}>{`${i + 1}.`}</Type>
-                  <Type role="body" style={local.stepText}>{line}</Type>
-                </View>
-              ))}
-            </View>
-          </View>
+          {guideChooser}
+          {guideTracker ? (
+            <>
+              {stepsPanel(trackerStepsTitle(guideTracker), trackerSteps(guideTracker, Platform.OS))}
+              {stepsPanel(VOLYUME_STEPS_TITLE, volyumeSteps(Platform.OS))}
+            </>
+          ) : null}
+          {timing}
           <View style={[styles.section, live.section]}>
             <SettingRow icon="nutrition-outline" label="What comes across" sub="Calories, protein, carbs and fat for each meal, and its name when the tracker sends one" showArrow={false} />
             <SettingRow icon="lock-closed-outline" label="What stays in your tracker" sub="Everything else" showArrow={false} />
@@ -449,6 +541,7 @@ const local = StyleSheet.create({
   gapAbove: { marginTop: S.md },
   cardLine: { marginTop: S.sm },
   panelInset: { paddingHorizontal: S.lg, paddingVertical: S.md, gap: S.sm },
+  stepList: { gap: S.sm },
   stepLine: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
   stepNumber: { minWidth: S.xl },
   stepText: { flex: 1, minWidth: 0 },

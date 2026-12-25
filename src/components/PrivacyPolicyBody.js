@@ -10,7 +10,7 @@ import SectionHeader from './SectionHeader';
 // page (F-027), which has to show the policy without leaving the sheet. The
 // words are exactly what PrivacyPolicyScreen held; only where they live moved.
 // The caller supplies the scroll area and the header.
-const LAST_UPDATED = '22 December 2026';
+const LAST_UPDATED = '25 December 2026';
 
 export default function PrivacyPolicyBody() {
   // CP-10 batch F (2026-07-11): live theme (src/hooks/useTheme.js). This
@@ -58,6 +58,16 @@ export default function PrivacyPolicyBody() {
           Your data is stored locally on your device and, if you create an account, synchronised to our
           secure cloud storage in Dublin, Ireland, inside the European Union. All data in transit is
           encrypted. Your sign-in details are kept in your phone's secure encrypted storage.
+        </Body>
+        <Body>
+          Cloudflare is used for putting some of your coach's notes into sentences (Ask your coach, the note on a
+          finished workout, the weekly review, a plan change). It receives your coach's notes about your training
+          and the question you tap. Never your name, email address, body weight, food or health data.
+        </Body>
+        <Body>
+          One feature works differently. When the app puts some of your coach's notes into sentences, the request
+          is handled by Cloudflare and may be processed outside the UK and EU. Cloudflare does not keep it after
+          the answer is returned. You can switch this off in Settings under coaching ("Coach's words").
         </Body>
         <Body>
           Progress photo image files are device-local. Cloud-backed account data is locked to your

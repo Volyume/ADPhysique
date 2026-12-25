@@ -29,7 +29,7 @@ Volyume: a clearer weekly decision for lifters who plan their own training
 **Describe the app:**
 
 ```
-Volyume is a free training, nutrition and weekly check-in app for lifters who plan their own training. It builds the training plan, logs every set and the food diary, and once a week makes the training and nutrition decision and shows the reasons. It follows fixed rules, not AI, so the same numbers always give the same decision. Progress photos and workout videos stay on the phone. There are no ads.
+Volyume is a free training, nutrition and weekly check-in app for lifters who plan their own training. It builds the training plan, logs every set and the food diary, and once a week makes the training and nutrition decision and shows the reasons. It follows fixed rules and is not AI-driven, so the same numbers always give the same decision. Progress photos and workout videos stay on the phone. There are no ads.
 ```
 
 **What is new in this update:**
@@ -56,7 +56,7 @@ No ratings or user numbers (one UK rating exists and quoting it would be mislead
 
 | Statement | Proof |
 | --- | --- |
-| Free, no ads, fixed rules not AI | `src/lib/proGate.js:43`; `src/screens/WelcomeScreen.js:146-148` |
+| Free, no ads, fixed rules, not AI-driven | `src/lib/proGate.js:43`; `src/screens/WelcomeScreen.js:146-148` |
 | Builds the plan, logs sets, food diary, weekly decision with reasons | `src/lib/structure/engine.js`; `src/screens/DiaryScreen.js`; `src/lib/weeklyCoach.js`; `src/screens/WeeklyCheckInScreen.js` |
 | Photos and videos stay on the phone | `src/screens/WelcomeScreen.js:147`; `app.json:39` |
 | New layout of five tabs, Progress inside Coach, Today shows only what needs you | `src/components/WhatsNewSheet.js:174-175` (the 3.4.0 entry, in the founder's approved words); `src/navigation/RootNavigator.js:805-809` (the five tabs); `docs/app-rework-2026-10/SPEC.md` (D231) |

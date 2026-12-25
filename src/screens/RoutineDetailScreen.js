@@ -1472,7 +1472,6 @@ export default function RoutineDetailScreen({ navigation, route }) {
   const listHeader = (
     <View style={styles.listHeader}>
       <RoutineVersionNotice
-        variant="plan"
         userId={user?.id}
         routineId={routineId}
         routineName={routine?.name}

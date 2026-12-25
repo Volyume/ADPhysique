@@ -16,7 +16,7 @@ depends on when the workout was done; EU region on every function call. Evidence
 recovery week next, a plan that climbs by itself, anything on an iPhone.
 
 **Owed:** next, the Coaching history week that shows "More sets" beside "Training sets stay the same". The rest is in
-`docs/TASKBOARD.md`, "NINTH PASS". Then "TENTH PASS" (Coaching history, lowest volume band; D310, D311; ux-review 3.17).
+`docs/TASKBOARD.md`, "NINTH PASS". Then "TENTH PASS" (Coaching history, lowest volume band; D310, D311; ux-review 3.17). Then "ELEVENTH PASS" (coach's words; D313, D314; ux-review 3.18). Then "TWELFTH PASS" (tracker food, restore version, tracker setup; D315, D316; ux-review 3.19).
 
 ## 25 December 2026
 
