@@ -573,6 +573,14 @@ describe('D214 (7.4 item 2): the summary counts logged sets, never credits', () 
     expect(flattenText(tree.toJSON())).not.toMatch(/sessions? left/);
   });
 
+  test('with nothing logged since Monday, the workouts left are said to be the plan week\'s', async () => {
+    atWednesday();
+    getCompletedWorkoutSets.mockResolvedValue(setsOf('bench', 3, MONDAY_9AM - 4 * DAY));
+    resolveProgrammePosition.mockResolvedValue({ sessions: [{ state: 'completed' }, { state: 'completed' }, { state: 'outstanding' }] });
+    const tree = await mount();
+    expect(flattenText(tree.toJSON())).toContain('No sets logged so far this week · 1 workout left in this plan week');
+  });
+
   test('an unreadable programme position never blocks the screen', async () => {
     getCompletedWorkoutSets.mockResolvedValue(chestSets(3));
     resolveProgrammePosition.mockRejectedValue(new Error('no block'));

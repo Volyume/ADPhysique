@@ -18,7 +18,7 @@ import { plural } from './displayFormat';
 import { parseBlockStartMs, localDaysElapsed } from './mesocycle';
 import { localDayKey, localWeekStartMs } from './dayKey';
 import { isApplied } from './coachApply';
-import { trainingRow, calorieRow, RECOVERY_WEEK_SET_LABEL } from './coachDecisionLabels';
+import { trainingRow, calorieRow, dietBreakRow, RECOVERY_WEEK_SET_LABEL } from './coachDecisionLabels';
 import { resolveWeekSessions, executionSummary, SESSION_STATE } from './blockProgression';
 import { SESSION_SHOWN_CODES } from './whyThisTemplates';
 import { explainReason } from './planRationale';
@@ -207,6 +207,8 @@ export function coachChanges({ shape, weekIds = [], history = [], events = [], w
     if (isApplied(week, 'deload')) add('deload', 0, RECOVERY_WEEK_SET_LABEL, week.deloadNote);
     const calories = !withheld && isApplied(week, 'calories') ? calorieRow(week, energyUnit) : null;
     if (calories) add('calories', 1, calories.label, calories.detail);
+    const dietBreak = !withheld ? dietBreakRow(week) : null;
+    if (dietBreak) add('dietBreak', 1, dietBreak.label, dietBreak.detail);
     const training = isApplied(week, 'training') ? trainingRow(week) : null;
     if (training) add('training', 2, training.label, training.detail);
   }

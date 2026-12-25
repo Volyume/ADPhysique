@@ -659,8 +659,10 @@ export default function VolumeHeatmapScreen({ route }) {
     : null;
 
   // The summary: logged working-set rows, never the credits summed (VH-16).
+  // The count is the PLAN week the programme is on, which need not be the calendar week the sets beside it are
+  // counted in ("1 workout left" with nothing logged since Monday), so the clause names its week.
   const sessionsClause = (windowWeeks === 1 && planContext.hasPlan && planContext.sessionsLeft != null)
-    ? (planContext.sessionsLeft === 0 ? 'no workouts left' : `${plural(planContext.sessionsLeft, 'workout', 'workouts')} left`)
+    ? `${planContext.sessionsLeft === 0 ? 'no workouts' : plural(planContext.sessionsLeft, 'workout', 'workouts')} left in this plan week`
     : null;
   let summaryText;
   if (!view || view.loggedRows === 0) {
@@ -917,6 +919,7 @@ function VolumeRow({ row, first, expanded, onToggle, onLayout }) {
           rangeEnd={row.bar.rangeEnd}
           bandStart={row.bar.bandStart}
           bandEnd={row.bar.bandEnd}
+          endTick={false}
         />
         {expanded && whyLines.length ? whyLines.map((line) => (
           <Type key={line} role="detail" tone="muted">{line}</Type>

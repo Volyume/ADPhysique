@@ -216,6 +216,10 @@ function resolveHeightCm(units, cm, ft, inches) {
   return parseDecimalInput(cm);
 }
 
+// The starting body fat the plan can use. A figure outside it is left out of the sums, so the field says so.
+const isUsableBodyFat = (n) => Number.isFinite(n) && n > 0 && n < 60;
+const BODY_FAT_RANGE_ERROR = 'Enter a figure above 0 and below 60, or leave it blank.';
+
 function isValidHeightCm(hcm) {
   return Number.isFinite(hcm) && hcm >= MIN_HEIGHT_CM && hcm <= MAX_HEIGHT_CM;
 }
@@ -841,6 +845,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
   const [bfSource, setBfSource] = useState('visual');
   // An optional row on step 2 (founder ruling 25 Dec 2026), closed until opened.
   const [bodyFatOpen, setBodyFatOpen] = useState(false);
+  const bodyFatError = bodyFat.trim() && !isUsableBodyFat(parseDecimalInput(bodyFat)) ? BODY_FAT_RANGE_ERROR : undefined;
   const [localHeightUnits, setLocalHeightUnits] = useState(null);
   // Biological sex has NO default (founder 2026-07-01): it drives the ED
   // calorie floor (1500 male / 1200 female) and BMR, so a silent 'male' default
@@ -2030,7 +2035,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
       // measured source. It can shape the first plan, but measured-only safety
       // floors still live inside nutritionEngine.
       const bfParsed = parseDecimalInput(bodyFat);
-      const bfNum = bodyFat.trim() && Number.isFinite(bfParsed) && bfParsed > 0 && bfParsed < 60 ? bfParsed : null;
+      const bfNum = bodyFat.trim() && isUsableBodyFat(bfParsed) ? bfParsed : null;
       const baselineBfSource = bfNum != null ? normaliseBodyFatSource(bfSource) : null;
       // Build inputs through the shared builder so onboarding and Update Your
       // Plan can never feed the engine different shapes (the bug that made the
@@ -2831,6 +2836,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                     <TextField
                       value={bodyFat}
                       onChangeText={setBodyFat}
+                      error={bodyFatError}
                       placeholder="e.g. 15"
                       keyboardType="decimal-pad"
                       maxLength={4}
@@ -2857,9 +2863,11 @@ export default function ProOnboardingScreen({ navigation, route }) {
                   </View>
                 </CollapsibleSection>
                 {!bodyFatOpen ? (
-                  <Type role="detail" tone="muted">
-                    {bodyFat.trim() ? `${bodyFat.trim()}%` : 'An honest estimate makes your first plan more accurate.'}
-                  </Type>
+                  bodyFatError ? <FieldError message={bodyFatError} /> : (
+                    <Type role="detail" tone="muted">
+                      {bodyFat.trim() ? `${bodyFat.trim()}%` : 'An honest estimate makes your first plan more accurate.'}
+                    </Type>
+                  )
                 ) : null}
               </View>
             </QuestionGroup>

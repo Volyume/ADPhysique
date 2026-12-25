@@ -5,6 +5,7 @@ import { fontSize, spacing, type } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import BottomSheet from '../BottomSheet';
 import Button from '../Button';
+import ButtonPair from '../ButtonPair';
 import SectionLabel from '../SectionLabel';
 import TextField from '../TextField';
 import SavedMealItemRow, { RemovedNotice, useDraftList } from './SavedMealItemRow';
@@ -108,17 +109,22 @@ export default function SavedMealEditSheet({
           disabled={saving}
         />
       </View>
-      <View style={styles.actions}>
-        <Button title="Cancel" variant="secondary" onPress={onClose} fullWidth={false} disabled={saving} />
-        <Button
-          title={seed?.mealId ? 'Save changes' : 'Save meal'}
-          onPress={save}
-          disabled={!canSave}
-          disabledReason={saving || canSave ? undefined : 'Add a name to save'}
-          loading={saving}
-          fullWidth={false}
-        />
-      </View>
+      <ButtonPair
+        equal
+        alignTop
+        reverseWhenStacked
+        style={styles.actions}
+        primary={<Button title="Cancel" variant="secondary" onPress={onClose} disabled={saving} />}
+        secondary={(
+          <Button
+            title={seed?.mealId ? 'Save changes' : 'Save meal'}
+            onPress={save}
+            disabled={!canSave}
+            disabledReason={saving || canSave ? undefined : 'Add a name to save'}
+            loading={saving}
+          />
+        )}
+      />
     </BottomSheet>
   );
 }
@@ -128,7 +134,7 @@ const styles = StyleSheet.create({
   section: { gap: spacing.sm, paddingTop: spacing.xs },
   note: { fontSize: fontSize.sm },
   total: { ...type.bodyStrong, fontSize: fontSize.sm },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.xs },
+  actions: { marginTop: spacing.xs },
 });
 
 function buildLiveStyles(t) {

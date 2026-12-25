@@ -788,3 +788,18 @@ Built, in no released build. D315 and D316; docs/ux-review.md 3.19; checklist 35
 - [x] Weekly check-in now shows the same food answer it saves when the finished-days and every-logged-day readings disagree (25 Dec 2026). The value the safety system reads is unchanged. Not yet seen on a device.
 - [x] Coach's words: a failed or empty service reply now gives the month's use back (25 Dec 2026).
 - [ ] Workout summary: on a long history the comparison card may often miss its first-draw window and only show on the next open. Measure on a real phone.
+
+**THIRTEENTH PASS 2026-12-25 (small visible fixes, crash reports). Founder order of the day: lasting effect for least effort first.**
+- [x] Volume: "left in this plan week" replaces a count that read as the calendar week.
+- [x] Volume rows: the unexplained end mark on range bars is gone.
+- [x] Coach history and Coach home: an applied calorie change stays listed after a later check-in proposes none; an applied diet break is listed.
+- [x] Methodology: wording no longer states the condition of the person's recovery.
+- [x] Send to AI: rows show a busy state and cannot be tapped twice.
+- [x] Logger: set rows are read out in the person's own gym unit.
+- [x] Save workout and saved meal sheets use the shared button pair.
+- [x] First run: body fat out of range shows an inline error.
+- [x] iPhone builds: the crash-report upload flag is overwritten, not deleted, so the next build uploads its maps. Proof waits for the next build.
+- [ ] Engine wording, left for the next engine job: "each muscle group" in the take-sets-out explanation; "Recovery is excellent" in mesocycle.js (appears unused).
+- [ ] Engine: a planned weight rounds to a quarter kilogram, so a round pounds figure can show as 200.1 lb. Needs an engine change.
+- [ ] Delete account signs out before wiping local data; and a wipe followed by a failed sign-out. Review together.
+- [ ] None of this pass has been seen on a device yet.

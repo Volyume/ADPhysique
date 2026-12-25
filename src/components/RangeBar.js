@@ -10,7 +10,7 @@
  *     "MEV to MRV" in the volume rows, the one meaning of "range" on every
  *     surface, section 7.4),
  *   - an optional stronger band inside it (`bandStart` to `bandEnd`),
- *   - a tick at the end of the track (`max`),
+ *   - a tick at the end of the track (`max`; `endTick={false}` leaves it out),
  *   - and the fill from 0 to `value`, in the colour the caller supplies,
  *     drawn at HALF the track's height and centred (a bullet chart), so the
  *     shaded range and the band stay visible above and below it however far
@@ -81,6 +81,8 @@ export default function RangeBar({
   bandEnd,
   fillColor,
   slim = false,
+  // The end mark is only the end of the track; a surface that cannot say what it means turns it off.
+  endTick = true,
   style,
 }) {
   const t = useTheme();
@@ -152,7 +154,7 @@ export default function RangeBar({
           />
         ) : null}
       </View>
-      {usable ? (
+      {usable && endTick ? (
         <View
           testID="rangebar-tick"
           style={[styles.tick, { height: boxHeight, backgroundColor: t.colors.border }]}

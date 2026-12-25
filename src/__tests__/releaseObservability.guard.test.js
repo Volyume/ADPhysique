@@ -63,6 +63,14 @@ describe('the iOS workflow no longer fails soft', () => {
     expect(IOS).not.toMatch(/No SENTRY_AUTH_TOKEN; disabled source-map upload so the build can't fail on it/);
   });
 
+  test('a token build overwrites any stale upload-disable flag on EAS', () => {
+    // A flag written by a tokenless run persists on EAS and silently skips
+    // the upload, so the token branch must write "false" over it. The old
+    // delete-by-name was not a valid eas-cli command and failed unseen.
+    expect(IOS).toMatch(/^\s*eas secret:create [^\n]*--name SENTRY_DISABLE_AUTO_UPLOAD --value "false" [^\n]*--force/m);
+    expect(IOS).not.toMatch(/^\s*eas secret:delete/m);
+  });
+
   test('why the gate exists is recorded next to it', () => {
     expect(IOS).toMatch(/build 57/);
     expect(IOS).toMatch(/LC_UUID|disassembl/i);

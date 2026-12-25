@@ -221,3 +221,11 @@ describe('source guards', () => {
     expect(code).toMatch(/alpha\.half/);
   });
 });
+
+describe('the end mark can be left out (the Volume rows: it had no meaning a person could use)', () => {
+  test('endTick={false} draws the bar with no mark at its end', () => {
+    const tree = create(<RangeBar {...FULL} endTick={false} />);
+    expect(part(tree, 'tick')).toBeUndefined();
+    expect(part(tree, 'range')).toBeDefined();
+  });
+});

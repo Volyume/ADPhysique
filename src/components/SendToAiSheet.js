@@ -54,6 +54,8 @@ export default function SendToAiSheet({ visible, onClose, safety, holdReason, re
   const loadRef = useRef(null);
   // One send at a time; after a send it stays set until the sheet is opened again.
   const busyRef = useRef(false);
+  // What the person sees of that: the rows rest and a spinner shows while the message is handed over.
+  const [sending, setSending] = useState(false);
   // Counts openings and closings, so a send still waiting when the sheet was dismissed goes nowhere.
   const openingRef = useRef(0);
 
@@ -61,6 +63,7 @@ export default function SendToAiSheet({ visible, onClose, safety, holdReason, re
     if (!visible) return undefined;
     let alive = true;
     busyRef.current = false;
+    setSending(false);
     setState({ status: 'loading', facts: null, notice: false });
     loadRef.current = Promise.all([
       loadFeedbackWorkout(requestRef.current),
@@ -81,7 +84,7 @@ export default function SendToAiSheet({ visible, onClose, safety, holdReason, re
         if (alive) setState({ status: 'failed', facts: null, notice: false });
       }
     })();
-    return () => { alive = false; openingRef.current += 1; };
+    return () => { alive = false; openingRef.current += 1; setSending(false); };
   }, [visible, userId, tries]);
 
   const { status, facts, notice } = state;
@@ -98,6 +101,7 @@ export default function SendToAiSheet({ visible, onClose, safety, holdReason, re
   async function send(targetId) {
     if (busyRef.current || !loadRef.current) return;
     busyRef.current = true;
+    setSending(true);
     const opening = openingRef.current;
     try {
       const loaded = await loadRef.current;
@@ -132,6 +136,7 @@ export default function SendToAiSheet({ visible, onClose, safety, holdReason, re
       // The sheet stays open to try again.
       logError('SendToAiSheet.send', e);
       busyRef.current = false;
+      setSending(false);
     }
   }
 
@@ -145,6 +150,7 @@ export default function SendToAiSheet({ visible, onClose, safety, holdReason, re
           {status === 'ready' && notice ? <Type role="detail" tone="muted" testID="send-ai-notice">{NOTICE}</Type> : null}
         </View>
         {status === 'loading' ? <ActivityIndicator color={t.colors.textPrimary} accessibilityLabel="Getting your workout" /> : null}
+        {sending ? <ActivityIndicator color={t.colors.textPrimary} accessibilityLabel="Sending your workout" /> : null}
         {failed ? (
           <>
             <Type role="body">This workout could not be read from your phone.</Type>
@@ -159,11 +165,12 @@ export default function SendToAiSheet({ visible, onClose, safety, holdReason, re
                 key={target.id}
                 first={i === 0}
                 label={target.name}
+                disabled={sending}
                 accessibilityLabel={`Send to ${target.name}`}
                 onPress={() => send(target.id)}
               />
             ))}
-            <NavRow label="Another app" accessibilityLabel="Send with another app" onPress={() => send(null)} />
+            <NavRow label="Another app" disabled={sending} accessibilityLabel="Send with another app" onPress={() => send(null)} />
           </NavGroup>
         )}
       </View>

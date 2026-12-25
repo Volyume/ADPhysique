@@ -8,6 +8,7 @@
 import { StyleSheet, View } from 'react-native';
 import BottomSheet from '../../BottomSheet';
 import Button from '../../Button';
+import ButtonPair from '../../ButtonPair';
 import TextField from '../../TextField';
 import Type from '../../Type';
 import useTheme from '../../../hooks/useTheme';
@@ -39,25 +40,28 @@ export default function SaveWorkoutSheet({ visible, name, onChangeName, onClose,
           onSubmitEditing={onConfirm}
           selectTextOnFocus
         />
-        <View style={styles.actions}>
-          <Button
-            title="Save"
-            fullWidth={false}
-            onPress={onConfirm}
-            disabled={empty}
-            disabledReason="Add a name to save"
-            accessibilityLabel="Save workout"
-            accessibilityState={{ disabled: empty }}
-          />
-          <Button
-            title="Cancel"
-            variant="tertiary"
-            size="sm"
-            fullWidth={false}
-            onPress={onClose}
-            accessibilityLabel="Cancel"
-          />
-        </View>
+        <ButtonPair
+          alignTop
+          primary={(
+            <Button
+              title="Save"
+              onPress={onConfirm}
+              disabled={empty}
+              disabledReason="Add a name to save"
+              accessibilityLabel="Save workout"
+              accessibilityState={{ disabled: empty }}
+            />
+          )}
+          secondary={(
+            <Button
+              title="Cancel"
+              variant="tertiary"
+              fullWidth={false}
+              onPress={onClose}
+              accessibilityLabel="Cancel"
+            />
+          )}
+        />
       </View>
     </BottomSheet>
   );
@@ -65,5 +69,4 @@ export default function SaveWorkoutSheet({ visible, name, onChangeName, onClose,
 
 const styles = StyleSheet.create({
   body: { gap: spacing.md },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: spacing.xs },
 });

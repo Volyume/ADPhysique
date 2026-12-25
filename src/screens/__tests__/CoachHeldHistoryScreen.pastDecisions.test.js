@@ -247,3 +247,13 @@ describe('Methodology door (F-122)', () => {
     expect(navigation.navigate).toHaveBeenCalledWith('Methodology', { source: 'held_decisions' });
   });
 });
+
+describe('a calorie change applied before a later check-in that proposes none', () => {
+  test('is still listed, though the week has nothing else to show', async () => {
+    const { text } = await mount([
+      week(WEEK_A, { appliedAdjustments: { calories: { appliedAt: 1, intervention: { direction: -1, magnitude: 100 } } } }),
+    ]);
+    expect(text).toContain('Calorie target -100 kcal');
+    expect(text).toContain('You applied this earlier that week.');
+  });
+});

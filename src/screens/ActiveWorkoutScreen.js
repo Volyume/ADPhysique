@@ -8080,6 +8080,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           <SetTable
             rows={setTableRows}
             kind={setTableKind}
+            units={loadLb ? 'lbs' : units}
             columnsPinned
             refuseCheck={refuseCheck}
             onAddSet={armExtraSet}

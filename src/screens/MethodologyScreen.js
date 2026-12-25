@@ -84,8 +84,8 @@ const SECTIONS = [
     body:
       'Volume changes by removing up to 2 sets or adding up to 3 sets per muscle ' +
       'each week, based on how your energy, soreness and completed workouts scored ' +
-      'together. If recovery is low, volume stays the same or drops. If recovery is strong ' +
-      'and you hit your workouts, it adds. The same checks run every week.',
+      'together. If your energy and soreness scores are poor, volume stays the same or drops. ' +
+      'If they are good and you hit your workouts, it adds. The same checks run every week.',
   },
   // D93 (Campaign 2, Phase 8): the level-3 statement of how recovery
   // weeks are sized. Describes BOTH states (personalised scaling and the

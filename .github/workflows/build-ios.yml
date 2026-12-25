@@ -191,7 +191,12 @@ jobs:
           if [ -n "$EXPO_PUBLIC_SENTRY_DSN" ]; then eas secret:create --scope project --name EXPO_PUBLIC_SENTRY_DSN --value "$EXPO_PUBLIC_SENTRY_DSN" --type string --force; fi
           if [ -n "$SENTRY_AUTH_TOKEN" ]; then
             eas secret:create --scope project --name SENTRY_AUTH_TOKEN --value "$SENTRY_AUTH_TOKEN" --type string --force
-            eas secret:delete --scope project --name SENTRY_DISABLE_AUTO_UPLOAD --non-interactive 2>/dev/null || true
+            # Overwrite, never delete. This line used to be a secret:delete by
+            # --scope/--name, which eas-cli rejects (delete takes only --id);
+            # the error was swallowed, so the "true" written by an earlier
+            # tokenless run stayed on EAS and iOS builds skipped the upload.
+            # The Sentry scripts skip only on the literal value "true".
+            eas secret:create --scope project --name SENTRY_DISABLE_AUTO_UPLOAD --value "false" --type string --force
             echo "✓ SENTRY_AUTH_TOKEN synced (source maps will upload, crashes symbolicate)"
           elif [ "${{ inputs.allow_unsymbolicated }}" = "true" ]; then
             # Deliberate, chosen at dispatch time, and loud about the cost.

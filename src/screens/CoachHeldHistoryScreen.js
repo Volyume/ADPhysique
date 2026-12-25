@@ -24,7 +24,7 @@ import useRaisedSafety from '../hooks/useRaisedSafety';
 import useDeficitHold from '../hooks/useDeficitHold';
 import { reviewShown } from '../lib/deficitHold';
 import { isApplied } from '../lib/coachApply';
-import { trainingRow, calorieRow, RECOVERY_WEEK_SET_LABEL } from '../lib/coachDecisionLabels';
+import { trainingRow, calorieRow, dietBreakRow, RECOVERY_WEEK_SET_LABEL } from '../lib/coachDecisionLabels';
 import { readTrainingAsDrawn } from '../lib/coachOutput/readTrainingAsDrawn';
 import { COACH_OFFERED_APPLY_KEY_FOR, readOfferedApplyKeys } from '../lib/home/unseenCoachChange';
 import { localWeekStartMs } from '../lib/dayKey';
@@ -54,8 +54,6 @@ function weekRange(ms) {
 function buildDecisionRows(week, pairs = [], energyUnit = 'kcal', drawn = null) {
   const rows = [];
 
-  const adj = week.adjustments ?? {};
-
   // S1 outcome loop: tag a 'changed' row with its domain and, when the outcome
   // pairing verdicted that applied call the following week, attach the Applied
   // chip + verdict. `pairs` is [] under ED/calm suppression, so no chip renders.
@@ -69,9 +67,11 @@ function buildDecisionRows(week, pairs = [], energyUnit = 'kcal', drawn = null) 
     return row;
   };
 
-  if (adj.calories?.change && adj.calories.note) {
-    rows.push(withOutcome({ type: 'changed', icon: 'check', ...calorieRow(week, energyUnit) }, 'calories'));
-  }
+  const calories = calorieRow(week, energyUnit);
+  if (calories?.detail) rows.push(withOutcome({ type: 'changed', icon: 'check', ...calories }, 'calories'));
+
+  const dietBreak = dietBreakRow(week);
+  if (dietBreak) rows.push({ type: 'changed', icon: 'check', ...dietBreak });
 
   const training = trainingRow(week, {
     live: drawn?.weekStart === week.weekStart ? drawn.live : null,
@@ -177,7 +177,9 @@ export default function CoachHeldHistoryScreen({ navigation }) {
           const hasChanged = w.adjustments?.calories?.change ||
             (w.adjustments?.training?.signal && w.adjustments.training.signal !== 'hold') ||
             w.adjustments?.steps?.change ||
-            w.deloadSuggested;
+            w.deloadSuggested ||
+            w.appliedAdjustments?.calories ||
+            w.appliedAdjustments?.dietBreak;
           return hasHeld || hasChanged;
         });
         setWeeks(withData);

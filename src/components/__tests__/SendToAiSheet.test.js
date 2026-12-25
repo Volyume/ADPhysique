@@ -204,3 +204,19 @@ test.each(['Send to ChatGPT', 'Send with another app'])('%s: blocked by the read
   expect(Share.share).not.toHaveBeenCalled();
   expect(onClose).toHaveBeenCalledTimes(1);
 });
+
+test('while the message is handed over the rows are disabled and a spinner shows, so a second tap cannot send twice', async () => {
+  let release;
+  Clipboard.setStringAsync.mockImplementationOnce(() => new Promise((r) => { release = r; }));
+  const { tree, onClose } = await render();
+  const first = rows(tree, 'Send to ChatGPT')[0];
+  await act(async () => { first.props.onPress(); });
+  await flush();
+  expect(tree.root.findAll((n) => n.props.accessibilityLabel === 'Sending your workout').length).toBeGreaterThan(0);
+  expect(tree.root.findAll((n) => n.props.accessibilityLabel === 'Send with another app' && n.props.disabled === true).length).toBeGreaterThan(0);
+  await act(async () => { first.props.onPress(); });
+  await act(async () => { release(true); });
+  await flush();
+  expect(Clipboard.setStringAsync).toHaveBeenCalledTimes(1);
+  expect(onClose).toHaveBeenCalledTimes(1);
+});

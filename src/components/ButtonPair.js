@@ -22,14 +22,14 @@ import { redesignTokens } from '../styles/theme';
 const pv = redesignTokens;
 
 /**
- * @param {{ primary: any, secondary: any, equal?: boolean, reverseWhenStacked?: boolean, style?: any, testID?: string }} props
+ * @param {{ primary: any, secondary: any, equal?: boolean, reverseWhenStacked?: boolean, alignTop?: boolean, style?: any, testID?: string }} props
  */
-export default function ButtonPair({ primary, secondary, equal = false, reverseWhenStacked = false, style, testID }) {
+export default function ButtonPair({ primary, secondary, equal = false, reverseWhenStacked = false, alignTop = false, style, testID }) {
   const stacked = useStackAtLargeText();
   // Round 3 (N-002): a pair drawn "quiet action left, main action right" lists the quiet one first in the slots; with
   // `reverseWhenStacked` the stack puts the main action on top (a thumb reaches it first), as the large-text rule asks.
   return (
-    <View style={[styles.row, stacked && (reverseWhenStacked ? styles.stackedReverse : styles.stacked), style]} testID={testID}>
+    <View style={[styles.row, alignTop && styles.top, stacked && (reverseWhenStacked ? styles.stackedReverse : styles.stacked), style]} testID={testID}>
       <View style={stacked ? undefined : styles.grow}>{cloneElement(primary, { fullWidth: true })}</View>
       <View style={stacked ? undefined : equal ? styles.grow : styles.fixed}>{cloneElement(secondary, { fullWidth: stacked || equal })}</View>
     </View>
@@ -38,6 +38,8 @@ export default function ButtonPair({ primary, secondary, equal = false, reverseW
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm },
+  // For a pair where one button can carry a disabled reason under it: the two buttons stay level.
+  top: { alignItems: 'flex-start' },
   stacked: { flexDirection: 'column', alignItems: 'stretch' },
   stackedReverse: { flexDirection: 'column-reverse', alignItems: 'stretch' },
   grow: { flex: 1, minWidth: 0 },

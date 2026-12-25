@@ -171,6 +171,17 @@ function signedEnergyChange(change, energyUnit = 'kcal') {
 }
 
 /**
+ * The signed calorie change applied earlier in a week whose later check-in proposes none (the receipt outlives the
+ * decision it came from), else 0.
+ */
+export function carriedCalorieChange(decision) {
+  const calories = decision?.adjustments?.calories;
+  if (calories?.change || calories?.applied) return 0;
+  const receipt = decision?.appliedAdjustments?.calories?.intervention;
+  return (receipt?.direction ?? 0) * (receipt?.magnitude ?? 0);
+}
+
+/**
  * The Coach home's one line stating the latest decision in numbers (owner order 19 Dec 2026): the calorie
  * target change and the training change, worded exactly as the decision screen words them (its row labels:
  * signedEnergyChange for the calories, "Pull back 1 set per muscle group" for training), read from the saved
@@ -189,7 +200,11 @@ export function decisionNumbersLine(decision, { suppressed = true, energyUnit = 
   if (!decision || suppressed) return null;
   if (trainingVerdict(decision) === null) return null;
   const change = Number(decision.adjustments?.calories?.change);
-  const calories = Number.isFinite(change) && change !== 0 ? `Calorie target ${signedEnergyChange(change, energyUnit)}` : null;
+  const carried = carriedCalorieChange(decision);
+  const figure = carried || (Number.isFinite(change) ? change : 0);
+  const calories = !figure ? null
+    : carried && decision.appliedAdjustments.calories.clampedToFloor ? 'Calories reduced to your floor'
+      : `Calorie target ${signedEnergyChange(figure, energyUnit)}`;
   let training = null;
   if (decision.deloadSuggested) {
     training = 'Recovery week suggested';

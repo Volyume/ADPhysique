@@ -73,13 +73,22 @@ function calorieLabel(calories, energyUnit) {
  */
 export function calorieRow(week, energyUnit = 'kcal') {
   const calories = week.adjustments?.calories;
-  if (!calories?.change) return null;
   const receipt = week.appliedAdjustments?.calories;
   const made = (receipt?.intervention?.direction ?? 0) * (receipt?.intervention?.magnitude ?? 0);
-  if (made && !calories.applied && made !== calories.change) {
+  // A later check-in that week may propose no change at all: the one already applied is still listed.
+  if (made && !calories?.applied && made !== (calories?.change ?? 0)) {
     return { label: calorieLabel({ change: made, clampedToFloor: receipt.clampedToFloor }, energyUnit), detail: APPLIED_EARLIER_DETAIL };
   }
+  if (!calories?.change) return null;
   return { label: calorieLabel(calories, energyUnit), detail: calories.note ?? null };
+}
+
+export const DIET_BREAK_SET_LABEL = 'Maintenance calories set for a diet break';
+
+/** The row for an applied diet break, or null. Its receipt lasts after a later check-in stops suggesting one. */
+export function dietBreakRow(week) {
+  if (!week.appliedAdjustments?.dietBreak) return null;
+  return { label: DIET_BREAK_SET_LABEL, detail: week.dietBreakNote || APPLIED_EARLIER_DETAIL };
 }
 
 export const RECOVERY_WEEK_SET_LABEL = 'Recovery week set for next week';
