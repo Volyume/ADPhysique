@@ -105,7 +105,7 @@ export function enforceEnergyChoice(userId) {
 
 /**
  * The deficit hold alone.
- * @returns {Promise<'not_held'|'nothing_to_raise'|'no_maintenance'|'raised'|'failed'>}
+ * @returns {Promise<'not_held'|'profile_unread'|'nothing_to_raise'|'no_maintenance'|'raised'|'failed'>}
  */
 export function enforceDeficitHold(userId) {
   return enqueue(() => holdNow(userId));
@@ -145,8 +145,10 @@ async function holdNow(userId) {
     const target = Number(saved?.targetKcal);
     if (!(target > 0)) return 'nothing_to_raise';
     const userProfile = storeProfileFor(userId);
-    const { reason, inputs } = await readDeficitHold(userId, { userProfile, targets: saved });
-    if (!reason) return 'not_held';
+    const { known, unread, inputs } = await readDeficitHold(userId, { userProfile, targets: saved });
+    // A profile not read yet holds what is offered and judged, but is no ground to rewrite a saved target for good: this
+    // runs again when the profile arrives (RootNavigator, adoptPulledProfile).
+    if (!known) return unread ? 'profile_unread' : 'not_held';
     // The stored maintenance stands in only when the records cannot give one (no sex, say).
     // Somebody who only tracks food has neither that nor training days: none is read as 0 days, the lowest level that
     // mapping gives, so the target they typed is raised as well.

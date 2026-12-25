@@ -94,8 +94,8 @@ describe('Progress Scan coach isolation guard', () => {
   });
 
   test('a concerning Wellbeing check score withholds it exactly as a flag does: at the read and on the render (founder, 24 Dec 2026)', () => {
-    expect(SCREEN).toMatch(/suppressed:\s*isPhotoSuppressed\(calmNow,\s*edPatternOpen\) \|\| countdownScoffPositive \|\| scoffHeld,/);
-    expect(SCREEN).toMatch(/!isPhotoSuppressed\(calmMode,\s*edPatternOpen\)\s*&& !countdownScoffPositive && !scoffHeld;/);
+    expect(SCREEN).toMatch(/suppressed:\s*isPhotoSuppressed\(calmNow,\s*edPatternOpen\) \|\| countdownScoffPositive \|\| scoffHeld \|\| !!pregnancyIn\(useAppStore\.getState\(\)\),/);
+    expect(SCREEN).toMatch(/!isPhotoSuppressed\(calmMode,\s*edPatternOpen\)\s*&& !countdownScoffPositive && !scoffHeld && !pregnancyNow;/);
     expect(SCREEN).toMatch(/const \{ scoffHeld \} = useRaisedSafety\(user\?\.id\);/);
     // A profile that has not loaded counts as concerning: the card waits, it never flashes.
     expect(SCREEN).toMatch(/const countdownScoffPositive = userProfile == null \|\| \(userProfile\.scoffScore \?\? 0\) >= 2;/);

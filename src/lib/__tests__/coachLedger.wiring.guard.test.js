@@ -45,7 +45,7 @@ describe('A3: CoachOutput hold renders as a full receipt', () => {
     expect(COACH).toMatch(/\} else \{\n        setHoldReceipt\(null\);/);
   });
   test('InsufficientDataView receives and renders the receipt', () => {
-    expect(COACH).toMatch(/receipt=\{holdReceipt\}/);
+    expect(COACH).toMatch(/receipt=\{weightReadOff \? null : holdReceipt\}/);
     expect(COACH).toMatch(/receipt\?\.ledger\?\.rows\?\.length/);
     expect(COACH).toMatch(/receipt\?\.unlockLine/);
     // The engine's own hold message stays the rule when present.

@@ -40,6 +40,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WELLBEING_KEY, isCalm } from '../wellbeing';
 import { deriveSafetyState, higherScoffScore, raiseSafetyState, withholdsFiguresWiderChain } from '../safetyState';
 import { edFlagRaisedFor } from '../safetyRaised';
+import { readDeficitHold } from '../deficitHold';
 
 /**
  * May a bank move a day? The single gate the Diary and Today share: a target,
@@ -48,10 +49,12 @@ import { edFlagRaisedFor } from '../safetyRaised';
  * or the unknown state also close it; withholdsFiguresWiderChain in
  * lib/safetyState.js is the one producer of that verdict).
  * @param {object|null} targets
- * @param {{ edFlagOpen?: boolean, calmOn?: boolean, figuresWithheld?: boolean }} safety
+ * Nor while no deficit may be set for the person (deficitHold.js): a bank pays for its higher day with days under the
+ * held target. `deficitHeld` is that reason, or a failed read of it.
+ * @param {{ edFlagOpen?: boolean, calmOn?: boolean, figuresWithheld?: boolean, deficitHeld?: ?string|boolean }} safety
  */
-export function bankingAvailableFor(targets, { edFlagOpen = false, calmOn = false, figuresWithheld = false } = {}) {
-  return !!targets && !targetWasFloored(targets) && !edFlagOpen && !calmOn && !figuresWithheld;
+export function bankingAvailableFor(targets, { edFlagOpen = false, calmOn = false, figuresWithheld = false, deficitHeld = null } = {}) {
+  return !!targets && !targetWasFloored(targets) && !edFlagOpen && !calmOn && !figuresWithheld && !deficitHeld;
 }
 
 /**
@@ -59,8 +62,8 @@ export function bankingAvailableFor(targets, { edFlagOpen = false, calmOn = fals
  * @param {object|null} targets - the stored nutrition target
  * @param {{ calorieBank?: object|null, edFlagOpen?: boolean, calmOn?: boolean, floorKcal?: number|null, dayKey: string }} ctx
  */
-export function effectiveTargetsForDay(targets, { calorieBank = null, edFlagOpen = false, calmOn = false, figuresWithheld = false, floorKcal = null, dayKey }) {
-  const bankingAvailable = bankingAvailableFor(targets, { edFlagOpen, calmOn, figuresWithheld });
+export function effectiveTargetsForDay(targets, { calorieBank = null, edFlagOpen = false, calmOn = false, figuresWithheld = false, deficitHeld = null, floorKcal = null, dayKey }) {
+  const bankingAvailable = bankingAvailableFor(targets, { edFlagOpen, calmOn, figuresWithheld, deficitHeld });
   const bankedDelta = displayBankedDelta({
     bankingAvailable, calorieBank, dayKey, baseTargetKcal: targets?.targetKcal ?? null, floorKcal,
   });
@@ -109,6 +112,8 @@ export async function readDayBankContext({ userId, sex = null, calorieBank = nul
     edFlagOpen: !!edFlag || flagRaised, calmOn: calmRaw === 'read_failed' || isCalm(calmRaw), figuresWithheld: withheld,
   };
   const bank = coachingSetUp ? calorieBank : null;
+  // Read only when there is a bank to decide about; a failed read closes it.
+  gates.deficitHeld = bank ? await readDeficitHold(userId, { targets: storedTargets, composition: bodyComp }).then((h) => h.reason).catch(() => 'read_failed') : null;
   const bankingAvailable = coachingSetUp && bankingAvailableFor(targets, gates);
   const deltaFor = (dayKey) => displayBankedDelta({
     bankingAvailable, calorieBank: bank, dayKey, baseTargetKcal: targets?.targetKcal ?? null, floorKcal,

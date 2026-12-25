@@ -60,6 +60,10 @@ import useRaisedSafety from '../hooks/useRaisedSafety';
 import { choicePosition, resolveChosenTarget, strictestBounds, floorInputsFromProfile } from '../lib/energyChoice';
 import { readChoiceRecord, writeChoiceRecord, enforceEnergyChoice } from '../lib/energyChoiceEnforce';
 import { goalsOffered, isDeficitGoal, readDeficitHold } from '../lib/deficitHold';
+import { BODY_ANSWER_COPY, medicineLineFor, pregnancyAnswerOf, pregnancyIn } from '../lib/bodyAnswers';
+import { cutUnderWay, phaseLengthLine } from '../lib/phaseLength';
+import useSafetyState from '../hooks/useSafetyState';
+import { withholdsFiguresWiderChain } from '../lib/safetyState';
 import { subscribeTargetRaised } from '../lib/targetInputsSignal';
 import useDeficitHold from '../hooks/useDeficitHold';
 import { applyChoiceToResults } from '../lib/energyChoiceView';
@@ -375,8 +379,11 @@ export default function NutritionTargetsScreen({ navigation, route }) {
   // UNIT_DEFECT class waves A/D fixed elsewhere; this screen's Wave F
   // NO_CHANGE verdict missed them).
   const { user, userProfile, energyUnit, bodyWeightUnits } = useAppStore(useShallow(s => ({ user: s.user, userProfile: s.userProfile, energyUnit: s.accessibility?.energyUnit ?? 'kcal', bodyWeightUnits: s.bodyWeightUnits })));
+  const pregnancyNow = useAppStore(pregnancyIn);
   // Founder ruling 24 Dec 2026: under 18, or under a BMI of 18.5, the goals below maintenance are not offered.
   const deficitHeld = useDeficitHold(navigation);
+  const safety = useSafetyState(user?.id);
+  const medicineLine = medicineLineFor(userProfile, { withheld: withholdsFiguresWiderChain(safety) || !!deficitHeld });
   const goalOptions = useMemo(
     () => goalsOffered(goalOptionsFor(userProfile?.experience ?? 'intermediate'), deficitHeld),
     [userProfile?.experience, deficitHeld],
@@ -652,6 +659,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
           bodyFatSource: bfSaved ? normaliseBodyFatSource(bfSrc) : null,
           ageYears: profile?.dateOfBirth ? ageYearsFromDateOfBirth(profile.dateOfBirth) : null,
           heightCm: profile?.heightCm ?? null,
+          pregnancy: pregnancyNow,
         }));
 
         // Activity should track how often the user actually trains, not a fixed
@@ -695,6 +703,9 @@ export default function NutritionTargetsScreen({ navigation, route }) {
     return () => { alive = false; };
   }, [deficitHeld, user?.id, savedReadAttempt]);
   const effInputs = savedFloorInputs ?? lastCalcInputs;
+  const cut = cutUnderWay(userProfile);
+  const lengthLine = cut.shown
+    ? phaseLengthLine({ goal: rawResults?.goal ?? null, safety, holdReason: deficitHeld, startedAt: cut.startedAt }) : null;
   const bounds = useMemo(() => {
     if (!rawResults || !engineBase) return null;
     return strictestBounds({
@@ -846,6 +857,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
       const engineInputs = {
         sex,
         ageYears:           ageNum,
+        pregnancy:          pregnancyNow,
         heightCm:           heightNum,
         weightKg:           weightNum,
         bodyFatPercent:     bfNum,
@@ -883,7 +895,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
         carbsG: calculatedTargets.carbsG,
         floorApplied: calculatedTargets.floorApplied === true,
       };
-      const inputsSnap = { sex, weightKg: weightNum, bodyFatPercent: bfNum, bodyFatSource: baselineBfSource, ageYears: ageNum, heightCm: heightNum };
+      const inputsSnap = { sex, weightKg: weightNum, bodyFatPercent: bfNum, bodyFatSource: baselineBfSource, ageYears: ageNum, heightCm: heightNum, pregnancy: pregnancyNow };
       let suppressedNow = true;
       try { suppressedNow = user?.id ? await readEdOrCalmSuppressed(user.id) !== false : true; } catch (_) { suppressedNow = true; }
       const prevRec = await readChoiceRecord();
@@ -1103,6 +1115,10 @@ export default function NutritionTargetsScreen({ navigation, route }) {
               ? 'Your daily calorie and protein targets, and the reasons behind them.'
               : 'Calculate your personalised daily calorie and protein targets.'}
           </Type>
+
+          {pregnancyAnswerOf(userProfile) ? <Type role="sub" testID="pregnancy-signpost">{BODY_ANSWER_COPY.pregnancySignpost}</Type> : null}
+          {medicineLine ? <Type role="sub" testID="medicine-line">{medicineLine}</Type> : null}
+          {lengthLine ? <Type role="sub" tone="muted" testID="phase-length">{lengthLine}</Type> : null}
 
           {/* Founder device order 2026-08-17: the derivation tooltip (a lone glyph hiding an essay that
               overflowed the screen) is a proper entry row opening the shared explainer sheet below.

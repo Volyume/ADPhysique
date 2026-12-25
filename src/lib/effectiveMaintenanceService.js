@@ -43,6 +43,7 @@ export function normaliseMaintenanceInputs(inputs = {}, nowMs = Date.now()) {
     bodyFatSource: inputs.bodyFatSource ?? null,
     activityLevel: inputs.activityLevel ?? null,
     goalPhase: inputs.goalPhase ?? inputs.goal ?? inputs.phase ?? null,
+    ...(inputs.pregnancy ? { pregnancy: inputs.pregnancy } : {}), // the deficit hold reads it; the formula never does
   };
 }
 

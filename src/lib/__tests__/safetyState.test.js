@@ -7,7 +7,7 @@
  *  - readEdOrCalmSuppressed stops agreeing with deriveSafetyState.
  */
 const mockGetItem = jest.fn();
-jest.mock('@react-native-async-storage/async-storage', () => ({ __esModule: true, default: { getItem: (...a) => mockGetItem(...a) } }));
+jest.mock('@react-native-async-storage/async-storage', () => ({ __esModule: true, default: { getItem: (k) => (k.startsWith('@volyume_user_profile_') ? Promise.resolve(null) : mockGetItem(k)) } }));
 const mockGetFlag = jest.fn();
 jest.mock('../database', () => ({ getOpenEdPatternFlag: (...a) => mockGetFlag(...a) }));
 

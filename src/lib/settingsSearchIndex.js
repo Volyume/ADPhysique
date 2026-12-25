@@ -43,6 +43,8 @@ export const SETTINGS_SEARCH_INDEX = [
   { id: 'coach-words', label: "Coach's words", words: 'sentences language model cloudflare notes ask your coach wording turn off', route: 'SettingsCoaching', where: 'Coaching', icon: 'barbell-outline' },
   { id: 'session-readiness', label: 'Workout readiness check', words: 'readiness check how do you feel before training pre-session', route: 'SettingsCoaching', where: 'Coaching', icon: 'barbell-outline' },
   { id: 'show-reasons', label: 'Show the reasons behind coaching', words: 'science explanations technical terms brackets', route: 'SettingsCoaching', where: 'Coaching', icon: 'flask-outline' },
+  { id: 'pregnancy', label: 'Pregnancy and after birth', words: 'pregnant postnatal baby birth breastfeeding', route: 'SettingsCoaching', where: 'Coaching', icon: 'barbell-outline' },
+  { id: 'weight-loss-medicine', label: 'Prescribed weight-loss medicine', words: 'injection medication prescription', route: 'SettingsCoaching', where: 'Coaching', icon: 'barbell-outline' },
   { id: 'menstrual-cycle', label: 'Menstrual cycle in coaching', words: 'period cycle tracking female', route: 'SettingsCoaching', where: 'Coaching', icon: 'calendar-outline' },
   { id: 'workout', label: 'Workout', words: 'training session settings', route: 'SettingsWorkout', where: 'Settings', icon: 'body-outline' },
   { id: 'rest-timer', label: 'Rest timer', words: 'default rest seconds auto-start sounds alert between sets', route: 'SettingsWorkout', where: 'Workout', icon: 'body-outline' },

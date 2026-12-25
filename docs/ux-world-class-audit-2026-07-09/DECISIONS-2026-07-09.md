@@ -13626,3 +13626,19 @@ What came of the coach's own calls.
 5c. In a shortened workout the coach adds no set, and does not use up the week's one addition. The record is kept out of the coach's recent decisions.
 6. The summary, and the same page reopened from history, says it was a choice. The feedback text and the coach's words never call those sets missed.
 7. Not offered: outside a training block, where there is no week to file the record under; while a temporary injury or limitation is changing the workout, because the lifts are only settled once it opens; for a starter workout, a workout with no plan, or one that cannot get shorter.
+
+## D321
+25 Dec 2026. Three protective additions (founder ruling 24 Dec 2026); each only adds protection.
+1. Pregnant or after birth (Settings, Coaching; optional). A third deficit hold: weight-loss goals are not offered, a saved cut rises to maintenance, reviews never lower calories, no weigh-in is asked for, no weight verdict is shown, and a midwife or GP signpost shows instead. With the answer set, no path gives fewer calories than the same inputs without it, and every raise still stands (a fast drop in weight can still raise calories). Removing the answer sets the goal to maintenance; the person chooses a goal again.
+2. Weight-loss medicine (optional). Words only: "Protein and strength training come first. For anything about your medicine, ask your GP, your pharmacist or whoever prescribed it." No engine module reads it.
+3. Planned cut length. "This cut is planned for 10 to 12 weeks." for the first twelve weeks from the stored start, then "This cut has run for N weeks."; cuts only, hidden in every safety case.
+4. Both answers are sensitive health data: named in the consent list and privacy notice (two lines added, no sentence changed; the version change re-prompts nobody), a plain note before saving, in the own-data export, scrubbed from crash reports, never sent to the wording service, "Send to AI" or any share. They sync per field; on a tie the protective value wins; a failed or unfinished profile read holds.
+5. Any deficit hold now closes calorie banking, including the existing under-18 and low-BMI holds.
+6. Not built: "Hide numbers". Lead's design: one privacy switch in Settings that hides body and food figures (not gym weights), hides the body chart whole, never loosens a safety state, and leaves the export unchanged.
+
+## D322
+25 Dec 2026. Weekly share (founder: weekly summary share; a digest in a form good for a coach).
+1. "Share this week" on every reviewed week, one sheet, two forms: an image for the week (workouts, working sets, up to three lifts, muscles) and a plain-text digest for a human coach (each workout with its lifts and sets, sets by muscle, the coach's training decisions, check-in answers only if switched on).
+2. Training only. No body weight, calories, macros or food in either form by any option; calorie and weight decisions are left out; no free-text note. A coach's reason is shown only when every check-in answer behind it is switched on.
+3. Calm mode, an open flag, a positive screener, under 18, low BMI, the pregnancy answer or any failed safety read withholds more, checked again at send.
+4. The great-week recap stays, as its own row on great weeks, without the "Weight progress" switch on this route.

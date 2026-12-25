@@ -24,6 +24,7 @@ import { useState, useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import usePhotoSuppression from './usePhotoSuppression';
 import useRaisedSafety from './useRaisedSafety';
+import useWeightReadOff from './useWeightReadOff';
 import { getProgressScanCoachSummary } from '../lib/progressScanStore';
 import { countProgressPhotos } from '../lib/progressPhotos';
 import { resolveProgressScanCoachNote } from '../lib/progressScanCoachResolver';
@@ -45,7 +46,9 @@ export default function useVisualPillar(userId) {
   // Founder ruling 24 Dec 2026: a concerning Wellbeing check score hides the photo comparison here too. Live, not held:
   // this sits on a tab that is never closed.
   const { scoff } = useRaisedSafety(userId);
-  const suppressed = photoSuppressed || scoff;
+  // Pregnant or after birth: no body is compared (bodyAnswers.js).
+  const weightReadOff = useWeightReadOff();
+  const suppressed = photoSuppressed || scoff || weightReadOff;
   const [data, setData] = useState({ ...EMPTY_DATA, loading: true });
 
   const load = useCallback(async () => {

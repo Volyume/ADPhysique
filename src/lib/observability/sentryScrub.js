@@ -50,6 +50,10 @@ export const SENSITIVE_KEY_PATTERNS = Object.freeze([
   /^ffm/i,
   /^fm[._-]?kg/i,
   /^height/i,
+  // The two answers about the body from Settings, and when each was given
+  /pregnan/i,
+  /weight[._-]?loss[._-]?medicine/i,
+  /^body[._-]?answers?/i,
 
   // Macros (covers _g, _100g, _serving, _value, _target variants)
   /^kcal/i,

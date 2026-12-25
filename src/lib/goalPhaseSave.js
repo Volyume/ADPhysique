@@ -18,6 +18,7 @@
  * @returns {Promise<{updatedProfile: object, previousProfile: object, previousTargets: object|null, nextTargets: object|null}>}
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { pregnancyIn, trendReadFrom } from './bodyAnswers';
 import { phaseToCoachingKey, phaseToNutritionKey, buildNutritionEngineInputs } from './coachingGoals';
 import { calculateNutritionTargets, PROTEIN_APPROACHES, ADVANCED_PROTEIN_GOALS } from './nutritionEngine';
 import { resolveEffectiveMaintenanceForUser } from './effectiveMaintenanceService';
@@ -131,11 +132,13 @@ async function computeGoalPhase({ user, userProfile, selectedPhase, proteinAppro
       } catch (_) {}
     }
 
-    // Determine whether we're entering, staying in, or leaving a deficit phase.
-    const wasInDeficit = DEFICIT_PHASES.includes(userProfile?.trainingPhase);
+    // Determine whether we're entering, staying in, or leaving a deficit phase. Read from the LATEST saved profile: a form
+    // opened before a goal was set back to maintenance (bodyAnswers.js) must not carry on the old cut.
+    const held = getStoreState().userProfile || userProfile;
+    const wasInDeficit = DEFICIT_PHASES.includes(held?.trainingPhase);
     const isNowInDeficit = DEFICIT_PHASES.includes(selectedPhase);
 
-    let goalStartDate = userProfile?.goalStartDate ?? null;
+    let goalStartDate = held?.goalStartDate ?? null;
     if (isNowInDeficit && !wasInDeficit) {
       // Entering a deficit phase, record the start date.
       goalStartDate = new Date().toISOString();
@@ -158,8 +161,8 @@ async function computeGoalPhase({ user, userProfile, selectedPhase, proteinAppro
       goal: phaseToNutritionKey(selectedPhase),
       // C6 Phase 1 seam 4 (D97): the phase clock. Reset ONLY when the phase
       // genuinely changes, so a protein or show-date save never touches it.
-      ...(selectedPhase !== userProfile?.trainingPhase
-        ? { phaseStartedAt: Date.now() }
+      ...(selectedPhase !== held?.trainingPhase
+        ? { phaseStartedAt: Math.max(Date.now(), (trendReadFrom(held) ?? 0) + 1) } // always after a body answer taken back
         : {}),
       proteinApproach,
       goalStartDate,
@@ -256,6 +259,7 @@ async function computeGoalPhase({ user, userProfile, selectedPhase, proteinAppro
           trainingGoal: wp.trainingGoal ?? null,
           proteinApproach,
           experience: wp.experience ?? 'intermediate',
+          pregnancy: pregnancyIn(getStoreState()),
         });
         // The revalidation marker is a write, so a preview leaves it for the save. It never changes the
         // figure: a changed formula context applies no learned residual with or without the marker.

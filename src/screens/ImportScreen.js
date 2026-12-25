@@ -229,7 +229,7 @@ export default function ImportScreen({ navigation }) {
   const newWorkouts = analysis ? analysis.workoutCount - analysis.alreadyImported : 0;
 
   // The strength level is read against body weight, so it is withheld where the Lifts screen withholds those figures.
-  const groups = handoverGroups(handover, { withholdStrength: withholdsWeightFigures(safety) || safety.scoffPositive === true });
+  const groups = handoverGroups(handover, { withholdStrength: withholdsWeightFigures(safety) || safety.scoffPositive === true || safety.weightReadOff === true });
 
   function reset() {
     setStage('idle');

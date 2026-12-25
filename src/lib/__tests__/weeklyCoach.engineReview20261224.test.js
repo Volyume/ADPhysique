@@ -129,7 +129,7 @@ describe('3.6: the off-target run is one direction', () => {
 
   test('the screen passes the last direction in and saves the engine\'s own count', () => {
     const src = fs.readFileSync(path.join(__dirname, '../../screens/CoachOutputScreen.js'), 'utf8');
-    expect(src).toMatch(/lastOffTargetDirection: lastOutput\?\.trend\?\.offTargetDirection/);
+    expect(src).toMatch(/lastOffTargetDirection: chainOutput\?\.trend\?\.offTargetDirection/);
     expect(src).toMatch(/consecutiveOffTargetWeeks: r\.consecutiveOffTargetWeeks \?\? consecutiveOffTargetWeeks/);
   });
 });

@@ -165,6 +165,8 @@ import { getRecentIntakeSummary } from '../lib/food/db';
 import { WELLBEING_KEY, isCalm } from '../lib/wellbeing';
 import { deriveSafetyState, withholdsFiguresWiderChain } from '../lib/safetyState';
 import useRaisedSafety from '../hooks/useRaisedSafety';
+import useWeightReadOff from '../hooks/useWeightReadOff';
+import { readDeficitHold } from '../lib/deficitHold';
 import { resolveMealReminderOfferEligible, MEAL_REMINDER_OFFER_DISMISSED_KEY_FOR } from '../lib/food/mealReminderOffer';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import { plural } from '../lib/displayFormat';
@@ -395,6 +397,10 @@ export default function DiaryScreen({ navigation, route }) {
   // withheld, so nothing is drawn before the reads resolve (fail CLOSED).
   const [loadedWithheld, setFiguresWithheld] = useState(true);
   const figuresWithheld = loadedWithheld || raised.scoff || raised.edFlag;
+  // No bank while no deficit may be set (deficitHold.js): its other days would fall under the held target. Held until read.
+  const [deficitHold, setDeficitHold] = useState({ reason: 'not_read', known: null });
+  const weightReadOff = useWeightReadOff();
+  const deficitHeld = deficitHold.reason || (weightReadOff ? 'pregnancy' : null);
   const [bankSheetVisible, setBankSheetVisible] = useState(false);
   // The safe per-day floor banking must never breach: max(sex floor, FFM floor)
   // (CB-1 blueprint line 90). Computed on load from latest weight + body comp.
@@ -483,7 +489,7 @@ export default function DiaryScreen({ navigation, route }) {
       // custom_foods tables in ONE batched read (D138 item 6; food_entries
       // denormalises macros at log time but NOT the name, so without this
       // enrichment the row falls through to a generic "Food" label).
-      const [foodMap, yEntries, syncFacts, followed, syncState] = await Promise.all([
+      const [foodMap, yEntries, syncFacts, followed, syncState, hold] = await Promise.all([
         resolveRefsBatched(userId, (es ?? []).map((e) => e.food_ref)).catch((e) => { logError('DiaryScreen.resolveRefs', e, { userId }); return new Map(); }),
         needYesterday
           ? getFoodEntriesForDay(userId, shiftDate(selectedDate, -1)).catch(() => [])
@@ -504,6 +510,8 @@ export default function DiaryScreen({ navigation, route }) {
           // eslint-disable-next-line global-require
           ? Promise.resolve().then(() => require('../lib/food/trackerSync/store').getState(userId)).catch(() => null)
           : Promise.resolve(null),
+        // Whether a deficit may be set for this person at all: a bank may not while one may not. A failed read closes it.
+        readDeficitHold(userId, { targets: targetsRow }).catch(() => null),
       ]);
       const enriched = (es ?? []).map((entry) => {
         const food = foodMap?.get?.(entry.food_ref) ?? null;
@@ -535,6 +543,7 @@ export default function DiaryScreen({ navigation, route }) {
       setFloorKcal(floor);
       // Only meaningful when the fetch actually ran (see needYesterday).
       setYesterdayEntries(yEntries ?? []);
+      setDeficitHold(hold ?? { reason: 'read_failed', known: null });
       setLatestCoachOutput(coachOut ?? null);
       setLoadError(false);
     } catch (e) {
@@ -700,7 +709,7 @@ export default function DiaryScreen({ navigation, route }) {
   // closes it, as it withholds the day's figures.
   // F4-1c: a person's own typed targets are not an engine target, so the bank (and the "Higher-calorie day" door it
   // gates) stays closed until coaching is set up, exactly as before own targets existed.
-  const bankingAvailable = coachingSetUp && bankingAvailableFor(targets, { edFlagOpen, calmOn, figuresWithheld });
+  const bankingAvailable = coachingSetUp && bankingAvailableFor(targets, { edFlagOpen, calmOn, figuresWithheld, deficitHeld });
 
   // The banked delta to show for the day in view. Zero unless banking is
   // currently allowed, even if a bank is still persisted.
@@ -916,7 +925,8 @@ export default function DiaryScreen({ navigation, route }) {
     // already not shown while it breaches), so only a live bank is cancelled.
     const today = isoDate(new Date());
     if (!Object.keys(calorieBank.perDayDeltaKcal || {}).some((d) => d >= today)) return;
-    if (!bankBreachesFloor({ calorieBank, baseTargetKcal: targets?.targetKcal, floorKcal })) return;
+    // A hold the saved records give (never one that is only not read yet) cancels it too.
+    if (!deficitHold.known && !bankBreachesFloor({ calorieBank, baseTargetKcal: targets?.targetKcal, floorKcal })) return;
     const key = `${calorieBank.bigDayKey}:${calorieBank.appliedAt}`;
     if (bankCancelRef.current === key) return;
     bankCancelRef.current = key;
@@ -927,7 +937,11 @@ export default function DiaryScreen({ navigation, route }) {
         await load();
         // Under an open ED flag the bank was already hidden: it is cleared
         // quietly, with no calorie message (review finding 4).
-        if (!edFlagOpen) {
+        if (deficitHold.known && !edFlagOpen) {
+          toast.show(bankPurpose(calorieBank) === 'training'
+            ? 'Your training days have been cancelled. Every day is back to the same target.'
+            : 'Your higher-calorie day has been cancelled. Every day is back to the same target.', { variant: 'info' });
+        } else if (!edFlagOpen) {
           toast.show(bankPurpose(calorieBank) === 'training'
             ? 'Your training days have been cancelled because your daily target changed. Every day is back to the same target.'
             : 'Your higher-calorie day has been cancelled because your daily target changed. Every day is back to the same target.', { variant: 'info' });
@@ -936,7 +950,7 @@ export default function DiaryScreen({ navigation, route }) {
         logError('DiaryScreen.cancelBankBelowFloor', e, { userId });
       }
     })();
-  }, [coachingSetUp, calorieBank, userId, targets?.targetKcal, floorKcal, setCalorieBank, load, toast, edFlagOpen]);
+  }, [coachingSetUp, calorieBank, userId, targets?.targetKcal, floorKcal, setCalorieBank, load, toast, edFlagOpen, deficitHold.known]);
 
   // BUG-1: this used to also fire from a plain `useEffect(() => { load(); },
   // [load])` alongside the useFocusEffect below. useFocusEffect already

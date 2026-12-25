@@ -17,6 +17,7 @@ import {
 } from './database';
 import { readSafetyState, withholdsFiguresWiderChain } from './safetyState';
 import { storeProfileFor } from './deficitHold';
+import { pregnancyOf } from './bodyAnswers';
 import { buildMaintenanceInputs, latestWeighIn } from './maintenanceInputs';
 import { normaliseMaintenanceInputs } from './effectiveMaintenanceService';
 import { liveSafetyHolds } from './coachOutput/liveSafetyHolds';
@@ -62,7 +63,7 @@ const targetPhaseKey = (phase) => NAMED_PHASES.find((key) => nutritionPhaseLabel
 /** @returns {Promise<?{ body: object, goals: Array }>} what the line needs of the person, or null: say nothing */
 async function readClearance(userId, userProfile) {
   const held = storeProfileFor(userId);
-  if (!held) return null;
+  if (!held || pregnancyOf(held) || pregnancyOf(userProfile)) return null;
   // Age and height come from the saved row alone: the copy in memory never stands in for one that is not there.
   const [profile, targets, output, weights] = await Promise.all([
     getUserBodyProfile(userId), getNutritionTargets(userId), getLatestCoachOutput(userId), getMorningWeights(userId, 90),

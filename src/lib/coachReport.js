@@ -66,6 +66,8 @@ import { formatBodyWeight, kgToLbs } from './units';
 import { localDayKey } from './dayKey';
 import { deriveSafetyState, higherScoffScore } from './safetyState';
 import { limitationsHtml, readLimitations } from './coachReportLimitations';
+import { readPregnancy } from './bodyAnswersRead';
+import { SAFE_MINIMUM_LINE } from './nutritionEngine';
 import { goalNamed, readDeficitHold, reviewShown, storeProfileFor } from './deficitHold';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -80,8 +82,13 @@ export const DISCLOSURE_PROSE =
 // Safety-hold decision types whose whole row is the disclosure.
 const REDACTED_HELD_TYPES = new Set(['ed_pattern_lockout', 'ed_pattern_cleared', 'ffm_floor']);
 
+// What a review says when it did not read the weight, or held a deficit (weeklyCoach.js): a third party is told nothing of
+// either, so these go without a word, whatever the person's answer is on the day of the report.
+const HOLD_PROSE = /not reading your weight|safe minimum|based on your training and your recovery/i;
+const isHeldBack = (d) => REDACTED_HELD_TYPES.has(d.type) || d.code === 'weight_read_off' || d.reason === SAFE_MINIMUM_LINE;
+
 function printableProse(s) {
-  return typeof s === 'string' && s.trim() && !DISCLOSURE_PROSE.test(s) ? s : null;
+  return typeof s === 'string' && s.trim() && !DISCLOSURE_PROSE.test(s) && !HOLD_PROSE.test(s) ? s : null;
 }
 
 function htmlEscape(v) {
@@ -239,7 +246,7 @@ export function buildCoachReportHtml({ startMs, endMs, generatedAt, neutral, rec
     // safety-hold type) drops the row rather than rendering a blank.
     const held = !neutral
       ? (w.heldDecisions ?? [])
-        .filter((d) => d && !REDACTED_HELD_TYPES.has(d.type))
+        .filter((d) => d && !isHeldBack(d))
         .map((d) => printableProse(d.reason))
         .filter(Boolean)
         .map((reason) => `<li>${htmlEscape(reason)}</li>`)
@@ -316,7 +323,8 @@ export async function gatherCoachReportData(userId, { weeks = 12, nowMs = Date.n
   const weeksInRange = (history ?? [])
     .filter((w) => Number.isFinite(w.weekStart) && w.weekStart >= startMs && w.weekStart <= endMs)
     .sort((a, b) => b.weekStart - a.weekStart);
-  const weightsInRange = (weights ?? []).filter(
+  // Pregnant or postnatal (bodyAnswers.js): the weight read is off, so the report carries no weights.
+  const weightsInRange = ((await readPregnancy(userId)) ? [] : weights ?? []).filter(
     (w) => Number.isFinite(w?.loggedAt) && w.loggedAt >= startMs && w.loggedAt <= endMs
   );
 

@@ -90,6 +90,12 @@ export default function PrivacyPolicyBody() {
           progress photo analysis outputs are treated as sensitive health data. They are never sold, never shared for
           advertising, and never used for third-party model training.
         </Body>
+        <Body>
+          If you tell Volyume in Settings that you are pregnant or have recently given birth, or that you take a
+          prescribed weight-loss medicine, that answer is also sensitive health data. It is stored with your
+          health data, synced to your account, and used only to keep your targets safe. You can remove it at
+          any time in Settings.
+        </Body>
         {/* FQ-5 item 3 (D96, founder-approved Option A): the calibration
             upload disclosed with its mechanism, so the anonymity claim is
             verifiable rather than asserted. The stored row carries no user

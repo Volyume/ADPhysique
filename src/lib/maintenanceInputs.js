@@ -30,6 +30,8 @@
  * next fallback and never throws. Neither persists anything.
  */
 
+import { pregnancyOf } from './bodyAnswers';
+
 /**
  * @param {object} p
  * @param {?object} p.profile       the stored body profile (database.getUserBodyProfile)
@@ -42,6 +44,7 @@
 export function buildMaintenanceInputs({
   profile = null, userProfile = null, targets = null, latestWeight = null, composition = null,
 } = {}) {
+  const pregnancy = pregnancyOf(userProfile);
   const dateOfBirth = profile?.dateOfBirth ?? userProfile?.dateOfBirth ?? null;
   return {
     sex: profile?.sex ?? userProfile?.sex ?? null,
@@ -53,6 +56,8 @@ export function buildMaintenanceInputs({
     bodyFatSource: composition?.bodyFatSource ?? null,
     activityLevel: targets?.activityLevel ?? userProfile?.activityLevel ?? null,
     goalPhase: targets?.goal ?? targets?.phase ?? userProfile?.goalPhase ?? null,
+    // For the deficit hold only; no maintenance figure reads it. Absent when there is no answer.
+    ...(pregnancy ? { pregnancy } : {}),
   };
 }
 
@@ -88,11 +93,12 @@ export async function readMaintenanceInputs(userId, {
   // Lazy: the pure mapping above is importable without the database module.
   // eslint-disable-next-line global-require
   const db = require('./database');
+  const read = (fn, fallback) => Promise.resolve().then(fn).catch(() => fallback); // one that throws outright degrades too
   const [p, t, c, w] = await Promise.all([
-    profile !== undefined ? profile : db.getUserBodyProfile(userId).catch(() => null),
-    targets !== undefined ? targets : db.getNutritionTargets(userId).catch(() => null),
-    composition !== undefined ? composition : db.getLatestBodyComposition(userId).catch(() => null),
-    weights !== undefined ? weights : db.getMorningWeights(userId, 90).catch(() => []),
+    profile !== undefined ? profile : read(() => db.getUserBodyProfile(userId), null),
+    targets !== undefined ? targets : read(() => db.getNutritionTargets(userId), null),
+    composition !== undefined ? composition : read(() => db.getLatestBodyComposition(userId), null),
+    weights !== undefined ? weights : read(() => db.getMorningWeights(userId, 90), []),
   ]);
   return buildMaintenanceInputs({
     profile: p, userProfile, targets: t, latestWeight: latestWeighIn(w), composition: c,

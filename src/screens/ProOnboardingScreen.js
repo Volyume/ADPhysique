@@ -97,6 +97,7 @@ import {
 } from '../lib/coachingGoals';
 import { calculateNutritionTargets, PROTEIN_APPROACHES, ADVANCED_PROTEIN_GOALS, deficitHoldReason } from '../lib/nutritionEngine';
 import { goalsOffered } from '../lib/deficitHold';
+import { pregnancyIn, trendReadFrom } from '../lib/bodyAnswers';
 import { SPLIT_LABELS } from '../lib/planEngine';
 import { BLOCK_PLANNED_WEEKS } from '../lib/mesocycle';
 import { resolveEffectiveMaintenanceForUser } from '../lib/effectiveMaintenanceService';
@@ -736,6 +737,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
       : parseBodyWeightToKg(bodyWeight, localBWUnits);
     return goalsOffered(TRAINING_PHASES, deficitHoldReason({
       ageYears: parseInt(age, 10), heightCm: resolveHeightCm(localHeightUnits, heightCm, heightFt, heightIn), weightKg,
+      pregnancy: pregnancyIn(useAppStore.getState()),
     }));
   }
   function validateStep7() {
@@ -2053,6 +2055,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
         trainingGoal,
         proteinApproach,
         experience,
+        pregnancy: pregnancyIn(useAppStore.getState()),
       });
       let nutritionTargets = calculateNutritionTargets(nutritionInputs);
 
@@ -2078,7 +2081,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
         trainingArchetype: effectiveArchetype,
         trainingPhase,
         goalPhase,
-        phaseStartedAt: Date.now(),
+        phaseStartedAt: Math.max(Date.now(), (trendReadFrom(userProfile) ?? 0) + 1),
         goalStartDate: isDeficit ? new Date().toISOString() : null,
         trainingFreq: trainingFreqBucket,
         trainingFreqBucket,

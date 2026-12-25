@@ -11,10 +11,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /** Why a check-in is early, or null when it is on its day with enough data. Pure; first matching reason wins. */
-export function earlyCheckinReason({ todayDay, scheduledDay, dayLate, daysToWait, distinctMornings, minWeighIns }) {
+export function earlyCheckinReason({ todayDay, scheduledDay, dayLate, daysToWait, distinctMornings, minWeighIns, weightReadOff = false }) {
   if (todayDay !== scheduledDay && !dayLate) return 'off_day';
   if (daysToWait > 0) return 'first_week';
-  if (distinctMornings < minWeighIns) return 'few_weights';
+  // With the weight read off (safetyState weightReadOff) no weigh-in is asked for, so none is missing.
+  if (!weightReadOff && distinctMornings < minWeighIns) return 'few_weights';
   if (dayLate) return 'day_late';
   return null;
 }

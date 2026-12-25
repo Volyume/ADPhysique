@@ -59,6 +59,7 @@ import { deriveSafetyState } from '../lib/safetyState';
 import useRaisedSafety from '../hooks/useRaisedSafety';
 import useDeficitHold from '../hooks/useDeficitHold';
 import { reviewShown } from '../lib/deficitHold';
+import { pregnancyIn } from '../lib/bodyAnswers';
 
 const EMPTY = { weekLabel: null, chapters: [] };
 
@@ -69,10 +70,12 @@ export default function WeeklyStoryScreen() {
   // Item 42: a flag opened on this phone since the read withholds the numbers of the body chapter on this render.
   // So does a concerning Wellbeing check score (founder ruling, 24 Dec 2026).
   const raised = useRaisedSafety(user?.id);
+  const weightReadOff = useAppStore((s) => !!pregnancyIn(s)); // pregnant or postnatal (bodyAnswers.js)
   const deficitHeld = useDeficitHold();
   // The decision reads as the weekly review shows it.
   const storyInput = useMemo(() => (readInput
-    ? { ...readInput, coachOutput: reviewShown(readInput.coachOutput, deficitHeld) } : null), [readInput, deficitHeld]);
+    ? { ...readInput, suppress: readInput.suppress || weightReadOff, coachOutput: reviewShown(readInput.coachOutput, deficitHeld) }
+    : null), [readInput, deficitHeld, weightReadOff]);
   const story = useMemo(() => (storyInput
     ? buildWeeklyStory({ ...storyInput, suppress: storyInput.suppress || raised.edFlag || raised.scoffHeld }) : EMPTY), [storyInput, raised.edFlag, raised.scoffHeld]);
   const [loading, setLoading] = useState(true);

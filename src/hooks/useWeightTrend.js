@@ -26,6 +26,7 @@ import { computeEWMA, computeWeeklyWeightChange } from '../lib/nutritionEngine';
 import { resolveEffectiveMaintenanceForUser } from '../lib/effectiveMaintenanceService';
 import { deriveWeightTrend } from '../lib/weightTrend';
 import { goalNamed, profileHoldReason } from '../lib/deficitHold';
+import { pregnancyIn } from '../lib/bodyAnswers';
 import { ageFromDateOfBirth } from '../lib/ageFromDateOfBirth';
 import { deriveSafetyState } from '../lib/safetyState';
 import useRaisedSafety from './useRaisedSafety';
@@ -75,7 +76,9 @@ export default function useWeightTrend(userId) {
         edFlag,
         scoffScore: Math.max(...[profile?.scoffScore, storeScoff].filter(Number.isFinite)),
       });
-      const calm = isCalm(wellbeingMode) || wellbeingMode === 'read_failed' || (safety.scoffPositive && !edFlag);
+      const calm = isCalm(wellbeingMode) || wellbeingMode === 'read_failed' || (safety.scoffPositive && !edFlag)
+        // Pregnant or postnatal: the weight read is off, in the same words that name no reason.
+        || (!!pregnancyIn(require('../store/useAppStore').default.getState()) && !edFlag); // eslint-disable-line global-require
       const nowMs = Date.now();
       // D214 addendum 4 (BM-3): the newest weigh-in of ANY age, read before
       // the windows below empty the series, so a trend that lapsed reads as

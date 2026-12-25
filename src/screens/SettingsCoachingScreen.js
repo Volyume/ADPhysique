@@ -30,6 +30,11 @@ import { useToast } from '../components/Toast';
 import useCoachingPause from '../hooks/useCoachingPause';
 import useReturnToTab from '../hooks/useReturnToTab';
 import { PAUSE_COPY, isCutPhase, pauseRowAvailable, pausedProfile, resumedProfile } from '../lib/coachingPause';
+import { BODY_ANSWER_COPY, onWeightLossMedicine, pregnancyAnswerOf, withBodyAnswers } from '../lib/bodyAnswers';
+import { currentProteinApproach, saveGoalPhase } from '../lib/goalPhaseSave';
+import { isCoachingSetUp } from '../lib/coachingSetup';
+import { appAlert } from '../components/AppAlert';
+import { noteTargetInputsChanged } from '../lib/targetInputsSignal';
 import { COACH_TONE_OPTIONS, COACH_AUTONOMY_OPTIONS, CALM_INTRO, calmFactLines, optionSub, autonomyChoiceKey } from '../lib/coachingSettingsCopy';
 
 // Coaching: the levers that shape what the coach asks for and adjusts.
@@ -188,6 +193,50 @@ export default function SettingsCoachingScreen({ navigation, route }) {
     });
   }
 
+  // The two body answers (bodyAnswers.js, founder ruling 24 Dec 2026). A pregnancy answer raises a target below maintenance
+  // at once (App.js listens to the signal) and takes the weigh-in reminders down; taking it back lays them again.
+  const pregnancy = pregnancyAnswerOf(userProfile);
+  const medicine = onWeightLossMedicine(userProfile);
+  // Nothing is kept until Save: the statement first, then the save (founder ruling, 24 Dec 2026).
+  function answerBody(answers) {
+    haptics.selection();
+    if (!user?.id || !userProfile) return;
+    const removes = !Object.values(answers).some(Boolean);
+    if (removes && !('pregnancyAnswer' in answers ? pregnancy : medicine)) return; // nothing to take back
+    const lifts = removes && 'pregnancyAnswer' in answers && isCoachingSetUp(userProfile);
+    appAlert(
+      removes ? BODY_ANSWER_COPY.clearTitle : BODY_ANSWER_COPY.saveTitle,
+      removes ? [BODY_ANSWER_COPY.clearBody, lifts ? BODY_ANSWER_COPY.liftBody : null].filter(Boolean).join(' ') : BODY_ANSWER_COPY.saveBody,
+      [
+        { text: BODY_ANSWER_COPY.cancel, style: 'cancel' },
+        { text: BODY_ANSWER_COPY.save, onPress: () => { saveBodyAnswer(answers, lifts); } },
+      ],
+    );
+  }
+  async function saveBodyAnswer(answers, lifts) {
+    try {
+      // Taking the answer back never resumes an old cut: the goal goes to maintenance while the hold still stands, and the
+      // person chooses one again.
+      if (lifts) {
+        const held = useAppStore.getState().userProfile;
+        await saveGoalPhase({
+          user, userProfile: held, selectedPhase: 'maintain', proteinApproach: await currentProteinApproach(user.id, held),
+          saveLocalProfile, notify: (text, options) => toast.show(text, options),
+        });
+      }
+      const current = useAppStore.getState().userProfile;
+      if (!current) throw new Error('no profile to save on');
+      await saveLocalProfile(user.id, withBodyAnswers(current, answers, Date.now()));
+    } catch (_) {
+      toast.show(BODY_ANSWER_COPY.notSaved, { variant: 'error' });
+      return;
+    }
+    if (!('pregnancyAnswer' in answers)) return;
+    noteTargetInputsChanged(user.id);
+    // eslint-disable-next-line global-require
+    try { require('../lib/notifications/scheduler').relayWeighInFromPrefs().catch(() => {}); } catch (_) { /* the next launch lays them */ }
+  }
+
   async function toggleCycleTracking(value) {
     haptics.selection();
     await setCycleTracking(value);
@@ -341,6 +390,39 @@ export default function SettingsCoachingScreen({ navigation, route }) {
               onValueChange={toggleReadinessAsk}
               trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
               thumbColor={readinessAsk ? t.colors.primary : t.colors.textMuted}
+            />
+          }
+        />
+      </View>
+      <SectionHeader title="Your body" />
+      <View style={[settingsStyles.section, live.section]}>
+        {/* An answer already given is always shown, whatever sex is recorded, so it can be taken back. */}
+        {userProfile && ((bioSex ?? userProfile.sex) !== 'male' || pregnancy) ? (
+          <SettingsChoice
+            label={BODY_ANSWER_COPY.pregnancyLabel}
+            sub={pregnancy ? `${BODY_ANSWER_COPY.pregnancySub} ${BODY_ANSWER_COPY.pregnancySignpost}` : BODY_ANSWER_COPY.pregnancySub}
+            testID="pregnancy-answer"
+          >
+            <ChipRow
+              accessibilityLabel={BODY_ANSWER_COPY.pregnancyLabel}
+              options={BODY_ANSWER_COPY.pregnancyOptions.map((o) => ({ ...o, accessibilityLabel: `${BODY_ANSWER_COPY.pregnancyLabel}: ${o.label}` }))}
+              value={pregnancy ?? 'none'}
+              onChange={(v) => { answerBody({ pregnancyAnswer: v === 'none' ? null : v }); }}
+              columns={narrow ? 1 : undefined}
+            />
+          </SettingsChoice>
+        ) : null}
+        <SettingRow
+          icon="medkit-outline"
+          label={BODY_ANSWER_COPY.medicineLabel}
+          sub={medicine && pregnancy ? BODY_ANSWER_COPY.bothSignpost : BODY_ANSWER_COPY.medicineSub}
+          showArrow={false}
+          rightElement={
+            <Switch
+              value={medicine}
+              disabled={!userProfile}
+              onValueChange={(v) => { answerBody({ weightLossMedicine: v }); }}
+              accessibilityLabel={BODY_ANSWER_COPY.medicineLabel}
             />
           }
         />

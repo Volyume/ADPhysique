@@ -52,7 +52,7 @@ function onGridBelow(min, top) {
  *   range's bottom ('sex_floor' | 'ffm_floor' | 'safe_loss' |
  *   'no_deficit'), else null.
  */
-export function energyChoiceBounds({ targetKcal, maintenanceKcal, sex = null, weightKg, bodyFatPercent = null, bodyFatSource = null, ageYears = null, heightCm = null }) {
+export function energyChoiceBounds({ targetKcal, maintenanceKcal, sex = null, weightKg, bodyFatPercent = null, bodyFatSource = null, ageYears = null, heightCm = null, pregnancy = null }) {
   const target = Number(targetKcal);
   if (!Number.isFinite(target) || target <= 0 || !Number.isFinite(weightKg) || weightKg <= 0) {
     return { min: target, max: target, step: ENERGY_STEP_KCAL, canChoose: false, heldBy: null };
@@ -67,7 +67,7 @@ export function energyChoiceBounds({ targetKcal, maintenanceKcal, sex = null, we
     limits.push({ key: 'safe_loss', kcal: Math.round(maintenanceKcal - (MAX_SAFE_LOSS_RATE * weightKg * KCAL_PER_KG_FAT) / 7) });
   }
   // Engine review 2026-12-24 (4.5): the slider cannot choose the deficit the engine refuses.
-  if (Number.isFinite(maintenanceKcal) && maintenanceKcal > 0 && deficitHoldReason({ ageYears, heightCm, weightKg })) {
+  if (Number.isFinite(maintenanceKcal) && maintenanceKcal > 0 && deficitHoldReason({ ageYears, heightCm, weightKg, pregnancy })) {
     limits.push({ key: 'no_deficit', kcal: Math.round(maintenanceKcal) });
   }
   let low = rangeLow;
@@ -136,6 +136,7 @@ export function floorInputsFromProfile(profile) {
     bodyFatSource: ok ? (profile?.bodyFatSource ?? null) : null,
     ...(ageYears > 0 ? { ageYears } : {}),
     ...(heightCm > 0 ? { heightCm } : {}),
+    ...(profile?.pregnancy ? { pregnancy: profile.pregnancy } : {}),
   };
 }
 

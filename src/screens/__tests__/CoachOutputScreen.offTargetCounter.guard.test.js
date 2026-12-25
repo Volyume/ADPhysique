@@ -42,7 +42,7 @@ describe('CoachOutputScreen off-target counter persistence (audit 2026-07-13)', 
   test('the derivation still increments from the previous saved output', () => {
     // RE-POINTED (LOC-1205): the increment moved to offTargetChain.js (an early check-in does not advance it); the screen
     // still derives the counter from the previous saved output through that helper.
-    expect(src).toMatch(/const consecutiveOffTargetWeeks = consecutiveOffTargetWeeksFor\(\{ lastOutput, weekStart/);
+    expect(src).toMatch(/const consecutiveOffTargetWeeks = consecutiveOffTargetWeeksFor\(\{ lastOutput: chainOutput, weekStart/);
     expect(fs.readFileSync(path.resolve(__dirname, '..', '..', 'lib', 'offTargetChain.js'), 'utf8'))
       .toMatch(/lastOutput\?\.trend\?\.onTarget !== false\) return 0;\s*const prior = lastOutput\?\.consecutiveOffTargetWeeks \?\? 0;[\s\S]*prior : prior \+ 1/);
   });

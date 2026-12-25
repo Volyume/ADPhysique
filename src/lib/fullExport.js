@@ -15,6 +15,7 @@
  */
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { csvEscape, buildDiaryCsv, buildFoodLookup } from './food/csvExport';
 import { logError } from './errorLog';
 import { buildOwnDataSections, ownDataFoodRefs } from './ownDataExport';
@@ -58,6 +59,13 @@ export function joinSections(sections) {
     .join('\n\n');
 }
 
+/** The person's app profile as saved on this phone, for the answers kept only there (ownDataExport.js). */
+async function savedProfileFor(userId) {
+  try {
+    return JSON.parse(await AsyncStorage.getItem(`@volyume_user_profile_${userId}`));
+  } catch (e) { logError('fullExport.profile', e, { userId }); return null; }
+}
+
 /**
  * Reads every section for one person.
  * @returns {Promise<{ body: string, counts: { workouts: number, food: number, weight: number }, total: number }>}
@@ -84,7 +92,7 @@ export async function buildFullExport(userId) {
   const foodLookup = refs.length ? await buildFoodLookup(userId, refs) : new Map();
   // Tape measurements and height in the person's own unit (the store's body
   // unit, as on screen).
-  const sections = buildOwnDataSections(own, { lengthUnit: lengthUnitFor(), foodLookup });
+  const sections = buildOwnDataSections(own, { lengthUnit: lengthUnitFor(), foodLookup, userProfile: await savedProfileFor(userId) });
 
   const counts = {
     workouts: workouts.rowCount ?? 0,

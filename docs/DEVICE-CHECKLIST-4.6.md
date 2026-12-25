@@ -494,3 +494,8 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 414. With a limitation on hold, start a planned workout. Expect: "Short on time" is offered.
 415. Compare the minutes on "Short on time" with "Shorten workout" in the logger. Expect: a shorter workout never reads longer than a fuller one.
 416. Rest after a set on a barbell lift whose load the plates cannot make. Expect: the plate caption reads whole above the rest panel.
+417. Settings, Coaching: save a cut, then answer "Pregnant". Expect: a note before saving, the target rises to maintenance, weight-loss goals are not offered, weigh-in prompts stop, the midwife or GP line shows. Answer "Neither". Expect: the goal is maintenance, prompts return, the old cut does not resume.
+418. Answer the weight-loss medicine question. Expect: one protein and strength line on Nutrition targets and the weekly review, nothing else changes.
+419. On a cut, open the goal summary. Expect: "This cut is planned for 10 to 12 weeks."; not shown in calm mode.
+420. Sign in on a second device with the pregnancy answer set. Expect: no weight-loss goal can be saved before the profile has downloaded.
+421. Weekly review: "Share this week". Expect: an image and a text digest, training only, no weight, calories or food by any option. Repeat in calm mode: lift loads leave the image. On a great week the recap has its own row, with no "Weight progress" switch.

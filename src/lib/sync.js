@@ -69,6 +69,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getPullWatermark, setPullWatermark, nextWatermark, isoFromMs, getPushWatermark, setPushWatermark, getSentRows, setSentRows, rowSignature } from './sync/watermark';
 import { isDeletedAccountFkError } from './sync/telemetry';
+import { cloudWithAnswers, profileForCloud, speaksOfBody } from './bodyAnswers';
 import { pushEdPatternFlags } from './sync/tables/edPatternFlags';
 import { logError, logWarn, logInfo } from './errorLog';
 
@@ -2395,24 +2396,52 @@ async function _dropStaleGuardedPushes(sb, supabaseUserId, rows) {
   return raised ? [...current, raised] : current;
 }
 
-// A stale saved profile stays out of the cloud, but a concerning Wellbeing check score in it does not: the cloud's own
-// profile goes back with that score when it stands (scoffScoreRaise.js). A millisecond later than it was, so other
+// A stale saved profile stays out of the cloud, but a concerning Wellbeing check score in it does not, nor a later body
+// answer (bodyAnswers.js): the cloud's own profile goes back with them when they stand (scoffScoreRaise.js). A millisecond later than it was, so other
 // phones take it and an edit waiting on one of them still wins. Null when there is nothing to send; a cloud copy that
 // cannot be read counts as a failed push, so sign-out does not clear the score.
 async function _raiseCloudProfile(sb, supabaseUserId, row) {
   // eslint-disable-next-line global-require
   const { raiseCloudProfile } = require('./scoffScoreRaise');
-  if (raiseCloudProfile(row.value, null, {}) === null) return null; // no concerning score here
+  // Neither here: nothing to send.
+  if (raiseCloudProfile(row.value, null, {}) === null && !speaksOfBody(row.value)) return null;
   try {
     const { data, error } = await sb.from('user_prefs')
       .select('key,value,updated_at').eq('user_id', supabaseUserId).in('key', [row.key]);
     if (error) { logPgErr('sync._raiseCloudProfile', error); return null; }
     const theirs = data?.find((r) => r.key === row.key);
     const at = timeToMs(theirs?.updated_at);
-    const value = raiseCloudProfile(row.value, theirs?.value, { mine: timeToMs(row.updated_at), theirs: at });
+    const scored = raiseCloudProfile(row.value, theirs?.value, { mine: timeToMs(row.updated_at), theirs: at });
+    const value = cloudWithAnswers(row.value, scored ?? theirs?.value) ?? scored;
     if (value === null) return null;
     return at > 0 ? { ...row, value, updated_at: isoFromMs(at + 1) } : { ...row, value };
   } catch (e) { logBulkWarn('sync._raiseCloudProfile', e?.message); return null; }
+}
+
+// The saved profile goes up with the body answers that stand between it and the cloud's copy (bodyAnswers.js), and this
+// phone takes them too. When the cloud's copy cannot be read the profile waits for the next push, so a pregnancy answer
+// given on another phone is never written over unseen.
+async function _withCloudAnswers(sb, supabaseUserId, rows) {
+  const key = `@volyume_user_profile_${supabaseUserId}`;
+  const row = rows.find((r) => r.key === key && r.value);
+  if (!row) return rows;
+  const others = rows.filter((r) => r !== row);
+  try {
+    const { data, error } = await sb.from('user_prefs')
+      .select('key,value').eq('user_id', supabaseUserId).in('key', [key]);
+    if (error) { logPgErr('sync._withCloudAnswers', error); return others; }
+    const theirs = data?.find((r) => r.key === key)?.value ?? null;
+    const value = profileForCloud(row.value, theirs);
+    if (value === row.value) return rows;
+    await _takeBodyAnswers(supabaseUserId, theirs);
+    return [...others, { ...row, value }];
+  } catch (e) { logBulkWarn('sync._withCloudAnswers', e?.message); return others; }
+}
+
+async function _takeBodyAnswers(supabaseUserId, json) {
+  if (!json) return;
+  // eslint-disable-next-line global-require
+  await require('../store/useAppStore').default.getState().takeBodyAnswers?.(supabaseUserId, json);
 }
 
 // The union preferences (sync/trackerPrefs.js): join the cloud's value before
@@ -2510,7 +2539,7 @@ export async function syncUserPref(supabaseUserId, key, value) {
       updated_at: await _guardedPrefUpdatedAt(key),
     };
     // C14 job 2: never push a guarded value over a newer cloud edit.
-    const keep = await _dropStaleGuardedPushes(sb, supabaseUserId, [row]);
+    const keep = await _withCloudAnswers(sb, supabaseUserId, await _dropStaleGuardedPushes(sb, supabaseUserId, [row]));
     if (!keep.length) return;
     const { error } = await sb.from('user_prefs').upsert(keep[0], { onConflict: 'user_id,key' });
     if (error) logPgErr('sync.syncUserPref', error);
@@ -2570,7 +2599,7 @@ async function _pushAllUserPrefs(sb, supabaseUserId) {
     })));
     // C14 job 2: a stale device's routine bulk push must not walk the
     // cloud backwards over a newer edit (or a deletion) made elsewhere.
-    const current = await _dropStaleGuardedPushes(sb, supabaseUserId, all);
+    const current = await _withCloudAnswers(sb, supabaseUserId, await _dropStaleGuardedPushes(sb, supabaseUserId, all));
     const offered = await _unionBeforePush(sb, supabaseUserId, current);
     const shared = await _readSharedPrefs(supabaseUserId);
     const rows = offered.filter((r) => !_isOrdinaryPref(r.key) || shared[r.key] !== r.value);
@@ -3387,6 +3416,10 @@ async function _pullUserPrefs(sb, supabaseUserId) {
       () => sb.from('user_prefs').select('*').eq('user_id', supabaseUserId)
         .order('key', { ascending: true }),
     );
+    const cloudProfile = data?.find((r) => r?.key === `@volyume_user_profile_${supabaseUserId}`)?.value;
+    // Read, and none is saved there: there is no answer to wait for (bodyAnswersUnread).
+    // eslint-disable-next-line global-require
+    if (!cloudProfile) await require('../store/useAppStore').default.getState().noSavedBodyAnswers?.(supabaseUserId);
     if (!data?.length) return 0;
     // eslint-disable-next-line global-require
     const AsyncStorage = require('@react-native-async-storage/async-storage').default;
@@ -3421,6 +3454,8 @@ async function _pullUserPrefs(sb, supabaseUserId) {
     if (pulledProfile) pulledProfile.value = await protectIncomingProfile(supabaseUserId, String(pulledProfile.value), edited.incoming);
     // A Wellbeing check finished here while this pull was running is newer than the profile it brought.
     if (pulledProfile && checksAnswered() !== answeredBefore) kept.splice(kept.indexOf(pulledProfile), 1);
+    // This phone keeps its own newer profile, and still takes a later body answer from the cloud's.
+    if (!kept.some((r) => r.key === profileKey)) await _takeBodyAnswers(supabaseUserId, cloudProfile);
     const entries = [];
     const tombstoned = [];
     for (const r of kept) {

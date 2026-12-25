@@ -18,6 +18,7 @@ import { PROTEIN_APPROACHES } from '../lib/nutritionEngine';
 import useSafetyState from '../hooks/useSafetyState';
 import useDeficitHold from '../hooks/useDeficitHold';
 import { goalNamed } from '../lib/deficitHold';
+import { phaseLengthLine } from '../lib/phaseLength';
 // F-16 REVISED (parity, 2026-09-11): the ONE line shown when a kit answer
 // installed a library plan, shared with first run and Adjust training.
 import { libraryKitInstalledLine } from '../lib/startWithPlan';
@@ -158,6 +159,12 @@ function NextLine({ children }) {
       <Type role="sub" style={styles.nextText}>{children}</Type>
     </View>
   );
+}
+
+/** The planned length of a cut, in weeks (phaseLength.js); nothing under any safety state or hold. */
+function CutLength({ goal, navigation }) {
+  const line = phaseLengthLine({ goal, safety: useSafetyState(), holdReason: useDeficitHold(navigation) });
+  return line ? <NextLine>{line}</NextLine> : null;
 }
 
 // ─── Main screen ──────────────────────────────────────────────────────────────
@@ -415,6 +422,7 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
                   ? 'Your new calorie targets could not be worked out just now, so the ones you have stay. You can still save your goal.'
                   : 'Your diary uses the new targets as soon as you save.'}
           </NextLine>
+          <CutLength goal={next.phase} navigation={navigation} />
           {next.phase === 'cut' && !edFlagOpen && (
             <NextLine>
               If you stay in a deficit for more than eight weeks, Volyume will suggest a short diet break, so you are not eating below your target for months on end.

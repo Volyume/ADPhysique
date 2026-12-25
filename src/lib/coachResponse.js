@@ -256,7 +256,7 @@ function buildDecision({ output }) {
  *                                no restraint push on top of an open flag)
  *   7. Default consistency line (safety-worded under suppression)
  */
-function buildCue({ output, checkin, weighInsThisWeek, suppress }) {
+function buildCue({ output, checkin, weighInsThisWeek, suppress, weightOff = false }) {
   const trend = output?.trend ?? null;
   const delta = Number.isFinite(trend?.delta) ? trend.delta : null;
   const weighIns = Number.isFinite(weighInsThisWeek) ? weighInsThisWeek : null;
@@ -266,7 +266,7 @@ function buildCue({ output, checkin, weighInsThisWeek, suppress }) {
   const cals = checkin?.calsAdherence ?? null;
 
   // 1. Thin weigh-in data: without it nothing else can be read.
-  if (!suppress && (delta == null || (weighIns != null && weighIns < 4))) {
+  if (!suppress && !weightOff && (delta == null || (weighIns != null && weighIns < 4))) {
     return clean('Log your morning weight each day this week. Every weigh-in makes the next check-in more accurate.');
   }
 
@@ -300,6 +300,7 @@ function buildCue({ output, checkin, weighInsThisWeek, suppress }) {
   }
 
   // 7. Default.
+  if (weightOff) return clean('Keep the week the same: log, train, eat to the target.');
   if (suppress) {
     return clean('Your work this week: keep logging, keep training, eat to the target, weigh in as normal.');
   }
@@ -310,7 +311,7 @@ function buildCue({ output, checkin, weighInsThisWeek, suppress }) {
 // Part 5: forward pull
 // ---------------------------------------------------------------------------
 
-function buildForward({ output, weighInsThisWeek, checkinDayName, suppress }) {
+function buildForward({ output, weighInsThisWeek, checkinDayName, suppress, weightOff = false }) {
   const opener = checkinDayName ? `See you ${checkinDayName}.` : 'See you at the next check-in.';
 
   if (suppress) {
@@ -324,11 +325,11 @@ function buildForward({ output, weighInsThisWeek, checkinDayName, suppress }) {
   const weighIns = Number.isFinite(weighInsThisWeek) ? weighInsThisWeek : null;
 
   let tail;
-  if (calorieChange !== 0) {
+  if (calorieChange !== 0 && !weightOff) {
     tail = 'The check-in will show how your weight responds to the new target.';
   } else if (sessionsPlanned > 0 && sessionsCompleted < sessionsPlanned) {
     tail = 'Get your workouts in, and the check-in will show how they went.';
-  } else if (delta == null || (weighIns != null && weighIns < 4)) {
+  } else if (!weightOff && (delta == null || (weighIns != null && weighIns < 4))) {
     tail = 'Weighing yourself each morning until then makes the check-in more accurate.';
   } else {
     tail = 'Your coach will look at the week and decide what comes next.';
@@ -433,7 +434,7 @@ export function buildCoachResponse({
   output = null,
   checkin = null,
   history = [],
-  weighInsThisWeek = null,
+  weighInsThisWeek: _weighInsThisWeek = null,
   units = 'kg',
   edFlagOpen = false,
   calmMode = false,
@@ -445,6 +446,9 @@ export function buildCoachResponse({
   showScience = false,
 } = {}) {
   const suppress = !!edFlagOpen || !!calmMode;
+  // The review did not read the weight (weeklyCoach.js): no weigh-in is counted or asked for, and no weight is spoken of.
+  const weightOff = output?.weightReadOff === true;
+  const weighInsThisWeek = weightOff ? null : _weighInsThisWeek;
 
   if (!output) {
     return {
@@ -480,8 +484,8 @@ export function buildCoachResponse({
       acknowledgement,
       interpretation: null,
       decision: null,
-      cue: buildCue({ output, checkin, weighInsThisWeek, suppress }),
-      forward: buildForward({ output, weighInsThisWeek, checkinDayName, suppress }),
+      cue: buildCue({ output, checkin, weighInsThisWeek, suppress, weightOff }),
+      forward: buildForward({ output, weighInsThisWeek, checkinDayName, suppress, weightOff }),
       preCommitment: null,
       commitmentAnswer: null,
       suppressed: suppress,
@@ -490,12 +494,12 @@ export function buildCoachResponse({
 
   return {
     acknowledgement,
-    interpretation: buildInterpretation({ output, history, units, suppress, showScience }),
+    interpretation: weightOff ? null : buildInterpretation({ output, history, units, suppress, showScience }),
     decision: buildDecision({ output }),
-    cue: buildCue({ output, checkin, weighInsThisWeek, suppress }),
-    forward: buildForward({ output, weighInsThisWeek, checkinDayName, suppress }),
-    preCommitment: buildPreCommitment({ output, checkinDayName, suppress }),
-    commitmentAnswer: buildCommitmentAnswer({ output, history, weekStartMs, suppress }),
+    cue: buildCue({ output, checkin, weighInsThisWeek, suppress, weightOff }),
+    forward: buildForward({ output, weighInsThisWeek, checkinDayName, suppress, weightOff }),
+    preCommitment: weightOff ? null : buildPreCommitment({ output, checkinDayName, suppress }),
+    commitmentAnswer: weightOff ? null : buildCommitmentAnswer({ output, history, weekStartMs, suppress }),
     suppressed: suppress,
   };
 }

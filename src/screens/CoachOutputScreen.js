@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, createContext, useContext } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef, createContext, useContext } from 'react';
 import {
   View, StyleSheet, Linking, AccessibilityInfo,
 } from 'react-native';
@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import useReturnToTab, { currentTabName } from '../hooks/useReturnToTab';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
-import { runWeeklyCoach, mapCalsAdherence } from '../lib/weeklyCoach';
+import { runWeeklyCoach, mapCalsAdherence, WEIGHT_READ_OFF_NOTE } from '../lib/weeklyCoach';
 import {
   consecutiveOffTargetWeeksFor, consecutivePoorRecoveryWeeksFor, consecutiveExceededWeeksFor,
 } from '../lib/offTargetChain';
@@ -171,7 +171,6 @@ import SectionLabel from '../components/SectionLabel';
 import { appAlert } from '../components/AppAlert';
 import Reanimated, { FadeIn, FadeOut, FadeInDown } from 'react-native-reanimated';
 import { selectCoachOutputZones } from '../lib/coachOutputZones';
-import { isGreatWeek, weeklyRecapDataFor } from '../lib/shareCard/greatWeek';
 import { getTrainingStatus, gainCeilingFor } from '../lib/trainingStatus';
 import { enforceEnergyChoice } from '../lib/energyChoiceEnforce';
 import { colors, motion, redesignTokens } from '../styles/theme';
@@ -219,6 +218,10 @@ import { deriveSafetyState, withholdsWeightFigures } from '../lib/safetyState';
 import useSafetyState from '../hooks/useSafetyState';
 import useDeficitHold from '../hooks/useDeficitHold';
 import { reviewShown } from '../lib/deficitHold';
+import WeekShareSheet from '../components/WeekShareSheet';
+import { weekShareWithheld } from '../lib/weekShare';
+import { medicineLineFor, pregnancyIn, reviewSince, trendReadFrom } from '../lib/bodyAnswers';
+import { isGreatWeek, weeklyRecapDataFor } from '../lib/shareCard/greatWeek';
 import useRaisedSafety from '../hooks/useRaisedSafety';
 import { isOwnMarked } from '../lib/ownTargets';
 
@@ -1079,6 +1082,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // (below); the decision, its numbers and the apply rows are not read from it.
   const safety = useSafetyState(user?.id);
   const deficitHeld = useDeficitHold(navigation);
+  const pregnancyNow = useAppStore(pregnancyIn);
   // Founder ruling 24 Dec 2026: a concerning Wellbeing check score withholds the scan card as an open flag does.
   const { scoffHeld } = useRaisedSafety(user?.id);
 
@@ -1095,6 +1099,8 @@ export default function CoachOutputScreen({ navigation, route }) {
   const applyDisabled = coachAutonomy === 'manual';
 
   const [output, setOutput] = useState(null);
+  const [weekShareOpen, setWeekShareOpen] = useState(false);
+  const closeWeekShare = useCallback(() => setWeekShareOpen(false), []);
   const [checkin, setCheckin] = useState(null);
   // LOC-1118: the lifter's own session count for the week (every finished session). The engine keeps `completed`.
   const [sessionsFinished, setSessionsFinished] = useState(null);
@@ -2009,7 +2015,10 @@ export default function CoachOutputScreen({ navigation, route }) {
       const lastOutput = await getLatestCoachOutput(user.id, { beforeWeekStart: weekStart });
       // LOC-1205 (F-066): adjacency by calendar week is not enough now that a check-in can be early; the chain
       // also needs this check-in to be made at least six days after the previous one (offTargetChain.js).
-      const consecutiveOffTargetWeeks = consecutiveOffTargetWeeksFor({ lastOutput, weekStart, nowMs: analysisNowMs, checkins: recentCheckins });
+      // A week judged before the weight read was last switched on or off is not chained onto (bodyAnswers.js).
+      const readFrom = trendReadFrom(userProfile);
+      const chainOutput = reviewSince(lastOutput, readFrom);
+      const consecutiveOffTargetWeeks = consecutiveOffTargetWeeksFor({ lastOutput: chainOutput, weekStart, nowMs: analysisNowMs, checkins: recentCheckins });
 
       // D15 (founder ruling 2026-07-09, plan-G section 3): consecutiveExceededWeeks,
       // same derivation style as consecutivePoorRecoveryWeeks directly above
@@ -2081,7 +2090,7 @@ export default function CoachOutputScreen({ navigation, route }) {
       const openFlag = await getOpenEdPatternFlag(user.id).catch(() => 'read_failed');
       const edPatternOpen = !!openFlag;
       const scanCoachSummary = await getProgressScanCoachSummary(user.id, {
-        suppressed: isPhotoSuppressed(calmNow, edPatternOpen) || countdownScoffPositive || scoffHeld,
+        suppressed: isPhotoSuppressed(calmNow, edPatternOpen) || countdownScoffPositive || scoffHeld || !!pregnancyIn(useAppStore.getState()),
       }).catch(() => null);
 
 
@@ -2130,7 +2139,7 @@ export default function CoachOutputScreen({ navigation, route }) {
       const coachOutputHistory = await getCoachOutputHistory(user.id, 8).catch(() => []);
       // Best coach 2.1: the last two weekly rates, so calories are judged on three weeks. An early repeat check-in
       // is stepped over by the same rule every other week counter uses.
-      const trailingRates = priorWeekRates(coachOutputHistory, {
+      const trailingRates = priorWeekRates(coachOutputHistory.filter((o) => reviewSince(o, readFrom)), {
         weekStart,
         goalPhase: userProfile?.goalPhase ?? 'maint',
         isRepeat: earlyRepeatReviews(recentCheckins),
@@ -2282,6 +2291,7 @@ export default function CoachOutputScreen({ navigation, route }) {
         // Engine review 2026-12-24 (4.5): the engine holds reductions under 18 or under a BMI of 18.5.
         ageYears: ageFromDateOfBirth(bodyProfile?.dateOfBirth ?? userProfile?.dateOfBirth, clockMs) ?? userProfile?.age ?? null,
         heightCm: bodyProfile?.heightCm ?? userProfile?.heightCm ?? null,
+        pregnancy: pregnancyIn(useAppStore.getState()),
         // C10D: the extra cycle opt-in, read fresh. Without it the engine
         // defaults to OFF and performs no cycle-specific interpretation,
         // including on a menstrual flag parsed from the free-text note.
@@ -2299,7 +2309,7 @@ export default function CoachOutputScreen({ navigation, route }) {
         intakePattern: weekdayPattern,
         recentHoldTypes: recentHoldTypes(coachOutputHistory, weekStart),
         // Engine review 2026-12-24 (3.6): the run restarts when the direction flips.
-        lastOffTargetDirection: lastOutput?.trend?.offTargetDirection ?? null,
+        lastOffTargetDirection: chainOutput?.trend?.offTargetDirection ?? null,
         consecutivePoorRecoveryWeeks,
         // D15: sustained over-performance escalation input + its calm-mode
         // gate. calmNow was already read above (the same wellbeing check
@@ -2409,7 +2419,8 @@ export default function CoachOutputScreen({ navigation, route }) {
         // LOC-866: as before the clock fix, the observation of the LIVE run (the safety pass on a past week).
         safetyResult.effectiveMaintenance?.adaptiveObservation,
         {
-          confounded: !!engineCheckin?.cycleOverride || !!stripAutoNotes(engineCheckin?.notes),
+          // So does a pregnancy or postnatal answer: that weight is no reading of what the body burns.
+          confounded: !!engineCheckin?.cycleOverride || !!stripAutoNotes(engineCheckin?.notes) || !!pregnancyIn(useAppStore.getState()),
         },
       );
       const receiptAuthority = learnedMaintenance.updated
@@ -2725,7 +2736,7 @@ export default function CoachOutputScreen({ navigation, route }) {
             completedSessions: sessionStats.finished ?? sessionStats.completed ?? 0,
             firstWeightAt: Number.isFinite(earliest) ? earliest : null,
             checkinDay: checkinDayNum,
-            edFlagOpen: edPatternOpen,
+            edFlagOpen: edPatternOpen || result.weightReadOff === true, // no weigh-in counted or asked for
             // Best coach P10: a person who has had reviews is waiting on data, not on a first review.
             hasEarlierReview: !!lastOutput,
             nextCheckinDate: nextCheckinDateLabel({ weekStart, checkinDay: checkinDayNum, nowMs: Date.now() }),
@@ -3008,18 +3019,21 @@ export default function CoachOutputScreen({ navigation, route }) {
     scoffPositive: userProfile == null || (userProfile.scoffScore ?? 0) >= 2,
     ageYears: ageFromDateOfBirth(userProfile?.dateOfBirth, Date.now()) ?? userProfile?.age ?? null,
     heightCm: userProfile?.heightCm ?? null,
+    pregnancy: pregnancyNow,
     weightKg: output?.trend?.ewma7 ?? userProfile?.weightKg ?? null,
   });
 
   // ── Insufficient data state ────────────────────────────────────────────────
+  // The weight read is off (bodyAnswers.js), now or when this review was made: the page counts and asks for no weigh-ins.
+  const weightReadOff = !!pregnancyNow || output?.weightReadOff === true;
   if (!output || !output.hasEnoughData) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
         <Page header={<BackHeader title="Coaching decision" onBack={handleClose} />}>
           <InsufficientDataView
-            dataNote={output?.dataNote}
-            receipt={holdReceipt}
-            startingLine={holdReceipt && !holdReceipt.title ? startingLineText({
+            dataNote={weightReadOff ? WEIGHT_READ_OFF_NOTE : output?.dataNote}
+            receipt={weightReadOff ? null : holdReceipt}
+            startingLine={!weightReadOff && holdReceipt && !holdReceipt.title ? startingLineText({
               ...startingFacts,
               averageText: startingFacts?.averageKg ? formatBodyWeight(startingFacts.averageKg, bodyWeightUnits || 'st') : null,
               figuresWithheld,
@@ -3092,6 +3106,7 @@ export default function CoachOutputScreen({ navigation, route }) {
     ?? holdFollowUpLine({ output, history: coachHistory, weekStart, figuresWithheld });
 
   const weeklyStory = buildCoachStory({
+    weightReadOff,
     context: coachCtx,
     limiters: coachLimiters,
     // CAMPAIGN 18. Three memory lines, in priority order: a recommendation
@@ -3121,7 +3136,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // weight numeral itself is always textPrimary (set on the value below).
   const edPatternOpen = !!(heldDecisions?.some(d => d.type === 'ed_pattern_lockout'));
   const canShowProgressScanCoachContext = !!progressScanCoachContext && !isPhotoSuppressed(calmMode, edPatternOpen)
-    && !countdownScoffPositive && !scoffHeld;
+    && !countdownScoffPositive && !scoffHeld && !pregnancyNow;
   // v2 assessment receipt: dedupe the non-authority sentence against the
   // card body BEFORE render (see dedupeUsedSentence above), computed once
   // here rather than inline in JSX.
@@ -3174,7 +3189,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // automatic keys off experience. Same facts, same decisions; suppression
   // (open ED flag or calm mode) renders the supportive base untouched.
   const baseCoachResponse = buildRegisteredCoachResponse({
-    output,
+    output: weightReadOff ? { ...output, weightReadOff: true } : output,
     checkin,
     history: coachHistory,
     weighInsThisWeek,
@@ -3206,13 +3221,14 @@ export default function CoachOutputScreen({ navigation, route }) {
   // stale offer standing (fresh-eyes review 2026-10-15, item 4).
   const greatWeek = isGreatWeek(shown).great && !edPatternOpen && !calmMode && !safety.suppressed;
 
-  // Share the week as the Precision Coaching recap card. The card leads with the
-  // real achievement, the weight lost/gained this week and the PRs, built in
+  // The great-week row of the weekly share (WeekShareSheet): the Precision Coaching recap card. The card leads with the
+  // real achievement, the week's workouts and the PRs, built in
   // ShareCardScreen via greatWeek.js. The card only fires on a safe, on-target
   // week, and under `suppress` (open ED flag or calm mode) every number is
   // stripped to the bare consistency wins. Only what the user chooses to share
-  // leaves the device.
+  // leaves the device. Lead ruling, 25 Dec 2026: its "Weight progress" switch is not offered from here.
   async function handleShareWeek() {
+    setWeekShareOpen(false);
     // The standout lift of the week (biggest e1RM gain, else heaviest set) is
     // the card hero. Fetched on demand; a failure just omits the hero.
     let bestLift = null;
@@ -3232,7 +3248,15 @@ export default function CoachOutputScreen({ navigation, route }) {
       units: units || 'kg',
       bodyWeightUnits: bodyWeightUnits || 'st',
       suppress: edPatternOpen || calmMode,
+      weightSwitch: false,
     });
+  }
+
+  // The weekly share's image: `weekData` is the week's own card (workouts, sets, lifts, muscles), built with no body or food
+  // input (weekShare.js).
+  function handleShareWeekCard(weekData) {
+    setWeekShareOpen(false);
+    navigation.navigate('ShareCard', { weekData, suppress: edPatternOpen || calmMode || safety.suppressed });
   }
 
   // U-B-1 §3: hero / secondary / safety zoning. The hero is the engine's top
@@ -3302,7 +3326,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // Item 12: the line names its basis (weigh-ins and the check-in); the old
   // "Only N weigh-ins" clause is part of the same sentence now.
   const foodCoverage = output.context?.nutrition?.coverage ?? null;
-  const confidenceLine = buildConfidenceLine(displayConfidence, weighInsThisWeek, {
+  const confidenceLine = weightReadOff ? null : buildConfidenceLine(displayConfidence, weighInsThisWeek, {
     askForMore: !figuresWithheld, basisOnly: figuresWithheld || !!adjustments?.calories?.change,
     fullFoodDays: !figuresWithheld && foodCoverage?.countsFullDays && foodCoverage.signal === 'good' ? foodCoverage.value : null,
   });
@@ -3543,7 +3567,8 @@ export default function CoachOutputScreen({ navigation, route }) {
   // Founder ruling 24 Dec 2026: a concerning Wellbeing check score withholds these rows as an open flag does (calm alone
   // still keeps the weight row).
   const scoreWithheld = countdownScoffPositive || scoffHeld;
-  const weightFiguresWithheld = withholdsWeightFigures(safety) || edPatternOpen || scoreWithheld;
+  const weightFiguresWithheld = withholdsWeightFigures(safety) || edPatternOpen || scoreWithheld || safety.weightReadOff === true;
+  const medicineLine = medicineLineFor(userProfile, { withheld: figuresWithheld || edPatternOpen || scoreWithheld || !!deficitHeld });
   const weekRows = buildWeekRows({
     withholdWeight: weightFiguresWithheld,
     // Same two sources as the line above: the hook's verdict (calm, an open
@@ -3607,7 +3632,7 @@ export default function CoachOutputScreen({ navigation, route }) {
             load time from the '@volyume_seen_*' flag and never re-shown).
             LOC-866 (F-135): a small muted line with a bulb glyph above the
             decision, never a lead paragraph. */}
-        {showAdherenceWhy ? (
+        {showAdherenceWhy && !weightReadOff ? (
           <View style={styles.coachNoteRow} testID="coach-note" accessible accessibilityLabel={ADHERENCE_WHY_TEXT}>
             <Icon name="bulb" role="inline" color={t.colors.textMuted} />
             <Type role="detail" tone="muted" style={styles.coachNoteText}>{ADHERENCE_WHY_TEXT}</Type>
@@ -3616,6 +3641,10 @@ export default function CoachOutputScreen({ navigation, route }) {
 
         {openingLine ? (
           <Type role="body" testID="coach-opening-line">{openingLine}</Type>
+        ) : null}
+
+        {medicineLine ? (
+          <Type role="sub" testID="medicine-line">{medicineLine}</Type>
         ) : null}
 
         <CoachWords {...coachReview} lines={4} testID="coach-review-words" />
@@ -3796,8 +3825,9 @@ export default function CoachOutputScreen({ navigation, route }) {
         {/* 4. PLAN AHEAD: hairline rows that take you somewhere (NavRow, the
             Coach tab's own row), no tile behind them. Past decisions is always
             here, so a consistently on-target user has a route to it (Wave A B6).
-            The great-week share appears only on a genuinely great, ED-safe week
-            (blueprint §5/§7); no haptic on either (wellbeing-adjacent). */}
+            The weekly share is on every reviewed week; the recap row inside it
+            only on a genuinely great, ED-safe one (blueprint §5/§7). No haptic
+            on either (wellbeing-adjacent). */}
         <View style={styles.section}>
           <SectionLabel variant="title" heading>Plan ahead</SectionLabel>
           <NavGroup>
@@ -3809,15 +3839,13 @@ export default function CoachOutputScreen({ navigation, route }) {
               haptic={false}
               accessibilityLabel="Plan next week's meals"
             />
-            {greatWeek ? (
-              <NavRow
-                label="Create share image"
-                sub="This week, as an image to share."
-                onPress={handleShareWeek}
-                haptic={false}
-                accessibilityLabel="Create share image"
-              />
-            ) : null}
+            <NavRow
+              label="Share this week"
+              sub="An image, or a summary for your own coach."
+              onPress={() => setWeekShareOpen(true)}
+              haptic={false}
+              accessibilityLabel="Share this week"
+            />
             {/* LOC-978 (render pass 2): the approved decision frame names this row "Coaching history", the name of
                 the screen it opens (src/preview/b/coach/data.js HELD.title). "Past decisions" stays the Coach
                 home's own row, as the approved Coach frame has it. */}
@@ -3846,6 +3874,15 @@ export default function CoachOutputScreen({ navigation, route }) {
         </Type>
         </View>
       </Page>
+      <WeekShareSheet
+        visible={weekShareOpen}
+        onClose={closeWeekShare}
+        request={{ userId: user?.id, weekStart, output: shown, profile: userProfile }}
+        withheld={weekShareWithheld(safety, deficitHeld) || edPatternOpen || calmMode || scoreWithheld}
+        units={units || 'kg'}
+        onShareImage={handleShareWeekCard}
+        onShareRecap={greatWeek ? handleShareWeek : undefined}
+      />
     </SafeAreaView>
     </CombinedApplyContext.Provider>
   );

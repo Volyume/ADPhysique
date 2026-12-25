@@ -75,6 +75,7 @@ import { musclesTrained } from '../lib/shareCard/musclesTrained';
 import { BODY_FIGURE } from '../components/BodyDiagramHeatmap';
 import usePhotoSuppression from '../hooks/usePhotoSuppression';
 import useRaisedSafety from '../hooks/useRaisedSafety';
+import useWeightReadOff from '../hooks/useWeightReadOff';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import LookStrengthSlider from '../components/share/LookStrengthSlider';
 import VideoTrimBar from '../components/share/VideoTrimBar';
@@ -410,6 +411,10 @@ export default function ShareCardScreen({ navigation, route }) {
     prList = null,
     milestoneData = null,
     weeklyRecapData = null,
+    // The weekly share (weekShare.js weekCardData): workouts, sets, lifts and muscles, never a body or food figure.
+    weekData = null,
+    // false from the weekly review: its recap does not offer the "Weight progress" switch, which starts off.
+    weightSwitch = true,
     // The week's standout lift (src/lib/bestLift.js), or null. Featured on the
     // recap card.
     bestLift = null,
@@ -437,7 +442,8 @@ export default function ShareCardScreen({ navigation, route }) {
   // Founder ruling 24 Dec 2026: a concerning Wellbeing check score suppresses this card as an open flag does. Read here,
   // not in the shared photo gate, whose other surfaces keep their own rule.
   const { scoffHeld } = useRaisedSafety();
-  const suppress = suppressParam || suppressedLive || scoffHeld;
+  const weightReadOff = useWeightReadOff(); // pregnant or postnatal (bodyAnswers.js)
+  const suppress = suppressParam || suppressedLive || scoffHeld || weightReadOff;
   // Read after an await (a video share that finishes after the gate closed
   // is never handed on).
   const suppressRef = useRef(suppress);
@@ -448,7 +454,7 @@ export default function ShareCardScreen({ navigation, route }) {
   // passes prData only and opens as a PR card. The weekly recap is its own
   // entry point (the "great week" CTA on the coach screen).
   const [cardType, setCardType] = useState(
-    sessionData ? 'session' : prData ? 'pr' : milestoneData ? 'milestone' : weeklyRecapData ? 'weekly' : 'session',
+    sessionData ? 'session' : prData ? 'pr' : milestoneData ? 'milestone' : weekData ? 'week' : weeklyRecapData ? 'weekly' : 'session',
   );
   // Story-first default (D109-1, Campaign 30): the story composition is now a
   // first-class layout on every card type (safe zones, balanced content), and
@@ -493,6 +499,9 @@ export default function ShareCardScreen({ navigation, route }) {
   const [showProgress, setShowProgress] = useState(false);
   // The best-lift feature is opt-in too (also force-stripped under suppress).
   const [showBestLift, setShowBestLift] = useState(true);
+  // The weekly share's own two switches, on every time it is opened.
+  const [showWeekLifts, setShowWeekLifts] = useState(true);
+  const [showWeekMuscles, setShowWeekMuscles] = useState(true);
   // The one large number on a workout's card: the total lifted, the lifts
   // with a new best, or the working sets.
   const [mainNumber, setMainNumber] = useState('total');
@@ -751,7 +760,7 @@ export default function ShareCardScreen({ navigation, route }) {
   // posted as, and the params to hand over. A session needs the workout id
   // the payload builder reads on the other side, so a caller that did not
   // pass one simply does not offer the action rather than offering a dead
-  // one. `weekly` and `beforeAfter` are never offered (SD-04).
+  // one. `week`, `weekly` and `beforeAfter` are never offered (SD-04).
   const communityKind = (cardType === 'pr' && prs.length) ? 'pr'
     : (cardType === 'milestone' && milestoneData) ? 'milestone'
       : (isWorkout && workoutId) ? 'session' : null;
@@ -914,6 +923,19 @@ export default function ShareCardScreen({ navigation, route }) {
         ...recap, stickerStyle, showDate, date: recap.dateFormatted, photoLook, photoLookStrength, theme: shareTheme,
       };
     }
+    if (forType === 'week') {
+      const w = weekData || {};
+      const muscleList = showWeekMuscles ? (w.muscles || []) : [];
+      // A lift's weight is a number, so the safety gate takes it off here as it does on the weekly recap.
+      const lifts = showWeekLifts && !suppress ? (w.lifts || []) : [];
+      return {
+        cardType: 'week', stickerStyle, isSquare, showDate, photoLook, photoLookStrength, theme: shareTheme,
+        title: 'My week', range: w.range || '', done: w.done || 0, doneLabel: w.doneLabel || '', sets: w.sets || 0,
+        newBests: lifts.length ? (w.newBests || 0) : 0,
+        topLifts: lifts.map((l) => ({ ...l, weight: loadIn(l.weight, units) })),
+        muscles: muscleList, muscleCount: muscleList.length, figure: BODY_FIGURE, units,
+      };
+    }
     if (isMilestone) {
       const m = milestoneData || {};
       return {
@@ -979,7 +1001,7 @@ export default function ShareCardScreen({ navigation, route }) {
       previousBest: p.previousBest ? loadIn(p.previousBest, units) : '',
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSquare, showDate, showVolume, showPlanName, showPRWeight, showPrevBest, showProgress, showBestLift, suppress, units, bodyWeightUnits, sessionData, prData, prs, selectedPrIndex, milestoneData, weeklyRecapData, trainingPhase, bestLift, chosenLifts, chosenHighlights, photoLook, photoLookStrength, shareTheme, mainNumber, stickerStyle, muscles]);
+  }, [isSquare, showDate, showVolume, showPlanName, showPRWeight, showPrevBest, showProgress, showBestLift, suppress, units, bodyWeightUnits, sessionData, prData, prs, selectedPrIndex, milestoneData, weeklyRecapData, weekData, showWeekLifts, showWeekMuscles, trainingPhase, bestLift, chosenLifts, chosenHighlights, photoLook, photoLookStrength, shareTheme, mainNumber, stickerStyle, muscles]);
 
   // The selected card's params: the per-type build plus the chosen aspect
   // preset (the renderer's cardHeight/draw both key off params.aspect), and
@@ -1106,8 +1128,9 @@ export default function ShareCardScreen({ navigation, route }) {
     sessionData && prs.length > 1 && { type: 'records', label: 'All PRs' },
     (prData || prs.length) && { type: 'pr', label: 'New PR' },
     milestoneData && { type: 'milestone', label: 'Milestone' },
+    weekData && { type: 'week', label: 'My week' },
     weeklyRecapData && { type: 'weekly', label: 'Weekly' },
-  ].filter(Boolean), [sessionData, prData, prs.length, milestoneData, weeklyRecapData, muscles.length]);
+  ].filter(Boolean), [sessionData, prData, prs.length, milestoneData, weekData, weeklyRecapData, muscles.length]);
   // The design last shared, once this workout is known to have it, unless one
   // was chosen since or a video (whose own set leads) came in.
   useEffect(() => {
@@ -2281,7 +2304,7 @@ export default function ShareCardScreen({ navigation, route }) {
     // audience = 'external' (the OS share sheet). Never blocks the share.
     const shareSurface = video ? 'clip'
       : isWorkout ? 'workout'
-        : cardType === 'weekly' ? 'week'
+        : (cardType === 'weekly' || cardType === 'week') ? 'week'
           : cardType === 'pr' ? 'pr' : 'other';
     const trackShare = (event) => {
       try { trackNow(event, { surface: shareSurface, audience: 'external' }); } catch (_) { /* telemetry never blocks sharing */ }
@@ -2447,8 +2470,10 @@ export default function ShareCardScreen({ navigation, route }) {
     (isSession || (cardType === 'muscles' && !isSticker) || (cardType === 'records' && isSticker)) && (!isSticker || stickerToggles.volume) && { label: 'Total weight lifted', value: showVolume, onChange: choose.showVolume },
     (cardType === 'pr' || (cardType === 'records' && !isSticker)) && { label: 'PR weight', value: showPRWeight, onChange: choose.showPRWeight },
     cardType === 'pr' && { label: 'Previous best', value: showPrevBest, onChange: choose.showPrevBest },
-    isWeekly && !suppress && (!isSticker || stickerToggles.progress) && { label: 'Weight progress', value: showProgress, onChange: setShowProgress },
+    isWeekly && weightSwitch && !suppress && (!isSticker || stickerToggles.progress) && { label: 'Weight progress', value: showProgress, onChange: setShowProgress },
     isWeekly && !suppress && !!bestLift && (!isSticker || stickerToggles.best) && { label: 'Best lift of the week', value: showBestLift, onChange: choose.showBestLift },
+    cardType === 'week' && !suppress && (weekData?.lifts || []).length > 0 && { label: 'Lifts', value: showWeekLifts, onChange: setShowWeekLifts },
+    cardType === 'week' && (weekData?.muscles || []).length > 0 && { label: 'Muscles trained', value: showWeekMuscles, onChange: setShowWeekMuscles },
   ].filter(Boolean);
   // While the share's video is being made, nothing that changes what is
   // shared can be changed (audit item 2): every such control is disabled,

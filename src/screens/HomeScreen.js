@@ -108,6 +108,7 @@ import { localWeekStartMs, localDayKey, todayLocalKey } from '../lib/dayKey';
 import useLocalDayChange from '../hooks/useLocalDayChange';
 import { shouldReloadHomeOnResume } from '../lib/home/homeReload';
 import { nutritionPhaseLabel } from '../lib/nutritionEngine';
+import { pregnancyIn } from '../lib/bodyAnswers';
 import { goalNamed, readDeficitHold } from '../lib/deficitHold';
 import { readRemainingToday, raiseRemaining } from '../lib/food/remainingToday';
 import useHeldWhileCovered from '../hooks/useHeldWhileCovered';
@@ -908,6 +909,8 @@ export default function HomeScreen({ navigation, route }) {
         // failed read or the unknown state; calm alone leaves them, as the
         // calm promise about numbers requires. Narrower than edFlagOpen above.
         weightFiguresWithheld: withholdsWeightFigures(safety),
+        // Pregnant or postnatal (bodyAnswers.js): no weigh-in is asked for, counted or carried in, as under an open flag.
+        ...(pregnancyIn(useAppStore.getState()) ? { edFlagOpen: true, weightFiguresWithheld: true } : {}),
         completedSessions,
         everCheckedIn,
         checkedInThisWeek: realCheckins.some((c) => Number(c.weekStart) === weekStartMs),

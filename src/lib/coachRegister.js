@@ -293,8 +293,8 @@ export function buildRegisteredCoachResponse({
   const base = buildCoachResponse(args);
   const register = resolveRegister({ coachTone, experienceLevel, trainingAgeYears });
 
-  // Register-blind paths: suppression, no output, or supportive resolved.
-  if (base.suppressed || !args.output || register !== 'precise') {
+  // Register-blind paths: suppression, no output, a review that did not read the weight, or supportive resolved.
+  if (base.suppressed || !args.output || args.output.weightReadOff === true || register !== 'precise') {
     return { ...base, register: 'supportive' };
   }
 

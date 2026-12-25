@@ -10,6 +10,7 @@ import {
   answerOf, keepScoffScore, laterAnswer, mergeScoffScore, noteCheckAnswered, noteProfileWriteStarting, profileWriteCount,
   restoreMissingScoffScore, withAnswer,
 } from '../lib/scoffScoreRaise';
+import { keepBodyAnswers, pregnancyOf } from '../lib/bodyAnswers';
 import { currentEpoch, isEpochCurrent } from '../lib/accountEpoch';
 import { isSignOutWiping } from '../lib/sync/signOutGuard';
 
@@ -334,6 +335,16 @@ async function _hydrateProfileTimestamps(userId) {
 // the pref's key is on the device-only exclude list, or when the
 // sync module errors out (offline, transient network failure, the
 // queue will catch up on the next foreground).
+// A pregnancy answer that arrived from another copy does what giving it in Settings does: the target is looked at again
+// (App.js listens) and the weigh-in reminders are laid again.
+function followBodyAnswer(userId, before, after) {
+  if (pregnancyOf(before) === pregnancyOf(after)) return;
+  /* eslint-disable global-require */
+  try { require('../lib/targetInputsSignal').noteTargetInputsChanged(userId); } catch (_) { /* the next launch looks */ }
+  try { require('../lib/notifications/scheduler').relayWeighInFromPrefs().catch(() => {}); } catch (_) { /* the next launch lays them */ }
+  /* eslint-enable global-require */
+}
+
 function pushPrefSoon(supabaseUid, key, value) {
   if (!supabaseUid || !key) return;
   setTimeout(() => {
@@ -475,8 +486,14 @@ const useAppStore = create((rawSet, get, _api, set = profileGuardedSet(rawSet)) 
   // session, so profile edits (name, units, training fields) survive a
   // device swap.
   // `screener`: the Wellbeing check's own save, whose answer stands whatever was held before.
-  saveLocalProfile: async (userId, given, { screener = false } = {}) => {
-    const profile = !screener && get().userProfileOwnerId === userId ? keepScoffScore(get().userProfile, given) : given;
+  saveLocalProfile: async (userId, asked, { screener = false } = {}) => {
+    // A save made while the profile is still to be read carries no answer, and must not pass for one that was read.
+    const held = get().userProfile;
+    const unread = held ? held.bodyAnswersUnread && get().userProfileOwnerId === userId : get().profileReadPending;
+    const given = unread && !Number.isFinite(asked?.pregnancyAnswerAt) ? { ...asked, bodyAnswersUnread: true } : asked;
+    // The later body answers stand too (bodyAnswers.js): this save may be built on a profile read before one was given.
+    const own = get().userProfileOwnerId === userId ? keepBodyAnswers(get().userProfile, given) : given;
+    const profile = !screener && get().userProfileOwnerId === userId ? keepScoffScore(get().userProfile, own) : own;
     const apply = (s) => ({ userProfile: profile, userProfileOwnerId: ownerAfterMerge(s, userId), _profileBlobRebuilt: false });
     noteProfileWriteStarting();
     if (screener) { // in the store at once, so nothing that starts from here on carries the older score
@@ -508,6 +525,74 @@ const useAppStore = create((rawSet, get, _api, set = profileGuardedSet(rawSet)) 
         syncAll({ userId: sess.user.id, localUserId: userId, triggeredBy: 'write' }).catch(() => {});
       }
     } catch (_) {}
+  },
+
+  // The later body answers of the cloud's saved profile (JSON), in this phone's own copy: store, then disk. The profile
+  // keeps its edit time, as with a score put back (scoffScoreRaise.js).
+  // The read of the signed-in person's profile has begun and none is held yet, or it failed (bodyAnswers.js pregnancyIn).
+  profileReadPending: false,
+  // The account known to have no saved profile anywhere: just created, or looked for in the cloud and not there.
+  savedProfileAbsentFor: null,
+  // Marks the read as begun, before anything can act on "no answer". An account made in the last minute has nothing saved; a
+  // phone clock that puts the sign-up in the future proves nothing, so that one is looked for like any other.
+  awaitSavedProfile: (userId, { createdAt = null } = {}) => {
+    const { userProfile, userProfileOwnerId, savedProfileAbsentFor } = get();
+    if (!userId || (userProfile && userProfileOwnerId === userId) || savedProfileAbsentFor === userId) return;
+    const ageMs = createdAt ? Date.now() - new Date(createdAt).getTime() : NaN;
+    const justMade = ageMs >= 0 && ageMs < 60_000;
+    rawSet({ profileReadPending: !justMade, savedProfileAbsentFor: justMade ? userId : null });
+  },
+  // Whether the cloud holds a saved profile at all (its key, not its contents), so set-up need not wait for the first pull.
+  // A read that fails leaves the wait as it is.
+  lookForSavedProfile: async (userId) => {
+    if (get().savedProfileAbsentFor === userId) return;
+    const epoch = currentEpoch();
+    let timer;
+    try {
+      // eslint-disable-next-line global-require
+      const sb = require('../lib/supabase').getSupabaseClient();
+      const key = PROFILE_KEY_PFX + userId;
+      const { data, error } = await Promise.race([
+        sb.from('user_prefs').select('key').eq('user_id', userId).in('key', [key]),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), 10_000); }),
+      ]);
+      if (error || !Array.isArray(data) || data.length || !isEpochCurrent(epoch)) return;
+      await get().noSavedBodyAnswers(userId);
+    } catch (_) { /* not known: still waiting */ } finally { clearTimeout(timer); }
+  },
+  takeBodyAnswers: async (userId, json) => {
+    let theirs = null;
+    try { theirs = JSON.parse(json); } catch (_) { return; }
+    await get().changeOwnProfile(userId, (mine) => keepBodyAnswers(theirs, mine));
+  },
+  // The cloud was read and holds no saved profile, so there is no answer still to come (bodyAnswers.js).
+  noSavedBodyAnswers: (userId) => get().changeOwnProfile(userId, (mine) => {
+    if (!mine.bodyAnswersUnread) return mine;
+    const read = { ...mine };
+    delete read.bodyAnswersUnread;
+    return read;
+  }).then(() => { if (get().user?.id === userId) rawSet({ profileReadPending: false, savedProfileAbsentFor: userId }); }),
+  changeOwnProfile: async (userId, change) => {
+    const epoch = currentEpoch();
+    const gone = () => !isEpochCurrent(epoch) || isSignOutWiping();
+    const { userProfile: before, userProfileOwnerId } = get();
+    if (gone() || !userId) return;
+    if (before && userProfileOwnerId === userId) {
+      const after = change(before);
+      if (after === before) return;
+      rawSet({ userProfile: after });
+      noteProfileWriteStarting();
+      try { await AsyncStorage.setItem(PROFILE_KEY_PFX + userId, JSON.stringify(after)); } catch (_) { /* the store holds it */ }
+      followBodyAnswer(userId, before, after);
+      return;
+    }
+    try {
+      const saved = JSON.parse(await AsyncStorage.getItem(PROFILE_KEY_PFX + userId));
+      const after = saved && change(saved);
+      if (!after || after === saved || gone()) return;
+      noteProfileWriteStarting();
+      await AsyncStorage.setItem(PROFILE_KEY_PFX + userId, JSON.stringify(after));
+    } catch (_) { /* nothing saved here to change */ }
   },
 
   // Bring the signed-in person's Wellbeing check score to the answer that stands between their profile and their body
@@ -1035,7 +1120,8 @@ const useAppStore = create((rawSet, get, _api, set = profileGuardedSet(rawSet)) 
     // Same fields as the start-up hydration in RootNavigator.
     // eslint-disable-next-line global-require
     const pulled = require('../lib/coachingGoals').migrateProfileGoals(saved);
-    const profile = get().userProfileOwnerId === userId ? mergeScoffScore(get().userProfile, pulled, edited) : pulled;
+    const before = get().userProfileOwnerId === userId ? get().userProfile : null;
+    const profile = before ? keepBodyAnswers(before, mergeScoffScore(before, pulled, edited)) : pulled;
     const gymUnit = gymUnitOfProfile(profile);
     rawSet({ // the answer that stands is already chosen, and another phone's counts
       userProfile: profile,
@@ -1047,6 +1133,7 @@ const useAppStore = create((rawSet, get, _api, set = profileGuardedSet(rawSet)) 
       bodyWeightUnits: profile?.bodyWeightUnits || get().bodyWeightUnits,
     });
     restoreMissingScoffScore(userId);
+    followBodyAnswer(userId, before, profile);
   },
 
   markDataPulled: () => set(s => ({ dataPulledVersion: s.dataPulledVersion + 1 })),
@@ -1299,6 +1386,7 @@ const useAppStore = create((rawSet, get, _api, set = profileGuardedSet(rawSet)) 
     // assured cloud sync). Callers in the sign-in path (RootNavigator
     // onAuthStateChange) intentionally don't await, they kicked off
     // the function and let it finish on its own.
+    const lookedForProfile = get().lookForSavedProfile(supabaseUserId);
     let cloudData = null;
     try {
       // eslint-disable-next-line global-require
@@ -1403,6 +1491,8 @@ const useAppStore = create((rawSet, get, _api, set = profileGuardedSet(rawSet)) 
         });
       }
     }
+    if (!saved && !get().userProfile) await lookedForProfile;
+    if (staleUid()) return;
     if (!saved && !get().userProfile) {
       const profile = {
         firstName: cloudData.first_name ?? null,
@@ -1428,6 +1518,8 @@ const useAppStore = create((rawSet, get, _api, set = profileGuardedSet(rawSet)) 
         // migrate_094). Redundant with the user_body_profile pull, so sex
         // survives even if that row is missing. Only accept the enforced values.
         ...(cloudData.sex === 'male' || cloudData.sex === 'female' ? { sex: cloudData.sex } : {}),
+        // The saved profile, with any body answer in it, has not come down yet (bodyAnswers.js: unknown holds).
+        ...(get().savedProfileAbsentFor === supabaseUserId ? {} : { bodyAnswersUnread: true }),
       };
       // C6 F4 (D97): a MACHINE-REBUILT blob - deliberately unstamped, and
       // flagged so the pref push skips it until a real user write lands.
@@ -2700,7 +2792,9 @@ const useAppStore = create((rawSet, get, _api, set = profileGuardedSet(rawSet)) 
   setCalorieBank: async (bank) => {
     const { user, userProfile } = get();
     if (!user?.id) return;
-    const updated = { ...(userProfile || {}), calorieBank: bank ?? null };
+    const updated = {
+      ...(userProfile || (get().profileReadPending ? { bodyAnswersUnread: true } : {})), calorieBank: bank ?? null,
+    };
     const key = PROFILE_KEY_PFX + user.id;
     const value = JSON.stringify(updated);
     try { await AsyncStorage.setItem(key, value); } catch (_) {}

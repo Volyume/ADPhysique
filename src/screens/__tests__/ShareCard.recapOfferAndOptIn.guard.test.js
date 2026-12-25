@@ -25,10 +25,16 @@ describe('the recap offer and the opt-in (D228 item 3)', () => {
     expect(COACH).toContain('const shown = reviewShown(output, deficitHeld);');
     expect(COACH).toContain('const greatWeek = isGreatWeek(shown).great && !edPatternOpen && !calmMode && !safety.suppressed;');
     expect(COACH).toContain('const safety = useSafetyState(user?.id);');
-    expect(COACH).toContain('{greatWeek ? (');
+    // RE-PINNED 25 Dec 2026 (the weekly share): the offer is a row of the "Share this week" sheet, on the same condition.
+    expect(COACH).toContain('onShareRecap={greatWeek ? handleShareWeek : undefined}');
+    expect(COACH.match(/handleShareWeek\b/g)).toHaveLength(3); // its definition, its error log and that row
   });
   test('the tap carries the body-weight unit', () => {
     expect(COACH).toMatch(/bodyWeightUnits: bodyWeightUnits \|\| 'st',\n\s+suppress: edPatternOpen \|\| calmMode,/);
+  });
+  test('from the weekly review the weight-progress toggle is not offered at all (lead ruling, 25 Dec 2026)', () => {
+    expect(COACH).toMatch(/weeklyRecapData: [\s\S]{0,300}weightSwitch: false,/);
+    expect(SHARE).toMatch(/isWeekly && weightSwitch && [^\n]*label: 'Weight progress'/);
   });
   test('the weight-progress toggle starts off', () => {
     expect(SHARE).toContain('const [showProgress, setShowProgress] = useState(false);');

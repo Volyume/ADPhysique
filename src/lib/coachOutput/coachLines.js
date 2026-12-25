@@ -26,15 +26,15 @@ const kcal = (v, energyUnit) => formatEnergy(v, energyUnit, { withUnit: true });
  * The one gate for every line here that speaks of body weight, calories or
  * rates. It composes the gates that already exist and adds nothing of its own:
  * calm mode, a positive screener, an open flag, a failed or unsettled read
- * (withholdsFiguresWiderChain), this week's own held decision, and under 18 or
- * under a BMI of 18.5 (deficitHoldReason). Fails closed on no safety state.
+ * (withholdsFiguresWiderChain), this week's own held decision, and under 18,
+ * under a BMI of 18.5, or pregnant or postnatal (deficitHoldReason). Fails closed on no safety state.
  */
 export function coachFiguresWithheld({
   safety = null, edPatternOpen = false, calmMode = false, scoffPositive = false,
-  ageYears = null, heightCm = null, weightKg = null,
+  ageYears = null, heightCm = null, weightKg = null, pregnancy = null,
 } = {}) {
   return withholdsFiguresWiderChain(safety) || !!edPatternOpen || !!calmMode || !!scoffPositive
-    || deficitHoldReason({ ageYears, heightCm, weightKg }) !== null;
+    || deficitHoldReason({ ageYears, heightCm, weightKg, pregnancy }) !== null;
 }
 
 /** A review the safety system has spoken on: its own words lead, untouched. */

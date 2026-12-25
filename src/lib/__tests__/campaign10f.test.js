@@ -110,7 +110,7 @@ describe('the rate shown as evidence is the rate the decision used', () => {
 
   test('it follows the existing fallback: robust when available, plain rate otherwise', () => {
     const src = read('lib/weeklyCoach.js');
-    expect(src).toMatch(/const decisionRatePct = robustRatePct != null \? robustRatePct : actualRatePct;/);
+    expect(src).toMatch(/const decisionRatePct = weightReadOff \? null : \(robustRatePct != null \? robustRatePct : actualRatePct\);/);
     // coachingRatePct is derived from decisionRatePct, so it inherits it.
     expect(src.indexOf('const decisionRatePct')).toBeLessThan(src.indexOf('const coachingRatePct'));
   });

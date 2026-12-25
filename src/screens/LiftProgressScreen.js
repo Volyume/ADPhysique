@@ -173,7 +173,8 @@ export default function LiftProgressScreen({ navigation, route }) {
   // built on a body-weight ratio, so calm mode softens it too. Calm joins the
   // tier above for this card only: no body-weight figure, no ratio; the level
   // word and the distance in the lift's own unit stay.
-  const withholdStanding = withholdWeight || !!safety?.calm;
+  // Pregnant or postnatal (bodyAnswers.js): the same, as the weight is not read.
+  const withholdStanding = withholdWeight || !!safety?.calm || !!safety?.weightReadOff;
   const [rows, setRows] = useState([]);
   const [bodyWeight, setBodyWeight] = useState(null);
   const [strengthLevels, setStrengthLevels] = useState({});

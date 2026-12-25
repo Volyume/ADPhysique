@@ -56,7 +56,7 @@ function setLoad(set, lift, units) {
 }
 
 /** "60 kg x 10, 10, 9; 55 kg x 8": sets in the order done, one load named once. */
-function setsText(sets, lift, units) {
+export function setsText(sets, lift, units) {
   const type = lift.exerciseType || 'weight_reps';
   if (type === 'duration' || type === 'distance') {
     return sets.map((s) => plain(formatLoggedSet(s, units, type).text).replace(' · ', ' in ')).join(', ');

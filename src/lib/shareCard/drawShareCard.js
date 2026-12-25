@@ -1759,6 +1759,69 @@ function drawWeeklyRecap(canvas, Skia, W, H, p, s, font, wordmark) {
   return composeCard(canvas, Skia, W, H, s, p, drawHead, drawBody, font, wordmark);
 }
 
+// ── the week ──────────────────────────────────────────────────────────────────
+
+// The weekly share (founder 24-25 Dec 2026): the workouts done as the hero, the sets, the lifts that moved (or the
+// week's top lifts) and the muscles trained. Its facts come from weekShare.js weekCardData, which is given no body
+// weight, food or check-in input, so there is none here to draw. With no photo the app's figure, its trained muscles lit,
+// stands beside the hero; the most trained muscles are named in one line under the lifts.
+const WEEK_LINE_MUSCLES = 4;
+function weekStats(p) {
+  const stats = [{ label: p.sets === 1 ? 'Working set' : 'Working sets', value: String(p.sets || 0) }];
+  if (p.muscleCount > 0) stats.push({ label: p.muscleCount === 1 ? 'Muscle trained' : 'Muscles trained', value: String(p.muscleCount) });
+  if (p.newBests > 0) stats.push({ label: p.newBests === 1 ? 'Lift that moved' : 'Lifts that moved', value: String(p.newBests), wrap: true });
+  return stats;
+}
+
+function weekParts(Skia, W, p, s, font) {
+  const pad = Math.round(W * 0.074);
+  const cw = W - pad * 2;
+  const z = cardSizes(bodyFormat(p), hasPhoto());
+  const muscles = (p.muscles || []).filter((m) => m && m.sets > 0);
+  const drawHead = (cv, y, compact) => {
+    const by = drawOverlineRow(cv, Skia, pad, cw, y, p.showDate ? p.range : '', '', z.overline, s, font);
+    const ty = drawTitle(cv, Skia, pad, cw, by, p.title || 'My week', z.title, compact ? 1 : 2, s, font);
+    return drawQuote(cv, Skia, pad, cw, ty, p.quote, z.quote, z.overline, s, font);
+  };
+  const figure = hasPhoto() || !muscles.length ? null : p.figure;
+  // The week has one section more than a workout, so a tall card starts closer set and opens out with what is left.
+  const tight = bodyFormat(p) === 'story' && !hasPhoto() ? 0.62 : 1;
+  const bodyWith = (lifts) => (cv, y, scale, air = 1) => {
+    const gap = Math.round(z.gap * tight * air * s);
+    const figH = Math.round(z.hero * 1.5 * scale * s);
+    const figW = figure ? figureWidth(figure, figH) : 0;
+    if (figure) drawFigure(cv, Skia, pad + cw - figW, y, figH, figure, muscles);
+    let by = drawHero(cv, Skia, pad, cw - figW, y, [{ t: String(p.done || 0), ratio: 1 }], p.doneLabel || 'Workouts done', Math.round(z.hero * scale), z.heroCap, p.isSquare, s, font);
+    if (figure) by = Math.max(by, y + figH);
+    by = drawRule(cv, Skia, pad, cw, by + gap, s) + gap;
+    by = drawStatRow(cv, Skia, pad, cw, by, weekStats(p), z.statVal, z.statCap, s, font);
+    if (lifts.length) by = drawRule(cv, Skia, pad, cw, by + gap, s) + gap;
+    const many = lifts.length > 1;
+    const label = p.newBests > 0 ? (p.newBests > 1 ? 'LIFTS THAT MOVED' : 'LIFT THAT MOVED') : many ? 'TOP LIFTS' : 'TOP LIFT';
+    lifts.forEach((lift, i) => {
+      by = drawLiftRow(cv, Skia, pad, cw, i > 0 ? by + Math.round(gap * 0.6) : by, i > 0 ? '' : label, '', lift.exerciseName || 'Lift', setString(lift.weight, lift.reps, p.units || 'kg'), z.overline, z.liftName, z.liftVal, s, font);
+    });
+    if (!muscles.length) return by;
+    by = drawRule(cv, Skia, pad, cw, by + gap, s) + gap;
+    return drawParagraph(cv, Skia, pad, cw, by, `Most sets: ${muscles.slice(0, WEEK_LINE_MUSCLES).map((m) => `${m.name} ${m.sets}`).join(', ')}`, z.heroCap - 2, 2, s, font);
+  };
+  return { drawHead, bodyWith, lifts: sessionLifts(p) };
+}
+
+// As many of the lifts as the format has room for, decided at the 1080 design width as sessionLiftCount is, so the
+// preview and the saved image agree.
+function weekLiftCount(Skia, typefaces, wordmark, p) {
+  const W = 1080;
+  const H = cardHeight(W, p.isSquare, p.aspect, p.fullAspect);
+  const { drawHead, bodyWith, lifts } = weekParts(Skia, W, p, 1, makeFonts(Skia, typefaces, 1));
+  return liftsThatFit(W, H, 1, p, drawHead, bodyWith, lifts, wordmark);
+}
+
+function drawWeek(canvas, Skia, W, H, p, s, font, wordmark, liftCount) {
+  const { drawHead, bodyWith, lifts } = weekParts(Skia, W, p, s, font);
+  return composeCard(canvas, Skia, W, H, s, p, drawHead, bodyWith(lifts.slice(0, liftCount)), font, wordmark);
+}
+
 // ── before/after progress card (progress-photos §3.8; S1/S2) ──────────────────
 //
 // The cells clip with CLIP_INTERSECT (defined with drawBackground above).
@@ -1994,6 +2057,7 @@ export function drawShareCard(canvas, {
     if (params.cardType === 'pr') frame = drawPR(canvas, Skia, W, H, p, s, font, wordmark);
     else if (params.cardType === 'milestone') frame = drawMilestone(canvas, Skia, W, H, p, s, font, wordmark);
     else if (params.cardType === 'weekly') frame = drawWeeklyRecap(canvas, Skia, W, H, p, s, font, wordmark);
+    else if (params.cardType === 'week') frame = drawWeek(canvas, Skia, W, H, p, s, font, wordmark, weekLiftCount(Skia, typefaces, wordmark, p));
     else if (params.cardType === 'muscles') frame = drawMuscles(canvas, Skia, W, H, p, s, font, wordmark);
     else if (params.cardType === 'records') frame = drawRecords(canvas, Skia, W, H, p, s, font, wordmark, recordCount(Skia, typefaces, wordmark, p));
     else if (params.cardType === 'beforeAfter') frame = drawBeforeAfter(canvas, Skia, W, H, p, s, font, wordmark, photos);
@@ -2125,6 +2189,9 @@ function stickerContentFor(cardType, p) {
       return { title: p.tierLabel || '', label: String(stats[0].label || ''), runs: [{ t: String(stats[0].value), ratio: 1 }] };
     }
     return null;
+  }
+  if (cardType === 'week') {
+    return p.done > 0 ? { title: p.title || 'My week', label: p.doneLabel || 'Workouts done', runs: [{ t: String(p.done), ratio: 1 }], stats: weekStats(p) } : null;
   }
   if (cardType === 'beforeAfter') {
     if (!p.elapsedLabel) return null;

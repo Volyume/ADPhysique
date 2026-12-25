@@ -278,6 +278,13 @@ describe('4: under Sticker, only what changes the sticker', () => {
     expect(toggle(tree, 'Weight progress').props.value).toBe(true);
   });
 
+  test('opened from the weekly review (weightSwitch false), Weight progress is never offered', async () => {
+    const tree = await mount({ weeklyRecapData: WEEK('mild_cut', -0.6), bestLift: BEST, weightSwitch: false });
+    expect(toggles(tree)).toEqual(['Date', 'Best lift of the week']);
+    await format(tree, 'Sticker');
+    expect(toggles(tree)).toEqual(['Best lift of the week']);
+  });
+
   test('a weekly bulk week: Weight progress never changes the hero, so it goes under Sticker; Best lift of the week stays', async () => {
     const tree = await mount({ weeklyRecapData: WEEK('mod_bulk', 0.3), bestLift: BEST });
     await format(tree, 'Sticker');

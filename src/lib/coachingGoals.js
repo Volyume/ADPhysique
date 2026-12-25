@@ -369,6 +369,7 @@ export function buildNutritionEngineInputs({
   trainingGoal = null,
   proteinApproach = null,
   experience = null,
+  pregnancy = null,
 }) {
   // Range-guard body fat the same way the onboarding wizard does, so a corrupt
   // or fat-fingered reading can't flip the BMR formula or poison protein. A
@@ -399,6 +400,7 @@ export function buildNutritionEngineInputs({
     trainingGoal,
     proteinApproach,
     experienceLevel: experience ?? 'intermediate',
+    ...(pregnancy ? { pregnancy } : {}),
   };
 }
 

@@ -74,6 +74,7 @@ import usePhotoSuppression from '../hooks/usePhotoSuppression';
 import useRaisedSafety from '../hooks/useRaisedSafety';
 import useDeficitHold from '../hooks/useDeficitHold';
 import { goalNamed } from '../lib/deficitHold';
+import useWeightReadOff from '../hooks/useWeightReadOff';
 import {
   logBodyMetric, updateBodyMetric, deleteBodyMetric, getBodyMetricLog, getMorningWeights,
   getOpenEdPatternFlag, getWorkoutSetsSince, getExerciseLookup, updateMorningWeightById,
@@ -338,8 +339,11 @@ export default function BodyMetricsScreen() {
   // F-103: the Progress photos door follows the Coach row's law, hidden
   // under calm mode or an open ED flag. FAIL CLOSED: only an explicit false
   // from the shared gate shows it, so a pending or failed read keeps it shut.
+  const weightReadOff = useWeightReadOff();
   const photosSuppressed = usePhotoSuppression(user?.id);
-  const raised = useRaisedSafety(user?.id);
+  const liveRaise = useRaisedSafety(user?.id);
+  // Pregnant or postnatal (bodyAnswers.js) withholds here exactly as an open flag does; the line shown names no reason.
+  const raised = { ...liveRaise, edFlag: liveRaise.edFlag || weightReadOff, scoffHeld: liveRaise.scoffHeld || weightReadOff };
   const bwu = bodyWeightUnits || 'st';
   // Tape measurements: inches for stone and pounds, centimetres for kg (stored in cm).
   const lengthUnit = lengthUnitFor(bwu);

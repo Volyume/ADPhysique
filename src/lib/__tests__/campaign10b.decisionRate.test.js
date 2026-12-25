@@ -107,7 +107,7 @@ describe('the nutrition policy around the rate is untouched', () => {
     const src = read();
     // The rapid-loss flag reads actualRatePct; the robust read feeds only
     // the decision. Both are now normalised, neither is merged.
-    expect(src).toMatch(/const decisionRatePct = robustRatePct != null \? robustRatePct : actualRatePct;/);
+    expect(src).toMatch(/const decisionRatePct = weightReadOff \? null : \(robustRatePct != null \? robustRatePct : actualRatePct\);/);
     expect(src).toMatch(/rapidWeightLossFlag = !!\(/);
   });
 });

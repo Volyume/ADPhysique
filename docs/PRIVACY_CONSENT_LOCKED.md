@@ -50,7 +50,9 @@ exactly this text into the consent audit trail. Revised 2026-12-23
 (founder ruling D257): the tick box is removed. The agreement sentence,
 unchanged, now sits in a fixed footer above one button, "Agree and
 continue", which is always on screen; `CONSENT_VERSION = '2026-12-23'`.
-No sentence of the consent text changed.**
+No sentence of the consent text changed. Revised 2026-12-25: two lines
+added to the list (the pregnancy and weight-loss medicine answers), no
+existing sentence changed; `CONSENT_VERSION = '2026-12-25'`.**
 Locked copy:
 
 > **Health and nutrition data consent**
@@ -67,6 +69,10 @@ Locked copy:
 > - Your weekly check-ins, including energy, recovery, and how you
 >   feel
 > - The screening questions you answer about eating habits
+> - Whether you are pregnant or have recently given birth, if you
+>   choose to say
+> - Whether you take a prescribed weight-loss medicine, if you choose
+>   to say
 > - Progress photos you choose to take, plus photo quality, result
 >   confidence, leanness band, Volyume Score and progress change when
 >   you use photo analysis

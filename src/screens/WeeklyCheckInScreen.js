@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import useAppStore from '../store/useAppStore';
+import { pregnancyIn } from '../lib/bodyAnswers';
 import { useShallow } from 'zustand/react/shallow';
 import { formatBodyWeightShort } from '../lib/units';
 import { computeEWMA, getLatestEwma, getEwmaSevenDaysAgo } from '../lib/weeklyCoach';
@@ -414,10 +415,13 @@ export default function WeeklyCheckInScreen({ navigation }) {
   // does NOT join `withholdWeight`, which also drops the food question: that answer feeds the safety detector, so a
   // person whose score is concerning is still asked it (with no calorie figure beside it).
   const scoreWithheld = safety.scoffPositive === true;
-  const quiet = safety.suppressed || scoreWithheld;
+  // Pregnant or postnatal (bodyAnswers.js): the same for the weight read, and for the same reason not in `withholdWeight`.
+  const weightReadOff = safety.weightReadOff === true;
+  const pregnancyNow = useAppStore(pregnancyIn);
+  const quiet = safety.suppressed || scoreWithheld || weightReadOff;
   const withholdWeight = withholdsWeightFigures(safety);
-  const withholdTrend = withholdWeight || scoreWithheld;
-  const scanHidden = photoScanSuppressed || scoreWithheld;
+  const withholdTrend = withholdWeight || scoreWithheld || weightReadOff;
+  const scanHidden = photoScanSuppressed || scoreWithheld || weightReadOff;
   const [scanEvidencePacket, setScanEvidencePacket] = useState(null);
   // F-080: "Not now" is remembered for the check-in week it was said in (the
   // week's start time, per person, on this device), so the offer is not shown
@@ -1001,6 +1005,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
         // sets a baseline. A load failure still lands in 'load_error' below, never open.
         setEarlyReason(earlyCheckinReason({
           todayDay, scheduledDay, dayLate, daysToWait, distinctMornings, minWeighIns: MIN_WEIGH_INS,
+          weightReadOff: !!pregnancyNow,
         }));
         if (dayLate && alreadyDone) {
           // Founder device report 2026-08-03 (audit X10): checked in on Sunday, opened this screen on Monday, and
@@ -1034,7 +1039,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
     }
     load();
     return () => { cancelled = true; };
-  }, [user?.id, reloadKey]);
+  }, [user?.id, reloadKey, pregnancyNow]);
 
   // Compute EMA trend weight from this week's weigh-ins
   const ewmaSeries = weekWeights.length > 0 ? computeEWMA(weekWeights) : [];
@@ -1593,7 +1598,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
         <Type role="sub" tone="muted" style={styles.stepSubtitle}>We fill in what we can from what you have logged. Correct anything that does not match your week, because this is what the weekly decision is based on.</Type>
 
         {/* Weight trend, read-only */}
-        {!loading && (
+        {!loading && !weightReadOff && (
           <Question
             label="Morning weight trend"
             hint="Your weight averaged over 7 days, which evens out daily ups and downs. More reliable than a single reading."

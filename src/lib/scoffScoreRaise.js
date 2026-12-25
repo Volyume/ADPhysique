@@ -23,6 +23,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { currentEpoch, isEpochCurrent } from './accountEpoch';
+import { keepBodyAnswers } from './bodyAnswers';
 import { isSignOutWiping } from './sync/signOutGuard';
 
 /* eslint-disable global-require */
@@ -172,7 +173,7 @@ export async function protectIncomingProfile(userId, json, edited) {
     const s = store();
     const mine = s.userProfileOwnerId === userId ? s.userProfile : null;
     const copies = [answerForProfile(row), answerOf(disk, editedHere), answerOf(mine, editedHere), answerOf(incoming, edited)];
-    const kept = withAnswer(incoming, copies.reduce((a, b) => laterAnswer(a, b)));
+    const kept = keepBodyAnswers(mine, keepBodyAnswers(disk, withAnswer(incoming, copies.reduce((a, b) => laterAnswer(a, b)))));
     return kept === incoming ? json : JSON.stringify(kept);
   } catch (_) { return json; }
 }

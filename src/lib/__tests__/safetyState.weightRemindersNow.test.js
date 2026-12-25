@@ -7,7 +7,7 @@
  * the two gates it replaced, so that one case answers yes.
  */
 const mockGetItem = jest.fn();
-jest.mock('@react-native-async-storage/async-storage', () => ({ __esModule: true, default: { getItem: (...a) => mockGetItem(...a) } }));
+jest.mock('@react-native-async-storage/async-storage', () => ({ __esModule: true, default: { getItem: (k) => (k.startsWith('@volyume_user_profile_') ? Promise.resolve(null) : mockGetItem(k)) } }));
 const mockGetFlag = jest.fn();
 jest.mock('../database', () => ({ getOpenEdPatternFlag: (...a) => mockGetFlag(...a) }));
 const mockGetState = jest.fn();

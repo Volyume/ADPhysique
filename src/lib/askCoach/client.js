@@ -59,7 +59,7 @@ async function readPerson(userId, userProfile) {
     userProfile, profile, weights, targets: null, composition: null,
   }));
   const withheld = !(body.ageYears >= MIN_AGE_YEARS)
-    || coachFiguresWithheld({ safety, ageYears: body.ageYears, heightCm: body.heightCm, weightKg: body.weightKg });
+    || coachFiguresWithheld({ safety, ageYears: body.ageYears, heightCm: body.heightCm, weightKg: body.weightKg, pregnancy: body.pregnancy });
   return { withheld, safety };
 }
 

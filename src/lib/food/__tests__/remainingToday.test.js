@@ -159,8 +159,8 @@ describe('the one chain (source guard)', () => {
     const diary = read('screens/DiaryScreen.js');
     const mine = read('lib/food/remainingToday.js');
     // Re-pinned 2026-12-20: usability round one (F4-1c): the bank also stays closed until coaching is set up, so an own-targets row never banks.
-    expect(diary).toMatch(/const bankingAvailable = coachingSetUp && bankingAvailableFor\(targets, \{ edFlagOpen, calmOn, figuresWithheld \}\)/);
-    expect(mine).toMatch(/bankingAvailable = bankingAvailableFor\(targets, \{ edFlagOpen, calmOn, figuresWithheld \}\)/);
+    expect(diary).toMatch(/const bankingAvailable = coachingSetUp && bankingAvailableFor\(targets, \{ edFlagOpen, calmOn, figuresWithheld, deficitHeld \}\)/);
+    expect(mine).toMatch(/bankingAvailable = bankingAvailableFor\(targets, \{ edFlagOpen, calmOn, figuresWithheld, deficitHeld \}\)/);
     expect(mine).toMatch(/!edFlagOpen && !calmOn/);
   });
   test('it derives no target and writes nothing', () => {
@@ -215,7 +215,9 @@ describe('readDayBankContext', () => {
     expect([ctx.deltaFor(DAY), ctx.deltaFor(OTHER), ctx.deltaFor('2026-12-06')]).toEqual([300, -300, 0]);
     expect(ctx.effectiveFor(DAY)).toEqual(expect.objectContaining({ targetKcal: 2700, carbsG: 325, proteinG: 180 }));
     expect(ctx.effectiveFor('2026-12-06')).toBe(ctx.targets);
-    expect([mockTargets, mockFlag, mockCalm].map((m) => m.mock.calls.length)).toEqual([1, 1, 1]);
+    // The saved profile is another key: read once for the pregnancy answer when the store holds none (deficitHold.js).
+    const calmReads = mockCalm.mock.calls.filter(([k]) => !k.startsWith('@volyume_user_profile_'));
+    expect([mockTargets.mock.calls, mockFlag.mock.calls, calmReads].map((c) => c.length)).toEqual([1, 1, 1]);
     expect(mockRollup).not.toHaveBeenCalled();
   });
 

@@ -50,11 +50,12 @@ const CONSENT_KEY_PFX = '@volyume_health_consent_';
 // audit trail (Art 7(1) / EDPB: the record should capture which consent copy
 // was presented, not just the app version). Bump this whenever the consent
 // body copy changes, or the words on the control that gives consent do
-// (2026-12-23: the tick box and "Continue" became "Agree and continue"). PRIVACY_CONSENT_LOCKED.md prints this screen's copy
+// (2026-12-23: the tick box and "Continue" became "Agree and continue";
+// 2026-12-25: the pregnancy and weight-loss medicine answers joined the list). PRIVACY_CONSENT_LOCKED.md prints this screen's copy
 // verbatim under the same version stamp (reconciled 2026-08-10, FQ-5 item 2:
 // the shipped screen is the canonical record). Version comparisons gate
 // nothing at runtime - the stamp records which text was agreed to.
-const CONSENT_VERSION = '2026-12-23';
+const CONSENT_VERSION = '2026-12-25';
 
 export default function Article9ConsentScreen({ navigation }) {
   const { user, healthConsentGranted } = useAppStore(s => ({
@@ -254,6 +255,8 @@ export default function Article9ConsentScreen({ navigation }) {
           'Everything you log to your food diary',
           'Your weekly check-ins, including energy, recovery, and how you feel',
           'The screening questions you answer about eating habits',
+          'Whether you are pregnant or have recently given birth, if you choose to say',
+          'Whether you take a prescribed weight-loss medicine, if you choose to say',
           'Progress photos you choose to take, plus photo quality, result confidence, leanness band, Volyume Score and progress change when you use photo analysis',
         ]} />
 

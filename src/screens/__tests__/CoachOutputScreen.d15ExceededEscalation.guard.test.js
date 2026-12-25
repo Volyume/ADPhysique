@@ -80,7 +80,7 @@ describe('D15: adherence-why once-ever line', () => {
 
   test('the rendered line is gated on showAdherenceWhy and carries the exact approved copy', () => {
     const renderMatch = SCREEN.match(
-      /\{showAdherenceWhy \? \([\s\S]*?\) : null\}/,
+      /\{showAdherenceWhy && !weightReadOff \? \([\s\S]*?\) : null\}/,
     );
     expect(renderMatch).toBeTruthy();
     const block = renderMatch[0];
@@ -97,7 +97,7 @@ describe('D15: adherence-why once-ever line', () => {
   });
 
   test('the line never mentions weight, body composition or calories/intake (training/logging-only framing)', () => {
-    const renderMatch = SCREEN.match(/\{showAdherenceWhy \? \([\s\S]*?\) : null\}/);
+    const renderMatch = SCREEN.match(/\{showAdherenceWhy && !weightReadOff \? \([\s\S]*?\) : null\}/);
     // RE-PINNED (LOC-866, F-135): the words live in the ADHERENCE_WHY_TEXT constant now, so the
     // block and the constant are both held to the same rule.
     const constant = SCREEN.match(/const ADHERENCE_WHY_TEXT = '([^']*)';/)[1];

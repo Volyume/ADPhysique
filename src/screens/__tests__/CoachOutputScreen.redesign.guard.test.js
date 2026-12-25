@@ -115,7 +115,9 @@ describe('rows that take you somewhere are the shared row', () => {
     // RE-PINNED (LOC-978, render pass 2): the history row takes its name from the one constant the screen it opens uses.
     expect(plan).toMatch(/label=\{COACHING_HISTORY_TITLE\}/);
     expect(plan).not.toMatch(/label="Past decisions"/);
-    expect(plan).toMatch(/\{greatWeek \? \(\s*<NavRow/);
+    // RE-PINNED 25 Dec 2026 (the weekly share): the share row is on every reviewed week; the great-week condition is on
+    // the recap's row in the sheet it opens (ShareCard.recapOfferAndOptIn.guard.test.js).
+    expect(plan).toMatch(/<NavRow\s+label="Share this week"/);
     expect(plan).not.toMatch(/SettingRow|icon=/);
     expect(CODE).not.toMatch(/SettingRow/);
   });

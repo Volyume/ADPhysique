@@ -51,7 +51,7 @@ describe('wiring (source guards)', () => {
     expect(src).toMatch(/scoffScore: s\.userProfile\?\.scoffScore,/);
     expect(src).toMatch(/<NutritionSummary[\s\S]*?withheld=\{figuresWithheld\}[\s\S]*?\/>/);
     expect(src).toMatch(/<MealSection[\s\S]*?figuresWithheld=\{figuresWithheld\}[\s\S]*?\/>/);
-    expect(src).toMatch(/bankingAvailableFor\(targets, \{ edFlagOpen, calmOn, figuresWithheld \}\);/);
+    expect(src).toMatch(/bankingAvailableFor\(targets, \{ edFlagOpen, calmOn, figuresWithheld, deficitHeld \}\);/);
   });
 
   test('useWeightTrend sends a positive SCOFF score into the calm (withheld) branch', () => {

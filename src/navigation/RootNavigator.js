@@ -4,6 +4,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createStackNavigator } from '@react-navigation/stack';
 import { CommonActions, StackActions } from '@react-navigation/native';
 import { gymUnitOfProfile } from '../lib/gymLoad';
+import { keepBodyAnswers } from '../lib/bodyAnswers';
 import { mergeScoffScore, profileEditedAt, restoreMissingScoffScore } from '../lib/scoffScoreRaise';
 import { safeGetStateFromPath } from './safeGetStateFromPath';
 export const navigationRef = createNavigationContainerRef();
@@ -2080,6 +2081,9 @@ export default function RootNavigator() {
     // The account's own values from this phone. One copy, for a confirmed session and for a sign-in
     // opened from the phone while the server cannot be reached.
     async function hydrateLocalAccount(userId) {
+      // Until a profile is held, no answer in it can be taken as not given (bodyAnswers.js). A failed read leaves this on;
+      // a restore, a pull or a finished set-up brings the profile.
+      useAppStore.getState().awaitSavedProfile(userId);
       // Hydrate userProfile + units + barWeight from local
       // AsyncStorage so name, units, plate weight all survive an
       // app restart for cloud-signed-in users. Previously the
@@ -2098,7 +2102,7 @@ export default function RootNavigator() {
           const saved = migrateProfileGoals(JSON.parse(raw));
           // A pull can have landed first; the Wellbeing check answer that stands is kept.
           const live = useAppStore.getState();
-          const profile = live.userProfileOwnerId === userId ? mergeScoffScore(live.userProfile, saved, { incoming: edited }) : saved;
+          const profile = live.userProfileOwnerId === userId ? keepBodyAnswers(live.userProfile, mergeScoffScore(live.userProfile, saved, { incoming: edited })) : saved;
           // The gym unit is the profile's explicit gymUnits choice
           // (absent means kg), set in the same write. The saved
           // `units` and the body-weight unit are never consulted.
@@ -2106,6 +2110,7 @@ export default function RootNavigator() {
           const hydratedGymUnit = gymUnitOfProfile(profile);
           useAppStore.setState({
             userProfile: profile,
+            profileReadPending: false,
             userProfileOwnerId: userId,
             units: hydratedGymUnit,
             gymUnits: hydratedGymUnit,
@@ -2404,6 +2409,7 @@ export default function RootNavigator() {
           if (event === 'SIGNED_OUT') {
             _lastAuthEnter = { uid: null, at: 0 };
             savedAccountRef.current = false;
+            useAppStore.setState({ savedProfileAbsentFor: null });
             useAppStore.getState().setSignInPending(false);
             useAppStore.getState().setDeviceRestore('idle');
             // Every sign-out is an account boundary, including sign-outs
@@ -2469,6 +2475,9 @@ export default function RootNavigator() {
             const { setCurrentUserId } = require('../lib/observability');
             setCurrentUserId(session?.user?.id ?? null);
           } catch (_) {}
+          // Before anybody is signed in to the store: until the saved profile is here, no body answer can be taken as not
+          // given (bodyAnswers.js).
+          if (isAuthEnter) useAppStore.getState().awaitSavedProfile(session.user.id, { createdAt: session.user.created_at });
           setSession(session);
           setUser(session?.user ?? null);
           // Release audit 4.3.0 (P2): with no signed-in user the home-screen

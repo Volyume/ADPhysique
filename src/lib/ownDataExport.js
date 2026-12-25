@@ -12,6 +12,7 @@
 import { csvEscape } from './food/csvExport';
 import { localDayKey } from './dayKey';
 import { cmToLength } from './units';
+import { onWeightLossMedicine, pregnancyAnswerOf } from './bodyAnswers';
 
 const KG_TO_LB = 2.2046226218;
 
@@ -250,6 +251,9 @@ export const OWN_DATA_SECTIONS = Object.freeze([
       col('experience_level'),
       col('training_age_years'),
       col('primary_goal'),
+      // The two answers from Settings, Coaching: they live in the app's profile, not on this row (bodyAnswers.js).
+      ['pregnancy_or_after_birth', (_r, ctx) => pregnancyAnswerOf(ctx.userProfile) ?? ''],
+      ['weight_loss_medicine', (_r, ctx) => (onWeightLossMedicine(ctx.userProfile) ? 'yes' : '')],
     ],
   },
   {
@@ -361,13 +365,16 @@ export function ownDataFoodRefs(data) {
  * Pure. One { key, title, csv, count } per section that has rows, plus any
  * `always` section; other empty sections are left out of the file.
  */
-export function buildOwnDataSections(data, { lengthUnit = 'cm', foodLookup = new Map() } = {}) {
+export function buildOwnDataSections(data, { lengthUnit = 'cm', foodLookup = new Map(), userProfile = null } = {}) {
   const ctx = {
     lengthUnit,
+    userProfile,
     foodName: (ref) => (ref ? foodLookup.get(ref)?.name ?? ref : ''),
   };
   return OWN_DATA_SECTIONS.flatMap((section) => {
-    const rows = data?.[section.key] ?? [];
+    let rows = data?.[section.key] ?? [];
+    // An answer is exported even when no body profile row was ever saved.
+    if (section.key === 'profile' && !rows.length && (pregnancyAnswerOf(userProfile) || onWeightLossMedicine(userProfile))) rows = [{}];
     if (!rows.length && !section.always) return [];
     const columns = section.columns(ctx, rows);
     const lines = [columns.map(([header]) => header).join(',')];

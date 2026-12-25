@@ -21,6 +21,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isCalm, WELLBEING_KEY } from './wellbeing';
 import { getOpenEdPatternFlag } from './database';
 import { edFlagRaisedFor } from './safetyRaised';
+import { readPregnancy } from './bodyAnswersRead';
 
 /** The verdict before any read resolves: suppressed, nothing known. */
 export const SAFETY_STATE_UNKNOWN = Object.freeze({
@@ -43,8 +44,12 @@ export const SAFETY_STATE_UNKNOWN = Object.freeze({
  * that read that hook keeps its verdict. `scoffPositive` is carried
  * separately for the two surfaces that add it (Today, the You tab); it never
  * widens `suppressed` on its own.
+ *
+ * `pregnancy` (bodyAnswers.pregnancyOf) adds `weightReadOff` when there is an
+ * answer or the profile is not read yet: weight figures and weight reminders are withheld, food figures are
+ * not, and it never widens `suppressed`.
  */
-export function deriveSafetyState({ mode, edFlag, scoffScore } = {}) {
+export function deriveSafetyState({ mode, edFlag, scoffScore, pregnancy } = {}) {
   const readFailed = mode === 'read_failed' || edFlag === 'read_failed';
   const calm = isCalm(mode);
   const edFlagOpen = !!edFlag && edFlag !== 'read_failed';
@@ -56,6 +61,7 @@ export function deriveSafetyState({ mode, edFlag, scoffScore } = {}) {
     scoffPositive,
     suppressed: calm || edFlagOpen || readFailed,
     known: true,
+    ...(pregnancy ? { weightReadOff: true } : {}),
   });
 }
 
@@ -72,15 +78,16 @@ export function deriveSafetyState({ mode, edFlag, scoffScore } = {}) {
  */
 export async function readSafetyState(userId, opts = {}) {
   if (!userId) return SAFETY_STATE_UNKNOWN;
-  const [mode, edFlag] = await Promise.all([
+  const [mode, edFlag, pregnancy] = await Promise.all([
     AsyncStorage.getItem(WELLBEING_KEY).then((v) => v || 'unspecified').catch(() => 'read_failed'),
     getOpenEdPatternFlag(userId).catch(() => 'read_failed'),
+    readPregnancy(userId),
   ]);
   // Item 42: what was raised while the reads ran, or since the caller's render, counts too. Only ever added, and a
   // caller that passes no score at all (its rule does not include the screening) still gets none.
   const scoffScore = 'scoffScore' in opts ? higherScoffScore(userId, opts.scoffScore) : undefined;
   return raiseSafetyState(
-    deriveSafetyState({ mode, edFlag, scoffScore }),
+    deriveSafetyState({ mode, edFlag, scoffScore, pregnancy }),
     { edFlag: edFlagRaisedFor(userId) },
   );
 }
@@ -184,6 +191,7 @@ export function withholdsFiguresWiderChain(state) {
  */
 export function weightReminderPromptAllowed(state) {
   if (!state || !state.known) return false;
+  if (state.weightReadOff) return false; // pregnant or postnatal: nobody is asked to weigh
   return !state.suppressed && !state.scoffPositive;
 }
 

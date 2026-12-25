@@ -12,6 +12,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { NavigationContext } from '@react-navigation/native';
 import useAppStore from '../store/useAppStore';
 import { readSafetyState, raiseSafetyState, SAFETY_STATE_UNKNOWN } from '../lib/safetyState';
+import { pregnancyIn } from '../lib/bodyAnswers';
 import useRaisedSafety from './useRaisedSafety';
 
 const NoNavigationContext = createContext(null);
@@ -19,6 +20,7 @@ const NoNavigationContext = createContext(null);
 export default function useSafetyState(explicitUserId) {
   const storeUserId = useAppStore((s) => s.user?.id);
   const scoffScore = useAppStore((s) => s.userProfile?.scoffScore);
+  const pregnancy = useAppStore(pregnancyIn); // read again when the answer changes
   const userId = explicitUserId ?? storeUserId;
   const navigation = useContext(NavigationContext ?? NoNavigationContext);
   const [state, setState] = useState(SAFETY_STATE_UNKNOWN);
@@ -37,9 +39,13 @@ export default function useSafetyState(explicitUserId) {
       alive = false;
       if (typeof unsubscribe === 'function') unsubscribe();
     };
-  }, [userId, scoffScore, navigation]);
+  }, [userId, scoffScore, pregnancy, navigation]);
 
   // Item 42: a raise withholds on this render, not when the next read lands.
   const raised = useRaisedSafety(userId);
-  return useMemo(() => raiseSafetyState(state, raised), [state, raised]);
+  return useMemo(() => {
+    const now = raiseSafetyState(state, raised);
+    // An answer given since the last read withholds on this render too.
+    return pregnancy && now.known && !now.weightReadOff ? { ...now, weightReadOff: true } : now;
+  }, [state, raised, pregnancy]);
 }

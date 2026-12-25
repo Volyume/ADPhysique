@@ -138,7 +138,7 @@ describe('useVisualPillar source-level guard', () => {
     expect(src).toMatch(/import usePhotoSuppression from '\.\/usePhotoSuppression';/);
     // RE-POINTED (founder ruling 24 Dec 2026): a concerning Wellbeing check score is added on top.
     expect(src).toMatch(/const photoSuppressed = usePhotoSuppression\(userId\);/);
-    expect(src).toMatch(/const suppressed = photoSuppressed \|\| scoff;/);
+    expect(src).toMatch(/const suppressed = photoSuppressed \|\| scoff \|\| weightReadOff;/);
   });
 
   test('the scan-store read is gated on suppression before any query runs', () => {

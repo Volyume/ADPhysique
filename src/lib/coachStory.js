@@ -323,20 +323,23 @@ export function whatWeWatchNext(context, limiters, changes = {}) {
 // two different "weekly stories", is exactly the confusion this campaign
 // exists to remove - so this one is named for what it is: the coaching
 // decision account.
-export function buildCoachStory({ context = null, limiters = null, changes = {}, outcome = null } = {}) {
+export function buildCoachStory({ context = null, limiters = null, changes = {}, outcome = null, weightReadOff = false } = {}) {
   if (!context) return null;
-  const changing = whatIsChanging(context, limiters, changes);
+  // A review that did not read the weight (weeklyCoach.js) says nothing of it. A calorie change is then a raise,
+  // whose own card gives its reason.
+  const spoken = (lines) => (weightReadOff ? lines.filter((l) => l.from !== 'weight.trend' && l.text !== HOLD_COPY.weight_trend_unknown) : lines);
+  const changing = spoken(whatIsChanging(context, limiters, changes));
   return {
     // CAMPAIGN 18 outcome follow-up. What came of the LAST accepted change
     // leads the account, because it is the thing the athlete has been waiting
     // to hear and because it frames everything under it. Null when there is
     // no accepted change to report - never a placeholder.
     outcome: outcome?.text ? line(outcome.text, 'intervention.outcome') : null,
-    happened: whatHappened(context),
-    means: whatItMeans(context, limiters),
+    happened: spoken(whatHappened(context)),
+    means: spoken(whatItMeans(context, limiters)),
     changing,
-    staying: whatStaysTheSame(context, limiters, changes),
-    watching: whatWeWatchNext(context, limiters, changes),
+    staying: spoken(whatStaysTheSame(context, limiters, changes)),
+    watching: whatWeWatchNext(context, limiters, weightReadOff ? { ...changes, calorieKcal: 0 } : changes),
     // A week where nothing changes is a real coaching answer and the screen
     // should be able to say so plainly rather than rendering an empty list.
     isQuietWeek: changing.length === 0,

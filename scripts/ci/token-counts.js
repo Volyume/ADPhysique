@@ -65,6 +65,8 @@
  *   - 25 Dec 2026: 477. Two new files, coachText.test.js (the coach's words hook) and
  *     TrackerSyncScreen.guide.render.test.js (the tracker guide), for the same reason.
  *   - 25 Dec 2026: 478. One new file, motionPass.test.js (set tick and swap arrival), for the same reason.
+ *   - 25 Dec 2026: 481. Three new files, WeekShareSheet.test.js (weekly share sheet), SettingsCoaching.bodyAnswers.test.js
+ *     (the two body answers in Settings) and emulatorDefects.blockShortCaption.test.js (next-block chooser), for the same reason.
  *   - Every other count was locked at its real value with --update, so a rise of even one
  *     fails (several had fallen by hundreds, which used to leave room to climb unseen).
  *

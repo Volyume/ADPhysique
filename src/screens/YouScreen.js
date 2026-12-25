@@ -69,6 +69,7 @@ import { WELLBEING_KEY } from '../lib/wellbeing';
 import { deriveSafetyState } from '../lib/safetyState';
 import useRaisedSafety from '../hooks/useRaisedSafety';
 import useDeficitHold from '../hooks/useDeficitHold';
+import { pregnancyIn } from '../lib/bodyAnswers';
 import { goalNamed } from '../lib/deficitHold';
 import { goalLockApplies } from '../lib/goalLockApplies';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
@@ -333,8 +334,8 @@ export default function YouScreen({ navigation }) {
           ? Math.min(...weights.map(w => w.loggedAt ?? w.logged_at ?? Infinity))
           : null;
         // D228 item 2: one composition (src/lib/safetyState.js); same verdict.
-        const safety = deriveSafetyState({ mode: wellbeing, edFlag, scoffScore: userProfile?.scoffScore });
-        const edSuppressed = safety.suppressed || safety.scoffPositive;
+        const safety = deriveSafetyState({ mode: wellbeing, edFlag, scoffScore: userProfile?.scoffScore, pregnancy: pregnancyIn(useAppStore.getState()) });
+        const edSuppressed = safety.suppressed || safety.scoffPositive || !!safety.weightReadOff;
         // FOUNDER DECISION (fully free, no tier split): the ledger runs for
         // everyone now, not only Pro.
         const ledger = buildCoachLedger({

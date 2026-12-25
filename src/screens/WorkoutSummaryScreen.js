@@ -2086,7 +2086,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           {firstSessionLine ? <Type role="sub" tone="muted" paragraph>{firstSessionLine}</Type> : null}
         </View>
 
-        {/* The coach's note (25 Dec 2026): words only, in a place five lines high or none at all. */}
+        {/* The coach's note (25 Dec 2026): words only, held at six lines only while it is awaited. */}
         <CoachWords {...coachNote} lines={6} testID="summary-coach-note" />
 
         {/* D3 (design audit 03) and F-213: the total weight lifted leads the
