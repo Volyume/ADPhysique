@@ -23,7 +23,9 @@ describe('ProOnboardingScreen puts the keyboard away on its own', () => {
   // CR-15 (2026-09-11): step 5 "Your gym" joined the wizard, so the steps
   // after Training week moved up by one; advanceFrom5 takes the tapped
   // intent ("join" or "later") as its one argument.
-  test.each(['advanceFrom2', 'advanceFrom3', 'advanceFrom4', 'advanceFrom5', 'advanceFrom6', 'advanceFrom7'])(
+  // RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): steps 3 and 5 left
+  // the wizard, so there is no advanceFrom3 or advanceFrom5 to hold.
+  test.each(['advanceFrom2', 'advanceFrom4', 'advanceFrom6', 'advanceFrom7'])(
     '%s dismisses the keyboard before anything else',
     (fn) => {
       const re = new RegExp(`function ${fn}\\([a-z]*\\) \\{\\s*Keyboard\\.dismiss\\(\\);`);

@@ -447,9 +447,7 @@ const SHARED_SCREENS = {
   CommunityCompose: { component: CommunityComposeScreen, options: { headerShown: false } },
   CommunityPost: { component: CommunityPostScreen, options: heroZoomOptions({ headerShown: false }) },
   ChallengeJoin: { component: ChallengeJoinScreen, options: { headerShown: false } },
-  CommunityRules: { component: CommunityRulesScreen, options: { headerShown: false } },
   CommunityPrivacy: { component: CommunityPrivacyScreen, options: { headerShown: false } },
-  CommunityGymAdd: { component: CommunityGymAddScreen, options: { headerShown: false } },
   // B15: Body metrics' "Weight units" row opens Units in place (Progress's stack as well as Coach's), so Back returns to Body metrics.
   SettingsUnits: { component: SettingsUnitsScreen, options: { headerShown: false } },
   ExerciseDetail: { component: ExerciseDetailScreen, options: heroZoomOptions({ headerShown: false }) },
@@ -638,14 +636,14 @@ function CommunityStack({ navigation }) {
       <Stack.Screen name="CommunityGroup" component={CommunityGroupScreen} options={heroZoomOptions({ headerShown: false })} />
       <Stack.Screen name="CommunityGroupCreate" component={CommunityGroupCreateScreen} options={{ headerShown: false }} />
       <Stack.Screen name="CommunityGroupMembers" component={CommunityGroupMembersScreen} options={{ headerShown: false }} />
-      {sharedScreen('CommunityRules')}
+      <Stack.Screen name="CommunityRules" component={CommunityRulesScreen} options={{ headerShown: false }} />
       {sharedScreen('CommunityPrivacy')}
       <Stack.Screen name="CommunityAppeal" component={CommunityAppealScreen} options={{ headerShown: false }} />
       <Stack.Screen name="CommunityModeration" component={CommunityModerationScreen} options={{ headerShown: false }} />
       {sharedScreen('CommunityCompose')}
       {sharedScreen('CommunityPost')}
       {/* Gym directory (gym database blueprint 20-BLUEPRINT.md, "## App"). */}
-      {sharedScreen('CommunityGymAdd')}
+      <Stack.Screen name="CommunityGymAdd" component={CommunityGymAddScreen} options={{ headerShown: false }} />
       {/* Discovery, connections and messaging (discovery blueprint section
           10). Find people and the scored lists are reached from the hub and
           the profile; the two message screens are reached from the hub's
@@ -1113,13 +1111,6 @@ function ProOnboardingStack() {
       {sharedScreen('WorkoutExerciseDetail')}
       {sharedScreen('ManageRecords')}
       {sharedScreen('AllRecords')}
-      {/* CR-15 / D158 (25-ONBOARDING-COMMUNITY-SPEC.md 4.3 step 9): the
-          "Your gym" step's finder offers "Can't find your gym? Add it" and
-          the profile block links the Community rules. Same fault, same fix
-          as HowYouTrain above: without an in-stack registration those taps
-          would die in silence. Both are copied unguarded from HomeStack. */}
-      {sharedScreen('CommunityGymAdd')}
-      {sharedScreen('CommunityRules')}
       {/* CC33 T1-20: HowYouTrain's preference cross-reference row links to
           AvoidedMovements (transitive closure; its only outbound link is
           HowYouTrain, already above). */}

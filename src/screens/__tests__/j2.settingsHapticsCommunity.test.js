@@ -63,7 +63,12 @@ describe('item 31 Community defaults', () => {
     expect(DEFAULT_SESSIONS_AUDIENCE).toBe('everyone');
     expect(read('lib/community/onboardingJoin.js')).toContain('sessions_audience: JOIN_DEFAULT_SESSIONS_AUDIENCE');
     expect(read('screens/CommunityJoinScreen.js')).toContain('sessions_audience: JOIN_DEFAULT_SESSIONS_AUDIENCE');
-    expect(read('screens/ProOnboardingScreen.js')).toContain('Finished workouts are not posted on their own.');
+    // RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): first run no
+    // longer asks about Community, so it can say nothing about posting; the Join screen's
+    // switch row says what will happen before Create profile: for an adult it starts ON
+    // (finished workouts posted to followers).
+    expect(read('screens/ProOnboardingScreen.js')).not.toMatch(/upsertProfile|performCommunityJoin|performEarlyCommunityJoin/);
+    expect(read('screens/CommunityJoinScreen.js')).toContain('automaticPostingSentence(');
   });
 });
 

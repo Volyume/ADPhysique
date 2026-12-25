@@ -53,8 +53,11 @@ describe('the streamlined wizard', () => {
 
   test('coaching mode comes from the route, and skips only the gym and injuries steps', () => {
     expect(src).toMatch(/const coachingMode = route\?\.params\?\.mode === 'coaching';/);
-    expect(src).toMatch(/if \(coachingMode\) \{ setStep\(7\); return; \}/);
-    expect(src).toMatch(/if \(coachingMode && step === 7\) \{ setStep\(4\); return; \}/);
+    // RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): the same two jumps. Forward, step 4
+    // goes to 7 in coaching mode; Back takes the step before in the run's own list, so 7 goes to 4.
+    expect(src).toMatch(/emitStepDone\(4\);\s*(?:\/\/[^\n]*\n\s*)*setStep\(coachingMode \? 7 : 6\);/);
+    expect(src).toMatch(/const steps = coachingMode \? COACHING_STEPS : FULL_STEPS;\s*setStep\(s => steps\[Math\.max\(0, steps\.indexOf\(s\) - 1\)\]\);/);
+    expect(src).toMatch(/const COACHING_STEPS = Object\.freeze\(\[2, 4, 7, 8\]\);/);
   });
 
   test('keep or rebuild is an explicit answer', () => {

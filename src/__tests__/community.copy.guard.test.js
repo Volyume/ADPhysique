@@ -419,20 +419,11 @@ function handleCensusFiles() {
   return [...screens, ...components, ...lib];
 }
 
-/** The onboarding wizard's step 5, "Your gym" -- the only step that
- * mentions Community -- exactly as
- * `ProOnboardingScreen.communityStep.guard.test.js:44` slices it. */
-function proOnboardingStep5Slice() {
-  const src = fs.readFileSync(PROONBOARDING, 'utf8');
-  const slice = src.slice(
-    src.indexOf('  if (step === 5) {'),
-    src.indexOf('// ── Step 6, Injuries and limitations'),
-  );
-  // If either marker ever moves, `.slice` silently returns '' or the
-  // wrong range rather than throwing -- fail loudly instead of passing
-  // by guarding nothing.
-  if (!slice) throw new Error('ProOnboardingScreen.js step 5 markers not found -- update the slice');
-  return slice;
+/** RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): the wizard's
+ * Community step is gone, so the scope is the WHOLE wizard file: it may carry no Community
+ * copy at all, and the same word censuses read all of it. */
+function proOnboardingSource() {
+  return fs.readFileSync(PROONBOARDING, 'utf8');
 }
 
 /**
@@ -469,7 +460,7 @@ describe('no "handle"/"handles" word survives in Community copy (A-14 census, fo
    * old word instead of "Username". It reads every quoted string
    * literal AND every `<Text>` child in `src/screens/Community*.js`,
    * `src/components/community/*.js` and the onboarding wizard's step 5
-   * (the only step that mentions Community), after stripping comments
+   * (now the whole wizard file), after stripping comments
    * (`code()`), template-literal interpolations
    * (`stripInterpolations`) and JSX expression containers
    * (`stripExpressionContainers`) -- so a property access like
@@ -477,13 +468,8 @@ describe('no "handle"/"handles" word survives in Community copy (A-14 census, fo
    * copy sitting around it, never on the field name inside the
    * expression that fills it in.
    *
-   * ONE named exception, and why it is not copy: `ProOnboardingScreen.
-   * js`'s `onLayout={markY('handle')}` (inside the step 5 slice) passes
-   * the bare string 'handle' as `markY`'s own internal layout-
-   * correlation key -- which section's measured Y position to
-   * remember, so a validation error can be scrolled into view -- never
-   * text a person reads. Exactly one occurrence is let through, and
-   * only in that one slice; a second would still fail.
+   * RE-POINTED (founder ruling 25 Dec 2026): the one named exception (step 5's
+   * layout key) left with the step, so nothing is let through any more.
    */
   test('there is Community copy to guard (screens + components + lib)', () => {
     // If this ever falls near zero, the guard has quietly stopped
@@ -503,9 +489,9 @@ describe('no "handle"/"handles" word survives in Community copy (A-14 census, fo
     },
   );
 
-  test('ProOnboardingScreen.js step 5 carries no "handle"/"handles" string literal or JSX text, but for the one named layout-key exception', () => {
-    const stripped = code(proOnboardingStep5Slice());
-    const { literalHits, jsxHits } = handleHits(stripped, { allowLiteralOnce: 'handle' });
+  test('ProOnboardingScreen.js carries no "handle"/"handles" string literal or JSX text', () => {
+    const stripped = code(proOnboardingSource());
+    const { literalHits, jsxHits } = handleHits(stripped);
     expect({ literalHits, jsxHits }).toEqual({ literalHits: [], jsxHits: [] });
   });
 });
@@ -606,8 +592,8 @@ describe('no "age band"/"age bands" phrase survives in Community copy (item 9 hy
     },
   );
 
-  test('ProOnboardingScreen.js step 5 carries no "age band"/"age bands" string literal or JSX text', () => {
-    const stripped = code(proOnboardingStep5Slice());
+  test('ProOnboardingScreen.js carries no "age band"/"age bands" string literal or JSX text', () => {
+    const stripped = code(proOnboardingSource());
     const { literalHits, jsxHits } = ageBandHits(stripped);
     expect({ literalHits, jsxHits }).toEqual({ literalHits: [], jsxHits: [] });
   });

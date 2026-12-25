@@ -143,12 +143,15 @@ describe('L6: Follow is the row action; Connect is explained once on Find people
   });
 });
 
-describe('L11: onboarding step 5 names Community and confirms the join', () => {
-  test('title and confirming toast', () => {
-    const src = read('screens/ProOnboardingScreen.js');
-    expect(src).toContain('title="Where you train, and Community"');
-    expect(src).toContain("'You have joined Community.'");
-    expect(src).toContain("import { useToast } from '../components/Toast';");
+// RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): first run no longer has
+// a Community step. What L11 protects now: the page that asks names Community, and
+// creating a profile there is the only way in from it.
+describe('L11: the page that asks names Community; first run does not ask', () => {
+  test('the hub names the join, and setup has no join of its own', () => {
+    expect(read('screens/CommunityHubScreen.js')).toContain('label="Join Community"');
+    const setup = read('screens/ProOnboardingScreen.js');
+    expect(setup).not.toContain('Join Community');
+    expect(setup).not.toContain("'You have joined Community.'");
   });
 });
 

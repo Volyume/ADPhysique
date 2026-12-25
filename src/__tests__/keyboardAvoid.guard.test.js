@@ -64,7 +64,9 @@ describe('typed-in screens keep their fields above the keyboard', () => {
   test('coaching setup wraps every step with a field in KeyboardAvoid', () => {
     const setup = fs.readFileSync(path.join(SRC, 'screens', 'ProOnboardingScreen.js'), 'utf8');
     expect(setup).toMatch(/import KeyboardAvoid from '\.\.\/components\/KeyboardAvoid'/);
-    expect((setup.match(/<KeyboardAvoid\b/g) || []).length).toBe(6);
+    // RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): 4, was 6. The body
+    // fat field is on step 2, inside its KeyboardAvoid; the Community step left.
+    expect((setup.match(/<KeyboardAvoid\b/g) || []).length).toBe(4);
     expect(setup).not.toMatch(/KeyboardAvoidingView/);
   });
 });

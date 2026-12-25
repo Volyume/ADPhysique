@@ -17,14 +17,18 @@ import path from 'path';
 import { clampResumeStep, buildDraft } from '../proOnboardingDraft';
 
 const SRC = fs.readFileSync(path.join(__dirname, '../../screens/ProOnboardingScreen.js'), 'utf8');
+const FULL_STEPS = JSON.parse(SRC.match(/const FULL_STEPS = Object\.freeze\((\[[^\]]*\])\)/)[1]);
 const COACHING_STEPS = JSON.parse(SRC.match(/const COACHING_STEPS = Object\.freeze\((\[[^\]]*\])\)/)[1]);
 
 // The header's own arithmetic (ProOnboardingHeader), reproduced exactly.
 const coachingChipNumber = (step) => COACHING_STEPS.indexOf(step) + 1;
 
 describe('clampResumeStep', () => {
-  test('the coaching steps are the five the header counts', () => {
-    expect(COACHING_STEPS).toEqual([2, 3, 4, 7, 8]);
+  // RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): body fat (3) is a
+  // row on step 2 and Community (5) is asked in Community, so neither run has them.
+  test('the steps of each run are the ones the header counts', () => {
+    expect(COACHING_STEPS).toEqual([2, 4, 7, 8]);
+    expect(FULL_STEPS).toEqual([2, 4, 6, 7, 8]);
   });
 
   test('REPRO (before the fix): a full-setup draft on step 5 or 6 prints "Step 0"', () => {
@@ -41,9 +45,15 @@ describe('clampResumeStep', () => {
     }
   });
 
+  test('a full-setup draft parked on body fat or Community goes on to the next step, never back', () => {
+    expect(clampResumeStep(3, FULL_STEPS)).toBe(4);
+    expect(clampResumeStep(5, FULL_STEPS)).toBe(6);
+    for (const step of FULL_STEPS) expect(clampResumeStep(step, FULL_STEPS)).toBe(step);
+  });
+
   test('steps coaching runs are untouched; 5 and 6 go forward to 7, never back', () => {
     expect(clampResumeStep(2, COACHING_STEPS)).toBe(2);
-    expect(clampResumeStep(3, COACHING_STEPS)).toBe(3);
+    expect(clampResumeStep(3, COACHING_STEPS)).toBe(4);
     expect(clampResumeStep(4, COACHING_STEPS)).toBe(4);
     expect(clampResumeStep(5, COACHING_STEPS)).toBe(7);
     expect(clampResumeStep(6, COACHING_STEPS)).toBe(7);
@@ -57,11 +67,11 @@ describe('clampResumeStep', () => {
   });
 });
 
-describe('the screen applies it only in coaching mode', () => {
-  test('restore clamps through COACHING_STEPS when coachingMode, and not otherwise', () => {
-    expect(SRC).toMatch(/const draft = coachingMode \? \{ \.\.\.loaded, step: clampResumeStep\(loaded\.step, COACHING_STEPS\) \} : loaded;/);
-    // The two lines proOnboarding.sexGate.test.js pins stay verbatim.
-    expect(SRC).toMatch(/const resumeStep = isMinorAnswer\(a\.age\) && draft\.step === 5 \? 4 : draft\.step;/);
+describe('the screen applies it to the run it is in', () => {
+  test('restore clamps through the steps this run has', () => {
+    // RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): the full run now
+    // needs the clamp too, for drafts parked on the two steps that left.
+    expect(SRC).toMatch(/const resumeStep = clampResumeStep\(draft\.step, coachingMode \? COACHING_STEPS : FULL_STEPS\);/);
   });
   test('the sex gate clamp on a restored step is still in place', () => {
     expect(SRC).toMatch(/setStep\(\(s\) => Math\.max\(s, sexValid \? resumeStep : Math\.min\(resumeStep, 2\)\)\);/);

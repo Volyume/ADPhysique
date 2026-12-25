@@ -67,7 +67,9 @@ describe('ProOnboarding refuses to progress without a valid height', () => {
     // tap-through.
     expect(src).toMatch(/const\s+enteredHeightCm\s*=\s*resolveHeightCm\(\s*localHeightUnits\s*,\s*heightCm\s*,\s*heightFt\s*,\s*heightIn\s*\)/);
     expect(src).toMatch(/if\s*\(\s*!isValidHeightCm\(\s*enteredHeightCm\s*\)\s*\)\s*errs\.height\s*=/);
-    expect(src).toMatch(/function advanceFrom2\(\) \{[\s\S]{0,700}?const errs = validateStep2\(\);\s*if \(Object\.keys\(errs\)\.length\) \{[\s\S]{0,600}?return;\s*\}\s*emitStepDone\(2\);\s*setStep\(3\);/);
+    // RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): step 2 now
+    // advances to step 4; a missing height still stops it.
+    expect(src).toMatch(/function advanceFrom2\(\) \{[\s\S]{0,700}?const errs = validateStep2\(\);\s*if \(Object\.keys\(errs\)\.length\) \{[\s\S]{0,600}?return;\s*\}\s*emitStepDone\(2\);\s*setStep\(4\);/);
   });
 
   test('the step-2 gap display runs through the same validator', () => {

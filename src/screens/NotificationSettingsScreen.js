@@ -746,32 +746,31 @@ export default function NotificationSettingsScreen({ navigation, route }) {
             />
           )}
         />
+        {/* The day is kept whether or not a reminder is on (setup pre-chooses it since the founder ruling of 25 Dec 2026), so it can be changed either way. */}
+        <SettingsChoice label="Day">
+          {/* Design audit r13 R2/R8: seven equal chips on ONE line at 360 and 412 (two-letter labels, the full day name spoken); the row still breaks at large text. */}
+          <ChipRow
+            columns={7}
+            fillLast
+            chipStyle={local.dayChip}
+            options={DAYS.map((d, i) => ({ value: i, label: d.slice(0, 2), accessibilityLabel: `Check-in day ${d}` }))}
+            value={coaching.checkinDay}
+            onChange={coaching.handleCheckinDay}
+            accessibilityLabel="Check-in day"
+          />
+        </SettingsChoice>
         {coaching.checkinEnabled && (
-          <>
-            <SettingsChoice label="Day">
-              {/* Design audit r13 R2/R8: seven equal chips on ONE line at 360 and 412 (two-letter labels, the full day name spoken); the row still breaks at large text. */}
-              <ChipRow
-                columns={7}
-                fillLast
-                chipStyle={local.dayChip}
-                options={DAYS.map((d, i) => ({ value: i, label: d.slice(0, 2), accessibilityLabel: `Check-in day ${d}` }))}
-                value={coaching.checkinDay}
-                onChange={coaching.handleCheckinDay}
-                accessibilityLabel="Check-in day"
-              />
-            </SettingsChoice>
-            <SettingRow
-              label="Reminder time"
-              value={clock(coaching.checkinHour, coaching.checkinMinute)}
-              onPress={() => timePicker.open({
-                title: 'What time should the check-in reminder arrive?',
-                hour: coaching.checkinHour,
-                minute: coaching.checkinMinute,
-                onPick: coaching.setCheckinTime,
-              })}
-              accessibilityLabel="Set check-in reminder time"
-            />
-          </>
+          <SettingRow
+            label="Reminder time"
+            value={clock(coaching.checkinHour, coaching.checkinMinute)}
+            onPress={() => timePicker.open({
+              title: 'What time should the check-in reminder arrive?',
+              hour: coaching.checkinHour,
+              minute: coaching.checkinMinute,
+              onPick: coaching.setCheckinTime,
+            })}
+            accessibilityLabel="Set check-in reminder time"
+          />
         )}
         <SettingRow
           icon="hand-left-outline"

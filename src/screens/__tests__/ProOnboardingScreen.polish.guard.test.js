@@ -37,7 +37,12 @@ describe('ProOnboardingScreen premium polish guards', () => {
     expect(SOURCE).toContain('An honest estimate makes your first plan more accurate.');
     expect(SOURCE).not.toContain('Skip this if you are not sure.');
     expect(SOURCE).not.toContain('Leave it blank only if you genuinely do not know.');
-    expect(SOURCE).toContain('Not sure? Choose Skip for now.');
+    // RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): body fat is an
+    // optional row on step 2 with no Skip button of its own, so the one instruction names
+    // what declining is there: leaving it blank.
+    expect(SOURCE).toContain('Not sure? Leave it blank.');
+    expect(SOURCE).toContain('title="Body fat (optional)"');
+    expect(SOURCE).toContain('const [bodyFatOpen, setBodyFatOpen] = useState(false);');
     expect(SOURCE).not.toContain('Progress Photos can refine physique change later');
     expect(SOURCE).toContain('Enter your best current estimate or a measured value.');
     expect(SOURCE).toContain('const BODY_FAT_SOURCE_OPTIONS = [');
@@ -47,11 +52,11 @@ describe('ProOnboardingScreen premium polish guards', () => {
   });
 
   test('step chrome components stay outside the screen render so Android inputs keep focus', () => {
-    // CR-15 (2026-09-11): `skipGym` rides the header so the visible count
-    // is right for a person under 18, whose gym step does not exist.
+    // RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): no run has the
+    // Community step, so the header needs no `skipGym`; the count is the same at any age.
     // Coaching-first onboarding (founder brief 2026-10-19): `coaching` rides
-    // it too, so the streamlined setup counts its own five steps.
-    expect(SOURCE).toContain('function ProOnboardingHeader({ step, title, sub, onBack, skipGym = false, coaching = false, stepLabel: stepLabelOverride = null })');
+    // it too, so the streamlined setup counts its own steps.
+    expect(SOURCE).toContain('function ProOnboardingHeader({ step, title, sub, onBack, coaching = false, stepLabel: stepLabelOverride = null })');
     expect(SOURCE).toContain('function QuestionGroup({ icon, title, sub, children })');
 
     const screenBody = SOURCE.slice(SOURCE.indexOf('export default function ProOnboardingScreen'));
@@ -99,14 +104,18 @@ describe('ProOnboardingScreen premium polish guards', () => {
     expect(SOURCE).not.toContain('Open Home and tap "Build my plan" to retry.');
   });
 
-  test('coaching reminders are required timing choices, not break-the-loop toggles', () => {
-    expect(SOURCE).toContain('Pick a morning time and weekly check-in day.');
+  test('coaching reminders are timing choices, not break-the-loop toggles', () => {
+    // RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): the check-in day
+    // arrives chosen, and only a yes to reminders asks for a time.
+    expect(SOURCE).toContain('If you say yes, pick a morning time, and your phone will ask to allow notifications when you continue.');
     expect(SOURCE).toContain('your coaching reminder settings');
     expect(SOURCE).not.toContain('Settings &gt; Coaching reminders');
     // REWRITTEN (LOC-876, F-144, owner s9 11 Dec 2026): reminders are asked for,
     // not part of the coaching by default, so the "Part of your coaching" line is gone.
     expect(SOURCE).toContain('morningEnabled: wanted');
     expect(SOURCE).toContain('checkinEnabled: wanted');
+    // Founder ruling 25 Dec 2026: unanswered returns before any reminder setting is written.
+    expect(SOURCE).toMatch(/if \(remindersWanted === null\) \{\s*weightOfferedRef\.current = false;\s*await saveChangedCheckinDay\(existingPrefs\);\s*return;\s*\}/);
     // FR-4/D7: pill copy softened to "Part of your coaching"; the reminder
     // itself stays non-optional (morningEnabled/checkinEnabled true, no
     // toggle handlers below) - tone only, gate assertions unchanged.

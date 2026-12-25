@@ -34,7 +34,8 @@ describe('every gated step surfaces its gaps the same way', () => {
     // takes the tapped intent), and the steps after it moved up by one.
     ['advanceFrom2', 'validateStep2', "'group2'", 'setAttempted2'],
     ['advanceFrom4', 'validateStep4', "'group4'", 'setAttempted4'],
-    ['advanceFrom5', 'validateStep5', "'group5'", 'setAttempted5'],
+    // RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): step 5
+    // (Community) left the wizard and its validator went with it.
     ['advanceFrom7', 'validateStep7', "'group7'", 'setAttempted7'],
     // D228 Q5-A: step 8 (reminders) is no longer a gated step. Its only
     // required answer was the recovery level, which onboarding no longer asks.
@@ -49,23 +50,18 @@ describe('every gated step surfaces its gaps the same way', () => {
     expect(SRC).toMatch(/if \(ref\?\.current\?\.focus\) setTimeout\(\(\) => ref\.current\?\.focus\?\.\(\), 260\);/);
   });
 
-  test('Continue is never disabled by a gap on steps 2, 4, 5 and 7', () => {
+  test('Continue is never disabled by a gap on steps 2, 4 and 7', () => {
     expect(SRC).not.toMatch(/disabled=\{!canContinue\}/);
     expect(SRC).not.toMatch(/onPress=\{canContinue \? advanceFrom/);
     for (const fn of ['advanceFrom2', 'advanceFrom4', 'advanceFrom7']) {
       expect(SRC).toContain(`onPress={${fn}}`);
     }
-    // Step 5's two actions carry their intent and are never gated either.
-    expect(SRC).toContain("onPress={() => advanceFrom5('join')}");
-    expect(SRC).toContain("onPress={() => advanceFrom5('later')}");
-    expect(SRC).not.toMatch(/disabled=\{[^}]*\}\s*[^>]*accessibilityLabel="(Join Community|Skip for now)"/);
   });
 
   test('the line under Continue names what is still needed, and nothing is red before the first attempt', () => {
     expect(SRC).toMatch(/return `Still needed: \$\{names\.join\(', '\)\}\.`;/);
     expect(SRC).toMatch(/const errors2 = attempted2 \? validateStep2\(\) : \{\};/);
     expect(SRC).toMatch(/const errors4 = attempted4 \? validateStep4\(\) : \{\};/);
-    expect(SRC).toMatch(/const errors5 = attempted5 \? validateStep5\(\) : \{\};/);
     expect(SRC).toMatch(/const errors7 = attempted7 \? validateStep7\(\) : \{\};/);
   });
 

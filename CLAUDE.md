@@ -258,6 +258,9 @@ must never leak into the runtime experience.
 **Onboarding enforcement.** Biological sex (and every required onboarding
 field) blocks progression until explicitly chosen — no defaults, no
 tap-through (regression-guarded in `proOnboarding.sexGate.test.js`).
+Exception by founder ruling 2026-12-25 (register D297): the check-in day,
+workout length and focus arrive pre-chosen (Sunday, 60 minutes, Maintain:
+never a deficit) and can be changed. Nothing else is given a default.
 
 **Never add dependencies without asking.** Name, purpose, licence — wait for
 yes.

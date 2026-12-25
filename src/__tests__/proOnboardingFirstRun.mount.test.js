@@ -8,8 +8,8 @@
  * Pins, each written to FAIL on the screen as it stood before this change:
  *
  *  - F-030  step 2 says how long setup takes, and the step count in that line
- *           is the SAME number the step line shows (7 full run, 6 under 18,
- *           5 coaching mode); step 2 has a Back control that replaces to the
+ *           is the SAME number the step line shows (5 full run at any age,
+ *           4 coaching mode); step 2 has a Back control that replaces to the
  *           start choice with `revisit` (the draft stays saved), Android's
  *           hardware Back does the same, and coaching mode's Back is unchanged;
  *           "Finish later" shows from step 4 and not before, and runs the quick
@@ -118,13 +118,13 @@ beforeEach(() => {
 });
 
 describe('F-035 the step line is a count, not a second title', () => {
-  test('step 2 reads "Step 1 of 7" and does not repeat its heading ("Baseline")', async () => {
+  test('step 2 reads "Step 1 of 5" and does not repeat its heading ("Baseline")', async () => {
     seed({ draft: { step: 2, answers: ANSWERS_STEP2 } });
     const { tree } = await mountWizard();
     try {
       const text = textOf(tree);
-      expect(text).toMatch(/Step 1 of 7/);
-      expect(text).not.toMatch(/Step 1 of 7\s*[|]?\s*[·-]\s*Baseline/);
+      expect(text).toMatch(/Step 1 of 5/);
+      expect(text).not.toMatch(/Step 1 of 5\s*[|]?\s*[·-]\s*Baseline/);
       expect(text).not.toMatch(/Baseline/);
     } finally { unmountTree(tree); }
   });
@@ -142,12 +142,14 @@ describe('F-035 the step line is a count, not a second title', () => {
 });
 
 describe('F-030 step 2 says how long it takes, from the same count as the step line', () => {
+  // RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): body fat is a row on step 2
+  // and Community is asked in Community, so the full run is 5 at any age and coaching mode 4.
   test.each([
-    ['a full run', 7, { age: '30' }, {}],
-    ['under 18 (no gym step)', 6, { age: '16' }, {}],
+    ['a full run', 5, { age: '30' }, {}],
+    ['under 18 (the same steps)', 5, { age: '16' }, {}],
     // Emulator pass, 2026-12-23: with no age typed yet it said 6 and grew to 7 as an adult typed their age.
-    ['no age typed yet (the adult count, so it never grows)', 7, {}, {}],
-    ['coaching mode', 5, { age: '30' }, { params: { mode: 'coaching' }, name: 'ProOnboarding' }],
+    ['no age typed yet (the count never grows)', 5, {}, {}],
+    ['coaching mode', 4, { age: '30' }, { params: { mode: 'coaching' }, name: 'ProOnboarding' }],
   ])('%s: "About 2 minutes, %i short steps" and the step line agree', async (_n, total, extra, route) => {
     seed({ draft: { step: 2, answers: { sex: 'male', ...extra } } });
     const { tree } = await mountWizard({ route: route.name ? route : undefined });
@@ -159,9 +161,11 @@ describe('F-030 step 2 says how long it takes, from the same count as the step l
   });
 
   test('it is said on step 2 only', async () => {
-    seed({ draft: { step: 3, answers: ANSWERS_ALL } });
+    seed({ draft: { step: 3, answers: ANSWERS_ALL } }); // a draft from before 25 Dec 2026: resumes on step 4
     const { tree } = await mountWizard();
     try {
+      expect(textOf(tree)).toMatch(/Step 2 of 5/);
+      expect(textOf(tree)).toContain('Shape your training week');
       expect(textOf(tree)).not.toContain('About 2 minutes');
     } finally { unmountTree(tree); }
   });
@@ -256,7 +260,9 @@ describe('Android Back with a list open closes the list and stays on the step', 
 });
 
 describe('F-030 "Finish later" from step 4 on', () => {
-  test.each([[2], [3]])('is not offered on step %i', async (step) => {
+  // RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): there is no step 3; a draft parked
+  // there resumes on step 4, where Finish later is offered (tested below).
+  test.each([[2]])('is not offered on step %i', async (step) => {
     seed({ draft: { step, answers: ANSWERS_ALL } });
     const { tree } = await mountWizard();
     try {
@@ -416,9 +422,11 @@ describe('F-403 step 2 is short to read and starts in the phone\'s units', () =>
 });
 
 // F-031 (LOC-877, owner decision 11 Dec 2026): "no pre-selected session length,
-// hour, day or units". Each starts unchosen and the step will not continue until
-// it is.
-describe('F-031 nothing is pre-selected', () => {
+// hour, day or units". The founder ruling of 25 Dec 2026 replaces it for the workout
+// length, the focus and the check-in day, which arrive chosen and changeable. Units,
+// the reminder hour and the answer to "reminders?" still start unchosen.
+describe('F-031 what starts chosen and what does not', () => {
+  const focusField = (tree) => tree.root.findAll((n) => n.props && n.props.label === 'What are you focused on right now?' && Array.isArray(n.props.options))[0];
   const find = (tree, label) => tree.root.findAll((n) => n.props && n.props.accessibilityLabel === label && Array.isArray(n.props.options))[0];
 
   test('step 2 will not continue with numbers typed but no units chosen', async () => {
@@ -432,33 +440,85 @@ describe('F-031 nothing is pre-selected', () => {
     } finally { unmountTree(tree); }
   });
 
-  test('step 4 starts with no session length chosen', async () => {
+  // RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): was "no session length chosen".
+  test('step 4 starts on the length the plan builder assumes; experience, days and gym are still asked', async () => {
+    const { DEFAULT_SESSION_LENGTH_MINUTES } = require('../lib/planAutoGen');
     seed({ draft: { step: 4, answers: ANSWERS_ALL } });
     const { tree } = await mountWizard();
     try {
-      expect(find(tree, 'Workout length').props.value).toBeNull();
+      expect(DEFAULT_SESSION_LENGTH_MINUTES).toBe(60);
+      expect(find(tree, 'Workout length').props.value).toBe(DEFAULT_SESSION_LENGTH_MINUTES);
       await press(withLabel(tree, 'Continue')[0]);
-      expect(textOf(tree)).toContain('workout length');
+      const text = textOf(tree);
+      expect(text).toMatch(/Still needed:/);
+      expect(text).not.toMatch(/Still needed:[^|]*workout length/);
+      expect(text).toContain('Shape your training week');
     } finally { unmountTree(tree); }
   });
 
-  test('step 8 starts with no reminder hour and no check-in day, and asks for them', async () => {
+  test('a length and focus the person already holds are the ones shown', async () => {
+    seed({ draft: { step: 4, answers: ANSWERS_ALL }, profile: { sessionLengthMinutes: 45, trainingPhase: 'lean_gain' } });
+    const { tree } = await mountWizard();
+    try {
+      expect(find(tree, 'Workout length').props.value).toBe(45);
+    } finally { unmountTree(tree); }
+    seed({ draft: { step: 7, answers: ANSWERS_ALL }, profile: { sessionLengthMinutes: 45, trainingPhase: 'lean_gain' } });
+    const second = await mountWizard();
+    try {
+      expect(focusField(second.tree).props.value).toBe('lean_gain');
+    } finally { unmountTree(second.tree); }
+  });
+
+  test('the focus starts on the phase the plan builder assumes; a held cut is never pre-chosen under 18', async () => {
+    const { DEFAULT_TRAINING_PHASE } = require('../lib/planAutoGen');
+    expect(DEFAULT_TRAINING_PHASE).toBe('maintain');
+    for (const [answers, profile] of [
+      [ANSWERS_ALL, null],
+      [{ ...ANSWERS_ALL, age: '16' }, { trainingPhase: 'cut' }],
+    ]) {
+      seed({ draft: { step: 7, answers }, profile });
+      const { tree } = await mountWizard();
+      try {
+        const field = focusField(tree);
+        expect(field.props.value).toBe(DEFAULT_TRAINING_PHASE);
+        expect(field.props.options.map((x) => x.value)).toContain(DEFAULT_TRAINING_PHASE);
+      } finally { unmountTree(tree); }
+    }
+  });
+
+  test('a cut tapped before the age ruled it out is still refused, not swapped', async () => {
+    seed({ draft: { step: 7, answers: { ...ANSWERS_ALL, age: '16', trainingPhase: 'cut' } } });
+    const { tree } = await mountWizard();
+    try {
+      await press(withLabel(tree, 'Continue')[0]);
+      expect(textOf(tree)).toContain('Set your training focus');
+      expect(textOf(tree)).toContain('Choose what you are focused on.');
+    } finally { unmountTree(tree); }
+  });
+
+  // RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): was "no hour and no check-in day".
+  test('step 8 starts on Sunday with reminders unanswered; only a yes asks for an hour', async () => {
     seed({ draft: { step: 8, answers: { ...ANSWERS_ALL, experience: 'beginner', sessionLengthMinutes: 60, daysPerWeek: 3, equipment: 'full_gym', trainingPhase: 'build' } } });
     const { tree } = await mountWizard();
     try {
-      const chips = tree.root.findAll((n) => n.props && n.props.accessibilityRole === 'radio' && typeof n.props.selected === 'boolean');
-      expect(chips.length).toBeGreaterThan(0);
-      expect(chips.filter((c) => c.props.selected)).toHaveLength(0);
+      const chosen = () => tree.root.findAll((n) => n.props && n.props.accessibilityRole === 'radio' && n.props.selected === true)
+        .map((n) => n.props.accessibilityLabel);
+      expect(new Set(chosen())).toEqual(new Set(['Check in on Sunday']));
+      await press(withLabel(tree, 'Yes, remind me')[0]);
       await press(withLabel(tree, 'Continue')[0]);
-      expect(textOf(tree)).toMatch(/Still needed: (a morning reminder time and )?a check-in day\./);
+      expect(textOf(tree)).toMatch(/Still needed: a morning reminder time\./);
     } finally { unmountTree(tree); }
   });
 
-  test('the state defaults are null in the source (60, 7, Sunday, region units are gone)', () => {
+  test('the hour and the units are null in the source; the three defaults come from one place each', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'screens', 'ProOnboardingScreen.js'), 'utf8');
-    expect(src).toMatch(/useState\(null\);\s*\n\s*\/\/ F-031: no pre-selected reminder hour|setSessionLengthMinutes\] = useState\(null\)/);
+    // RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): the tapped answer is
+    // still null until tapped; the shown value falls back to the builder's own constants.
+    expect(src).toMatch(/\[sessionLengthAnswer, setSessionLengthMinutes\] = useState\(null\)/);
+    expect(src).toMatch(/: DEFAULT_SESSION_LENGTH_MINUTES\);/);
+    expect(src).toMatch(/: DEFAULT_TRAINING_PHASE\);/);
     expect(src).toMatch(/\[morningHour, setMorningHour\] = useState\(null\)/);
-    expect(src).toMatch(/\[checkinDay, setCheckinDay\] = useState\(null\)/);
+    expect(src).toMatch(/\[checkinDayAnswer, setCheckinDay\] = useState\(null\)/);
     expect(src).toMatch(/\[localHeightUnits, setLocalHeightUnits\] = useState\(null\)/);
     expect(src).not.toMatch(/regionUnits|defaultBodyWeightUnit|defaultHeightUnit/);
   });
@@ -545,6 +605,180 @@ describe('F-031 behaviour: no hour chosen, no morning reminder written', () => {
       const prefs = JSON.parse(await AS().getItem('@volyume_notification_prefs'));
       expect(prefs.morningEnabled).toBeUndefined();
     } finally { unmountTree(tree); }
+  });
+});
+
+// RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): the reminders question may
+// be left unanswered. That turns nothing on, asks the phone for nothing, and keeps what is held.
+describe('reminders left unanswered: nothing about them is written', () => {
+  const KEY = '@volyume_notification_prefs';
+  const AS = () => require('@react-native-async-storage/async-storage').default
+    ?? require('@react-native-async-storage/async-storage');
+  const HELD = {
+    checkinEnabled: true, checkinDay: 3, checkinHour: 20, checkinMinute: 15,
+    morningEnabled: true, morningHour: 6, morningMinute: 30,
+  };
+  const flush = async () => {
+    const { act } = require('react-test-renderer');
+    await act(async () => { await new Promise((r) => { setTimeout(r, 20); }); });
+  };
+  let ask; let status; let relay; let row;
+  beforeEach(() => {
+    const N = require('expo-notifications');
+    ask = jest.spyOn(N, 'requestPermissionsAsync');
+    status = jest.spyOn(N, 'getPermissionsAsync').mockResolvedValue({ status: 'granted' });
+    relay = jest.spyOn(require('../lib/notifications/scheduler'), 'relayCoachingPauseReminders').mockResolvedValue(undefined);
+    row = jest.spyOn(require('../lib/notifications/preferences'), 'setPreference').mockResolvedValue(undefined);
+  });
+  afterEach(() => { [ask, status, relay, row].forEach((s) => s.mockRestore()); });
+
+  // Finishes setup from the reminders step after pressing `taps`; returns the saved blob (null = never written).
+  async function finish(held, taps = []) {
+    await AS().clear();
+    if (held) await AS().setItem(KEY, JSON.stringify(held));
+    seed({ draft: { step: 8, answers: { ...ANSWERS_ALL, experience: 'beginner', sessionLengthMinutes: 60, daysPerWeek: 3, equipment: 'full_gym', trainingPhase: 'maintain' } } });
+    const save = jest.fn(async () => {});
+    useAppStore.setState({ saveLocalProfile: save });
+    const { tree } = await mountWizard({ route: { name: 'ProOnboarding', params: { mode: 'coaching' } } });
+    try {
+      await press(tree.root.findAll((n) => n.props && /^Keep my current plan/.test(String(n.props.accessibilityLabel ?? n.props.label ?? '')) && typeof n.props.onPress === 'function')[0]);
+      for (const t of taps) await press(withLabel(tree, t)[0]);
+      await press(withLabel(tree, 'Continue')[0]);
+      await flush();
+      expect(save).toHaveBeenCalled(); // setup really finished
+      const raw = await AS().getItem(KEY);
+      return raw ? JSON.parse(raw) : null;
+    } finally { unmountTree(tree); }
+  }
+
+  test('a new person: nothing written, so everything is off, and no permission asked', async () => {
+    expect(await finish(null)).toBeNull();
+    expect(row).not.toHaveBeenCalled();
+    expect(relay).not.toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  test('a new person who changes only the day: the day is saved, still off, no permission asked', async () => {
+    expect(await finish(null, ['Check in on Monday'])).toEqual({ checkinDay: 1 });
+    expect(row.mock.calls).toEqual([[U.id, 'weekly_checkin_reminder', { enabled: false, time_pref: 'mon_18:00' }]]);
+    expect(relay).not.toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  test('a held check-in reminder at 20:15 is kept, on/off, day and time', async () => {
+    expect(await finish(HELD)).toEqual(HELD);
+    expect(row).not.toHaveBeenCalled();
+    expect(relay).not.toHaveBeenCalled();
+  });
+
+  test('a held morning reminder stays on at its held time when another hour is tapped', async () => {
+    expect(await finish(HELD, ['Remind me at 9 am'])).toEqual(HELD);
+    expect(row).not.toHaveBeenCalled();
+  });
+
+  test('the day changed with a check-in reminder held: only the day moves, and the phone is laid again without asking', async () => {
+    expect(await finish(HELD, ['Check in on Friday'])).toEqual({ ...HELD, checkinDay: 5 });
+    expect(row.mock.calls).toEqual([[U.id, 'weekly_checkin_reminder', { enabled: true, time_pref: 'fri_20:15' }]]);
+    expect(relay).toHaveBeenCalledTimes(1);
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  test('the same, with no phone permission: saved, nothing laid, still not asked', async () => {
+    status.mockResolvedValue({ status: 'undetermined' });
+    expect(await finish(HELD, ['Check in on Friday'])).toEqual({ ...HELD, checkinDay: 5 });
+    expect(relay).not.toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  test('answered yes is unchanged: both on, the tapped hour, check-in at 18:00, permission asked', async () => {
+    status.mockResolvedValue({ status: 'undetermined' });
+    expect(await finish(HELD, ['Yes, remind me', 'Remind me at 9 am'])).toEqual({
+      ...HELD, morningHour: 9, morningMinute: 0, checkinHour: 18, checkinMinute: 0,
+    });
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  test('answered no is unchanged: both off, the held morning time kept, no permission asked', async () => {
+    expect(await finish(HELD, ['No reminders'])).toEqual({
+      ...HELD, morningEnabled: false, checkinEnabled: false, checkinHour: 18, checkinMinute: 0,
+    });
+    expect(ask).not.toHaveBeenCalled();
+  });
+});
+
+// RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): body fat is an optional row
+// on "Your starting details", closed until opened, never a gap.
+describe('body fat on the starting details', () => {
+  const FIELD = 'Starting body fat estimate percentage, optional';
+  const has = (tree, label) => tree.root.findAll((n) => n.props && n.props.accessibilityLabel === label).length > 0;
+
+  test('closed by default; opens to the same field, source choice and hint', async () => {
+    seed({ draft: { step: 2, answers: ANSWERS_ALL } });
+    const { tree } = await mountWizard();
+    const { act } = require('react-test-renderer');
+    try {
+      expect(textOf(tree)).toContain('Body fat (optional)');
+      expect(has(tree, FIELD)).toBe(false);
+      await press(tree.root.findAll((n) => n.props && /^Body fat \(optional\)/.test(String(n.props.accessibilityLabel ?? '')) && typeof n.props.onPress === 'function')[0]);
+      expect(has(tree, FIELD)).toBe(true);
+      expect(has(tree, 'Body fat estimate source')).toBe(false);
+      await act(async () => {
+        tree.root.findAll((n) => n.props?.accessibilityLabel === FIELD && typeof n.props.onChangeText === 'function')[0].props.onChangeText('18');
+      });
+      expect(tree.root.findAll((n) => n.props?.accessibilityLabel === 'Body fat estimate source')[0].props.value).toBe('visual');
+    } finally { unmountTree(tree); }
+  });
+
+  test('left blank, Continue goes straight to the training week', async () => {
+    seed({ draft: { step: 2, answers: ANSWERS_ALL } });
+    const { tree } = await mountWizard();
+    try {
+      await press(withLabel(tree, 'Continue')[0]);
+      expect(textOf(tree)).toContain('Shape your training week');
+    } finally { unmountTree(tree); }
+  });
+});
+
+// Founder ruling 25 Dec 2026: the value typed in the row reaches the stored profile as the old step stored it.
+describe('body fat reaches the stored profile', () => {
+  const FIELD = 'Starting body fat estimate percentage, optional';
+  const REST = {
+    ...ANSWERS_ALL, experience: 'beginner', sessionLengthMinutes: 60, daysPerWeek: 3, equipment: 'full_gym',
+    trainingPhase: 'maintain', trainingGoal: 'general', trainingArchetype: 'balanced',
+  };
+  async function finishFrom(draft, typed) {
+    seed({ draft });
+    const save = jest.fn(async () => {});
+    useAppStore.setState({ saveLocalProfile: save });
+    const { tree } = await mountWizard({ route: { name: 'ProOnboarding', params: { mode: 'coaching' } } });
+    const { act } = require('react-test-renderer');
+    try {
+      if (typed) {
+        await press(tree.root.findAll((n) => n.props && /^Body fat \(optional\)/.test(String(n.props.accessibilityLabel ?? '')) && typeof n.props.onPress === 'function')[0]);
+        await act(async () => {
+          tree.root.findAll((n) => n.props?.accessibilityLabel === FIELD && typeof n.props.onChangeText === 'function')[0].props.onChangeText(typed);
+        });
+      }
+      for (let i = 0; i < 4 && !/Your reminders/.test(textOf(tree)); i += 1) await press(withLabel(tree, 'Continue')[0]);
+      expect(textOf(tree)).toContain('Your reminders');
+      await press(tree.root.findAll((n) => n.props && /^Keep my current plan/.test(String(n.props.accessibilityLabel ?? n.props.label ?? '')) && typeof n.props.onPress === 'function')[0]);
+      await press(withLabel(tree, 'Continue')[0]);
+      expect(save).toHaveBeenCalled();
+      return save.mock.calls[save.mock.calls.length - 1][1];
+    } finally { unmountTree(tree); }
+  }
+
+  test('18 typed in the row is stored as 18, a visual estimate', async () => {
+    expect(await finishFrom({ step: 2, answers: REST }, '18')).toEqual(expect.objectContaining({ bodyFatPct: 18, bodyFatSource: 'visual' }));
+  });
+
+  test('left blank, both are stored null', async () => {
+    expect(await finishFrom({ step: 2, answers: REST })).toEqual(expect.objectContaining({ bodyFatPct: null, bodyFatSource: null }));
+  });
+
+  test('a draft from before the change, parked on the old body fat step, still stores its value and source', async () => {
+    expect(await finishFrom({ step: 3, answers: { ...REST, bodyFat: '21.5', bfSource: 'dexa' } }))
+      .toEqual(expect.objectContaining({ bodyFatPct: 21.5, bodyFatSource: 'dexa' }));
   });
 });
 

@@ -40,7 +40,9 @@ describe('ProOnboarding refuses to progress without a valid sex', () => {
     // press returns before setStep(3) on any gap. Still no default, still
     // no tap-through: the invariant moved from a greyed button to the
     // validator, which is stricter (it also covers the late bounce-back).
-    expect(src).toMatch(/function advanceFrom2\(\) \{[\s\S]{0,700}?const errs = validateStep2\(\);\s*if \(Object\.keys\(errs\)\.length\) \{[\s\S]{0,600}?return;\s*\}\s*emitStepDone\(2\);\s*setStep\(3\);/);
+    // RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): step 2 now
+    // advances to step 4 (body fat is a row on step 2). The gate itself is the same.
+    expect(src).toMatch(/function advanceFrom2\(\) \{[\s\S]{0,700}?const errs = validateStep2\(\);\s*if \(Object\.keys\(errs\)\.length\) \{[\s\S]{0,600}?return;\s*\}\s*emitStepDone\(2\);\s*setStep\(4\);/);
     expect(src).not.toMatch(/onPress=\{canContinue \? advanceFrom2/);
   });
 
@@ -58,7 +60,10 @@ describe('ProOnboarding refuses to progress without a valid sex', () => {
     expect(src).toMatch(/if \(sexValid\) setSex\(a\.sex\);/);
     // CR-15 (2026-09-11): the restored step first steps a minor over the
     // gym step (`resumeStep`); the sex clamp is unchanged and still last.
-    expect(src).toMatch(/const resumeStep = isMinorAnswer\(a\.age\) && draft\.step === 5 \? 4 : draft\.step;/);
+    // RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): no run has
+    // steps 3 or 5, so the restored step moves on to one this run has. The sex
+    // clamp below is unchanged and still last.
+    expect(src).toMatch(/const resumeStep = clampResumeStep\(draft\.step, coachingMode \? COACHING_STEPS : FULL_STEPS\);/);
     expect(src).toMatch(/setStep\(\(s\) => Math\.max\(s, sexValid \? resumeStep : Math\.min\(resumeStep, 2\)\)\);/);
     // And the picker itself renders from the same set, so the accepted values
     // cannot drift from what the UI offers.

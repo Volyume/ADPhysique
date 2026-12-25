@@ -104,6 +104,10 @@ async function makeUniquePlanName(userId, baseName) {
 }
 
 const DEFAULT_DAYS_PER_WEEK = 4;
+// What a plan is built on when the length or the phase is not known. Setup shows
+// these as already chosen (founder ruling 25 Dec 2026), so there is one source.
+export const DEFAULT_SESSION_LENGTH_MINUTES = 60;
+export const DEFAULT_TRAINING_PHASE = 'maintain';
 
 /**
  * Build the inputs `generatePlan` expects from a user profile.
@@ -132,11 +136,11 @@ export function buildPlanInputs(profile, nowMs = Date.now()) {
   // eslint-disable-next-line global-require
   const { migrateProfileGoals } = require('./coachingGoals');
   const migrated = migrateProfileGoals(profile);
-  const phase = migrated.trainingPhase || 'maintain';
+  const phase = migrated.trainingPhase || DEFAULT_TRAINING_PHASE;
   return {
     experience: migrated.experience ?? 'intermediate',
     daysPerWeek: migrated.daysPerWeek ?? DEFAULT_DAYS_PER_WEEK,
-    sessionLengthMinutes: migrated.sessionLengthMinutes ?? 60,
+    sessionLengthMinutes: migrated.sessionLengthMinutes ?? DEFAULT_SESSION_LENGTH_MINUTES,
     // F-061: the ticked kit decides the engine's kit, so a kettlebell-only or band-only answer
     // reaches the engine as itself (and is refused visibly there) instead of the profile it is
     // stored as (home_gym / bodyweight), which would build a barbell plan nobody can follow.

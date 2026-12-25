@@ -32,17 +32,9 @@ import * as haptics from '../lib/haptics';
 import InfoTooltip from '../components/InfoTooltip';
 import { GLOSSARY } from '../lib/coachGlossary';
 import Dropdown from '../components/Dropdown';
-// CR-15 / D158: the "Your gym" step reuses Community's own pieces so this
-// step and the Join screen can never say different things. The email is
-// never read here: the handle comes from the server's own suggestion.
-import GymPicker from '../components/community/GymPicker';
-import GymDetailSheet from '../components/community/GymDetailSheet';
-import PrivacyReceipt from '../components/community/PrivacyReceipt';
-import { venueLine } from '../lib/gyms';
-import {
-  isValidHandle, checkHandle, suggestHandle, performCommunityJoin, rememberOnboardingChoice,
-  applyOnboardingGym, COMMUNITY_RULES_SUMMARY, DISPLAY_NAME_MAX,
-} from '../lib/community';
+// Founder ruling 25 Dec 2026: Community is asked for when Community is first
+// opened (its own page there), not here. First run only leaves the name.
+import { rememberOnboardingChoice, readOnboardingChoice, DISPLAY_NAME_MAX } from '../lib/community';
 import OAuthButtons from '../components/auth/OAuthButtons';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -53,7 +45,9 @@ import {
 import { stoneLbsToKg, ftInToCm, parseBodyWeightToKg } from '../lib/units';
 import { signInWithGoogle, signInWithApple } from '../lib/supabase';
 import { isAppleUser, appleFirstName } from '../lib/appleIdentity';
-import { generateAndSavePlan, planShortfallNote, assessScheduleFit } from '../lib/planAutoGen';
+import {
+  generateAndSavePlan, planShortfallNote, assessScheduleFit, DEFAULT_SESSION_LENGTH_MINUTES, DEFAULT_TRAINING_PHASE,
+} from '../lib/planAutoGen';
 // F-16 REVISED: the library route for the kettlebell-only / band-only kit
 // answers, and the equipment-profile mapping that keeps every other engine
 // (generation, swaps) reading a value it understands.
@@ -81,6 +75,7 @@ import { profileWithOption, refusalNextSteps } from '../lib/structure/adapt';
 import { loadAvoidedMovementsCount } from '../lib/avoidedMovementsCount';
 import {
   requestNotificationPermissions,
+  getNotificationPermissionStatus,
   scheduleMorningWeightNotification,
   scheduleEveningWeightReminder,
   scheduleCheckinReminder,
@@ -128,39 +123,30 @@ const PROTEIN_SHORT = {
   advanced:  'Upper end for competitive athletes and harder cuts.',
 };
 
-// L04-6: Step 2 used to bundle two QuestionGroups (required details, then
-// starting body composition) on one scroll, up to 7 fields at the highest-
-// abandon-risk moment in onboarding, breaking the wizard's own "few fields
-// per step" rule that Steps 3-4 (now 4-5) already followed. Body composition
-// is now its own step (3), matching the one-QuestionGroup-per-step pattern
-// used everywhere else. TOTAL_STEPS moved from 5 to 6; every step after the
-// old Step 2 shifted up by one.
-// CC28 (ARCHITECTURE section 11.1): one OPTIONAL capability step between
-// Training week and Targets - the pinned-contract change done under the
-// sexGate suite's guards (its step-2 pins are untouched). TOTAL_STEPS
-// moved from 6 to 7; every step after Training week shifted up by one.
-// CR-15 / D158 (docs/communities-revamp-2026-09-10/25-ONBOARDING-COMMUNITY-
-// SPEC.md section 4.3): step 5, "Your gym", between Training week and
-// Injuries. TOTAL_STEPS moved from 7 to 8; every step after Training week
-// shifted up by one. Under 18 the step does not exist (isMinorAnswer).
-const TOTAL_STEPS = 8;
+// The wizard's steps: 1 account, 2 starting details, 4 training week, 6 injuries
+// and limitations (optional, CC28), 7 focus, 8 reminders. Founder ruling 25 Dec
+// 2026 (a shorter first run): body fat (3) is an optional row on step 2, and
+// Community (5) is asked when Community is first opened. The steps that are left
+// keep their numbers, so saved drafts and the funnel still mean what they meant;
+// the header counts places in this list.
+const FULL_STEPS = Object.freeze([2, 4, 6, 7, 8]);
 // The wizard's step numbering, for the activation funnel
 // (`onboarding_step_completed`): 1 was the seven-step wizard; 2 is the
 // eight-step wizard with "Your gym" at step 5 (CR-15, 2026-09-11), which
 // moved every later step's number by one. An integer beside `step`, so a
 // funnel reader never compares a step 6 of one wizard with a step 6 of the
-// other (D160; integer-only payload, the Campaign 1 privacy law).
+// other (D160; integer-only payload, the Campaign 1 privacy law). It stays 2
+// after 25 Dec 2026: steps 3 and 5 are no longer sent, no number moved, and the
+// server's funnel view counts wizard 2 only (migrate_200).
 const ONBOARDING_WIZARD_VERSION = 2;
-const STEP_LABELS = ['Account', 'About you', 'Body fat', 'Training week', 'Your gym', 'Injuries and limitations', 'Training focus', 'Weekly check-in'];
+const STEP_LABELS = ['Account', 'About you', null, 'Training week', null, 'Injuries and limitations', 'Training focus', 'Weekly check-in'];
 // What each step sets, said once under the title as one plain muted line
 // ("Sets: Calorie baseline, Weight trend"). It used to be a block of chips with
 // glyphs, which looked tappable and was not (LOC-870, F-034).
 const STEP_OUTCOMES = {
   1: [{ label: 'Secure sign-in' }, { label: 'Account recovery' }],
   2: [{ label: 'Starting calories' }, { label: 'Weight trend' }],
-  3: [{ label: 'Body fat estimate' }, { label: 'Starting point' }],
   4: [{ label: 'Training split' }, { label: 'Workout length' }, { label: 'Exercise pool' }],
-  5: [{ label: 'Your gym' }, { label: 'People who train there' }],
   6: [{ label: 'Built around you' }, { label: 'Optional, skip freely' }],
   7: [{ label: 'Your focus' }, { label: 'Muscles to bring up' }, { label: 'Nutrition target' }],
   8: [{ label: 'Check-in day' }],
@@ -291,18 +277,10 @@ function watchSetupStage(stage, reportAfterMs = 30000) {
 // value the person has already set.
 const DEFAULT_RECOVERY_RATING = 'average';
 
-// Step 5 handle line (CR-15): the Join screen's own states and words.
-const HANDLE_HINT = 'Use 3 to 20 letters, numbers or underscores.';
-const HANDLE_OFFLINE_HINT = 'Could not check that username. You are offline.';
-const HANDLE_UNAVAILABLE_HINT = 'Could not check that username just now.';
-const HANDLE_CHECK_DEBOUNCE_MS = 400;
-// The longest a Join tap waits for a live handle check that has not
-// answered (D160, hostile review OJ-REV-SQL-3 F1): the check has no timeout
-// of its own, so a hung request must never hold the tap for ever (D141).
-// After the bound the tap goes through exactly as it did before the hold.
-const HANDLE_CHECK_HOLD_MAX_MS = 3000;
-
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+// The check-in day already chosen on the screen (founder ruling 25 Dec 2026):
+// Sunday, the day every reader of this preference falls back to (PM-05).
+const DEFAULT_CHECKIN_DAY = 0;
 // Review B finding 6: the canonical editor (CoachingRemindersScreen
 // HOURS_MORNING) offers 5am to 12pm; onboarding offering later hours
 // left the editor showing no selected chip - same defect class as the
@@ -324,20 +302,12 @@ function fmt12(h) {
 // RA-3 (D96, Review A): the wizard's first visible screen was labelled
 // "Step 2 of 6". Step 1 is the account leg, which every real user completes
 // before this stack renders (and no producer of user.isLocal exists), so the
-// visible steps are renumbered 1..5. The internal `step` state is untouched:
+// visible steps are counted from the list this run has. The internal `step` state is untouched:
 // gates, draft clamps and the sex gate all keep their numbering.
-// CR-15 / D158: under 18 the "Your gym" step (5) does not exist, so the
-// visible count drops by one more and every step after it shifts down.
-const displayStepOf = (step, skipGym = false) => {
-  if (step <= 1) return { n: step, total: TOTAL_STEPS };
-  if (skipGym) return { n: step >= 6 ? step - 2 : step - 1, total: TOTAL_STEPS - 2 };
-  return { n: step - 1, total: TOTAL_STEPS - 1 };
-};
+const displayStepOf = (step, steps) => (step <= 1
+  ? { n: step, total: steps.length + 1 }
+  : { n: steps.indexOf(step) + 1, total: steps.length });
 
-// The one age test the wizard makes for Community (CR-08; CR-15 ruling f):
-// an age under 18, or an age that cannot be read, means no Community step.
-// The age itself is validated 13 to 100 at step 2; this only asks "adult?"
-// and fails closed.
 // Whether arriving on "Your starting details" puts the cursor in the name box (and so raises the keyboard): only
 // when the box is shown and still empty.
 export function shouldFocusNameOnArrival({ step, hideNameField, firstName }) {
@@ -356,19 +326,22 @@ export function fieldAfterChoice(was, now, values) {
   return field && !String(values[field] || '').trim() ? field : null;
 }
 
+// The one age test the wizard makes for Community (CR-08; CR-15 ruling f): under
+// 18, or an age that cannot be read, leaves nothing behind for Community. The age
+// itself is validated 13 to 100 at step 2; this only asks "adult?" and fails closed.
 export function isMinorAnswer(age) {
   const n = parseInt(age, 10);
   return !Number.isFinite(n) || n < 18;
 }
 
 // Design round 4 (2026-12-20, Z-013): the coaching run draws the same bar as the full run, from its own count (step 4 of 5).
-function ProOnboardingProgressBar({ step, skipGym = false, coaching = false }) {
+function ProOnboardingProgressBar({ step, coaching = false }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
   // Endowed Progress Effect: the bar opens with a small amount already filled
   // rather than empty, so step 1 doesn't read as "0% done, long way to go".
   const BASE = 0.12;
-  const d = coaching ? setupStepCount(step, { coaching: true }) : displayStepOf(step, skipGym);
+  const d = setupStepCount(step, { coaching });
   const advanced = d.total > 1 ? (d.n - 1) / (d.total - 1) : 1;
   const filled = Math.round((BASE + (1 - BASE) * advanced) * 100);
   return (
@@ -378,26 +351,24 @@ function ProOnboardingProgressBar({ step, skipGym = false, coaching = false }) {
   );
 }
 
-// Coaching mode (founder brief 2026-10-19) asks five of the eight steps.
-const COACHING_STEPS = Object.freeze([2, 3, 4, 7, 8]);
+// Coaching mode (founder brief 2026-10-19) leaves out the injuries step.
+const COACHING_STEPS = Object.freeze([2, 4, 7, 8]);
 
-// The ONE step count. The step line ("Step 3 of 7") and the time line on step 2
-// ("About 2 minutes, 7 short steps") both read it, so the two can never
-// disagree: 7 for a full run, 6 under 18 (no gym step), 5 in coaching mode
-// (LOC-870, F-030).
-export function setupStepCount(step, { skipGym = false, coaching = false } = {}) {
-  if (coaching) return { n: COACHING_STEPS.indexOf(step) + 1, total: COACHING_STEPS.length };
-  return displayStepOf(step, skipGym);
+// The ONE step count. The step line ("Step 2 of 5") and the time line on step 2
+// ("About 2 minutes, 5 short steps") both read it, so the two can never
+// disagree: 5 for a full run at any age, 4 in coaching mode (LOC-870, F-030).
+export function setupStepCount(step, { coaching = false } = {}) {
+  return displayStepOf(step, coaching ? COACHING_STEPS : FULL_STEPS);
 }
 
 // `stepLabel` names a screen that sits inside a step but asks its own question (F-146: the plan-fit review sits in
 // step 8 and used to wear its "Check-in rhythm" label and that step's "Sets:" line); it then carries no "Sets:" line.
-function ProOnboardingHeader({ step, title, sub, onBack, skipGym = false, coaching = false, stepLabel: stepLabelOverride = null }) {
+function ProOnboardingHeader({ step, title, sub, onBack, coaching = false, stepLabel: stepLabelOverride = null }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const stepLabel = stepLabelOverride || STEP_LABELS[step - 1] || 'Setup';
   const outcomes = stepLabelOverride ? [] : (STEP_OUTCOMES[step] || []).map((o) => o.label);
-  const { n, total } = setupStepCount(step, { skipGym, coaching });
+  const { n, total } = setupStepCount(step, { coaching });
   return (
     <View style={styles.headerBlock}>
       <View style={styles.brandRow}>
@@ -414,7 +385,7 @@ function ProOnboardingHeader({ step, title, sub, onBack, skipGym = false, coachi
         ) : null}
         <VolyumeIcon size={22} />
       </View>
-      <ProOnboardingProgressBar step={step} skipGym={skipGym} coaching={coaching} />
+      <ProOnboardingProgressBar step={step} coaching={coaching} />
       {/* F-035: the line is the count only. The step's name is the title just
           below it, so it is not said twice; a screen reader still hears which
           step it is. */}
@@ -552,8 +523,7 @@ function ChoiceRow({ label, active = false, onPress, disabled, accessibilityRole
   );
 }
 
-// The one main action of a step. Every step's Continue, the gym step's "Join
-// Community", the injuries step's "Yes, set that up", the fit review's "Build my
+// The one main action of a step. Every step's Continue, the injuries step's "Yes, set that up", the fit review's "Build my
 // plan" and the build card's "See my plan" are THIS button, so a step has one
 // main action by construction (F-449) and none is styled locally (F-370). A main
 // button that cannot be pressed says why on a line under it (`disabledReason`);
@@ -637,6 +607,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
   // The fresh read taken when setup is finished (a render-behind screen value
   // is never trusted for the write); askAndLayReminders reads it. Fail closed.
   const weightOfferedRef = useRef(false);
+  const relayHeldCheckinRef = useRef(false);
 
   // CP-10 batch G lane 1 (2026-07-11): live theme (src/hooks/useTheme.js).
   // Memoised: this wizard renders several mapped option/chip lists per
@@ -694,34 +665,6 @@ export default function ProOnboardingScreen({ navigation, route }) {
   const [attempted2, setAttempted2] = useState(false);
   const [attempted4, setAttempted4] = useState(false);
   const [attempted7, setAttempted7] = useState(false);
-  // ── Step 5, Your gym (CR-15 / D158; 25-ONBOARDING-COMMUNITY-SPEC.md 4.3) ──
-  // Two answers: the gym (OPTIONAL, founder ruling 2026-09-11: a venue, an
-  // explicit "none", or nothing) and whether to join Community now ("Join
-  // Community" beside "Skip for now") with the profile below already
-  // filled in. Nothing here is a default: `gymChoice` and `communityJoin`
-  // start null and only a tap sets them.
-  const [gymVenue, setGymVenue] = useState(null);       // { id, display_name, town, outward, brand } | null
-  const [gymChoice, setGymChoice] = useState(null);     // null | 'picked' | 'none'
-  const [pendingGym, setPendingGym] = useState(null);   // a tapped venue awaiting GymDetailSheet
-  const [communityHandle, setCommunityHandle] = useState('');
-  // 'idle' | 'invalid' | 'checking' | 'available' | 'taken' | 'unknown'
-  const [communityHandleState, setCommunityHandleState] = useState('idle');
-  const [communityHandleFailure, setCommunityHandleFailure] = useState(null);
-  const [communityDisplayName, setCommunityDisplayName] = useState('');
-  const [communityJoin, setCommunityJoin] = useState(null); // null | 'join' | 'later' | 'existing'
-  const [attempted5, setAttempted5] = useState(false);
-  const [joinAttempted, setJoinAttempted] = useState(false);
-  const communityHandleRef = useRef(null);
-  const communityNameRef = useRef(null);
-  const handleCheckRef = useRef(0);
-  // A Join tap that lands while the live handle check is still running waits
-  // for its answer (the Join screen disables Create for the same moment)
-  // rather than creating with an unverified handle or refusing a person for
-  // typing quickly; the effect below resumes the tap the moment it settles.
-  const [joinHeldForCheck, setJoinHeldForCheck] = useState(false);
-  const suggestedRef = useRef(false);
-  const namePrefilledRef = useRef(false);
-
   function markY(key) {
     return (e) => { fieldY.current[key] = e.nativeEvent.layout.y; };
   }
@@ -776,8 +719,9 @@ export default function ProOnboardingScreen({ navigation, route }) {
   }
   function validateReminderChoices() {
     const errs = {};
-    // "No reminders" asks for no time; the check-in day is still kept (OB-2).
-    if (weightOfferAllowed && remindersWanted !== false && morningHour == null) errs.hour = 'Choose a morning reminder time.';
+    // Only a yes asks for a time (founder ruling 25 Dec 2026: an untouched
+    // reminders question is one Continue); the check-in day is kept either way (OB-2).
+    if (weightOfferAllowed && remindersWanted === true && morningHour == null) errs.hour = 'Choose a morning reminder time.';
     if (checkinDay == null) errs.day = 'Choose your check-in day.';
     return errs;
   }
@@ -895,6 +839,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
   // bulk number.
   const [bodyFat, setBodyFat] = useState('');
   const [bfSource, setBfSource] = useState('visual');
+  // An optional row on step 2 (founder ruling 25 Dec 2026), closed until opened.
+  const [bodyFatOpen, setBodyFatOpen] = useState(false);
   const [localHeightUnits, setLocalHeightUnits] = useState(null);
   // Biological sex has NO default (founder 2026-07-01): it drives the ED
   // calorie floor (1500 male / 1200 female) and BMR, so a silent 'male' default
@@ -904,13 +850,6 @@ export default function ProOnboardingScreen({ navigation, route }) {
   const [sex, setSex] = useState(null);
   // OB-5: age starts empty too (see the body-weight note above).
   const [age, setAge] = useState('');
-  // CR-15 ruling f: under 18 there is no Community step (fails closed on an
-  // unreadable age; the age is validated 13 to 100 at step 2 either way).
-  const skipGymStep = isMinorAnswer(age);
-  // The header's count only (every gate still uses skipGymStep, which fails closed). Until an age has been typed the
-  // count is the adult one: it used to say "6 short steps" and grow to 7 as an adult typed their age (emulator
-  // pass, 2026-12-23). Under 18 it drops to 6 once the age is in, which is fewer steps than promised, not more.
-  const headerSkipGym = skipGymStep && Number.isFinite(parseInt(age, 10));
   // ONBOARD-001 (audit): height starts BLANK and joins sex / body weight / age
   // as an explicit-entry field. The old '175' cm / 5 ft 9 in seed was a real,
   // plausible height that validated untouched, so calorie / FFM / BMR targets
@@ -923,8 +862,13 @@ export default function ProOnboardingScreen({ navigation, route }) {
 
   // Step 2, training setup (all dropdowns / segments)
   const [experience, setExperience] = useState(null);
-  // F-031: no pre-selected session length; step 4 asks for it.
-  const [sessionLengthMinutes, setSessionLengthMinutes] = useState(null);
+  // Founder ruling 25 Dec 2026: the workout length arrives chosen. It is the one
+  // this person already holds (a quick start set in Settings), else the length the
+  // plan builder uses when none is given; the state is only what was tapped here.
+  const [sessionLengthAnswer, setSessionLengthMinutes] = useState(null);
+  const heldLength = userProfile?.sessionLengthMinutes;
+  const sessionLengthMinutes = sessionLengthAnswer
+    ?? (SESSION_LENGTH_OPTIONS.some((o) => o.value === heldLength) ? heldLength : DEFAULT_SESSION_LENGTH_MINUTES);
   // No default: an unanswered schedule stays unanswered until the athlete
   // answers it. See DAYS_PER_WEEK_OPTIONS above.
   const [daysPerWeek, setDaysPerWeek] = useState(null);
@@ -939,17 +883,15 @@ export default function ProOnboardingScreen({ navigation, route }) {
   // competing category, which ignores it.
   const [trainingArchetype, setTrainingArchetype] = useState(null);
   const effectiveArchetype = archetypeApplies(trainingGoal) ? trainingArchetype : null;
-  // Default to lean gain (lean bulk) rather than an empty greyed picker, so
-  // the screen lands on the most common phase and the user changes it only if
-  // they want something else.
-  // Founder device report 2026-08-18 ("I selected bulk... my training says
-  // lean gain"): the phase used to start PRE-SELECTED as 'lean_gain', so a
-  // user could sail through step 5 without their real choice ever
-  // registering - the exact silent default the onboarding-enforcement law
-  // (CLAUDE.md Section 2) forbids for required fields. No default: the
-  // advanceFrom7 gate now genuinely blocks until a phase is chosen. Quiz
-  // answers and saved drafts still prefill - both are explicit choices.
-  const [trainingPhase, setTrainingPhase] = useState(null);
+  // Founder ruling 25 Dec 2026 (it replaces "no default" of 2026-08-18): the focus
+  // arrives chosen and visible, and one tap changes it. It is the one this person
+  // already holds, else the phase the plan builder uses when none is given
+  // (maintain, never a deficit). A held focus the age or BMI answers rule out is
+  // not pre-chosen; one tapped here and then ruled out is still asked for again.
+  const [trainingPhaseAnswer, setTrainingPhase] = useState(null);
+  const heldPhase = userProfile?.trainingPhase;
+  const trainingPhase = trainingPhaseAnswer
+    ?? (phasesOffered().some((p) => p.value === heldPhase) ? heldPhase : DEFAULT_TRAINING_PHASE);
   // Weak points the user wants to bring up (UI labels, max 3). Division-scoped:
   // the options shown depend on trainingGoal. Passed into plan generation, which
   // biases volume towards these muscles within the recovery envelope.
@@ -990,7 +932,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
   // Step 8, reminders. D228 Q5-A: there is no recovery answer to collect any
   // more; this is the profile's own value, or the default every reader uses.
   const recoveryRating = userProfile?.recoveryRating ?? DEFAULT_RECOVERY_RATING;
-  // F-031: no pre-selected reminder hour or check-in day; step 8 asks for them.
+  // F-031: no pre-selected reminder hour; a yes to reminders asks for it.
   const [morningHour, setMorningHour] = useState(null);
   // C5-P28-01 (D96): quiet hours default to 22:00 -> 07:00, so a 5 AM or 6 AM
   // pick is shifted to 07:00 at schedule time while every display kept showing
@@ -1007,7 +949,22 @@ export default function ProOnboardingScreen({ navigation, route }) {
   const morningShift = quietHours && morningHour != null
     ? shiftHourMinuteOutOfQuietHours(morningHour, 0, quietHours)
     : { shifted: false };
-  const [checkinDay, setCheckinDay] = useState(null);
+  // Founder ruling 25 Dec 2026: the check-in day arrives chosen. The one already
+  // saved on this phone (a quick start set in Settings), else Sunday.
+  const [checkinDayAnswer, setCheckinDay] = useState(null);
+  const [heldCheckinDay, setHeldCheckinDay] = useState(null);
+  const [remindersHeldOn, setRemindersHeldOn] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem(NOTIF_PREFS_KEY).then((raw) => {
+      const held = (raw ? JSON.parse(raw) : null) ?? {};
+      if (cancelled) return;
+      if (DAYS[held.checkinDay]) setHeldCheckinDay(held.checkinDay);
+      setRemindersHeldOn(held.checkinEnabled === true || held.morningEnabled === true);
+    }).catch(() => { /* unreadable: Sunday, as every other reader */ });
+    return () => { cancelled = true; };
+  }, []);
+  const checkinDay = checkinDayAnswer ?? heldCheckinDay ?? DEFAULT_CHECKIN_DAY;
   const [reminderChoicesAttempted, setReminderChoicesAttempted] = useState(false);
   // F-144 (owner s9, 11 Dec 2026): reminders are asked for, never assumed.
   // Nothing is pre-selected and an unanswered question means no reminders,
@@ -1157,14 +1114,14 @@ export default function ProOnboardingScreen({ navigation, route }) {
     if (draftRestoredRef.current) return;
     if (!user?.id || user.isLocal) return;
     draftRestoredRef.current = true;
-    loadDraft(user.id).then((loaded) => {
+    loadDraft(user.id).then((draft) => {
       draftLoadedRef.current = true;
-      if (!loaded) return;
-      // Coaching mode does not run steps 5 or 6, so a draft parked there by
-      // a full-setup run resumes on the next step coaching does run (7);
-      // otherwise the header read "Step 0 of 5". Applied to the draft before
-      // the pinned minor and sex-gate steps below, which are unchanged.
-      const draft = coachingMode ? { ...loaded, step: clampResumeStep(loaded.step, COACHING_STEPS) } : loaded;
+      if (!draft) return;
+      // A draft can be parked on a step this run does not have (body fat and
+      // Community since 25 Dec 2026, injuries in coaching mode): it resumes on
+      // the next step there is, else the header would read "Step 0". Applied
+      // before the pinned sex-gate clamp below, which is unchanged.
+      const resumeStep = clampResumeStep(draft.step, coachingMode ? COACHING_STEPS : FULL_STEPS);
       const a = draft.answers || {};
       const str = (v, set) => { if (typeof v === 'string') set(v); };
       const num = (v, set) => { if (Number.isFinite(v)) set(v); };
@@ -1195,20 +1152,6 @@ export default function ProOnboardingScreen({ navigation, route }) {
       str(a.proteinOverride, setProteinOverride);
       num(a.morningHour, setMorningHour);
       num(a.checkinDay, setCheckinDay);
-      // CR-15: the step 5 answers, restored as typed values only.
-      if (a.gymVenue && typeof a.gymVenue === 'object' && typeof a.gymVenue.id === 'string') {
-        setGymVenue({
-          id: a.gymVenue.id,
-          display_name: typeof a.gymVenue.display_name === 'string' ? a.gymVenue.display_name : '',
-          town: typeof a.gymVenue.town === 'string' ? a.gymVenue.town : null,
-          outward: typeof a.gymVenue.outward === 'string' ? a.gymVenue.outward : null,
-          brand: typeof a.gymVenue.brand === 'string' ? a.gymVenue.brand : null,
-        });
-      }
-      if (a.gymChoice === 'picked' || a.gymChoice === 'none') setGymChoice(a.gymChoice);
-      str(a.communityHandle, setCommunityHandle);
-      str(a.communityDisplayName, setCommunityDisplayName);
-      if (a.communityJoin === 'join' || a.communityJoin === 'later' || a.communityJoin === 'existing') setCommunityJoin(a.communityJoin);
       // The account step is behind a restored draft by definition.
       setAccountCreated(true);
       // F11 seam: a draft persisted past step 2 whose sex is not an accepted
@@ -1216,9 +1159,6 @@ export default function ProOnboardingScreen({ navigation, route }) {
       // gate, sex drives the sacred ED floor, and step 2's canContinue is
       // the only thing enforcing it. Clamp the restored step to 2 until the
       // draft carries a valid explicit choice.
-      // CR-15 ruling f: a draft parked on the gym step by a minor (an age
-      // edited back under 18, or a stale draft) resumes on Training week.
-      const resumeStep = isMinorAnswer(a.age) && draft.step === 5 ? 4 : draft.step;
       setStep((s) => Math.max(s, sexValid ? resumeStep : Math.min(resumeStep, 2)));
     }).catch(() => { draftLoadedRef.current = true; /* fresh start, same as no draft */ });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1235,10 +1175,10 @@ export default function ProOnboardingScreen({ navigation, route }) {
     return {
       firstName, localBWUnits, bodyWeightSt, bodyWeightStLbs, bodyWeight,
       bodyFat, bfSource, localHeightUnits, sex, age, heightCm, heightFt,
-      heightIn, experience, sessionLengthMinutes, daysPerWeek, equipment, equipmentItems,
-      trainingGoal, trainingArchetype, trainingPhase, planWeakPoints, proteinOverride,
-      morningHour, checkinDay,
-      gymVenue, gymChoice, communityHandle, communityDisplayName, communityJoin,
+      heightIn, experience, daysPerWeek, equipment, equipmentItems,
+      trainingGoal, trainingArchetype, planWeakPoints, proteinOverride, morningHour,
+      // Only what was tapped, so a pre-chosen value is worked out afresh on return.
+      sessionLengthMinutes: sessionLengthAnswer, trainingPhase: trainingPhaseAnswer, checkinDay: checkinDayAnswer,
     };
   }
   useEffect(() => {
@@ -1255,10 +1195,9 @@ export default function ProOnboardingScreen({ navigation, route }) {
   }, [
     user, step, firstName, localBWUnits, bodyWeightSt, bodyWeightStLbs,
     bodyWeight, bodyFat, bfSource, localHeightUnits, sex, age, heightCm,
-    heightFt, heightIn, experience, sessionLengthMinutes, daysPerWeek,
-    equipment, equipmentItems, trainingGoal, trainingArchetype, trainingPhase, planWeakPoints, proteinOverride,
-    morningHour, checkinDay,
-    gymVenue, gymChoice, communityHandle, communityDisplayName, communityJoin,
+    heightFt, heightIn, experience, sessionLengthAnswer, daysPerWeek,
+    equipment, equipmentItems, trainingGoal, trainingArchetype, trainingPhaseAnswer, planWeakPoints, proteinOverride,
+    morningHour, checkinDayAnswer,
   ]);
 
   // ── Step transition helpers ──────────────────────────────────────────────────
@@ -1275,10 +1214,10 @@ export default function ProOnboardingScreen({ navigation, route }) {
     // re-edited schedule skip the check it was never run against.
     setFitAccepted(false);
     setFitReview(null);
-    // Coaching mode skips the gym and injuries steps (7 goes back to 4).
-    if (coachingMode && step === 7) { setStep(4); return; }
-    // CR-15 ruling f: a minor steps straight over the Community step.
-    setStep(s => (s === 6 && skipGymStep ? 4 : s - 1));
+    // The step before this one in the run's own list (7 goes back to 4 in
+    // coaching mode, which has no injuries step).
+    const steps = coachingMode ? COACHING_STEPS : FULL_STEPS;
+    setStep(s => steps[Math.max(0, steps.indexOf(s) - 1)]);
   }
 
   // Save the draft NOW, for a person who is leaving the wizard (the debounced
@@ -1458,90 +1397,6 @@ export default function ProOnboardingScreen({ navigation, route }) {
   // once", so a seen-set makes it once per wizard run. No new event, no new
   // payload field, no catalogue or allow-list change.
   const emittedStepsRef = useRef(new Set());
-  // CR-15: the server's suggestion, asked once, the first time step 5 shows.
-  // An existing member gets their own handle back and no second profile is
-  // ever created; a failure leaves the field empty for the person to type.
-  useEffect(() => {
-    if (step !== 5 || skipGymStep || suggestedRef.current) return undefined;
-    suggestedRef.current = true;
-    let alive = true;
-    // The name typed at step 2 rides as the hint (D159 Q2: the person's
-    // own name first; the sign-in address only as a last resort, and only
-    // its leading letters). A blank name sends null.
-    suggestHandle(firstName.trim() || null).then((res) => {
-      if (!alive || !res?.handle) return;
-      if (res.source === 'existing') {
-        setCommunityJoin('existing');
-        setCommunityHandle(res.handle);
-        setCommunityHandleState('available');
-        return;
-      }
-      setCommunityHandle((h) => (h ? h : res.handle));
-      setCommunityDisplayName((n) => (n || firstName.trim() ? n : res.handle));
-    }).catch(() => { /* offline or unavailable: the field stays empty, a typed handle still works */ });
-    return () => { alive = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, skipGymStep]);
-
-  // The name is pre-filled once from the first name given at step 2 (RA-4:
-  // optional), then owned by the person.
-  useEffect(() => {
-    if (step !== 5 || namePrefilledRef.current) return;
-    namePrefilledRef.current = true;
-    if (!communityDisplayName && firstName.trim()) setCommunityDisplayName(firstName.trim().slice(0, DISPLAY_NAME_MAX));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
-
-  // Live handle check, the Join screen's own shape: shape first (nothing is
-  // asked of the server until the shape is right), then availability. A
-  // check that cannot run says so and never blocks the tap.
-  useEffect(() => {
-    if (step !== 5) return undefined;
-    const trimmed = communityHandle.trim().toLowerCase();
-    if (!trimmed) { setCommunityHandleFailure(null); setCommunityHandleState('idle'); return undefined; }
-    if (!isValidHandle(trimmed)) { setCommunityHandleFailure(null); setCommunityHandleState('invalid'); return undefined; }
-    if (communityJoin === 'existing') { setCommunityHandleState('available'); return undefined; }
-    setCommunityHandleFailure(null);
-    setCommunityHandleState('checking');
-    const seq = handleCheckRef.current + 1;
-    handleCheckRef.current = seq;
-    const timer = setTimeout(async () => {
-      try {
-        const free = await checkHandle(trimmed);
-        if (handleCheckRef.current !== seq) return;
-        setCommunityHandleFailure(null);
-        setCommunityHandleState(free ? 'available' : 'taken');
-      } catch (e) {
-        if (handleCheckRef.current !== seq) return;
-        setCommunityHandleFailure(e?.code === 'offline' ? 'offline' : 'unavailable');
-        setCommunityHandleState('unknown');
-      }
-    }, HANDLE_CHECK_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [communityHandle, step]);
-
-  // The held Join tap resumes as soon as the live check settles, with the
-  // same validation a fresh tap gets (taken or invalid still stops it).
-  // Leaving the step spends the tap: joining is a consent act and never
-  // fires from a tap the person walked away from. A check that cannot
-  // answer never holds the tap beyond HANDLE_CHECK_HOLD_MAX_MS.
-  useEffect(() => {
-    if (!joinHeldForCheck) return undefined;
-    if (step !== 5) { setJoinHeldForCheck(false); return undefined; }
-    if (communityHandleState !== 'checking') {
-      setJoinHeldForCheck(false);
-      advanceFrom5('join');
-      return undefined;
-    }
-    const timer = setTimeout(() => {
-      setJoinHeldForCheck(false);
-      advanceFrom5('join');
-    }, HANDLE_CHECK_HOLD_MAX_MS);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [joinHeldForCheck, communityHandleState, step]);
-
   // Telemetry: the wizard's start (for the completion time) and each step
   // viewed once per mount.
   const mountedAtRef = useRef(Date.now());
@@ -1596,17 +1451,6 @@ export default function ProOnboardingScreen({ navigation, route }) {
       return;
     }
     emitStepDone(2);
-    setStep(3);
-  }
-
-  // L04-6: body composition (body fat % + source) is entirely optional, so
-  // this step carries no required-field gate, unlike advanceFrom2. It is its
-  // own step purely so the required-details step (2) doesn't also have to
-  // carry it, matching the "few fields per step" rule the rest of the wizard
-  // follows.
-  function advanceFrom3() {
-    Keyboard.dismiss();
-    emitStepDone(3);
     setStep(4);
   }
 
@@ -1624,96 +1468,9 @@ export default function ProOnboardingScreen({ navigation, route }) {
       return;
     }
     emitStepDone(4);
-    // Coaching mode: the gym (Community) and injuries steps are not part of
-    // coaching setup; injuries stay editable from How you train.
-    if (coachingMode) { setStep(7); return; }
-    // CR-15 ruling f: under 18 there is no Community step.
-    setStep(skipGymStep ? 6 : 5);
-  }
-
-  // ── Step 5, Your gym: gates (CR-15 / D158) ─────────────────────────────
-  // NOTHING on this step is compulsory (founder rulings 2026-09-11: "the
-  // gym can't be compulsory", then "both are optional" for the handle and
-  // the name). The gym is a venue, an explicit "none", or nothing. A join
-  // with an empty handle is given one by the server at join time
-  // (performCommunityJoin suggests when null); an empty name falls back to
-  // the handle. The only gap left is a handle the person TYPED that cannot
-  // work: an invalid shape, or one already taken, both of which the server
-  // would refuse. Neither button greys out (the D146 rule): a tap surfaces
-  // that one gap.
-  function validateStep5({ join = joinAttempted } = {}) {
-    const errs = {};
-    if (join && communityJoin !== 'existing' && communityHandle.trim()) {
-      if (communityHandleState === 'invalid') errs.handle = HANDLE_HINT;
-      else if (communityHandleState === 'taken') errs.handle = 'That username is taken. Try another.';
-    }
-    return errs;
-  }
-
-  function advanceFrom5(intent) {
-    Keyboard.dismiss();
-    const join = intent === 'join';
-    setJoinAttempted(join);
-    if (join && communityJoin !== 'existing' && communityHandle.trim() && communityHandleState === 'checking') {
-      // The live check has the answer that decides this tap: hold it.
-      setJoinHeldForCheck(true);
-      return;
-    }
-    const errs = validateStep5({ join });
-    if (Object.keys(errs).length) {
-      surfaceGaps(errs, ['handle'], 'group5', { handle: communityHandleRef }, setAttempted5);
-      return;
-    }
-    // An existing member's answer is recorded as such: nothing is created
-    // or rewritten for them at completion.
-    if (communityJoin !== 'existing') setCommunityJoin(join ? 'join' : 'later');
-    emitStepDone(5);
-    setStep(6);
-    // Founder order 2026-09-22, item 3 (audit docs/audit/
-    // community-audit-2026-09-22/A-adoption-visibility-look-copy.md
-    // A-06/Q2): create the profile the MOMENT "Join Community" is
-    // tapped, not only at wizard completion -- someone who taps Join
-    // and abandons step 6, 7 or 8 must still have joined. Fire-and-
-    // forget: never awaited, so the step transition and the funnel
-    // event just above, and the draft handling, are all untouched.
-    // advanceFrom8's own join at completion STAYS as the fallback
-    // (performCommunityJoin skips an already-created profile and
-    // drains anything queued here), so an existing member and anyone
-    // who chose "Skip for now" are both left to that path unchanged.
-    if (join && communityJoin !== 'existing' && user?.id) {
-      const chosenHandle = communityHandle.trim().toLowerCase() || null;
-      const hcm = localHeightUnits === 'imperial'
-        ? (!isNaN(parseInt(heightFt, 10)) ? ftInToCm(heightFt, heightIn) : null)
-        : (parseDecimalInput(heightCm) || null);
-      const ageNum = parseInt(age, 10) || null;
-      // eslint-disable-next-line global-require
-      require('../lib/community/onboardingJoin').performEarlyCommunityJoin(user.id, {
-        handle: chosenHandle,
-        displayName: communityDisplayName.trim() || chosenHandle,
-        gymId: gymVenue?.id ?? null,
-        gym: gymVenue,
-        body: {
-          sex,
-          heightCm: hcm,
-          dateOfBirth: dateOfBirthFromAgeYears(ageNum),
-        },
-      }).then((out) => {
-        // Fresh-eyes review F2 (lead ruling under D33, 2026-09-22): once the
-        // profile genuinely exists, the step becomes the existing-member
-        // state the wizard already has, so going back to step 5 and editing
-        // the handle or name can never look like it took (performCommunityJoin
-        // never overwrites an existing profile) and the completion path
-        // applies only a gym change. A queued join (offline) stays 'join'
-        // so the completion fallback drains it.
-        if (out?.ok && !out?.queued) setCommunityJoin('existing');
-        // L11 (D221): one confirming line once the join has fired, since
-        // the wizard has already moved on to the next step.
-        if (out?.ok) toast?.show?.(out.queued ? 'You will join Community when you are back online.' : 'You have joined Community.');
-      }).catch((e) => {
-        // eslint-disable-next-line global-require
-        try { require('../lib/errorLog').logError('ProOnboarding.performEarlyCommunityJoin', e, { uid: user?.id }); } catch (_) {}
-      });
-    }
+    // Coaching mode: the injuries step is not part of coaching setup; injuries
+    // stay editable from How you train.
+    setStep(coachingMode ? 7 : 6);
   }
 
   // CC28 (section 11.2): the capability step is OPTIONAL and one-tap
@@ -1874,6 +1631,13 @@ export default function ProOnboardingScreen({ navigation, route }) {
       const raw = await AsyncStorage.getItem(NOTIF_PREFS_KEY);
       if (raw) existingPrefs = JSON.parse(raw) ?? {};
     } catch (_) {}
+    // Founder ruling 25 Dec 2026: left unanswered, nothing about reminders is
+    // written, whatever hour was tapped. Only a changed check-in day is saved.
+    if (remindersWanted === null) {
+      weightOfferedRef.current = false;
+      await saveChangedCheckinDay(existingPrefs);
+      return;
+    }
     // Read fresh, at the moment of writing, from the shared verdict. When the
     // offer was withheld nothing about the morning reminder is written, so a
     // setting the person already holds is kept untouched.
@@ -1952,6 +1716,36 @@ export default function ProOnboardingScreen({ navigation, route }) {
       // eslint-disable-next-line global-require
       try { require('../lib/errorLog').logError('ProOnboarding.askAndLayReminders', e, { userId: user?.id }); } catch (_) {}
     });
+  }
+
+  // The reminders question was left unanswered: the check-in day is the one
+  // thing that may be saved, and only when it was changed here. The held on/off
+  // and time go back into the synced row exactly as they are.
+  async function saveChangedCheckinDay(held) {
+    relayHeldCheckinRef.current = false;
+    if (checkinDayAnswer == null || checkinDayAnswer === (held.checkinDay ?? DEFAULT_CHECKIN_DAY)) return;
+    // eslint-disable-next-line global-require
+    try { require('../lib/sync').notePrefWrite(NOTIF_PREFS_KEY); } catch (_) {}
+    await AsyncStorage.setItem(NOTIF_PREFS_KEY, JSON.stringify({ ...held, checkinDay: checkinDayAnswer })).catch(() => {});
+    const heldOn = held.checkinEnabled === true;
+    relayHeldCheckinRef.current = heldOn;
+    try {
+      if (user?.id) {
+        const dow = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][checkinDayAnswer];
+        const time = [held.checkinHour ?? 18, held.checkinMinute ?? 0].map((n) => String(n).padStart(2, '0')).join(':');
+        await setPrefRow(user.id, 'weekly_checkin_reminder', { enabled: heldOn, time_pref: `${dow}_${time}` });
+      }
+    } catch (_) { /* tolerate; the blob write already succeeded */ }
+  }
+
+  // Lays a held check-in reminder again for its new day, from the saved
+  // settings, through the re-lay the coaching pause uses (it keeps every tier,
+  // calm and pause gate). The permission is only read, never asked for; without
+  // it nothing is laid, as at launch. A failure is covered by the launch re-lay.
+  async function relayHeldCheckin() {
+    if ((await getNotificationPermissionStatus()) !== 'granted') return;
+    // eslint-disable-next-line global-require
+    await require('../lib/notifications/scheduler').relayCoachingPauseReminders();
   }
 
   async function askAndLayReminders() {
@@ -2122,10 +1916,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
     Keyboard.dismiss();
     // Coaching mode: keeping or rebuilding the plan is an explicit answer.
     if (coachingMode && !planChoice) { trackNow('onboarding_validation_blocked', { step: 8, field: 'plan_choice', mode: 'coaching_setup' }); setPlanChoiceAttempted(true); haptics.error(); return; }
-    // F-031 (owner decision 11 Dec 2026): the reminder hour and the check-in
-    // day are no longer pre-selected, so they are the one gate on this step.
-    // Nothing is scheduled until both are chosen (the hour only where the
-    // morning weight reminder is offered).
+    // The one gate on this step: a yes to reminders needs the hour it is for
+    // (only where the morning weight reminder is offered).
     if (Object.keys(validateReminderChoices()).length) { trackNow('onboarding_validation_blocked', { step: 8, field: 'reminder_choices', mode: coachingMode ? 'coaching_setup' : 'full' }); setReminderChoicesAttempted(true); haptics.error(); return; }
     // Schedule fit, checked ONCE, with every answer in hand. A schedule that
     // carries the plan is never interrupted; one that does not gets the
@@ -2437,6 +2229,13 @@ export default function ProOnboardingScreen({ navigation, route }) {
         coachingProfileRef.current = setUp;
       }
 
+      // After the profile is saved, because the re-lay checks coaching is set up.
+      // Not awaited: it crosses into native code (see applyReminderPreferences).
+      if (relayHeldCheckinRef.current) {
+        relayHeldCheckinRef.current = false;
+        relayHeldCheckin().catch((e) => logError('ProOnboarding.relayHeldCheckin', e, { userId: user?.id }));
+      }
+
       buildWatch.at('plan');
       // Auto-generate the training plan so the user lands on a ready-to-train
       // home screen rather than a "build me a plan" empty state. Coaching
@@ -2619,37 +2418,13 @@ export default function ProOnboardingScreen({ navigation, route }) {
           setPayoffNotes(notes);
         }
       }
-      // CR-15 / D158 (25-ONBOARDING-COMMUNITY-SPEC.md 4.3 step 8): the
-      // Community answer from step 5, acted on only now that the profile
-      // and the body profile are written. Best effort and queued offline
-      // (performCommunityJoin never throws); it never changes the sequence,
-      // the payoff or the alert path, and a minor never reaches it.
+      // Founder ruling 25 Dec 2026: Community is asked for the first time it is
+      // opened, never here, so nobody leaves first run in it. The name is kept on
+      // this phone for that page to fill in, as "Skip for now" kept it (adults
+      // only; both calls swallow a storage failure).
       buildWatch.at('community');
-      if (user?.id && !skipGymStep) {
-        try {
-          if (communityJoin === 'join') {
-            const chosenHandle = communityHandle.trim().toLowerCase() || null;
-            await performCommunityJoin(user.id, {
-              handle: chosenHandle,
-              displayName: communityDisplayName.trim() || chosenHandle,
-              gymId: gymVenue?.id ?? null,
-              gym: gymVenue,
-            });
-          } else if (communityJoin === 'later') {
-            await rememberOnboardingChoice(user.id, {
-              gym: gymVenue,
-              displayName: communityDisplayName.trim() || null,
-            });
-          } else if (communityJoin === 'existing' && gymChoice === 'picked' && gymVenue?.id) {
-            // An existing member re-running the wizard: the gym they chose
-            // goes on their profile with their other gyms kept; "none"
-            // leaves their profile alone (fresh-eyes review F2, lead ruling).
-            await applyOnboardingGym(user.id, gymVenue.id);
-          }
-        } catch (e) {
-          // eslint-disable-next-line global-require
-          try { require('../lib/errorLog').logError('ProOnboardingScreen.communityJoin', e, { userId: user.id }); } catch (_) {}
-        }
+      if (user?.id && !isMinorAnswer(age) && firstName.trim() && !(await readOnboardingChoice(user.id))) {
+        await rememberOnboardingChoice(user.id, { gym: null, displayName: firstName.trim().slice(0, DISPLAY_NAME_MAX) });
       }
     } catch (e) {
       // D88: never surface a raw exception message (the FR-2/EP-18 pattern
@@ -2780,7 +2555,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
         <KeyboardAvoid style={{ flex: 1 }}>
           <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
-              step={step} skipGym={headerSkipGym} coaching={coachingMode}
+              step={step} coaching={coachingMode}
               title="Set up your account safely"
               sub="Sign in once so your plan, weight history and coaching updates can be restored if you change device."
             />
@@ -2828,7 +2603,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
         <KeyboardAvoid style={{ flex: 1 }}>
           <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
-              step={step} skipGym={headerSkipGym} coaching={coachingMode}
+              step={step} coaching={coachingMode}
               // F-030: coaching mode is a pushed screen and goes back to where it
               // came from; a full run goes back to the start choice (the draft kept).
               onBack={coachingMode ? () => navigation.goBack() : backToStartChoice}
@@ -2975,7 +2750,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 <FieldError message={errors2.height} />
               </View>
 
-              <View style={styles.sectionLast} onLayout={markY('weight')}>
+              <View style={styles.section} onLayout={markY('weight')}>
                 <FieldLabel label="Current body weight" note={SENSITIVE_NOTES.weight} />
                 <Text style={[styles.fieldHint, live.fieldHint]}>Sets your starting trend and first calorie target.</Text>
                 <SegmentedControl
@@ -3036,6 +2811,57 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 )}
                 <FieldError message={errors2.weight} />
               </View>
+
+              {/* Founder ruling 25 Dec 2026: body fat was a screen of its own.
+                  Optional, so it is never in validateStep2; what is stored for a
+                  typed, blank or out-of-range answer is worked out in
+                  advanceFrom8 exactly as before. */}
+              <View style={styles.sectionLast}>
+                <CollapsibleSection
+                  first
+                  title="Body fat (optional)"
+                  open={bodyFatOpen}
+                  onToggle={() => { haptics.selection(); setBodyFatOpen((v) => !v); }}
+                >
+                  <View>
+                    <FieldLabel label="Body fat estimate %" note={SENSITIVE_NOTES.bodyFat} />
+                    <Text style={[styles.fieldHint, live.fieldHint]}>
+                      Enter your best current estimate or a measured value. Not sure? Leave it blank.
+                    </Text>
+                    <TextField
+                      value={bodyFat}
+                      onChangeText={setBodyFat}
+                      placeholder="e.g. 15"
+                      keyboardType="decimal-pad"
+                      maxLength={4}
+                      autoComplete="off"
+                      textContentType="none"
+                      accessibilityLabel="Starting body fat estimate percentage, optional"
+                    />
+                    {bodyFat.trim() ? (
+                      <View style={{ marginTop: spacing.sm }}>
+                        {/* U-E-1: gloss the body fat method abbreviations (BIA/Caliper/DEXA). */}
+                        <View style={styles.measuredRow}>
+                          <Text style={[styles.fieldHint, live.fieldHint, styles.labelRowText]}>Estimate source</Text>
+                          <InfoTooltip text={GLOSSARY.bodyFatMethod} />
+                        </View>
+                        <SegmentedControl
+                          options={BODY_FAT_SOURCE_OPTIONS}
+                          value={bfSource}
+                          onChange={(v) => { Keyboard.dismiss(); setBfSource(v); }}
+                          accessibilityLabel="Body fat estimate source"
+                          equalWidth={false}
+                        />
+                      </View>
+                    ) : null}
+                  </View>
+                </CollapsibleSection>
+                {!bodyFatOpen ? (
+                  <Type role="detail" tone="muted">
+                    {bodyFat.trim() ? `${bodyFat.trim()}%` : 'An honest estimate makes your first plan more accurate.'}
+                  </Type>
+                ) : null}
+              </View>
             </QuestionGroup>
             </View>
 
@@ -3044,94 +2870,6 @@ export default function ProOnboardingScreen({ navigation, route }) {
             ) : null}
 
             <StepContinue title="Continue" onPress={advanceFrom2} />
-          </ScrollView>
-        </KeyboardAvoid>
-      </SafeAreaView>
-    );
-  }
-
-  // ── Step 3, Starting body composition ───────────────────────────────────────
-  // L04-6: split out of the old Step 2, which bundled this alongside the five
-  // required-details fields (up to 7 fields on one scroll). Body fat is
-  // optional, so this step carries no required-field gate (matches the old
-  // behaviour, where these fields never featured in canContinue).
-
-  if (step === 3) {
-    return (
-      <SafeAreaView key="step-3" style={[styles.safe, live.safe]}>
-        <KeyboardAvoid style={{ flex: 1 }}>
-          <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
-            <ProOnboardingHeader
-              step={step} skipGym={headerSkipGym} coaching={coachingMode}
-              title="Add your body fat estimate"
-              sub="An honest estimate makes your first plan more accurate."
-              onBack={goBack}
-            />
-
-            <QuestionGroup
-              icon="analytics-outline"
-              // C5-P36-01 + C5-P36-03 (D96): this sub said the same thing as
-              // the header sub five lines above it ("An honest estimate
-              // sharpens your first plan"), and then advertised two features
-              // the user has not reached, cannot open from here and does not
-              // need in order to answer an optional body-fat field - exactly
-              // the onboarding-as-advertising the order names as a non-goal,
-              // taught weeks before it is relevant, and carrying none of the
-              // careful framing the Volyume Score's own surfaces use. Both
-              // sentences are deleted; the header sub and the field hint
-              // below already answer the screen's question honestly.
-              // RC-7 (D96, Review C): the title too - the step has exactly
-              // one group, so it grouped nothing and restated the header.
-            >
-              <View style={styles.sectionLast}>
-                <FieldLabel label="Body fat estimate % (optional)" note={SENSITIVE_NOTES.bodyFat} />
-                {/* F-035: ONE instruction, and it is the one the Skip for now
-                    button below carries out. It replaced two that disagreed
-                    ("Skip this if you are not sure" under the title, "Leave it
-                    blank only if you genuinely do not know" here). */}
-                <Text style={[styles.fieldHint, live.fieldHint]}>
-                  Enter your best current estimate or a measured value. Not sure? Choose Skip for now.
-                </Text>
-                <TextField
-                  value={bodyFat}
-                  onChangeText={setBodyFat}
-                  placeholder="e.g. 15"
-                  keyboardType="decimal-pad"
-                  maxLength={4}
-                  autoComplete="off"
-                  textContentType="none"
-                  accessibilityLabel="Starting body fat estimate percentage, optional"
-                />
-                {bodyFat.trim() ? (
-                  <View style={{ marginTop: spacing.sm }}>
-                    {/* U-E-1: gloss the body fat method abbreviations (BIA/Caliper/DEXA). */}
-                    <View style={styles.measuredRow}>
-                      <Text style={[styles.fieldHint, live.fieldHint, styles.labelRowText]}>Estimate source</Text>
-                      <InfoTooltip text={GLOSSARY.bodyFatMethod} />
-                    </View>
-                    <SegmentedControl
-                      options={BODY_FAT_SOURCE_OPTIONS}
-                      value={bfSource}
-                      onChange={(v) => { Keyboard.dismiss(); setBfSource(v); }}
-                      accessibilityLabel="Body fat estimate source"
-                      equalWidth={false}
-                    />
-                  </View>
-                ) : null}
-              </View>
-            </QuestionGroup>
-
-            <StepContinue title="Continue" onPress={advanceFrom3} />
-            {/* The sub above says this is skippable, but Continue was the only
-                affordance offered. Skips exactly as Continue does; the field
-                is left as typed (or blank), never coerced, so nothing is
-                saved that was not actually entered. */}
-            <Button
-              variant="tertiary"
-              title="Skip for now"
-              onPress={() => { setBodyFat(''); advanceFrom3(); }}
-              accessibilityLabel="Skip for now"
-            />
           </ScrollView>
         </KeyboardAvoid>
       </SafeAreaView>
@@ -3149,7 +2887,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
         <KeyboardAvoid style={{ flex: 1 }}>
           <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
-              step={step} skipGym={headerSkipGym} coaching={coachingMode}
+              step={step} coaching={coachingMode}
               title="Shape your training week"
               sub="The plan should fit your real week, not the week you wish you had."
               onBack={goBack}
@@ -3225,211 +2963,6 @@ export default function ProOnboardingScreen({ navigation, route }) {
     );
   }
 
-  // ── Step 5, Your gym (CR-15 / D158; 25-ONBOARDING-COMMUNITY-SPEC.md 4.3) ──
-  // Two answers, nothing pre-decided: the gym (a venue or an explicit
-  // "none"), and whether to join Community now with the profile below
-  // already filled in. Under 18 this step never renders (advanceFrom4 skips
-  // it, goBack steps over it). The email is never read here.
-
-  if (step === 5) {
-    const errors5 = attempted5 ? validateStep5() : {};
-    const handleLine = communityJoin === 'existing'
-      ? `You are already in Community as @${communityHandle}. A gym chosen above goes on your profile.`
-      : ({
-        idle: 'Leave it blank and Volyume picks one for you.',
-        invalid: HANDLE_HINT,
-        checking: 'Checking that username.',
-        available: 'Available.',
-        taken: 'That username is taken. Try another.',
-        unknown: communityHandleFailure === 'offline' ? HANDLE_OFFLINE_HINT : HANDLE_UNAVAILABLE_HINT,
-      })[communityHandleState];
-    const handleTone = communityHandleState === 'available' || communityJoin === 'existing'
-      ? t.colors.success
-      : (communityHandleState === 'taken' || communityHandleState === 'invalid' ? t.colors.error : t.colors.textMuted);
-    const gymLine = gymVenue ? venueLine(gymVenue) : null;
-
-    return (
-      <SafeAreaView key="step-5" style={[styles.safe, live.safe]}>
-        <KeyboardAvoid style={{ flex: 1 }}>
-          <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
-            <ProOnboardingHeader
-              step={step} skipGym={headerSkipGym} coaching={coachingMode}
-              title="Where you train, and Community"
-              sub="Optional: pick your gym and Volyume connects you with the people who train there. Only training facts are ever shared: never your body, your food or your location."
-              onBack={goBack}
-            />
-
-            <View onLayout={markY('group5')}>
-            <QuestionGroup icon="location-outline">
-              <View style={styles.sectionLast}>
-                {gymChoice === 'picked' && gymLine ? (
-                  <>
-                    <Text style={[styles.fieldLabel, live.fieldLabel]}>Your gym</Text>
-                    <View style={[styles.gymRow, live.gymRow]}>
-                      <View style={styles.gymRowBody}>
-                        <Text style={[styles.gymRowName, live.gymRowName]} numberOfLines={1}>{gymLine.primary}</Text>
-                        {gymLine.secondary ? (
-                          <Text style={[styles.fieldHint, live.fieldHint]} numberOfLines={1}>{gymLine.secondary}</Text>
-                        ) : null}
-                      </View>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        fullWidth={false}
-                        title="Change gym"
-                        onPress={() => setGymChoice(null)}
-                        accessibilityLabel="Change gym"
-                      />
-                    </View>
-                    <Text style={[styles.fieldHint, live.fieldHint]}>Only the gym you choose. Never your location.</Text>
-                  </>
-                ) : gymChoice === 'none' ? (
-                  <>
-                    <Text style={[styles.fieldLabel, live.fieldLabel]}>Your gym</Text>
-                    <Text style={[styles.fieldHint, live.fieldHint]}>No gym chosen. You can add one any time from Community.</Text>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      fullWidth={false}
-                      title="Choose a gym"
-                      onPress={() => setGymChoice(null)}
-                      accessibilityLabel="Choose a gym"
-                    />
-                  </>
-                ) : (
-                  <>
-                    <GymPicker
-                      navigation={navigation}
-                      onSelect={(venue) => setPendingGym(venue)}
-                      accessibilityLabel="Find your gym"
-                    />
-                    <Button
-                      variant="secondary"
-                      title="I do not train at a gym"
-                      onPress={() => { setGymVenue(null); setGymChoice('none'); }}
-                      accessibilityLabel="I do not train at a gym"
-                    />
-                  </>
-                )}
-              </View>
-            </QuestionGroup>
-
-            <QuestionGroup
-              icon="people-outline"
-              title="Your Community profile"
-              sub={communityJoin === 'existing' ? null : 'Ready to go. Both optional: change either now, leave them, or edit them any time from Edit profile.'}
-            >
-              {communityJoin === 'existing' ? (
-                <View style={styles.sectionLast}>
-                  <Text style={[styles.fieldHint, live.fieldHint]}>{handleLine}</Text>
-                </View>
-              ) : (
-                <>
-                  <View style={styles.section} onLayout={markY('handle')}>
-                    <Text style={[styles.fieldLabel, live.fieldLabel]}>Username</Text>
-                    <TextField
-                      ref={communityHandleRef}
-                      value={communityHandle}
-                      onChangeText={(v) => setCommunityHandle(v.replace(/\s/g, '').toLowerCase())}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      accessibilityLabel="Username"
-                      error={errors5.handle}
-                    />
-                    {/* TextField renders the gap line itself from `error`
-                        (the step 2 convention): only the live line here. */}
-                    <Text style={[styles.fieldHint, live.fieldHint, { color: handleTone }]}>{handleLine}</Text>
-                  </View>
-                  <View style={styles.sectionLast} onLayout={markY('name')}>
-                    <Text style={[styles.fieldLabel, live.fieldLabel]}>Name</Text>
-                    <TextField
-                      ref={communityNameRef}
-                      value={communityDisplayName}
-                      onChangeText={(v) => setCommunityDisplayName(v.slice(0, DISPLAY_NAME_MAX))}
-                      accessibilityLabel="Display name"
-                      error={errors5.name}
-                    />
-                  </View>
-                </>
-              )}
-            </QuestionGroup>
-            </View>
-
-            {communityJoin === 'existing' ? null : (
-              <>
-                <PrivacyReceipt />
-                {/* Founder order 2026-09-22: "Share what I did" is on by
-                    default, so the step says exactly what that means
-                    before the one button that creates the profile. */}
-                <Text style={[styles.fieldHint, live.fieldHint]}>
-                  Finished workouts are not posted on their own. When you post a workout yourself, it can show exercises, sets, the total lifted and any PRs, and you choose who sees it.
-                </Text>
-                <View style={[styles.rulesCard, live.rulesCard]}>
-                  <Text style={[styles.fieldLabel, live.fieldLabel]}>Four rules</Text>
-                  {COMMUNITY_RULES_SUMMARY.map((line) => (
-                    <Text key={line} style={[styles.ruleLine, live.ruleLine]}>{line}</Text>
-                  ))}
-                </View>
-                <Button
-                  variant="tertiary"
-                  size="sm"
-                  fullWidth={false}
-                  trailingIcon="chevron-forward"
-                  title="Community rules"
-                  onPress={() => navigation.navigate('CommunityRules')}
-                  accessibilityLabel="Read the Community rules"
-                />
-              </>
-            )}
-
-            {communityJoin === 'existing' ? (
-              <StepContinue title="Continue" onPress={() => advanceFrom5('continue')} />
-            ) : (
-              <>
-                <StepContinue
-                  title="Join Community"
-                  loading={joinHeldForCheck}
-                  onPress={() => advanceFrom5('join')}
-                />
-                <View style={styles.secondaryAction}>
-                  {/* NOT "Not now": that phrase is reserved on this screen by
-                      the R8-3/R9 guard for the button that DECLINES a
-                      capability change (HowYouTrainScreen.capabilityFlows.
-                      guard.test.js). The wizard's own skip word, as on the
-                      injuries step; the gym and name are kept for the Join
-                      screen either way. */}
-                  <Button
-                    title="Skip for now"
-                    variant="secondary"
-                    onPress={() => advanceFrom5('later')}
-                    accessibilityLabel="Skip for now"
-                  />
-                </View>
-              </>
-            )}
-            <FinishLater onPress={coachingMode ? finishCoachingLater : finishLater} />
-          </ScrollView>
-        </KeyboardAvoid>
-        <GymDetailSheet
-          visible={!!pendingGym}
-          venue={pendingGym}
-          onClose={() => setPendingGym(null)}
-          onConfirm={(venue) => {
-            setGymVenue({
-              id: venue.id,
-              display_name: venue.display_name ?? venue.name ?? '',
-              town: venue.town ?? null,
-              outward: venue.outward ?? null,
-              brand: venue.brand ?? null,
-            });
-            setGymChoice('picked');
-            setPendingGym(null);
-          }}
-        />
-      </SafeAreaView>
-    );
-  }
-
   // ── Step 6, Injuries and limitations (CC28, section 11.2) ───────────────────
   // OPTIONAL, one-tap skippable, skip is first-class. The full add flow
   // (consent moment, functional cards, durability, readback) is the shared
@@ -3440,7 +2973,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
       <SafeAreaView key="step-6" style={[styles.safe, live.safe]}>
         <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
           <ProOnboardingHeader
-            step={step} skipGym={headerSkipGym} coaching={coachingMode}
+            step={step} coaching={coachingMode}
             title="Anything Volyume should build your training around?"
             sub="If you have an injury, pain, a long-term health condition or a disability, set it up now and every plan starts compatible. Plenty of people train seated, one-sided or without overhead work. If not, skip straight past."
             onBack={goBack}
@@ -3521,7 +3054,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
         <KeyboardAvoid style={{ flex: 1 }}>
           <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
-              step={step} skipGym={headerSkipGym} coaching={coachingMode}
+              step={step} coaching={coachingMode}
               title="Set your training focus"
               sub="Your goal sets the calorie direction, training bias and nutrition target."
               onBack={goBack}
@@ -3686,6 +3219,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
   // ── Step 8, Reminders ──────────────────────────────────────────────────────
 
   if (step === 8) {
+    // An untouched question is a Continue away, so it says what that leaves.
+    const remindersOffLine = remindersWanted === null && !remindersHeldOn ? 'Reminders are off unless you turn them on. ' : '';
 
     // ── Plan fit ────────────────────────────────────────────────────────────
     // Shown only when the athlete's schedule cannot carry the plan we would
@@ -3718,7 +3253,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
         <SafeAreaView key="step-8-fit" style={[styles.safe, live.safe]}>
           <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
-              step={step} skipGym={headerSkipGym} coaching={coachingMode}
+              step={step} coaching={coachingMode}
               title="Plan fit"
               stepLabel="Plan fit"
               sub="Here is how your week looks against the plan your coach would build for you."
@@ -3932,7 +3467,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
       <SafeAreaView key="step-8" style={[styles.safe, live.safe]}>
         <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
           <ProOnboardingHeader
-            step={step} skipGym={headerSkipGym} coaching={coachingMode}
+            step={step} coaching={coachingMode}
             title="Your reminders"
             // C5-P36-02 (D96): this screen stated one idea four times in a
             // single scroll; the volume clause was deleted from this sub.
@@ -3979,9 +3514,9 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 arrives as the expected consequence of a choice already
                 explained above it. */}
             {weightOfferAllowed && remindersWanted !== false ? (
-              <Text style={[styles.fieldHint, live.fieldHint]}>Pick a morning time and weekly check-in day. If you say yes, your phone will ask to allow notifications when you continue. Change them any time in your coaching reminder settings.</Text>
+              <Text style={[styles.fieldHint, live.fieldHint]}>{remindersOffLine}If you say yes, pick a morning time, and your phone will ask to allow notifications when you continue. Change them any time in your coaching reminder settings.</Text>
             ) : (
-              <Text style={[styles.fieldHint, live.fieldHint]}>Pick a weekly check-in day. If you say yes, your phone will ask to allow notifications when you continue. Change it any time in your coaching reminder settings.</Text>
+              <Text style={[styles.fieldHint, live.fieldHint]}>{remindersOffLine}Pick a weekly check-in day. If you say yes, your phone will ask to allow notifications when you continue. Change it any time in your coaching reminder settings.</Text>
             )}
 
             {weightOfferAllowed && remindersWanted !== false ? (
@@ -4208,21 +3743,6 @@ const styles = StyleSheet.create({
   // Audit #104: a Dropdown already carries its own 24 below, so the section
   // round it adds none (it used to stack to a 48 to 50 px gap between fields).
   dropdownSection: {},
-  // Step 5, Your gym (CR-15): the picked-gym row, the four-rules card and
-  // the second action, all on theme tokens.
-  gymRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    paddingVertical: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  gymRowBody: { flex: 1, minWidth: 0 },
-  gymRowName: {},
-  rulesCard: {
-    padding: spacing.md, borderRadius: radius.md, gap: spacing.xs,
-    marginBottom: spacing.md,
-  },
-  ruleLine: {},
-  secondaryAction: { marginTop: spacing.md },
   questionGroup: {
     borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
     padding: spacing.lg,
@@ -4317,9 +3837,6 @@ function buildLiveStyles(t) {
   return {
     scroll: { paddingHorizontal: t.screenPadding },
     safe: { backgroundColor: c.background },
-    gymRowName: role('labelStrong', c.textPrimary),
-    rulesCard: { backgroundColor: c.surface2 },
-    ruleLine: role('detail', c.textSecondary),
     // Light (audit T-017): a 6 dp bar on the grey track step, the ink fill clear on it (dark keeps its 3 dp bar).
     progressTrack: { backgroundColor: c.border, ...(t.resolvedTheme === 'light' ? { height: spacing.xs2, backgroundColor: c.surface3 } : null) },
     progressFill: { backgroundColor: c.primary },

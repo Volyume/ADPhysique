@@ -67,8 +67,10 @@ describe('ProOnboarding resumes past Step 1 after the consent detour', () => {
       // RE-PINNED (emulator pass, 2026-12-23): the total was 6 here only because no age is typed yet in this mount,
       // and an unread age was counted as under 18. On a phone that made the count grow from 6 to 7 as an adult typed
       // their age. Until an age is typed the header now shows the adult count, 7. The resume step (1) is the same.
-      expect(text).toMatch(/Step\s*1\s*of\s*7/i);
-      expect(text).not.toMatch(/Step\s*1\s*of\s*7\s*[-·]\s*Baseline/i);
+      // RE-POINTED (founder ruling 25 Dec 2026, a shorter first run): the total is 5
+      // at any age (body fat and Community left the run). The resume step (1) is the same.
+      expect(text).toMatch(/Step\s*1\s*of\s*5/i);
+      expect(text).not.toMatch(/Step\s*1\s*of\s*5\s*[-·]\s*Baseline/i);
     } finally {
       unmountTree(tree);
     }
