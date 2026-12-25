@@ -782,6 +782,38 @@ start of that build loads Today.
 **Not seen or not tested.** A week where sets are added with a recovery week next, and a plan that climbs by itself (15
 mounted tests only); anything on iPhone.
 
+### 3.17 Tenth pass, 25 December 2026: Coaching history, and the lowest volume band
+
+Two commits, `71c8102a0` and `3d7f5ddd2`. "Seen" means seen on the Android emulator, on a clean build of exactly these
+commits. Nothing was seen on an iPhone. Phone steps: checklist 338 onwards.
+
+**Coaching history.** No rival is named for this.
+
+- Found: one check-in could show three rows for the same week: a ticked "More sets", a reason saying training carries
+  on as planned, and a paused "Training sets stay the same". The engine had held the step back and left its signal
+  as it was, and both history surfaces read the raw signal.
+- Changed: the training and calorie rows come from one shared rule that reads what the decision screen itself showed.
+  A held step has no row; an applied change uses its receipt's own number; this week is drawn as the Coach tab draws
+  it; an older unapplied week carries a number only when a kept offer proves the step was drawn.
+- Seen: five week cards, each with one change row and one "stayed" row and no contradiction. The week of 14 December
+  shows the calorie change and "Training sets stay the same" with its reason, and no added-sets row.
+- Not seen on a device: a change applied before a later check-in replaced its decision (the line "You applied this
+  earlier that week. Your coach's decision changed after that."), and an older week labelled "Training next week".
+
+**The lowest volume band.** Founder ruling (D311): a row reading "Too few to hold size" tells someone they will shrink
+and invites questions a line cannot settle.
+
+- Changed: a muscle in the lowest weekly band has no row and no group in any per-muscle list (the workout summary's
+  volume card, the Volume screen, the check-in review, the muscle detail). One filter decides it for all of them. The
+  band's words are gone from labels, the glossary and the range explanations. Nothing is recounted or re-judged, and
+  the figure keeps its "Low" shade. A planned muscle with no sets yet sits under "No sets".
+- Seen: three workout summaries list Back, Hamstrings, Quads and the rest with no Traps row and no such phrase. The
+  Volume screen has no such group over two and four weeks; Traps and Side delts are shaded Low on the figure and have
+  no row; Forearms, Adductors, Neck and Tibialis sit under "No sets". The legend still reads "Low, Steady, Growing,
+  Very high, No sets, You". The latest review shows no volume lists on the test account.
+- Found, not fixed: the Volume screen says "1 workout left" in a week with none logged, and the range bars carry an
+  unexplained tick at the far right.
+
 ## 4. Journeys
 
 Six core journeys are now walked end to end by the render harness

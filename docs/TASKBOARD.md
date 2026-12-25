@@ -741,3 +741,14 @@ Owed:
 - [ ] iPhone: neither screen change has been seen on one
 
 Kept on purpose, not owed: the Coach tab's "Targets unchanged" is a one-line summary of the screen's two lines.
+
+## TENTH PASS 2026-12-25 (Coaching history, lowest volume band)
+
+`71c8102a0` and `3d7f5ddd2` land on main with this block. D310 and D311. Evidence docs/ux-review.md 3.17, checklist 338
+onwards. Nothing seen on an iPhone.
+
+- [x] Coaching history no longer contradicts itself in one week
+- [x] Lowest volume band left off every muscle list; the figure keeps "Low"
+- [ ] Volume screen says "1 workout left" in a week with none logged
+- [ ] Unexplained tick at the far right of the Volume screen's range bars
+- [ ] Coaching history: an earlier applied calorie change is not listed when a later check-in that week has none

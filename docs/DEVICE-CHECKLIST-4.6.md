@@ -409,3 +409,7 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 335. iPhone, not yet run on a device: repeat steps 325, 326 and 328. Expect: the same words.
 336. iPhone, not yet run on a device: repeat steps 331 to 333. Expect: the same text in each case.
 337. Read the explanations on a weekly decision where sets stay the same, and on one where sets are added. Expect: they speak of neither your training nor your recovery pointing to holding back (or recovery good and training not pointing to holding back), and never say "your lifts are going up" or "recovery is excellent". Not yet run on a device.
+338. Coach tab, Coaching history. Expect: no week shows both a row saying sets were added and a row or reason saying training stays the same. Seen on the Android emulator.
+339. Finish a workout in a week where one muscle has only a set or two, and open its summary. Expect: the volume card has no row for that muscle and nowhere says "Too few to hold size". Seen on the Android emulator.
+340. Open the Volume screen over two and four weeks. Expect: no "Too few to hold size" group; a muscle shaded Low on the figure has no row; a planned muscle with no sets is under "No sets"; the legend still includes "Low". Seen on the Android emulator.
+341. iPhone, not yet run on a device: repeat steps 338 to 340. Expect: the same.

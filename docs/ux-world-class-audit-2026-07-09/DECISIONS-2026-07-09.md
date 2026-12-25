@@ -13504,3 +13504,21 @@ Every server function call names the project's EU region.
 1. The data rule is EU only. A call with no region runs in the one nearest the caller, so a person outside Europe could have had a request handled outside the EU.
 2. Every call takes the region from one constant, and a guard test fails if a call is added without it.
 3. Proven by tests and by the installed client library supporting the option. Not something to see on a device.
+
+## D310 (2026-12-25, lead's ruling)
+
+Coaching history says what the decision screen showed, never the engine's raw signal.
+
+1. A step the engine held back has no row. An applied change is worded from its own receipt.
+2. This week's row is drawn as the Coach tab draws it. An older unapplied week carries a number only when a kept offer proves the step was drawn; otherwise it reads "Training next week" with the reason and no number.
+3. A change applied before a later check-in replaced its decision says so: "You applied this earlier that week. Your coach's decision changed after that."
+4. The engine is read, not changed.
+
+## D311 (2026-12-25, founder's ruling)
+
+A muscle in the lowest weekly volume band is left off every per-muscle list.
+
+1. The founder: "We probably want to omit the body parts that say too few to hold size. That looks like you'll shrink and still garner questions."
+2. No row, no group and no band words for it on the workout summary, the Volume screen, the check-in review or the muscle detail. One filter decides it everywhere.
+3. Thresholds, counting and the judgement are unchanged. The body figure keeps its "Low" shade.
+4. A planned muscle with no sets yet sits under "No sets", so it never vanishes before its first set (lead's ruling).
