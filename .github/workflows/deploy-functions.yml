@@ -33,6 +33,7 @@ on:
           - partner-cheer
           - community-notify
           - community-public
+          - coach-question
           - member-email-admin
           - member-email-public
           - member-email-runner
@@ -131,6 +132,13 @@ jobs:
             # --no-verify-jwt, as its header documents.
             echo "Deploying community-public (--no-verify-jwt; anonymous link-page reads)"
             supabase functions deploy community-public --project-ref "$REF" --no-verify-jwt
+          fi
+          if [ "$CHOICE" = "coach-question" ] || [ "$CHOICE" = "all" ]; then
+            # The app calls it with the person's own JWT, so gateway
+            # verification stays ON. Needs migrate_212 applied first. Without
+            # its two secrets (see its header) it answers 503 and calls nothing.
+            echo "Deploying coach-question (JWT verification on; authenticated endpoint)"
+            supabase functions deploy coach-question --project-ref "$REF"
           fi
           if [ "$CHOICE" = "member-email-admin" ] || [ "$CHOICE" = "all" ]; then
             # The private members page signs in with its own one-time link and
