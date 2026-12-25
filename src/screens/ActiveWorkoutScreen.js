@@ -92,7 +92,7 @@ import { applyExerciseSwap } from '../lib/exercise/swapApply';
 import {
   restAfterSwap, carriedSetCount, slotMuscleOf,
 } from '../lib/exercise/swapCarry';
-import { getAllCompletedSetsForExercise, getRecordsResets, exerciseIdsFor, getWorkoutById, getRoutineById, getProgrammeById, createWorkoutSet, updateWorkout, deleteIncompleteWorkout, getAllExercises, getCurrentMesocycleWeek, getWeek1SetsForExercise, getMesocycleWeekById, getLastNWorkoutSets, getNextTimeNotes, markNoteShown, getWorkoutSetsForWorkout, updateWorkoutSet, deleteWorkoutSet, renumberWorkoutSets, getProgrammePlanFacts, getActiveBlock, EXERCISE_INTENT, getExerciseLookup, updateRoutineExercise, uid, getRoutineExercisesWithDetails, getSessionConstraintEffect } from '../lib/database';
+import { getAllCompletedSetsForExercise, getRecordsResets, exerciseIdsFor, getWorkoutById, getRoutineById, getProgrammeById, createWorkoutSet, updateWorkout, deleteIncompleteWorkout, getAllExercises, getCurrentMesocycleWeek, getWeek1SetsForExercise, getMesocycleWeekById, getLastNWorkoutSets, getNextTimeNotes, markNoteShown, getWorkoutSetsForWorkout, updateWorkoutSet, deleteWorkoutSet, renumberWorkoutSets, getProgrammePlanFacts, getActiveBlock, EXERCISE_INTENT, getExerciseLookup, updateRoutineExercise, uid, getRoutineExercisesWithDetails, getSessionConstraintEffect, createAdaptationEvent } from '../lib/database';
 import { routineBaseline, finishedStructure, servedSetCounts, compareWorkoutStructure, updateAvailability, describeStructureChangeItems, excludeChanges } from '../lib/workoutStructure';
 import { updateRoutineStructure, saveAsNewRoutine, precheckStructureChanges, updateOutcomeMessage } from '../lib/routineStructureSave';
 import RoutineStructureSheet from '../components/RoutineStructureSheet';
@@ -114,6 +114,9 @@ import { enqueueSyncOp } from '../lib/syncQueue';
 import { logError } from '../lib/errorLog';
 import { audit } from '../lib/observability';
 import { swapAdjacentBlocks } from '../lib/reorder';
+import {
+  followLoggedSets, isShortened, leftOutAtFinish, restoreFullWorkout, settleRestored, shortCap, shortEvent,
+} from '../lib/shortOnTime';
 import { appendSetToSlot, isSameSlot, restoreShortened, slotIndex, swapInList, joinSwappedSlots } from '../lib/loggerSlots';
 import {
   detectPR,
@@ -544,6 +547,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // exercise finds its rows as it left them. Positive = added, negative =
   // removed; targetSets below clamps the result.
   const [targetAdjustments, setTargetAdjustments] = useState({});
+  const restoredRef = useRef(0); // how many times "Full workout" was used
   useEffect(() => {
     setExtraSetArmed(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1460,9 +1464,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // other session surface, so the two layers compose on one number.
     ? applyReadinessToSets(weeklyAllocation?.[exercise?.id] ?? routineExercise?.recommendedSets, readinessTweak)
     : null;
-  const adjustedSetCount = ownSets != null ? ownSets : (Number.isFinite(readinessSetCount) && Number.isFinite(comp015SetCount))
+  // "Short on time" is a ceiling over all of it (shortCap): it never adds a set and never stacks with an easing.
+  const adjustedSetCount = shortCap(ownSets != null ? ownSets : (Number.isFinite(readinessSetCount) && Number.isFinite(comp015SetCount))
     ? Math.min(comp015SetCount, readinessSetCount)
-    : (Number.isFinite(readinessSetCount) ? readinessSetCount : comp015SetCount);
+    : (Number.isFinite(readinessSetCount) ? readinessSetCount : comp015SetCount), currentEntry);
 
   // Campaign 20 Phase 2, Stage 3/4 (design section 9.1, 9.3): the live
   // evidence packet, rebuilt PURELY IN MEMORY every render from the bounded
@@ -1617,12 +1622,19 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       return;
     }
     hapticsVocab.selection();
+    const restores = restoredRef.current;
     adjustTargetSetsFor(id, -1);
     try { AccessibilityInfo.announceForAccessibility(`One set removed from ${name}.`); } catch (_) { /* best-effort */ }
     toast.show('Set removed', {
       key: `set-remove-${id}`,
       variant: 'undo',
-      action: { label: 'Undo', onPress: () => { hapticsVocab.selection(); adjustTargetSetsFor(id, +1); } },
+      action: {
+        label: 'Undo',
+        onPress: () => {
+          hapticsVocab.selection();
+          if (restoredRef.current === restores) adjustTargetSetsFor(id, +1); // "Full workout" since then already gave it back
+        },
+      },
     });
   }
 
@@ -1906,20 +1918,17 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   useEffect(() => { clearTickAll(); }, [currentExerciseIndex]);
   useEffect(() => { if (activeWorkout?.id) openingDecisionsRef.current = {}; }, [activeWorkout?.id]);
 
+  // A lift left out for time is planned again once a set is logged on it, and left out again if that set is taken back.
+  useEffect(() => {
+    if (followLoggedSets(workoutExercises) !== workoutExercises) useAppStore.getState().setWorkoutExercises(followLoggedSets);
+  }, [workoutExercises]);
+
   function handleJumpToExercise(i) {
     if (i === currentExerciseIndex) return;
     audit('workout.exercise.jump', { fromIndex: currentExerciseIndex, toIndex: i });
-    // A slot Time Crunch left out comes back when the person taps it (D220
-    // addendum 34, ruled under the founder's delegation of 2026-10-09): the
-    // tap is an explicit choice to train it, and a slot that is active but
-    // still skipped by the advance was the audit's C14. Jumping to a kept
-    // slot is still only a jump: nothing else is reordered or skipped.
-    if (workoutExercises[i]?._timeCrunchSkipped) {
-      audit('workout.exercise.unskip', { index: i });
-      useAppStore.getState().setWorkoutExercises((list) => list.map((e, idx) => (
-        idx === i && e?._timeCrunchSkipped ? { ...e, _timeCrunchSkipped: false } : e
-      )));
-    }
+    // A lift left out for time stays left out when it is only opened (D320,
+    // over D220 addendum 34): logging a set on it is what plans it again
+    // (followLoggedSets, below).
     setCurrentExerciseIndex(i);
     scrollToActiveSection(false);
   }
@@ -2986,6 +2995,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // never from the group's size.
       isCircuit: isCircuitGroup,
       rounds: routineExercise?.recommendedSets ?? null,
+      ...(currentEntry?._shortKeep > 0 ? { rounds: shortCap(routineExercise?.recommendedSets, currentEntry) } : null),
       roundRestSeconds: routineExercise?.roundRestSeconds ?? null,
     });
     hapticsVocab.selection();
@@ -3324,6 +3334,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         stampedHistory = await stampCapabilityConstrainedSessions(user?.id, exercise.id, rawHistory);
         if (cancelled) return;
       } catch (_e) { stampedHistory = rawHistory; }
+      try {
+        // D320: a day this lift did fewer sets by choice raises nothing.
+        // eslint-disable-next-line global-require
+        const { stampShortenedSessions } = require('../lib/database');
+        stampedHistory = await stampShortenedSessions(exercise.id, stampedHistory) ?? stampedHistory;
+        if (cancelled) return;
+      } catch (_e) { /* best effort: no stamp */ }
 
       // Layoff: days since this exercise was last trained (design section
       // 10.5) - the resolver applies the more-than-14-day 0.9 reduction itself, to every lifter (no age gate).
@@ -5246,10 +5263,20 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     setPerSide(null);
   }
 
+  // Any "Full workout": the lifts it gives back start again from the plan's count (settleRestored).
+  function giveBack(restore) {
+    const before = useAppStore.getState().workoutExercises;
+    const after = restore(before);
+    store.setWorkoutExercises(settleRestored(before, after).list);
+    setTargetAdjustments((m) => settleRestored(before, after, m).adjustments);
+    restoredRef.current += 1;
+    setExtraSetArmed(false);
+  }
+
   function handleRevertTimeCrunch() {
     if (!preCrunchSnapshot) return;
     // Only what the shortening took is given back; the work since stays.
-    store.setWorkoutExercises((live) => restoreShortened(live, preCrunchSnapshot));
+    giveBack((live) => restoreShortened(live, preCrunchSnapshot));
     if (preCrunchRestOverrides) setRestOverrides(preCrunchRestOverrides);
     setPreCrunchRestOverrides(null);
     setTimeCrunchActive(false);
@@ -5257,6 +5284,41 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     setTimeCrunchMsg('');
     setPreCrunchSnapshot(null);
     hapticsVocab.commit();
+  }
+
+  // "Short on time": everything the shortening left out comes back, the More sheet's own shortening included.
+  function handleRestoreFullWorkout() {
+    audit('workout.short.restore', {});
+    if (timeCrunchActive) handleRevertTimeCrunch(); else hapticsVocab.commit();
+    giveBack(restoreFullWorkout);
+  }
+
+  // Before the workout closes, what was left out by choice is written down, so the block review, the summary and the
+  // coach's words never count it as missed. Best effort: a failed write never blocks the finish. Returns the records
+  // that were not stored, to be written again once the workout has closed.
+  async function recordLeftOut(slots) {
+    const weekId = activeWorkout?.mesocycleWeekId;
+    if (!weekId || !activeWorkout?.id) return [];
+    try {
+      const served = servedSetCounts({
+        slots: restoreFullWorkout(slots), allocation: weeklyAllocation, sessionAdjustments,
+        ease: readinessReduces ? (n) => applyReadinessToSets(n, readinessTweak) : null,
+      });
+      const lines = leftOutAtFinish(slots, {
+        plannedFor: (e) => served[e?.routineExercise?.id],
+        loggedFor: (e) => countProgressSets(slotAllSets(e)),
+      });
+      return await storeEvents(lines.map((line) => shortEvent(line, { workoutId: activeWorkout.id, mesocycleWeekId: weekId })));
+    } catch (e) { logError('ActiveWorkoutScreen.recordLeftOut', e); return []; }
+  }
+
+  // Each record has its own id, so writing one again replaces it and never adds a second.
+  async function storeEvents(events) {
+    const unsaved = [];
+    for (const event of events) {
+      if (!await createAdaptationEvent(event).catch(() => null)) unsaved.push(event);
+    }
+    return unsaved;
   }
 
   // COMP-013: build the 15-minute starter, a true subset of Day 1. Reuses the
@@ -5286,17 +5348,15 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // so the first `keepCount` store entries are kept and the rest skipped. Map
     // by INDEX, not exercise name, duplicate or unnamed exercises can't collide.
     const keepCount = trimmed.length;
+    // The cut is the "Short on time" ceiling (shortCap), so it holds against the week's own count too and the sets left
+    // out are recorded at the finish.
     store.setWorkoutExercises(prev => prev.map((entry, i) => {
-      if (i >= keepCount) return { ...entry, _timeCrunchSkipped: true };
+      const _shortOf = entry.routineExercise?.recommendedSets ?? entry.exercise?.recommendedSets ?? MAX_SETS;
+      if (i >= keepCount) return { ...entry, _timeCrunchSkipped: true, _shortKeep: 0, _shortOf };
       return {
         ...entry,
-        routineExercise: {
-          ...entry.routineExercise,
-          recommendedSets: Math.min(
-            entry.routineExercise?.recommendedSets ?? entry.exercise?.recommendedSets ?? MAX_SETS,
-            MAX_SETS,
-          ),
-        },
+        _shortKeep: MAX_SETS,
+        _shortOf,
         exercise: entry.exercise ? {
           ...entry.exercise,
           restSec: Math.round((entry.exercise.restSec ?? 90) * 0.70),
@@ -5982,8 +6042,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           }
         }
       } catch (_e) { /* effects are additive; the finish must never block */ }
+      const unsaved = await recordLeftOut(snapshotExercises);
       try {
         await doFinish();
+        if (unsaved.length) {
+          const lost = await storeEvents(unsaved);
+          if (lost.length) logError('ActiveWorkoutScreen.recordLeftOut', new Error('The record of sets left out was not stored'), { records: lost.length });
+        }
       } catch (e) {
         logError('ActiveWorkoutScreen.handleFinishWorkout', e, {
           userId: user?.id,
@@ -7410,8 +7475,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const outlineItemsShown = planServedV2
     ? outlineItems.map((item, i) => (i === currentExerciseIndex
       ? item
-      : { ...item, total: (workoutExercises[i]?._ownSets ? null : weeklyAllocation?.[workoutExercises[i]?.exercise?.id]) || item.total }))
-    : outlineItems;
+      : { ...item, total: shortCap((workoutExercises[i]?._ownSets ? null : weeklyAllocation?.[workoutExercises[i]?.exercise?.id]) || item.total, workoutExercises[i]) }))
+    : outlineItems.map((item, i) => (i === currentExerciseIndex ? item : { ...item, total: shortCap(item.total, workoutExercises[i]) }));
 
   // LOC-863 (piece 6 of LOC-855): the facts the approved header and its sheets
   // read, all from state the screen already holds.
@@ -7871,6 +7936,23 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                     icon="flash-outline"
                     text={timeCrunchMsg}
                     actions={[{ label: 'Full workout', kind: 'action', onPress: handleRevertTimeCrunch, accessibilityLabel: 'Do the full workout instead' }]}
+                  />
+                ),
+              });
+            }
+            const chosenAtStart = isShortened(workoutExercises);
+            if (!starterActive && (chosenAtStart || timeCrunchActive)) {
+              // "Short on time": stays for the whole workout, and is read from the slots, so it survives a relaunch.
+              items.push({
+                key: 'short',
+                label: 'Shorter workout',
+                icon: 'time-outline',
+                content: (
+                  <Notice
+                    key="short"
+                    icon="time-outline"
+                    text={chosenAtStart ? 'You chose a shorter workout for today. Your plan stays as it is, and nothing left out counts as missed.' : timeCrunchMsg}
+                    actions={[{ label: 'Full workout', kind: 'action', onPress: handleRestoreFullWorkout, accessibilityLabel: 'Do the full workout instead' }]}
                   />
                 ),
               });

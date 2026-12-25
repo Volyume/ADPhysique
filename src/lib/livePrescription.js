@@ -500,6 +500,7 @@ function unratedRepFallbackSupports(usable, top, ceilingFor, climbing = false) {
   if (climbing && top.W > 0 && usable[0].working.every((x) => x.weight === top.W && x.reps >= ceilingFor(usable[0]))) return true;
   if (!(usable.length >= 2) || !(top.W > 0)) return false;
   const prior = usable[1];
+  if (prior.shortened) return false; // fewer sets by choice cannot vouch for a raise either
   const priorTop = topLoadAndReps(prior);
   if (!priorTop || priorTop.W !== top.W || !priorTop.atW.length) return false;
   const ceiling = ceilingFor(prior);
@@ -1011,6 +1012,8 @@ function markReturnsFromBreak(sessions, now) {
  * lifter's readiness answer or their choice to ease back in. It stays in `history`;
  * the resolver decides from the session before it (setEasedAside). A caller therefore
  * reads three sessions that are neither eased nor from a recovery week, up to six in all.
+ * `shortened: true` (database.stampShortenedSessions) says the person left out some of this
+ * lift's sets that day by choice: no raise comes from it (openingLoadFor).
  * Never throws on garbage input.
  */
 export function assembleEvidencePacket(input) {
@@ -1080,7 +1083,7 @@ export function assembleEvidencePacket(input) {
         // T6: the reps-in-reserve target of the session's block week (stored on its week row), when the caller knows it.
         const weekRirRaw = meta.weekRir ?? meta.week_rir;
         const weekRir = Number.isFinite(Number(weekRirRaw)) && weekRirRaw != null && weekRirRaw !== '' ? Number(weekRirRaw) : null;
-        return { at: at || 0, difficulty: diff, weekRir, isDeload, capabilityConstrained, ...(jointFlag ? { jointFlag } : {}), ...(meta.eased === true ? { eased: true } : {}), band: band ?? todayBand, working };
+        return { at: at || 0, difficulty: diff, weekRir, isDeload, capabilityConstrained, ...(jointFlag ? { jointFlag } : {}), ...(meta.eased === true ? { eased: true } : {}), ...(meta.shortened === true ? { shortened: true } : {}), band: band ?? todayBand, working };
       });
 
     const anyEased = normalizedSessions.some((s) => s.eased);
@@ -1222,7 +1225,7 @@ export async function buildEvidencePacket({
   authored = null,
 } = {}) {
   // eslint-disable-next-line global-require
-  const { getLastNWorkoutSets, getWorkoutById, getMesocycleWeekById, stampCapabilityConstrainedSessions } = require('./database');
+  const { getLastNWorkoutSets, getWorkoutById, getMesocycleWeekById, stampCapabilityConstrainedSessions, stampShortenedSessions } = require('./database');
   let sessionsRaw = [];
   try {
     sessionsRaw = await getLastNWorkoutSets(exerciseId, currentWorkoutId, SESSIONS_READ_AT_MOST);
@@ -1280,6 +1283,9 @@ export async function buildEvidencePacket({
       stampedHistory = await stampCapabilityConstrainedSessions(rowUserId, exerciseId, rawHistory);
     }
   } catch (_e) { stampedHistory = rawHistory; }
+  try {
+    stampedHistory = await stampShortenedSessions(exerciseId, stampedHistory) ?? stampedHistory;
+  } catch (_e) { /* best effort: no stamp */ }
   return assembleEvidencePacket({
     exercise: { id: exerciseId, ...exercise },
     prescription,
@@ -1441,6 +1447,7 @@ function normalizePacket(packet) {
     ...(s?.sinceBreak ? { sinceBreak: true } : {}),
     ...(s?.pastWindow ? { pastWindow: true } : {}),
     ...(s?.eased ? { eased: true } : {}),
+    ...(s?.shortened ? { shortened: true } : {}),
     ...(s?.besideRecovery ? { besideRecovery: true } : {}),
     ...(s?.stale ? { stale: true } : {}),
     ...(Array.isArray(s?.logged) ? { logged: s.logged } : {}),
@@ -1639,14 +1646,20 @@ const ADVANCES = new Set([PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED, PROVENANCE.LOAD_
 
 // Engine review 2026-12-24 (4.7): joint pain reported the last time this exercise
 // was done holds its load. Only an increase is stopped; a hold or a drop stands.
+// D320: so does a lift that did fewer sets last time by choice (`shortened`). One good
+// set is less evidence than the sets the plan asked for, so no raise comes from it.
 function openingLoadFor(packet, comparableHistory, band, opts) {
   const climb = climbInProgress(packet, comparableHistory, opts);
   // Joint pain holds, rated or not; with no weight to step (reps only) there is nothing to climb.
   const climbing = !!climb && !packet.history[0]?.jointFlag && packet.exercise.exerciseType !== 'reps_only';
   const opening = climbAfterBreak(nextSessionOpeningLoad(comparableHistory, band, climbing ? { ...opts, climbing } : opts), climb, packet, opts);
-  if (!packet.history[0]?.jointFlag || !ADVANCES.has(opening.provenance)) return opening;
-  const top = topLoadAndReps(discountOutliers(comparableHistory)[0]);
-  return { weight: top.W, provenance: PROVENANCE.HOLD_BUILDING_RANGE, sourceAt: opening.sourceAt, jointHeld: true };
+  if (!ADVANCES.has(opening.provenance)) return opening;
+  const source = discountOutliers(comparableHistory)[0];
+  const joint = !!packet.history[0]?.jointFlag;
+  if (!joint && !packet.history[0]?.shortened && !source.shortened) return opening;
+  return {
+    weight: topLoadAndReps(source).W, provenance: PROVENANCE.HOLD_BUILDING_RANGE, sourceAt: opening.sourceAt, ...(joint ? { jointHeld: true } : { shortHeld: true }),
+  };
 }
 
 /** 5.2 item 4 (D277): the eased weight and the set it came from, when last time was in a lower rep range. Else null. */
@@ -1770,6 +1783,7 @@ function determineWorkingLoad({ packet, comparableHistory, band, pos }) {
     repsOverride: Number.isFinite(opening.repsTarget) ? opening.repsTarget : null,
     sessionDriven: false,
     ...(Number.isFinite(opening.repsCeiling) ? { repsCeiling: opening.repsCeiling } : {}),
+    ...(opening.shortHeld ? { shortHeld: true } : {}),
   };
 }
 
@@ -2117,6 +2131,9 @@ export function explainRecommendation(packet, position = 1) {
       } else if (openingLoadFor(p, comparable, { min: band.repsMin, max: band.repsMax }, loadOptions(p)).jointHeld) {
         title = `${keep} ${wt(W)}`;
         why.push(JOINT_PAIN_HOLD_LINE);
+      } else if (top && openingLoadFor(p, comparable, { min: band.repsMin, max: band.repsMax }, loadOptions(p)).shortHeld) {
+        title = `${keep} ${wt(W)}`;
+        why.push(`You reached the top of your rep range at ${wt(top.W)}, but you chose to do fewer sets that day. Your coach holds the weight until you have done it for all your sets.`);
       } else if (top) {
         why.push(`Your best set ${lastTime} was ${reps(top.R_top)} at ${wt(top.W)}, below the bottom of your ${range} range. One session below the range holds the weight so you can build back up. Your coach only lowers it after two in a row.`);
       }
@@ -2406,9 +2423,9 @@ export function resolveSetPrescription(packet, position, weightOnly = false) {
     // G2 / item 17 (owner 2026-10-20): the range was topped but the load
     // holds (effort unknown or very hard). Reps may rise to last time's reps
     // at this position, never past them, so the box is not lower than what
-    // the lifter just did. Only these two holds; band.max still caps every
-    // other path.
-    if ((provenance === PROVENANCE.HOLD_EFFORT_UNKNOWN || provenance === PROVENANCE.HOLD_EFFORT_VERY_HARD)
+    // the lifter just did. Only these two holds, and the one after fewer sets
+    // by choice (D320); band.max still caps every other path.
+    if ((provenance === PROVENANCE.HOLD_EFFORT_UNKNOWN || provenance === PROVENANCE.HOLD_EFFORT_VERY_HARD || working.shortHeld)
       && referenceRow && Number.isFinite(referenceRow.reps) && referenceRow.reps > repsTarget) {
       repsTarget = referenceRow.reps;
     }

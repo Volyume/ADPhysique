@@ -66,14 +66,16 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
     ? `${planWeek.done} of ${required} ${plural(required, 'workout')} done`
     : null;
   // Design audit r8 V-077: the heading is one short phrase; the sessions count is a muted line inside the panel.
-  const headerText = 'Sets done so far this plan week';
+  // A finished block has no plan week: its rows count Monday to now, the week the card above names.
+  const finished = !!currentMesoWeek?.awaitingDecision;
+  const headerText = finished ? 'Sets done so far this week' : 'Sets done so far this plan week';
 
   // Design pass 2026-12-19 (item 3): in the redesign this is the kit SectionHeader, whose info glyph sits right
   // after the last word even when the title wraps to a second line.
   const planWeekInfo = (
     <InfoTooltip
       size={12}
-      text={'Plan weeks run for seven days from the day your block started, so a plan week can begin on any day of the week. These rows count the sets logged during this plan week, against the sets planned for each muscle. A set counts once for the muscle it works most and half for each muscle that helps.'}
+      text={finished ? 'Your block is finished, so these rows count the sets logged since Monday, against the recovery week sets for each muscle. A set counts once for the muscle it works most and half for each muscle that helps.' : 'Plan weeks run for seven days from the day your block started, so a plan week can begin on any day of the week. These rows count the sets logged during this plan week, against the sets planned for each muscle. A set counts once for the muscle it works most and half for each muscle that helps.'}
     />
   );
   const header = t.redesign ? (

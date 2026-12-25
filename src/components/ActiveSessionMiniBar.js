@@ -39,6 +39,7 @@ import { colors, spacing, fontSize, fontWeight, circle, shadow, motion, type, fo
 import useTheme from '../hooks/useTheme';
 import { touchTarget } from '../styles/layout';
 import { plural } from '../lib/displayFormat';
+import { shortCap } from '../lib/shortOnTime';
 
 // The whole bar is the tap target (PressableCard, below), so its height is
 // the platform minimum rather than a magic number.
@@ -52,7 +53,7 @@ function MiniBarStatus() {
   // CP-10 stage 3 (theming batch 2): live theme, same append-after pattern
   // as batch 1.
   const t = useTheme();
-  const { restActive, tickRestTimer, remaining, setsDone, recommended, exerciseId, activeWorkout, workoutExercises } = useAppStore(useShallow((s) => {
+  const { restActive, tickRestTimer, remaining, setsDone, recommended, exerciseId, shortKeep, activeWorkout, workoutExercises } = useAppStore(useShallow((s) => {
     const ex = s.workoutExercises?.[s.currentExerciseIndex];
     return {
       restActive: s.restTimerActive,
@@ -61,6 +62,7 @@ function MiniBarStatus() {
       setsDone: ex?.sets?.length ?? 0,
       recommended: ex?.routineExercise?.recommendedSets ?? null,
       exerciseId: ex?.exercise?.id ?? null,
+      shortKeep: ex?._shortKeep,
       activeWorkout: s.activeWorkout,
       workoutExercises: s.workoutExercises,
     };
@@ -105,9 +107,8 @@ function MiniBarStatus() {
       </Animated.View>
     );
   }
-  const label = target && setsDone < target
-    ? `Set ${setsDone + 1} of ${target}`
-    : `${setsDone} ${plural(setsDone, 'set')} done`;
+  // "Short on time" lowers the count shown, as the logger does.
+  const label = setLabel(setsDone, shortCap(target, { _shortKeep: shortKeep }));
   return <Text style={[styles.statusText, { ...t.type.captionStrong, color: t.colors.textMuted }]}>{label}</Text>;
 }
 
@@ -215,3 +216,9 @@ const styles = StyleSheet.create({
   },
   statusText: { ...type.captionStrong, color: colors.textMuted },
 });
+
+function setLabel(setsDone, target) {
+  return target && setsDone < target
+    ? `Set ${setsDone + 1} of ${target}`
+    : `${setsDone} ${plural(setsDone, 'set')} done`;
+}

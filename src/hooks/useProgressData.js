@@ -335,7 +335,11 @@ export default function useProgressData() {
       // user.id, but getPlannedMuscleVolume filters
       // `WHERE mesocycle_week_id = ?` -- so BlockProgressCard rendered null
       // for every user, always. Pass the week's row id.
-      const plannedRows = weekId ? await getPlannedMuscleVolume(weekId).catch(() => []) : [];
+      // A finished block has no live plan week: the plan-week card above counts the calendar (Monday) week, so these
+      // rows count the same week, against the final (recovery) row the sets stay at until the next block is chosen.
+      const finished = week?.awaitingDecision === true;
+      const planId = finished ? week.id : weekId;
+      const plannedRows = planId ? await getPlannedMuscleVolume(planId).catch(() => []) : [];
       let rirTarget = week?.rirTarget ?? null;
       if (useProgramme && programmeId !== week?.id) {
         const row = await getMesocycleWeekById(programmeId).catch(() => null);
@@ -354,7 +358,7 @@ export default function useProgressData() {
       // (no active block, or an unparseable stored start date) fall back to
       // the same Monday-anchored week loadVolumeSnapshot above already uses,
       // so the card still shows a sensible number rather than nothing.
-      const span = blockWeekSpan(week?.blockStartMs, weekIndex)
+      const span = (finished ? null : blockWeekSpan(week?.blockStartMs, weekIndex))
         ?? { startMs: localWeekStartMs(Date.now()), endMs: Infinity };
       const spanSets = (sets || []).filter((s) => {
         const at = s.createdAt ?? s.created_at ?? 0;

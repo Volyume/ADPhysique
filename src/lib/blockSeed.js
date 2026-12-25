@@ -176,6 +176,16 @@ export function resolveSeedRange({
     }
   }
 
+  // 2c. D320: too many of this muscle's sets were left out by choice to judge
+  // the block, and the review said its dose stays where it was. The learned
+  // band and the research defaults can both sit above that dose, so the hold
+  // on the entry is what the next block starts from.
+  if (ledgerEntry?.eligibility === 'left_out' && proposal && !proposal.deferredToManual
+    && num(proposal.startSets, null) != null) {
+    const { s, p } = clamp(proposal.startSets, proposal.peakSets);
+    return { startSets: s, peakSets: p, source: 'ledger' };
+  }
+
   // 3. The learned band — skipped under suppression (its ceiling may sit
   // above the research default, and a flagged user gets the conservative
   // ramp; the band itself is memory and survives untouched).

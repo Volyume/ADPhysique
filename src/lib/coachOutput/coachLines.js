@@ -38,7 +38,7 @@ export function coachFiguresWithheld({
 }
 
 /** A review the safety system has spoken on: its own words lead, untouched. */
-function safetySpeaks(output) {
+export function safetySpeaks(output) {
   if (output?.rapidWeightLossFlag || output?.rapidLossCorrectionApplied || output?.ffmFloorHeld) return true;
   return (output?.heldDecisions ?? []).some((d) => (
     ['ed_pattern_lockout', 'ed_pattern_cleared', 'rapid_loss_corrected', 'ffm_floor', 'intake_read_failed'].includes(d?.type)

@@ -41,6 +41,7 @@ import {
 import { computeWeeklySessionAllocation } from './coachApply';
 import { deriveParamKey } from './poolGenerator';
 import { logWarn } from './errorLog';
+import { isShortened } from './shortOnTime';
 import { prescribeWeek } from './plan/prescribe';
 import { PER_SESSION, exerciseCap } from './plan/science';
 import { roleTop } from './plan/checkinPlacement';
@@ -776,7 +777,11 @@ export async function computeAndLogSessionAdjustments({ userId, workout, exercis
       now,
     });
 
-    const decisions = computeSessionAdjustments(input);
+    // "Short on time" (lib/shortOnTime.js): in a workout the person shortened, the coach adds no set, and none is logged,
+    // so a set never given does not use up this week's one addition. A set the coach takes off still stands: the logger
+    // uses the lower of the two counts, and it is there if the full workout is put back.
+    const shortened = isShortened(exercises);
+    const decisions = computeSessionAdjustments(input).filter((d) => !(shortened && d.setDelta > 0));
 
     // Log every decision (adjustments AND interesting holds) with exerciseId.
     // Best-effort: a failed write still leaves the in-memory decision driving

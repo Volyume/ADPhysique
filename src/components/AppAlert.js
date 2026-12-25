@@ -13,13 +13,14 @@
 // It is a module-level singleton so it can be called from anywhere, including
 // non-component code (lib/*), exactly like Alert.alert. Mount <AppAlertHost />
 // once near the app root.
-import { useEffect, useState, useRef, useCallback } from 'react';
-import { Modal, TouchableOpacity, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { useEffect, useLayoutEffect, useState, useRef, useCallback } from 'react';
+import { Modal, Platform, TouchableOpacity, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import Animated, { useSharedValue, useAnimatedStyle, withTiming, runOnJS } from 'react-native-reanimated';
 import Text from './Text';
 import Button from './Button';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import useAppStore from '../store/useAppStore';
-import { colors, spacing, radius, redesignTokens } from '../styles/theme';
+import { colors, spacing, radius, redesignTokens, motion } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 
@@ -49,6 +50,11 @@ export function AppAlertHost() {
   const [current, setCurrent] = useState(null);
   const queueRef = useRef([]);
   const showingRef = useRef(false);
+  // The dialog leaves as one piece: on Android, unmounting the Modal at once removed the words before the buttons, so
+  // the whole of it (scrim, card, text, buttons) fades together and is unmounted afterwards.
+  const opacity = useSharedValue(1);
+  const fadeStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  const leavingRef = useRef(false);
 
   const showNext = useCallback(() => {
     if (queueRef.current.length === 0) {
@@ -59,6 +65,13 @@ export function AppAlertHost() {
     showingRef.current = true;
     setCurrent(queueRef.current.shift());
   }, []);
+
+  // Only a dialog about to be drawn is made opaque and pressable again, never the one that has just faded out.
+  useLayoutEffect(() => {
+    if (!current) return;
+    leavingRef.current = false;
+    opacity.value = 1;
+  }, [current, opacity]);
 
   const enqueue = useCallback((req) => {
     queueRef.current.push(req);
@@ -73,12 +86,17 @@ export function AppAlertHost() {
   }, [enqueue]);
 
   const dismiss = useCallback((onPress) => {
+    // A dialog already leaving takes no second press.
+    if (leavingRef.current) return;
     if (typeof onPress === 'function') {
       // Defer so the modal close animation is not blocked by the handler.
       setTimeout(() => { try { onPress(); } catch (_) { /* swallow */ } }, 0);
     }
-    showNext();
-  }, [showNext]);
+    if (Platform.OS !== 'android' || reduceMotion) { showNext(); return; }
+    leavingRef.current = true;
+    // showNext is made on the JS thread and passed in whole: runOnJS must never be given a function made in the worklet.
+    opacity.value = withTiming(0, { duration: motion.micro }, () => { runOnJS(showNext)(); });
+  }, [showNext, opacity, reduceMotion]);
 
   if (!current) return null;
 
@@ -142,78 +160,81 @@ export function AppAlertHost() {
 
   return (
     <Modal transparent animationType={reduceMotion ? 'none' : 'fade'} statusBarTranslucent onRequestClose={onBackdrop}>
-      <TouchableOpacity
-        style={[styles.backdrop, live.backdrop]}
-        activeOpacity={1}
-        onPress={onBackdrop}
-        // AX-3: when cancelable, name the backdrop so a screen reader
-        // announces tap-to-dismiss instead of landing on a blank control.
-        // When not cancelable the tap is already a no-op, so it stays
-        // roleless/unlabelled rather than announcing a dead "Close".
-        accessibilityRole={cancelable ? 'button' : undefined}
-        accessibilityLabel={cancelable ? 'Close' : undefined}
-      >
+      <Animated.View style={[styles.leaving, fadeStyle]} needsOffscreenAlphaCompositing>
         <TouchableOpacity
+          style={[styles.backdrop, live.backdrop]}
           activeOpacity={1}
-          style={[styles.card, live.card, { maxHeight: cardMax }]}
-          onPress={() => {}}
-          // accessible={false} stops the backdrop's "Close" label from
-          // swallowing the card's own content into one opaque node; the
-          // title/message/buttons below stay individually reachable.
-          // accessibilityViewIsModal traps screen-reader navigation to
-          // the dialog while it's open (same pattern as BottomSheet.js).
-          accessible={false}
-          accessibilityViewIsModal
+          onPress={onBackdrop}
+          // AX-3: when cancelable, name the backdrop so a screen reader
+          // announces tap-to-dismiss instead of landing on a blank control.
+          // When not cancelable the tap is already a no-op, so it stays
+          // roleless/unlabelled rather than announcing a dead "Close".
+          accessibilityRole={cancelable ? 'button' : undefined}
+          accessibilityLabel={cancelable ? 'Close' : undefined}
         >
-          {/* D42 (founder defect, 2026-07-11): title/message are the only
-              unbounded-length part of the card in the ordinary case, so
-              they alone sit inside this scroll region (styles.card caps
-              maxHeight and clips overflow, see that style's comment for
-              the full geometry evidence). The action row below stays a
-              SIBLING, outside this ScrollView, so the buttons are never
-              carried off-screen inside scrollable content and are always
-              reachable without scrolling first -- the same "footer stays
-              put, body scrolls" shape as the sup-modal/BottomSheet
-              convention. Round 6 (CC33 J5): the action region is itself
-              a bounded ScrollView now, because a STACKED action list is
-              also unbounded (the CC33 revisit chooser renders one button
-              per conversation) - when actions alone exceed the capped
-              card at large type, they used to be clipped by the card's
-              overflow:'hidden' with the last buttons unreachable. Round
-              7 (R7-6): the region is bounded by a maxHeight cap and
-              NEVER by flexShrink - shrinkable, it competed with the
-              message for the deficit at the 88% cap and a long message
-              squeezed ordinary two-button rows to a sliver. Normal
-              alerts render actions at full height with the message
-              alone scrolling (D42's shape); only an oversized stacked
-              list scrolls within its own bound. */}
-          <ScrollView style={styles.cardScroll} showsVerticalScrollIndicator={false}>
-            {!!title && <Text {...live.titleProps} style={[styles.title, live.titleProps.style]} accessibilityRole="header">{title}</Text>}
-            {!!message && <Text {...live.messageProps} style={[styles.message, live.messageProps.style]}>{message}</Text>}
-          </ScrollView>
-          <ScrollView
-            style={[styles.actionsScroll, { maxHeight: actionsMax }]}
-            contentContainerStyle={[styles.actions, stacked ? styles.actionsStacked : styles.actionsRow]}
-            showsVerticalScrollIndicator={false}
+          <TouchableOpacity
+            activeOpacity={1}
+            style={[styles.card, live.card, { maxHeight: cardMax }]}
+            onPress={() => {}}
+            // accessible={false} stops the backdrop's "Close" label from
+            // swallowing the card's own content into one opaque node; the
+            // title/message/buttons below stay individually reachable.
+            // accessibilityViewIsModal traps screen-reader navigation to
+            // the dialog while it's open (same pattern as BottomSheet.js).
+            accessible={false}
+            accessibilityViewIsModal
           >
-            {ordered.map(({ b, i }) => (
-              <Button
-                key={`${b.text}-${i}`}
-                title={b.text}
-                accessibilityLabel={b.text}
-                variant={variantFor(b, i)}
-                onPress={() => dismiss(b.onPress)}
-                style={stacked ? undefined : styles.rowCell}
-              />
-            ))}
-          </ScrollView>
+            {/* D42 (founder defect, 2026-07-11): title/message are the only
+                unbounded-length part of the card in the ordinary case, so
+                they alone sit inside this scroll region (styles.card caps
+                maxHeight and clips overflow, see that style's comment for
+                the full geometry evidence). The action row below stays a
+                SIBLING, outside this ScrollView, so the buttons are never
+                carried off-screen inside scrollable content and are always
+                reachable without scrolling first -- the same "footer stays
+                put, body scrolls" shape as the sup-modal/BottomSheet
+                convention. Round 6 (CC33 J5): the action region is itself
+                a bounded ScrollView now, because a STACKED action list is
+                also unbounded (the CC33 revisit chooser renders one button
+                per conversation) - when actions alone exceed the capped
+                card at large type, they used to be clipped by the card's
+                overflow:'hidden' with the last buttons unreachable. Round
+                7 (R7-6): the region is bounded by a maxHeight cap and
+                NEVER by flexShrink - shrinkable, it competed with the
+                message for the deficit at the 88% cap and a long message
+                squeezed ordinary two-button rows to a sliver. Normal
+                alerts render actions at full height with the message
+                alone scrolling (D42's shape); only an oversized stacked
+                list scrolls within its own bound. */}
+            <ScrollView style={styles.cardScroll} showsVerticalScrollIndicator={false}>
+              {!!title && <Text {...live.titleProps} style={[styles.title, live.titleProps.style]} accessibilityRole="header">{title}</Text>}
+              {!!message && <Text {...live.messageProps} style={[styles.message, live.messageProps.style]}>{message}</Text>}
+            </ScrollView>
+            <ScrollView
+              style={[styles.actionsScroll, { maxHeight: actionsMax }]}
+              contentContainerStyle={[styles.actions, stacked ? styles.actionsStacked : styles.actionsRow]}
+              showsVerticalScrollIndicator={false}
+            >
+              {ordered.map(({ b, i }) => (
+                <Button
+                  key={`${b.text}-${i}`}
+                  title={b.text}
+                  accessibilityLabel={b.text}
+                  variant={variantFor(b, i)}
+                  onPress={() => dismiss(b.onPress)}
+                  style={stacked ? undefined : styles.rowCell}
+                />
+              ))}
+            </ScrollView>
+          </TouchableOpacity>
         </TouchableOpacity>
-      </TouchableOpacity>
+      </Animated.View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  leaving: { flex: 1 },
   backdrop: {
     flex: 1,
     backgroundColor: colors.scrim,

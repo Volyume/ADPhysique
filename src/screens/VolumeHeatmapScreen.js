@@ -182,6 +182,8 @@ const EMPTY_PLAN_CONTEXT = Object.freeze({
 });
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+// Drawn text only: a number never wraps away from its noun. Spoken labels keep plain spaces.
+const keep = (text) => text.replace(/(\d) (?=[a-z])/g, '$1\u00a0');
 
 // The plan context behind "N sessions left", the recovery-week framing and the
 // plan-trained muscle set. Best effort: an unreadable block is not evidence of
@@ -226,6 +228,12 @@ async function readPlanContext(userId, userProfile) {
       out.recoveryWeek = week?.isDeload === true && week?.awaitingDecision !== true;
     } catch (_) { /* best effort: no recovery-week framing */ }
   }
+  // A finished block has no plan week left to count sessions in. Only a block whose dates have reached its final week
+  // can be finished, so the calendar row is read for that case alone.
+  if (position?.calendarWeekIndex >= position?.plannedWeeks) try {
+    const week = await getCurrentMesocycleWeek(userId);
+    if (week?.awaitingDecision === true) out.sessionsLeft = null;
+  } catch (_) { /* best effort: the clause stands */ }
   // D219 (design 5.3): each muscle's role in the active plan, from the plan's
   // facts (getPlanRoles never throws; an empty map reads every muscle standard).
   out.roles = await getPlanRoles(userId);
@@ -664,16 +672,21 @@ export default function VolumeHeatmapScreen({ route }) {
   const sessionsClause = (windowWeeks === 1 && planContext.hasPlan && planContext.sessionsLeft != null)
     ? `${planContext.sessionsLeft === 0 ? 'no workouts' : plural(planContext.sessionsLeft, 'workout', 'workouts')} left in this plan week`
     : null;
+  // The muscle count is said only when every muscle it counts has a row below (the lowest band has no group).
+  const listed = new Set(groups.flatMap((g) => g.rows.map((r) => r.muscle)));
+  const acrossClause = view && rowModels.every((r) => !r.hasCredit || listed.has(r.muscle))
+    ? ` across ${plural(view.musclesWorked, 'muscle', 'muscles')}`
+    : '';
   let summaryText;
   if (!view || view.loggedRows === 0) {
     summaryText = windowWeeks === 1
       ? 'No sets logged so far this week'
       : `No sets logged in the last ${windowWeeks} weeks`;
   } else if (windowWeeks === 1) {
-    summaryText = `${plural(view.loggedRows, 'set', 'sets')} logged so far this week across ${plural(view.musclesWorked, 'muscle', 'muscles')}`;
+    summaryText = `${plural(view.loggedRows, 'set', 'sets')} logged so far this week${acrossClause}`;
   } else {
     const perWeekRows = divisor > 0 ? Math.round(view.loggedRows / divisor) : view.loggedRows;
-    summaryText = `${plural(perWeekRows, 'set', 'sets')} a week on average across ${plural(view.musclesWorked, 'muscle', 'muscles')}`;
+    summaryText = `${plural(perWeekRows, 'set', 'sets')} a week on average${acrossClause}`;
   }
   if (sessionsClause) summaryText = `${summaryText} · ${sessionsClause}`;
 
@@ -724,7 +737,7 @@ export default function VolumeHeatmapScreen({ route }) {
         {windowNoteText ? (
           <View style={styles.noteRow}>
             <Icon name="calendar" role="inline" color={t.colors.textMuted} />
-            <Type role="detail" tone="muted" style={styles.noteText}>{windowNoteText}</Type>
+            <Type role="detail" tone="muted" style={styles.noteText}>{keep(windowNoteText)}</Type>
           </View>
         ) : null}
 
@@ -733,7 +746,7 @@ export default function VolumeHeatmapScreen({ route }) {
             trip on. F-431: this is the ONE place the window's figure is stated. */}
         <View style={styles.summaryBlock}>
           <View style={styles.summaryRow}>
-            <Type role="label" style={styles.summaryText} accessibilityRole="header">{summaryText}</Type>
+            <Type role="label" style={styles.summaryText} accessibilityRole="header">{keep(summaryText)}</Type>
           </View>
           {recoveryWeek ? (
             <>
@@ -770,8 +783,8 @@ export default function VolumeHeatmapScreen({ route }) {
         {showNoVolumeGuidance && (
           <QuietEmpty
             icon={hasAnyCompletedSets ? 'time-outline' : 'barbell-outline'}
-            title={noVolumeTitle}
-            text={noVolumeText}
+            title={keep(noVolumeTitle)}
+            text={keep(noVolumeText)}
             compact
           />
         )}
@@ -819,7 +832,7 @@ export default function VolumeHeatmapScreen({ route }) {
                           ? [styles.groupDot, styles.groupDotNone, live.groupDotNone]
                           : [styles.groupDot, { backgroundColor: bandTones[toneForGroup(group.status)] }]}
                       />
-                      <Type role="detail" tone="muted">{plural(group.rows.length, 'muscle', 'muscles')}</Type>
+                      <Type role="detail" tone="muted">{keep(plural(group.rows.length, 'muscle', 'muscles'))}</Type>
                     </View>
                   )}
                 />
@@ -853,7 +866,7 @@ export default function VolumeHeatmapScreen({ route }) {
             reloads only this card. */}
         {trainedMuscles.length > 0 && (
           <View style={styles.trendSection}>
-            <SectionLabel variant="title" heading>{`Sets a week, last ${trendWeeks} weeks`}</SectionLabel>
+            <SectionLabel variant="title" heading>{keep(`Sets a week, last ${trendWeeks} weeks`)}</SectionLabel>
             <SegmentedControl
               options={VOLUME_WINDOWS.map((w) => ({ value: w.key, label: w.label, accessibilityLabel: `volume trend window: ${w.label}` }))}
               value={trendWindowKey}

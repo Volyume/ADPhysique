@@ -170,3 +170,15 @@ describe('breakAtDots and an email address', () => {
     expect(breakAtDots('See volyume.app/privacy')).toBe(`See volyume.${ZWSP}app/privacy`);
   });
 });
+
+describe('timesSign (the coach\'s sentences on screen)', () => {
+  const { timesSign } = require('../displayFormat');
+  test('a load by reps reads with the multiplication sign', () => {
+    expect(timesSign('You did 248 lb x 4 (to failure).')).toBe('You did 248 lb \u00d7 4 (to failure).');
+    expect(timesSign('12 kg each hand x 12, 11; 60 kg x 8')).toBe('12 kg each hand \u00d7 12, 11; 60 kg \u00d7 8');
+  });
+  test('words and non-strings are left alone', () => {
+    expect(timesSign('a box x-ray')).toBe('a box x-ray');
+    expect(timesSign(null)).toBeNull();
+  });
+});

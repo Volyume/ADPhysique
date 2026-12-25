@@ -72,6 +72,15 @@ export function formatSet(kg, reps, units = 'kg') {
   return `${formatLoad(kg, units)} × ${reps}`;
 }
 
+/**
+ * DISPLAY ONLY: the coach's sentences are written for a model with a plain "x" between a load and its reps
+ * ("248 lb x 4"); on screen it reads "248 lb × 4", as everywhere else. Non-strings pass through.
+ * @param {any} text
+ */
+export function timesSign(text) {
+  return typeof text === 'string' ? text.replace(/(\d(?: (?:kg|lb))?(?: each hand| each side)?) x (?=\d)/g, '$1 \u00d7 ') : text;
+}
+
 /** "3 × 6–10": a set count by a rep range or figure (the logger's subtitle). `reps` is already written (see formatRange). */
 export function formatSetsByReps(sets, reps) {
   return `${sets} × ${reps}`;

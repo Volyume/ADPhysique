@@ -19,6 +19,8 @@ import { getBlockStatus } from './mesocycle';
 import { localDayKey } from './dayKey';
 import { gymUnitFor } from './gymLoad';
 import { withholdsWeightFigures } from './safetyState';
+import { leftOutByWorkout, SHORT_ON_TIME, trimmedByChoice } from './shortOnTime';
+import { countProgressSets } from './workoutHelpers';
 
 const DAY_MS = 86400000;
 const SESSIONS_READ = 6; // the logger reads six, so recovery weeks cannot use up the three it learns from
@@ -80,13 +82,14 @@ export function cutNote(omitted) {
  * @param {string[]} p.loggedIds
  * @param {Array<{ exerciseId: string, name: string, slotId: string, changedAt: number }>} p.planRows  the routine's rows now
  * @param {Array<object>} p.effects  the workout's constraint record
+ * @param {string[]} [p.leftOut]  exercise ids left out by choice ("Short on time"): never missed, and never half of a swap
  * @param {number} p.startedAt
  * @param {boolean} p.fresh  true straight after the finish: the plan has not had time to change since
  * @returns {{ rowFor: Map<string, object>, skipped: string[], added: Set<string> }}
  */
-export function matchPlan({ loggedIds, planRows, effects = [], startedAt, fresh }) {
+export function matchPlan({ loggedIds, planRows, effects = [], leftOut = [], startedAt, fresh }) {
   const rowFor = new Map();
-  const excused = new Set();
+  const excused = new Set(leftOut);
   const swappedTo = new Map();
   for (const e of effects) {
     if (e?.effect === 'substituted' && e.exerciseTo) swappedTo.set(e.exerciseTo, e.exerciseFrom);
@@ -146,6 +149,13 @@ export function servedSets({ row, allocated, delta = 0, eased = false }) {
   return base != null && base > 0 ? Math.max(1, base + (num(delta) ?? 0)) : null;
 }
 
+/** The served count held to what the person kept when they shortened the workout. A lift left out and done anyway has no count. */
+export function keptSets(leftOut, row, served) {
+  const line = row ? leftOut.find((l) => l.exerciseId === row.exerciseId) : null;
+  if (!line) return served;
+  return line.kept > 0 ? Math.min(served ?? line.kept, line.kept) : null;
+}
+
 /**
  * Did the logger fill in this lift's starting weight from an earlier session? The logger's record says so for a workout
  * just finished. Later, only a first set kept as it was filled in proves it; a typed one is not counted.
@@ -163,7 +173,7 @@ export function weightSuggested({ recorded, first, hasHistory }) {
  * `trainedSince` drops the "next session" line: that session has already happened.
  */
 export function feedbackLift({
-  group, row, packet = null, recorded = null, sets = null, delta = 0, added = false, history = [], trainedSince = false, startedAt,
+  group, row, packet = null, recorded = null, sets = null, delta = 0, added = false, shortened = false, history = [], trainedSince = false, startedAt,
 }) {
   const rows = group.rows;
   const asked = rows.find((s) => num(s.targetRepsMin ?? s.target_reps_min) != null);
@@ -192,6 +202,7 @@ export function feedbackLift({
     decision: row ? decision : null,
     setDelta: row && sets != null ? delta : 0,
     added,
+    shortened, // fewer sets than planned by choice: the engine raises nothing from it
     suggestedWeight: weightSuggested({ recorded, first, hasHistory: history.length > 0 }),
     history: history.map((h) => ({ at: h.at, sets: h.sets, recoveryWeek: !!h.isDeload })),
   };
@@ -333,8 +344,12 @@ export async function loadFeedbackWorkout({
   // for the lift's normal next weight, so none is named.
   const liveWeek = timing.when === 'earlier' && planned ? await db.getCurrentMesocycleWeek(userId) : null;
   const nextUnsure = !!liveWeek && (!!liveWeek.awaitingDecision || (!!liveWeek.isDeload && !nextIsRecovery));
+  // "Short on time": what the person left out by choice was not asked for, so none of it is missed.
+  const allEvents = planned && workout.mesocycleWeekId ? await db.getAllAdaptationEventsForUser(userId) : [];
+  const leftOut = leftOutByWorkout(allEvents).get(workoutId) ?? [];
   const { rowFor, skipped, added } = matchPlan({
     loggedIds: groups.map((g) => g.exerciseId), planRows, effects, startedAt, fresh,
+    leftOut: leftOut.filter((l) => l.kept === 0).map((l) => l.exerciseId),
   });
 
   // The logger's one set-count resolver, on the lifts as they were served.
@@ -347,8 +362,8 @@ export async function loadFeedbackWorkout({
     }),
   }) : { allocation: null };
   // The set the coach added or took off for this workout is saved with the lift at its start; turning it down is saved too.
-  const events = planned && workout.mesocycleWeekId ? (await db.getAllAdaptationEventsForUser(userId))
-    .filter((e) => e.exerciseId && e.mesocycleWeekId === workout.mesocycleWeekId && e.createdAt >= startedAt && e.createdAt <= endedAt + 60000) : [];
+  const events = allEvents
+    .filter((e) => e.exerciseId && e.reasonCode !== SHORT_ON_TIME && e.mesocycleWeekId === workout.mesocycleWeekId && e.createdAt >= startedAt && e.createdAt <= endedAt + 60000);
   const deltaFor = (id) => {
     const own = events.filter((e) => e.exerciseId === id);
     if (own.some((e) => e.reasonCode === 'session_adjustment_reverted')) return 0;
@@ -396,7 +411,9 @@ export async function loadFeedbackWorkout({
     } else if (row) {
       const ex = loggerExercise(g, row);
       // eslint-disable-next-line no-await-in-loop
-      const rawHistory = await db.stampCapabilityConstrainedSessions(userId, g.exerciseId, evidenceSessions(sessions));
+      const stamped = await db.stampCapabilityConstrainedSessions(userId, g.exerciseId, evidenceSessions(sessions));
+      // eslint-disable-next-line no-await-in-loop
+      const rawHistory = await db.stampShortenedSessions(g.exerciseId, stamped) ?? stamped;
       // eslint-disable-next-line no-await-in-loop
       const authored = authoredPlan ? await loadAuthoredProgression(userId, { exerciseId: g.exerciseId, routineId: workout.routineId }) : null;
       let deloadTargets = null;
@@ -446,8 +463,9 @@ export async function loadFeedbackWorkout({
       packet,
       recorded,
       delta,
-      sets: servedSets({ row: row && !twice && row.changedAt <= startedAt ? row : null, allocated: allocation?.[g.exerciseId], delta, eased: mayBeEased }),
+      sets: keptSets(leftOut, row, servedSets({ row: row && !twice && row.changedAt <= startedAt ? row : null, allocated: allocation?.[g.exerciseId], delta, eased: mayBeEased })),
       added: added.has(g.exerciseId),
+      shortened: trimmedByChoice(leftOut, [g.exerciseId, rawId], countProgressSets(g.rows)),
       history: sessions,
       // A rep range changed in the plan since asks for a different next weight, so that one is not named either.
       trainedSince: setsBySession.some((sets) => at(sets) > startedAt) || (timing.when === 'earlier' && rangeChanged(g.rows, row)),
@@ -470,6 +488,7 @@ export async function loadFeedbackWorkout({
       plan: planned ? {
         ...ctx.plan,
         skipped,
+        shortened: leftOut.length > 0,
         nextIsRecovery: nextIsRecovery && !nextUnsure,
         nextUnsure,
       } : null,

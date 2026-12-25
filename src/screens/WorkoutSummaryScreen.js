@@ -43,8 +43,9 @@ import {
   createAdaptationEvent, getCurrentMesocycleWeek,
   saveWeeklyCheckin, saveNextTimeNote, getRoutineWorkoutTonnages,
   getRoutineById, getWorkoutById, getOpenEdPatternFlag,
-  getSessionConstraintEffect,
+  getAllAdaptationEventsForUser, getSessionConstraintEffect,
 } from '../lib/database';
+import { leftOutByWorkout, shortSummary } from '../lib/shortOnTime';
 import { groupSessionExercises, uncreditedSessionSets, uncreditedSetNotes, sessionSummaryParams } from '../lib/sessionReport';
 import { isCalm, WELLBEING_KEY } from '../lib/wellbeing';
 import { claimMilestones } from '../lib/milestones';
@@ -454,6 +455,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   const [volumeReadFailed, setVolumeReadFailed] = useState(false);
   // The "what changed for you" read is over: its card sits above the sets.
   const [constraintRead, setConstraintRead] = useState(false);
+  const [shortLine, setShortLine] = useState(null); // "Short on time": said once, here and when reopened from history
   // C5-P16-02 (D96): the next planned session in the plan's rotation.
   const [nextSessionName, setNextSessionName] = useState('');
 
@@ -754,6 +756,10 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     (async () => {
       try {
         if (!user?.id || !workoutId) return;
+        try {
+          const left = leftOutByWorkout(await getAllAdaptationEventsForUser(user.id)).get(workoutId);
+          if (!cancelled && left) setShortLine(shortSummary(left));
+        } catch (_e) { /* best effort: no line */ }
         const record = await getSessionConstraintEffect(user.id, workoutId);
         const effects = record?.effects;
         if (!Array.isArray(effects) || !effects.length) return;
@@ -2360,6 +2366,13 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                 />
               </View>
             </Card>
+          </RevealSection>
+        ) : null}
+        {shortLine && drawn?.changes !== false ? (
+          <RevealSection delay={1380}>
+            <View style={styles.section}>
+              <Type role="sub" paragraph>{shortLine}</Type>
+            </View>
           </RevealSection>
         ) : null}
         {constraintEffect ? (

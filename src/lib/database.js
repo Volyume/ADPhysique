@@ -7606,13 +7606,14 @@ export async function storeBlockLedger(mesocycleId, ledgerJson) {
 }
 
 // Write an adaptation event (engine decision log)
-export async function createAdaptationEvent({ mesocycleWeekId, muscle, exerciseId, decision, delta, reasonCode, reasonText, signals }) {
+// `id` is for a record that may be written again (lib/shortOnTime.js shortEvent): the later write replaces the earlier one.
+export async function createAdaptationEvent({ id: ownId = null, mesocycleWeekId, muscle, exerciseId, decision, delta, reasonCode, reasonText, signals }) {
   try {
     const d = await db();
-    const id = `ae_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const id = ownId ?? `ae_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const now = Date.now();
     await d.runAsync(
-      `INSERT INTO adaptation_events (id, mesocycle_week_id, muscle, exercise_id, decision, delta, reason_code, reason_text, signals_json, created_at)
+      `${ownId ? 'INSERT OR REPLACE' : 'INSERT'} INTO adaptation_events (id, mesocycle_week_id, muscle, exercise_id, decision, delta, reason_code, reason_text, signals_json, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [id, mesocycleWeekId, muscle || null, exerciseId || null, decision, delta ?? null, reasonCode, reasonText || null, JSON.stringify(signals || {}), now],
     );
@@ -7637,7 +7638,8 @@ export async function getPlannedMuscleVolume(mesocycleWeekId) {
   }
 }
 
-// Fetch recent adaptation_events for the current mesocycle week (to evaluate deload triggers)
+// Fetch recent adaptation_events for the current mesocycle week (to evaluate deload triggers).
+// The person's own choice of a shorter workout (lib/shortOnTime.js) is not a coaching decision, so it is never among them.
 export async function getRecentAdaptationEvents(userId, limitWeeks = 1) {
   try {
     const d = await db();
@@ -7647,7 +7649,7 @@ export async function getRecentAdaptationEvents(userId, limitWeeks = 1) {
        FROM adaptation_events ae
        JOIN mesocycle_weeks mw ON mw.id = ae.mesocycle_week_id
        JOIN mesocycles m ON m.id = mw.mesocycle_id
-       WHERE m.user_id = ? AND ae.created_at >= ?
+       WHERE m.user_id = ? AND ae.created_at >= ? AND ae.decision <> 'short_on_time'
        ORDER BY ae.created_at DESC`,
       [userId, cutoff],
     );
@@ -13871,6 +13873,36 @@ export async function stampCapabilityConstrainedSessions(userId, exerciseId, ses
       return elig.isExerciseConstrainedAt(capRows, ex, at)
         ? { ...s, capabilityConstrained: true }
         : s;
+    });
+  } catch (_e) {
+    return sessions;
+  }
+}
+
+/**
+ * D320 ("Short on time"): stamp `shortened` on the history sessions where the person left out some of this lift's sets
+ * by choice, so no raise comes from them (livePrescription openingLoadFor). Read from the records written at the
+ * finish. A read failure stamps nothing.
+ */
+export async function stampShortenedSessions(exerciseId, sessions) {
+  if (!exerciseId || !Array.isArray(sessions) || sessions.length === 0) return sessions;
+  try {
+    // eslint-disable-next-line global-require
+    const { leftOutByWorkout, trimmedByChoice } = require('./shortOnTime');
+    // eslint-disable-next-line global-require
+    const { countProgressSets } = require('./workoutHelpers');
+    const d = await db();
+    const ids = _exerciseIdsFor(exerciseId);
+    const rows = await d.getAllAsync(
+      `SELECT exercise_id, muscle, reason_code, signals_json FROM adaptation_events WHERE reason_code = 'short_on_time' AND ${_idClause('exercise_id', ids)}`,
+      ids,
+    );
+    if (!rows.length) return sessions;
+    const byWorkout = leftOutByWorkout(rows);
+    return sessions.map((s) => {
+      const sets = Array.isArray(s?.sets) ? s.sets : [];
+      const lines = byWorkout.get(sets[0]?.workoutId ?? sets[0]?.workout_id);
+      return lines && trimmedByChoice(lines, ids, countProgressSets(sets)) ? { ...s, shortened: true } : s;
     });
   } catch (_e) {
     return sessions;

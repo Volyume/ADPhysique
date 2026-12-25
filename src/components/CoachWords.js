@@ -12,6 +12,7 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import CheckingLines from './CheckingLines';
 import Type from './Type';
 import { designRoleSize } from '../styles/designRole';
+import { timesSign } from '../lib/displayFormat';
 
 /** The height of a place of `lines` lines at this text size, scaled no further than the text itself is. */
 export function coachWordsHeight(lines, fontScale) {
@@ -43,11 +44,11 @@ export default function CoachWords({ words, checking = null, engine = null, exis
         style={known == null ? styles.unseen : null}
         onTextLayout={(e) => setMeasured({ mark, count: e.nativeEvent.lines.length })}
       >
-        {words}
+        {timesSign(words)}
       </Type>
     );
   } else if (engine) {
-    content = <Type role="body" paragraph clamp numberOfLines={lines}>{engine}</Type>;
+    content = <Type role="body" paragraph clamp numberOfLines={lines}>{timesSign(engine)}</Type>;
   } else if (checking) {
     content = <CheckingLines lines={checking.lines} testID="coach-checking" />;
   }

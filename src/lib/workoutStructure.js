@@ -19,6 +19,7 @@
  * store them has no baseline, so the comparison leaves them out rather than
  * flag every session that has a warm-up.
  */
+import { hasShortMark, shortCap } from './shortOnTime';
 
 /** Rep range used for an exercise added to a routine, as the routine screen does. */
 const FALLBACK_REPS_MIN = 6;
@@ -90,6 +91,7 @@ export function servedSetCounts({
       const eased = ease ? ease(planned) : null;
       if (Number.isFinite(eased)) count = Number.isFinite(count) ? Math.min(count, eased) : eased;
     }
+    count = shortCap(count, slot); // "Short on time": fewer sets served, never a change to the plan
     if (Number.isFinite(count) && count > 0) out[rowId] = count;
   }
   return out;
@@ -116,7 +118,8 @@ function ownCountAfter(own, delta, servedCount) {
  * the result. The served target (readiness, deload and weekly allocation move
  * it on their own) is never a change by itself: it only tells how much of an
  * Add set or Remove set put the routine's own count back (ownCountAfter).
- * Logging fewer sets than planned is not a change. An exercise added in the workout takes the working sets logged on it,
+ * Logging fewer sets than planned is not a change. A lift shortened for time keeps the routine's own count whatever was
+ * added, removed or logged on it, and sets logged before "Full workout" (`_shortDone`) never raise it. An exercise added in the workout takes the working sets logged on it,
  * or the default target when none were.
  *
  * @param {object} input
@@ -143,12 +146,13 @@ export function finishedStructure({
     const exerciseId = served ?? slot?.exercise?.id ?? slot?.routineExercise?.exerciseId;
     if (exerciseId == null) continue;
     const logged = Number(workingLogged[exerciseId]) || 0;
-    const delta = Number(adjustments[exerciseId]) || 0;
     const own = rowId != null ? baseByRow.get(rowId) : null;
+    const shortened = !!own && hasShortMark(slot);
+    const delta = shortened ? 0 : Number(adjustments[exerciseId]) || 0;
     let sets;
     if (own) sets = ownCountAfter(own.sets, delta, servedSets[rowId]);
     else sets = logged > 0 ? logged : Math.max(1, defaultSets + delta);
-    if (own && logged > sets) sets = logged;
+    if (own && !shortened && logged > sets && !(logged <= slot._shortDone)) sets = logged;
     const entry = { rowId: own ? rowId : null, exerciseId, sets };
     if (layout && layout[exerciseId]) {
       entry.warmupSets = layout[exerciseId].warmupSets;

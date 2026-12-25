@@ -72,3 +72,41 @@ test('the sheet opens with the three answers only; the readiness rows are behind
   expect(has('Sleep last night: Good')).toBe(true);
   expect(has('Add soreness, sleep and energy. Optional.')).toBe(false);
 });
+
+// "Short on time": one quiet row, opened in place, never a second question. There is no row when there is nothing shorter
+// to offer, and the version chosen goes with whichever answer starts the workout.
+const OPTION = { key: '40', minutes: 40, keep: [], detail: 'Keeps Bench Press 4 sets. Leaves out Curl.' };
+const mountShort = (short) => {
+  const onConfirm = jest.fn();
+  let tree;
+  act(() => { tree = create(<SessionIntentSheet visible onClose={jest.fn()} onConfirm={onConfirm} short={short} />); });
+  const at = (id) => tree.root.findAll((n) => n.props?.testID === id && typeof n.props.onPress === 'function')[0];
+  const tap = (id) => act(() => { at(id).props.onPress(); });
+  const say = (label) => act(() => { tree.root.findAll((n) => n.props?.accessibilityLabel === label && typeof n.props.onPress === 'function')[0].props.onPress(); });
+  return { onConfirm, at, tap, say };
+};
+
+test('nothing shorter to offer: no row', () => {
+  expect(mountShort(null).at('volyume-intent-short')).toBeUndefined();
+  expect(mountShort({ fullMinutes: 20, options: [] }).at('volyume-intent-short')).toBeUndefined();
+});
+
+test('the version chosen goes with the answer that starts the workout', () => {
+  const s = mountShort({ fullMinutes: 60, options: [OPTION] });
+  expect(s.at('volyume-short-40')).toBeUndefined();
+  s.tap('volyume-intent-short');
+  expect(s.at('volyume-short-40').props.accessibilityLabel).toBe('About 40 minutes. Keeps Bench Press 4 sets. Leaves out Curl.');
+  s.tap('volyume-short-40');
+  expect(s.onConfirm).not.toHaveBeenCalled();
+  s.say('Sharp. Energised and ready. Starts the workout.');
+  expect(s.onConfirm).toHaveBeenCalledWith('sharp', NONE, OPTION);
+});
+
+test('back to the full workout sends no version', () => {
+  const s = mountShort({ fullMinutes: 60, options: [OPTION] });
+  s.tap('volyume-intent-short');
+  s.tap('volyume-short-40');
+  s.tap('volyume-short-full');
+  s.tap('volyume-intent-start-without');
+  expect(s.onConfirm).toHaveBeenCalledWith(null, NONE);
+});

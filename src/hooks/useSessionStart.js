@@ -13,17 +13,19 @@ import { appAlert } from '../components/AppAlert';
 import { openLiveWorkout } from '../navigation/navigateCrossTab';
 import { logError } from '../lib/errorLog';
 import {
-  commitSessionStart, isReadinessAskOff, NO_READINESS, refuseStartWhileLive, rememberTodaysReadiness, todaysReadiness,
+  commitSessionStart, isReadinessAskOff, loadShortOptions, NO_READINESS, refuseStartWhileLive, rememberTodaysReadiness, todaysReadiness,
 } from '../lib/sessionStart';
 
 export default function useSessionStart({ navigation, userId, startWorkout, setSessionAdjustments, toast }) {
   const [showSheet, setShowSheet] = useState(false);
   const [starting, setStarting] = useState(false);
   const activeWorkout = useAppStore((st) => st.activeWorkout);
+  // "Short on time": the shorter versions of the workout waiting on the sheet.
+  const [shortChoices, setShortChoices] = useState(null);
   const pendingRef = useRef(null);
   const flowRef = useRef(false);
 
-  async function confirm(intent, readiness) {
+  async function confirm(intent, readiness, short = null) {
     setShowSheet(false);
     const pending = pendingRef.current;
     if (!pending) return;
@@ -33,7 +35,7 @@ export default function useSessionStart({ navigation, userId, startWorkout, setS
     if (showSheet) await rememberTodaysReadiness(userId, intent, readiness);
     try {
       await commitSessionStart({
-        userId, pending, intent, readiness, startWorkout, setSessionAdjustments, navigation,
+        userId, pending, intent, readiness, startWorkout, setSessionAdjustments, navigation, short,
       });
     } catch (e) {
       setStarting(false);
@@ -67,7 +69,12 @@ export default function useSessionStart({ navigation, userId, startWorkout, setS
       }
       // The sheet clears any readiness from a previously-cancelled prompt each
       // time it opens, so each session starts from blank chips.
+      setShortChoices(null);
       setShowSheet(true);
+      // Never holds the sheet up: the row appears when the shorter versions are ready.
+      loadShortOptions({ userId, pending }).then((choices) => {
+        if (pendingRef.current === pending) setShortChoices(choices);
+      });
       return true;
     } finally {
       flowRef.current = false;
@@ -78,6 +85,7 @@ export default function useSessionStart({ navigation, userId, startWorkout, setS
     visible: showSheet,
     onClose: () => { setShowSheet(false); pendingRef.current = null; },
     onConfirm: confirm,
+    short: shortChoices,
   };
 
   // `starting` clears itself when the commit ends; a screen may still clear it on focus.

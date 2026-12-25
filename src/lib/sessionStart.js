@@ -13,13 +13,14 @@
  * can be tested without a screen.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createWorkout } from './database';
+import { createWorkout, getCurrentMesocycleWeek } from './database';
 import { resolveProgrammePosition } from './programmePosition';
 import { SESSION_STATE } from './blockProgression';
 import { logError } from './errorLog';
 import { todayLocalKey } from './dayKey';
 import { markSnapshotStarted } from './routineVersionSnapshot';
-import { computeAndLogSessionAdjustments } from './sessionAdjustments';
+import { computeAndLogSessionAdjustments, getSessionWeeklyAllocation } from './sessionAdjustments';
+import { applyShortOption, shortOptions, slotsOf } from './shortOnTime';
 import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
 import { openWorkoutTitle, exerciseNamesOf, rememberedOpenWorkoutName } from './openWorkout';
 
@@ -85,14 +86,49 @@ export async function owedWeekIdForRoutine(userId, routineId) {
 }
 
 /**
+ * "Short on time": the shorter versions of a prepared start, sized from the sets the week serves (the logger's own
+ * resolver) and the plan's focus muscles. None outside a training block, where the choice could not be recorded and the
+ * sets left out would read as missed; none while a temporary injury or limitation is changing the workout, because the
+ * lifts are only settled once it opens. A failed read offers nothing. Never throws.
+ */
+export async function loadShortOptions({ userId, pending }) {
+  const none = { fullMinutes: 0, options: [] };
+  try {
+    if (!userId || !pending?.routineId || pending.starter || !(pending.initialExercises?.length > 1)) return none;
+    const weekId = pending.mesocycleWeekId ?? await owedWeekIdForRoutine(userId, pending.routineId)
+      ?? (await getCurrentMesocycleWeek(userId))?.id;
+    if (!weekId) return none;
+    // eslint-disable-next-line global-require
+    const { loadCapabilityResolveState, capabilityKnown } = require('./capability/resolve');
+    const capability = await loadCapabilityResolveState(userId, {});
+    if (!capabilityKnown(capability)) return none; // limitations that could not be read may still change the workout
+    if ((capability.restrictions ?? []).some((r) => r.role === 'episode' && r.effectiveChoice === 'applied')) return none;
+    const { allocation, planContext } = await getSessionWeeklyAllocation({
+      workout: { mesocycleWeekId: weekId, routineId: pending.routineId }, exercises: pending.initialExercises,
+    });
+    const facts = planContext?.facts;
+    const muscleOf = (e) => facts?.slots?.[pending.routineId]?.[e?.exercise?.id]?.muscle ?? e?.exercise?.primaryMuscle;
+    return shortOptions(slotsOf(pending.initialExercises, {
+      served: (e) => allocation?.[e?.exercise?.id],
+      isFocus: (e) => facts?.roles?.[muscleOf(e)] === 'focus',
+    }));
+  } catch (e) {
+    logError('sessionStart.loadShortOptions', e, { userId, routineId: pending?.routineId });
+    return none;
+  }
+}
+
+/**
  * Create the workout, make it the live one, open the logger and compute the
  * session adjustments in the background (never delaying the session opening).
  * `pending` is { routineId, initialExercises, starter?, routineName?,
  * mesocycleWeekId?, afterStart? }. Returns the created workout.
  */
 export async function commitSessionStart({
-  userId, pending, intent, readiness, startWorkout, setSessionAdjustments, navigation,
+  userId, pending, intent, readiness, startWorkout, setSessionAdjustments, navigation, short = null,
 }) {
+  // "Short on time": the shorter version chosen on the readiness sheet, marked on this workout's entries only.
+  const initialExercises = short ? applyShortOption(pending.initialExercises, short) : pending.initialExercises;
   // A door that already holds the programme's week (Today, Train's next workout) passes it; every other door
   // leaves it undefined and the producer decides here, so no door can file a session under the wrong week.
   const mesocycleWeekId = pending.mesocycleWeekId !== undefined
@@ -103,7 +139,7 @@ export async function commitSessionStart({
     ...readiness,
     mesocycleWeekId,
   });
-  startWorkout(workout, pending.initialExercises);
+  startWorkout(workout, initialExercises);
   // The routine has now been started since any update that kept a previous
   // version: Train's "Updated last time" line goes. Never blocks or fails a start.
   markSnapshotStarted(userId, pending.routineId).catch(() => { /* best effort */ });
@@ -119,7 +155,7 @@ export async function commitSessionStart({
   });
   // A door's own follow-up (RoutineDetail logs its one-off swaps), best effort.
   try { pending.afterStart?.(workout); } catch (_) { /* a follow-up never fails the start */ }
-  computeAndLogSessionAdjustments({ userId, workout, exercises: pending.initialExercises })
+  computeAndLogSessionAdjustments({ userId, workout, exercises: initialExercises })
     .then(setSessionAdjustments)
     .catch(() => { /* best effort: a failed adjustment never fails the start */ });
   return workout;

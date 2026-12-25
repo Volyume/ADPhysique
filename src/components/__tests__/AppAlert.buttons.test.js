@@ -19,6 +19,8 @@ import Button from '../Button';
 require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
 
 const RN = require('react-native');
+const { Modal, Platform } = RN;
+const Reanimated = require('react-native-reanimated');
 const { spacing } = require('../../styles/theme');
 
 const HEIGHT = 800;
@@ -128,4 +130,38 @@ describe('AppAlert actions', () => {
     const tree = await show('Title', 'x', three);
     expect(typeof flat(actionsScroll(tree).props.style).maxHeight).toBe('number');
   });
+});
+
+// 25 Dec 2026: on Android the words went before the buttons, so the whole dialog now fades together before the Modal
+// is unmounted, and takes no second press while it leaves.
+const os = Platform.OS;
+afterEach(() => { Platform.OS = os; jest.useRealTimers(); });
+
+test('on Android the whole dialog stays until its one fade ends, and takes one press', () => {
+  Platform.OS = 'android';
+  jest.useFakeTimers();
+  let done = null;
+  const timing = jest.spyOn(Reanimated, 'withTiming').mockImplementation((to, cfg, cb) => { done = () => cb(true); return 1; });
+  let tree;
+  act(() => { tree = create(<AppAlertHost />); });
+  const onPress = jest.fn();
+  act(() => { appAlert('Finish workout?', '3 sets.', [{ text: 'Keep going', style: 'cancel' }, { text: 'Finish', onPress }]); });
+  const finish = () => tree.root.findAllByType(Button).find((b) => b.props.title === 'Finish');
+  act(() => { finish().props.onPress(); });
+  act(() => { finish().props.onPress(); });
+  act(() => { jest.runOnlyPendingTimers(); });
+  expect(onPress).toHaveBeenCalledTimes(1);
+  expect(tree.root.findAll((n) => n.props.children === '3 sets.').length).toBeGreaterThan(0);
+  act(() => { done(); });
+  expect(tree.root.findAllByType(Modal)).toHaveLength(0);
+  // A second alert queued behind one that is leaving shows afterwards and takes a press.
+  const next = jest.fn();
+  act(() => { appAlert('First', 'a', [{ text: 'OK' }]); appAlert('Second', 'b', [{ text: 'Go', onPress: next }]); });
+  act(() => { tree.root.findAllByType(Button)[0].props.onPress(); });
+  act(() => { done(); });
+  act(() => { tree.root.findAllByType(Button)[0].props.onPress(); });
+  act(() => { jest.runOnlyPendingTimers(); });
+  expect(next).toHaveBeenCalledTimes(1);
+  act(() => { done(); });
+  timing.mockRestore();
 });

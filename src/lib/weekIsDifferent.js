@@ -5,7 +5,7 @@
  * changed here. A choice whose flow is not available in the current state is left out, so the sheet never
  * holds a dead option, and with fewer than two left there is no row at all.
  *
- * There is no "short on time" choice: "Shorten workout" lives only inside the running workout.
+ * There is no "short on time" choice here: that is one workout, on the readiness sheet and inside the running workout.
  *
  * Pure.
  */

@@ -24,6 +24,9 @@
  *  - EP-06/UI-01: `scroll` bounds the body by BottomSheet's own max height so
  *    every choice stays reachable on a short viewport.
  *
+ * `short` ({ fullMinutes, options }, from useSessionStart) adds the "Short on time" row. A version chosen there is passed
+ * as a third argument; without one the call is exactly as it was.
+ *
  * The caller owns what a choice does: `onConfirm(intent, readiness)` is called
  * with the intent ('sharp' | 'average' | 'below_par' | null) and the three
  * readiness answers (each null when unset). The readiness chips are cleared
@@ -75,16 +78,22 @@ const INTENT_OPTIONS = [
   { key: 'below_par', label: 'Below par', sub: 'Tired, stressed, or off', icon: 'arrow-down-outline' },
 ];
 
-export default function SessionIntentSheet({ visible, onClose, onConfirm }) {
+export default function SessionIntentSheet({ visible, onClose, onConfirm, short = null }) {
   const t = useTheme();
   const userId = useAppStore(s => s.user?.id);
   const [readiness, setReadiness] = useState(NO_READINESS);
   const [showDetail, setShowDetail] = useState(false);
+  // "Short on time" (lib/shortOnTime.js): opened in place, one version chosen, and carried by whichever answer starts
+  // the workout. It is about today's clock, not how the person feels, so it is never kept with the readiness answers.
+  const [showShort, setShowShort] = useState(false);
+  const [chosen, setChosen] = useState(null);
+  const shortOptions = short?.options ?? [];
+  const start = (intent, answers) => (chosen ? onConfirm(intent, answers, chosen) : onConfirm(intent, answers));
 
   // Clear any readiness from a previously-cancelled prompt so each session
   // starts from blank chips and no remembered intent.
   useEffect(() => {
-    if (visible) { setReadiness(NO_READINESS); setShowDetail(false); }
+    if (visible) { setReadiness(NO_READINESS); setShowDetail(false); setShowShort(false); setChosen(null); }
   }, [visible]);
 
   const live = {
@@ -159,15 +168,44 @@ export default function SessionIntentSheet({ visible, onClose, onConfirm }) {
         </View>
       ))}
 
+      {showShort && shortOptions.length ? (
+        <View accessibilityRole="radiogroup" accessibilityLabel="How much time you have" style={styles.shortGroup}>
+          <Text style={[styles.readinessGroupLabel, live.readinessGroupLabel]}>Short on time</Text>
+          {[null, ...shortOptions].map((opt) => {
+            const selected = chosen === opt;
+            const title = opt ? `About ${opt.minutes} minutes` : `Full workout, about ${short.fullMinutes} minutes`;
+            const detail = opt ? opt.detail : 'Everything planned for today.';
+            return (
+              <PressableCard
+                key={opt?.key ?? 'full'}
+                style={[styles.intentOption, live.intentOption, styles.intentOptionCompact, selected && { borderColor: t.colors.primary }]}
+                onPress={() => { haptics.selection(); setChosen(opt); }}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                accessibilityLabel={`${title}. ${detail}`}
+                testID={`volyume-short-${opt?.key ?? 'full'}`}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.intentOptionLabel, live.intentOptionLabel]}>{title}</Text>
+                  <Text style={[styles.intentOptionSub, live.intentOptionSub]}>{detail}</Text>
+                </View>
+                <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={20} color={selected ? t.colors.primary : t.colors.textSecondary} />
+              </PressableCard>
+            );
+          })}
+          <Text style={[styles.intentOptionSub, live.intentOptionSub]}>For this workout only. Your plan stays as it is, and nothing you leave out counts as missed.</Text>
+        </View>
+      ) : null}
+
       {/* The three answers: one tap starts the session instantly, carrying
           whatever readiness is set above. Usability round one (2026-12-20, A6 / U-005): the cue says so, in words,
           right above them; the answers' spoken labels already end "Starts the workout." */}
-      <Text style={[styles.intentCue, live.intentSub]} testID="volyume-intent-cue">Tap how you feel to start.</Text>
+      <Text style={[styles.intentCue, live.intentSub]} testID="volyume-intent-cue">{chosen ? 'Tap how you feel to start the shorter workout.' : 'Tap how you feel to start.'}</Text>
       {INTENT_OPTIONS.map((opt, i) => (
         <PressableCard
           key={opt.key}
           style={[styles.intentOption, live.intentOption, i === 0 && styles.intentOptionFirst, showDetail && styles.intentOptionCompact]}
-          onPress={() => { haptics.selection(); onConfirm(opt.key, readiness); }}
+          onPress={() => { haptics.selection(); start(opt.key, readiness); }}
           accessibilityLabel={`${opt.label}. ${opt.sub}. Starts the workout.`}
         >
           <View style={[styles.intentOptionIcon, live.intentOptionIcon]}>
@@ -200,12 +238,30 @@ export default function SessionIntentSheet({ visible, onClose, onConfirm }) {
         </PressableCard>
       ) : null}
 
+      {!showShort && shortOptions.length ? (
+        <PressableCard
+          style={[styles.intentOption, live.intentOption, null]}
+          onPress={() => { haptics.selection(); setShowShort(true); }}
+          accessibilityLabel="Short on time. See a shorter version of this workout."
+          testID="volyume-intent-short"
+        >
+          <View style={[styles.intentOptionIcon, live.intentOptionIcon]}>
+            <Ionicons name="time-outline" size={20} color={t.colors.primary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.intentOptionLabel, live.intentOptionLabel]}>Short on time</Text>
+            <Text style={[styles.intentOptionSub, live.intentOptionSub]}>See a shorter version of this workout</Text>
+          </View>
+          <Ionicons name="chevron-down" size={iconSize.sm} color={t.colors.textSecondary} />
+        </PressableCard>
+      ) : null}
+
       {/* A6: the way through without answering is a kit tertiary button directly under the three answers, the same
           handler Skip had (null intent, no readiness, nothing fabricated). */}
       <Button
         variant="tertiary"
         title="Start without answering"
-        onPress={() => { haptics.selection(); onConfirm(null, NO_READINESS); }}
+        onPress={() => { haptics.selection(); start(null, NO_READINESS); }}
         accessibilityLabel="Start without answering"
         testID="volyume-intent-start-without"
         style={styles.intentSkip}
@@ -225,7 +281,8 @@ export default function SessionIntentSheet({ visible, onClose, onConfirm }) {
           // copy win a conflict.
           // eslint-disable-next-line global-require
           require('../lib/sync').setUserPref(userId, '@volyume_intent_prompt_off', 'true').catch(() => {});
-          onConfirm(null, NO_READINESS);
+          if (chosen) onConfirm(null, NO_READINESS, chosen);
+          else onConfirm(null, NO_READINESS);
         }}
         accessibilityRole="button"
         accessibilityLabel="Do not ask before each workout"
@@ -313,6 +370,9 @@ const styles = StyleSheet.create({
   // line, is on screen instead of cut off mid-sentence (lead ruling 2026-12-23).
   intentOptionCompact: {
     paddingVertical: spacing.sm,
+  },
+  shortGroup: {
+    gap: spacing.sm,
   },
   intentSkip: {
     marginTop: spacing.xs,

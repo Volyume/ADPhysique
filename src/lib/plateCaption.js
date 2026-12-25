@@ -48,8 +48,8 @@ export function plateCaption(total, bar, unit = 'kg') {
 }
 
 /**
- * The line in the caption's place when the usual plates cannot make a weight: the two weights either side that they can,
- * "Standard plates make 60 or 62.5 kg, not 61". Null when the weight can be made, or is the bar alone or less.
+ * The line in the caption's place when the usual plates cannot make a weight: the nearer weight to load (the lower on a
+ * tie) and the two either side that they can, "Load 60 kg: standard plates make 60 or 62.5 kg, not 61". Null when the weight can be made, or is the bar alone or less.
  */
 export function plateGap(total, bar, unit = 'kg') {
   if (plateCaption(total, bar, unit)) return null;
@@ -60,5 +60,7 @@ export function plateGap(total, bar, unit = 'kg') {
   // The smallest step the bar can take is a pair of the lightest plate; every multiple of it can be made.
   const step = 2 * (lb ? PLATES_LB : PLATES_KG).slice(-1)[0];
   const under = b + Math.floor((t - b) / step + 1e-9) * step;
-  return `Standard plates make ${weightFigure(under)} or ${weightFigure(under + step)} ${lb ? 'lb' : 'kg'}, not ${weightFigure(t)}`;
+  const nearest = t - under <= under + step - t ? under : under + step;
+  const u = lb ? 'lb' : 'kg';
+  return `Load ${weightFigure(nearest)} ${u}: standard plates make ${weightFigure(under)} or ${weightFigure(under + step)} ${u}, not ${weightFigure(t)}`;
 }

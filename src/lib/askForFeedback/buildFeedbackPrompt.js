@@ -192,7 +192,13 @@ function liftText(r, i, { units, startedAt, historyKept, next, short, day }) {
   return lines.join('\n');
 }
 
+/** "Short on time" is said with the purpose, or a workout cut down on purpose reads as a poor one. */
 function purposeText(plan, reads, day) {
+  const text = purposeOf(plan, reads, day);
+  return plan.shortened ? `${text} I had less time, so I chose a shorter version. What I left out was my choice, not missed.` : text;
+}
+
+function purposeOf(plan, reads, day) {
   const label = `Purpose of ${day.it}:`;
   const week = num(plan.week);
   const weeks = num(plan.weeks);
@@ -219,7 +225,7 @@ function purposeText(plan, reads, day) {
   return `${label} normal training${place}.`;
 }
 
-function resultText(reads, skipped) {
+function resultText(reads, skipped, shortened) {
   const planned = reads.filter((r) => r.rx);
   const judged = planned.reduce((n, r) => n + r.judgedCount, 0);
   const below = planned.reduce((n, r) => n + r.below, 0);
@@ -231,7 +237,7 @@ function resultText(reads, skipped) {
   if (skipped.length) facts.push(`planned but not done at all: ${listOf(skipped)}`);
   if (easier) facts.push(`I used an easier weight than planned on ${plural(easier, 'lift')}`);
   if (!facts.length && planned.some((r) => r.unknownTarget || r.setCount == null)) return null; // not enough on hand to say it was met
-  if (!facts.length) return planned.length ? 'Result: all planned sets done, inside the planned reps.' : null;
+  if (!facts.length) return planned.length ? `Result: all ${shortened ? 'the sets of the shorter version' : 'planned sets'} done, inside the planned reps.` : null;
   return judged > 0 && below * 2 >= judged
     ? `Result: a poor session against the plan. ${capital(facts.join('; '))}.`
     : `Result: ${facts.join('; ')}.`;
@@ -302,7 +308,7 @@ function rulesText(planned, day, since) {
  *   feedbackWorkout.whenDone's answer: `when` ('today', 'earlier' or 'since'; 'today' when absent), `daysAgo` and `asOf`
  * @param {object|null} [input.plan]  null for a workout with no plan. { week, weeks, weekRir,
  *   recovery: 'planned'|'adaptive'|null, nextIsRecovery: true when the next session falls in the recovery week,
- *   nextUnsure: true when the block has moved on, so the next weights cannot be worked out, skipped: string[] (planned lifts with no set logged; never a lift the app
+ *   nextUnsure: true when the block has moved on, so the next weights cannot be worked out, shortened: true when the person chose a shorter version of the workout, skipped: string[] (planned lifts with no set logged; never a lift the app
  *   left out for an injury or limitation) }
  * @param {Array<object>} input.lifts  in the order done: { exerciseId, name, exerciseType, loadSemantics, sets: set rows,
  *   prescription: { sets, repsMin, repsMax } | null, packet: the engine's evidence packet | null,
@@ -341,7 +347,7 @@ export function buildFeedbackPrompt({
   const recoveryNext = planned && !recovery && !!plan.nextIsRecovery;
   const nextFor = (r) => (r.rx && !since && !recovery && !recoveryNext && !plan.nextUnsure && !r.contradicted && startedAt != null
     ? nextSentence(nextDecisionFromPacket(r.lift.packet ?? null, {
-      sets: r.sets, at: startedAt, difficulty: num(session.difficulty), weekRir: num(plan.weekRir), jointDiscomfort: num(session.jointDiscomfort), asOf: num(session.asOf),
+      sets: r.sets, at: startedAt, difficulty: num(session.difficulty), weekRir: num(plan.weekRir), jointDiscomfort: num(session.jointDiscomfort), shortened: !!r.lift.shortened, asOf: num(session.asOf),
     }), units, { plannedKg: r.weight ? r.asked : null, day }) : null);
   const nexts = reads.map(nextFor);
   const unsaid = recovery || recoveryNext || since ? [] : reads.filter((r, i) => r.rx && r.lift.packet && !nexts[i]).map((r) => r.name);
@@ -392,7 +398,7 @@ export function buildFeedbackPrompt({
           ...about,
         ].filter((line) => line != null).join('\n'),
       },
-      { key: 'result', title: 'How it went', text: [planned ? resultText(reads, skipped) : null, bests.length ? `Personal bests ${day.during}: ${bests.join('; ')}.` : null].filter(Boolean).join('\n') },
+      { key: 'result', title: 'How it went', text: [planned ? resultText(reads, skipped, !!plan.shortened) : null, bests.length ? `Personal bests ${day.during}: ${bests.join('; ')}.` : null].filter(Boolean).join('\n') },
       ...reads.map((r, i) => ({
         key: `lift_${i + 1}`,
         title: r.name,

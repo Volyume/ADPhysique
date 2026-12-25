@@ -1,0 +1,100 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`(a) a block with no shortened workout is judged exactly as before 1`] = `
+{
+  "algorithmVersion": 2,
+  "capabilityWatermark": 0,
+  "entries": [
+    {
+      "classification": "RESPONSIVE",
+      "confidence": 1,
+      "eligibility": "normal",
+      "evidence": [
+        {
+          "signal": "e1rm_slope_pct",
+          "value": 9.977789765241415,
+        },
+        {
+          "signal": "pr_density_discounted",
+          "value": 0.375,
+        },
+        {
+          "signal": "pr_count_raw",
+          "value": 3,
+        },
+        {
+          "signal": "recovery_cost_weight",
+          "value": 0,
+        },
+        {
+          "signal": "adherence_ratio",
+          "value": 1,
+        },
+      ],
+      "muscle": "chest",
+      "observed": {
+        "achievedPeak": 6,
+        "plannedPeak": 6,
+        "startSets": 6,
+        "suppressed": false,
+      },
+      "proposal": {
+        "deferredToManual": false,
+        "peakSets": 7,
+        "startSets": 7,
+        "stimulusChange": null,
+      },
+      "rationale": "Chest responded well and kept progressing in the higher-volume weeks with recovery to spare, so the next block starts 1 set higher.",
+      "upwardCarryPrevented": false,
+    },
+    {
+      "classification": "RESPONSIVE",
+      "confidence": 1,
+      "eligibility": "normal",
+      "evidence": [
+        {
+          "signal": "e1rm_slope_pct",
+          "value": 9.977789765241404,
+        },
+        {
+          "signal": "pr_density_discounted",
+          "value": 0.375,
+        },
+        {
+          "signal": "pr_count_raw",
+          "value": 3,
+        },
+        {
+          "signal": "recovery_cost_weight",
+          "value": 0,
+        },
+        {
+          "signal": "adherence_ratio",
+          "value": 1,
+        },
+      ],
+      "muscle": "biceps",
+      "observed": {
+        "achievedPeak": 6,
+        "plannedPeak": 6,
+        "startSets": 6,
+        "suppressed": false,
+      },
+      "proposal": {
+        "deferredToManual": false,
+        "peakSets": 7,
+        "startSets": 7,
+        "stimulusChange": null,
+      },
+      "rationale": "Biceps responded well and kept progressing in the higher-volume weeks with recovery to spare, so the next block starts 1 set higher.",
+      "upwardCarryPrevented": false,
+    },
+  ],
+  "mesocycleName": "Block",
+  "programmeSignature": null,
+  "proposedRecoveryDays": 7,
+  "suppressed": false,
+  "version": 1,
+  "weeksSinceBlockEnd": 2,
+}
+`;

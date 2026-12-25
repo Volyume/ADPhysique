@@ -98,6 +98,12 @@ describe('the header names what the rows count and when (CS-8)', () => {
     expect(tip.props.text).not.toMatch(/Monday to Sunday only|easier|consider|should/i);
   });
 
+  test('a finished block names this week, the week its rows then count, never a plan week', () => {
+    const all = texts(render({ currentMesoWeek: { weekIndex: 5, plannedWeeks: 5, awaitingDecision: true } }));
+    expect(all).toContain('Sets done so far this week');
+    expect(all).not.toContain('plan week');
+  });
+
   test('awaitingDecision -> "Block finished" (unchanged reading)', () => {
     const all = texts(render({ currentMesoWeek: { weekIndex: 5, plannedWeeks: 5, awaitingDecision: true } }));
     expect(all).toContain('Block finished');

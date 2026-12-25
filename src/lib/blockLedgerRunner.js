@@ -43,6 +43,7 @@ import {
   getAllExercises,
   getCapabilityConstraints,
   getSessionConstraintEffectsForWorkouts,
+  getAllAdaptationEventsForUser,
   getRoutineExerciseSetsMap,
   filterCapabilityEligibleSetRows,
 } from './database';
@@ -51,7 +52,7 @@ import {
 // stamped per entry, and every downstream consumer reads the stamp -
 // the frozen judgement itself is never recomputed (CC-D17).
 import { capabilityWatermark, constrainedMusclesInWindow } from './capability/eligibility';
-import { buildBlockLedger, BLOCK_CLASS, LEDGER_VERSION, STALE_EVIDENCE_WEEKS } from './interBlock';
+import { ADHERENCE_FLOOR, buildBlockLedger, BLOCK_CLASS, LEDGER_VERSION, STALE_EVIDENCE_WEEKS } from './interBlock';
 import { computeBlockPerformance, effectiveBlockSlopePct } from './blockMetrics';
 import {
   computeMuscleRecoveryAggregates,
@@ -67,6 +68,7 @@ import {
   priorLedgerEntries,
   trailingStaleCount,
   isNonLearningEligibility,
+  LEFT_OUT,
   blockHasCircuitSetForMuscle,
 } from './blockLedgerGather';
 import { computeLearnedRange } from './learnedRange';
@@ -79,6 +81,7 @@ import { WELLBEING_KEY } from './wellbeing';
 import { logError } from './errorLog';
 import { structureSignature } from './programmeEpoch';
 import { deriveSafetyState } from './safetyState';
+import { leftOutByWorkout, setsLeftOut, shortfallByChoice } from './shortOnTime';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 // §3.1 speaks of "the SAME lifts' previous-block bests"; a bounded prior
@@ -369,6 +372,26 @@ export async function computeAndStoreBlockLedger(userId, mesocycleId, { force = 
       }
     } catch (_e) { /* best effort: the plan-wide denominator stands */ }
 
+    // "Short on time" (lib/shortOnTime.js): sets the person left out by choice
+    // were not asked for that day either, so they leave the same denominator.
+    // With no such record this adds nothing and the numbers are as they were.
+    // Counted apart as well: a muscle with too little of its own plan done is
+    // not judged on what is left of it (shortfallByChoice, below).
+    const leftOutByMuscle = {};
+    try {
+      const leftOut = leftOutByWorkout(await getAllAdaptationEventsForUser(userId));
+      for (const [workoutId, lines] of leftOut) {
+        if (!workoutsById.has(workoutId)) continue;
+        for (const line of lines) {
+          const muscle = exercisesById.get(line.exerciseId)?.primary_muscle ?? null;
+          if (!muscle) continue;
+          const logged = training.sets.filter((s) => s.workout_id === workoutId
+            && s.exercise_id === line.exerciseId && s.set_type !== 'warmup').length;
+          leftOutByMuscle[muscle] = (leftOutByMuscle[muscle] || 0) + setsLeftOut(line, logged);
+        }
+      }
+    } catch (_e) { /* best effort: the plan-wide denominator stands */ }
+
     // Muscles worth judging: anything the block planned or trained.
     const muscles = Object.keys(VOLUME_LANDMARKS).filter((muscle) => (
       sumPlannedSets(planned, muscle) > 0 || sumCompletedSets(training.sets, exercisesById, muscle) > 0
@@ -422,15 +445,21 @@ export async function computeAndStoreBlockLedger(userId, mesocycleId, { force = 
         muscle,
       });
 
+      const completedSets = sumCompletedSets(training.sets, exercisesById, muscle);
+      const owed = Math.max(0, sumPlannedSets(planned, muscle) - (omittedPlannedByMuscle[muscle] || 0));
+      const leftOut = leftOutByMuscle[muscle] || 0;
+      const eligibility = blockHasCircuitSetForMuscle(training.sets, exercisesById, muscle) ? 'circuit' : 'normal';
+
       return {
         muscle,
         // CC30: the gather-time stamp (section 7 matrix, EA column). EL-7
         // extends it: a muscle not capability-constrained but trained
         // through a circuit this block is stamped 'circuit' - same skip
-        // treatment (learns nothing), different provenance.
+        // treatment (learns nothing), different provenance. D320: so is a
+        // muscle with too many sets left out by choice.
         eligibility: constrainedMuscles.has(muscle)
           ? 'constrained'
-          : (blockHasCircuitSetForMuscle(training.sets, exercisesById, muscle) ? 'circuit' : 'normal'),
+          : (shortfallByChoice({ planned: owed, done: completedSets, leftOut, floor: ADHERENCE_FLOOR }) ? LEFT_OUT : eligibility),
         landmarks: effective[muscle] ?? VOLUME_LANDMARKS[muscle],
         researchMev: VOLUME_LANDMARKS[muscle]?.mev ?? null,
         learnedCeiling: learned.isLearned ? learned.ceiling : null,
@@ -442,10 +471,9 @@ export async function computeAndStoreBlockLedger(userId, mesocycleId, { force = 
         achievedPeak: achievedPeak > 0 ? achievedPeak : null,
         priorFlatBlocks: trailingStaleCount(history),
         adherence: {
-          completedSets: sumCompletedSets(training.sets, exercisesById, muscle),
+          completedSets,
           // BD-D7: effective planned, never below zero.
-          plannedSets: Math.max(0,
-            sumPlannedSets(planned, muscle) - (omittedPlannedByMuscle[muscle] || 0)),
+          plannedSets: Math.max(0, owed - leftOut),
         },
         performance,
         recovery: {
@@ -714,10 +742,10 @@ export async function restampLedgerEligibility(userId) {
         // eligibility stamp (CC-D17): a frozen 'circuit' stamp (EL-7,
         // decided once from the block's own training rows at finish time)
         // is never recomputed here and is preserved unless capability now
-        // takes precedence.
+        // takes precedence. 'left_out' (D320) is kept the same way.
         const next = constrained.has(e.muscle)
           ? 'constrained'
-          : (e.eligibility === 'circuit' ? 'circuit' : 'normal');
+          : (['circuit', LEFT_OUT].includes(e.eligibility) ? e.eligibility : 'normal');
         if ((e.eligibility ?? 'normal') !== next) { e.eligibility = next; changed = true; }
       }
       ledger.capabilityWatermark = wm;
@@ -970,9 +998,10 @@ export async function buildSeedRangesForNextBlock(userId, { intent = 'adjust', u
       const manualControls = isManualEdit(manualEntry, research);
       const ledgerEntry = ledger?.entries?.find?.((e) => e.muscle === muscle) ?? null;
       // Constrained/circuit entries do not seed the next block (CC30; EL-7).
+      // A 'left_out' one seeds its hold and nothing else (blockSeed 2c, D320).
       ranges[muscle] = resolveSeedRange({
         manual: manualControls ? manualEntry : null,
-        ledgerEntry: isNonLearningEligibility(ledgerEntry?.eligibility) ? null : ledgerEntry,
+        ledgerEntry: isNonLearningEligibility(ledgerEntry?.eligibility) && ledgerEntry.eligibility !== LEFT_OUT ? null : ledgerEntry,
         learnedRange: (learned.isLearned && learnedFresh) ? learned : null,
         profileAdjusted: profileAdjustedPrior(muscle, userProfile, nowMs),
         research,

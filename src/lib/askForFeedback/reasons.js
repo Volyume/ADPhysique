@@ -51,6 +51,7 @@ function topOf(session, assisted) {
 }
 
 const atStart = (packet) => ({ ...packet, today: { working: [], overrideLoad: null, overrideReps: null } });
+const withoutShortened = (packet) => ({ ...packet, history: packet.history.map((s) => ({ ...s, shortened: false })) });
 const withoutJointFlag = (packet) => ({ ...packet, history: packet.history.map((s) => ({ ...s, jointFlag: false })) });
 
 /**
@@ -114,6 +115,9 @@ export function decisionFromPacket(packet, { before = null } = {}) {
     // A hold that exists only because joint pain was reported: held is said, why is not.
     privateHold: !!p.history[0]?.jointFlag
       && resolveSetPrescription(withoutJointFlag(p), 1).provenance !== rx.provenance,
+    // A hold that exists only because fewer sets were done last time by choice (D320).
+    ...(rx.provenance === PROVENANCE.HOLD_BUILDING_RANGE && p.history.some((s) => s.shortened)
+      && resolveSetPrescription(withoutShortened(p), 1).provenance !== rx.provenance ? { shortHeld: true } : {}),
     recoverySets: targets ? targets.map((t) => ({ weightKg: num(t.weight), reps: num(t.reps) })) : null,
     authoredPhase: p.authored?.phase ?? null,
     assisted,
@@ -157,10 +161,10 @@ export function decisionContradicted(decision, firstSet) {
  * break since, eased as the logger would ease it if the person trained now.
  *
  * @param {object|null} packet  today's packet (as for decisionFromPacket)
- * @param {{ exerciseId?: string, sets: object[], at: number, difficulty?: number|null, weekRir?: number|null, jointDiscomfort?: number|null, asOf?: number|null }} today
+ * @param {{ exerciseId?: string, sets: object[], at: number, difficulty?: number|null, weekRir?: number|null, jointDiscomfort?: number|null, shortened?: boolean, asOf?: number|null }} today
  * @returns {object|null} a decision, or null when there is nothing to work from
  */
-export function nextDecisionFromPacket(packet, { sets, at, difficulty = null, weekRir = null, jointDiscomfort = null, asOf = null }) {
+export function nextDecisionFromPacket(packet, { sets, at, difficulty = null, weekRir = null, jointDiscomfort = null, shortened = false, asOf = null }) {
   // A recovery week is never evidence for the next target, and after a finished block the person chooses what is next.
   if (!packet || !Array.isArray(packet.history) || packet.senior?.isDeload || packet.senior?.blockFinished || num(at) == null) return null;
   // An authored plan's build-up weeks hold the weight; the week after may not, so nothing is promised from one.
@@ -172,7 +176,7 @@ export function nextDecisionFromPacket(packet, { sets, at, difficulty = null, we
   const { history } = assembleEvidencePacket({
     exercise: packet.exercise,
     prescription: packet.prescription,
-    rawHistory: [{ at, difficulty, weekRir, jointDiscomfort, sets }],
+    rawHistory: [{ at, difficulty, weekRir, jointDiscomfort, shortened, sets }],
     now,
   });
   if (!history.length || !history[0].working.length) return null;
@@ -266,6 +270,7 @@ function mainReason(d, wt) {
     case PROVENANCE.HOLD_BUILDING_RANGE:
       if (!loaded) return best && d.topReps < d.repsMin ? `${capital(best)}, below ${range}, so it is rebuilding reps.` : null;
       if (d.authoredPhase === 'reduction') return 'Recovery week: weight held and reps restarted low, on purpose.';
+      if (d.shortHeld) return `${topped} the top of the range ${when}, but I chose to do fewer sets that day, so it held the weight on purpose.`;
       if (best && d.topReps < d.repsMin) {
         return `${capital(best)}, below ${range}, so it held the weight on purpose to rebuild. It lowers it only after two such sessions.`;
       }
@@ -351,7 +356,7 @@ function nextAsk(d, units, day) {
     case PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED: return `move to ${load}, the normal step on from ${day.its} ${loadText(d.fromWeightKg, units)}, starting at ${d.repsMin} reps.`;
     case PROVENANCE.LOAD_ADVANCE_AFTER_BREAK: return `move to ${load}, stepping back up after my break${towards(d, (n) => loadText(n, units))}, starting at ${d.repsMin} reps.`;
     case PROVENANCE.LOAD_DROP_CONSECUTIVE_MISS: return `ease to ${load} and rebuild reps.`;
-    case PROVENANCE.HOLD_BUILDING_RANGE: return `keep ${load} and rebuild reps.`;
+    case PROVENANCE.HOLD_BUILDING_RANGE: return d.shortHeld ? `keep ${load}, because I chose to do fewer sets ${day.during}.` : `keep ${load} and rebuild reps.`;
     case PROVENANCE.HOLD_EFFORT_UNKNOWN: return `keep ${load}, or a step harder if I rate ${day.it} moderate or easier.`;
     case PROVENANCE.HOLD_EFFORT_VERY_HARD: return `keep ${load}, because ${effortWord(d.rated) ? `I rated ${day.it} ${effortWord(d.rated)}` : `of my effort rating ${day.rating}`}.`;
     case PROVENANCE.MATCH_LOAD_ADD_REP: return `keep ${load} and add reps.`;

@@ -105,7 +105,7 @@ const SLEEP_FLAG_WEEKS = 2;
 const RECOVERY_EXCESSIVE_WEIGHT = 2;
 
 // INSUFFICIENT_DATA gates.
-const ADHERENCE_FLOOR = 0.6;    // below: the dose was never delivered
+export const ADHERENCE_FLOOR = 0.6;    // below: the dose was never delivered
 const MIN_EXPOSURES = 4;        // sessions featuring the muscle
 const MIN_RECOVERY_POINTS = 4;  // feedback rows informing the muscle
 const CONFIDENCE_FLOOR = 0.6;   // composite confidence (perf x recovery data)
@@ -326,6 +326,14 @@ export function classifyMuscleBlock(rawInput, ctx = {}) {
   // top-set capacity in the same "judges nothing, teaches nothing, erases
   // nothing" sense, so it shares this one branch rather than a parallel
   // one; only the rationale copy differs, since the cause is different.
+  //
+  // 'left_out' (D320) shares it too: too many of the muscle's sets were left
+  // out by choice (a shortened workout) to judge the dose, so the dose holds.
+  if (input.eligibility === 'left_out') {
+    evidence.push({ signal: 'insufficient', value: 'left_out' });
+    return finish(BLOCK_CLASS.INSUFFICIENT_DATA, previousStart, plannedPeak, null,
+      `Too many ${lower} sets were left out by choice this block to judge the dose`);
+  }
   if (input.eligibility === 'constrained' || input.eligibility === 'circuit') {
     const isCircuit = input.eligibility === 'circuit';
     evidence.push({ signal: 'insufficient', value: isCircuit ? 'circuit' : 'capability' });
@@ -488,7 +496,7 @@ export function buildBlockLedger({
       // EL-7: preserve 'circuit' alongside 'constrained' - collapsing
       // anything else to 'normal' would silently erase the gather-time
       // circuit stamp every downstream consumer reads.
-      eligibility: (m.eligibility === 'constrained' || m.eligibility === 'circuit') ? m.eligibility : 'normal',
+      eligibility: ['constrained', 'circuit', 'left_out'].includes(m.eligibility) ? m.eligibility : 'normal',
     }));
 
   // §3.4 + founder Stage 7: the longer recovery window is only PROPOSED,

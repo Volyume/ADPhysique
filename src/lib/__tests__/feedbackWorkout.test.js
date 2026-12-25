@@ -230,6 +230,34 @@ describe('loadFeedbackWorkout', () => {
     expect(facts.input.lifts[0].packet.senior.deloadTargets.length).toBeGreaterThan(0);
     expect(textOf(facts)).toContain('full training returns after this lighter spell');
   });
+  test('left out by choice ("Short on time"): never missed, and the shorter count is the one met', async () => {
+    inBlock(3);
+    const rows = await mockDb.getRoutineExercisesWithDetails();
+    const extra = { exercise: { ...bench, id: 'curl', name: 'Curl' }, routineExercise: { ...rows[0].routineExercise, id: 's9' } };
+    const full = rows.map((r) => ({ ...r, routineExercise: { ...r.routineExercise, recommendedSets: 5 } }));
+    mockDb.getRoutineExercisesWithDetails = async () => [...full, extra];
+    const events = mockDb.getAllAdaptationEventsForUser;
+    const missed = textOf(await load());
+    expect(missed).toContain('not done');
+    const { shortEvent } = require('../shortOnTime');
+    const stored = (exerciseId, planned, kept) => {
+      const e = shortEvent({ exerciseId, muscle: 'chest', rowId: exerciseId, planned, kept }, { workoutId: own.id, mesocycleWeekId: 'wk3' });
+      return { ...e, createdAt: START + 1000, signalsJson: JSON.stringify(e.signals) };
+    };
+    mockDb.getAllAdaptationEventsForUser = async () => [stored('curl', 3, 0), stored(bench.id, 5, 3)];
+    const facts = await load();
+    const text = textOf(facts);
+    expect(facts.input.plan).toMatchObject({ shortened: true, skipped: [] });
+    expect(facts.input.lifts[0].prescription.sets).toBe(3);
+    expect(facts.input.lifts[0].setDelta).toBe(0); // the person's choice, never "the coach took off sets"
+    expect(text).toContain('I had less time, so I chose a shorter version. What I left out was my choice, not missed.');
+    expect(text).not.toMatch(/not done|Curl/);
+    // The coach's words are built from the same input: nothing in them says a set was missed.
+    const said = JSON.stringify(require('../askCoach/facts').summaryFacts(facts.input, safe));
+    expect(said).toContain('What you left out was your choice, not missed.');
+    expect(said).not.toMatch(/not done|Curl/);
+    mockDb.getAllAdaptationEventsForUser = events;
+  });
   test('a lighter week the coach put in early is not called the planned one', async () => {
     inBlock(3, { flagged: [3, 6] });
     expect((await load()).input.plan.recovery).toBe('adaptive');

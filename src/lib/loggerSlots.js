@@ -67,6 +67,7 @@ export function restoreShortened(live, before) {
     const next = { ...entry };
     if (old._timeCrunchSkipped === undefined) delete next._timeCrunchSkipped;
     else next._timeCrunchSkipped = old._timeCrunchSkipped;
+    if (old._shortKeep === undefined) { delete next._shortKeep; delete next._shortOf; }
     next.routineExercise = { ...entry.routineExercise, recommendedSets: old.routineExercise?.recommendedSets };
     if (entry.exercise && entry.exercise.id === old.exercise?.id) {
       next.exercise = { ...entry.exercise, restSec: old.exercise.restSec };
@@ -131,7 +132,10 @@ export function joinSwappedSlots(list) {
       ids.push(slotIdOf(entry));
       return;
     }
-    out[at] = { ...entry, routineExercise: { ...entry.routineExercise, id: slotIdOf(out[at]) } };
+    const { _shortKeep, _shortOf } = out[at]; // a row shortened for time is still one after the swap
+    out[at] = {
+      ...entry, routineExercise: { ...entry.routineExercise, id: slotIdOf(out[at]) }, ...(_shortKeep !== undefined ? { _shortKeep, _shortOf } : null),
+    };
     ids[at] = slotIdOf(entry);
   });
   return out;

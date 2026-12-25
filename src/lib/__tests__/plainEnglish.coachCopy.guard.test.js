@@ -33,6 +33,7 @@ const FILES = [
   'coachStory.js',
   'coachRegister.js',
   'coachResponse.js',
+  'coachCallOutcome.js',
   'coachOutput/viewCopy.js',
   'weeklyCoach.js',
   'whyThisTemplates.js',

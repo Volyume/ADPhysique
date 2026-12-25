@@ -47,9 +47,9 @@ describe('plateCaption (F-173)', () => {
     expect(plateCaption(70, 0)).toBeNull();
   });
   test('a weight the plates cannot make names the two either side that they can', () => {
-    expect(plateGap(61, 20)).toBe('Standard plates make 60 or 62.5 kg, not 61');
-    expect(plateGap(21, 20)).toBe('Standard plates make 20 or 22.5 kg, not 21');
-    expect(plateGap(137, 45, 'lbs')).toBe('Standard plates make 135 or 140 lb, not 137');
+    expect(plateGap(61, 20)).toBe('Load 60 kg: standard plates make 60 or 62.5 kg, not 61');
+    expect(plateGap(21, 20)).toBe('Load 20 kg: standard plates make 20 or 22.5 kg, not 21');
+    expect(plateGap(137, 45, 'lbs')).toBe('Load 135 lb: standard plates make 135 or 140 lb, not 137');
     [60, 20, 15, '', null, NaN].forEach((w) => expect(plateGap(w, 20)).toBeNull());
   });
   test('every caption adds back to the weight', () => {

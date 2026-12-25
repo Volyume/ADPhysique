@@ -296,7 +296,9 @@ export function sumCompletedSets(sets = [], exercisesById = null, muscle) {
  * achieved volume (sumCompletedSets/computeAchievedWeeklyPeak above are
  * unaffected); this only gates the LEARNING consumers.
  */
-export const NON_LEARNING_ELIGIBILITY = new Set(['constrained', 'circuit']);
+// 'left_out' (D320): too many of the muscle's sets were left out by choice to judge its dose.
+export const LEFT_OUT = 'left_out';
+export const NON_LEARNING_ELIGIBILITY = new Set(['constrained', 'circuit', LEFT_OUT]);
 export function isNonLearningEligibility(eligibility) {
   return NON_LEARNING_ELIGIBILITY.has(eligibility);
 }
@@ -460,8 +462,8 @@ export function priorLedgerEntries(mesos = [], beforeStartMs, muscle) {
       const ledger = JSON.parse(m.blockLedger);
       const entry = ledger?.entries?.find?.((e) => e.muscle === muscle);
       // Skip constrained entries — they teach nothing downstream; stored only
-      // for archive purposes (CC30, section 7 matrix).
-      if (entry && entry.eligibility !== 'constrained') entries.push(entry);
+      // for archive purposes (CC30, section 7 matrix). 'left_out' likewise (D320).
+      if (entry && entry.eligibility !== 'constrained' && entry.eligibility !== LEFT_OUT) entries.push(entry);
     } catch (_e) { /* unparseable prior ledger: no evidence */ }
   }
   return entries;

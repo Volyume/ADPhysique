@@ -145,7 +145,8 @@ export function swapCarryWeight({ loggedSets = [], entry = null, from = null, to
 export function classifyFinish(workoutExercises) {
   const slots = Array.isArray(workoutExercises) ? workoutExercises : [];
   const performed = slots.filter((e) => slotAllSets(e).length > 0);
-  const unperformed = slots.filter((e) => slotAllSets(e).length === 0);
+  // A lift left out for time was not asked for, so it never makes the workout "ended early" (as shouldConfirmBeforeFinish).
+  const unperformed = slots.filter((e) => slotAllSets(e).length === 0 && !e?._timeCrunchSkipped);
   return { performed, unperformed, isEndedEarly: performed.length > 0 && unperformed.length > 0 };
 }
 

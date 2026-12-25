@@ -16,13 +16,16 @@ import { useShallow } from 'zustand/react/shallow';
 import { getCoachOutputHistory, getOpenEdPatternFlag } from '../lib/database';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WELLBEING_KEY } from '../lib/wellbeing';
-import { pairAppliedWithOutcome, buildScorecard } from '../lib/coachOutcome';
+import { buildScorecard } from '../lib/coachOutcome';
+import { callOutcome } from '../lib/coachCallOutcome';
+import { readSetStepFacts } from '../lib/coachSetStepFacts';
 import { SkeletonCard } from '../components/Skeleton';
 import { logError } from '../lib/errorLog';
-import { deriveSafetyState } from '../lib/safetyState';
+import { deriveSafetyState, withholdsFiguresWiderChain } from '../lib/safetyState';
 import useRaisedSafety from '../hooks/useRaisedSafety';
+import useSafetyState from '../hooks/useSafetyState';
 import useDeficitHold from '../hooks/useDeficitHold';
-import { reviewShown } from '../lib/deficitHold';
+import { readDeficitHold, reviewShown } from '../lib/deficitHold';
 import { isApplied } from '../lib/coachApply';
 import { trainingRow, calorieRow, dietBreakRow, RECOVERY_WEEK_SET_LABEL } from '../lib/coachDecisionLabels';
 import { readTrainingAsDrawn } from '../lib/coachOutput/readTrainingAsDrawn';
@@ -51,20 +54,14 @@ function weekRange(ms) {
 
 // `drawn`: how this week's own decision is drawn now ({ weekStart, live, autonomy }), and the kept offer record, which
 // names the one week it belongs to.
-function buildDecisionRows(week, pairs = [], energyUnit = 'kcal', drawn = null) {
+// `outcomeOf(week, decision, held)`: what came of a listed decision, in one sentence, or null (coachCallOutcome.js).
+function buildDecisionRows(week, energyUnit = 'kcal', drawn = null, outcomeOf = () => null) {
   const rows = [];
 
-  // S1 outcome loop: tag a 'changed' row with its domain and, when the outcome
-  // pairing verdicted that applied call the following week, attach the Applied
-  // chip + verdict. `pairs` is [] under ED/calm suppression, so no chip renders.
-  const withOutcome = (row, domain) => {
-    row.domain = domain;
-    const p = pairs.find((x) => x.weekStart === week.weekStart && x.domain === domain);
-    if (p) {
-      row.applied = true;
-      row.verdictText = p.onTarget ? 'Your weight trend was on target the following week.' : 'Your weight trend was off target the following week.';
-    }
-    return row;
+  // An outcome is only ever given for a change that was applied, so the line says so first.
+  const withOutcome = (row, decision) => {
+    const outcome = outcomeOf(week, decision);
+    return outcome ? { ...row, outcome: `Applied. ${outcome}` } : row;
   };
 
   const calories = calorieRow(week, energyUnit);
@@ -81,12 +78,12 @@ function buildDecisionRows(week, pairs = [], energyUnit = 'kcal', drawn = null) 
   if (training) rows.push(withOutcome({ type: 'changed', icon: 'check', ...training }, 'training'));
 
   if (week.deloadSuggested && week.deloadNote) {
-    rows.push({
+    rows.push(withOutcome({
       type: 'changed',
       icon: 'moon',
       label: isApplied(week, 'deload') ? RECOVERY_WEEK_SET_LABEL : 'Take a recovery week',
       detail: week.deloadNote,
-    });
+    }, 'deload'));
   }
 
   for (const d of (week.heldDecisions ?? [])) {
@@ -95,6 +92,7 @@ function buildDecisionRows(week, pairs = [], energyUnit = 'kcal', drawn = null) 
       icon: 'pause',
       label: null,
       detail: d.reason,
+      outcome: outcomeOf(week, 'held', d),
     });
   }
 
@@ -114,7 +112,7 @@ export default function CoachHeldHistoryScreen({ navigation }) {
   })));
   const [savedWeeks, setWeeks] = useState([]);
   const [drawn, setDrawn] = useState(null);
-  // S1: the FULL unfiltered history drives the outcome pairing/scorecard (the
+  // S1: the FULL unfiltered history drives the outcomes and the scorecard (the
   // displayed `weeks` is filtered for cards only). `suppress` hides the S1
   // additions under an open ED flag / calm mode.
   const [savedHistory, setHistoryFull] = useState([]);
@@ -122,10 +120,18 @@ export default function CoachHeldHistoryScreen({ navigation }) {
   const deficitHeld = useDeficitHold(navigation);
   // A week whose one line was a step its screen did not make has nothing to list.
   const weeks = savedWeeks.map((w) => reviewShown(w, deficitHeld))
-    .filter((w) => w.adjustments?.steps?.change || buildDecisionRows(w, [], energyUnit, drawn).length > 0);
+    .filter((w) => w.adjustments?.steps?.change || buildDecisionRows(w, energyUnit, drawn).length > 0);
   const historyFull = savedHistory.map((w) => reviewShown(w, deficitHeld));
   const [loadedSuppress, setSuppress] = useState(false);
-  const suppress = useRaisedSafety(user?.id).edFlag || loadedSuppress; // item 42
+  // Read again whenever the screen is come back to. It only ever adds to the verdict taken with the history below.
+  const safetyNow = useSafetyState(user?.id);
+  const suppress = useRaisedSafety(user?.id).edFlag || loadedSuppress || (safetyNow.known && safetyNow.suppressed); // item 42
+  // Weight and food: the wider gate (a positive Wellbeing check, under 18 or a low BMI as well). Withheld until known.
+  const [loadedWithheld, setWithheld] = useState(true);
+  const figuresWithheld = suppress || loadedWithheld || !userProfile || !!deficitHeld
+    || (safetyNow.known && withholdsFiguresWiderChain(safetyNow));
+  const [setStepFacts, setSetStepFacts] = useState(() => new Map());
+  const [loadedAt, setLoadedAt] = useState(null);
   const [loading, setLoading] = useState(true);
   // A failed read is said as one (D255): never the "No entries yet" claim.
   const [loadFailed, setLoadFailed] = useState(false);
@@ -140,6 +146,7 @@ export default function CoachHeldHistoryScreen({ navigation }) {
       if (error) logError('CoachHeldHistory.load', error, { hasUser: !!user?.id });
       setLoadFailed(!!error);
       setSuppress(true);
+      setWithheld(true);
       setHistoryFull([]);
       setWeeks([]);
       setLoading(false);
@@ -167,10 +174,19 @@ export default function CoachHeldHistoryScreen({ navigation }) {
         const autonomy = userProfile?.coachAutonomy ?? 'collaborative';
         const live = current ? await readTrainingAsDrawn(current, { userId: user.id, profile: userProfile, autonomy }) : null;
         const offeredRaw = await AsyncStorage.getItem(COACH_OFFERED_APPLY_KEY_FOR(user.id)).catch(() => null);
+        // Everything an outcome needs is read before the first draw, so no line arrives late and moves the list.
+        const [stepFacts, holdReason] = await Promise.all([
+          readSetStepFacts(user.id, history),
+          readDeficitHold(user.id, { userProfile }).then((h) => h.reason).catch(() => 'read_failed'),
+        ]);
         if (cancelled) return;
+        setSetStepFacts(stepFacts);
+        setLoadedAt(Date.now());
         setDrawn({ weekStart: current?.weekStart ?? null, live, autonomy, offeredRaw });
         // D228 item 2: one composition (src/lib/safetyState.js); same verdict.
-        setSuppress(deriveSafetyState({ mode: wellbeing, edFlag }).suppressed);
+        const safety = deriveSafetyState({ mode: wellbeing, edFlag, scoffScore: userProfile?.scoffScore });
+        setSuppress(safety.suppressed);
+        setWithheld(withholdsFiguresWiderChain(safety) || !!holdReason);
         setHistoryFull(history);
         const withData = history.filter(w => {
           const hasHeld = Array.isArray(w.heldDecisions) && w.heldDecisions.length > 0;
@@ -193,12 +209,16 @@ export default function CoachHeldHistoryScreen({ navigation }) {
     return () => { cancelled = true; };
   }, [user?.id, attempt, userProfile]);
 
-  // Suppressed -> [] / null, so the outcome chips + scorecard render nothing.
-  const pairs = suppress ? [] : pairAppliedWithOutcome(historyFull);
-  const scorecard = suppress ? null : buildScorecard(historyFull);
+  // Suppressed -> null, so the outcome lines + scorecard render nothing.
+  const outcomeOf = (week, decision, held = null) => callOutcome({
+    week, history: historyFull, decision, held, nowMs: loadedAt,
+    stepFacts: setStepFacts.get(week.weekStart), suppressed: suppress, figuresWithheld,
+  });
+  // The count is of weight trends, so it follows the weight and food gate.
+  const scorecard = figuresWithheld ? null : buildScorecard(historyFull);
 
   const isEmpty = !loading && !loadFailed && weeks.length === 0;
-  const totalDecisions = weeks.reduce((n, w) => n + buildDecisionRows(w, [], energyUnit, drawn).length, 0);
+  const totalDecisions = weeks.reduce((n, w) => n + buildDecisionRows(w, energyUnit, drawn).length, 0);
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom', 'left', 'right']}>
@@ -265,7 +285,7 @@ export default function CoachHeldHistoryScreen({ navigation }) {
         )}
 
         {weeks.map((week, wi) => {
-          const rows = buildDecisionRows(week, pairs, energyUnit, drawn);
+          const rows = buildDecisionRows(week, energyUnit, drawn, outcomeOf);
           return (
             <Card key={week.weekStart ?? wi} padding="lg" style={styles.week}>
               {/* F-139: the week header is the way into that week's decision, so
@@ -286,15 +306,15 @@ export default function CoachHeldHistoryScreen({ navigation }) {
                     accessible
                     accessibilityLabel={
                       (row.label ? `${row.label}. ${row.detail}` : `Stayed the same. ${row.detail}`)
-                      + (row.applied ? ` Applied. ${row.verdictText}` : '')
+                      + (row.outcome ? ` ${row.outcome}` : '')
                     }
                   >
                     <Icon name={row.icon} role="inline" color={t.colors.textMuted} />
                     <View style={styles.decisionCopy}>
                       {row.label ? <Type role="label">{row.label}</Type> : null}
                       <Type role="detail" tone="muted" style={row.label ? styles.decisionDetail : null}>{row.detail}</Type>
-                      {row.applied ? (
-                        <Type role="detail" tone="muted" style={styles.decisionDetail}>{`Applied. ${row.verdictText}`}</Type>
+                      {row.outcome ? (
+                        <Type role="detail" tone="muted" style={styles.decisionDetail}>{row.outcome}</Type>
                       ) : null}
                     </View>
                   </View>

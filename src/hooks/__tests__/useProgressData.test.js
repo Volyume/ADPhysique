@@ -562,6 +562,20 @@ describe('blockWeek: one week for the whole block card', () => {
     expect(database.getMesocycleWeekById).not.toHaveBeenCalled();
     act(() => { tree.unmount(); });
   });
+  test('a finished block counts from Monday against the final week\'s planned sets, never an ended plan week', async () => {
+    database.getCurrentMesocycleWeek.mockResolvedValue({ ...calendarWeek, awaitingDecision: true });
+    resolveProgrammePosition.mockResolvedValue({
+      activeWeekIndex: 5, activeWeekId: 'wk5', plannedWeeks: 6, sessions: [], nextSession: null, weekResolved: false,
+    });
+    const set = (id, createdAt) => ({ id, workoutId: 'w1', exerciseId: 'e1', weight: 100, actualReps: 5, createdAt });
+    database.getCompletedWorkoutSets.mockResolvedValue([set('now', Date.now()), set('old', Date.now() - 8 * 86400000)]);
+    database.getAllExercises.mockResolvedValue([{ id: 'e1', primaryMuscle: 'chest' }]);
+    database.getExerciseLookup?.mockResolvedValue?.({ e1: { id: 'e1', primaryMuscle: 'chest' } });
+    const { ref, tree } = await renderProgressHook();
+    expect(database.getPlannedMuscleVolume).toHaveBeenCalledWith('cal6');
+    expect(ref.current.blockProgress).toEqual([expect.objectContaining({ muscle: 'chest', actual: 1, planned: 12 })]);
+    act(() => { tree.unmount(); });
+  });
   test('no position: the calendar row stands, named as such', async () => {
     resolveProgrammePosition.mockResolvedValue(null);
     const { ref, tree } = await renderProgressHook();

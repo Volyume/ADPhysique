@@ -45,6 +45,10 @@ jest.mock('../../lib/database', () => ({
 }));
 jest.mock('../../lib/checkinPlan', () => ({ resolveCheckinPlan: jest.fn(async () => null), checkinWithheld: () => false }));
 
+jest.mock('../../lib/coachSetStepFacts', () => ({ readSetStepFacts: jest.fn(async () => new Map()) }));
+jest.mock('../../lib/maintenanceInputs', () => ({ readMaintenanceInputs: jest.fn(async () => ({})) }));
+jest.mock('../../lib/effectiveMaintenanceService', () => ({ normaliseMaintenanceInputs: (x) => x }));
+
 import useAppStore from '../../store/useAppStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getCoachOutputHistory, getOpenEdPatternFlag, getCurrentMesocycleWeek, getNextMesocycleWeek } from '../../lib/database';
@@ -52,6 +56,8 @@ import { resolveCheckinPlan } from '../../lib/checkinPlan';
 import { runWeeklyCoach } from '../../lib/weeklyCoach';
 import { markApplied } from '../../lib/coachApply';
 import { localWeekStartMs } from '../../lib/dayKey';
+import { readSetStepFacts } from '../../lib/coachSetStepFacts';
+import { readMaintenanceInputs } from '../../lib/maintenanceInputs';
 import CoachHeldHistoryScreen from '../CoachHeldHistoryScreen';
 
 const WEEK_A = new Date(2026, 8, 7).getTime();
@@ -256,4 +262,68 @@ describe('a calorie change applied before a later check-in that proposes none', 
     expect(text).toContain('Calorie target -100 kcal');
     expect(text).toContain('You applied this earlier that week.');
   });
+});
+
+// Register D319. The sentence is under its decision and in its spoken label, and weight and food go silent for calm mode,
+// a positive Wellbeing check, an age under 18, a failed read and a missing profile, while a change of sets does not.
+describe("what came of the coach's own calls (D319)", () => {
+  const MON = (n) => new Date(2026, 8, 7 + 7 * n).getTime();
+  const HISTORY = [
+    { weekStart: MON(1), goalPhase: 'mild_cut', trend: { onTarget: true }, adjustments: { training: { signal: 'hold' } }, heldDecisions: [] },
+    {
+      weekStart: MON(0), goalPhase: 'mild_cut', trend: { onTarget: false }, volumeSignal: 1,
+      adjustments: { calories: null, training: { signal: 'push', note: 'Recovery is good.' } },
+      appliedAdjustments: { training: { volumeDelta: 1, musclesChanged: 4, appliedAt: MON(0) } },
+      heldDecisions: [{ type: 'calories', code: 'waiting_for_weeks', reason: 'Calorie target stays the same.' }],
+    },
+  ];
+  const WEIGHT = 'The week after, your weight trend was moving at the planned rate.';
+  const SETS = 'Applied. The added sets were all done the week after.';
+  const ADULT = { ageYears: 30, heightCm: 180, weightKg: 80 };
+  const PROFILE = { ...ADULT, scoffScore: 0 };
+
+  async function open({ profile = PROFILE, mode = 'normal', inputs = ADULT, flag = null } = {}) {
+    const store = { user: { id: 'u1' }, userProfile: profile };
+    useAppStore.mockImplementation((selector) => selector(store));
+    AsyncStorage.getItem.mockImplementation(async (key) => (key.includes('wellbeing') ? mode : null));
+    getOpenEdPatternFlag.mockImplementation(flag instanceof Error ? async () => { throw flag; } : async () => flag);
+    readMaintenanceInputs.mockImplementation(inputs instanceof Error ? async () => { throw inputs; } : async () => inputs);
+    readSetStepFacts.mockResolvedValue(new Map([[MON(0), { setsDone: true, planUntil: MON(5) }]]));
+    const { tree } = await mount(HISTORY);
+    await flush();
+    await flush();
+    return { tree, json: JSON.stringify(tree.toJSON()) };
+  }
+
+  test('the sentence sits under its decision and is spoken with it', async () => {
+    const { tree, json } = await open();
+    expect(json).toContain(SETS);
+    expect(json).toContain(WEIGHT);
+    const labels = tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessible === true).map((n) => n.props.accessibilityLabel);
+    expect(labels).toContain(`Stayed the same. Calorie target stays the same. ${WEIGHT}`);
+    expect(labels.some((l) => l?.endsWith(`Recovery is good. ${SETS}`))).toBe(true);
+  });
+
+  test.each([
+    ['a positive Wellbeing check', { profile: { ...PROFILE, scoffScore: 2 } }],
+    ['an age under 18 in the saved records', { inputs: { ...ADULT, ageYears: 16 } }],
+    ['a failed read of those records', { inputs: new Error('locked') }],
+  ])('%s: nothing about weight, the change of sets still speaks', async (_n, state) => {
+    const { json } = await open(state);
+    expect(json).toContain(SETS);
+    expect(json).not.toContain('weight trend');
+  });
+
+  test('no profile: nothing about weight', async () => {
+    expect((await open({ profile: null })).json).not.toContain('weight trend');
+  });
+
+  test.each([['calm mode', { mode: 'calm' }], ['an open flag', { flag: { id: 1 } }], ['a failed flag read', { flag: new Error('x') }]])('%s: no outcome at all, and the decisions stay listed', async (_n, state) => {
+    const { json } = await open(state);
+    expect(json).toContain('Recovery is good.');
+    expect(json).not.toContain('Applied.');
+    expect(json).not.toContain('weight trend');
+  });
+
+  afterAll(() => { AsyncStorage.getItem.mockImplementation(async () => 'unspecified'); });
 });

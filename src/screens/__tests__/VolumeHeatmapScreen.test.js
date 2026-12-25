@@ -581,6 +581,30 @@ describe('D214 (7.4 item 2): the summary counts logged sets, never credits', () 
     expect(flattenText(tree.toJSON())).toContain('No sets logged so far this week · 1 workout left in this plan week');
   });
 
+  test('a number is never drawn apart from its noun (no-break spaces in the summary)', async () => {
+    getCompletedWorkoutSets.mockResolvedValue(chestSets(3));
+    const tree = await mount();
+    expect(rawText(tree.toJSON())).toContain('3\u00a0sets logged so far this week across 1\u00a0muscle');
+  });
+
+  test('a muscle count is not said when a worked muscle has no row (the lowest band has no group)', async () => {
+    getCompletedWorkoutSets.mockResolvedValue(chestSets(1));
+    const tree = await mount();
+    const text = flattenText(tree.toJSON());
+    expect(text).toContain('1 set logged so far this week');
+    expect(text).not.toContain('logged so far this week across');
+  });
+
+  test('a finished block says no workouts left: it has no plan week', async () => {
+    getCompletedWorkoutSets.mockResolvedValue(chestSets(3));
+    resolveProgrammePosition.mockResolvedValue({
+      calendarWeekIndex: 6, plannedWeeks: 6, sessions: [{ state: 'outstanding' }],
+    });
+    getCurrentMesocycleWeek.mockResolvedValue({ awaitingDecision: true, weekIndex: 6, plannedWeeks: 6 });
+    const tree = await mount();
+    expect(flattenText(tree.toJSON())).not.toContain('left in this plan week');
+  });
+
   test('an unreadable programme position never blocks the screen', async () => {
     getCompletedWorkoutSets.mockResolvedValue(chestSets(3));
     resolveProgrammePosition.mockRejectedValue(new Error('no block'));
