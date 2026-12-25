@@ -20,10 +20,11 @@ import { View, StyleSheet, ScrollView } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, alpha, circle, fontFamily } from '../styles/theme';
+import { fontWeight, spacing, radius, withAlpha, alpha, circle, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import { storeName } from '../lib/storeName';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 export default function SubscriptionPolicyScreen() {
   const platformStore = storeName();
@@ -33,13 +34,13 @@ export default function SubscriptionPolicyScreen() {
   // call matches AddCustomFoodScreen's own precedent (batch D). Billing-
   // adjacent copy and links are untouched -- theming only.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <BackHeader title="Free, Pro, and your data" />
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.intro, live.intro]}>
+        <Text style={styles.intro}>
           Here's what you get on Free, what Pro adds, and what happens to
           your data if you ever switch back.
         </Text>
@@ -163,7 +164,7 @@ export default function SubscriptionPolicyScreen() {
           </Body>
         </Section>
 
-        <Text style={[styles.footer, live.footer]}>
+        <Text style={styles.footer}>
           We won't quietly raise prices, change what's free, or hold your data behind a paywall. If something changes, you'll hear about it first.
         </Text>
       </ScrollView>
@@ -172,21 +173,18 @@ export default function SubscriptionPolicyScreen() {
 }
 
 function Section({ icon, tint, title, children }) {
-  // CP-10 batch F (2026-07-11): sibling function-component scope (not
-  // prop-drilled `live`/`t` from SubscriptionPolicyScreen, matching
-  // AddCustomFoodScreen's Field/NumField precedent from batch D), own
-  // useTheme() call and shared buildLiveStyles(t). `tint` itself already
-  // arrives live from the caller (t.colors.*), so the icon and its
-  // withAlpha() wash need no separate live entry here.
+  // Sibling function-component scope (not prop-drilled `t` from SubscriptionPolicyScreen),
+  // own useTheme() call. `tint` itself already arrives live from the caller
+  // (t.colors.*), so the icon and its withAlpha() wash need no entry here.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   return (
-    <View style={[styles.section, live.section]}>
+    <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <View style={[styles.sectionIconWrap, { backgroundColor: withAlpha(tint, alpha.tint) }]}>
           <Ionicons name={icon} size={18} color={tint} />
         </View>
-        <Text style={[styles.sectionTitle, live.sectionTitle]} accessibilityRole="header">{title}</Text>
+        <Text style={styles.sectionTitle} accessibilityRole="header">{title}</Text>
       </View>
       <View style={styles.sectionBody}>{children}</View>
     </View>
@@ -197,28 +195,28 @@ function Body({ children }) {
   // CP-10 batch F (2026-07-11): sibling function-component scope, own
   // useTheme() call, same reasoning as Section above.
   const t = useTheme();
-  const live = buildLiveStyles(t);
-  return <Text style={[styles.body, live.body]}>{children}</Text>;
+  const styles = themedStyles(buildStyles, t);
+  return <Text style={styles.body}>{children}</Text>;
 }
 
 function Strong({ children }) {
   // CP-10 batch F (2026-07-11): sibling function-component scope, own
   // useTheme() call, same reasoning as Section above. fontWeight is not
-  // part of useTheme()'s returned shape, so it stays frozen in styles.strong.
+  // part of useTheme()'s returned shape, so styles.strong reads it from the static import.
   const t = useTheme();
-  const live = buildLiveStyles(t);
-  return <Text style={[styles.strong, live.strong]}>{children}</Text>;
+  const styles = themedStyles(buildStyles, t);
+  return <Text style={styles.strong}>{children}</Text>;
 }
 
 function Bullet({ children }) {
   // CP-10 batch F (2026-07-11): sibling function-component scope, own
   // useTheme() call, same reasoning as Section above.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   return (
     <View style={styles.bulletRow}>
-      <View style={[styles.bulletDot, live.bulletDot]} />
-      <Text style={[styles.bulletText, live.bulletText]}>{children}</Text>
+      <View style={styles.bulletDot} />
+      <Text style={styles.bulletText}>{children}</Text>
     </View>
   );
 }
@@ -227,67 +225,62 @@ function KeyPoint({ children }) {
   // CP-10 batch F (2026-07-11): sibling function-component scope, own
   // useTheme() call, same reasoning as Section above.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   return (
-    <View style={[styles.keypoint, live.keypoint]}>
+    <View style={styles.keypoint}>
       <Ionicons name="bookmark" size={14} color={t.colors.primary} />
-      <Text style={[styles.keypointText, live.keypointText]}>{children}</Text>
+      <Text style={styles.keypointText}>{children}</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  scroll: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxxl },
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    scroll: { flex: 1 },
+    content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxxl },
 
-  intro: { color: colors.textSecondary, fontSize: fontSize.md, lineHeight: 22 },
+    intro: { lineHeight: 22, color: t.colors.textSecondary, fontSize: t.fontSize.md },
 
-  section: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md, borderWidth: 1, borderColor: colors.borderSubtle },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  sectionIconWrap: { width: 32, height: 32, borderRadius: circle(32), alignItems: 'center', justifyContent: 'center' },
-  sectionTitle: { ...type.title, color: colors.textPrimary, flex: 1 },
-  sectionBody: { gap: spacing.sm },
+    section: {
+      borderRadius: radius.lg,
+      padding: spacing.lg,
+      gap: spacing.md,
+      borderWidth: 1,
+      backgroundColor: t.colors.surface,
+      borderColor: t.colors.border,
+    },
+    sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    sectionIconWrap: { width: 32, height: 32, borderRadius: circle(32), alignItems: 'center', justifyContent: 'center' },
+    sectionTitle: { flex: 1, ...t.type.title, color: t.colors.textPrimary },
+    sectionBody: { gap: spacing.sm },
 
-  body: { color: colors.textPrimary, fontSize: fontSize.sm, lineHeight: 21 },
-  strong: { color: colors.textPrimary, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold },
+    body: { lineHeight: 21, color: t.colors.textPrimary, fontSize: t.fontSize.sm },
+    strong: { fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: t.colors.textPrimary },
 
-  bulletRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, paddingLeft: spacing.xs },
-  bulletDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.primary, marginTop: spacing.sm },
-  bulletText: { ...type.bodySm, color: colors.textSecondary, flex: 1 },
+    bulletRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, paddingLeft: spacing.xs },
+    bulletDot: { width: 5, height: 5, borderRadius: 2.5, marginTop: spacing.sm, backgroundColor: t.colors.primary },
+    bulletText: { flex: 1, ...t.type.bodySm, color: t.colors.textSecondary },
 
-  keypoint: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, backgroundColor: colors.primaryBg, borderRadius: radius.md, padding: spacing.md, marginTop: spacing.xs },
-  keypointText: { ...type.bodySm, color: colors.textPrimary, flex: 1, fontWeight: fontWeight.medium },
+    keypoint: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.sm,
+      borderRadius: radius.md,
+      padding: spacing.md,
+      marginTop: spacing.xs,
+      backgroundColor: t.colors.primaryBg,
+    },
+    keypointText: { flex: 1, fontWeight: fontWeight.medium, ...t.type.bodySm, color: t.colors.textPrimary },
 
-  footer: { ...type.captionTight, color: colors.textMuted, textAlign: 'center', marginTop: spacing.sm, fontStyle: 'italic' },
-});
-
-// CP-10 batch F (2026-07-11): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, shared
-// by this file's six function-component scopes (SubscriptionPolicyScreen,
-// Section, Body, Strong, Bullet, KeyPoint) so they can never drift out of
-// step with each other or the frozen block. Pure layout keys
-// (flex/gap/padding/width, no token) are correctly omitted -- there is
-// nothing to unfreeze for them. `sectionIconWrap` needs no live entry: its
-// colour comes entirely from the `tint` prop, itself already live at the
-// call site. fontWeight.* is not part of useTheme()'s returned shape
-// (src/hooks/useTheme.js) because it never varies by theme/contrast, so it
-// stays frozen wherever the source style spreads it (styles.strong,
-// styles.keypointText). Same pattern as AddCustomFoodScreen.js's
-// buildLiveStyles (batch D).
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    intro: { color: t.colors.textSecondary, fontSize: t.fontSize.md },
-    section: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    sectionTitle: { ...t.type.title, color: t.colors.textPrimary },
-    body: { color: t.colors.textPrimary, fontSize: t.fontSize.sm },
-    strong: { color: t.colors.textPrimary },
-    bulletDot: { backgroundColor: t.colors.primary },
-    bulletText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    keypoint: { backgroundColor: t.colors.primaryBg },
-    keypointText: { ...t.type.bodySm, color: t.colors.textPrimary },
-    footer: { ...t.type.captionTight, color: t.colors.textMuted },
-  };
+    footer: {
+      textAlign: 'center',
+      marginTop: spacing.sm,
+      fontStyle: 'italic',
+      ...t.type.captionTight,
+      color: t.colors.textMuted,
+    },
+  });
 }
+
+

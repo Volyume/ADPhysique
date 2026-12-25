@@ -5,18 +5,16 @@ import {
 import Text from './Text';
 import Icon from './Icon';
 import useAppStore from '../store/useAppStore';
-import { colors, spacing, radius, type, redesignTokens } from '../styles/theme';
+import { spacing, radius, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { touchTarget } from '../styles/layout';
 import { reportHelpOpened } from '../lib/telemetry/helpTopic';
 import Press from './Press';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 export default function InfoTooltip({ text, topic }) {
-  // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-  // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
-  // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
   const [visible, setVisible] = useState(false);
   // AX-01 (launch accessibility audit, 2026-07-12): refs for screen-reader
@@ -79,12 +77,12 @@ export default function InfoTooltip({ text, topic }) {
             proven AppAlert.js semantics. */}
         <View style={styles.overlay}>
           <Pressable
-            style={[styles.backdrop, live.backdrop]}
+            style={styles.backdrop}
             onPress={close}
             accessibilityRole="button"
             accessibilityLabel="Close explanation"
           />
-          <View style={[styles.box, live.box]} accessibilityViewIsModal>
+          <View style={styles.box} accessibilityViewIsModal>
             <Press
               label="Close"
               onPress={close}
@@ -93,7 +91,7 @@ export default function InfoTooltip({ text, topic }) {
             >
               <Icon name="close" role="control" color={t.colors.textMuted} />
             </Press>
-            <Text ref={contentRef} style={[styles.text, live.text]}>{text}</Text>
+            <Text ref={contentRef} style={styles.text}>{text}</Text>
           </View>
         </View>
       </Modal>
@@ -101,61 +99,48 @@ export default function InfoTooltip({ text, topic }) {
   );
 }
 
-const styles = StyleSheet.create({
-  trigger: { justifyContent: 'center', alignItems: 'center' },
-  // Non-interactive layout container: centres the dialog and hosts the
-  // backdrop + dialog as siblings. Carries no scrim tint or accessibility
-  // props itself (the backdrop below owns the tint and the dismiss control),
-  // so it never becomes a grouping accessibility node.
-  overlay: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: spacing.xl,
-  },
-  // Full-screen dismiss control, a sibling BEHIND the dialog (earlier in the
-  // tree = rendered under it). Tapping anywhere outside the card dismisses,
-  // exactly as before; tapping the card itself is a no-op (the card is not a
-  // responder and does not fall through to this backdrop).
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: colors.scrim,
-  },
-  box: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.xl,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    maxWidth: 320,
-  },
-  // Real, visible 44x44 Close control inside the dialog (in addition to the
-  // backdrop tap). Negative margins pull it into the card's top-right corner
-  // so it hugs the corner without enlarging the card, while the touch target
-  // stays a full 44x44 (plus hitSlop).
-  close: {
-    width: touchTarget.minimum,
-    height: touchTarget.minimum,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'flex-end',
-    marginTop: -spacing.sm,
-    marginRight: -spacing.sm,
-    marginBottom: spacing.xs,
-  },
-  text: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
-});
-
-// CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-// override for the frozen `styles` block above, same "frozen base + live
-// override" pattern as WorkoutSummaryScreen.js's buildLiveStyles.
-function buildLiveStyles(t) {
-  return {
-    backdrop: { backgroundColor: t.colors.scrim },
-    box: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
+function buildStyles(t) {
+  return StyleSheet.create({
+    trigger: { justifyContent: 'center', alignItems: 'center' },
+    // Non-interactive layout container: centres the dialog and hosts the
+    // backdrop + dialog as siblings. Carries no scrim tint or accessibility
+    // props itself (the backdrop below owns the tint and the dismiss control),
+    // so it never becomes a grouping accessibility node.
+    overlay: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: spacing.xl,
+    },
+    // Full-screen dismiss control, a sibling BEHIND the dialog (earlier in the
+    // tree = rendered under it). Tapping anywhere outside the card dismisses,
+    // exactly as before; tapping the card itself is a no-op (the card is not a
+    // responder and does not fall through to this backdrop).
+    backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: t.colors.scrim },
+    box: {
+      borderRadius: radius.lg,
+      padding: spacing.xl,
+      borderWidth: StyleSheet.hairlineWidth,
+      maxWidth: 320,
+      backgroundColor: t.colors.surface,
+      borderColor: t.colors.border,
+    },
+    // Real, visible 44x44 Close control inside the dialog (in addition to the
+    // backdrop tap). Negative margins pull it into the card's top-right corner
+    // so it hugs the corner without enlarging the card, while the touch target
+    // stays a full 44x44 (plus hitSlop).
+    close: {
+      width: touchTarget.minimum,
+      height: touchTarget.minimum,
+      alignItems: 'center',
+      justifyContent: 'center',
+      alignSelf: 'flex-end',
+      marginTop: -spacing.sm,
+      marginRight: -spacing.sm,
+      marginBottom: spacing.xs,
+    },
     text: { ...t.type.bodySm, color: t.colors.textSecondary },
-  };
+  });
 }
+
+

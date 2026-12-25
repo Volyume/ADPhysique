@@ -4,7 +4,7 @@ import Text from '../Text';
 import DismissButton from '../DismissButton';
 import Icon from '../Icon';
 import Press from '../Press';
-import { colors, fontSize, radius, spacing, type } from '../../styles/theme';
+import { radius, spacing } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import BottomSheet from '../BottomSheet';
 import OAuthButtons, { ACCOUNT_LABEL_CAP } from './OAuthButtons';
@@ -19,6 +19,7 @@ import { useToast } from '../Toast';
 import { authErrorMessage, isDuplicateSignup, isNetworkFailure, isInvalidEmailError, looksLikeEmail, AUTH_COPY } from '../../lib/authErrorCopy';
 import { touchTarget } from '../../styles/layout';
 import { MEMBER_EMAIL_SIGNUP_NOTICE } from '../../lib/memberEmail/copy';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 
 // AuthSheet (D145, third pass, founder direction 2026-09-04): the account
@@ -96,7 +97,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
   // ScrollView), so an unmemoised call matches AddCustomFoodScreen's own
   // precedent (batch D).
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
 
   // Each open starts clean in the mode the caller asked for: Welcome's Get
   // started opens create-account with the fields collapsed; its Sign in
@@ -415,7 +416,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
             accessibilityLabel={emailMode === 'signup' ? 'Back to creating your account' : 'Back to signing in'}
             onPress={() => setPage('form')}
           />
-          <Text style={[styles.heading, live.heading]} accessibilityRole="header">Privacy policy</Text>
+          <Text style={styles.heading} accessibilityRole="header">Privacy policy</Text>
           <PrivacyPolicyBody />
         </View>
       </BottomSheet>
@@ -441,7 +442,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
             <Icon name="chevron-back" role="inline" color={t.colors.textSecondary} />
-            <Text style={[styles.backText, live.backText]}>Back</Text>
+            <Text style={styles.backText}>Back</Text>
           </Press>
         ) : null}
 
@@ -449,10 +450,10 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
             line under it. E-7 (D96) is still honoured here, on the surface
             that asks; the full data story stays in the Article 9 gate. */}
         <View style={styles.headingBlock}>
-          <Text style={[styles.heading, live.heading]} accessibilityRole="header">
+          <Text style={styles.heading} accessibilityRole="header">
             {emailMode === 'signup' ? 'Create your account' : (awaitingConfirmation ? 'Check your email' : 'Welcome back')}
           </Text>
-          <Text style={[styles.support, live.support]}>
+          <Text style={styles.support}>
             {emailMode === 'signup'
               ? 'Keep your training, nutrition and progress synced across devices.'
               : (awaitingConfirmation
@@ -466,9 +467,9 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
             is the first thing under the title, above the member notice and the provider buttons, so the outcome the
             person has to act on (check your email) is read first and never sits below the form. */}
         {notice ? (
-          <View style={[styles.notice, live.notice]} accessibilityLiveRegion="polite">
+          <View style={styles.notice} accessibilityLiveRegion="polite">
             <Icon name="mail-outline" role="inline" color={t.colors.textSecondary} />
-            <Text style={[styles.noticeText, live.noticeText]}>{notice.text}</Text>
+            <Text style={styles.noticeText}>{notice.text}</Text>
             <DismissButton onPress={() => setNotice(null)} label="Dismiss this message" />
           </View>
         ) : null}
@@ -490,7 +491,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
           />
         ) : null}
         {notice?.confirm && resendWaiting ? (
-          <Text style={[styles.oauthWaiting, live.oauthWaiting]} accessibilityLiveRegion="polite">
+          <Text style={styles.oauthWaiting} accessibilityLiveRegion="polite">
             Sent. You can send again in 30 seconds.
           </Text>
         ) : null}
@@ -502,7 +503,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
             It lives here, never on the Article 9 health consent screen or
             attached to its action. */}
         {emailMode === 'signup' ? (
-          <Text style={[styles.emailNotice, live.emailNotice]} testID="member-email-signup-notice">
+          <Text style={styles.emailNotice} testID="member-email-signup-notice">
             {MEMBER_EMAIL_SIGNUP_NOTICE}
           </Text>
         ) : null}
@@ -522,7 +523,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
             merge on sign-in; Supabase joins a same verified email, and this
             line covers the rest. Sign-in mode only. */}
         {emailMode === 'signin' && !awaitingConfirmation ? (
-          <Text style={[styles.oauthWaiting, live.oauthWaiting]}>
+          <Text style={styles.oauthWaiting}>
             Sign in the same way you signed up.
           </Text>
         ) : null}
@@ -531,7 +532,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
             busy for screen readers. */}
         {loading ? (
           <Text
-            style={[styles.oauthWaiting, live.oauthWaiting]}
+            style={styles.oauthWaiting}
             accessibilityLiveRegion="polite"
             accessibilityState={{ busy: true }}
           >
@@ -617,7 +618,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
               accessibilityState={{ disabled: resetSubmitting || emailSubmitting, busy: resetSubmitting }}
               style={styles.textAction}
             >
-              <Text style={[styles.textActionAccent, live.textActionAccent]}>
+              <Text style={styles.textActionAccent}>
                 {resetSubmitting ? 'Sending…' : 'Forgot your password?'}
               </Text>
             </Press>
@@ -634,7 +635,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
         {/* The one legal document the app carries in-app. Terms of use has
             no page of its own yet, so it is not linked. */}
         <Press label="Privacy policy" accessibilityRole="link" onPress={openPolicy} style={styles.legal}>
-          <Text style={[styles.legalText, live.legalText]}>Privacy policy</Text>
+          <Text style={styles.legalText}>Privacy policy</Text>
         </Press>
 
         {/* "Continue without an account" removed per
@@ -644,49 +645,47 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
   );
 }
 
-const styles = StyleSheet.create({
-  content: { gap: spacing.md, paddingTop: spacing.xs },
-  backRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: spacing.xl, gap: spacing.xxs },
-  backText: { ...type.label, color: colors.textSecondary },
-  headingBlock: { gap: spacing.xs, paddingBottom: spacing.xs },
-  heading: { ...type.h2, fontSize: fontSize.xl, lineHeight: Math.round(fontSize.xl * 1.35), color: colors.textPrimary },
-  support: { ...type.bodySm, color: colors.textSecondary },
-  oauthWaiting: { ...type.bodySm, color: colors.textSecondary, textAlign: 'center' },
-  notice: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm,
-    padding: spacing.md, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderSubtle, backgroundColor: colors.surface2,
-  },
-  noticeText: { ...type.bodySm, flex: 1, color: colors.textSecondary },
-  emailForm: { gap: spacing.md },
-  // Audit #102: one 12 gap through Apple, Google and email (the sheet's own gap);
-  // it was 8, then 28 where the block's trailing margin stacked on it.
-  oauth: { gap: spacing.md, marginBottom: 0 },
-  // Text actions: no pill, a full touch target, the accent only on the verb.
-  textAction: { minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
-  textActionLabel: { ...type.bodySm, color: colors.textSecondary, textAlign: 'center' },
-  textActionAccent: { ...type.bodyStrong, fontSize: fontSize.sm, color: colors.primary },
-  emailNotice: { ...type.bodySm, color: colors.textMuted, textAlign: 'center' },
-  legal: { minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
-  legalText: { ...type.bodySm, color: colors.textMuted },
-  eyeTarget: {
-    minWidth: touchTarget.minimum, minHeight: touchTarget.minimum,
-    alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xs,
-  },
-});
-
-// Live-theme mirror of the colour/type-bearing keys above (CP-10 pattern).
-function buildLiveStyles(t) {
-  return {
+function buildStyles(t) {
+  return StyleSheet.create({
+    content: { gap: spacing.md, paddingTop: spacing.xs },
+    backRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: spacing.xl, gap: spacing.xxs },
     backText: { ...t.type.label, color: t.colors.textSecondary },
-    heading: { ...t.type.h2, fontSize: t.fontSize.xl, lineHeight: Math.round(t.fontSize.xl * 1.35), color: t.colors.textPrimary },
+    headingBlock: { gap: spacing.xs, paddingBottom: spacing.xs },
+    heading: {
+      ...t.type.h2,
+      fontSize: t.fontSize.xl,
+      lineHeight: Math.round(t.fontSize.xl * 1.35),
+      color: t.colors.textPrimary,
+    },
     support: { ...t.type.bodySm, color: t.colors.textSecondary },
-    oauthWaiting: { ...t.type.bodySm, color: t.colors.textSecondary },
-    notice: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
-    noticeText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    textActionLabel: { ...t.type.bodySm, color: t.colors.textSecondary },
+    oauthWaiting: { textAlign: 'center', ...t.type.bodySm, color: t.colors.textSecondary },
+    notice: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.sm,
+      padding: spacing.md,
+      borderRadius: radius.lg,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: t.colors.border,
+      backgroundColor: t.colors.surface2,
+    },
+    noticeText: { flex: 1, ...t.type.bodySm, color: t.colors.textSecondary },
+    emailForm: { gap: spacing.md },
+    // Audit #102: one 12 gap through Apple, Google and email (the sheet's own gap);
+    // it was 8, then 28 where the block's trailing margin stacked on it.
+    oauth: { gap: spacing.md, marginBottom: 0 },
+    // Text actions: no pill, a full touch target, the accent only on the verb.
+    textAction: { minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
+    textActionLabel: { textAlign: 'center', ...t.type.bodySm, color: t.colors.textSecondary },
     textActionAccent: { ...t.type.bodyStrong, fontSize: t.fontSize.sm, color: t.colors.primary },
-    emailNotice: { ...t.type.bodySm, color: t.colors.textMuted },
+    emailNotice: { textAlign: 'center', ...t.type.bodySm, color: t.colors.textMuted },
+    legal: { minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
     legalText: { ...t.type.bodySm, color: t.colors.textMuted },
-  };
+    eyeTarget: {
+      minWidth: touchTarget.minimum, minHeight: touchTarget.minimum,
+      alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xs,
+    },
+  });
 }
+
+

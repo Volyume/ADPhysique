@@ -27,10 +27,10 @@
  * coverage floor, a weekly average, no limit, no reference figure beside them:
  * their UK reference intakes are maximums, which this card never states).
  */
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
-import { colors, fontSize, spacing, type, redesignTokens } from '../../styles/theme';
+import { spacing, redesignTokens } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import Card from '../Card';
 import SectionLabel from '../SectionLabel';
@@ -45,6 +45,7 @@ import {
 } from '../../lib/food/micronutrientCoverage';
 import { logError } from '../../lib/errorLog';
 import { plural } from '../../lib/displayFormat';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 /**
  * @param userId      current user id, or null/undefined while signed out
@@ -56,7 +57,7 @@ import { plural } from '../../lib/displayFormat';
 export default function WeeklyMicronutrientsCard({ userId, startDate, endDate, showSugar = true, showSalt = true }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   // { averages, labelAverages, loggedDays, hasEntries } | null
@@ -127,18 +128,18 @@ export default function WeeklyMicronutrientsCard({ userId, startDate, endDate, s
             <SkeletonRow />
           </View>
         ) : error ? (
-          <Text style={[styles.emptyText, live.emptyText]}>Your vitamins and minerals did not load. Try again in a moment.</Text>
+          <Text style={styles.emptyText}>Your vitamins and minerals did not load. Try again in a moment.</Text>
         ) : !result?.hasEntries ? (
-          <Text style={[styles.emptyText, live.emptyText]}>
+          <Text style={styles.emptyText}>
             Log food across the week to see a picture build here.
           </Text>
         ) : included.length + includedLabel.length === 0 ? (
-          <Text style={[styles.emptyText, live.emptyText]}>
+          <Text style={styles.emptyText}>
             Not enough foods with known values yet to show an average.
           </Text>
         ) : (
           <>
-            <Text style={[styles.introText, live.introText]}>
+            <Text style={styles.introText}>
               A rough picture from the foods with known values. Gaps mean unknown, not zero.
             </Text>
             {includedVitamins.length ? (
@@ -188,27 +189,18 @@ function WeeklyRow({ nutrient, avg }) {
   );
 }
 
-const styles = StyleSheet.create({
-  // Design audit 2026-12-19 (round 2): the section heading every other Trends block uses (the 18 title, not the
-  // muted eyebrow), on the kit rhythm: 24 from the block above, 12 to its panel. The empty line starts on the
-  // panel's text edge, as the other blocks' empty lines do, instead of centred in a padded box.
-  sectionLabelSpacing: { marginTop: redesignTokens.space.sectionGap, marginBottom: redesignTokens.space.headingGap },
-  card: {},
-  emptyText: {
-    color: colors.textMuted, fontSize: fontSize.sm,
-  },
-  introText: { ...type.bodySm, color: colors.textSecondary, marginBottom: spacing.sm },
-  groupLabelSpacer: { marginTop: spacing.md, marginBottom: spacing.xs },
-  cardFootnote: { marginTop: spacing.md },
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BillingPeriodSelector.js's buildLiveStyles. sectionLabelSpacing/card/
-// groupLabelSpacer have no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    emptyText: { color: t.colors.textMuted },
-    introText: { color: t.colors.textSecondary },
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    // Design audit 2026-12-19 (round 2): the section heading every other Trends block uses (the 18 title, not the
+    // muted eyebrow), on the kit rhythm: 24 from the block above, 12 to its panel. The empty line starts on the
+    // panel's text edge, as the other blocks' empty lines do, instead of centred in a padded box.
+    sectionLabelSpacing: { marginTop: redesignTokens.space.sectionGap, marginBottom: redesignTokens.space.headingGap },
+    card: {},
+    emptyText: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
+    introText: { ...t.type.bodySm, marginBottom: spacing.sm, color: t.colors.textSecondary },
+    groupLabelSpacer: { marginTop: spacing.md, marginBottom: spacing.xs },
+    cardFootnote: { marginTop: spacing.md },
+  });
 }
+
+

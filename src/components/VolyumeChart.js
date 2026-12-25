@@ -49,7 +49,7 @@ import Svg, {
 } from 'react-native-svg';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
-import { colors as theme, withAlpha, alpha, fontSize, fontWeight, spacing, radius, type, fontFamily, redesignTokens, fontScaleCaps } from '../styles/theme';
+import { withAlpha, alpha, fontWeight, spacing, radius, fontFamily, redesignTokens, fontScaleCaps } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import {
   plotPoints, linePath, dotsPath, smoothPath, areaPath, ticks, paddedDomain, nearestPointIndex, scale, axisTopPad, AXIS_LABEL_DROP,
@@ -57,6 +57,7 @@ import {
 import * as haptics from '../lib/haptics';
 import Button from './Button';
 import { textWidth } from '../lib/textWidth';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // The axis label size before the redesign (the flag off). The redesign reads
 // its size from the design role `axisLabel`, never from a number here.
@@ -177,7 +178,7 @@ export default function VolyumeChart({
   const resolvedAxisColor = axisColor ?? t.colors.border;
   const resolvedRulesColor = rulesColor ?? t.colors.border;
   const resolvedLabelColor = labelColor ?? t.colors.textMuted;
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const isBar = variant === 'bar';
   const gradId = useRef(`volyumeFill${Math.random().toString(36).slice(2, 9)}`).current;
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -582,9 +583,9 @@ export default function VolyumeChart({
 
       {/* Tooltip card (RN overlay, easier to style than SVG text) */}
       {tip ? (
-        <View style={[styles.tooltip, live.tooltip, { left: tipLeft, width: TIP_W }]} pointerEvents="none">
-          <Text style={[styles.tooltipTitle, live.tooltipTitle]} numberOfLines={1}>{tip.title}</Text>
-          {tip.sub ? <Text style={[styles.tooltipSub, live.tooltipSub]} numberOfLines={1}>{tip.sub}</Text> : null}
+        <View style={[styles.tooltip, { left: tipLeft, width: TIP_W }]} pointerEvents="none">
+          <Text style={styles.tooltipTitle} numberOfLines={1}>{tip.title}</Text>
+          {tip.sub ? <Text style={styles.tooltipSub} numberOfLines={1}>{tip.sub}</Text> : null}
         </View>
       ) : null}
     </View>
@@ -602,7 +603,7 @@ export default function VolyumeChart({
     <View>
       {gestureWrapped}
       {showViewData ? (
-        <View style={[styles.viewDataWrap, live.viewDataWrap]}>
+        <View style={styles.viewDataWrap}>
           <Button
             title={showTable ? 'Hide data' : 'View data'}
             onPress={() => setShowTable(v => !v)}
@@ -613,12 +614,12 @@ export default function VolyumeChart({
             accessibilityLabel={showTable ? 'Hide chart data' : 'View chart data as a list'}
           />
           {showTable ? (
-            <View accessibilityRole="list" style={[styles.dataTable, live.dataTable]}>
+            <View accessibilityRole="list" style={styles.dataTable}>
               {data.map((d, i) => (
                 <Text
                   key={i}
                   accessibilityRole="text"
-                  style={[styles.dataRow, live.dataRow]}
+                  style={styles.dataRow}
                 >
                   {pointCore(i)}
                 </Text>
@@ -631,45 +632,30 @@ export default function VolyumeChart({
   );
 }
 
-const styles = StyleSheet.create({
-  tooltip: {
-    position: 'absolute',
-    top: 2,
-    backgroundColor: theme.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: theme.border,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  tooltipTitle: { fontSize: fontSize.sm, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: theme.textPrimary },
-  tooltipSub: { ...type.caption, color: theme.textSecondary },
-  // AX-02 "View data" text alternative.
-  viewDataWrap: { marginTop: spacing.xs },
-  dataTable: {
-    marginTop: spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: theme.border,
-    paddingTop: spacing.xs,
-  },
-  dataRow: { ...type.caption, color: theme.textSecondary, paddingVertical: 2 },
-});
-
-// CP-10 stage 4 (theming, Skia/chart consumers, 2026-07-10): live override
-// for the tooltip chrome above, same "frozen base + live override" pattern
-// as WorkoutSummaryScreen.js's buildLiveStyles -- the component calls
-// `const t = useTheme(); const live = buildLiveStyles(t);` and appends
-// `live.KEY` after `styles.KEY` in each style array. Only mirrors the
-// colour/fontSize sub-properties of the matching frozen style, at identical
-// rest values; fontWeight is theme-invariant (not part of useTheme()'s
-// returned `t`), so tooltipTitle's fontWeight.bold stays the static import,
-// untouched.
-function buildLiveStyles(t) {
-  return {
-    tooltip: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    tooltipTitle: { fontSize: t.fontSize.sm, color: t.colors.textPrimary },
+function buildStyles(t) {
+  return StyleSheet.create({
+    tooltip: {
+      position: 'absolute',
+      top: 2,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.xs,
+      backgroundColor: t.colors.surface,
+      borderColor: t.colors.border,
+    },
+    tooltipTitle: {
+      fontFamily: fontFamily.bold,
+      fontWeight: fontWeight.bold,
+      fontSize: t.fontSize.sm,
+      color: t.colors.textPrimary,
+    },
     tooltipSub: { ...t.type.caption, color: t.colors.textSecondary },
-    dataTable: { borderTopColor: t.colors.border },
-    dataRow: { ...t.type.caption, color: t.colors.textSecondary },
-  };
+    // AX-02 "View data" text alternative.
+    viewDataWrap: { marginTop: spacing.xs },
+    dataTable: { marginTop: spacing.xs, borderTopWidth: 1, paddingTop: spacing.xs, borderTopColor: t.colors.border },
+    dataRow: { paddingVertical: 2, ...t.type.caption, color: t.colors.textSecondary },
+  });
 }
+
+

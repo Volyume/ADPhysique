@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useRef } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { appAlert } from '../components/AppAlert';
 import { View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import Text from '../components/Text';
@@ -11,7 +11,7 @@ import { Divider, PageHeader } from '../components/Page';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { colors, spacing, radius, type, circle } from '../styles/theme';
+import { spacing, radius, circle } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import AnimatedEntrance from '../components/AnimatedEntrance';
 import {
@@ -69,6 +69,7 @@ import DragReorderList from '../components/DragReorderList';
 import { useDragAutoScrollBridge } from '../components/DragReorderList';
 import * as haptics from '../lib/haptics';
 import { formatRange, formatSetsByReps, plural } from '../lib/displayFormat';
+import { themedStyles, useThemedStyles } from '../hooks/useThemedStyles';
 
 // Same reading order the enrollment reveal uses: how the week is structured,
 // then why the volume and progression, then exercise selection and the
@@ -77,6 +78,7 @@ const WHY_ORDER = ['schedule', 'goal', 'experience', 'progression', 'equipment',
 
 /** The words of one workout row: its number (a figure, not a colour), name, exercise count and circuit lines. */
 function WorkoutRowBody({ routine, index, exerciseCounts, circuitGroups, open = null }) {
+  const styles = useThemedStyles(buildStyles);
   const n = exerciseCounts[routine.id];
   return (
     <>
@@ -167,7 +169,7 @@ export default function PlanDetailScreen({ navigation, route }) {
   const reorderChain = useRef(Promise.resolve());
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
 
   useFocusEffect(
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -610,9 +612,9 @@ export default function PlanDetailScreen({ navigation, route }) {
 
   if (!plan && (loadState === 'failed' || loadState === 'missing')) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <PageHeader><BackHeader title="Plan" /></PageHeader>
-        <View style={[styles.content, live.content]}>
+        <View style={styles.content}>
           {loadState === 'missing' ? (
             <Type role="body">That plan is not on this phone any more.</Type>
           ) : (
@@ -632,9 +634,9 @@ export default function PlanDetailScreen({ navigation, route }) {
     // Mirror the loaded layout (header block, primary button, workout rows)
     // so the swap to real content is seamless, rather than a blank flash.
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <PageHeader><BackHeader title="Plan" /></PageHeader>
-        <View style={[styles.content, live.content]}>
+        <View style={styles.content}>
           <Skeleton width={'55%'} height={28} />
           <Skeleton width={'80%'} height={14} />
           <SkeletonCard height={48} />
@@ -649,14 +651,14 @@ export default function PlanDetailScreen({ navigation, route }) {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <PageHeader><BackHeader title="Plan" /></PageHeader>
       <ScrollView
         ref={scrollRef}
         onScroll={onScroll}
         onContentSizeChange={onContentSizeChange}
         scrollEventThrottle={16}
-        contentContainerStyle={[styles.content, live.content]}
+        contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={t.colors.primary} />}
       >
         {/* D219 lane C1b: the one-time note of what changed after the plan was
@@ -684,17 +686,17 @@ export default function PlanDetailScreen({ navigation, route }) {
         <View style={styles.planHeader}>
           <View style={styles.planHeaderBadgeRow}>
             {isLibrary && (
-              <View style={[styles.libraryBadge, live.libraryBadge]}>
+              <View style={styles.libraryBadge}>
                 <Type role="detailSmall" tone="muted">Library</Type>
               </View>
             )}
             {isActive && (
-              <View style={[styles.activeBadge, live.activeBadge]}>
+              <View style={styles.activeBadge}>
                 <Type role="detailSmall">Active plan</Type>
               </View>
             )}
             {plan.tags && plan.tags.includes('featured') && (
-              <View style={[styles.featuredBadge, live.featuredBadge]}>
+              <View style={styles.featuredBadge}>
                 <Icon name="star" role="inline" color={t.colors.onPrimary} />
                 <Type role="detailSmall" tone="onInk">Featured</Type>
               </View>
@@ -703,7 +705,7 @@ export default function PlanDetailScreen({ navigation, route }) {
                 either, so "what do I need to run this?" could not be
                 answered before adding the plan. Same derivation as the
                 library card, from the tags the plans already carry. */}
-            <View style={[styles.libraryBadge, live.libraryBadge]}>
+            <View style={styles.libraryBadge}>
               <Type role="detailSmall" tone="muted">{planEquipmentLabel(plan)}</Type>
             </View>
             {/* D139 (finding: "the library's 'N to swap' fact vanished on
@@ -711,12 +713,12 @@ export default function PlanDetailScreen({ navigation, route }) {
                 the library grid shows (PlanLibraryScreen's PlanBadge),
                 carried onto the preview that actually decides. */}
             {compatibility?.fullyCompatible === true && (
-              <View style={[styles.libraryBadge, live.libraryBadge]}>
+              <View style={styles.libraryBadge}>
                 <Type role="detailSmall" tone="muted">Fits your limitations</Type>
               </View>
             )}
             {compatibility && compatibility.fullyCompatible === false && (
-              <View style={[styles.libraryBadge, live.libraryBadge]}>
+              <View style={styles.libraryBadge}>
                 <Type role="detailSmall" tone="muted">
                   {compatibility.conflicts.length + compatibility.unknowns.length} to swap
                 </Type>
@@ -730,7 +732,7 @@ export default function PlanDetailScreen({ navigation, route }) {
             <Type role="subject" style={styles.planName}>{planHeadingName(plan.name)}</Type>
           )}
           {plan.description ? (
-            <Text style={[styles.planDesc, live.planDesc]}>{plan.description}</Text>
+            <Text style={styles.planDesc}>{plan.description}</Text>
           ) : null}
           {/* The conflicting exercises themselves, named -- the badge above
               says how many, this says which. Named directly up to two;
@@ -747,7 +749,7 @@ export default function PlanDetailScreen({ navigation, route }) {
             else if (names.length === 2) list = `${names[0]} and ${names[1]}`;
             else list = `${names[0]}, ${names[1]}, and ${names.length - 2} more`;
             return (
-              <Text style={[styles.planDesc, live.planDesc]}>Would be swapped: {list}.</Text>
+              <Text style={styles.planDesc}>Would be swapped: {list}.</Text>
             );
           })()}
           <View style={styles.planStats}>
@@ -799,7 +801,7 @@ export default function PlanDetailScreen({ navigation, route }) {
           </View>
           {workouts.length === 0 ? (
             <Card padding="xl" style={styles.emptyCard}>
-              <Text style={[styles.emptyCardText, live.emptyCardText]}>
+              <Text style={styles.emptyCardText}>
                 {isLibrary ? 'No workouts in this plan.' : 'No workouts yet. Edit the plan to add workouts.'}
               </Text>
             </Card>
@@ -969,102 +971,104 @@ export default function PlanDetailScreen({ navigation, route }) {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl },
-  planHeader: { gap: spacing.md },
-  activeHeader: { gap: spacing.sm },
-  weekRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: spacing.xs },
-  destructiveGroup: { marginTop: spacing.lg },
-  noteInPanel: { paddingVertical: spacing.md },
-  whyLines: { gap: spacing.sm },
-  planHeaderBadgeRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
-  // The tags are borderless rounded-rectangle panels; the active one is told apart by its tinted fill and its words.
-  libraryBadge: {
-    alignSelf: 'flex-start', backgroundColor: colors.surface2, borderRadius: radius.sm,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
-  },
-  activeBadge: {
-    alignSelf: 'flex-start', backgroundColor: colors.primaryBg, borderRadius: radius.sm,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
-  },
-  featuredBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.xxs,
-    alignSelf: 'flex-start', backgroundColor: colors.primaryFill, borderRadius: radius.sm,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
-  },
-  planName: { color: colors.textPrimary },
-  planDesc: { ...type.bodySm, color: colors.textSecondary },
-  // Two even columns (F-132: the stats sat at 16, 90 and 190 dp, off any grid).
-  planStats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.md },
-  // LOC-742 Step 5: the four figures wrap to a second row at large text instead of running past the page.
-  planStat: { gap: spacing.xxs, flexBasis: '45%', flexGrow: 1 },
-  section: { gap: spacing.md },
-  sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  reorderActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  reorderStep: {
-    width: 48,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  reorderStepDisabled: { opacity: 0.3 },
-  // Card owns background/radius/padding/border here.
-  emptyCard: {
-    alignItems: 'center',
-  },
-  emptyCardText: { ...type.bodySm, color: colors.textMuted, textAlign: 'center' },
-  panel: { paddingHorizontal: spacing.lg },
-  workoutPanel: { paddingHorizontal: spacing.lg },
-  workoutRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },
-  workoutBody: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
-  workoutNumber: { width: 28 },
-  // Under the workout's name, in line with it (the number's width and the row's gap).
-  workoutLines: { paddingLeft: 28 + spacing.md, paddingBottom: spacing.md, gap: spacing.sm },
-  workoutLine: { flexDirection: 'row', gap: spacing.md },
-  workoutLineName: { flex: 1, minWidth: 0 },
-  workoutInfo: { flex: 1, minWidth: 0, gap: spacing.xxs },
-  workoutStart: { minHeight: 48, justifyContent: 'center', alignItems: 'flex-end', paddingLeft: spacing.sm },
-  // Card owns background/radius/border here; overflow clips row dividers to
-  // the rounded corner.
-  manageCard: {
-    overflow: 'hidden',
-  },
-  manageRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    padding: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.borderSubtle,
-  },
-  manageRowLast: { borderBottomWidth: 0 },
-  manageRowText: { flex: 1, ...type.body, color: colors.textPrimary },
-  // Card owns background/radius/padding/border here.
-  whyCard: {
-    gap: spacing.sm,
-  },
-  whyItem: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
-  whyItemGap: { marginBottom: spacing.xs },
-  whyBullet: { width: 6, height: 6, borderRadius: circle(6), backgroundColor: colors.primary, marginTop: spacing.xs2 },
-  whyText: { ...type.bodySm, flex: 1, color: colors.textSecondary },
-});
-
-// CP-10 batch G (2026-07-11): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/gap/padding/width/height/overflow, no token) are correctly
-// omitted -- there is nothing to unfreeze for them. Same pattern as
-// AddCustomFoodScreen.js's buildLiveStyles (batch D).
-function buildLiveStyles(t) {
-  return {
-    content: { paddingHorizontal: t.screenPadding },
-    safe: { backgroundColor: t.colors.background },
-    libraryBadge: { backgroundColor: t.colors.surface2 },
-    activeBadge: { backgroundColor: t.colors.primaryBg },
-    featuredBadge: { backgroundColor: t.colors.primaryFill },
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    content: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl, paddingHorizontal: t.screenPadding },
+    planHeader: { gap: spacing.md },
+    activeHeader: { gap: spacing.sm },
+    weekRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: spacing.xs },
+    destructiveGroup: { marginTop: spacing.lg },
+    noteInPanel: { paddingVertical: spacing.md },
+    whyLines: { gap: spacing.sm },
+    planHeaderBadgeRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
+    // The tags are borderless rounded-rectangle panels; the active one is told apart by its tinted fill and its words.
+    libraryBadge: {
+      alignSelf: 'flex-start',
+      borderRadius: radius.sm,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs,
+      backgroundColor: t.colors.surface2,
+    },
+    activeBadge: {
+      alignSelf: 'flex-start',
+      borderRadius: radius.sm,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs,
+      backgroundColor: t.colors.primaryBg,
+    },
+    featuredBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xxs,
+      alignSelf: 'flex-start',
+      borderRadius: radius.sm,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs,
+      backgroundColor: t.colors.primaryFill,
+    },
+    planName: { color: t.colors.textPrimary },
     planDesc: { ...t.type.bodySm, color: t.colors.textSecondary },
-    emptyCardText: { ...t.type.bodySm, color: t.colors.textMuted },
-    manageRow: { borderBottomColor: t.colors.borderSubtle },
-    manageRowText: { ...t.type.body, color: t.colors.textPrimary },
-    whyBullet: { backgroundColor: t.colors.primary },
-    whyText: { ...t.type.bodySm, color: t.colors.textSecondary },
-  };
+    // Two even columns (F-132: the stats sat at 16, 90 and 190 dp, off any grid).
+    planStats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.md },
+    // LOC-742 Step 5: the four figures wrap to a second row at large text instead of running past the page.
+    planStat: { gap: spacing.xxs, flexBasis: '45%', flexGrow: 1 },
+    section: { gap: spacing.md },
+    sectionHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    reorderActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    reorderStep: {
+      width: 48,
+      height: 48,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    reorderStepDisabled: { opacity: 0.3 },
+    // Card owns background/radius/padding/border here.
+    emptyCard: {
+      alignItems: 'center',
+    },
+    emptyCardText: { textAlign: 'center', ...t.type.bodySm, color: t.colors.textMuted },
+    panel: { paddingHorizontal: spacing.lg },
+    workoutPanel: { paddingHorizontal: spacing.lg },
+    workoutRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },
+    workoutBody: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
+    workoutNumber: { width: 28 },
+    // Under the workout's name, in line with it (the number's width and the row's gap).
+    workoutLines: { paddingLeft: 28 + spacing.md, paddingBottom: spacing.md, gap: spacing.sm },
+    workoutLine: { flexDirection: 'row', gap: spacing.md },
+    workoutLineName: { flex: 1, minWidth: 0 },
+    workoutInfo: { flex: 1, minWidth: 0, gap: spacing.xxs },
+    workoutStart: { minHeight: 48, justifyContent: 'center', alignItems: 'flex-end', paddingLeft: spacing.sm },
+    // Card owns background/radius/border here; overflow clips row dividers to
+    // the rounded corner.
+    manageCard: {
+      overflow: 'hidden',
+    },
+    manageRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      padding: spacing.lg,
+      borderBottomWidth: 1,
+      borderBottomColor: t.colors.borderSubtle,
+    },
+    manageRowLast: { borderBottomWidth: 0 },
+    manageRowText: { flex: 1, ...t.type.body, color: t.colors.textPrimary },
+    // Card owns background/radius/padding/border here.
+    whyCard: {
+      gap: spacing.sm,
+    },
+    whyItem: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
+    whyItemGap: { marginBottom: spacing.xs },
+    whyBullet: {
+      width: 6,
+      height: 6,
+      borderRadius: circle(6),
+      marginTop: spacing.xs2,
+      backgroundColor: t.colors.primary,
+    },
+    whyText: { flex: 1, ...t.type.bodySm, color: t.colors.textSecondary },
+  });
 }
+
+

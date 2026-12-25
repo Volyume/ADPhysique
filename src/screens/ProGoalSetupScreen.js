@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { setupFormSignature, SETUP_CHANGED_NOTICE, COACH_FORM_FIELDS } from '../lib/setupFormSeed';
 import {
@@ -48,6 +48,7 @@ import {
 import { computeEWMA } from '../lib/weeklyCoach';
 import { formatBodyWeight } from '../lib/units';
 import { keepRangeUnbroken } from '../lib/displayFormat';
+import { themedStyles, useThemedStyles } from '../hooks/useThemedStyles';
 
 const APPROACH_SHORT = {
   standard:  'Enough for consistent training. Easy to sustain day to day.',
@@ -79,7 +80,7 @@ export default function ProGoalSetupScreen({ navigation }) {
 
   // CP-10 batch G lane 1 (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   // F-140: page side padding from the token, never typed here.
   const side = usePageSide();
   // The physique category is owned by Adjust training plan: read here only, for
@@ -275,7 +276,7 @@ export default function ProGoalSetupScreen({ navigation }) {
 
   if (!coachingSetUp) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <PageHeader><BackHeader title="Update goal and phase" /></PageHeader>
         <View style={{ paddingHorizontal: side }}>
           <CoachingSetupCard surface="goal_setup" onPress={() => navigation.navigate('CoachingSetup')} />
@@ -285,7 +286,7 @@ export default function ProGoalSetupScreen({ navigation }) {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <PageHeader><BackHeader title="Update goal and phase" /></PageHeader>
 
       {/* L03-C5 (2026-07-09 design audit): standardise on the app's
@@ -440,6 +441,7 @@ export default function ProGoalSetupScreen({ navigation }) {
  * (SemiBold label, a tick, an ink edge).
  */
 function ApproachOption({ approach, detail, active, suggested, onPress, theme, first = false }) {
+  const styles = useThemedStyles(buildStyles);
   // Design round 4 (2026-12-20, Z-010): the three approaches are rows of the one panel they sit in, split by its
   // hairlines (they were outlined cards inside the panel, a panel in a panel). The chosen one still carries the
   // SemiBold label and the tick, neither of them a colour.
@@ -468,36 +470,31 @@ function ApproachOption({ approach, detail, active, suggested, onPress, theme, f
 
 const S = redesignTokens.space;
 
-const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  keyboardAvoid: { flex: 1 },
-  scroll: { paddingTop: S.md, paddingBottom: S.xl },
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    keyboardAvoid: { flex: 1 },
+    scroll: { paddingTop: S.md, paddingBottom: S.xl },
 
-  sectionLabelSpaced: { marginTop: S.xl, marginBottom: S.xs },
-  // Design audit 2026-12-19 (#105): one rhythm down the form, 24 between sections, 8 from a section's line to its
-  // control. The Dropdown keeps its own 24 under it, so the section after it adds nothing more (it read 48).
-  afterDropdown: { marginTop: S.lg },
-  rowsPanel: { marginTop: 0 },
-  sectionSub: { marginBottom: S.sm },
-  // A field inside its form panel: the panel's 16 inset is the only space round it (the dropdown's own foot margin is dropped).
-  inPanelField: { marginBottom: 0 },
-  options: { gap: 0 },
-  option: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: S.md },
-  optionRule: { height: StyleSheet.hairlineWidth },
-  optionBody: { flex: 1, minWidth: 0, gap: S.xs },
-  optionDetail: { marginTop: S.xs },
-  noteCard: { marginTop: S.xl, gap: S.sm },
-  footerNoteIn: {},
-  footerNoteNext: {},
-  panelCaption: { paddingVertical: S.md },
-  cta: { marginTop: S.xl },
-});
-
-// CP-10: the one light palette follows the live theme, so the safe-area background is read from
-// the hook. Every other colour here comes from a shared component, which reads the live theme
-// itself (F-140: the local style table this used to mirror is gone).
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-  };
+    sectionLabelSpaced: { marginTop: S.xl, marginBottom: S.xs },
+    // Design audit 2026-12-19 (#105): one rhythm down the form, 24 between sections, 8 from a section's line to its
+    // control. The Dropdown keeps its own 24 under it, so the section after it adds nothing more (it read 48).
+    afterDropdown: { marginTop: S.lg },
+    rowsPanel: { marginTop: 0 },
+    sectionSub: { marginBottom: S.sm },
+    // A field inside its form panel: the panel's 16 inset is the only space round it (the dropdown's own foot margin is dropped).
+    inPanelField: { marginBottom: 0 },
+    options: { gap: 0 },
+    option: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: S.md },
+    optionRule: { height: StyleSheet.hairlineWidth },
+    optionBody: { flex: 1, minWidth: 0, gap: S.xs },
+    optionDetail: { marginTop: S.xs },
+    noteCard: { marginTop: S.xl, gap: S.sm },
+    footerNoteIn: {},
+    footerNoteNext: {},
+    panelCaption: { paddingVertical: S.md },
+    cta: { marginTop: S.xl },
+  });
 }
+
+

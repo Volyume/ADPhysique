@@ -25,7 +25,7 @@ import {
   Role, CalmNote, FieldList, HairlineRow,
 } from '../components/progress/PageParts';
 import { joinSep } from '../lib/displayFormat';
-import { colors, spacing, radius, type, iconSize, motion, redesignTokens, panelSlice } from '../styles/theme';
+import { spacing, radius, iconSize, motion, redesignTokens, panelSlice } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { useToast } from '../components/Toast';
@@ -118,6 +118,7 @@ import {
   setProgressPhotoDisclosureAgreed,
   setProgressScanHideExactPreference,
 } from '../lib/progressScanPreferences';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // expo-image-picker is a native module; lazy-require so the screen imports in
 // the node test env (mirrors ShareCardScreen).
@@ -171,7 +172,7 @@ export default function ProgressPhotosScreen({ navigation, route }) {
   // suppression gate (photoSuppressed, calm, the fail-closed reads below)
   // and every scan/photo write path are untouched.
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   // WAVE-D-FINDINGS.md UNIT_DEFECT (:1263): the check-in card's own weight
   // readout hard-coded 'kg' regardless of the user's chosen body-weight
   // unit, unlike the already-correct sibling BeforeAfterShareSheet.js:148.
@@ -1763,7 +1764,7 @@ export default function ProgressPhotosScreen({ navigation, route }) {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       {/* Standard pushed-screen scaffold (BackHeader), matching the
           rest of the app. The write actions live in the hero so capture and
           scoring are not duplicated in the header. */}
@@ -1894,30 +1895,30 @@ export default function ProgressPhotosScreen({ navigation, route }) {
         onRequestClose={closeScanImportDateStep}
       >
         <TouchableOpacity
-          style={[styles.scanDateBackdrop, live.scanDateBackdrop]}
+          style={styles.scanDateBackdrop}
           activeOpacity={1}
           onPress={closeScanImportDateStep}
           accessibilityRole="button"
           accessibilityLabel="Close photo set date"
         >
-          <View style={[styles.scanDateSheet, live.scanDateSheet]} onStartShouldSetResponder={() => true}>
+          <View style={styles.scanDateSheet} onStartShouldSetResponder={() => true}>
             <ScrollView
               contentContainerStyle={styles.scanDateContent}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
-              <Text style={[styles.scanDateTitle, live.scanDateTitle]}>Date for this photo set</Text>
-              <Text style={[styles.scanDateIntro, live.scanDateIntro]}>
+              <Text style={styles.scanDateTitle}>Date for this photo set</Text>
+              <Text style={styles.scanDateIntro}>
                 Pick the day these photos were taken. Volyume uses that date for the library entry and the weight shown with the set.
               </Text>
               <TouchableOpacity
-                style={[styles.scanDateField, live.scanDateField]}
+                style={styles.scanDateField}
                 onPress={() => setScanDatePickerOpen(true)}
                 accessibilityRole="button"
                 accessibilityLabel={`Change photo set date, currently ${formatProgressPhotoDay(scanDateMs)}`}
               >
                 <Ionicons name="calendar-outline" size={iconSize.md} color={t.colors.primary} />
-                <Text style={[styles.scanDateValue, live.scanDateValue]} numberOfLines={1} ellipsizeMode="tail">{formatProgressPhotoDay(scanDateMs)}</Text>
+                <Text style={styles.scanDateValue} numberOfLines={1} ellipsizeMode="tail">{formatProgressPhotoDay(scanDateMs)}</Text>
                 <Ionicons name="chevron-down" size={iconSize.sm} color={t.colors.textMuted} />
               </TouchableOpacity>
               <View style={styles.scanDateActions}>
@@ -1956,7 +1957,7 @@ export default function ProgressPhotosScreen({ navigation, route }) {
         onRequestClose={() => setCaptureRouteOpen(false)}
       >
         {captureRouteOpen ? (
-          <View style={[styles.captureRouteOverlay, live.captureRouteOverlay]}>
+          <View style={styles.captureRouteOverlay}>
             <TouchableOpacity
               style={styles.captureRouteBackdrop}
               activeOpacity={1}
@@ -1965,9 +1966,9 @@ export default function ProgressPhotosScreen({ navigation, route }) {
               accessibilityLabel="Close photo set options"
             />
             <SafeAreaView edges={['bottom']} style={styles.captureRouteSafe}>
-              <View style={[styles.captureRouteSheet, live.captureRouteSheet]}>
+              <View style={styles.captureRouteSheet}>
                 <View style={styles.captureRouteHeader}>
-                  <Text style={[styles.captureRouteTitle, live.captureRouteTitle]}>
+                  <Text style={styles.captureRouteTitle}>
                     {latestPartialCapture ? 'Add missing angle' : 'Add photos'}
                   </Text>
                   <TouchableOpacity
@@ -1979,7 +1980,7 @@ export default function ProgressPhotosScreen({ navigation, route }) {
                     <Ionicons name="close" size={24} color={t.colors.textPrimary} />
                   </TouchableOpacity>
                 </View>
-                <Text style={[styles.captureRouteIntro, live.captureRouteIntro]}>
+                <Text style={styles.captureRouteIntro}>
                   {latestPartialCapture
                     ? `Your latest set is missing the ${latestPartialCapture.nextPoseLabel.toLowerCase()} photo. Add it there, or start a separate set if these photos are from another day.`
                     : 'Add a new set from the camera or your photo library. Use front, back and side photos. Keep the lighting, distance and photo quality the same each time, as differences make changes harder to assess.'}
@@ -1996,31 +1997,31 @@ export default function ProgressPhotosScreen({ navigation, route }) {
                   {captureRoutes.map((route) => (
                     <TouchableOpacity
                       key={route.key}
-                      style={[styles.captureRouteCard, live.captureRouteCard, route.disabled && styles.captureRouteCardDisabled]}
+                      style={[styles.captureRouteCard, route.disabled && styles.captureRouteCardDisabled]}
                       onPress={() => onCaptureRoutePress(route)}
                       disabled={route.disabled}
                       accessibilityRole="button"
                       accessibilityState={{ disabled: !!route.disabled }}
                       accessibilityLabel={route.actionLabel}
                     >
-                      <View style={[styles.captureRouteIcon, live.captureRouteIcon]}>
+                      <View style={styles.captureRouteIcon}>
                         <Ionicons name={route.icon} size={20} color={route.disabled ? t.colors.textMuted : t.colors.primary} />
                       </View>
                       <View style={styles.captureRouteCopy}>
                         <View style={styles.captureRouteTopLine}>
-                          <Text style={[styles.captureRouteEyebrow, live.captureRouteEyebrow]}>{route.eyebrow}</Text>
+                          <Text style={styles.captureRouteEyebrow}>{route.eyebrow}</Text>
                           {route.recommended ? (
                             <Role role="detail" muted>{route.recommendationLabel || 'Recommended'}</Role>
                           ) : null}
                         </View>
-                        <Text style={[styles.captureRouteName, live.captureRouteName]}>{route.title}</Text>
-                        <Text style={[styles.captureRouteBody, live.captureRouteBody]}>{route.disabled ? route.disabledReason : route.body}</Text>
+                        <Text style={styles.captureRouteName}>{route.title}</Text>
+                        <Text style={styles.captureRouteBody}>{route.disabled ? route.disabledReason : route.body}</Text>
                         {route.steps?.length ? (
-                          <View style={[styles.captureRouteSteps, live.captureRouteSteps]}>
+                          <View style={styles.captureRouteSteps}>
                             {route.steps.map((step) => (
                               <View key={step} style={styles.captureRouteStep}>
-                                <View style={[styles.captureRouteStepDot, live.captureRouteStepDot]} />
-                                <Text style={[styles.captureRouteStepText, live.captureRouteStepText]}>{step}</Text>
+                                <View style={styles.captureRouteStepDot} />
+                                <Text style={styles.captureRouteStepText}>{step}</Text>
                               </View>
                             ))}
                           </View>
@@ -2080,11 +2081,11 @@ export default function ProgressPhotosScreen({ navigation, route }) {
         animationType={reduceMotion ? 'none' : 'slide'}
         onRequestClose={retakeScanReview}
       >
-        <SafeAreaView style={[styles.scanReviewSafe, live.scanReviewSafe]}>
-          <View style={[styles.scanReviewHeader, live.scanReviewHeader]}>
+        <SafeAreaView style={styles.scanReviewSafe}>
+          <View style={styles.scanReviewHeader}>
             <View style={styles.scanReviewTitleBlock}>
-              <Text style={[styles.scanReviewEyebrow, live.scanReviewEyebrow]}>Photo review</Text>
-              <Text style={[styles.scanReviewTitle, live.scanReviewTitle]}>
+              <Text style={styles.scanReviewEyebrow}>Photo review</Text>
+              <Text style={styles.scanReviewTitle}>
                 Check {POSE_LABEL[scanReview?.pose]?.toLowerCase() || 'this'} photo
               </Text>
             </View>
@@ -2098,7 +2099,7 @@ export default function ProgressPhotosScreen({ navigation, route }) {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            <View style={[styles.scanReviewImageWrap, live.scanReviewImageWrap]}>
+            <View style={styles.scanReviewImageWrap}>
               {scanReview?.saved?.uri ? (
                 <Image
                   source={{ uri: scanReview.saved.uri }}
@@ -2111,8 +2112,8 @@ export default function ProgressPhotosScreen({ navigation, route }) {
               ) : null}
             </View>
           </ScrollView>
-          <View style={[styles.scanReviewFooter, live.scanReviewFooter, { paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md) }]}>
-            <Text style={[styles.scanReviewCopy, live.scanReviewCopy]}>
+          <View style={[styles.scanReviewFooter, { paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md) }]}>
+            <Text style={styles.scanReviewCopy}>
               Use it if your whole body is visible, the photo is sharp, and the picture is upright.
             </Text>
             <ButtonPair
@@ -2150,7 +2151,7 @@ export default function ProgressPhotosScreen({ navigation, route }) {
           it takes a second tap meanwhile. */}
       {busy ? (
         <View
-          style={[styles.busyOverlay, live.busyOverlay]}
+          style={styles.busyOverlay}
           testID="progress-photos-busy"
           accessibilityViewIsModal
           accessibilityRole="progressbar"
@@ -2165,258 +2166,211 @@ export default function ProgressPhotosScreen({ navigation, route }) {
   );
 }
 
-const styles = StyleSheet.create({
-  sortRow: { flexDirection: 'row', gap: spacing.sm },
-  sortHalf: { flex: 1 },
-  safe: { flex: 1, backgroundColor: colors.background },
-  scanReviewSafe: { flex: 1, backgroundColor: colors.background },
-  scanReviewHeader: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  scanReviewTitleBlock: { gap: spacing.xxs },
-  scanReviewEyebrow: { ...type.caption, color: colors.primary },
-  scanReviewTitle: { ...type.title, color: colors.textPrimary },
-  scanReviewScroll: { flex: 1 },
-  scanReviewContent: {
-    flexGrow: 1,
-    paddingBottom: spacing.lg,
-  },
-  scanReviewImageWrap: {
-    marginHorizontal: spacing.lg,
-    marginVertical: spacing.md,
-    minHeight: 220,
-    maxHeight: 460,
-    aspectRatio: 3 / 4,
-    borderRadius: radius.md,
-    backgroundColor: colors.camera,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scanReviewImage: { width: '100%', height: '100%' },
-  scanReviewFooter: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    gap: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-    backgroundColor: colors.background,
-  },
-  scanReviewCopy: { ...type.bodySm, color: colors.textSecondary, lineHeight: 20 },
-  timelineList: { flex: 1 },
-  grid: { paddingBottom: spacing.xxl },
-  loadingSkeletonList: { gap: spacing.md, paddingTop: spacing.md },
-  // Sets sit on the page in hairline rows, in no box: a block's heading, then its content, a step apart.
-  page: { gap: pv.space.xl, paddingBottom: pv.space.lg },
-  section: { gap: pv.space.sm },
-  sectionAction: { alignSelf: 'flex-start' },
-  tiles: { rowGap: pv.space.sm },
-  tilesRow: { flexDirection: 'row', columnGap: pv.space.sm },
-  tileCell: { flex: 1, minWidth: 0, gap: pv.space.xs },
-  tile: { aspectRatio: 0.75, borderRadius: pv.round.panel, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  tileImage: { width: '100%', height: '100%' },
-  buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: pv.space.sm, rowGap: pv.space.sm },
-  buttonGrow: { flexGrow: 1, flexBasis: 160 },
-  shareCell: { minWidth: 100, flexShrink: 0 },
-  privacy: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.xs, alignSelf: 'flex-start', minHeight: pv.hit.min },
-  // The copy sits off its button by the panel inset, not the section gap (spacing pass, lead ruling 2026-12-23).
-  emptyCopy: { marginBottom: pv.space.xs },
-  controls: { gap: pv.space.sm },
-  dates: { flexDirection: 'row', flexWrap: 'wrap', columnGap: pv.space.sm },
-  monthHeader: { marginTop: pv.space.sm, marginBottom: pv.space.headingGap },
-  monthHeaderAfter: { marginTop: pv.space.sectionGap },
-  // One slice of a month's panel: the panel's 16 dp sides; the first and last slices carry its corners and its
-  // vertical inset (the rows draw their own in-panel hairlines between them).
-  setPanel: { ...panelSlice.side, paddingHorizontal: pv.space.lg },
-  setPanelFirst: { ...panelSlice.first, borderTopLeftRadius: pv.round.panel, borderTopRightRadius: pv.round.panel, paddingTop: pv.space.xs },
-  setPanelLast: { ...panelSlice.last, borderBottomLeftRadius: pv.round.panel, borderBottomRightRadius: pv.round.panel, paddingBottom: pv.space.xs },
-  busyOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.scrim,
-  },
-  captureRouteOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: colors.scrim,
-  },
-  captureRouteBackdrop: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  // The height cap lives HERE, not on the sheet: this is the direct child of
-  // the flex:1 overlay, so the percentage actually resolves. On the sheet
-  // (whose parent is auto-height) Yoga could not resolve '76%', the sheet
-  // grew past the screen and the top of the option list was cut off
-  // (founder device report 2026-07-13).
-  captureRouteSafe: {
-    justifyContent: 'flex-end',
-    paddingBottom: spacing.lg,
-    maxHeight: '76%',
-  },
-  captureRouteSheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    borderTopWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.md,
-    gap: spacing.md,
-    flexShrink: 1,
-    minHeight: 0,
-  },
-  captureRouteHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-  },
-  captureRouteTitle: { ...type.title, color: colors.textPrimary, flex: 1 },
-  captureRouteIntro: { ...type.bodySm, color: colors.textMuted, lineHeight: 20 },
-  captureRouteScroll: { flexShrink: 1, minHeight: 0 },
-  captureRouteList: { gap: spacing.sm, paddingBottom: spacing.xl },
-  captureRouteCard: {
-    minHeight: 68,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    padding: spacing.sm,
-  },
-  captureRouteCardDisabled: { opacity: 0.55 },
-  captureRouteIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primaryBg,
-  },
-  captureRouteCopy: { flex: 1, minWidth: 0, gap: spacing.xxs },
-  captureRouteTopLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    flexWrap: 'wrap',
-  },
-  captureRouteEyebrow: {
-    ...type.caption,
-    color: colors.primary,
-  },
-  captureRouteName: { ...type.label, color: colors.textPrimary },
-  captureRouteBody: { ...type.captionTight, color: colors.textSecondary },
-  captureRouteSteps: {
-    gap: spacing.xxs,
-    marginTop: spacing.xs,
-    paddingTop: spacing.xs,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
-  captureRouteStep: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.xs,
-  },
-  captureRouteStepDot: {
-    width: 5,
-    height: 5,
-    borderRadius: radius.full,
-    backgroundColor: colors.primaryFill,
-    marginTop: 7,
-    flexShrink: 0,
-  },
-  captureRouteStepText: { ...type.caption, color: colors.textSecondary, lineHeight: 18, flex: 1 },
-  scanDateBackdrop: {
-    flex: 1,
-    backgroundColor: colors.scrim,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-  },
-  scanDateSheet: {
-    width: '100%',
-    maxWidth: 420,
-    maxHeight: '86%',
-    backgroundColor: colors.surfaceElevated ?? colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.xl,
-  },
-  scanDateContent: { gap: spacing.md },
-  scanDateTitle: { ...type.bodyStrong, color: colors.textPrimary },
-  scanDateIntro: { ...type.bodySm, color: colors.textSecondary, lineHeight: 20 },
-  scanDateField: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.surface2,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-  },
-  scanDateValue: { ...type.bodyStrong, color: colors.textPrimary, flex: 1 },
-  scanDateActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-
-
-});
-
-// CP-10 batch G lane 1 (2026-07-11): the frozen `styles` block above stays
-// byte-identical. This mirrors ONLY the colour/type-bearing sub-properties
-// of the matching frozen style, at identical rest values, so the screen
-// carries no static island under a live theme toggle. Pure layout keys
-// (flex/padding/gap/margin/borderRadius/borderWidth/width/height, no token)
-// and fontWeight (not part of useTheme()'s shape) are correctly omitted.
-// Every ED-safety suppression gate (photoSuppressed/calm, fail-closed on a
-// read error), the scan-scoring pipeline and every write path are
-// untouched -- colours only.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    scanReviewSafe: { backgroundColor: t.colors.background },
-    scanReviewHeader: { paddingHorizontal: t.screenPadding, borderBottomColor: t.colors.border },
+function buildStyles(t) {
+  return StyleSheet.create({
+    sortRow: { flexDirection: 'row', gap: spacing.sm },
+    sortHalf: { flex: 1 },
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    scanReviewSafe: { flex: 1, backgroundColor: t.colors.background },
+    scanReviewHeader: {
+      paddingTop: spacing.md,
+      paddingBottom: spacing.sm,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      paddingHorizontal: t.screenPadding,
+      borderBottomColor: t.colors.border,
+    },
+    scanReviewTitleBlock: { gap: spacing.xxs },
     scanReviewEyebrow: { ...t.type.caption, color: t.colors.primary },
     scanReviewTitle: { ...t.type.title, color: t.colors.textPrimary },
-    scanReviewImageWrap: { marginHorizontal: t.screenPadding, backgroundColor: t.colors.camera },
-    scanReviewFooter: { paddingHorizontal: t.screenPadding, borderTopColor: t.colors.border, backgroundColor: t.colors.background },
-    scanReviewCopy: { ...t.type.bodySm, color: t.colors.textSecondary },
-    busyOverlay: { backgroundColor: t.colors.scrim },
-    captureRouteOverlay: { backgroundColor: t.colors.scrim },
-    captureRouteSheet: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    captureRouteTitle: { ...t.type.title, color: t.colors.textPrimary },
-    captureRouteIntro: { ...t.type.bodySm, color: t.colors.textMuted },
-    captureRouteCard: { borderColor: t.colors.borderSubtle, backgroundColor: t.colors.surface },
-    captureRouteIcon: { backgroundColor: t.colors.primaryBg },
+    scanReviewScroll: { flex: 1 },
+    scanReviewContent: {
+      flexGrow: 1,
+      paddingBottom: spacing.lg,
+    },
+    scanReviewImageWrap: {
+      marginVertical: spacing.md,
+      minHeight: 220,
+      maxHeight: 460,
+      aspectRatio: 3 / 4,
+      borderRadius: radius.md,
+      overflow: 'hidden',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginHorizontal: t.screenPadding,
+      backgroundColor: t.colors.camera,
+    },
+    scanReviewImage: { width: '100%', height: '100%' },
+    scanReviewFooter: {
+      paddingTop: spacing.md,
+      gap: spacing.md,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      paddingHorizontal: t.screenPadding,
+      borderTopColor: t.colors.border,
+      backgroundColor: t.colors.background,
+    },
+    scanReviewCopy: { lineHeight: 20, ...t.type.bodySm, color: t.colors.textSecondary },
+    timelineList: { flex: 1 },
+    grid: { paddingBottom: spacing.xxl },
+    loadingSkeletonList: { gap: spacing.md, paddingTop: spacing.md },
+    // Sets sit on the page in hairline rows, in no box: a block's heading, then its content, a step apart.
+    page: { gap: pv.space.xl, paddingBottom: pv.space.lg },
+    section: { gap: pv.space.sm },
+    sectionAction: { alignSelf: 'flex-start' },
+    tiles: { rowGap: pv.space.sm },
+    tilesRow: { flexDirection: 'row', columnGap: pv.space.sm },
+    tileCell: { flex: 1, minWidth: 0, gap: pv.space.xs },
+    tile: { aspectRatio: 0.75, borderRadius: pv.round.panel, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+    tileImage: { width: '100%', height: '100%' },
+    buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: pv.space.sm, rowGap: pv.space.sm },
+    buttonGrow: { flexGrow: 1, flexBasis: 160 },
+    shareCell: { minWidth: 100, flexShrink: 0 },
+    privacy: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.xs, alignSelf: 'flex-start', minHeight: pv.hit.min },
+    // The copy sits off its button by the panel inset, not the section gap (spacing pass, lead ruling 2026-12-23).
+    emptyCopy: { marginBottom: pv.space.xs },
+    controls: { gap: pv.space.sm },
+    dates: { flexDirection: 'row', flexWrap: 'wrap', columnGap: pv.space.sm },
+    monthHeader: { marginTop: pv.space.sm, marginBottom: pv.space.headingGap },
+    monthHeaderAfter: { marginTop: pv.space.sectionGap },
+    // One slice of a month's panel: the panel's 16 dp sides; the first and last slices carry its corners and its
+    // vertical inset (the rows draw their own in-panel hairlines between them).
+    setPanel: { ...panelSlice.side, paddingHorizontal: pv.space.lg },
+    setPanelFirst: { ...panelSlice.first, borderTopLeftRadius: pv.round.panel, borderTopRightRadius: pv.round.panel, paddingTop: pv.space.xs },
+    setPanelLast: { ...panelSlice.last, borderBottomLeftRadius: pv.round.panel, borderBottomRightRadius: pv.round.panel, paddingBottom: pv.space.xs },
+    busyOverlay: {
+      ...StyleSheet.absoluteFillObject,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.colors.scrim,
+    },
+    captureRouteOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: t.colors.scrim },
+    captureRouteBackdrop: {
+      ...StyleSheet.absoluteFillObject,
+    },
+    // The height cap lives HERE, not on the sheet: this is the direct child of
+    // the flex:1 overlay, so the percentage actually resolves. On the sheet
+    // (whose parent is auto-height) Yoga could not resolve '76%', the sheet
+    // grew past the screen and the top of the option list was cut off
+    // (founder device report 2026-07-13).
+    captureRouteSafe: {
+      justifyContent: 'flex-end',
+      paddingBottom: spacing.lg,
+      maxHeight: '76%',
+    },
+    captureRouteSheet: {
+      borderTopLeftRadius: radius.xl,
+      borderTopRightRadius: radius.xl,
+      borderTopWidth: 1,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.md,
+      paddingBottom: spacing.md,
+      gap: spacing.md,
+      flexShrink: 1,
+      minHeight: 0,
+      backgroundColor: t.colors.surface,
+      borderColor: t.colors.border,
+    },
+    captureRouteHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.md,
+    },
+    captureRouteTitle: { flex: 1, ...t.type.title, color: t.colors.textPrimary },
+    captureRouteIntro: { lineHeight: 20, ...t.type.bodySm, color: t.colors.textMuted },
+    captureRouteScroll: { flexShrink: 1, minHeight: 0 },
+    captureRouteList: { gap: spacing.sm, paddingBottom: spacing.xl },
+    captureRouteCard: {
+      minHeight: 68,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      borderWidth: 1,
+      borderRadius: radius.md,
+      padding: spacing.sm,
+      borderColor: t.colors.borderSubtle,
+      backgroundColor: t.colors.surface,
+    },
+    captureRouteCardDisabled: { opacity: 0.55 },
+    captureRouteIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: radius.full,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.colors.primaryBg,
+    },
+    captureRouteCopy: { flex: 1, minWidth: 0, gap: spacing.xxs },
+    captureRouteTopLine: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      flexWrap: 'wrap',
+    },
     captureRouteEyebrow: { ...t.type.caption, color: t.colors.primary },
     captureRouteName: { ...t.type.label, color: t.colors.textPrimary },
     captureRouteBody: { ...t.type.captionTight, color: t.colors.textSecondary },
-    captureRouteSteps: { borderTopColor: t.colors.border },
-    captureRouteStepDot: { backgroundColor: t.colors.primaryFill },
-    captureRouteStepText: { ...t.type.caption, color: t.colors.textSecondary },
-    scanDateBackdrop: { backgroundColor: t.colors.scrim },
-    scanDateSheet: { backgroundColor: t.colors.surfaceElevated ?? t.colors.surface, borderColor: t.colors.border },
+    captureRouteSteps: {
+      gap: spacing.xxs,
+      marginTop: spacing.xs,
+      paddingTop: spacing.xs,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: t.colors.border,
+    },
+    captureRouteStep: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.xs,
+    },
+    captureRouteStepDot: {
+      width: 5,
+      height: 5,
+      borderRadius: radius.full,
+      marginTop: 7,
+      flexShrink: 0,
+      backgroundColor: t.colors.primaryFill,
+    },
+    captureRouteStepText: { lineHeight: 18, flex: 1, ...t.type.caption, color: t.colors.textSecondary },
+    scanDateBackdrop: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.xl,
+      backgroundColor: t.colors.scrim,
+    },
+    scanDateSheet: {
+      width: '100%',
+      maxWidth: 420,
+      maxHeight: '86%',
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      padding: spacing.xl,
+      backgroundColor: t.colors.surfaceElevated ?? t.colors.surface,
+      borderColor: t.colors.border,
+    },
+    scanDateContent: { gap: spacing.md },
     scanDateTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    scanDateIntro: { ...t.type.bodySm, color: t.colors.textSecondary },
-    scanDateField: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    scanDateValue: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    scanDateIntro: { lineHeight: 20, ...t.type.bodySm, color: t.colors.textSecondary },
+    scanDateField: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.md,
+      backgroundColor: t.colors.surface2,
+      borderColor: t.colors.border,
+    },
+    scanDateValue: { flex: 1, ...t.type.bodyStrong, color: t.colors.textPrimary },
+    scanDateActions: {
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+      gap: spacing.sm,
+      marginTop: spacing.sm,
+    },
 
 
-  };
+  });
 }
+
 

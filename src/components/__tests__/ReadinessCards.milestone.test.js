@@ -254,7 +254,7 @@ describe('source guard: no trophy, medal, gold or amber is left in the milestone
   test('the milestone line is ink text, in the live theme', () => {
     expect(SRC).not.toMatch(/colors\.gold/);
     expect(SRC).not.toMatch(/milestoneCard|milestoneBar|milestoneUnlocked|milestoneNext/);
-    expect(SRC).toMatch(/milestoneLine: \{ \.\.\.type\.bodySm, color: colors\.textSecondary \}/);
+    expect(SRC).toMatch(/milestoneLine: \{ \.\.\.t\.type\.bodySm, color: t\.colors\.textSecondary \}/);
     expect(SRC).toMatch(/milestoneLine: \{ \.\.\.t\.type\.bodySm, color: t\.colors\.textSecondary \}/);
   });
 });

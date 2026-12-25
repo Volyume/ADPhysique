@@ -137,7 +137,7 @@ test('camera overlay has a compact short-screen layout path', () => {
   // theme (src/hooks/useTheme.js), so this Text's style prop moved from the
   // frozen `styles.countdownHint` alone to `[styles.countdownHint,
   // live.countdownHint]` -- the pinned layout/copy is unchanged.
-  expect(SOURCE).toMatch(/!\s*compactOverlay \? <Text style=\{\[styles\.countdownHint, live\.countdownHint\]\}>Step into the frame<\/Text> : null/);
+  expect(SOURCE).toMatch(/!\s*compactOverlay \? <Text style=\{styles\.countdownHint\}>Step into the frame<\/Text> : null/);
   expect(SOURCE).toMatch(/key: 'strong'/);
   expect(SOURCE).toMatch(/\$\{preset\.label\} overlay strength/);
   expect(SOURCE).toMatch(/useSafeAreaInsets/);
@@ -149,9 +149,9 @@ test('camera overlay has a compact short-screen layout path', () => {
 
 test('camera micro-copy uses bundled Inter roles without synthetic bold', () => {
   expect(SOURCE).not.toMatch(/fontWeight,\s*\n\s*iconSize/);
-  expect(SOURCE).toMatch(/modeChip: \{\s*\.\.\.type\.label,/);
-  expect(SOURCE).toMatch(/opacityPresetText: \{\s*\.\.\.type\.label,/);
-  expect(SOURCE).toMatch(/timerChipText: \{\s*\.\.\.type\.label,/);
+  expect(SOURCE).toMatch(/modeChip: \{\s*\.\.\.t\.type\.label,/);
+  expect(SOURCE).toMatch(/opacityPresetText: \{\s*\.\.\.t\.type\.label,/);
+  expect(SOURCE).toMatch(/timerChipText: \{\s*\.\.\.t\.type\.label,/);
   expect(SOURCE).not.toMatch(/modeChip: \{[\s\S]*fontWeight: fontWeight\.bold/);
   expect(SOURCE).not.toMatch(/opacityPresetText: \{[\s\S]*fontWeight: fontWeight\.bold/);
   expect(SOURCE).not.toMatch(/timerChipText: \{[\s\S]*fontWeight: fontWeight\.bold/);

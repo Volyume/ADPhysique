@@ -3,10 +3,11 @@ import Text from './Text';
 import Icon from './Icon';
 import Press from './Press';
 import Button from './Button';
-import { colors, spacing, radius, type, withAlpha, alpha, redesignTokens, circle } from '../styles/theme';
+import { spacing, radius, withAlpha, alpha, redesignTokens, circle } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import useGlyphScale from '../hooks/useGlyphScale';
 import { designRole } from '../styles/designRole';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 /**
  * Shared empty-state component used across screens.
@@ -88,12 +89,9 @@ export default function EmptyState({
   // Design round 3 (2026-12-20, X-031): the page's single action is the kit PRIMARY (a not-set-up page, "Set up coaching"), not the outline.
   primary = false,
 }) {
-  // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-  // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
-  // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
   const glyph = useGlyphScale();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   if (t.redesign) {
     // LOC-742 Step 2 (kit EmptyBlock): a page title, one plain muted line and
     // one main button, left-aligned on the page: no icon tile, no card, no
@@ -128,9 +126,8 @@ export default function EmptyState({
     <View
       style={[
         styles.card,
-        live.card,
         compact && styles.cardCompact,
-        ghost && [styles.cardGhost, live.cardGhost],
+        ghost && styles.cardGhost,
       ]}
     >
       {ghost && onDismiss && (
@@ -144,15 +141,15 @@ export default function EmptyState({
         </Press>
       )}
 
-      <View style={[styles.iconWrap, live.iconWrap, compact && styles.iconWrapCompact, ghost && [styles.iconWrapGhost, live.iconWrapGhost]]}>
+      <View style={[styles.iconWrap, compact && styles.iconWrapCompact, ghost && styles.iconWrapGhost]}>
         <Icon name={icon} role={compact ? 'control' : 'feature'} color={ghost ? t.colors.textMuted : t.colors.primary} />
       </View>
 
       {!!title && (
-        <Text style={[styles.title, live.title, ghost && [styles.titleGhost, live.titleGhost]]}>{title}</Text>
+        <Text style={[styles.title, ghost && styles.titleGhost]}>{title}</Text>
       )}
       {!!text && (
-        <Text style={[styles.text, live.text]}>{text}</Text>
+        <Text style={styles.text}>{text}</Text>
       )}
 
       {/* D1 sweep (f): the CTAs are the shared Button primitive, so empty
@@ -168,82 +165,55 @@ export default function EmptyState({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    // radius.lg, not md: Card's own docblock records the 2026-07-09 fix (A-1)
-    // that moved the card radius to lg precisely so two different corner radii
-    // never sit side by side on one screen. EmptyState was missed by that
-    // sweep and kept md, so on every screen that shows an empty state beside
-    // a Card the two boxes had visibly different corners.
-    borderRadius: radius.lg,
-    padding: spacing.xxl,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderSubtle,
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  cardCompact: { padding: spacing.lg },
-  cardGhost: {
-    backgroundColor: 'transparent',
-    borderStyle: 'dashed',
-    borderColor: colors.borderSubtle,
-    opacity: 0.75,
-  },
-  dismiss: { position: 'absolute', top: spacing.md, right: spacing.md, padding: spacing.xxs },
-  iconWrap: {
-    width: 52,
-    height: 52,
-    borderRadius: circle(52),
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primaryBg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: withAlpha(colors.primary, alpha.edge),
-  },
-  iconWrapCompact: { width: 44, height: 44 },
-  iconWrapGhost: {
-    backgroundColor: colors.surface2,
-    borderColor: colors.borderSubtle,
-  },
-  title: {
-    ...type.title,
-    color: colors.textPrimary,
-    textAlign: 'center',
-  },
-  titleGhost: { color: colors.textMuted },
-  text: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-    textAlign: 'center',
-  },
-  actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs, flexWrap: 'wrap', justifyContent: 'center' },
-  designWrap: { paddingTop: spacing.md, alignItems: 'flex-start' },
-  designWrapCompact: { paddingTop: spacing.sm },
-  designText: { marginTop: 8 },
-  // A column, not a wrapping row: at the largest text size a long label ("Share my consistency") held its
-  // one-line width and ran past the page edge (clip check, LOC-871); a column lets it wrap inside the page.
-  designActions: { alignItems: 'flex-start', gap: spacing.sm, marginTop: spacing.lg },
-  designActionsStretch: { alignSelf: 'stretch', alignItems: 'stretch' },
-  designDismiss: { alignSelf: 'flex-end', minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-});
-
-// CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-// override for the frozen `styles` block above, same "frozen base + live
-// override" pattern as WorkoutSummaryScreen.js's buildLiveStyles -- the
-// component calls `const t = useTheme(); const live = buildLiveStyles(t);`
-// and appends `live.KEY` after `styles.KEY` in each style array. Only
-// mirrors the colour-bearing sub-properties of the matching frozen style, at
-// identical rest values; cardCompact/iconWrapCompact/dismiss/actions have no
-// colour tokens, so there is nothing to unfreeze for them.
-function buildLiveStyles(t) {
-  return {
-    card: { backgroundColor: t.colors.surface, borderColor: t.colors.borderSubtle },
-    cardGhost: { borderColor: t.colors.borderSubtle },
-    iconWrap: { backgroundColor: t.colors.primaryBg, borderColor: withAlpha(t.colors.primary, alpha.edge) },
+function buildStyles(t) {
+  return StyleSheet.create({
+    card: {
+      // radius.lg, not md: Card's own docblock records the 2026-07-09 fix (A-1)
+      // that moved the card radius to lg precisely so two different corner radii
+      // never sit side by side on one screen. EmptyState was missed by that
+      // sweep and kept md, so on every screen that shows an empty state beside
+      // a Card the two boxes had visibly different corners.
+      borderRadius: radius.lg,
+      padding: spacing.xxl,
+      borderWidth: StyleSheet.hairlineWidth,
+      alignItems: 'center',
+      gap: spacing.md,
+      backgroundColor: t.colors.surface,
+      borderColor: t.colors.borderSubtle,
+    },
+    cardCompact: { padding: spacing.lg },
+    cardGhost: {
+      backgroundColor: 'transparent',
+      borderStyle: 'dashed',
+      opacity: 0.75,
+      borderColor: t.colors.borderSubtle,
+    },
+    dismiss: { position: 'absolute', top: spacing.md, right: spacing.md, padding: spacing.xxs },
+    iconWrap: {
+      width: 52,
+      height: 52,
+      borderRadius: circle(52),
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: StyleSheet.hairlineWidth,
+      backgroundColor: t.colors.primaryBg,
+      borderColor: withAlpha(t.colors.primary, alpha.edge),
+    },
+    iconWrapCompact: { width: 44, height: 44 },
     iconWrapGhost: { backgroundColor: t.colors.surface2, borderColor: t.colors.borderSubtle },
-    title: { ...t.type.title, color: t.colors.textPrimary },
+    title: { textAlign: 'center', ...t.type.title, color: t.colors.textPrimary },
     titleGhost: { color: t.colors.textMuted },
-    text: { ...t.type.bodySm, color: t.colors.textSecondary },
-  };
+    text: { textAlign: 'center', ...t.type.bodySm, color: t.colors.textSecondary },
+    actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs, flexWrap: 'wrap', justifyContent: 'center' },
+    designWrap: { paddingTop: spacing.md, alignItems: 'flex-start' },
+    designWrapCompact: { paddingTop: spacing.sm },
+    designText: { marginTop: 8 },
+    // A column, not a wrapping row: at the largest text size a long label ("Share my consistency") held its
+    // one-line width and ran past the page edge (clip check, LOC-871); a column lets it wrap inside the page.
+    designActions: { alignItems: 'flex-start', gap: spacing.sm, marginTop: spacing.lg },
+    designActionsStretch: { alignSelf: 'stretch', alignItems: 'stretch' },
+    designDismiss: { alignSelf: 'flex-end', minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  });
 }
+
+

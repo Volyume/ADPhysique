@@ -41,7 +41,7 @@ import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { colors, fontSize, fontWeight, spacing, radius, withAlpha, alpha, type, motion, fontFamily } from '../styles/theme';
+import { fontWeight, spacing, radius, withAlpha, alpha, motion, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { useBodySide } from './Page';
 import { useToast } from './Toast';
@@ -66,6 +66,7 @@ import {
   formatShareScanRange,
   orderPair,
 } from '../lib/shareCard/beforeAfterParams';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 export {
   buildBeforeAfterParams,
@@ -124,7 +125,7 @@ export default function BeforeAfterShareSheet({
   visible, onClose, photos = [], hideScanRange = false,
 }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   // The page token for the content's sides, so it shares the header's edge (LOC-975, D12).
   const side = useBodySide();
   const toast = useToast();
@@ -498,24 +499,24 @@ export default function BeforeAfterShareSheet({
   const busy = sharing || savingToGallery;
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <ModalHeader title="Private share image" onClose={onClose} />
 
       <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: side }]}>
-        <Text style={[styles.subtitle, live.subtitle]}>One composed image. No raw photo files. You choose share or save.</Text>
+        <Text style={styles.subtitle}>One composed image. No raw photo files. You choose share or save.</Text>
 
-        <View style={[styles.privacyReceipt, live.privacyReceipt]}>
+        <View style={styles.privacyReceipt}>
           <View style={styles.receiptRow}>
             <Ionicons name="image-outline" size={16} color={t.colors.primary} />
-            <Text style={[styles.receiptText, live.receiptText]}>Exports one composed PNG, not your raw photos.</Text>
+            <Text style={styles.receiptText}>Exports one composed PNG, not your raw photos.</Text>
           </View>
           <View style={styles.receiptRow}>
             <Ionicons name="lock-closed-outline" size={16} color={t.colors.primary} />
-            <Text style={[styles.receiptText, live.receiptText]}>Nothing leaves the device until you tap Share or Save.</Text>
+            <Text style={styles.receiptText}>Nothing leaves the device until you tap Share or Save.</Text>
           </View>
           <View style={styles.receiptRow}>
             <Ionicons name="shield-checkmark-outline" size={16} color={t.colors.primary} />
-            <Text style={[styles.receiptText, live.receiptText]}>Names, notes, measurements and your photo library never appear.</Text>
+            <Text style={styles.receiptText}>Names, notes, measurements and your photo library never appear.</Text>
           </View>
         </View>
 
@@ -537,22 +538,22 @@ export default function BeforeAfterShareSheet({
                 >
                   <Image
                     source={{ uri: item.uri }}
-                    style={[styles.thumb, live.thumb, on && [styles.thumbOn, live.thumbOn]]}
+                    style={[styles.thumb, on && styles.thumbOn]}
                     contentFit="cover"
                     recyclingKey={item.name}
                     transition={reduceMotion ? 0 : motion.state}
                   />
                   {on ? (
-                    <View pointerEvents="none" style={[styles.thumbCheck, live.thumbCheck]}>
+                    <View pointerEvents="none" style={styles.thumbCheck}>
                       <Ionicons name="checkmark-circle" size={20} color={t.colors.primary} />
                     </View>
                   ) : null}
-                  {range ? <Text style={[styles.thumbRange, live.thumbRange]} numberOfLines={1}>{range}</Text> : null}
+                  {range ? <Text style={styles.thumbRange} numberOfLines={1}>{range}</Text> : null}
                 </TouchableOpacity>
               );
             })}
           </ScrollView>
-          <Text style={[styles.hint, live.hint]}>
+          <Text style={styles.hint}>
             {pairReady
               ? `Ready with two ${usingScans ? 'scans' : 'photos'}.`
               : `Choose two ${usingScans ? 'scans' : 'photos'} for the image.`}
@@ -562,7 +563,7 @@ export default function BeforeAfterShareSheet({
         {/* Format presets: square 1:1 (default), portrait 4:5, story 9:16. */}
         <View style={styles.section}>
           <SectionLabel>Format</SectionLabel>
-          <View style={[styles.segmentRow, live.segmentRow]}>
+          <View style={styles.segmentRow}>
             <SegmentBtn label="Square" active={aspect === 'square'} onPress={() => setAspect('square')} icon="square-outline" />
             <SegmentBtn label="Portrait" active={aspect === 'portrait'} onPress={() => setAspect('portrait')} icon="crop-outline" />
             <SegmentBtn label="Story" active={aspect === 'story'} onPress={() => setAspect('story')} icon="phone-portrait-outline" />
@@ -584,9 +585,9 @@ export default function BeforeAfterShareSheet({
               // EP-17/UI-05: a permanent failure (a deleted/corrupt photo
               // that won't decode, or a render/encode fault) gets a compact
               // error card with Retry, never an endless spinner.
-              <View style={[styles.previewPlaceholder, live.previewPlaceholder, styles.previewErrorBox, { width: previewW, height: previewH }]}>
+              <View style={[styles.previewPlaceholder, styles.previewErrorBox, { width: previewW, height: previewH }]}>
                 <Ionicons name="alert-circle-outline" size={24} color={t.colors.textMuted} />
-                <Text style={[styles.previewErrorText, live.previewErrorText]}>
+                <Text style={styles.previewErrorText}>
                   Could not build the preview. Try again, or choose a different photo above.
                 </Text>
                 <Button
@@ -599,8 +600,8 @@ export default function BeforeAfterShareSheet({
                 />
               </View>
             ) : (
-              <View style={[styles.previewPlaceholder, live.previewPlaceholder, { width: previewW, height: previewH }]}>
-                {previewStatus === 'loading' ? <ActivityIndicator color={t.colors.primary} /> : <Text style={[styles.hint, live.hint]}>Choose two photos</Text>}
+              <View style={[styles.previewPlaceholder, { width: previewW, height: previewH }]}>
+                {previewStatus === 'loading' ? <ActivityIndicator color={t.colors.primary} /> : <Text style={styles.hint}>Choose two photos</Text>}
               </View>
             )}
           </View>
@@ -609,9 +610,9 @@ export default function BeforeAfterShareSheet({
         {/* Weight toggle: explicit opt-in per export, bounded by the suppression
             withhold above. */}
         <View style={styles.section}>
-          <View style={[styles.togglesCard, live.togglesCard]}>
-            <View style={[styles.toggleRow, live.toggleRow, styles.toggleRowLast]}>
-              <Text style={[styles.toggleLabel, live.toggleLabel]}>Include weight on this export</Text>
+          <View style={styles.togglesCard}>
+            <View style={[styles.toggleRow, styles.toggleRowLast]}>
+              <Text style={styles.toggleLabel}>Include weight on this export</Text>
               <Switch
                 accessibilityLabel="Include weight on this export"
                 value={showWeight}
@@ -621,21 +622,21 @@ export default function BeforeAfterShareSheet({
               />
             </View>
           </View>
-          <View style={[styles.exportReceipt, live.exportReceipt]}>
+          <View style={styles.exportReceipt}>
             <View style={styles.exportReceiptCol}>
-              <Text style={[styles.exportReceiptTitle, live.exportReceiptTitle]}>Included</Text>
-              <Text style={[styles.exportReceiptLine, live.exportReceiptLine]}>Two selected photos</Text>
-              <Text style={[styles.exportReceiptLine, live.exportReceiptLine]}>Dates and elapsed time</Text>
-              <Text style={[styles.exportReceiptLine, live.exportReceiptLine]}>Weight: {showWeight ? 'included' : 'off'}</Text>
+              <Text style={styles.exportReceiptTitle}>Included</Text>
+              <Text style={styles.exportReceiptLine}>Two selected photos</Text>
+              <Text style={styles.exportReceiptLine}>Dates and elapsed time</Text>
+              <Text style={styles.exportReceiptLine}>Weight: {showWeight ? 'included' : 'off'}</Text>
             </View>
             <View style={styles.exportReceiptCol}>
-              <Text style={[styles.exportReceiptTitle, live.exportReceiptTitle]}>Kept private</Text>
-              <Text style={[styles.exportReceiptLine, live.exportReceiptLine]}>Raw photo files</Text>
-              <Text style={[styles.exportReceiptLine, live.exportReceiptLine]}>Name, notes and measurements</Text>
-              <Text style={[styles.exportReceiptLine, live.exportReceiptLine]}>Your photo library</Text>
+              <Text style={styles.exportReceiptTitle}>Kept private</Text>
+              <Text style={styles.exportReceiptLine}>Raw photo files</Text>
+              <Text style={styles.exportReceiptLine}>Name, notes and measurements</Text>
+              <Text style={styles.exportReceiptLine}>Your photo library</Text>
             </View>
           </View>
-          <Text style={[styles.privacyNote, live.privacyNote]}>
+          <Text style={styles.privacyNote}>
             The exported file is a single composed image. It includes only the two photos, dates, weights only if you switch them on, and elapsed time. Your name, measurements and private notes are never included.
           </Text>
         </View>
@@ -675,154 +676,136 @@ export default function BeforeAfterShareSheet({
 
 function SegmentBtn({ label, active, onPress, icon }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   return (
     <TouchableOpacity
-      style={[styles.segment, active && [styles.segmentActive, live.segmentActive]]}
+      style={[styles.segment, active && styles.segmentActive]}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
       accessibilityLabel={label}
     >
       <Ionicons name={icon} size={15} color={active ? t.colors.primary : t.colors.textMuted} />
-      <Text style={[styles.segmentText, live.segmentText, active && [styles.segmentTextActive, live.segmentTextActive]]}>{label}</Text>
+      <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{label}</Text>
     </TouchableOpacity>
   );
 }
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  subtitle: { ...type.caption, color: colors.textMuted, lineHeight: 18 },
-  content: { paddingVertical: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl },
-  privacyReceipt: {
-    gap: spacing.sm,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    padding: spacing.md,
-  },
-  receiptRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  receiptText: { ...type.caption, color: colors.textPrimary, lineHeight: 18, flex: 1 },
-  section: { gap: spacing.md },
-  stripRow: { gap: spacing.sm, paddingVertical: spacing.xs, paddingRight: spacing.lg },
-  thumb: {
-    width: 72, height: 72, borderRadius: radius.md,
-    borderWidth: 2, borderColor: 'transparent', backgroundColor: colors.surface,
-  },
-  thumbOn: { borderColor: colors.primary },
-  thumbCheck: {
-    position: 'absolute', top: spacing.xxs, right: spacing.xxs,
-    backgroundColor: colors.background, borderRadius: radius.full,
-  },
-  thumbRange: {
-    width: 72,
-    marginTop: spacing.xxs,
-    ...type.captionTight,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-  hint: { ...type.bodySm, color: colors.textMuted },
-  segmentRow: {
-    flexDirection: 'row', gap: spacing.xs,
-    backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.xs,
-    borderWidth: 1, borderColor: colors.border,
-  },
-  segment: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: spacing.xs, paddingVertical: spacing.sm, borderRadius: radius.sm,
-  },
-  segmentActive: { backgroundColor: colors.surface3 },
-  segmentText: { fontSize: fontSize.sm, color: colors.textMuted, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  segmentTextActive: { color: colors.textPrimary },
-  previewOuter: { alignSelf: 'center' },
-  previewPlaceholder: {
-    alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.surface, borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.border,
-  },
-  // EP-17/UI-05: the compact error card shown in place of an endlessly
-  // spinning preview when the two-photo card can't be built.
-  previewErrorBox: { gap: spacing.sm, padding: spacing.md },
-  previewErrorText: { ...type.bodySm, color: colors.textSecondary, textAlign: 'center' },
-  togglesCard: {
-    backgroundColor: colors.surface, borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.border, overflow: 'hidden',
-  },
-  toggleRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
-    borderBottomWidth: 1, borderBottomColor: colors.borderSubtle,
-  },
-  toggleRowLast: { borderBottomWidth: 0 },
-  toggleLabel: { fontSize: fontSize.sm, color: colors.textPrimary },
-  exportReceipt: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-  },
-  exportReceiptCol: { flexGrow: 1, flexBasis: '48%', minWidth: 136, gap: spacing.xxs },
-  exportReceiptTitle: { ...type.caption, color: colors.primary },
-  exportReceiptLine: { ...type.captionTight, color: colors.textPrimary, lineHeight: 17 },
-  privacyNote: { ...type.captionTight, color: colors.textMuted },
-  galleryBtn: { marginTop: spacing.md },
-});
-
-// CP-10 stage 4 (theming, Skia/chart consumers, 2026-07-10): buildLiveStyles
-// is the shared "frozen base + live override" map for this file's two
-// function-component scopes (BeforeAfterShareSheet, SegmentBtn) -- each
-// calls `const t = useTheme(); const live = useMemo(() => buildLiveStyles(t),
-// [t]);` and appends `live.KEY` after `styles.KEY` in every style array,
-// same pattern as WorkoutSummaryScreen.js's buildLiveStyles. This covers
-// ONLY the sheet's own UI chrome (the visible RN controls: header, receipt
-// cards, thumbnails, toggle, preview frame). The Skia `drawShareCard`
-// composite pipeline this sheet drives (renderCardBase64/buildParams, both
-// above) is explicitly OUT OF SCOPE per CP-10 plan section 2.2 -- the
-// exported card renders in the brand's fixed dark palette regardless of the
-// in-app theme (export/screenshot consistency), so none of its params are
-// touched here. Every key below mirrors only the colour/fontSize sub-
-// properties of the matching frozen style, at identical rest values;
-// fontWeight is theme-invariant (not part of useTheme()'s returned `t`), so
-// segmentText's/toggleLabel's fontWeight stays the static import, untouched.
-// `content`, `receiptRow`, `section`, `stripRow`, `previewOuter`,
-// `exportReceiptCol`, `galleryBtn` have no colour/fontSize
-// tokens at all, so they stay untouched with no `live.*` entry. The header
-// chrome itself is the shared ModalHeader component now (D1 sweep), not a
-// local style pair.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    subtitle: { ...t.type.caption, color: t.colors.textMuted },
-    privacyReceipt: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    receiptText: { ...t.type.caption, color: t.colors.textPrimary },
-    thumb: { backgroundColor: t.colors.surface },
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    subtitle: { lineHeight: 18, ...t.type.caption, color: t.colors.textMuted },
+    content: { paddingVertical: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl },
+    privacyReceipt: {
+      gap: spacing.sm,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      padding: spacing.md,
+      backgroundColor: t.colors.surface,
+      borderColor: t.colors.border,
+    },
+    receiptRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.sm,
+    },
+    receiptText: { lineHeight: 18, flex: 1, ...t.type.caption, color: t.colors.textPrimary },
+    section: { gap: spacing.md },
+    stripRow: { gap: spacing.sm, paddingVertical: spacing.xs, paddingRight: spacing.lg },
+    thumb: {
+      width: 72,
+      height: 72,
+      borderRadius: radius.md,
+      borderWidth: 2,
+      borderColor: 'transparent',
+      backgroundColor: t.colors.surface,
+    },
     thumbOn: { borderColor: t.colors.primary },
-    thumbCheck: { backgroundColor: t.colors.background },
-    thumbRange: { ...t.type.captionTight, color: t.colors.textMuted },
+    thumbCheck: {
+      position: 'absolute',
+      top: spacing.xxs,
+      right: spacing.xxs,
+      borderRadius: radius.full,
+      backgroundColor: t.colors.background,
+    },
+    thumbRange: {
+      width: 72,
+      marginTop: spacing.xxs,
+      textAlign: 'center',
+      ...t.type.captionTight,
+      color: t.colors.textMuted,
+    },
     hint: { ...t.type.bodySm, color: t.colors.textMuted },
-    segmentRow: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
+    segmentRow: {
+      flexDirection: 'row',
+      gap: spacing.xs,
+      borderRadius: radius.md,
+      padding: spacing.xs,
+      borderWidth: 1,
+      backgroundColor: t.colors.surface,
+      borderColor: t.colors.border,
+    },
+    segment: {
+      flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+      gap: spacing.xs, paddingVertical: spacing.sm, borderRadius: radius.sm,
+    },
     segmentActive: { backgroundColor: t.colors.surface3 },
-    segmentText: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
+    segmentText: {
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      fontSize: t.fontSize.sm,
+      color: t.colors.textMuted,
+    },
     segmentTextActive: { color: t.colors.textPrimary },
-    previewPlaceholder: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    previewErrorText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    togglesCard: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    toggleRow: { borderBottomColor: t.colors.borderSubtle },
+    previewOuter: { alignSelf: 'center' },
+    previewPlaceholder: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      backgroundColor: t.colors.surface,
+      borderColor: t.colors.border,
+    },
+    // EP-17/UI-05: the compact error card shown in place of an endlessly
+    // spinning preview when the two-photo card can't be built.
+    previewErrorBox: { gap: spacing.sm, padding: spacing.md },
+    previewErrorText: { textAlign: 'center', ...t.type.bodySm, color: t.colors.textSecondary },
+    togglesCard: {
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      overflow: 'hidden',
+      backgroundColor: t.colors.surface,
+      borderColor: t.colors.border,
+    },
+    toggleRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
+      borderBottomWidth: 1,
+      borderBottomColor: t.colors.borderSubtle,
+    },
+    toggleRowLast: { borderBottomWidth: 0 },
     toggleLabel: { fontSize: t.fontSize.sm, color: t.colors.textPrimary },
-    exportReceipt: { borderColor: t.colors.border, backgroundColor: t.colors.surface },
+    exportReceipt: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+      borderWidth: 1,
+      borderRadius: radius.lg,
+      padding: spacing.md,
+      borderColor: t.colors.border,
+      backgroundColor: t.colors.surface,
+    },
+    exportReceiptCol: { flexGrow: 1, flexBasis: '48%', minWidth: 136, gap: spacing.xxs },
     exportReceiptTitle: { ...t.type.caption, color: t.colors.primary },
-    exportReceiptLine: { ...t.type.captionTight, color: t.colors.textPrimary },
+    exportReceiptLine: { lineHeight: 17, ...t.type.captionTight, color: t.colors.textPrimary },
     privacyNote: { ...t.type.captionTight, color: t.colors.textMuted },
-  };
+    galleryBtn: { marginTop: spacing.md },
+  });
 }
+
+

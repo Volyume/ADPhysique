@@ -121,6 +121,7 @@ import {
 import { cameraTipFor } from '../lib/clips/cameraTips';
 import { cueFor, pickLenses, PULSE_MS, END_PULSE_GAP_MS } from '../lib/clips/cues';
 import { playCueBeep } from '../lib/restSound';
+import { themedStyles, useThemedStyles } from '../hooks/useThemedStyles';
 
 // expo-camera is a native module (config plugin). Lazy-require at module load
 // like ProgressGhostCapture, so a stale or rebuild-pending binary takes the
@@ -168,6 +169,7 @@ const STOP_ASK_EVERY_MS = 300;
 function ValueControl({
   caption, value, onPress, disabled, accessibilityLabel, testID, captionStyle, valueStyle, style,
 }) {
+  const styles = useThemedStyles(buildStyles);
   return (
     <Pressable
       onPress={onPress}
@@ -895,7 +897,7 @@ export default function ClipCameraScreen({ navigation, route }) {
   }, []);
 
   // ── Render ─────────────────────────────────────────────────────────────────
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const isRecording = phase === 'recording';
   const idle = phase === 'ready';
   // R2-6: at large text the two setting pills take a row of their own above the shutter (hooks/useStackAtLargeText).
@@ -913,8 +915,8 @@ export default function ClipCameraScreen({ navigation, route }) {
       disabled={!idle}
       accessibilityLabel={leadInA11yLabel(leadIn)}
       testID="clip-camera-leadin"
-      captionStyle={live.caption}
-      valueStyle={live.value}
+      captionStyle={styles.caption}
+      valueStyle={styles.value}
       style={stackPills ? styles.pillFill : null}
     />
   );
@@ -926,8 +928,8 @@ export default function ClipCameraScreen({ navigation, route }) {
       disabled={!idle}
       accessibilityLabel={lengthA11yLabel(lengthSec)}
       testID="clip-camera-length"
-      captionStyle={live.caption}
-      valueStyle={live.value}
+      captionStyle={styles.caption}
+      valueStyle={styles.value}
       style={stackPills ? styles.pillFill : null}
     />
   );
@@ -956,7 +958,7 @@ export default function ClipCameraScreen({ navigation, route }) {
   if (denied) {
     return (
       <View style={[styles.root, styles.deniedRoot]} testID="clip-camera-denied">
-        <Text style={[styles.deniedText, live.hint]} testID="clip-camera-denied-text">{CLIP_STRINGS.permissionDenied}</Text>
+        <Text style={[styles.deniedText, styles.hint]} testID="clip-camera-denied-text">{CLIP_STRINGS.permissionDenied}</Text>
         <Pressable
           onPress={() => { closedRef.current = true; navigation.goBack(); }}
           style={styles.deniedBack}
@@ -964,7 +966,7 @@ export default function ClipCameraScreen({ navigation, route }) {
           accessibilityLabel={CLIP_STRINGS.permissionBack}
           testID="clip-camera-denied-back"
         >
-          <Text style={[styles.deniedBackText, live.value]} maxFontSizeMultiplier={fontScaleCaps.control}>{CLIP_STRINGS.permissionBack}</Text>
+          <Text style={[styles.deniedBackText, styles.value]} maxFontSizeMultiplier={fontScaleCaps.control}>{CLIP_STRINGS.permissionBack}</Text>
         </Pressable>
       </View>
     );
@@ -1027,8 +1029,8 @@ export default function ClipCameraScreen({ navigation, route }) {
           limitMs={recording.limitMs}
           reduceMotion={!!reduceMotion}
           topOffset={topOffset}
-          clockStyle={live.clock}
-          recStyle={live.rec}
+          clockStyle={styles.clock}
+          recStyle={styles.rec}
         />
       ) : null}
 
@@ -1069,8 +1071,8 @@ export default function ClipCameraScreen({ navigation, route }) {
               disabled={!idle}
               accessibilityLabel={guidesA11yLabel(guides)}
               testID="clip-camera-guides-control"
-              captionStyle={live.caption}
-              valueStyle={live.value}
+              captionStyle={styles.caption}
+              valueStyle={styles.value}
             />
             {/* Addendum 13 (A): the cues, on the camera itself, because the
                 person is standing at the propped phone. */}
@@ -1081,8 +1083,8 @@ export default function ClipCameraScreen({ navigation, route }) {
               disabled={!idle}
               accessibilityLabel={cuesA11yLabel(cues)}
               testID="clip-camera-cues"
-              captionStyle={live.caption}
-              valueStyle={live.value}
+              captionStyle={styles.caption}
+              valueStyle={styles.value}
             />
             {showView ? (
               <ValueControl
@@ -1092,8 +1094,8 @@ export default function ClipCameraScreen({ navigation, route }) {
                 disabled={!idle}
                 accessibilityLabel={wideView ? CLIP_STRINGS.viewWideA11y : CLIP_STRINGS.viewNormalA11y}
                 testID="clip-camera-view"
-                captionStyle={live.caption}
-                valueStyle={live.value}
+                captionStyle={styles.caption}
+                valueStyle={styles.value}
               />
             ) : null}
           </View>
@@ -1103,7 +1105,7 @@ export default function ClipCameraScreen({ navigation, route }) {
       {idle && ready ? (
         <View style={styles.pill} pointerEvents="none">
           <Text
-            style={[styles.hint, live.hint]}
+            style={styles.hint}
             maxFontSizeMultiplier={fontScaleCaps.control}
             testID="clip-camera-setup"
           >
@@ -1117,7 +1119,7 @@ export default function ClipCameraScreen({ navigation, route }) {
         <View style={styles.countdownWrap} pointerEvents="none">
           <View style={styles.countdownDisc}>
             <Text
-              style={[styles.countdown, live.countdown]}
+              style={styles.countdown}
               maxFontSizeMultiplier={fontScaleCaps.numeral}
               accessibilityLiveRegion="polite"
               testID="clip-camera-countdown"
@@ -1127,7 +1129,7 @@ export default function ClipCameraScreen({ navigation, route }) {
           </View>
           <View style={styles.pill}>
             <Text
-              style={[styles.hint, live.hint]}
+              style={styles.hint}
               maxFontSizeMultiplier={fontScaleCaps.control}
               testID="clip-camera-countdown-caption"
             >
@@ -1144,7 +1146,7 @@ export default function ClipCameraScreen({ navigation, route }) {
         {/* One action per line, on a pill above the button. */}
         <View style={styles.pill}>
           <Text
-            style={[styles.hint, live.hint]}
+            style={styles.hint}
             maxFontSizeMultiplier={fontScaleCaps.control}
             testID="clip-camera-hint"
           >
@@ -1156,7 +1158,7 @@ export default function ClipCameraScreen({ navigation, route }) {
           </Text>
           {!isRecording && !counting && phase !== 'saving' ? (
             <Text
-              style={[styles.hintSub, live.hintSub]}
+              style={styles.hintSub}
               maxFontSizeMultiplier={fontScaleCaps.control}
               testID="clip-camera-hint-sub"
             >
@@ -1243,121 +1245,114 @@ const SHADOW = {
   textShadowRadius: SHADOW_RADIUS,
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: CAM.camera },
-  deniedRoot: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl, gap: spacing.lg },
-  deniedText: { color: CAM.textPrimary, textAlign: 'center' },
-  deniedBack: {
-    minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, paddingHorizontal: spacing.xl,
-    alignItems: 'center', justifyContent: 'center', borderRadius: radius.md,
-    borderWidth: 1, borderColor: CAM.textPrimary,
-  },
-  deniedBackText: { color: CAM.textPrimary },
-  // The top stack lays out in normal flow (bar, chips, tip) so nothing can
-  // collide at large text.
-  topStack: { position: 'absolute', left: spacing.xs, right: spacing.xs, alignItems: 'center', gap: spacing.sm },
-  topBar: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center' },
-  topSpacer: { flex: 1 },
-  topControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  scrimTop: { position: 'absolute', top: 0, left: 0, right: 0, height: SCRIM_TOP_HEIGHT },
-  scrimBottom: { position: 'absolute', bottom: 0, left: 0, right: 0, height: SCRIM_BOTTOM_HEIGHT },
-  // The dark glass pill every text group sits on.
-  pill: {
-    alignItems: 'center',
-    maxWidth: '100%',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.xl,
-    backgroundColor: CAM.pill,
-  },
-  screenPulse: { ...StyleSheet.absoluteFillObject, backgroundColor: withAlpha(CAM.textPrimary, alpha.half) },
-  glyph: { width: GLYPH, height: GLYPH, alignItems: 'center', justifyContent: 'center' },
-  dimmed: { opacity: alpha.strong },
-  shadow: SHADOW,
-  countdownWrap: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.md,
-  },
-  countdownDisc: {
-    width: COUNTDOWN_DISC,
-    height: COUNTDOWN_DISC,
-    borderRadius: circle(COUNTDOWN_DISC),
-    backgroundColor: CAM.disc,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  countdown: {
-    color: CAM.textPrimary,
-    textAlign: 'center',
-    textShadowColor: withAlpha(CAM.camera, alpha.half),
-    textShadowOffset: { width: 0, height: COUNTDOWN_SHADOW_OFFSET_Y },
-    textShadowRadius: COUNTDOWN_SHADOW_RADIUS,
-  },
-  bottomBar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  controlsRow: {
-    alignSelf: 'stretch',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // Equal halves either side of the shutter; each pill fills its half up to an equal 8 dp outer margin and a 4 dp gap to the shutter (16 dp would wrap "Countdown 3 s" at 360).
-  slot: { flex: 1 },
-  slotStart: { alignItems: 'stretch', paddingLeft: spacing.sm, paddingRight: spacing.xs },
-  slotEnd: { alignItems: 'stretch', paddingRight: spacing.sm, paddingLeft: spacing.xs },
-  // Large text: the two pills in a row of their own, equal width, 16 dp outer margins.
-  pillsRow: { alignSelf: 'stretch', flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg },
-  pillFill: { flex: 1, paddingHorizontal: spacing.sm },
-  recordRing: {
-    width: RECORD_SIZE,
-    height: RECORD_SIZE,
-    borderRadius: circle(RECORD_SIZE),
-    borderWidth: RECORD_BORDER,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  recordDot: { width: RECORD_SIZE - RECORD_DOT_INSET, height: RECORD_SIZE - RECORD_DOT_INSET, borderRadius: circle(RECORD_SIZE - RECORD_DOT_INSET) },
-  stopSquare: { width: STOP_SQUARE_SIZE, height: STOP_SQUARE_SIZE, borderRadius: radius.md },
-  valueControl: {
-    minWidth: GLYPH,
-    minHeight: GLYPH,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    columnGap: spacing.xs,
-    // Design round 3 (2026-12-20, X-050): a tighter side padding and a control that never shrinks below its content, so "Countdown 3 s" is one line at 360.
-    paddingHorizontal: spacing.xs,
-    paddingVertical: spacing.xs,
-    borderRadius: redesignTokens.round.button,
-    borderWidth: 1,
-    borderColor: withAlpha(CAM.textPrimary, alpha.mid),
-    backgroundColor: CAM.pill,
-  },
-  valueControlText: { flexShrink: 1, textAlign: 'center' },
-  hint: { ...SHADOW, color: CAM.textPrimary, textAlign: 'center' },
-  hintSub: { ...SHADOW, color: CAM.textPrimary, textAlign: 'center' },
-});
+function buildStyles(t) {
+  return StyleSheet.create({
+    root: { flex: 1, backgroundColor: CAM.camera },
+    deniedRoot: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl, gap: spacing.lg },
+    deniedText: { color: CAM.textPrimary, textAlign: 'center' },
+    deniedBack: {
+      minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, paddingHorizontal: spacing.xl,
+      alignItems: 'center', justifyContent: 'center', borderRadius: radius.md,
+      borderWidth: 1, borderColor: CAM.textPrimary,
+    },
+    deniedBackText: { color: CAM.textPrimary },
+    // The top stack lays out in normal flow (bar, chips, tip) so nothing can
+    // collide at large text.
+    topStack: { position: 'absolute', left: spacing.xs, right: spacing.xs, alignItems: 'center', gap: spacing.sm },
+    topBar: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center' },
+    topSpacer: { flex: 1 },
+    topControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, flexWrap: 'wrap' },
+    scrimTop: { position: 'absolute', top: 0, left: 0, right: 0, height: SCRIM_TOP_HEIGHT },
+    scrimBottom: { position: 'absolute', bottom: 0, left: 0, right: 0, height: SCRIM_BOTTOM_HEIGHT },
+    // The dark glass pill every text group sits on.
+    pill: {
+      alignItems: 'center',
+      maxWidth: '100%',
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.xl,
+      backgroundColor: CAM.pill,
+    },
+    screenPulse: { ...StyleSheet.absoluteFillObject, backgroundColor: withAlpha(CAM.textPrimary, alpha.half) },
+    glyph: { width: GLYPH, height: GLYPH, alignItems: 'center', justifyContent: 'center' },
+    dimmed: { opacity: alpha.strong },
+    shadow: SHADOW,
+    countdownWrap: {
+      ...StyleSheet.absoluteFillObject,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.md,
+    },
+    countdownDisc: {
+      width: COUNTDOWN_DISC,
+      height: COUNTDOWN_DISC,
+      borderRadius: circle(COUNTDOWN_DISC),
+      backgroundColor: CAM.disc,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    countdown: {
+      color: CAM.textPrimary,
+      textAlign: 'center',
+      textShadowColor: withAlpha(CAM.camera, alpha.half),
+      textShadowOffset: { width: 0, height: COUNTDOWN_SHADOW_OFFSET_Y },
+      textShadowRadius: COUNTDOWN_SHADOW_RADIUS,
+      ...t.type.num('hero'),
+    },
+    bottomBar: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    controlsRow: {
+      alignSelf: 'stretch',
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    // Equal halves either side of the shutter; each pill fills its half up to an equal 8 dp outer margin and a 4 dp gap to the shutter (16 dp would wrap "Countdown 3 s" at 360).
+    slot: { flex: 1 },
+    slotStart: { alignItems: 'stretch', paddingLeft: spacing.sm, paddingRight: spacing.xs },
+    slotEnd: { alignItems: 'stretch', paddingRight: spacing.sm, paddingLeft: spacing.xs },
+    // Large text: the two pills in a row of their own, equal width, 16 dp outer margins.
+    pillsRow: { alignSelf: 'stretch', flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg },
+    pillFill: { flex: 1, paddingHorizontal: spacing.sm },
+    recordRing: {
+      width: RECORD_SIZE,
+      height: RECORD_SIZE,
+      borderRadius: circle(RECORD_SIZE),
+      borderWidth: RECORD_BORDER,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    recordDot: { width: RECORD_SIZE - RECORD_DOT_INSET, height: RECORD_SIZE - RECORD_DOT_INSET, borderRadius: circle(RECORD_SIZE - RECORD_DOT_INSET) },
+    stopSquare: { width: STOP_SQUARE_SIZE, height: STOP_SQUARE_SIZE, borderRadius: radius.md },
+    valueControl: {
+      minWidth: GLYPH,
+      minHeight: GLYPH,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      columnGap: spacing.xs,
+      // Design round 3 (2026-12-20, X-050): a tighter side padding and a control that never shrinks below its content, so "Countdown 3 s" is one line at 360.
+      paddingHorizontal: spacing.xs,
+      paddingVertical: spacing.xs,
+      borderRadius: redesignTokens.round.button,
+      borderWidth: 1,
+      borderColor: withAlpha(CAM.textPrimary, alpha.mid),
+      backgroundColor: CAM.pill,
+    },
+    valueControlText: { flexShrink: 1, textAlign: 'center' },
+    hint: { ...SHADOW, color: CAM.textPrimary, textAlign: 'center', ...t.type.w('bodyStrong', 'semibold') },
+    hintSub: { ...SHADOW, color: CAM.textPrimary, textAlign: 'center', ...t.type.label },
 
-// The type follows the live scale (Larger text); the colours are the
-// viewfinder's fixed ink, so only the type roles are mirrored here.
-function buildLiveStyles(t) {
-  // Minimum sizes on the picture (founder report 2026-10-19): captions 13,
-  // hints at body size (16, above the 15 floor), the clock 17 and bold. All
-  // white; the grey secondary ink is never used on the video.
-  return {
     clock: { ...t.type.w(t.type.num('title'), 'bold') },
     rec: { ...t.type.w('label', 'bold') },
-    countdown: { ...t.type.num('hero') },
     caption: { ...t.type.label, color: CAM.textPrimary, ...SHADOW },
     value: { ...t.type.w('label', 'bold'), color: CAM.textPrimary, ...SHADOW },
-    hint: { ...t.type.w('bodyStrong', 'semibold') },
-    hintSub: { ...t.type.label },
-  };
+  });
 }
+
+

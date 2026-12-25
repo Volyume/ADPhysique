@@ -10,7 +10,7 @@ import { planHeadingName } from '../lib/planDisplay';
 import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { colors, fontSize, spacing, radius, redesignTokens } from '../styles/theme';
+import { spacing, radius, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import ScreenHeader from '../components/ScreenHeader';
 import { SkeletonPage, AttentionLine } from '../components/States';
@@ -96,6 +96,7 @@ import { logError, logInfo } from '../lib/errorLog';
 import * as haptics from '../lib/haptics';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import { DOT_JOIN, NBSP, joinDot } from '../lib/format';
+import { themedStyles, useThemedStyles } from '../hooks/useThemedStyles';
 
 // Design round 6 (V6-003 / V5-016, 2026-12-20): a saved workout's auto-title ("Barbell Bench Press & Barbell Row (Bent Over)")
 // wrapped to leave "Over)" alone on its last line. The bracketed qualifier, and the last two words of a title without one,
@@ -134,6 +135,7 @@ const DELETE_UNDO_MS = 8000;
 function CompactPlanRow({
   plan, meta, onPress, onLongPress, onOptions, onSetActive, archived = false, first = false,
 }) {
+  const styles = useThemedStyles(buildStyles);
   const t = useTheme();
   const name = planHeadingName(plan.name);
   return (
@@ -194,7 +196,7 @@ export default function PlansScreen({ navigation, route }) {
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js). Memoised
   // because this screen renders plan/folder/template lists via .map.
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const pageSide = usePageSide();
   // The y of the Manage programme section, so "Switch programme" in the programme options can bring the list into view.
   const manageYRef = useRef(0);
@@ -1552,7 +1554,7 @@ export default function PlansScreen({ navigation, route }) {
   ));
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={[styles.content, { paddingHorizontal: pageSide }, tabRootContentStyle(t)]}
@@ -2008,31 +2010,31 @@ export default function PlansScreen({ navigation, route }) {
         onClose={() => setSeedReceipt(null)}
         accessibilityLabel="What changed in your next block"
       >
-        <Text style={[styles.receiptTitle, live.receiptTitle]}>Your next block is set</Text>
+        <Text style={styles.receiptTitle}>Your next block is set</Text>
         {/* RA-2 (D96, Review A): "Here is what your last block changed"
             above zero changed rows was a false note. */}
-        <Text style={[styles.receiptSub, live.receiptSub]}>
+        <Text style={styles.receiptSub}>
           {(seedReceipt?.changed?.length ?? 0) > 0
             ? 'Same workouts. Here is what your last block changed.'
             : 'Same workouts. No targets moved this time.'}
         </Text>
         {(seedReceipt?.changed ?? []).map((row) => (
           <View key={row.muscle} style={styles.receiptRow}>
-            <Text style={[styles.receiptRowTitle, live.receiptRowTitle]}>
+            <Text style={styles.receiptRowTitle}>
               {row.label}: {row.change}
             </Text>
             {row.rationale ? (
-              <Text style={[styles.receiptRowBody, live.receiptRowBody]}>{row.rationale}</Text>
+              <Text style={styles.receiptRowBody}>{row.rationale}</Text>
             ) : null}
           </View>
         ))}
         {seedReceipt?.moreChanged > 0 ? (
-          <Text style={[styles.receiptRowBody, live.receiptRowBody]}>
+          <Text style={styles.receiptRowBody}>
             Plus {seedReceipt.moreChanged} more muscle group{seedReceipt.moreChanged === 1 ? '' : 's'} that moved.
           </Text>
         ) : null}
         {seedReceipt?.heldLine ? (
-          <Text style={[styles.receiptRowBody, live.receiptRowBody]}>{seedReceipt.heldLine}</Text>
+          <Text style={styles.receiptRowBody}>{seedReceipt.heldLine}</Text>
         ) : null}
         <Button
           variant="secondary"
@@ -2058,16 +2060,16 @@ export default function PlansScreen({ navigation, route }) {
         accessibilityLabel="Your next block"
         scroll
       >
-        <Text style={[styles.receiptTitle, live.receiptTitle]}>Your next block</Text>
+        <Text style={styles.receiptTitle}>Your next block</Text>
         {blockReview?.verdictCopy ? (
           <>
-            <Text style={[styles.receiptRowTitle, live.receiptRowTitle]}>
+            <Text style={styles.receiptRowTitle}>
               {blockReview.verdictCopy.title}
             </Text>
-            <Text style={[styles.receiptSub, live.receiptSub]}>{blockReview.verdictCopy.body}</Text>
+            <Text style={styles.receiptSub}>{blockReview.verdictCopy.body}</Text>
           </>
         ) : (
-          <Text style={[styles.receiptSub, live.receiptSub]}>
+          <Text style={styles.receiptSub}>
             Here is what your next block would look like. Nothing changes until you confirm.
           </Text>
         )}
@@ -2076,15 +2078,15 @@ export default function PlansScreen({ navigation, route }) {
             it is named with its reason rather than left as the remainder. */}
         {(blockReview?.receipt?.stays?.length ?? 0) > 0 ? (
           <View style={styles.receiptRow}>
-            <Text style={[styles.receiptRowTitle, live.receiptRowTitle]}>What stays</Text>
+            <Text style={styles.receiptRowTitle}>What stays</Text>
             {blockReview.receipt.stays.slice(0, 6).map((l, i) => (
-              <Text key={`rv-stay-${l.exerciseId ?? l.exerciseName}-${i}`} style={[styles.receiptRowBody, live.receiptRowBody]}>
+              <Text key={`rv-stay-${l.exerciseId ?? l.exerciseName}-${i}`} style={styles.receiptRowBody}>
                 {l.exerciseName}{l.why ? `${DOT_JOIN}${l.why}` : ''}
                 {l.prescriptionCopy ? ` ${l.prescriptionCopy}` : ''}
               </Text>
             ))}
             {blockReview.receipt.stays.length > 6 ? (
-              <Text style={[styles.receiptRowBody, live.receiptRowBody]}>
+              <Text style={styles.receiptRowBody}>
                 Plus {blockReview.receipt.stays.length - 6} more staying as they are.
               </Text>
             ) : null}
@@ -2094,9 +2096,9 @@ export default function PlansScreen({ navigation, route }) {
         {/* WHAT CHANGES, and why. */}
         {(blockReview?.receipt?.changes?.length ?? 0) > 0 ? (
           <View style={styles.receiptRow}>
-            <Text style={[styles.receiptRowTitle, live.receiptRowTitle]}>What changes</Text>
+            <Text style={styles.receiptRowTitle}>What changes</Text>
             {blockReview.receipt.changes.map((l, i) => (
-              <Text key={`rv-chg-${l.exerciseId ?? l.exerciseName}-${i}`} style={[styles.receiptRowBody, live.receiptRowBody]}>
+              <Text key={`rv-chg-${l.exerciseId ?? l.exerciseName}-${i}`} style={styles.receiptRowBody}>
                 {l.previousExerciseName ? `${l.previousExerciseName} to ` : ''}{l.exerciseName}
                 {l.why ? `${DOT_JOIN}${l.why}` : ''}
               </Text>
@@ -2106,9 +2108,9 @@ export default function PlansScreen({ navigation, route }) {
 
         {(blockReview?.receipt?.added?.length ?? 0) > 0 ? (
           <View style={styles.receiptRow}>
-            <Text style={[styles.receiptRowTitle, live.receiptRowTitle]}>New in your plan</Text>
+            <Text style={styles.receiptRowTitle}>New in your plan</Text>
             {blockReview.receipt.added.map((l, i) => (
-              <Text key={`rv-new-${l.exerciseId ?? l.exerciseName}-${i}`} style={[styles.receiptRowBody, live.receiptRowBody]}>
+              <Text key={`rv-new-${l.exerciseId ?? l.exerciseName}-${i}`} style={styles.receiptRowBody}>
                 {l.exerciseName}{l.why ? `${DOT_JOIN}${l.why}` : ''}
               </Text>
             ))}
@@ -2122,9 +2124,9 @@ export default function PlansScreen({ navigation, route }) {
             exercise's ID (R5-3): names are not unique. */}
         {(blockReview?.receipt?.noLongerIn?.length ?? 0) > 0 ? (
           <View style={styles.receiptRow}>
-            <Text style={[styles.receiptRowTitle, live.receiptRowTitle]}>No longer in your plan</Text>
+            <Text style={styles.receiptRowTitle}>No longer in your plan</Text>
             {blockReview.receipt.noLongerIn.map((l, i) => (
-              <Text key={`rv-gone-${l.previousExerciseId ?? i}`} style={[styles.receiptRowBody, live.receiptRowBody]}>
+              <Text key={`rv-gone-${l.previousExerciseId ?? i}`} style={styles.receiptRowBody}>
                 {l.exerciseName}{l.why ? `${DOT_JOIN}${l.why}` : ''}
               </Text>
             ))}
@@ -2134,14 +2136,14 @@ export default function PlansScreen({ navigation, route }) {
         {/* VOLUME. The same numbers the activation seeds. */}
         {(blockReview?.volume?.changed?.length ?? 0) > 0 ? (
           <View style={styles.receiptRow}>
-            <Text style={[styles.receiptRowTitle, live.receiptRowTitle]}>Your set targets</Text>
+            <Text style={styles.receiptRowTitle}>Your set targets</Text>
             {blockReview.volume.changed.map((row) => (
-              <Text key={`rv-vol-${row.muscle}`} style={[styles.receiptRowBody, live.receiptRowBody]}>
+              <Text key={`rv-vol-${row.muscle}`} style={styles.receiptRowBody}>
                 {row.label}: {row.change}
               </Text>
             ))}
             {blockReview.volume.heldLine ? (
-              <Text style={[styles.receiptRowBody, live.receiptRowBody]}>{blockReview.volume.heldLine}</Text>
+              <Text style={styles.receiptRowBody}>{blockReview.volume.heldLine}</Text>
             ) : null}
           </View>
         ) : null}
@@ -2149,7 +2151,7 @@ export default function PlansScreen({ navigation, route }) {
         {blockReview
           && blockReview.exerciseChanges === 0
           && blockReview.prescriptionChanges === 0 ? (
-          <Text style={[styles.receiptRowBody, live.receiptRowBody]}>
+          <Text style={styles.receiptRowBody}>
             Your workouts stay exactly as they are. Only your set targets move.
           </Text>
         ) : null}
@@ -2157,7 +2159,7 @@ export default function PlansScreen({ navigation, route }) {
         {blockReview
           && blockReview.exerciseChanges === 0
           && blockReview.prescriptionChanges > 0 ? (
-            <Text style={[styles.receiptRowBody, live.receiptRowBody]}>
+            <Text style={styles.receiptRowBody}>
               Your exercises stay. The rep target changes shown above will be applied.
             </Text>
           ) : null}
@@ -2196,12 +2198,12 @@ export default function PlansScreen({ navigation, route }) {
         keyboardAvoiding
         accessibilityLabel="Folder name"
       >
-        <Text style={[styles.folderSheetTitle, live.folderSheetTitle]}>
+        <Text style={styles.folderSheetTitle}>
           {folderPrompt?.mode === 'rename' ? 'Rename folder' : 'New folder'}
         </Text>
         <TextField
           fieldStyle={styles.folderInputField}
-          inputStyle={[styles.folderInput, live.folderInput]}
+          inputStyle={styles.folderInput}
           value={folderName}
           onChangeText={(v) => { setFolderName(v); setFolderError(null); }}
           error={folderError}
@@ -2240,70 +2242,53 @@ export default function PlansScreen({ navigation, route }) {
   );
 }
 
-const styles = StyleSheet.create({
-  heroPanel: { borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, padding: spacing.lg, gap: spacing.sm },
-  safe: { flex: 1, backgroundColor: colors.background },
-  // The side padding comes from the page token (usePageSide), set where the scroller is drawn.
-  content: { paddingBottom: redesignTokens.space.tabBottom },
-  // Everything under the title: the one title-to-first-block gap, then one section gap between sections.
-  body: { marginTop: redesignTokens.space.tabTitleToContent - redesignTokens.space.eyebrowRowInset, gap: redesignTokens.space.sectionGap },
-  section: { gap: redesignTokens.space.headingGap },
-  headingAfterBlock: { marginTop: redesignTokens.space.sectionGap - redesignTokens.space.headingGap },
-  buttonStack: { gap: redesignTokens.space.sm, marginTop: spacing.sm },
-  weekRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md, rowGap: spacing.xs },
+function buildStyles(t) {
+  return StyleSheet.create({
+    heroPanel: { borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, padding: spacing.lg, gap: spacing.sm },
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    // The side padding comes from the page token (usePageSide), set where the scroller is drawn.
+    content: { paddingBottom: redesignTokens.space.tabBottom },
+    // Everything under the title: the one title-to-first-block gap, then one section gap between sections.
+    body: { marginTop: redesignTokens.space.tabTitleToContent - redesignTokens.space.eyebrowRowInset, gap: redesignTokens.space.sectionGap },
+    section: { gap: redesignTokens.space.headingGap },
+    headingAfterBlock: { marginTop: redesignTokens.space.sectionGap - redesignTokens.space.headingGap },
+    buttonStack: { gap: redesignTokens.space.sm, marginTop: spacing.sm },
+    weekRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md, rowGap: spacing.xs },
 
-  // Previous and archived plans, listed in place under their Manage rows (hairline rows, no box).
-  planList: { paddingLeft: spacing.lg },
-  folderHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52 },
-  folderPress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
-  folderName: { flex: 1 },
-  // The word "Options" (it was three dots, which said nothing of what they open): never shrinks, 48 tall, and the
-  // name beside it gives way first.
-  moreControl: { minWidth: 48, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', columnGap: spacing.xs, flexShrink: 0 },
-  compactRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  compactRowFirst: { borderTopWidth: 0 },
-  // A hugging Button aligns itself to the top of a row (alignSelf flex-start), so it is centred in its own 48 tall box,
-  // on the row's one centre line with the name and "Options".
-  setActive: { minHeight: 48, justifyContent: 'center', flexShrink: 0 },
-  // The name takes the row's free width with the count under it: beside it, the count and the two controls starved it.
-  compactRowPress: { flex: 1, minWidth: 0, justifyContent: 'center', minHeight: 48, paddingVertical: spacing.xs },
-  compactRowName: { alignSelf: 'stretch' },
+    // Previous and archived plans, listed in place under their Manage rows (hairline rows, no box).
+    planList: { paddingLeft: spacing.lg },
+    folderHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52 },
+    folderPress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
+    folderName: { flex: 1 },
+    // The word "Options" (it was three dots, which said nothing of what they open): never shrinks, 48 tall, and the
+    // name beside it gives way first.
+    moreControl: { minWidth: 48, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', columnGap: spacing.xs, flexShrink: 0 },
+    compactRow: {
+      flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52,
+      borderTopWidth: StyleSheet.hairlineWidth,
+    },
+    compactRowFirst: { borderTopWidth: 0 },
+    // A hugging Button aligns itself to the top of a row (alignSelf flex-start), so it is centred in its own 48 tall box,
+    // on the row's one centre line with the name and "Options".
+    setActive: { minHeight: 48, justifyContent: 'center', flexShrink: 0 },
+    // The name takes the row's free width with the count under it: beside it, the count and the two controls starved it.
+    compactRowPress: { flex: 1, minWidth: 0, justifyContent: 'center', minHeight: 48, paddingVertical: spacing.xs },
+    compactRowName: { alignSelf: 'stretch' },
 
-  // The sheets that open from Train (receipt, next-block review, folder name).
-  // Type and colour come from the approved roles in buildLiveStyles (LOC-1117); these carry layout only.
-  folderSheetTitle: {},
-  receiptTitle: { marginBottom: spacing.xs },
-  receiptSub: { marginBottom: spacing.lg },
-  receiptRow: { marginBottom: spacing.md, gap: spacing.xs },
-  receiptRowTitle: {},
-  receiptRowBody: { marginBottom: spacing.sm },
-  folderInputField: { borderRadius: radius.md },
-  folderInput: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    fontSize: fontSize.md,
-  },
-  folderSheetActions: {
-    flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: spacing.sm,
-  },
-});
-
-// CP-10 batch G (2026-07-11): the frozen `styles` block above carries layout and tokens at rest. This mirrors ONLY
-// the colour/type-bearing sub-properties of the matching frozen style (the sheets that open from Train), so the
-// screen carries no static island under a live theme toggle. LOC-864 retired the plan card, advisor card, volume
-// strip and recent-session card styles with the layouts they drew; the rows now take their type and colour from
-// the shared roles.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    folderSheetTitle: designRole('labelStrong', t.colors.textPrimary).style,
-    receiptTitle: designRole('sheetTitle', t.colors.textPrimary).style,
-    receiptSub: designRole('sub', t.colors.textMuted).style,
-    receiptRowTitle: designRole('labelStrong', t.colors.textPrimary).style,
-    receiptRowBody: designRole('sub', t.colors.textSecondary).style,
-    folderInput: { fontSize: t.fontSize.md },
-  };
+    // The sheets that open from Train (receipt, next-block review, folder name).
+    // Type and colour come from the approved roles (LOC-1117); these carry layout only.
+    folderSheetTitle: { ...designRole('labelStrong', t.colors.textPrimary).style },
+    receiptTitle: { marginBottom: spacing.xs, ...designRole('sheetTitle', t.colors.textPrimary).style },
+    receiptSub: { marginBottom: spacing.lg, ...designRole('sub', t.colors.textMuted).style },
+    receiptRow: { marginBottom: spacing.md, gap: spacing.xs },
+    receiptRowTitle: { ...designRole('labelStrong', t.colors.textPrimary).style },
+    receiptRowBody: { marginBottom: spacing.sm, ...designRole('sub', t.colors.textSecondary).style },
+    folderInputField: { borderRadius: radius.md },
+    folderInput: { paddingHorizontal: spacing.md, paddingVertical: spacing.md, fontSize: t.fontSize.md },
+    folderSheetActions: {
+      flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: spacing.sm,
+    },
+  });
 }
+
+

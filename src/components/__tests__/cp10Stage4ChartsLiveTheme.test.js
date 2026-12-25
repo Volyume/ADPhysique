@@ -115,15 +115,15 @@ describe('CP-10 stage 4: VolyumeChart flips live, no remount', () => {
   // style array, and `live` is a useMemo keyed on `t` (so a theme change
   // recomputes it) -- the identical mechanism the SVG half's test above
   // proves end-to-end via an actual render.
-  test('tooltip chrome (frozen StyleSheet + buildLiveStyles override) is wired the same way', () => {
+  test('tooltip chrome (one buildStyles(t) sheet) is wired the same way', () => {
     const SOURCE = require('fs').readFileSync(
       require('path').join(__dirname, '..', 'VolyumeChart.js'),
       'utf8',
     );
-    expect(SOURCE).toMatch(/style=\{\[styles\.tooltip, live\.tooltip,/);
-    expect(SOURCE).toMatch(/style=\{\[styles\.tooltipTitle, live\.tooltipTitle\]/);
-    expect(SOURCE).toMatch(/style=\{\[styles\.tooltipSub, live\.tooltipSub\]/);
-    expect(SOURCE).toMatch(/const live = useMemo\(\(\) => buildLiveStyles\(t\), \[t\]\);/);
-    expect(SOURCE).toMatch(/function buildLiveStyles\(t\) \{/);
+    expect(SOURCE).toMatch(/style=\{\[styles\.tooltip,/);
+    expect(SOURCE).toMatch(/style=\{styles\.tooltipTitle\}/);
+    expect(SOURCE).toMatch(/style=\{styles\.tooltipSub\}/);
+    expect(SOURCE).toMatch(/const styles = themedStyles\(buildStyles, t\);/);
+    expect(SOURCE).toMatch(/function buildStyles\(t\) \{/);
   });
 });

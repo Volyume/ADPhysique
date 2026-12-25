@@ -3,7 +3,7 @@ import { View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, spacing, type, redesignTokens } from '../styles/theme';
+import { spacing, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { currentTabName } from '../hooks/useReturnToTab';
@@ -27,6 +27,7 @@ import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { buildPlanWeekSummary } from '../lib/progress/planWeek';
 import { RECOVERY_STATE, recoveryStateCard } from '../lib/recoveryState';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 /**
  * What the block card says about the week, from the programme position and the
@@ -106,7 +107,7 @@ export default function ConsistencyScreen({ navigation }) {
   // ScrollView), so an unmemoised call matches AddCustomFoodScreen's own
   // precedent (batch D).
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const unit = units === 'lbs' ? 'lbs' : 'kg';
 
   // The plan-week object: the programme's count and next session, and the seven
@@ -167,7 +168,7 @@ export default function ConsistencyScreen({ navigation }) {
   );
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <PageHeader><BackHeader title="Consistency" /></PageHeader>
       <ScrollView
         contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]}
@@ -248,7 +249,7 @@ export default function ConsistencyScreen({ navigation }) {
                     explanation stays one tap away in the (i). */}
                 {sessionsLine ? (
                   <View style={styles.labelRow}>
-                    <Text style={[styles.sessionsLine, live.sessionsLine]}>{sessionsLine}</Text>
+                    <Text style={styles.sessionsLine}>{sessionsLine}</Text>
                     <InfoTooltip text="The typical length of the workouts you finished this week and in the five weeks before it, as your workout timer recorded them." />
                   </View>
                 ) : null}
@@ -310,12 +311,12 @@ export default function ConsistencyScreen({ navigation }) {
           <Card style={styles.deloadBanner}>
             <Ionicons name="moon-outline" size={18} color={t.colors.textSecondary} />
             <View style={{ flex: 1 }}>
-              <Text style={[styles.deloadTitle, live.deloadTitle]}>Signs of building fatigue</Text>
+              <Text style={styles.deloadTitle}>Signs of building fatigue</Text>
               {(Array.isArray(deloadAlert.reasons) && deloadAlert.reasons.length > 0
                 ? deloadAlert.reasons
                 : ['Your recent workouts show signs that fatigue is building up.']
               ).map((reason) => (
-                <Text key={reason} style={[styles.deloadSub, live.deloadSub]}>{withFullStop(reason)}</Text>
+                <Text key={reason} style={styles.deloadSub}>{withFullStop(reason)}</Text>
               ))}
             </View>
             <InfoTooltip text={
@@ -341,36 +342,23 @@ export default function ConsistencyScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
-  safe:    { flex: 1, backgroundColor: colors.background },
-  // Design pass round 2 (2026-12-19): one gap between sibling sections, one between a heading and its panel.
-  content: { padding: spacing.lg, gap: redesignTokens.space.sectionGap, paddingBottom: spacing.xxxl },
-  section: { gap: redesignTokens.space.headingGap },
-  subSection: { marginTop: redesignTokens.space.sectionGap - redesignTokens.space.headingGap },
-  labelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  deloadBanner: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md,
-  },
-  // D204 addendum 2: the fatigue banner is a neutral description, so its
-  // title takes the text colour, not the warning colour.
-  deloadTitle: { ...type.bodyStrong, color: colors.textPrimary, marginBottom: spacing.xxs },
-  deloadSub: { ...type.bodySm, color: colors.textSecondary },
-  sessionsLine: { ...type.bodySm, color: colors.textSecondary },
-});
-
-// CP-10 batch F (2026-07-11): the frozen `styles` block above stays byte-
-// identical in shape. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/gap/padding, no token) are correctly omitted -- there is
-// nothing to unfreeze for them. Same pattern as AddCustomFoodScreen.js's
-// buildLiveStyles (batch D).
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    deloadTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe:    { flex: 1, backgroundColor: t.colors.background },
+    // Design pass round 2 (2026-12-19): one gap between sibling sections, one between a heading and its panel.
+    content: { padding: spacing.lg, gap: redesignTokens.space.sectionGap, paddingBottom: spacing.xxxl },
+    section: { gap: redesignTokens.space.headingGap },
+    subSection: { marginTop: redesignTokens.space.sectionGap - redesignTokens.space.headingGap },
+    labelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    deloadBanner: {
+      flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md,
+    },
+    // D204 addendum 2: the fatigue banner is a neutral description, so its
+    // title takes the text colour, not the warning colour.
+    deloadTitle: { marginBottom: spacing.xxs, ...t.type.bodyStrong, color: t.colors.textPrimary },
     deloadSub: { ...t.type.bodySm, color: t.colors.textSecondary },
-    // Audit #56: a caption under the grid, the same face as the milestone line above it.
     sessionsLine: { ...t.type.bodySm, color: t.colors.textSecondary },
-  };
+  });
 }
+
+

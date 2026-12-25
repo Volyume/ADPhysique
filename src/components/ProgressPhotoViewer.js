@@ -67,10 +67,11 @@ import { formatBodyWeight } from '../lib/units';
 import { logError } from '../lib/errorLog';
 import PhotoDatePicker from './PhotoDatePicker';
 import ProgressPhotoImage from './ProgressPhotoImage';
-import { colors, spacing, radius, type, motion, iconSize } from '../styles/theme';
+import { spacing, radius, motion, iconSize } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { formatProgressPhotoDay } from '../lib/progressPhotoDates';
 import { touchTarget } from '../styles/layout';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 const POSES = [
   { key: 'front', label: 'Front' },
@@ -135,7 +136,7 @@ export default function ProgressPhotoViewer({
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
   const toast = useToast();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
 
   const startIndex = Math.max(0, photos.findIndex((p) => p.name === initialName));
   const [index, setIndex] = useState(startIndex);
@@ -590,21 +591,21 @@ export default function ProgressPhotoViewer({
           reads 0 on iOS -- the exact defect fixed on PartnerScreen's invite
           journey this morning. useSafeAreaInsets() reads the provider
           through React context, which survives the Modal boundary. */}
-      <View style={[styles.safe, live.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      <View style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <View style={styles.header}>
           <TouchableOpacity onPress={handleClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
             <Ionicons name="chevron-back" size={26} color={t.colors.textPrimary} />
           </TouchableOpacity>
-          <Text style={[styles.headerDate, live.headerDate]} numberOfLines={1}>
+          <Text style={styles.headerDate} numberOfLines={1}>
             {current ? formatProgressPhotoDay(currentMeta.takenAt) : ''}
           </Text>
-          <Text style={[styles.counter, live.counter]}>
+          <Text style={styles.counter}>
             {photos.length > 1 ? `${safeIndex + 1} / ${photos.length}` : ''}
           </Text>
         </View>
 
         <View
-          style={[styles.stage, live.stage]}
+          style={styles.stage}
           accessible={!!current}
           accessibilityRole={photos.length > 1 ? 'adjustable' : 'image'}
           accessibilityLabel={current ? `Photo from ${formatProgressPhotoDay(currentMeta.takenAt)}` : 'No photo to show'}
@@ -638,7 +639,7 @@ export default function ProgressPhotoViewer({
               </Animated.View>
             </GestureDetector>
           ) : (
-            <Text style={[styles.emptyText, live.emptyText]}>No photo to show.</Text>
+            <Text style={styles.emptyText}>No photo to show.</Text>
           )}
         </View>
 
@@ -647,22 +648,22 @@ export default function ProgressPhotoViewer({
             <>
               <View style={styles.metaRow}>
                 {currentMeta.pose ? (
-                  <Text style={[styles.poseTagText, live.poseTagText]}>{POSE_LABEL[currentMeta.pose]}</Text>
+                  <Text style={styles.poseTagText}>{POSE_LABEL[currentMeta.pose]}</Text>
                 ) : null}
-                <Text style={[styles.metaDate, live.metaDate]}>{formatProgressPhotoDay(currentMeta.takenAt)}</Text>
+                <Text style={styles.metaDate}>{formatProgressPhotoDay(currentMeta.takenAt)}</Text>
               </View>
 
-              {showWeight ? <Text style={[styles.metaWeight, live.metaWeight]}>{weightLine}</Text> : null}
-              {currentMeta.note ? <Text style={[styles.metaNote, live.metaNote]}>{currentMeta.note}</Text> : null}
+              {showWeight ? <Text style={styles.metaWeight}>{weightLine}</Text> : null}
+              {currentMeta.note ? <Text style={styles.metaNote}>{currentMeta.note}</Text> : null}
 
-              <View style={[styles.storageNote, live.storageNote]}>
+              <View style={styles.storageNote}>
                 <Ionicons name="phone-portrait-outline" size={iconSize.sm} color={t.colors.primary} />
-                <Text style={[styles.storageNoteText, live.storageNoteText]}>
+                <Text style={styles.storageNoteText}>
                   Stored on this device. Export anything you want to keep before uninstalling, clearing app data or changing phones.
                 </Text>
               </View>
 
-              <Text style={[styles.sectionLabel, live.sectionLabel]}>Pose</Text>
+              <Text style={styles.sectionLabel}>Pose</Text>
               <View style={styles.poseSelector}>
                 {POSES.map((p) => {
                   const active = currentMeta.pose === p.key;
@@ -705,7 +706,7 @@ export default function ProgressPhotoViewer({
                     icon="images-outline" onPress={onPressCompare} accessibilityLabel="Compare from here"
                   />
                 </View>
-                <View style={[styles.destructiveActionRow, live.destructiveActionRow]}>
+                <View style={styles.destructiveActionRow}>
                   <Button
                     title={deleteModeForPhoto?.(current.name) === 'scan-set' ? 'Delete set' : deleteModeForPhoto?.(current.name) === 'photo-set' ? 'Delete set' : 'Delete photo'}
                     variant="destructive"
@@ -769,16 +770,16 @@ export default function ProgressPhotoViewer({
           behavior={isIOS ? 'padding' : undefined}
         >
           <Pressable
-            style={[styles.sheetBackdrop, live.sheetBackdrop]}
+            style={styles.sheetBackdrop}
             onPress={dismissNote}
             accessibilityRole="button"
             accessibilityLabel="Dismiss the note editor"
           >
-            <View style={[styles.sheet, live.sheet]} onStartShouldSetResponder={() => true}>
-              <Text style={[styles.sheetTitle, live.sheetTitle]}>Note</Text>
+            <View style={styles.sheet} onStartShouldSetResponder={() => true}>
+              <Text style={styles.sheetTitle}>Note</Text>
               <TextField
                 containerStyle={styles.noteFieldContainer}
-                fieldStyle={[styles.noteField, live.noteField]}
+                fieldStyle={styles.noteField}
                 inputStyle={styles.noteInput}
                 value={draftNote}
                 onChangeText={setDraftNote}
@@ -795,14 +796,14 @@ export default function ProgressPhotoViewer({
               </View>
               {isIOS && (
                 <InputAccessoryView nativeID={noteAccessoryID}>
-                  <View style={[styles.keyboardDoneBar, live.keyboardDoneBar]}>
+                  <View style={styles.keyboardDoneBar}>
                     <TouchableOpacity
                       onPress={() => { try { haptics.selection(); } catch (_) { /* best-effort */ } Keyboard.dismiss(); }}
                       style={styles.keyboardDoneBtn}
                       accessibilityRole="button"
                       accessibilityLabel="Done, close keyboard"
                     >
-                      <Text style={[styles.keyboardDoneText, live.keyboardDoneText]}>Done</Text>
+                      <Text style={styles.keyboardDoneText}>Done</Text>
                     </TouchableOpacity>
                   </View>
                 </InputAccessoryView>
@@ -826,135 +827,111 @@ export default function ProgressPhotoViewer({
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md,
-  },
-  headerDate: { ...type.bodyStrong, color: colors.textPrimary, flex: 1, textAlign: 'center' },
-  counter: { ...type.label, color: colors.textMuted, minWidth: 44, textAlign: 'right' },
-  stage: {
-    flex: 1, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.camera, overflow: 'hidden',
-  },
-  stageInner: { alignItems: 'center', justifyContent: 'center' },
-  // Absolute box for the hero-morph overlay; left/top/width/height + transform
-  // are supplied per-frame by overlayStyle (window coords), so no colour or
-  // size token belongs here.
-  morphOverlay: { position: 'absolute' },
-  emptyText: { ...type.body, color: colors.textMuted },
-  panel: { maxHeight: 320 },
-  panelContent: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xl },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  poseTagText: { ...type.label, color: colors.textMuted },
-  metaDate: { ...type.bodyStrong, color: colors.textPrimary },
-  metaWeight: { ...type.num('body'), color: colors.textSecondary, marginTop: spacing.xxs },
-  metaNote: { ...type.bodySm, color: colors.textSecondary, marginTop: spacing.sm },
-  storageNote: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface2,
-    padding: spacing.md,
-    marginTop: spacing.sm,
-  },
-  storageNoteText: { ...type.caption, color: colors.textSecondary, lineHeight: 18, flex: 1 },
-  sectionLabel: { ...type.label, color: colors.textMuted, marginTop: spacing.lg, marginBottom: spacing.sm },
-  poseSelector: {
-    flexDirection: 'row', gap: spacing.sm,
-  },
-  poseOption: {
-    flex: 1,
-    alignSelf: 'stretch',
-    justifyContent: 'center',
-    borderRadius: radius.md,
-    paddingVertical: spacing.sm,
-  },
-  poseOptionText: { ...type.label, textAlign: 'center' },
-  actions: { gap: spacing.sm, marginTop: spacing.lg },
-  actionRow: { flexDirection: 'row', gap: spacing.sm },
-  actionHalf: { flex: 1 },
-  destructiveActionRow: {
-    paddingTop: spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
-  },
-  // A6: KeyboardAvoidingView wraps the backdrop, so it needs its own flex:1
-  // rather than relying on the Modal's implicit full-screen sizing.
-  sheetKeyboardAvoid: { flex: 1 },
-  sheetBackdrop: {
-    flex: 1, backgroundColor: colors.scrim, alignItems: 'center', justifyContent: 'center',
-    padding: spacing.xl,
-  },
-  sheet: {
-    width: '100%', maxWidth: 420, backgroundColor: colors.surfaceElevated ?? colors.surface,
-    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.xl,
-  },
-  sheetTitle: { ...type.title, color: colors.textPrimary, marginBottom: spacing.md },
-  noteFieldContainer: { gap: 0 },
-  noteField: {
-    backgroundColor: colors.inputBg,
-    borderRadius: radius.md,
-    minHeight: 96,
-  },
-  noteInput: {
-    padding: spacing.md,
-    minHeight: 96,
-    textAlignVertical: 'top',
-  },
-  sheetActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.lg },
-  // A6: note field's Done bar (iOS InputAccessoryView), same shape as
-  // TextField.js's keyboardDoneBar/keyboardDoneBtn. Colours come from the
-  // live override below.
-  keyboardDoneBar: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    paddingHorizontal: spacing.sm,
-    borderTopWidth: 1,
-  },
-  keyboardDoneBtn: {
-    minHeight: touchTarget.minimum,
-    paddingHorizontal: spacing.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  keyboardDoneText: {},
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BillingPeriodSelector.js's buildLiveStyles. header/stageInner/morphOverlay/
-// panel/panelContent/metaRow/poseSelector/poseOption/poseOptionText/actions/
-// actionRow/actionHalf/noteFieldContainer/noteInput/sheetActions have no
-// colour tokens. The Reanimated worklets (imgAnimStyle/overlayStyle/
-// chromeStyle/stageImageStyle) are untouched -- they are pure-arithmetic,
-// no theme reads, per the file's own worklet-safety comments (CP-10 plan
-// section 5.1); nothing in this batch changes that.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    headerDate: { color: t.colors.textPrimary },
-    counter: { color: t.colors.textMuted },
-    stage: { backgroundColor: t.colors.camera },
-    emptyText: { color: t.colors.textMuted },
-    poseTagText: { color: t.colors.textMuted },
-    metaDate: { color: t.colors.textPrimary },
-    metaWeight: { color: t.colors.textSecondary },
-    metaNote: { color: t.colors.textSecondary },
-    storageNote: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
-    storageNoteText: { color: t.colors.textSecondary },
-    sectionLabel: { color: t.colors.textMuted },
-    destructiveActionRow: { borderTopColor: t.colors.borderSubtle },
-    sheetBackdrop: { backgroundColor: t.colors.scrim },
-    sheet: { backgroundColor: t.colors.surfaceElevated ?? t.colors.surface, borderColor: t.colors.border },
-    sheetTitle: { color: t.colors.textPrimary },
-    noteField: { backgroundColor: t.colors.inputBg },
-    keyboardDoneBar: { backgroundColor: t.colors.surface2, borderTopColor: t.colors.border },
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    header: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md,
+    },
+    headerDate: { ...t.type.bodyStrong, flex: 1, textAlign: 'center', color: t.colors.textPrimary },
+    counter: { ...t.type.label, minWidth: 44, textAlign: 'right', color: t.colors.textMuted },
+    stage: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+      backgroundColor: t.colors.camera,
+    },
+    stageInner: { alignItems: 'center', justifyContent: 'center' },
+    // Absolute box for the hero-morph overlay; left/top/width/height + transform
+    // are supplied per-frame by overlayStyle (window coords), so no colour or
+    // size token belongs here.
+    morphOverlay: { position: 'absolute' },
+    emptyText: { ...t.type.body, color: t.colors.textMuted },
+    panel: { maxHeight: 320 },
+    panelContent: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xl },
+    metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    poseTagText: { ...t.type.label, color: t.colors.textMuted },
+    metaDate: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    metaWeight: { ...t.type.num('body'), marginTop: spacing.xxs, color: t.colors.textSecondary },
+    metaNote: { ...t.type.bodySm, marginTop: spacing.sm, color: t.colors.textSecondary },
+    storageNote: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.sm,
+      borderWidth: 1,
+      borderRadius: radius.md,
+      padding: spacing.md,
+      marginTop: spacing.sm,
+      borderColor: t.colors.border,
+      backgroundColor: t.colors.surface2,
+    },
+    storageNoteText: { ...t.type.caption, lineHeight: 18, flex: 1, color: t.colors.textSecondary },
+    sectionLabel: { ...t.type.label, marginTop: spacing.lg, marginBottom: spacing.sm, color: t.colors.textMuted },
+    poseSelector: {
+      flexDirection: 'row', gap: spacing.sm,
+    },
+    poseOption: {
+      flex: 1,
+      alignSelf: 'stretch',
+      justifyContent: 'center',
+      borderRadius: radius.md,
+      paddingVertical: spacing.sm,
+    },
+    poseOptionText: { ...t.type.label, textAlign: 'center' },
+    actions: { gap: spacing.sm, marginTop: spacing.lg },
+    actionRow: { flexDirection: 'row', gap: spacing.sm },
+    actionHalf: { flex: 1 },
+    destructiveActionRow: { paddingTop: spacing.xs, borderTopWidth: 1, borderTopColor: t.colors.borderSubtle },
+    // A6: KeyboardAvoidingView wraps the backdrop, so it needs its own flex:1
+    // rather than relying on the Modal's implicit full-screen sizing.
+    sheetKeyboardAvoid: { flex: 1 },
+    sheetBackdrop: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.xl,
+      backgroundColor: t.colors.scrim,
+    },
+    sheet: {
+      width: '100%',
+      maxWidth: 420,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      padding: spacing.xl,
+      backgroundColor: t.colors.surfaceElevated ?? t.colors.surface,
+      borderColor: t.colors.border,
+    },
+    sheetTitle: { ...t.type.title, marginBottom: spacing.md, color: t.colors.textPrimary },
+    noteFieldContainer: { gap: 0 },
+    noteField: { borderRadius: radius.md, minHeight: 96, backgroundColor: t.colors.inputBg },
+    noteInput: {
+      padding: spacing.md,
+      minHeight: 96,
+      textAlignVertical: 'top',
+    },
+    sheetActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.lg },
+    // A6: note field's Done bar (iOS InputAccessoryView), same shape as
+    // TextField.js's keyboardDoneBar/keyboardDoneBtn. Colours come from the
+    // live override below.
+    keyboardDoneBar: {
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+      alignItems: 'center',
+      paddingHorizontal: spacing.sm,
+      borderTopWidth: 1,
+      backgroundColor: t.colors.surface2,
+      borderTopColor: t.colors.border,
+    },
+    keyboardDoneBtn: {
+      minHeight: touchTarget.minimum,
+      paddingHorizontal: spacing.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     keyboardDoneText: { ...t.type.bodyStrong, color: t.colors.primary },
-  };
+  });
 }
+
+

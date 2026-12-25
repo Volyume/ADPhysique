@@ -1,6 +1,6 @@
 import { View, StyleSheet, Pressable } from 'react-native';
 import Text from '../Text';
-import { colors, fontSize, fontWeight, spacing, fontFamily, type } from '../../styles/theme';
+import { fontWeight, spacing, fontFamily } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { formatEnergy, formatNumber, energyUnitLabel } from '../../lib/format';
 import useAppStore from '../../store/useAppStore';
@@ -10,6 +10,7 @@ import Button from '../Button';
 import { mealSlotLabel, slotOrder } from '../../lib/food/mealSlots';
 import { TRACKER_LABEL, trackerOfRef } from '../../lib/food/trackerSync/sources';
 import { plural } from '../../lib/displayFormat';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 /**
  * Sum each meal slot's macros from the day's enriched food_entries.
@@ -79,7 +80,7 @@ function round(s) {
 function MacroLine({ kcal, protein, carbs, fat, energyUnit, notSentBy = null, noMacrosFrom = null }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const pKcal = protein * 4;
   const cKcal = carbs * 4;
   const fKcal = fat * 9;
@@ -93,7 +94,7 @@ function MacroLine({ kcal, protein, carbs, fat, energyUnit, notSentBy = null, no
   if (notSentBy) {
     return (
       <View style={styles.macroCell}>
-        <Text style={[styles.rowMacros, live.rowMacros]}>
+        <Text style={styles.rowMacros}>
           {formatEnergy(kcal, energyUnit)} {energyUnitLabel(energyUnit)} · Not sent by {notSentBy}
         </Text>
       </View>
@@ -103,13 +104,13 @@ function MacroLine({ kcal, protein, carbs, fat, energyUnit, notSentBy = null, no
   return (
     <View style={styles.macroCell}>
       <Text
-        style={[styles.rowMacros, live.rowMacros]}
+        style={styles.rowMacros}
         accessibilityLabel={`${formatEnergy(kcal, energyUnit)} ${energyUnit === 'kj' ? 'kilojoules' : 'calories'}, ${formatNumber(protein)} ${plural(protein, 'gram')} of protein, ${formatNumber(carbs)} carbs, ${formatNumber(fat)} fat`}
       >
         {formatEnergy(kcal, energyUnit)} {energyUnitLabel(energyUnit)} · {formatNumber(protein)} P · {formatNumber(carbs)} C · {formatNumber(fat)} F
       </Text>
       {split ? (
-        <Text style={[styles.rowMacroSplit, live.rowMacroSplit]}>{split} of calories{missing ? `, ${missing}` : ''}</Text>
+        <Text style={styles.rowMacroSplit}>{split} of calories{missing ? `, ${missing}` : ''}</Text>
       ) : null}
     </View>
   );
@@ -129,7 +130,7 @@ function MacroLine({ kcal, protein, carbs, fat, energyUnit, notSentBy = null, no
 export default function MacroBreakdownSheet({ visible, entries, dateLabel, onClose, onSelectMeal, hasPlanned = false, noMacrosRef = null }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const { rows, total } = mealBreakdown(entries);
   // The day's calories-only tracker, if it has one (the rollup's calories_only_ref).
   const noMacrosFrom = TRACKER_LABEL[trackerOfRef(noMacrosRef)] ?? null;
@@ -141,18 +142,18 @@ export default function MacroBreakdownSheet({ visible, entries, dateLabel, onClo
   return (
     <BottomSheet visible={visible} onClose={onClose} scroll accessibilityLabel="Macro breakdown by meal">
       <View style={styles.header}>
-        <Text accessibilityRole="header" style={[styles.title, live.title]}>By meal</Text>
-        {dateLabel ? <Text style={[styles.subtitle, live.subtitle]}>{dateLabel}</Text> : null}
+        <Text accessibilityRole="header" style={styles.title}>By meal</Text>
+        {dateLabel ? <Text style={styles.subtitle}>{dateLabel}</Text> : null}
       </View>
 
       {hasPlanned ? (
-        <Text style={[styles.plannedNote, live.plannedNote]}>
+        <Text style={styles.plannedNote}>
           Planned food is added ahead. It counts once you mark it as eaten.
         </Text>
       ) : null}
 
       {rows.length === 0 ? (
-        <Text style={[styles.empty, live.empty]}>Nothing logged yet. Your macro breakdown will appear here.</Text>
+        <Text style={styles.empty}>Nothing logged yet. Your macro breakdown will appear here.</Text>
       ) : (
         <View>
           {rows.map((r) => (
@@ -160,13 +161,13 @@ export default function MacroBreakdownSheet({ visible, entries, dateLabel, onClo
             // read-only dead-end). Falls back to a plain row when no handler.
             <Pressable
               key={r.key}
-              style={({ pressed }) => [styles.row, live.row, pressed && { opacity: 0.7 }]}
+              style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
               onPress={onSelectMeal ? () => { haptics.selection(); onSelectMeal(r.key); } : undefined}
               disabled={!onSelectMeal}
               accessibilityRole={onSelectMeal ? 'button' : undefined}
               accessibilityLabel={onSelectMeal ? `Go to ${r.label}` : undefined}
             >
-              <Text style={[styles.rowLabel, live.rowLabel]}>{r.label}</Text>
+              <Text style={styles.rowLabel}>{r.label}</Text>
               <MacroLine
                 kcal={r.kcal}
                 protein={r.protein}
@@ -177,8 +178,8 @@ export default function MacroBreakdownSheet({ visible, entries, dateLabel, onClo
               />
             </Pressable>
           ))}
-          <View style={[styles.row, live.row, styles.totalRow]}>
-            <Text style={[styles.totalLabel, live.totalLabel]}>Total</Text>
+          <View style={[styles.row, styles.totalRow]}>
+            <Text style={styles.totalLabel}>Total</Text>
             <MacroLine
               kcal={total.kcal}
               protein={total.protein}
@@ -205,46 +206,57 @@ export default function MacroBreakdownSheet({ visible, entries, dateLabel, onClo
   );
 }
 
-const styles = StyleSheet.create({
-  header: { marginBottom: spacing.md },
-  title: { color: colors.textPrimary, fontSize: fontSize.lg, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  subtitle: { color: colors.textMuted, fontSize: fontSize.sm, marginTop: spacing.xxs },
-  // R3 (D230): the one quiet line about planned food. A sentence, so it wears
-  // a body role and wraps (never clamped), in the muted ink of a fact.
-  plannedNote: { ...type.bodySm, color: colors.textMuted, marginBottom: spacing.md },
-  // Wraps at the largest text size: the figures go under the meal's name.
-  row: {
-    flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center',
-    columnGap: spacing.md,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1, borderBottomColor: colors.borderSubtle,
-  },
-  rowLabel: { color: colors.textPrimary, fontSize: fontSize.md, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
-  macroCell: { alignItems: 'flex-end', flexShrink: 1, marginLeft: 'auto' },
-  rowMacros: { color: colors.textMuted, fontSize: fontSize.sm },
-  // Descriptive sub-line: the %-of-calories split. Factual, neutral colour.
-  rowMacroSplit: { color: colors.textMuted, fontSize: fontSize.xs, marginTop: spacing.xxs, fontVariant: ['tabular-nums'], textAlign: 'right' },
-  totalRow: { borderBottomWidth: 0, marginTop: spacing.xs },
-  totalLabel: { color: colors.textPrimary, fontSize: fontSize.md, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold },
-  empty: { color: colors.textSecondary, fontSize: fontSize.sm, paddingVertical: spacing.lg, textAlign: 'center' },
-  // Layout only: the house Button owns its look.
-  doneBtn: { marginTop: spacing.lg },
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BillingPeriodSelector.js's buildLiveStyles. header/macroCell/totalRow have
-// no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    title: { color: t.colors.textPrimary },
-    subtitle: { color: t.colors.textMuted },
-    plannedNote: { ...t.type.bodySm, color: t.colors.textMuted },
-    row: { borderBottomColor: t.colors.borderSubtle },
-    rowLabel: { color: t.colors.textPrimary },
-    rowMacros: { color: t.colors.textMuted },
-    rowMacroSplit: { color: t.colors.textMuted },
-    totalLabel: { color: t.colors.textPrimary },
-    empty: { color: t.colors.textSecondary },
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    header: { marginBottom: spacing.md },
+    title: {
+      fontSize: t.fontSize.lg,
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      color: t.colors.textPrimary,
+    },
+    subtitle: { fontSize: t.fontSize.sm, marginTop: spacing.xxs, color: t.colors.textMuted },
+    // R3 (D230): the one quiet line about planned food. A sentence, so it wears
+    // a body role and wraps (never clamped), in the muted ink of a fact.
+    plannedNote: { marginBottom: spacing.md, ...t.type.bodySm, color: t.colors.textMuted },
+    // Wraps at the largest text size: the figures go under the meal's name.
+    row: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      columnGap: spacing.md,
+      paddingVertical: spacing.md,
+      borderBottomWidth: 1,
+      borderBottomColor: t.colors.borderSubtle,
+    },
+    rowLabel: {
+      fontSize: t.fontSize.md,
+      fontFamily: fontFamily.medium,
+      fontWeight: fontWeight.medium,
+      color: t.colors.textPrimary,
+    },
+    macroCell: { alignItems: 'flex-end', flexShrink: 1, marginLeft: 'auto' },
+    rowMacros: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
+    // Descriptive sub-line: the %-of-calories split. Factual, neutral colour.
+    rowMacroSplit: {
+      fontSize: t.fontSize.xs,
+      marginTop: spacing.xxs,
+      fontVariant: ['tabular-nums'],
+      textAlign: 'right',
+      color: t.colors.textMuted,
+    },
+    totalRow: { borderBottomWidth: 0, marginTop: spacing.xs },
+    totalLabel: {
+      fontSize: t.fontSize.md,
+      fontFamily: fontFamily.bold,
+      fontWeight: fontWeight.bold,
+      color: t.colors.textPrimary,
+    },
+    empty: { fontSize: t.fontSize.sm, paddingVertical: spacing.lg, textAlign: 'center', color: t.colors.textSecondary },
+    // Layout only: the house Button owns its look.
+    doneBtn: { marginTop: spacing.lg },
+  });
 }
+
+

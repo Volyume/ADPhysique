@@ -20,9 +20,10 @@ import Text from './Text';
 import Button from './Button';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import useAppStore from '../store/useAppStore';
-import { colors, spacing, radius, redesignTokens, motion } from '../styles/theme';
+import { spacing, radius, redesignTokens, motion } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 let _enqueue = null;
 const _queue = [];
@@ -39,11 +40,8 @@ export function appAlert(title, message, buttons, options) {
 }
 
 export function AppAlertHost() {
-  // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-  // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
-  // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const { height: windowHeight } = useWindowDimensions();
   const largeText = useStackAtLargeText();
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
@@ -162,7 +160,7 @@ export function AppAlertHost() {
     <Modal transparent animationType={reduceMotion ? 'none' : 'fade'} statusBarTranslucent onRequestClose={onBackdrop}>
       <Animated.View style={[styles.leaving, fadeStyle]} needsOffscreenAlphaCompositing>
         <TouchableOpacity
-          style={[styles.backdrop, live.backdrop]}
+          style={styles.backdrop}
           activeOpacity={1}
           onPress={onBackdrop}
           // AX-3: when cancelable, name the backdrop so a screen reader
@@ -174,7 +172,7 @@ export function AppAlertHost() {
         >
           <TouchableOpacity
             activeOpacity={1}
-            style={[styles.card, live.card, { maxHeight: cardMax }]}
+            style={[styles.card, { maxHeight: cardMax }]}
             onPress={() => {}}
             // accessible={false} stops the backdrop's "Close" label from
             // swallowing the card's own content into one opaque node; the
@@ -207,8 +205,8 @@ export function AppAlertHost() {
                 alone scrolling (D42's shape); only an oversized stacked
                 list scrolls within its own bound. */}
             <ScrollView style={styles.cardScroll} showsVerticalScrollIndicator={false}>
-              {!!title && <Text {...live.titleProps} style={[styles.title, live.titleProps.style]} accessibilityRole="header">{title}</Text>}
-              {!!message && <Text {...live.messageProps} style={[styles.message, live.messageProps.style]}>{message}</Text>}
+              {!!title && <Text {...styles.titleProps} style={[styles.title, styles.titleProps.style]} accessibilityRole="header">{title}</Text>}
+              {!!message && <Text {...styles.messageProps} style={[styles.message, styles.messageProps.style]}>{message}</Text>}
             </ScrollView>
             <ScrollView
               style={[styles.actionsScroll, { maxHeight: actionsMax }]}
@@ -233,90 +231,85 @@ export function AppAlertHost() {
   );
 }
 
-const styles = StyleSheet.create({
-  leaving: { flex: 1 },
-  backdrop: {
-    flex: 1,
-    backgroundColor: colors.scrim,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-  },
-  // D42 (founder defect report, 2026-07-11): the card had no height cap and
-  // no scroll, so a long alert (title + message + a stacked multi-button
-  // row -- the reported case was the recurring unilateral one-side-at-a-time
-  // confirm) could be taller than the viewport with the actions rendered
-  // off-screen and unreachable, on both platforms. maxHeight: '88%' (the
-  // same cap ActiveWorkoutScreen's supSheet uses, see git 60ebbd9) plus
-  // overflow: 'hidden' (clips scrolled content to the rounded corners) fixes
-  // that: the card can never exceed the viewport, and cardScroll below makes
-  // the excess scroll instead of clip.
-  //
-  // Bottom safe-area inset: NOT applied here, by evidence, not omission.
-  // The sup-modal Math.max(token, insets.bottom + token) contract (D36a)
-  // exists because those sheets are flush to the physical bottom edge
-  // (supOverlay: justifyContent: 'flex-end') with zero built-in clearance.
-  // This card is centred (backdrop: justifyContent: 'center', padding:
-  // spacing.xl on every edge) with two independent layers of clearance the
-  // flush sheets don't have: (1) centring itself guarantees at least half of
-  // whatever headroom the 88% cap leaves is free on EACH side (a card at the
-  // cap on a 411dp-tall short/landscape viewport still leaves ~46dp between
-  // the card's own edge and the screen edge, before backdrop padding); (2)
-  // the actions row is a further spacing.xl (24dp) inboard of the card's own
-  // bottom edge (this card style's padding applies to the actions row too).
-  // Stacking both layers keeps the actions comfortably clear (~70dp in that
-  // worked example) of even a 48dp three-button nav bar in the shortest
-  // realistic viewports; a centred dialog's geometry structurally cannot
-  // reproduce the flush-sheet failure mode. Revisit only if AppAlert is ever
-  // re-anchored to an edge instead of centred.
-  card: {
-    width: '100%',
-    maxWidth: 420,
-    maxHeight: '88%', // fallback only; the component sets a window-based number inline
-    backgroundColor: colors.surfaceElevated ?? colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    padding: spacing.xl,
-    overflow: 'hidden',
-  },
-  // Scroll wrapper for the title/message region only (see the D42 comment
-  // above the JSX for why the actions stay outside this). Same
-  // flexShrink/minHeight shape as ActiveWorkoutScreen's supSheetScroll: lets
-  // the ScrollView shrink to whatever the capped card leaves it, instead of
-  // forcing its own natural (unbounded) content height onto the card.
-  cardScroll: { flexShrink: 1, minHeight: 0 },
-  // Type comes from the redesign roles in buildLiveStyles (sheetTitle, body);
-  // these carry only spacing so the face and cap are written once.
-  title: { marginBottom: spacing.sm },
-  message: { marginBottom: spacing.xl },
-  actions: { gap: spacing.sm },
-  actionsRow: { flexDirection: 'row' },
-  actionsStacked: { flexDirection: 'column', alignItems: 'stretch' },
-  // The action region's scroll wrapper. flexGrow 0 / flexShrink 0: content
-  // height in every ordinary alert, never competing with the message (R7-6);
-  // its maxHeight is a window-based NUMBER set inline from the component
-  // (never a percentage of the auto-height card).
-  actionsScroll: { flexGrow: 0, flexShrink: 0 },
-  // Two buttons in a row: equal widths, equal heights (the row stretches).
-  rowCell: { flex: 1, minWidth: 0 },
-});
-
-// CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-// override for the frozen `styles` block above, same "frozen base + live
-// override" pattern as WorkoutSummaryScreen.js's buildLiveStyles.
-function buildLiveStyles(t) {
+function buildStyles(t) {
   const redesign = !!t.redesign;
   const title = designRole('sheetTitle', t.colors.textPrimary);
   const message = designRole('body', t.colors.textSecondary);
-  return {
-    backdrop: { backgroundColor: t.colors.scrim },
-    // Same surface as the kit's sheets: the page paper and the sheet radius,
-    // no outline, with the redesign on.
-    card: redesign
-      ? { backgroundColor: t.colors.background, borderRadius: redesignTokens.round.sheet, borderWidth: 0 }
-      : { backgroundColor: t.colors.surfaceElevated ?? t.colors.surface, borderColor: t.colors.border },
+  return StyleSheet.create({
+    leaving: { flex: 1 },
+    backdrop: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.xl,
+      backgroundColor: t.colors.scrim,
+    },
+    // D42 (founder defect report, 2026-07-11): the card had no height cap and
+    // no scroll, so a long alert (title + message + a stacked multi-button
+    // row -- the reported case was the recurring unilateral one-side-at-a-time
+    // confirm) could be taller than the viewport with the actions rendered
+    // off-screen and unreachable, on both platforms. maxHeight: '88%' (the
+    // same cap ActiveWorkoutScreen's supSheet uses, see git 60ebbd9) plus
+    // overflow: 'hidden' (clips scrolled content to the rounded corners) fixes
+    // that: the card can never exceed the viewport, and cardScroll below makes
+    // the excess scroll instead of clip.
+    //
+    // Bottom safe-area inset: NOT applied here, by evidence, not omission.
+    // The sup-modal Math.max(token, insets.bottom + token) contract (D36a)
+    // exists because those sheets are flush to the physical bottom edge
+    // (supOverlay: justifyContent: 'flex-end') with zero built-in clearance.
+    // This card is centred (backdrop: justifyContent: 'center', padding:
+    // spacing.xl on every edge) with two independent layers of clearance the
+    // flush sheets don't have: (1) centring itself guarantees at least half of
+    // whatever headroom the 88% cap leaves is free on EACH side (a card at the
+    // cap on a 411dp-tall short/landscape viewport still leaves ~46dp between
+    // the card's own edge and the screen edge, before backdrop padding); (2)
+    // the actions row is a further spacing.xl (24dp) inboard of the card's own
+    // bottom edge (this card style's padding applies to the actions row too).
+    // Stacking both layers keeps the actions comfortably clear (~70dp in that
+    // worked example) of even a 48dp three-button nav bar in the shortest
+    // realistic viewports; a centred dialog's geometry structurally cannot
+    // reproduce the flush-sheet failure mode. Revisit only if AppAlert is ever
+    // re-anchored to an edge instead of centred.
+    card: {
+      width: '100%',
+      maxWidth: 420,
+      maxHeight: '88%',
+      // fallback only; the component sets a window-based number inline
+      backgroundColor: t.colors.surfaceElevated ?? t.colors.surface,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: t.colors.borderSubtle,
+      padding: spacing.xl,
+      overflow: 'hidden',
+      ...redesign
+        ? { backgroundColor: t.colors.background, borderRadius: redesignTokens.round.sheet, borderWidth: 0 }
+        : { backgroundColor: t.colors.surfaceElevated ?? t.colors.surface, borderColor: t.colors.border },
+    },
+    // Scroll wrapper for the title/message region only (see the D42 comment
+    // above the JSX for why the actions stay outside this). Same
+    // flexShrink/minHeight shape as ActiveWorkoutScreen's supSheetScroll: lets
+    // the ScrollView shrink to whatever the capped card leaves it, instead of
+    // forcing its own natural (unbounded) content height onto the card.
+    cardScroll: { flexShrink: 1, minHeight: 0 },
+    // Type comes from the redesign roles (sheetTitle, body);
+    // these carry only spacing so the face and cap are written once.
+    title: { marginBottom: spacing.sm },
+    message: { marginBottom: spacing.xl },
+    actions: { gap: spacing.sm },
+    actionsRow: { flexDirection: 'row' },
+    actionsStacked: { flexDirection: 'column', alignItems: 'stretch' },
+    // The action region's scroll wrapper. flexGrow 0 / flexShrink 0: content
+    // height in every ordinary alert, never competing with the message (R7-6);
+    // its maxHeight is a window-based NUMBER set inline from the component
+    // (never a percentage of the auto-height card).
+    actionsScroll: { flexGrow: 0, flexShrink: 0 },
+    // Two buttons in a row: equal widths, equal heights (the row stretches).
+    rowCell: { flex: 1, minWidth: 0 },
+
     titleProps: { maxFontSizeMultiplier: title.maxFontSizeMultiplier, style: title.style },
     messageProps: { maxFontSizeMultiplier: message.maxFontSizeMultiplier, style: message.style },
-  };
+  });
 }
+
+

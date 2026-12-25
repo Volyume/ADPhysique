@@ -18,6 +18,7 @@ import { stackAtFontScale } from '../hooks/useStackAtLargeText';
 import { ARCHETYPE_OPTIONS, archetypeEmphasis, archetypeEmphasisLabel } from '../lib/trainingArchetypes';
 import { textWidth } from '../lib/textWidth';
 import { fontFamily } from '../styles/fontFamily';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // Redesigned path (LOC-742 Step 8, review item 62): the half-width card's own
 // padding and border, in dp, taken off its width to find the room a title has.
@@ -59,7 +60,7 @@ export function titlesNeedOneColumn(gridWidth, titleSize, fontScale) {
 
 export default function ArchetypePicker({ value = null, onChange, error = null }) {
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const { fontScale } = useWindowDimensions();
   // At large text (the one switch, hooks/useStackAtLargeText.js) the cards stack to one column.
   // Design audit r8 V-163: two columns at every width (a long title wraps whole inside its card); only large text stacks.
@@ -69,7 +70,7 @@ export default function ArchetypePicker({ value = null, onChange, error = null }
     <View style={styles.wrap} accessibilityRole="radiogroup">
       {/* The error sits ABOVE the cards. The four cards are taller than a phone screen, and a step that scrolls to
           this group on a missed answer left the error under them, out of view (emulator pass, 2026-12-23). */}
-      {error ? <Text style={[styles.error, live.error]} accessibilityRole="alert">{error}</Text> : null}
+      {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
       <View style={styles.grid}>
         {ARCHETYPE_OPTIONS.map((opt) => {
           const selected = value === opt.value;
@@ -81,7 +82,7 @@ export default function ArchetypePicker({ value = null, onChange, error = null }
             <PressableCard
               key={opt.value}
               onPress={() => onChange && onChange(opt.value)}
-              style={[styles.card, live.card, oneColumn ? styles.cardFull : styles.cardHalf, selected && [styles.cardSelected, live.cardSelected]]}
+              style={[styles.card, oneColumn ? styles.cardFull : styles.cardHalf, selected && styles.cardSelected]}
               accessibilityRole="radio"
               accessibilityState={{ checked: selected }}
               accessibilityLabel={`${opt.label}. ${opt.description} ${archetypeEmphasisLabel(opt.value)}`}
@@ -95,8 +96,8 @@ export default function ArchetypePicker({ value = null, onChange, error = null }
                   </View>
                 ) : null}
                 <BodyDiagramHeatmap compact volumeByMuscle={paint} />
-                <Text style={[styles.name, live.name]}>{CARD_TITLES[opt.value] || opt.label}</Text>
-                <Text style={[styles.desc, live.desc]} numberOfLines={3} ellipsizeMode="tail">{cardDescription(opt.description, opt.value)}</Text>
+                <Text style={styles.name}>{CARD_TITLES[opt.value] || opt.label}</Text>
+                <Text style={styles.desc} numberOfLines={3} ellipsizeMode="tail">{cardDescription(opt.description, opt.value)}</Text>
               </View>
             </PressableCard>
           );
@@ -106,27 +107,30 @@ export default function ArchetypePicker({ value = null, onChange, error = null }
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: { gap: spacing.sm },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  card: { borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, gap: spacing.xs },
-  cardHalf: { width: '48%', flexGrow: 1 },
-  cardFull: { width: '100%' },
-  cardSelected: { borderWidth: 2 },
-  tick: { position: 'absolute', top: 0, right: 0, zIndex: 1 },
-  name: { marginTop: spacing.xs },
-  desc: {},
-  error: {},
-});
-
-function buildLiveStyles(t) {
-  return {
-    card: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    cardSelected: { borderColor: t.colors.primary, backgroundColor: withAlpha(t.colors.primary, alpha.ghost) },
-    // Design audit r13 W-040: the title is the 13 px label in its semibold face (one line at 360: "Upper-body density"),
-    // the line under it the 13 px small body (the kit's floor for copy that runs to a sentence), never the 11 px caption.
-    name: { ...t.type.label, fontFamily: fontFamily.semibold, color: t.colors.textPrimary },
+function buildStyles(t) {
+  return StyleSheet.create({
+    wrap: { gap: spacing.sm },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+    card: {
+      borderWidth: 1,
+      borderRadius: radius.md,
+      padding: spacing.sm,
+      gap: spacing.xs,
+      backgroundColor: t.colors.surface,
+      borderColor: t.colors.border,
+    },
+    cardHalf: { width: '48%', flexGrow: 1 },
+    cardFull: { width: '100%' },
+    cardSelected: {
+      borderWidth: 2,
+      borderColor: t.colors.primary,
+      backgroundColor: withAlpha(t.colors.primary, alpha.ghost),
+    },
+    tick: { position: 'absolute', top: 0, right: 0, zIndex: 1 },
+    name: { marginTop: spacing.xs, ...t.type.label, fontFamily: fontFamily.semibold, color: t.colors.textPrimary },
     desc: { ...t.type.bodySm, color: t.colors.textSecondary },
     error: { ...t.type.bodySm, color: t.colors.error },
-  };
+  });
 }
+
+

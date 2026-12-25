@@ -17,9 +17,7 @@ import Text from './Text';
 import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  colors, spacing, radius, type, fontWeight, motion,
-} from '../styles/theme';
+import { spacing, radius, fontWeight, motion } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import useAppStore from '../store/useAppStore';
 import usePhotoComparisonSuppression from '../hooks/usePhotoComparisonSuppression';
@@ -35,6 +33,7 @@ import {
   buildScoreTierContract, confidenceChipLabel, resolveConfidenceTier, scanChangeWord, scanDeltaChangeSentence,
 } from '../lib/progressScanResultsContract';
 import { formatBodyWeight } from '../lib/units';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 export { defaultScanPair, orderedScanEntries } from '../lib/progressScanCompareViewModel';
 
@@ -94,22 +93,22 @@ function scanConfidenceChipText(scan) {
 function ScanSummary({ scan, label, hideExact }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const weight = scanWeightLabel(scan, { hideExact });
   const confidenceChip = scanConfidenceChipText(scan);
   const rangeText = scanRangeLabel(scan);
   return (
-    <View style={[styles.summaryPanel, live.summaryPanel]}>
-      <Text style={[styles.summaryLabel, live.summaryLabel]}>{label}</Text>
-      <Text style={[styles.summaryDate, live.summaryDate]}>{formatProgressPhotoDay(scan?.capturedAt)}</Text>
+    <View style={styles.summaryPanel}>
+      <Text style={styles.summaryLabel}>{label}</Text>
+      <Text style={styles.summaryDate}>{formatProgressPhotoDay(scan?.capturedAt)}</Text>
       <Text
-        style={[styles.summaryRange, live.summaryRange]}
+        style={styles.summaryRange}
         accessibilityLabel={confidenceChip ? `${rangeText}, ${confidenceChip}` : undefined}
       >
         {rangeText}
       </Text>
-      {confidenceChip ? <Text style={[styles.summaryConfidence, live.summaryConfidence]}>{confidenceChip}</Text> : null}
-      <Text style={[styles.summaryMeta, live.summaryMeta]}>
+      {confidenceChip ? <Text style={styles.summaryConfidence}>{confidenceChip}</Text> : null}
+      <Text style={styles.summaryMeta}>
         {[scan?.qualityLabel || 'saved', weight, `${scan?.assets?.length || 0} photos`].filter(Boolean).join(' | ')}
       </Text>
     </View>
@@ -119,18 +118,18 @@ function ScanSummary({ scan, label, hideExact }) {
 function ScanAssetCell({ asset, dateLabel, reduceMotion }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   if (!asset) {
     return (
-      <View style={[styles.photoCell, live.photoCell, styles.photoMissing, live.photoMissing]}>
-        <Text style={[styles.photoMissingText, live.photoMissingText]}>Not taken</Text>
+      <View style={[styles.photoCell, styles.photoMissing]}>
+        <Text style={styles.photoMissingText}>Not taken</Text>
       </View>
     );
   }
   return (
     <Image
       source={{ uri: asset.uri }}
-      style={[styles.photoCell, live.photoCell]}
+      style={styles.photoCell}
       contentFit="cover"
       recyclingKey={asset.photoName || String(asset.id)}
       transition={reduceMotion ? 0 : motion.state}
@@ -143,7 +142,7 @@ function ScanAssetCell({ asset, dateLabel, reduceMotion }) {
 export default function ProgressScanCompare({ scans = [], onClose, hideExact = false }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const suppressed = usePhotoComparisonSuppression();
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
   // S7-4: subscribed here (as ProgressPhotosScreen.js subscribes for the
@@ -171,8 +170,8 @@ export default function ProgressScanCompare({ scans = [], onClose, hideExact = f
   const renderHeader = () => (
     <View style={styles.header}>
       <View style={styles.headerCopy}>
-        <Text style={[styles.title, live.title]}>Compare photo sets</Text>
-        <Text style={[styles.subtitle, live.subtitle]}>Compare two photo sets by change, confidence and matched poses.</Text>
+        <Text style={styles.title}>Compare photo sets</Text>
+        <Text style={styles.subtitle}>Compare two photo sets by change, confidence and matched poses.</Text>
       </View>
       <TouchableOpacity onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close photo-set comparison">
         <Ionicons name="close" size={26} color={t.colors.textPrimary} />
@@ -182,18 +181,18 @@ export default function ProgressScanCompare({ scans = [], onClose, hideExact = f
 
   if (suppressed) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         {renderHeader()}
         <View style={styles.placeholder}>
           <Ionicons name="leaf-outline" size={32} color={t.colors.textMuted} />
-          <Text style={[styles.placeholderText, live.placeholderText]}>Photo comparison is hidden for now.</Text>
+          <Text style={styles.placeholderText}>Photo comparison is hidden for now.</Text>
         </View>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       {renderHeader()}
 
       <ScrollView contentContainerStyle={styles.content}>
@@ -207,10 +206,10 @@ export default function ProgressScanCompare({ scans = [], onClose, hideExact = f
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
                 accessibilityLabel={`Photo set from ${formatProgressPhotoDay(scan.capturedAt)}${active ? ', chosen' : ''}`}
-                style={[styles.scanChip, live.scanChip, active && [styles.scanChipActive, live.scanChipActive]]}
+                style={[styles.scanChip, active && styles.scanChipActive]}
               >
-                <Text style={[styles.scanChipDate, live.scanChipDate, active && [styles.scanChipDateActive, live.scanChipDateActive]]}>{formatProgressPhotoDay(scan.capturedAt)}</Text>
-                <Text style={[styles.scanChipRange, live.scanChipRange, active && [styles.scanChipRangeActive, live.scanChipRangeActive]]}>{scanRangeLabel(scan)}</Text>
+                <Text style={[styles.scanChipDate, active && styles.scanChipDateActive]}>{formatProgressPhotoDay(scan.capturedAt)}</Text>
+                <Text style={[styles.scanChipRange, active && styles.scanChipRangeActive]}>{scanRangeLabel(scan)}</Text>
               </TouchableOpacity>
             );
           })}
@@ -219,7 +218,7 @@ export default function ProgressScanCompare({ scans = [], onClose, hideExact = f
         {!(earlier && later) ? (
           <View style={styles.placeholder}>
             <Ionicons name="scan-outline" size={32} color={t.colors.textMuted} />
-            <Text style={[styles.placeholderText, live.placeholderText]}>Two photo sets with a reading are needed.</Text>
+            <Text style={styles.placeholderText}>Two photo sets with a reading are needed.</Text>
           </View>
         ) : (
           <>
@@ -237,9 +236,9 @@ export default function ProgressScanCompare({ scans = [], onClose, hideExact = f
             </View>
 
             {deltaText ? (
-              <View style={[styles.deltaBox, live.deltaBox]}>
-                <Text style={[styles.deltaLabel, live.deltaLabel]}>Why this looks different</Text>
-                <Text style={[styles.deltaText, live.deltaText]}>{deltaText}</Text>
+              <View style={styles.deltaBox}>
+                <Text style={styles.deltaLabel}>Why this looks different</Text>
+                <Text style={styles.deltaText}>{deltaText}</Text>
               </View>
             ) : null}
 
@@ -248,15 +247,15 @@ export default function ProgressScanCompare({ scans = [], onClose, hideExact = f
               const laterDate = formatProgressPhotoDay(later.capturedAt);
               return (
                 <View key={row.pose} style={styles.poseBlock}>
-                  <Text style={[styles.poseTitle, live.poseTitle]}>{POSE_LABEL[row.pose] || row.pose}</Text>
+                  <Text style={styles.poseTitle}>{POSE_LABEL[row.pose] || row.pose}</Text>
                   <View style={styles.photoPair}>
                     <View style={styles.photoSide}>
                       <ScanAssetCell asset={row.earlier} dateLabel={earlierDate} reduceMotion={reduceMotion} />
-                      <Text style={[styles.photoLabel, live.photoLabel]}>Earlier</Text>
+                      <Text style={styles.photoLabel}>Earlier</Text>
                     </View>
                     <View style={styles.photoSide}>
                       <ScanAssetCell asset={row.later} dateLabel={laterDate} reduceMotion={reduceMotion} />
-                      <Text style={[styles.photoLabel, live.photoLabel]}>Later</Text>
+                      <Text style={styles.photoLabel}>Later</Text>
                     </View>
                   </View>
                 </View>
@@ -269,107 +268,63 @@ export default function ProgressScanCompare({ scans = [], onClose, hideExact = f
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
-  },
-  title: { ...type.h3, color: colors.textPrimary },
-  headerCopy: { flex: 1, minWidth: 0, gap: spacing.xxs },
-  subtitle: { ...type.caption, color: colors.textMuted, lineHeight: 18 },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
-  strip: { gap: spacing.sm, paddingRight: spacing.lg },
-  scanChip: {
-    minWidth: 122,
-    maxWidth: 184,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface2,
-    gap: spacing.xxs,
-  },
-  scanChipActive: { backgroundColor: colors.primaryFill },
-  scanChipDate: { ...type.caption, color: colors.textMuted },
-  scanChipDateActive: { color: colors.onPrimary },
-  scanChipRange: { ...type.bodyStrong, color: colors.textPrimary, lineHeight: 20 },
-  scanChipRangeActive: { color: colors.onPrimary },
-  summaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  summaryPanel: {
-    flex: 1,
-    minWidth: 142,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    padding: spacing.md,
-    gap: spacing.xxs,
-  },
-  summaryLabel: { ...type.caption, color: colors.textMuted, fontWeight: fontWeight.semibold },
-  summaryDate: { ...type.bodyStrong, color: colors.textPrimary, lineHeight: 20 },
-  summaryRange: { ...type.h3, color: colors.primary, lineHeight: 25 },
-  summaryConfidence: { ...type.title, color: colors.textSecondary },
-  summaryMeta: { ...type.caption, color: colors.textMuted, lineHeight: 18 },
-  deltaBox: {
-    borderRadius: radius.md,
-    backgroundColor: colors.primaryBg,
-    padding: spacing.md,
-    gap: spacing.xs,
-  },
-  deltaLabel: { ...type.caption, color: colors.primary, fontWeight: fontWeight.semibold },
-  deltaText: { ...type.bodySm, color: colors.textSecondary },
-  poseBlock: { gap: spacing.sm },
-  poseTitle: { ...type.label, color: colors.textMuted },
-  photoPair: { flexDirection: 'row', gap: spacing.sm },
-  photoSide: { flex: 1, gap: spacing.xs },
-  photoCell: {
-    width: '100%',
-    aspectRatio: 0.74,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-  },
-  photoMissing: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  photoMissingText: { ...type.caption, color: colors.textMuted },
-  photoLabel: { ...type.caption, color: colors.textMuted, textAlign: 'center' },
-  placeholder: { alignItems: 'center', marginTop: spacing.xxxl, gap: spacing.sm },
-  placeholderText: { ...type.bodyStrong, color: colors.textPrimary, textAlign: 'center' },
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BillingPeriodSelector.js's buildLiveStyles. header/headerCopy/content/
-// strip/summaryRow/poseBlock/photoPair/photoSide have no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    title: { color: t.colors.textPrimary },
-    subtitle: { color: t.colors.textMuted },
-    scanChip: { backgroundColor: t.colors.surface2 },
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    header: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      gap: spacing.md,
+      paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
+    },
+    title: { ...t.type.h3, color: t.colors.textPrimary },
+    headerCopy: { flex: 1, minWidth: 0, gap: spacing.xxs },
+    subtitle: { ...t.type.caption, lineHeight: 18, color: t.colors.textMuted },
+    content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
+    strip: { gap: spacing.sm, paddingRight: spacing.lg },
+    scanChip: {
+      minWidth: 122,
+      maxWidth: 184,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.sm,
+      gap: spacing.xxs,
+      backgroundColor: t.colors.surface2,
+    },
     scanChipActive: { backgroundColor: t.colors.primaryFill },
-    scanChipDate: { color: t.colors.textMuted },
+    scanChipDate: { ...t.type.caption, color: t.colors.textMuted },
     scanChipDateActive: { color: t.colors.onPrimary },
-    scanChipRange: { color: t.colors.textPrimary },
+    scanChipRange: { ...t.type.bodyStrong, lineHeight: 20, color: t.colors.textPrimary },
     scanChipRangeActive: { color: t.colors.onPrimary },
-    summaryPanel: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    summaryLabel: { color: t.colors.textMuted },
-    summaryDate: { color: t.colors.textPrimary },
-    summaryRange: { color: t.colors.primary },
-    summaryConfidence: { color: t.colors.textSecondary },
-    summaryMeta: { color: t.colors.textMuted },
-    deltaBox: { backgroundColor: t.colors.primaryBg },
-    deltaLabel: { color: t.colors.primary },
-    deltaText: { color: t.colors.textSecondary },
-    poseTitle: { color: t.colors.textMuted },
-    photoCell: { backgroundColor: t.colors.surface },
-    photoMissing: { borderColor: t.colors.border },
-    photoMissingText: { color: t.colors.textMuted },
-    photoLabel: { color: t.colors.textMuted },
-    placeholderText: { color: t.colors.textPrimary },
-  };
+    summaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+    summaryPanel: {
+      flex: 1,
+      minWidth: 142,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      padding: spacing.md,
+      gap: spacing.xxs,
+      backgroundColor: t.colors.surface,
+      borderColor: t.colors.border,
+    },
+    summaryLabel: { ...t.type.caption, fontWeight: fontWeight.semibold, color: t.colors.textMuted },
+    summaryDate: { ...t.type.bodyStrong, lineHeight: 20, color: t.colors.textPrimary },
+    summaryRange: { ...t.type.h3, lineHeight: 25, color: t.colors.primary },
+    summaryConfidence: { ...t.type.title, color: t.colors.textSecondary },
+    summaryMeta: { ...t.type.caption, lineHeight: 18, color: t.colors.textMuted },
+    deltaBox: { borderRadius: radius.md, padding: spacing.md, gap: spacing.xs, backgroundColor: t.colors.primaryBg },
+    deltaLabel: { ...t.type.caption, fontWeight: fontWeight.semibold, color: t.colors.primary },
+    deltaText: { ...t.type.bodySm, color: t.colors.textSecondary },
+    poseBlock: { gap: spacing.sm },
+    poseTitle: { ...t.type.label, color: t.colors.textMuted },
+    photoPair: { flexDirection: 'row', gap: spacing.sm },
+    photoSide: { flex: 1, gap: spacing.xs },
+    photoCell: { width: '100%', aspectRatio: 0.74, borderRadius: radius.md, backgroundColor: t.colors.surface },
+    photoMissing: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.colors.border },
+    photoMissingText: { ...t.type.caption, color: t.colors.textMuted },
+    photoLabel: { ...t.type.caption, textAlign: 'center', color: t.colors.textMuted },
+    placeholder: { alignItems: 'center', marginTop: spacing.xxxl, gap: spacing.sm },
+    placeholderText: { ...t.type.bodyStrong, textAlign: 'center', color: t.colors.textPrimary },
+  });
 }
+
+

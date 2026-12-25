@@ -21,7 +21,7 @@ describe('WorkoutSummaryScreen feedback controls', () => {
   // bottomBarInset.guard pins); the old doneBtn/shareFooterBtn style objects are gone.
   test('keeps completed-workout footer compact and stable', () => {
     expect(SOURCE).toMatch(/stickyFooter: \{\s*borderTopWidth: StyleSheet\.hairlineWidth,\s*paddingTop: spacing\.sm,/);
-    expect(SOURCE).toMatch(/<View style=\{\[styles\.stickyFooter, live\.stickyFooter, \{ paddingBottom: spacing\.lg \}\]\}>/);
+    expect(SOURCE).toMatch(/<View style=\{\[styles\.stickyFooter, \{ paddingBottom: spacing\.lg \}\]\}>/);
     expect(SOURCE).not.toMatch(/setFooterHeight/);
     expect(SOURCE).not.toContain('<TouchableOpacity');
     expect(SOURCE).toContain("title={saving ? 'Saving' : 'Done'}");

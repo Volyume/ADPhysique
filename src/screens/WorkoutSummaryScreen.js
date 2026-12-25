@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { View, StyleSheet, Animated, useWindowDimensions } from 'react-native';
 // Campaign item 14 (D25): react-native-keyboard-controller for the main
 // content scroll's inline notes fields (which previously had NO keyboard
@@ -128,6 +128,7 @@ import { feedbackAvailable } from '../lib/feedbackWorkout';
 import useSafetyState from '../hooks/useSafetyState';
 import { SAFETY_STATE_UNKNOWN } from '../lib/safetyState';
 import useDeficitHold from '../hooks/useDeficitHold';
+import { useThemedStyles } from '../hooks/useThemedStyles';
 
 // The full feedback explainer, verbatim, behind the info icon (design round 3, 2026-12-20, X-004; the F-063 and C5-P17-03 words are kept).
 const FEEDBACK_EXPLAINER_FULL = "Your answers shape how your recovery is read and, when coaching is active, whether next workout's workload still makes sense. Skip anything you are not sure about.\n\nRate Difficulty so your weights can go up when you reach the top of a rep range. Without it, next workout keeps the same weight.";
@@ -176,6 +177,7 @@ function joinNames(names) {
 }
 
 function RatingRow({ label, field, value, max, onChange, hint }) {
+  const styles = useThemedStyles(buildStyles);
   const labels = RATING_LABELS[field];
   const values = field === 'jointDiscomfort'
     ? [0, 1, 2, 3]
@@ -260,9 +262,6 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     // review to see, never a generic upsell.
     hasUnseenCoachChange: s.hasUnseenCoachChange,
   })));
-  // CP-10 stage 3 (theming FINAL batch): live theme (src/hooks/useTheme.js).
-  // See buildLiveStyles' header comment (defined further down this
-  // file, after the frozen `styles` block -- see the comment there for why).
   const t = useTheme();
   // LOC-742 Step 11 (S2): a figure and its unit are joined by a no-break space,
   // so "52 min" cannot wrap inside a half-width cell. From 1.5x text the four
@@ -272,11 +271,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   const stackVolumeFooter = useStackAtLargeText();
   const stackStats = !!t.redesign && fontScale >= 1.5;
   const pageSide = usePageSide();
-  const live = {
-    safe: { backgroundColor: t.colors.background },
-    content: { paddingHorizontal: pageSide },
-    stickyFooter: { borderTopColor: t.colors.borderSubtle, backgroundColor: t.colors.background, paddingHorizontal: pageSide },
-  };
+  const styles = useMemo(() => buildStyles(t, pageSide), [t, pageSide]);
   const toast = useToast();
   // LOC-976 (D9): the All sessions row is two lines and a chevron, so a past session's actions (Repeat,
   // Delete) are offered here, on the summary the row opens, by one visible "Options" action. It reads the same
@@ -2022,7 +2017,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     // inset: the tab band owns bottom on this screen, so the screen must not.
     // (The inverse case, ActiveWorkout, where the band HIDES, is the one that
     // owns its own bottom inset - bottomBarInset.guard.test.js pins both sides.)
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top']}>
       <PageSideContext.Provider value={pageSide}>
         <ScreenHeader
           variant="stack"
@@ -2042,7 +2037,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
         />
       </PageSideContext.Provider>
       {sessionState ? (
-        <View style={[styles.content, live.content]}>
+        <View style={styles.content}>
           {sessionState === 'idle' ? <SkeletonPage /> : null}
           {sessionState === 'failed' ? (
             <EmptyState
@@ -2074,7 +2069,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
         // manages the keyboard inset itself (bottomOffset), and the footer,
         // being a sibling, can never cover a focused notes field - so the
         // footerHeight measurement plumbing is gone entirely.
-        contentContainerStyle={[styles.content, live.content]}
+        contentContainerStyle={styles.content}
         bottomOffset={24}
         keyboardShouldPersistTaps="handled"
       >
@@ -2937,7 +2932,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           LOC-868: the approved frame's two actions, stacked and full width:
           "Done" is the solid ink primary (the terminal action of the training
           loop), "Share workout" the outlined secondary. */}
-      <View style={[styles.stickyFooter, live.stickyFooter, { paddingBottom: spacing.lg }]}>
+      <View style={[styles.stickyFooter, { paddingBottom: spacing.lg }]}>
         {saveError ? (
           <View style={styles.saveError}>
             <Icon name="warning-outline" role="inline" color={t.colors.textPrimary} />
@@ -3050,6 +3045,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
 // The room "Send to AI" takes, held from the first draw so "Done" does not move when the reads that allow it are in.
 // The same button, unseen, so it is that height at every text size; it is not an action.
 function SendToAiPlace() {
+  const styles = useThemedStyles(buildStyles);
   return (
     <View style={styles.unseen} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="summary-ask-feedback-place">
       <Button title={'\u00a0'} icon="sparkles-outline" variant="tertiary" size="sm" disabled />
@@ -3083,6 +3079,7 @@ function RevealSection({ children }) {
 // can be pinned against a real mounted instance (see
 // cp10Stage3WorkoutShellsLiveTheme.test.js). No behaviour change.
 export function StatBox({ value, label, tooltip, animateOrder = 0, stacked = false, still = false }) {
+  const styles = useThemedStyles(buildStyles);
   const t = useTheme();
   const reduceMotion = useAppStore(s => s.accessibility?.reduceMotion);
   // Parse the value to detect whether it's "10,432 kg" (number with
@@ -3148,66 +3145,72 @@ export function StatBox({ value, label, tooltip, animateOrder = 0, stacked = fal
   );
 }
 
-const styles = StyleSheet.create({
-  blockNext: { marginTop: spacing.sm },
-  safe: { flex: 1 },
-  flex: { flex: 1 },
-  flex1: { flex: 1, minWidth: 0 },
-  content: { gap: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.xxxl },
-  intro: { gap: spacing.xs },
-  stats: { gap: spacing.lg },
-  statsRow: { flexDirection: 'row', columnGap: spacing.lg },
-  statsStacked: { flexDirection: 'column', rowGap: spacing.lg },
-  // Stacked (1.5x text and up): a column item must not use flex: 1, which gives
-  // it no height in a column that sizes to its content.
-  statCell: { flex: 1, minWidth: 0, gap: spacing.xs },
-  statCellStacked: { flex: 0, alignSelf: 'stretch' },
-  figureRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.xs },
-  statLabelRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.xs },
-  comparison: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.md },
-  section: { gap: spacing.sm },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.sm },
-  panel: { gap: spacing.md },
-  rowPanel: { paddingVertical: 0 },
-  panelHead: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.md },
-  // A panel's action starts under its text, past the 22 px glyph and its gap.
-  alignUnderText: { marginLeft: redesignTokens.iconRole.row + spacing.md, alignSelf: 'flex-start' },
-  stripBody: { gap: spacing.xs },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: spacing.xs },
-  toggleRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md,
-    minHeight: touchTarget.minimum,
-  },
-  // The fold footer inside the muscle panel: summary left, toggle right; stacked at large text.
-  // Spacing pass 2026-12-23: a panel ending in a toggle row takes no bottom pad of its own.
-  endsInRow: { paddingBottom: 0 },
-  whyFooter: { borderTopWidth: StyleSheet.hairlineWidth },
-  foldFooter: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.md },
-  foldFooterStacked: { flexDirection: 'column', alignItems: 'stretch' },
-  foldSummary: { flex: 1, minWidth: 0 },
-  foldToggle: { flexShrink: 0 },
-  detailLines: { gap: spacing.sm },
-  whyBlock: { gap: spacing.xxs },
-  statusLine: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.sm },
-  // Design audit 2026-12-19 (#65): a status that wraps keeps its dot on its first line, not centred on two.
-  statusWrap: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.xs, flexShrink: 1, maxWidth: '50%' },
-  // Round 2 (M-017): restacked under the muscle name at large text, the status takes the row's whole width, the dot on its first line.
-  statusWrapStacked: { maxWidth: '100%' },
-  statusDot: { marginTop: spacing.xs },
-  statusText: { flexShrink: 1 },
-  toneDot: { width: spacing.sm, height: spacing.sm, borderRadius: spacing.xs },
-  adjustedLine: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.sm },
-  feedbackBlock: { gap: spacing.md },
-  feedbackHeadRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  ratingRow: { gap: spacing.xs },
-  ratingLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', columnGap: spacing.sm },
-  ratingEnds: { flexDirection: 'row', justifyContent: 'space-between', columnGap: spacing.sm },
-  notesInput: { minHeight: 56, textAlignVertical: 'top' },
-  stickyFooter: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: spacing.sm,
-  },
-  saveError: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.xs, paddingBottom: spacing.sm },
-  footerStack: { rowGap: spacing.sm },
-  unseen: { opacity: 0 },
-});
+
+function buildStyles(t, pageSide) {
+  return StyleSheet.create({
+    blockNext: { marginTop: spacing.sm },
+    unseen: { opacity: 0 },
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    flex: { flex: 1 },
+    flex1: { flex: 1, minWidth: 0 },
+    content: { gap: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.xxxl, paddingHorizontal: pageSide },
+    intro: { gap: spacing.xs },
+    stats: { gap: spacing.lg },
+    statsRow: { flexDirection: 'row', columnGap: spacing.lg },
+    statsStacked: { flexDirection: 'column', rowGap: spacing.lg },
+    // Stacked (1.5x text and up): a column item must not use flex: 1, which gives
+    // it no height in a column that sizes to its content.
+    statCell: { flex: 1, minWidth: 0, gap: spacing.xs },
+    statCellStacked: { flex: 0, alignSelf: 'stretch' },
+    figureRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.xs },
+    statLabelRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.xs },
+    comparison: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.md },
+    section: { gap: spacing.sm },
+    sectionHead: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.sm },
+    panel: { gap: spacing.md },
+    rowPanel: { paddingVertical: 0 },
+    panelHead: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.md },
+    // A panel's action starts under its text, past the 22 px glyph and its gap.
+    alignUnderText: { marginLeft: redesignTokens.iconRole.row + spacing.md, alignSelf: 'flex-start' },
+    stripBody: { gap: spacing.xs },
+    actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: spacing.xs },
+    toggleRow: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md,
+      minHeight: touchTarget.minimum,
+    },
+    // The fold footer inside the muscle panel: summary left, toggle right; stacked at large text.
+    // Spacing pass 2026-12-23: a panel ending in a toggle row takes no bottom pad of its own.
+    endsInRow: { paddingBottom: 0 },
+    whyFooter: { borderTopWidth: StyleSheet.hairlineWidth },
+    foldFooter: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.md },
+    foldFooterStacked: { flexDirection: 'column', alignItems: 'stretch' },
+    foldSummary: { flex: 1, minWidth: 0 },
+    foldToggle: { flexShrink: 0 },
+    detailLines: { gap: spacing.sm },
+    whyBlock: { gap: spacing.xxs },
+    statusLine: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.sm },
+    // Design audit 2026-12-19 (#65): a status that wraps keeps its dot on its first line, not centred on two.
+    statusWrap: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.xs, flexShrink: 1, maxWidth: '50%' },
+    // Round 2 (M-017): restacked under the muscle name at large text, the status takes the row's whole width, the dot on its first line.
+    statusWrapStacked: { maxWidth: '100%' },
+    statusDot: { marginTop: spacing.xs },
+    statusText: { flexShrink: 1 },
+    toneDot: { width: spacing.sm, height: spacing.sm, borderRadius: spacing.xs },
+    adjustedLine: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.sm },
+    feedbackBlock: { gap: spacing.md },
+    feedbackHeadRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    ratingRow: { gap: spacing.xs },
+    ratingLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', columnGap: spacing.sm },
+    ratingEnds: { flexDirection: 'row', justifyContent: 'space-between', columnGap: spacing.sm },
+    notesInput: { minHeight: 56, textAlignVertical: 'top' },
+    stickyFooter: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      paddingTop: spacing.sm,
+      borderTopColor: t.colors.borderSubtle,
+      backgroundColor: t.colors.background,
+      paddingHorizontal: pageSide,
+    },
+    saveError: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.xs, paddingBottom: spacing.sm },
+    footerStack: { rowGap: spacing.sm },
+  });
+}

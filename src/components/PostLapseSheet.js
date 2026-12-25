@@ -17,7 +17,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { StyleSheet, AppState } from 'react-native';
 import Text from './Text';
-import { colors, spacing, fontSize, fontWeight, type, fontFamily } from '../styles/theme';
+import { spacing, fontWeight, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BottomSheet from './BottomSheet';
 import Button from './Button';
@@ -27,6 +27,7 @@ import { captureCancelReason } from '../lib/cancelReason';
 import {
   shouldShowPostLapseSheet, getEpisode, markLapseSheetShown, markReasonCaptured,
 } from '../lib/payments/winbackState';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 const BODY = "Everything you logged is saved: training history, PRs, weigh-ins, and your food diary. Training, plans and progress stay free. You can export or back up everything any time in You, under Data.";
 
@@ -38,7 +39,7 @@ const SUBSCRIPTION_LINK_TEXT = 'Changed your mind? Pro is always one tap away in
 export default function PostLapseSheet({ visible, onClose, userId = null, askReason = false }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const [reason, setReason] = useState(null);
   const [text, setText] = useState('');
 
@@ -83,8 +84,8 @@ export default function PostLapseSheet({ visible, onClose, userId = null, askRea
       keyboardAvoiding
       accessibilityLabel="Your Pro subscription has ended"
     >
-      <Text style={[styles.title, live.title]}>Your Pro subscription has ended</Text>
-      <Text style={[styles.body, live.body]}>{BODY}</Text>
+      <Text style={styles.title}>Your Pro subscription has ended</Text>
+      <Text style={styles.body}>{BODY}</Text>
 
       <Button
         title={SUBSCRIPTION_LINK_TEXT}
@@ -98,7 +99,7 @@ export default function PostLapseSheet({ visible, onClose, userId = null, askRea
 
       {askReason ? (
         <>
-          <Text style={[styles.sub, live.sub]}>One quick question, if you have a moment. Optional.</Text>
+          <Text style={styles.sub}>One quick question, if you have a moment. Optional.</Text>
           <ReasonPicker
             reason={reason}
             text={text}
@@ -158,34 +159,21 @@ export function PostLapseSheetHost() {
   );
 }
 
-const styles = StyleSheet.create({
-  title: {
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
-  },
-  body: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
-  sub: {
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-    marginTop: spacing.xs,
-  },
-  subscriptionLink: {
-    marginTop: spacing.sm,
-    alignSelf: 'flex-start',
-  },
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BottomSheet.js's buildLiveStyles. subscriptionLink has no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    title: { color: t.colors.textPrimary },
+function buildStyles(t) {
+  return StyleSheet.create({
+    title: {
+      fontSize: t.fontSize.lg,
+      fontFamily: fontFamily.bold,
+      fontWeight: fontWeight.bold,
+      color: t.colors.textPrimary,
+    },
     body: { ...t.type.bodySm, color: t.colors.textSecondary },
-    sub: { color: t.colors.textMuted },
-  };
+    sub: { fontSize: t.fontSize.sm, marginTop: spacing.xs, color: t.colors.textMuted },
+    subscriptionLink: {
+      marginTop: spacing.sm,
+      alignSelf: 'flex-start',
+    },
+  });
 }
+
+
