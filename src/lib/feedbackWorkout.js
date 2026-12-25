@@ -16,6 +16,7 @@ import { generateDeloadPrescription } from './algorithms';
 import { resolveSessionEasingTweak } from './sessionAdjustments';
 import { resolveRecoveryState, RECOVERY_STATE } from './recoveryState';
 import { getBlockStatus } from './mesocycle';
+import { localDayKey } from './dayKey';
 import { gymUnitFor } from './gymLoad';
 import { withholdsWeightFigures } from './safetyState';
 
@@ -42,6 +43,18 @@ export function feedbackAvailable(safety, exercises) {
 /** May "Include body weight" be offered? Never while weight figures are withheld, or with no weight on record. */
 export function bodyWeightOffered({ safety, holdReason, bodyWeightKg }) {
   return !holdReason && !withholdsWeightFigures(safety) && num(bodyWeightKg) > 0;
+}
+
+/**
+ * When the workout was, decided once here for every sentence about it: 'today' (finished on this calendar day),
+ * 'earlier' (another day, and nothing finished since) or 'since' (a later workout has been finished). `daysAgo` counts
+ * calendar days, and `asOf` is now, for what the coach would ask for next.
+ */
+export function whenDone({ endedAt, trainedLater, now }) {
+  const midday = (ms) => new Date(ms).setHours(12, 0, 0, 0);
+  const daysAgo = localDayKey(endedAt) === localDayKey(now) ? 0 : Math.max(0, Math.round((midday(now) - midday(endedAt)) / DAY_MS));
+  if (daysAgo === 0) return { when: 'today', daysAgo, asOf: now };
+  return { when: trainedLater ? 'since' : 'earlier', daysAgo, asOf: now };
 }
 
 const CUT = {
@@ -213,6 +226,12 @@ function blockContext({ workout, block, weeks, startedAt }) {
   };
 }
 
+/** Does the plan now ask for another rep range than the one saved with these sets? */
+function rangeChanged(rows, row) {
+  const asked = rows.find((s) => num(s.targetRepsMin) != null);
+  return !!asked && !!row && (num(row.repsMin) !== num(asked.targetRepsMin) || num(row.repsMax) !== num(asked.targetRepsMax));
+}
+
 /** Whether the next session of this plan falls in a recovery week. False when it cannot be told. */
 async function nextFallsInRecovery(userId, programmeId, weeks) {
   // eslint-disable-next-line global-require
@@ -236,11 +255,12 @@ async function nextFallsInRecovery(userId, programmeId, weeks) {
  * @param {Object<string, object>|null} [p.openingDecisions]  the logger's hand-over; present only straight after a finish
  * @param {{ difficulty?: number|null, jointDiscomfort?: number|null }} [p.ratings]  answers given on the screen, not saved yet
  * @param {object[]} [p.records]
+ * @param {number} [p.now]
  * @returns {Promise<{ input: object, bodyWeightKg: number|null, holdReason: string|null }>} input: buildFeedbackPrompt's
  *   argument without `safety` and `includeBodyWeight`, which the sheet adds
  */
 export async function loadFeedbackWorkout({
-  userId, workoutId, units, userProfile = null, bodyWeightUnits, openingDecisions = null, ratings = {}, records = [],
+  userId, workoutId, units, userProfile = null, bodyWeightUnits, openingDecisions = null, ratings = {}, records = [], now = Date.now(),
 }) {
   /* eslint-disable global-require */
   const db = require('./database');
@@ -267,6 +287,7 @@ export async function loadFeedbackWorkout({
   const done = allWorkouts.filter((w) => w.isCompleted && !w.deletedAt && w.id !== workoutId);
   const byId = new Map(done.map((w) => [w.id, w]));
   const later = done.some((w) => num(w.startedAt) > startedAt);
+  const timing = whenDone({ endedAt, trainedLater: later, now });
   const lastBefore = done.reduce((m, w) => (num(w.startedAt) < startedAt ? Math.max(m, num(w.startedAt)) : m), 0);
   const fresh = !!openingDecisions;
 
@@ -307,6 +328,11 @@ export async function loadFeedbackWorkout({
     }));
   }
   const ctx = blockContext({ workout, block, weeks, startedAt });
+  const nextIsRecovery = !later && !ctx.isDeload && weeks.length > 0 && await nextFallsInRecovery(userId, routine?.programmeId, weeks);
+  // Opened on another day, the block may have finished or reached a recovery week by now. The logger would then not ask
+  // for the lift's normal next weight, so none is named.
+  const liveWeek = timing.when === 'earlier' && planned ? await db.getCurrentMesocycleWeek(userId) : null;
+  const nextUnsure = !!liveWeek && (!!liveWeek.awaitingDecision || (!!liveWeek.isDeload && !nextIsRecovery));
   const { rowFor, skipped, added } = matchPlan({
     loggedIds: groups.map((g) => g.exerciseId), planRows, effects, startedAt, fresh,
   });
@@ -423,7 +449,8 @@ export async function loadFeedbackWorkout({
       sets: servedSets({ row: row && !twice && row.changedAt <= startedAt ? row : null, allocated: allocation?.[g.exerciseId], delta, eased: mayBeEased }),
       added: added.has(g.exerciseId),
       history: sessions,
-      trainedSince: setsBySession.some((sets) => at(sets) > startedAt),
+      // A rep range changed in the plan since asks for a different next weight, so that one is not named either.
+      trainedSince: setsBySession.some((sets) => at(sets) > startedAt) || (timing.when === 'earlier' && rangeChanged(g.rows, row)),
       startedAt,
     }));
   }
@@ -438,11 +465,13 @@ export async function loadFeedbackWorkout({
         durationMinutes: num(workout.durationMinutes),
         difficulty: ratings.difficulty ?? workout.sessionDifficulty ?? null,
         jointDiscomfort: ratings.jointDiscomfort ?? workout.jointDiscomfort ?? null,
+        ...timing,
       },
       plan: planned ? {
         ...ctx.plan,
         skipped,
-        nextIsRecovery: !later && !ctx.isDeload && weeks.length > 0 && await nextFallsInRecovery(userId, routine?.programmeId, weeks),
+        nextIsRecovery: nextIsRecovery && !nextUnsure,
+        nextUnsure,
       } : null,
       lifts,
       records,

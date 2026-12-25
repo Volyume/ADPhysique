@@ -20,7 +20,7 @@ import { recordDetailText } from '../pastSessionSummary';
 import { PROVENANCE } from '../livePrescription';
 import {
   decisionFromPacket, decisionContradicted, nextDecisionFromPacket, reasonSentence, reasonTag, nextSentence,
-  loadText, isJudgedSet, setTypeOf, repsOf, effortWord,
+  TODAY, ANOTHER_DAY, loadText, isJudgedSet, setTypeOf, repsOf, effortWord,
 } from './reasons';
 
 export const MAX_CHARS = 3000; // was 2,500: at that length a three-lift poor session lost its history and its next lines
@@ -34,7 +34,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const listOf = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
 
 /** One line, plain characters: a name a person typed can never start a new line or carry a dash we do not use. */
-function plain(text, max = 200) {
+export function plain(text, max = 200) {
   return String(text ?? '')
     .replace(/\s*\u2014\s*/g, ', ')
     .replace(/\u2013/g, '-')
@@ -157,12 +157,14 @@ function resultNote(r) {
   return notes.length ? ` (${notes.join('; ')})` : '';
 }
 
-const daysAgo = (at, startedAt) => {
+/** How long before this workout: "7 days ago" on the day itself, "7 days before" on any later one. */
+const daysAgo = (at, startedAt, day) => {
   const days = Math.max(0, Math.round((startedAt - at) / DAY_MS));
-  return days === 0 ? 'earlier today' : `${plural(days, 'day')} ago`;
+  if (day === TODAY) return days === 0 ? 'earlier today' : `${plural(days, 'day')} ago`;
+  return days === 0 ? 'earlier that day' : `${plural(days, 'day')} before`;
 };
 
-function liftText(r, i, { units, startedAt, historyKept, next, short }) {
+function liftText(r, i, { units, startedAt, historyKept, next, short, day }) {
   const did = setsText(r.sets, r.lift, units);
   if (short) {
     const tag = reasonTag(r.decision);
@@ -172,45 +174,46 @@ function liftText(r, i, { units, startedAt, historyKept, next, short }) {
   const plan = planLine(r, units);
   if (plan) lines.push(plan);
   if (r.rx) {
-    const why = r.unknownTarget ? 'Recovery week: less work on purpose.' : reasonSentence(r.decision, units);
+    const why = r.unknownTarget ? 'Recovery week: less work on purpose.' : reasonSentence(r.decision, units, day);
     if (why) lines.push(`Why: ${why}`);
-    if (num(r.lift.setDelta)) lines.push(`The coach ${r.lift.setDelta < 0 ? 'took off' : 'added'} ${plural(Math.abs(r.lift.setDelta), 'set')} for today.`);
+    if (num(r.lift.setDelta)) lines.push(`The coach ${r.lift.setDelta < 0 ? 'took off' : 'added'} ${plural(Math.abs(r.lift.setDelta), 'set')} for ${day.it}.`);
   } else if (r.lift.added) {
     lines.push('Not in the plan: I added it.');
   }
   lines.push(`Did: ${did}${resultNote(r)}.`);
   const past = r.history.slice(0, historyKept);
   if (past.length) {
-    lines.push(`Before: ${past.map((h) => `${setsText(h.sets, r.lift, units)} (${daysAgo(h.at, startedAt)}${h.recoveryWeek ? ', recovery week' : ''})`).join(' | ')}`);
+    lines.push(`Before: ${past.map((h) => `${setsText(h.sets, r.lift, units)} (${daysAgo(h.at, startedAt, day)}${h.recoveryWeek ? ', recovery week' : ''})`).join(' | ')}`);
   }
   if (next) lines.push(`Next normal session: ${next}`);
   return lines.join('\n');
 }
 
-function purposeText(plan, reads) {
+function purposeText(plan, reads, day) {
+  const label = `Purpose of ${day.it}:`;
   const week = num(plan.week);
   const weeks = num(plan.weeks);
   const place = week != null ? `, week ${week}${weeks != null ? ` of ${weeks}` : ''} of my training block` : '';
   if (plan.recovery === 'planned') {
-    return `Purpose of today: planned recovery week${place}. It is lighter on purpose, so I recover from the hard weeks before it. It is not meant to be hard.`;
+    return `${label} planned recovery week${place}. It is lighter on purpose, so I recover from the hard weeks before it. It is not meant to be hard.`;
   }
   if (plan.recovery === 'adaptive') {
-    return `Purpose of today: a lighter session${place}. The coach eased training on purpose.`;
+    return `${label} a lighter session${place}. The coach eased training on purpose.`;
   }
   const returning = reads.filter((r) => r.rx && r.decision && (r.decision.layoffDays != null || r.decision.eased === 'reentry'));
   if (returning.length && returning.length * 2 >= reads.length) {
-    return `Purpose of today: ease back in after a break${place}. Lighter than before on purpose. Each session that goes well then closes about half the gap to my old weight, never more than a tenth of that weight at a time. These steps are bigger than a normal increase because they are weights I have already lifted.`;
+    return `${label} ease back in after a break${place}. Lighter than before on purpose. Each session that goes well then closes about half the gap to my old weight, never more than a tenth of that weight at a time. These steps are bigger than a normal increase because they are weights I have already lifted.`;
   }
   if (reads.every((r) => r.decision?.code === PROVENANCE.FIRST_TIME_BAND)) {
-    return `Purpose of today: first time on these lifts${place}. The aim is to find starting weights, so there is no history to compare with.`;
+    return `${label} first time on these lifts${place}. The aim is to find starting weights, so there is no history to compare with.`;
   }
   // A readiness answer lowered most lifts a little. Said here, or "normal training" at lighter weights reads as a bad
   // day. The answer itself is never named: only that it eased the weights.
   const lowered = reads.filter((r) => r.rx && r.decision && r.decision.eased === 'readiness' && !r.decision.recoverySets);
   if (lowered.length && lowered.length * 2 >= reads.length) {
-    return `Purpose of today: normal training${place}, a little lighter on purpose, after my answer about how I felt before starting.`;
+    return `${label} normal training${place}, a little lighter on purpose, after my answer about how I felt before starting.`;
   }
-  return `Purpose of today: normal training${place}.`;
+  return `${label} normal training${place}.`;
 }
 
 function resultText(reads, skipped) {
@@ -263,19 +266,24 @@ function ruleText(reads) {
   return `${raises} ${stops} It lowers the weight only to ease me on purpose, or when my best set is below the range two sessions running.`;
 }
 
-const QUESTION_PLANNED = 'My question: given what today was meant to do, how well did I carry it out, and what would help next time?';
-const QUESTION_BLANK = 'My question: what is your general read of this workout, and what would help next time?';
+const SINCE = 'I have trained since this workout, so what came next has already happened.';
 
-function rulesText(planned) {
+/** What would help next time is asked only while there is still a next time. */
+function questionText(planned, day, since) {
+  const ask = planned ? `given what ${day.it} was meant to do, how well did I carry it out` : 'what is your general read of this workout';
+  return `My question: ${ask}${since ? '' : ', and what would help next time'}?`;
+}
+
+function rulesText(planned, day, since) {
   const rules = [
     planned
-      ? 'Judge it against what today was for, not as an all-out workout.'
+      ? `Judge it against what ${day.it} was for, not as an all-out workout.`
       : 'There was no plan, so do not assume a goal I have not given.',
     ...(planned ? ['The reasons come from a coach that has my full history. If you disagree with a decision, say so plainly and why, naming the numbers that make you disagree.'] : []),
     planned ? 'Be honest. Do not flatter me or the plan.' : 'Be honest. If something looks wrong, say so plainly and why. Do not flatter me.',
     'Use only what is shown. If something is missing, say so. Do not guess.',
     'No medical advice or diagnosis, no calorie targets and no weight-loss advice.',
-    'Stay under 200 words and end with one or two things to try next time.',
+    since ? 'Stay under 200 words.' : 'Stay under 200 words and end with one or two things to try next time.',
   ];
   return `Please follow these rules:\n${rules.map((r) => `* ${r}`).join('\n')}`;
 }
@@ -287,9 +295,11 @@ function rulesText(planned) {
  * @param {object} input.safety  the settled safety state (safetyState.readSafetyState with the screening score passed, or
  *   useSafetyState with the live raise added). Missing or unknown closes the feature.
  * @param {{ startedAt: number, durationMinutes?: number }} input.session  plus `difficulty`, the effort rating
- *   (null when not given, never the form's default), and `jointDiscomfort`, read for the next-time line and never printed
+ *   (null when not given, never the form's default), and `jointDiscomfort`, read for the next-time line and never printed; and
+ *   feedbackWorkout.whenDone's answer: `when` ('today', 'earlier' or 'since'; 'today' when absent), `daysAgo` and `asOf`
  * @param {object|null} [input.plan]  null for a workout with no plan. { week, weeks, weekRir,
- *   recovery: 'planned'|'adaptive'|null, nextIsRecovery: true when the next session falls in the recovery week, skipped: string[] (planned lifts with no set logged; never a lift the app
+ *   recovery: 'planned'|'adaptive'|null, nextIsRecovery: true when the next session falls in the recovery week,
+ *   nextUnsure: true when the block has moved on, so the next weights cannot be worked out, skipped: string[] (planned lifts with no set logged; never a lift the app
  *   left out for an injury or limitation) }
  * @param {Array<object>} input.lifts  in the order done: { exerciseId, name, exerciseType, loadSemantics, sets: set rows,
  *   prescription: { sets, repsMin, repsMax } | null, packet: the engine's evidence packet | null,
@@ -323,17 +333,24 @@ export function buildFeedbackPrompt({
   const omitted = [];
   const planned = !!plan;
   const recovery = planned && !!plan.recovery;
+  const since = session?.when === 'since'; // a later workout has been done
+  const day = since || session?.when === 'earlier' ? ANOTHER_DAY : TODAY;
   const recoveryNext = planned && !recovery && !!plan.nextIsRecovery;
-  const nextFor = (r) => (r.rx && !recovery && !recoveryNext && !r.contradicted && startedAt != null
+  const nextFor = (r) => (r.rx && !since && !recovery && !recoveryNext && !plan.nextUnsure && !r.contradicted && startedAt != null
     ? nextSentence(nextDecisionFromPacket(r.lift.packet ?? null, {
-      sets: r.sets, at: startedAt, difficulty: num(session.difficulty), weekRir: num(plan.weekRir), jointDiscomfort: num(session.jointDiscomfort),
-    }), units, { plannedKg: r.weight ? r.asked : null }) : null);
+      sets: r.sets, at: startedAt, difficulty: num(session.difficulty), weekRir: num(plan.weekRir), jointDiscomfort: num(session.jointDiscomfort), asOf: num(session.asOf),
+    }), units, { plannedKg: r.weight ? r.asked : null, day }) : null);
   const nexts = reads.map(nextFor);
-  const unsaid = recovery || recoveryNext ? [] : reads.filter((r, i) => r.rx && r.lift.packet && !nexts[i]).map((r) => r.name);
+  const unsaid = recovery || recoveryNext || since ? [] : reads.filter((r, i) => r.rx && r.lift.packet && !nexts[i]).map((r) => r.name);
   if (unsaid.length) omitted.push({ key: 'next_unknown', detail: `What comes next for ${listOf(unsaid)} could not be worked out, so it is not shown.` });
   let nextText = '';
   if (recovery) nextText = 'What comes next: full training returns after this lighter spell. This session does not lower my targets.';
   if (recoveryNext) nextText = 'What comes next: my planned recovery week, with less work on purpose.';
+  // Another day, a plan, and not one lift whose next weight is known: say so once.
+  if (!nextText && day === ANOTHER_DAY && !nexts.some(Boolean) && reads.some((r) => r.rx)) {
+    nextText = `It has been ${plural(num(session.daysAgo), 'day')} since this workout. The coach will set the next weights when I next train.`;
+  }
+  if (since) nextText = SINCE;
 
   const about = [];
   const minutes = num(session?.durationMinutes);
@@ -357,28 +374,32 @@ export function buildFeedbackPrompt({
 
   const compose = ({ history, showNext, short }) => {
     const sections = [
-      { key: 'intro', title: 'Introduction', text: planned ? INTRO_PLANNED : blankIntro(reads) },
+      {
+        key: 'intro',
+        title: 'Introduction',
+        text: `${planned ? INTRO_PLANNED : blankIntro(reads)}${day === TODAY ? '' : `\nThis workout was ${plural(num(session.daysAgo), 'day')} ago.`}`,
+      },
       {
         key: 'purpose',
-        title: 'What today was for',
+        title: `What ${day.it} was for`,
         text: [
-          planned ? purposeText(plan, reads) : null,
+          planned ? purposeText(plan, reads, day) : null,
           planned && !recovery ? ruleText(reads) : null,
           planned && about.length ? '' : null, // a blank line, so the rule does not run into the facts
           ...about,
         ].filter((line) => line != null).join('\n'),
       },
-      { key: 'result', title: 'How it went', text: [planned ? resultText(reads, skipped) : null, bests.length ? `Personal bests today: ${bests.join('; ')}.` : null].filter(Boolean).join('\n') },
+      { key: 'result', title: 'How it went', text: [planned ? resultText(reads, skipped) : null, bests.length ? `Personal bests ${day.during}: ${bests.join('; ')}.` : null].filter(Boolean).join('\n') },
       ...reads.map((r, i) => ({
         key: `lift_${i + 1}`,
         title: r.name,
         text: liftText(r, i, {
-          units, startedAt, historyKept: history[i], next: showNext ? nexts[i] : null, short: short.has(i),
+          units, startedAt, historyKept: history[i], next: showNext ? nexts[i] : null, short: short.has(i), day,
         }),
       })),
       { key: 'next', title: 'What comes next', text: nextText },
-      { key: 'question', title: 'Your question', text: planned ? QUESTION_PLANNED : QUESTION_BLANK },
-      { key: 'rules', title: 'Rules for the answer', text: rulesText(planned) },
+      { key: 'question', title: 'Your question', text: questionText(planned, day, since) },
+      { key: 'rules', title: 'Rules for the answer', text: rulesText(planned, day, since) },
     ].filter((s) => s.text);
     return { sections, text: sections.map((s) => s.text).join('\n\n') };
   };

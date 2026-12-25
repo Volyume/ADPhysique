@@ -8,7 +8,7 @@
  */
 import {
   bodyWeightOffered, cutNote, evidenceSessions, feedbackAvailable, feedbackLift, loadFeedbackWorkout, matchPlan,
-  recoveryTargets, servedSets, weightSuggested,
+  recoveryTargets, servedSets, weightSuggested, whenDone,
 } from '../feedbackWorkout';
 import { buildFeedbackPrompt } from '../askForFeedback/buildFeedbackPrompt';
 import { deriveSafetyState, SAFETY_STATE_UNKNOWN } from '../safetyState';
@@ -247,6 +247,87 @@ describe('loadFeedbackWorkout', () => {
     resolveProgrammePosition.mockResolvedValueOnce({ ...at, planId: 'other' });
     expect((await load()).input.plan.nextIsRecovery).toBe(false);
   });
+  // 25 Dec 2026: one of three cases, decided here, from the local calendar day it was finished and the workouts since.
+  describe('opened on another day', () => {
+    const days = (n) => START + n * DAY + 3 * 3600000;
+    const WEEKS = { today: 'Purpose of today:', another: 'Purpose of this workout:' };
+
+    test('the day it was finished, another day, and trained since', async () => {
+      phone();
+      const today = await load({ now: START + 3600000 });
+      expect(today.input.session).toMatchObject({ when: 'today', daysAgo: 0 });
+      expect(textOf(today)).toContain(WEEKS.today);
+      const earlier = await load({ now: days(12) });
+      expect(earlier.input.session).toMatchObject({ when: 'earlier', daysAgo: 12, asOf: days(12) });
+      expect(textOf(earlier)).toContain(WEEKS.another);
+      expect(textOf(earlier)).toContain('This workout was 12 days ago.');
+      phone({ later: true });
+      const since = await load({ now: days(12) });
+      expect(since.input.session.when).toBe('since');
+      expect(textOf(since)).toContain('I have trained since this workout');
+      expect(textOf(since)).not.toContain('Next normal session');
+    });
+
+    test('midnight decides, not twenty-four hours, and a clock put back is still today', () => {
+      const endedAt = new Date(2026, 9, 24, 23, 30).getTime(); // the night the clocks go back
+      const at = (...d) => whenDone({ endedAt, trainedLater: false, now: new Date(...d).getTime() });
+      expect(at(2026, 9, 24, 23, 59)).toMatchObject({ when: 'today', daysAgo: 0 });
+      expect(at(2026, 9, 25, 0, 1)).toMatchObject({ when: 'earlier', daysAgo: 1 });
+      expect(at(2026, 9, 26, 23, 0)).toMatchObject({ when: 'earlier', daysAgo: 2 });
+      expect(at(2026, 9, 23, 12, 0)).toMatchObject({ when: 'today', daysAgo: 0 });
+    });
+
+    // Handed the phone's raw sessions as the logger reads them, on the day it is opened.
+    test.each([7, 13, 30])('%i days on: the weight the logger would open the lift with', async (n) => {
+      phone();
+      const now = days(n);
+      const { assembleEvidencePacket, resolveSetPrescription } = require('../livePrescription');
+      const facts = await load({ now });
+      const own3 = sets(own, 62.5, [9, 8, 8], 0);
+      const engine = resolveSetPrescription(assembleEvidencePacket({
+        exercise: facts.input.lifts[0].packet.exercise,
+        prescription: facts.input.lifts[0].packet.prescription,
+        rawHistory: [[own, own3], [before, sets(before, 60, [10, 10, 10])], [older, sets(older, 60, [10, 9, 9])]]
+          .map(([w, rows]) => ({ at: w.startedAt, difficulty: w.sessionDifficulty, sets: rows })),
+        senior: { isDeload: false, layoffDays: Math.floor((now - own3[2].createdAt) / DAY) },
+        now,
+      }), 1);
+      const line = textOf(facts).match(/^Next normal session: (.*)$/m)[1];
+      expect(line).toContain(` ${engine.weight} kg`);
+      expect(engine.weight < 62.5).toBe(n === 30);
+    });
+
+    test('the block has finished, or this is a recovery week, by now: no next weights', async () => {
+      inBlock(3);
+      for (const week of [{ awaitingDecision: true, isDeload: true }, { awaitingDecision: false, isDeload: true }]) {
+        mockDb.getCurrentMesocycleWeek = async () => week;
+        const text = textOf(await load({ now: days(30) }));
+        expect(text).not.toContain('Next normal session');
+        expect(text).toContain('It has been 30 days since this workout. The coach will set the next weights when I next train.');
+      }
+      mockDb.getCurrentMesocycleWeek = async () => ({ awaitingDecision: false, isDeload: false });
+      expect(textOf(await load({ now: days(9) }))).toContain('Next normal session');
+      delete mockDb.getCurrentMesocycleWeek;
+    });
+
+    test('a rep range changed in the plan since: no next weight for that lift', async () => {
+      phone();
+      mockDb.getRoutineExercisesWithDetails = async () => [{ exercise: bench, routineExercise: { id: 's1', recommendedSets: 3, recommendedRepsMin: 5, recommendedRepsMax: 6, createdAt: START - 90 * DAY, updatedAt: START + DAY } }];
+      const text = textOf(await load({ now: days(9) }));
+      expect(text).not.toContain('Next normal session');
+      expect(text).toContain('The coach will set the next weights when I next train.');
+    });
+
+    test('an old recovery week with training since promises nothing', async () => {
+      inBlock(6);
+      const all = await mockDb.getAllWorkouts();
+      mockDb.getAllWorkouts = async () => [since, ...all];
+      const text = textOf(await load({ now: days(30) }));
+      expect(text).not.toContain('full training returns');
+      expect(text).toContain('I have trained since this workout, so what came next has already happened.');
+    });
+  });
+
   test('a workout from no plan says so', async () => {
     phone({ routineId: null });
     const facts = await load();

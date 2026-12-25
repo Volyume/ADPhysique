@@ -27,6 +27,10 @@ const same = (a, b) => a != null && b != null && Math.abs(a - b) < 0.001;
 const EFFORT_WORDS = { 1: 'very easy', 2: 'easy', 3: 'moderate', 4: 'hard', 5: 'brutal' };
 export const effortWord = (rating) => EFFORT_WORDS[num(rating)] ?? null;
 
+/** How the text names the workout: on the day it was done it is "today", on any other day "this workout". */
+export const TODAY = { it: 'today', its: "today's", during: 'today', rating: 'today' };
+export const ANOTHER_DAY = { it: 'this workout', its: "this workout's", during: 'in this workout', rating: 'for this workout' };
+
 /** Set types the engine never sets a target for: they are shown, never judged. */
 const NOT_JUDGED = new Set(['warmup', 'dropset', 'myo_reps', 'rest_pause']);
 export const setTypeOf = (s) => s?.setType ?? s?.set_type ?? 'straight';
@@ -149,16 +153,22 @@ export function decisionContradicted(decision, firstSet) {
 /**
  * What the engine would open this lift with next time, from the same evidence plus today's sets.
  *
+ * Next time is a week on, or `asOf` (now) when that is later: a workout opened a month afterwards is answered with the
+ * break since, eased as the logger would ease it if the person trained now.
+ *
  * @param {object|null} packet  today's packet (as for decisionFromPacket)
- * @param {{ exerciseId?: string, sets: object[], at: number, difficulty?: number|null, weekRir?: number|null, jointDiscomfort?: number|null }} today
+ * @param {{ exerciseId?: string, sets: object[], at: number, difficulty?: number|null, weekRir?: number|null, jointDiscomfort?: number|null, asOf?: number|null }} today
  * @returns {object|null} a decision, or null when there is nothing to work from
  */
-export function nextDecisionFromPacket(packet, { sets, at, difficulty = null, weekRir = null, jointDiscomfort = null }) {
+export function nextDecisionFromPacket(packet, { sets, at, difficulty = null, weekRir = null, jointDiscomfort = null, asOf = null }) {
   // A recovery week is never evidence for the next target, and after a finished block the person chooses what is next.
   if (!packet || !Array.isArray(packet.history) || packet.senior?.isDeload || packet.senior?.blockFinished || num(at) == null) return null;
   // An authored plan's build-up weeks hold the weight; the week after may not, so nothing is promised from one.
   if (packet.authored && packet.authored.phase !== 'growth') return null;
-  const now = num(at) + 7 * DAY_MS; // a week on, the usual gap
+  const now = Math.max(num(at) + 7 * DAY_MS, num(asOf) ?? 0); // a week on is the usual gap
+  // Counted from the last set, as the logger counts it (ActiveWorkoutScreen's history load).
+  const lastSet = sets.reduce((m, s) => Math.max(m, num(s?.createdAt ?? s?.created_at) ?? 0), 0) || num(at);
+  const gap = Math.floor((now - lastSet) / DAY_MS);
   const { history } = assembleEvidencePacket({
     exercise: packet.exercise,
     prescription: packet.prescription,
@@ -175,7 +185,7 @@ export function nextDecisionFromPacket(packet, { sets, at, difficulty = null, we
   const read = [history[0], ...[...packet.history, ...(packet.older ?? [])].map((s) => (now - s.at > EVIDENCE_WINDOW_MS ? { ...s, comparable: false, pastWindow: !!(s.comparable || s.pastWindow), stale: true } : s))];
   const next = decisionFromPacket({
     ...packet,
-    senior: { isDeload: false, deloadTargets: null, blockFinished: false, readinessTweak: null, layoffDays: null },
+    senior: { isDeload: false, deloadTargets: null, blockFinished: false, readinessTweak: null, layoffDays: gap > LAYOFF_DAYS ? gap : null },
     history: read.slice(0, 3),
     older: read.slice(3),
   });
@@ -187,8 +197,9 @@ export function nextDecisionFromPacket(packet, { sets, at, difficulty = null, we
  * One plain sentence, in the first person, for a decision. Null when the decision carries nothing true to say.
  * @param {object|null} d
  * @param {string} [units]
+ * @param {object} [day]  TODAY or ANOTHER_DAY
  */
-export function reasonSentence(d, units = 'kg') {
+export function reasonSentence(d, units = 'kg', day = TODAY) {
   if (!d) return null;
   const wt = (n) => loadText(n, units);
   const reason = mainReason(d, wt);
@@ -196,7 +207,7 @@ export function reasonSentence(d, units = 'kg') {
   const main = [aside, reason].filter(Boolean).join(' ') || null;
   if (!d.eased || d.recoverySets) return main;
   const eased = d.eased === 'reentry'
-    ? 'I asked to ease back in, so it made today a little lighter on purpose.'
+    ? `I asked to ease back in, so it made ${day.it} a little lighter on purpose.`
     : 'My answer about how I felt before the session lowered the weight a little, on purpose.';
   return main ? `${main} ${eased}` : eased;
 }
@@ -323,25 +334,26 @@ export function reasonTag(d) {
  * What the coach will ask for next time, in a few words. Null when it cannot be said. The engine works from the weight
  * lifted today, whoever chose it, so `plannedKg` (passed when the person chose another weight) is named beside it.
  */
-export function nextSentence(d, units = 'kg', { plannedKg = null } = {}) {
-  const ask = nextAsk(d, units);
+export function nextSentence(d, units = 'kg', { plannedKg = null, day = TODAY } = {}) {
+  const ask = nextAsk(d, units, day);
   if (!ask || d.easedAside || plannedKg == null || same(plannedKg, d.fromWeightKg)) return ask;
-  return `the coach works from the ${loadText(d.fromWeightKg, units)} I used today, not the planned ${loadText(plannedKg, units)}, so ${ask}`;
+  return `the coach works from the ${loadText(d.fromWeightKg, units)} I used ${day.during}, not the planned ${loadText(plannedKg, units)}, so ${ask}`;
 }
 
-function nextAsk(d, units) {
+function nextAsk(d, units, day) {
   if (!d || d.weightKg == null) return null;
   const to = loadText(d.weightKg, units);
   const load = d.assisted ? `${to} of help` : to;
-  if (d.privateHold) return `${d.easedAside ? 'ask for' : 'keep'} ${load}.`;
-  if (d.easedAside) return `ask for ${load}, worked out from an earlier session because today was eased on purpose.`;
+  if (d.easedAside) return d.privateHold ? `ask for ${load}.` : `ask for ${load}, worked out from an earlier session because ${day.it} was eased on purpose.`;
+  if (d.layoffDays != null) return `${same(d.weightKg, d.fromWeightKg) ? 'keep' : 'ease to'} ${load}, because of the break since I last did this lift.`;
+  if (d.privateHold) return `keep ${load}.`;
   switch (d.code) {
-    case PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED: return `move to ${load}, the normal step on from today's ${loadText(d.fromWeightKg, units)}, starting at ${d.repsMin} reps.`;
+    case PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED: return `move to ${load}, the normal step on from ${day.its} ${loadText(d.fromWeightKg, units)}, starting at ${d.repsMin} reps.`;
     case PROVENANCE.LOAD_ADVANCE_AFTER_BREAK: return `move to ${load}, stepping back up after my break${towards(d, (n) => loadText(n, units))}, starting at ${d.repsMin} reps.`;
     case PROVENANCE.LOAD_DROP_CONSECUTIVE_MISS: return `ease to ${load} and rebuild reps.`;
     case PROVENANCE.HOLD_BUILDING_RANGE: return `keep ${load} and rebuild reps.`;
-    case PROVENANCE.HOLD_EFFORT_UNKNOWN: return `keep ${load}, or a step harder if I rate today moderate or easier.`;
-    case PROVENANCE.HOLD_EFFORT_VERY_HARD: return `keep ${load}, because ${effortWord(d.rated) ? `I rated today ${effortWord(d.rated)}` : 'of my effort rating today'}.`;
+    case PROVENANCE.HOLD_EFFORT_UNKNOWN: return `keep ${load}, or a step harder if I rate ${day.it} moderate or easier.`;
+    case PROVENANCE.HOLD_EFFORT_VERY_HARD: return `keep ${load}, because ${effortWord(d.rated) ? `I rated ${day.it} ${effortWord(d.rated)}` : `of my effort rating ${day.rating}`}.`;
     case PROVENANCE.MATCH_LOAD_ADD_REP: return `keep ${load} and add reps.`;
     default: return null;
   }
