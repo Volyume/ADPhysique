@@ -9,7 +9,8 @@
  *    event ("2 more sets for each muscle that can take them", "Pull back 1 set per muscle group",
  *    "Take a recovery week", the signed calorie figure), not "More work added this
  *    week" / "Volume pulled back this week" / "A lighter week this week"; a week saved
- *    with no usable set count says the direction with no number;
+ *    with no usable set count says only the training card's own title (RE-PINNED 25 Dec 2026: it said "More sets for
+ *    each muscle that can take them", a change the decision screen may never have drawn);
  *  - F-139: the week header opens that week's decision (CoachOutput with { weekStart }),
  *    so the Coach home's old direct door to a past decision is kept;
  *  - F-122: a "How your coach decides" row ends the screen and opens Methodology with
@@ -38,14 +39,24 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 jest.mock('../../lib/database', () => ({
   getCoachOutputHistory: jest.fn(),
   getOpenEdPatternFlag: jest.fn(),
+  getCurrentMesocycleWeek: jest.fn(async () => null),
+  getNextMesocycleWeek: jest.fn(async () => null),
+  getUserBodyProfile: jest.fn(async () => null),
 }));
+jest.mock('../../lib/checkinPlan', () => ({ resolveCheckinPlan: jest.fn(async () => null), checkinWithheld: () => false }));
 
 import useAppStore from '../../store/useAppStore';
-import { getCoachOutputHistory, getOpenEdPatternFlag } from '../../lib/database';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getCoachOutputHistory, getOpenEdPatternFlag, getCurrentMesocycleWeek, getNextMesocycleWeek } from '../../lib/database';
+import { resolveCheckinPlan } from '../../lib/checkinPlan';
+import { runWeeklyCoach } from '../../lib/weeklyCoach';
+import { markApplied } from '../../lib/coachApply';
+import { localWeekStartMs } from '../../lib/dayKey';
 import CoachHeldHistoryScreen from '../CoachHeldHistoryScreen';
 
 const WEEK_A = new Date(2026, 8, 7).getTime();
 const WEEK_B = new Date(2026, 8, 14).getTime();
+const WEEK_C = new Date(2026, 8, 21).getTime();
 
 function week(weekStart, over) {
   return { weekStart, adjustments: { calories: null, training: { signal: 'hold', note: '' } }, heldDecisions: [], ...over };
@@ -97,21 +108,25 @@ describe('Coaching history (F-139, render pass 2)', () => {
 
   test('a decision line reads as the Coaching decision screen reads the same event', async () => {
     const { text } = await mount([
-      week(WEEK_A, { volumeSignal: 2, adjustments: { calories: { change: 150, note: 'Intake has run under target.' }, training: { signal: 'push', note: 'Recovery is good.' } } }),
-      week(WEEK_B, { volumeSignal: -1, adjustments: { calories: null, training: { signal: 'reduce', note: 'Recovery is low.' } }, deloadSuggested: true, deloadNote: 'Fatigue is building.' }),
+      // RE-ANCHORED 25 Dec 2026: a set count is said of a change that was applied; a recovery week takes the training card's place.
+      week(WEEK_A, { volumeSignal: 2, appliedAdjustments: { training: { volumeDelta: 2, musclesChanged: 4 } }, adjustments: { calories: { change: 150, note: 'Intake has run under target.' }, training: { signal: 'push', note: 'Recovery is good.' } } }),
+      week(WEEK_B, { volumeSignal: -1, appliedAdjustments: { training: { volumeDelta: -1, musclesChanged: 4 } }, adjustments: { calories: null, training: { signal: 'reduce', note: 'Recovery is low.' } } }),
+      week(WEEK_C, { volumeSignal: -1, adjustments: { calories: null, training: { signal: 'reduce', note: 'Hidden by the recovery week.' } }, deloadSuggested: true, deloadNote: 'Fatigue is building.' }),
     ]);
     expect(text).toContain('2 more sets for each muscle that can take them');
     expect(text).toContain('Pull back 1 set per muscle group');
     expect(text).toContain('Take a recovery week');
+    expect(text).not.toContain('Hidden by the recovery week.');
     expect(text).toContain('Calorie target +150 kcal');
     expect(text).not.toMatch(/More work added this week|Volume pulled back this week|A lighter week this week/);
   });
 
-  test('a week saved without a usable set count names the direction and invents no number', async () => {
+  test('a week saved without a usable set count claims no added sets and invents no number', async () => {
     const { text } = await mount([
       week(WEEK_A, { adjustments: { calories: null, training: { signal: 'push', note: 'Recovery is good.' } } }),
     ]);
-    expect(text).toContain('More sets for each muscle that can take them');
+    expect(text).toContain('Training next week');
+    expect(text).not.toMatch(/more sets? for each muscle/i);
     expect(text).not.toMatch(/\d+ more sets?/);
   });
 
@@ -135,6 +150,93 @@ describe('Coaching history (F-139, render pass 2)', () => {
       week(WEEK_A, { volumeSignal: 1, adjustments: { calories: null, training: { signal: 'push', note: 'Recovery is good.' } } }),
     ]);
     expect(text).toContain('1 decision across 1 week');
+  });
+});
+
+describe('a past decision never says more than its own screen did (25 Dec 2026)', () => {
+  const DAY = 86_400_000;
+  const push = (over) => ({ volumeSignal: 1, adjustments: { calories: null, training: { signal: 'push', note: ROOM } }, ...over });
+  const ROOM = 'Your recovery is solid, so there is room for a small step up in sets.';
+  // One check-in from the real engine: a calorie change it can read, and gym progress it cannot (coachCoordination, case B).
+  function heldStep() {
+    const now = Date.UTC(2026, 4, 18, 9);
+    return runWeeklyCoach({
+      nowMs: now,
+      checkin: { weekStart: now - 7 * DAY, energyScore: 4, sorenessScore: 2, stressScore: 1, calsAdherence: 'hit', notes: '', trainingPerformance: 'exceeded' },
+      morningWeights: Array.from({ length: 35 }, (_, i) => ({ loggedAt: now - (34 - i) * DAY, weightKg: 80 })),
+      sessionsCompleted: 4, sessionsPlanned: 4, prsThisWeek: null, blockE1rmSlopePct: null,
+      goalPhase: 'bulk', weeksInPhase: 8, consecutiveOffTargetWeeks: 3, lastCalAdjustmentWeeksAgo: 8,
+      currentCalTarget: 3000, currentMaintenanceKcal: 2900, recentIntakeAvgKcal: 3010, recentIntakeDaysLogged: 7,
+      lastCheckinAt: now - DAY, bodyweightKg: 80, sex: 'male', stepsEnabled: false,
+    });
+  }
+
+  test('the 14 Dec card: one check-in made all three rows, and the held step is not listed as more sets', async () => {
+    const out = heldStep();
+    // The cause: the step was held back to 0 while the signal stayed "push", with the note for a week that adds nothing.
+    expect([out.volumeSignal, out.adjustments.training.signal]).toEqual([0, 'push']);
+    expect(out.adjustments.training.note).toContain('carries on as planned');
+    const { text } = await mount([{ ...out, weekStart: WEEK_A }]);
+    expect(text).toMatch(/Calorie target \+\d+ kcal/);
+    expect(text).toContain('Training sets stay the same. Your calorie target is changing this week');
+    expect(text).not.toMatch(/more sets? for each muscle/i);
+    expect(text).not.toContain(out.adjustments.training.note);
+    expect(text).toContain(`${1 + out.heldDecisions.length} decisions across 1 week`);
+  });
+
+  test('a week whose only line was a step that was held back draws no empty card', async () => {
+    const { text } = await mount([week(WEEK_A, push({ volumeSignal: 0 }))]);
+    expect(text).not.toContain('Week of');
+  });
+
+  test('two check-ins in one week: what was applied keeps its own numbers, and the later decision is not put under it', async () => {
+    const { preserveAppliedAdjustments } = jest.requireActual('../../lib/database');
+    let first = week(WEEK_A, push({ adjustments: { calories: { change: -100, note: 'First calorie reason.' }, training: { signal: 'push', note: ROOM } } }));
+    first = markApplied(first, 'training', { volumeDelta: 1, musclesChanged: 5 });
+    first = markApplied(first, 'calories', { newKcal: 2400, intervention: { direction: -1, magnitude: 100 } });
+    const second = week(WEEK_A, { volumeSignal: -1, adjustments: { calories: { change: -200, note: 'Second calorie reason.' }, training: { signal: 'reduce', note: 'Second training reason.' } } });
+    const { text } = await mount([preserveAppliedAdjustments(JSON.stringify(first), second)]);
+    expect(text).toContain('1 more set for each muscle that can take it');
+    expect(text).toContain('Calorie target -100 kcal');
+    expect(text.match(/You applied this earlier that week\./g)).toHaveLength(2);
+    expect(text).not.toMatch(/-200|Pull back|Second (calorie|training) reason/);
+  });
+
+  test('two check-ins with nothing applied: only the latest one is listed', async () => {
+    const { preserveAppliedAdjustments } = jest.requireActual('../../lib/database');
+    const second = week(WEEK_A, { heldDecisions: [{ type: 'x', reason: 'Training sets stay the same.' }] });
+    const { text } = await mount([preserveAppliedAdjustments(JSON.stringify(week(WEEK_A, push())), second)]);
+    expect(text).toContain('Training sets stay the same.');
+    expect(text).toContain('1 decision across 1 week');
+    expect(text).not.toMatch(/more set|small step up/);
+  });
+
+  test('an old decision with no saved record says only what is certain', async () => {
+    const { text } = await mount([week(WEEK_A, push())]);
+    expect(text).toContain('Training next week');
+    expect(text).toContain('Your recovery is solid.');
+    expect(text).not.toMatch(/more sets?|small step up/);
+  });
+
+  test('an old decision whose saved record offered the step carries its number and its reason', async () => {
+    AsyncStorage.getItem.mockImplementation(async (key) => (key.includes('offered_apply') ? JSON.stringify({ weekStart: WEEK_A, keys: ['training'] }) : 'unspecified'));
+    const { text } = await mount([week(WEEK_A, push()), week(WEEK_B, push())]);
+    AsyncStorage.getItem.mockImplementation(async () => 'unspecified');
+    expect(text.match(/1 more set for each muscle that can take it/g)).toHaveLength(1);
+    expect(text).toContain(ROOM);
+    expect(text).toContain('Training next week');
+  });
+
+  test('this week is drawn as the decision screen draws it: the plan\'s own climb is not added sets', async () => {
+    const thisWeek = week(localWeekStartMs(), push({ hasEnoughData: true }));
+    getCurrentMesocycleWeek.mockResolvedValue({ id: 'w2' });
+    getNextMesocycleWeek.mockResolvedValue({ id: 'w3', is_deload: 0 });
+    resolveCheckinPlan.mockResolvedValue({ card: { kind: 'hold', showApply: false, heading: 'Next week stays as your plan has it' } });
+    expect((await mount([thisWeek])).text).not.toMatch(/more sets?|small step up/);
+    resolveCheckinPlan.mockResolvedValue({ card: { kind: 'increase', showApply: true, heading: 'Next week: 1 more set for each muscle that can take it' } });
+    const { text } = await mount([thisWeek]);
+    expect(text).toContain('Next week: 1 more set for each muscle that can take it');
+    expect(text).toContain(ROOM);
   });
 });
 

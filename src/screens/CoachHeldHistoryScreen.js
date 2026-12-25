@@ -24,7 +24,10 @@ import useRaisedSafety from '../hooks/useRaisedSafety';
 import useDeficitHold from '../hooks/useDeficitHold';
 import { reviewShown } from '../lib/deficitHold';
 import { isApplied } from '../lib/coachApply';
-import { trainingLabel, calorieLabel, RECOVERY_WEEK_SET_LABEL } from '../lib/coachDecisionLabels';
+import { trainingRow, calorieRow, RECOVERY_WEEK_SET_LABEL } from '../lib/coachDecisionLabels';
+import { readTrainingAsDrawn } from '../lib/coachOutput/readTrainingAsDrawn';
+import { COACH_OFFERED_APPLY_KEY_FOR, readOfferedApplyKeys } from '../lib/home/unseenCoachChange';
+import { localWeekStartMs } from '../lib/dayKey';
 import { formatWeekRange } from '../lib/checkinDerive';
 import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
 import { COACHING_HISTORY_TITLE } from '../lib/coachHomeCopy';
@@ -46,7 +49,9 @@ function weekRange(ms) {
   return ms ? formatWeekRange(new Date(ms)) : '';
 }
 
-function buildDecisionRows(week, pairs = [], energyUnit = 'kcal') {
+// `drawn`: how this week's own decision is drawn now ({ weekStart, live, autonomy }), and the kept offer record, which
+// names the one week it belongs to.
+function buildDecisionRows(week, pairs = [], energyUnit = 'kcal', drawn = null) {
   const rows = [];
 
   const adj = week.adjustments ?? {};
@@ -65,23 +70,15 @@ function buildDecisionRows(week, pairs = [], energyUnit = 'kcal') {
   };
 
   if (adj.calories?.change && adj.calories.note) {
-    rows.push(withOutcome({
-      type: 'changed',
-      icon: 'check',
-      label: calorieLabel(week, energyUnit),
-      detail: adj.calories.note,
-    }, 'calories'));
+    rows.push(withOutcome({ type: 'changed', icon: 'check', ...calorieRow(week, energyUnit) }, 'calories'));
   }
 
-  const trainingSignal = adj.training?.signal;
-  if (trainingSignal && trainingSignal !== 'hold' && adj.training?.note) {
-    rows.push(withOutcome({
-      type: 'changed',
-      icon: 'check',
-      label: trainingLabel(week),
-      detail: adj.training.note,
-    }, 'training'));
-  }
+  const training = trainingRow(week, {
+    live: drawn?.weekStart === week.weekStart ? drawn.live : null,
+    autonomy: drawn?.autonomy,
+    offered: readOfferedApplyKeys(drawn?.offeredRaw, week.weekStart),
+  });
+  if (training) rows.push(withOutcome({ type: 'changed', icon: 'check', ...training }, 'training'));
 
   if (week.deloadSuggested && week.deloadNote) {
     rows.push({
@@ -110,18 +107,22 @@ function buildDecisionRows(week, pairs = [], energyUnit = 'kcal') {
 // the methodology page ("How your coach decides", source held_decisions).
 export default function CoachHeldHistoryScreen({ navigation }) {
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
-  const { user, energyUnit } = useAppStore(useShallow(s => ({
+  const { user, userProfile, energyUnit } = useAppStore(useShallow(s => ({
     user: s.user,
+    userProfile: s.userProfile,
     energyUnit: s.energyUnit,
   })));
   const [savedWeeks, setWeeks] = useState([]);
+  const [drawn, setDrawn] = useState(null);
   // S1: the FULL unfiltered history drives the outcome pairing/scorecard (the
   // displayed `weeks` is filtered for cards only). `suppress` hides the S1
   // additions under an open ED flag / calm mode.
   const [savedHistory, setHistoryFull] = useState([]);
   // Under 18 or a low BMI: each past review reads as the weekly review itself would show it now.
   const deficitHeld = useDeficitHold(navigation);
-  const weeks = savedWeeks.map((w) => reviewShown(w, deficitHeld));
+  // A week whose one line was a step its screen did not make has nothing to list.
+  const weeks = savedWeeks.map((w) => reviewShown(w, deficitHeld))
+    .filter((w) => w.adjustments?.steps?.change || buildDecisionRows(w, [], energyUnit, drawn).length > 0);
   const historyFull = savedHistory.map((w) => reviewShown(w, deficitHeld));
   const [loadedSuppress, setSuppress] = useState(false);
   const suppress = useRaisedSafety(user?.id).edFlag || loadedSuppress; // item 42
@@ -161,7 +162,13 @@ export default function CoachHeldHistoryScreen({ navigation }) {
           // failures to 'unspecified', which would fail OPEN here.
           AsyncStorage.getItem(WELLBEING_KEY).then((v) => v || 'unspecified').catch(() => 'read_failed'),
         ]);
+        // This week's decision is drawn against the plan as it stands, as the Coach tab draws it.
+        const current = history.find((w) => w.weekStart === localWeekStartMs() && w.hasEnoughData !== false);
+        const autonomy = userProfile?.coachAutonomy ?? 'collaborative';
+        const live = current ? await readTrainingAsDrawn(current, { userId: user.id, profile: userProfile, autonomy }) : null;
+        const offeredRaw = await AsyncStorage.getItem(COACH_OFFERED_APPLY_KEY_FOR(user.id)).catch(() => null);
         if (cancelled) return;
+        setDrawn({ weekStart: current?.weekStart ?? null, live, autonomy, offeredRaw });
         // D228 item 2: one composition (src/lib/safetyState.js); same verdict.
         setSuppress(deriveSafetyState({ mode: wellbeing, edFlag }).suppressed);
         setHistoryFull(history);
@@ -182,14 +189,14 @@ export default function CoachHeldHistoryScreen({ navigation }) {
     }
     load();
     return () => { cancelled = true; };
-  }, [user?.id, attempt]);
+  }, [user?.id, attempt, userProfile]);
 
   // Suppressed -> [] / null, so the outcome chips + scorecard render nothing.
   const pairs = suppress ? [] : pairAppliedWithOutcome(historyFull);
   const scorecard = suppress ? null : buildScorecard(historyFull);
 
   const isEmpty = !loading && !loadFailed && weeks.length === 0;
-  const totalDecisions = weeks.reduce((n, w) => n + buildDecisionRows(w, [], energyUnit).length, 0);
+  const totalDecisions = weeks.reduce((n, w) => n + buildDecisionRows(w, [], energyUnit, drawn).length, 0);
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom', 'left', 'right']}>
@@ -256,7 +263,7 @@ export default function CoachHeldHistoryScreen({ navigation }) {
         )}
 
         {weeks.map((week, wi) => {
-          const rows = buildDecisionRows(week, pairs, energyUnit);
+          const rows = buildDecisionRows(week, pairs, energyUnit, drawn);
           return (
             <Card key={week.weekStart ?? wi} padding="lg" style={styles.week}>
               {/* F-139: the week header is the way into that week's decision, so

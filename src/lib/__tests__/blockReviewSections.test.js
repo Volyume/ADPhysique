@@ -140,6 +140,15 @@ describe('what your coach changed, and why', () => {
     expect(rows.find((r) => r.label.startsWith('1 more set')).detail).toBeNull();
   });
 
+  test('a step that was held back is not listed, and a receipt from an earlier check-in keeps its own number', () => {
+    const at = { appliedAt: day(8) };
+    const past = (over) => call({ events: [], history: [{ weekStart: day(7, 0), ...over }] }).rows.map((r) => [r.label, r.detail]);
+    const training = { signal: 'push', note: 'Your recovery is solid, and your training carries on as planned this week.' };
+    expect(past({ volumeSignal: 0, adjustments: { training }, appliedAdjustments: { training: { ...at } } })).toEqual([]);
+    expect(past({ volumeSignal: 0, adjustments: { training }, appliedAdjustments: { training: { ...at, volumeDelta: 2, musclesChanged: 4 } } }))
+      .toEqual([['2 more sets for each muscle that can take them', "You applied this earlier that week. Your coach's decision changed after that."]]);
+  });
+
   test('fails closed when nobody says whether figures are withheld', () => {
     expect(JSON.stringify(coachChanges({ shape, weekIds: WEEK_IDS, history, events }))).not.toMatch(/Calorie target/);
   });

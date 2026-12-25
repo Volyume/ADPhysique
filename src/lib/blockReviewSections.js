@@ -18,7 +18,7 @@ import { plural } from './displayFormat';
 import { parseBlockStartMs, localDaysElapsed } from './mesocycle';
 import { localDayKey, localWeekStartMs } from './dayKey';
 import { isApplied } from './coachApply';
-import { trainingLabel, calorieLabel, RECOVERY_WEEK_SET_LABEL } from './coachDecisionLabels';
+import { trainingRow, calorieRow, RECOVERY_WEEK_SET_LABEL } from './coachDecisionLabels';
 import { resolveWeekSessions, executionSummary, SESSION_STATE } from './blockProgression';
 import { SESSION_SHOWN_CODES } from './whyThisTemplates';
 import { explainReason } from './planRationale';
@@ -205,14 +205,10 @@ export function coachChanges({ shape, weekIds = [], history = [], events = [], w
       if (inBlock) rows.push({ key: `${key}-${week.weekStart}`, rank, label, detail: note(detail), at: at ?? week.weekStart });
     };
     if (isApplied(week, 'deload')) add('deload', 0, RECOVERY_WEEK_SET_LABEL, week.deloadNote);
-    if (!withheld && isApplied(week, 'calories') && week.adjustments?.calories?.change) {
-      add('calories', 1, calorieLabel(week, energyUnit), week.adjustments.calories.note);
-    }
-    const signal = week.adjustments?.training?.signal;
-    const applied = week.appliedAdjustments?.training;
-    if (isApplied(week, 'training') && signal && signal !== 'hold' && applied?.musclesChanged !== 0) {
-      add('training', 2, applied?.checkinHeading || trainingLabel(week), week.adjustments.training.note);
-    }
+    const calories = !withheld && isApplied(week, 'calories') ? calorieRow(week, energyUnit) : null;
+    if (calories) add('calories', 1, calories.label, calories.detail);
+    const training = isApplied(week, 'training') ? trainingRow(week) : null;
+    if (training) add('training', 2, training.label, training.detail);
   }
 
   const inBlock = new Set(weekIds);
