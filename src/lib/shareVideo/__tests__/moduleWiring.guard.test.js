@@ -31,9 +31,13 @@ const DEPENDENCIES = [
   '@react-native-ml-kit/text-recognition', '@react-navigation/bottom-tabs', '@react-navigation/native',
   '@react-navigation/stack', '@sentry/react-native', '@shopify/flash-list', '@shopify/react-native-skia',
   '@supabase/supabase-js', 'date-fns', 'expo', 'expo-apple-authentication', 'expo-asset', 'expo-av',
-  'expo-background-fetch', 'expo-build-properties', 'expo-camera', 'expo-constants', 'expo-crypto',
+  'expo-background-fetch', 'expo-build-properties', 'expo-camera',
+  // expo-clipboard: "Send to AI" copies the message (founder yes 2026-12-25).
+  'expo-clipboard', 'expo-constants', 'expo-crypto',
   'expo-document-picker', 'expo-file-system', 'expo-font', 'expo-haptics', 'expo-image',
-  'expo-image-manipulator', 'expo-image-picker', 'expo-keep-awake', 'expo-linear-gradient',
+  'expo-image-manipulator', 'expo-image-picker',
+  // expo-intent-launcher: "Send to AI" hands the message straight to the chosen app on Android (founder yes 2026-12-25).
+  'expo-intent-launcher', 'expo-keep-awake', 'expo-linear-gradient',
   'expo-local-authentication', 'expo-location', 'expo-media-library', 'expo-notifications', 'expo-print',
   'expo-quick-actions', 'expo-secure-store', 'expo-sensors', 'expo-sharing', 'expo-splash-screen',
   'expo-sqlite', 'expo-status-bar', 'expo-store-review', 'expo-system-ui', 'expo-task-manager',

@@ -1043,9 +1043,9 @@ describe('F-212: the volume list folds behind "Show all N" and opens and closes 
   });
 });
 
-describe('"Ask for feedback": its own action under Share workout, absent whenever the text may not be built', () => {
+describe('"Send to AI": its own action under Share workout, absent whenever the text may not be built', () => {
   const freshParams = () => pastParams({ readOnly: false, exerciseData: [{ exerciseId: 'bench', name: 'Bench Press', exerciseType: 'weight_reps', loggedSets: [SETS[2]] }] });
-  const ASK = 'Ask for feedback on this workout';
+  const ASK = 'Send this workout to AI';
 
   test.each([['a past workout', () => pastParams()], ['a fresh finish', freshParams]])('%s offers it, and sharing the picture is still one tap', async (_name, params) => {
     const { tree, navigation } = await renderScreen(params());
@@ -1063,7 +1063,7 @@ describe('"Ask for feedback": its own action under Share workout, absent wheneve
       setUp(state);
       const { tree } = await renderScreen(params);
       expect(byLabel(tree, ASK)).toHaveLength(0);
-      expect(text(tree)).not.toContain('Ask for feedback');
+      expect(text(tree)).not.toContain('Send to AI');
       expect(byLabel(tree, 'Share workout').length).toBeGreaterThan(0);
     }
   });

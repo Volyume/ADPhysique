@@ -114,8 +114,8 @@ import ShareOfferRow from '../components/workout/summary/ShareOfferRow';
 import SaveWorkoutSheet from '../components/workout/summary/SaveWorkoutSheet';
 import ShareChoiceSheet from '../components/workout/summary/ShareChoiceSheet';
 import PastSetsState from '../components/workout/summary/PastSetsState';
-// "Ask for feedback" (founder 24 Dec 2026): the workout as text, for the person to send where they choose.
-import AskForFeedbackSheet from '../components/AskForFeedbackSheet';
+// "Send to AI" (founder 25 Dec 2026): the workout as text, to the AI app the person chooses.
+import SendToAiSheet from '../components/SendToAiSheet';
 import { feedbackAvailable } from '../lib/feedbackWorkout';
 import useSafetyState from '../hooks/useSafetyState';
 import useDeficitHold from '../hooks/useDeficitHold';
@@ -1718,7 +1718,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
 
   const displayWorkingSets = workingSetCount ?? setCount ?? 0;
 
-  // "Ask for feedback": there only while the text itself may be built, for this safety state and these sets. Otherwise
+  // "Send to AI": there only while the text itself may be built, for this safety state and these sets. Otherwise
   // it is absent, never disabled. It is its own action, so sharing the picture keeps its single tap.
   const feedbackSafety = useSafetyState(user?.id);
   const holdReason = useDeficitHold(navigation);
@@ -2872,11 +2872,12 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           )}
           {canAskFeedback ? (
             <Button
-              title="Ask for feedback"
+              title="Send to AI"
+              icon="sparkles-outline"
               variant="tertiary"
               size="sm"
               onPress={() => setAskFeedbackVisible(true)}
-              accessibilityLabel="Ask for feedback on this workout"
+              accessibilityLabel="Send this workout to AI"
               testID="summary-ask-feedback"
             />
           ) : null}
@@ -2894,7 +2895,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           hand-rolled sheet (checklist item 9). It owns the scrim, drag handle
           and keyboard avoidance (SaveWorkoutSheet). */}
       {canAskFeedback ? (
-        <AskForFeedbackSheet
+        <SendToAiSheet
           visible={askFeedbackVisible}
           onClose={closeAskFeedback}
           safety={feedbackSafety}

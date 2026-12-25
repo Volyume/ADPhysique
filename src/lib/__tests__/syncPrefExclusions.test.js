@@ -74,6 +74,7 @@ describe('shouldSyncPref excludes special-category / sensitive keys (Codex audit
     '@volyume_scoff_answers',            // raw ED-screening answers (Article 9)
     '@volyume_cycle_tracking',           // menstrual-cycle data (Article 9)
     '@volyume_cycle_tracking_v2',
+    '@volyume_send_to_ai_body_weight',  // "Send to AI": body weight choice, this phone only
     '@volyume_error_log_v1',
     '@volyume_last_crash_meta_v1',
     '@volyume_feedback_pending_v1',

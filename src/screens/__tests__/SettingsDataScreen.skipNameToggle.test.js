@@ -17,6 +17,9 @@ jest.mock('zustand/react/shallow', () => ({ useShallow: (fn) => fn }));
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb) => { const React = require('react'); React.useEffect(() => cb(), [cb]); },
 }));
+// The settled safety state; `mockSafety` is what the body weight switch is shown against.
+let mockSafety = { known: true };
+jest.mock('../../hooks/useSafetyState', () => ({ __esModule: true, default: () => mockSafety }));
 jest.mock('../../components/AppAlert', () => ({ appAlert: jest.fn() }));
 jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: jest.fn() }) }));
 jest.mock('../../lib/haptics', () => ({ selection: jest.fn() }));
@@ -158,6 +161,51 @@ describe('SettingsDataScreen Cloud sync row while the status is pending', () => 
     const rows = tree.root.findAllByType('Text').map((n) => n.children.join(''));
     expect(rows).toContain('Checking...');
     expect(formatLastSynced).not.toHaveBeenCalled();
+    await act(async () => { tree.unmount(); });
+  });
+});
+
+// "Send to AI" (founder 25 Dec 2026): body weight goes in the message only when turned on here, on this phone.
+describe('SettingsDataScreen "Include body weight in Send to AI" switch', () => {
+  const KEY = '@volyume_send_to_ai_body_weight';
+  // The free tier draws no label-scan switch, so the one switch found is this one.
+  test.each([
+    ['not yet read', { known: false }],
+    ['calm mode or an open flag', { known: true, suppressed: true }],
+    ['a failed read', { known: true, suppressed: true, readFailed: true }],
+    ['a positive screening score', { known: true, scoffPositive: true }],
+  ])('not drawn while figures are withheld: %s', async (_name, safety) => {
+    jest.clearAllMocks();
+    mockSafety = safety;
+    AsyncStorage.getItem.mockResolvedValue(null);
+    useAppStore.mockImplementation((selector) => selector({ user: { id: 'u1' }, tier: 'free' }));
+    let tree;
+    await act(async () => { tree = create(<SettingsDataScreen navigation={{}} />); });
+    await flush();
+    expect(tree.root.findAllByType('Text').map((n) => n.children.join(''))).not.toContain('Include body weight in Send to AI');
+    expect(findSwitch(tree)).toBeUndefined();
+    await act(async () => { tree.unmount(); });
+    mockSafety = { known: true };
+  });
+
+  test('off by default; turning it on and off writes the device key and nothing to the cloud', async () => {
+    jest.clearAllMocks();
+    AsyncStorage.getItem.mockResolvedValue(null);
+    useAppStore.mockImplementation((selector) => selector({ user: { id: 'u1' }, tier: 'free' }));
+    let tree;
+    await act(async () => { tree = create(<SettingsDataScreen navigation={{}} />); });
+    await flush();
+    expect(tree.root.findAllByType('Text').map((n) => n.children.join(''))).toContain('Include body weight in Send to AI');
+    expect(findSwitch(tree).props.value).toBe(false);
+    await act(async () => { findSwitch(tree).props.onValueChange(true); });
+    await flush();
+    expect(findSwitch(tree).props.value).toBe(true);
+    expect(AsyncStorage.setItem).toHaveBeenLastCalledWith(KEY, 'true');
+    await act(async () => { findSwitch(tree).props.onValueChange(false); });
+    await flush();
+    expect(AsyncStorage.setItem).toHaveBeenLastCalledWith(KEY, 'false');
+    expect(setUserPref).not.toHaveBeenCalled();
+    expect(deleteUserPref).not.toHaveBeenCalled();
     await act(async () => { tree.unmount(); });
   });
 });

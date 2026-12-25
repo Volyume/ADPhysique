@@ -199,7 +199,7 @@ function purposeText(plan, reads) {
   }
   const returning = reads.filter((r) => r.rx && r.decision && (r.decision.layoffDays != null || r.decision.eased === 'reentry'));
   if (returning.length && returning.length * 2 >= reads.length) {
-    return `Purpose of today: ease back in after a break${place}. Lighter than before on purpose. Each session that goes well then closes about half the gap to my old weight.`;
+    return `Purpose of today: ease back in after a break${place}. Lighter than before on purpose. Each session that goes well then closes about half the gap to my old weight, never more than a tenth of that weight at a time. These steps are bigger than a normal increase because they are weights I have already lifted.`;
   }
   if (reads.every((r) => r.decision?.code === PROVENANCE.FIRST_TIME_BAND)) {
     return `Purpose of today: first time on these lifts${place}. The aim is to find starting weights, so there is no history to compare with.`;
@@ -271,7 +271,7 @@ function rulesText(planned) {
     planned
       ? 'Judge it against what today was for, not as an all-out workout.'
       : 'There was no plan, so do not assume a goal I have not given.',
-    ...(planned ? ['The reasons are context from a coach that has my full history. If something still looks wrong, say so plainly and why.'] : []),
+    ...(planned ? ['The reasons come from a coach that has my full history. If you disagree with a decision, say so plainly and why, naming the numbers that make you disagree.'] : []),
     planned ? 'Be honest. Do not flatter me or the plan.' : 'Be honest. If something looks wrong, say so plainly and why. Do not flatter me.',
     'Use only what is shown. If something is missing, say so. Do not guess.',
     'No medical advice or diagnosis, no calorie targets and no weight-loss advice.',

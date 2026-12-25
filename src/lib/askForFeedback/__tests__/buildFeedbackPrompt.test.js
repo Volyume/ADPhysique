@@ -54,7 +54,7 @@ describe('the coach\'s reasoning travels with the numbers', () => {
 
   test('plateau: the hold is said to be deliberate', () => {
     const { text } = build('plateau');
-    expect(text).toContain('My best set was the same in the last two sessions. The weight is held on purpose');
+    expect(text).toContain('My best set has been the same for two sessions or more. The weight is held on purpose');
     expect(text).toContain('Plan: 3 sets of 8 to 10 at 40 kg, aiming for 10 on the first set.');
   });
 
@@ -174,6 +174,65 @@ describe('the stated rule is the engine\'s rule', () => {
   });
   test('after an eased return the step goes half way back to the old weight', () => {
     expect(build('easedReturn').text).toContain("move to 92.5 kg, stepping back up after my break, towards the 100 kg I lifted before it, starting at 6 reps.");
+  });
+});
+
+describe('a session eased on purpose is looked past, and said so', () => {
+  const TIRED = { readinessTweak: { reduces: true, loadFactor: 0.95, because: 'low_readiness' } };
+  const E = { eased: true };
+  const squat = (past, senior = {}, sets = [102.5, [6, 6, 6]]) => lift('Squat', { past, sets, min: 6, max: 8, senior });
+  const full = [[8, 100, [8, 8, 8]], [12, 100, [8, 8, 8]]];
+
+  test('the reason names the session it worked from', () => {
+    const d = decisionFromPacket(squat([[4, 95, [8, 8, 8], 3, E], ...full]).packet);
+    expect(d).toMatchObject({ weightKg: 102.5, fromWeightKg: 100, easedAside: 1, lastSkipped: true });
+    expect(reasonSentence(d)).toBe('My last session was eased on purpose, so it worked from the one before it: 100 kg. My best set reached the top of the range in the last session it counted, so it raised the weight (102.5 kg, was 100 kg) and reps restart from 6.');
+    const two = decisionFromPacket(squat([[4, 95, [8, 8, 8], 3, E], [8, 95, [8, 8, 8], 3, E], [12, 100, [8, 8, 8]]], TIRED).packet);
+    expect(two).toMatchObject({ weightKg: 95, easedAside: 2, eased: 'readiness' });
+    expect(reasonSentence(two)).toBe('My last two sessions were eased on purpose, so it worked from the one before them: 100 kg. My answer about how I felt before the session lowered the weight a little, on purpose.');
+  });
+
+  test('after an eased day the next session is said to ask for what was due', () => {
+    const next = (senior, sets) => buildFeedbackPrompt({ ...CASES.normal(), records: [], lifts: [squat([[4, 100, [8, 8, 8]], [8, 100, [8, 8, 8]]], senior, sets)] }).text;
+    expect(next(TIRED, [95, [8, 8, 8]])).toContain('Next normal session: ask for 102.5 kg, worked out from an earlier session because today was eased on purpose.');
+    // A miss at the eased weight is evidence, and so is an ordinary day.
+    expect(next(TIRED, [95, [8, 8, 5]])).toContain('Next normal session: keep 95 kg');
+    expect(next({}, [95, [8, 8, 8]])).toContain("move to 97.5 kg, the normal step on from today's 95 kg");
+  });
+
+  test('misses, a finished block and a recovery week beside it are each said truly', () => {
+    const say = (past, senior) => reasonSentence(decisionFromPacket(squat(past, senior).packet));
+    const missed = [100, [5, 5]];
+    const eased = [92.5, [8, 8, 8], 3, E];
+    expect(say([[4, ...eased], [8, ...missed], [12, ...missed]])).toBe('My last session was eased on purpose, so it worked from the one before it: 100 kg. The last two sessions it counted fell below the range, so it lowered the weight (97.5 kg, was 100 kg) to rebuild reps.');
+    expect(say([[4, ...missed], [8, ...eased], [12, ...missed]])).toMatch(/^The last two sessions it counted fell below the range/);
+    expect(say([[4, ...missed], [8, ...missed]])).toMatch(/^Two sessions in a row fell below the range/);
+    expect(say([[4, 100, [7, 7]], [8, ...eased], [12, 100, [7, 7]]])).toMatch(/^My best set was the same in the last two sessions it counted\./);
+    expect(say([[4, 95, [8, 8, 8], 3, E], ...full], { blockFinished: true })).toBe('My last session was eased on purpose, so it worked from the one before it: 100 kg. My training block has finished, so it asked for no more than I did in that session.');
+    expect(say([[2, 60, [6, 6], 3, { isDeload: true }], [4, 95, [8, 8, 8], 3, E], ...full])).toMatch(/^A recent session was eased on purpose, so it worked from an earlier one: 100 kg\. My best set reached the top of the range in the last session it counted/);
+  });
+
+  test('a recovery week is not said to match last time when last time was eased', () => {
+    const week = { isDeload: true, deloadTargets: [{ weight: 100, reps: 4 }] };
+    const say = (past) => reasonSentence(decisionFromPacket(squat(past, week).packet));
+    expect(say([[4, 95, [8, 8, 8], 3, E], ...full])).toBe('Recovery week: the same weight as the last session it counted for less work, on purpose.');
+    expect(say(full)).toBe('Recovery week: the same weight as last time for less work, on purpose.');
+  });
+
+  test('two eased days running: the next session still asks for what was due', () => {
+    const l = squat([[4, 95, [8, 8, 8], 3, E], [8, 100, [8, 8, 8]], [12, 100, [8, 8, 8]]], TIRED, [95, [8, 8, 8]]);
+    expect(buildFeedbackPrompt({ ...CASES.normal(), records: [], lifts: [l] }).text).toContain('ask for 102.5 kg, worked out from an earlier session');
+  });
+
+  test('joint pain is never the reason given', () => {
+    const d = decisionFromPacket(squat([[4, 95, [8, 8, 8], 3, { ...E, jointDiscomfort: 2 }], ...full]).packet);
+    expect(reasonSentence(d)).toBe('Weight held on purpose, for a reason I have kept private.');
+  });
+
+  test('an unrated step back up after a break claims no rating', () => {
+    const d = decisionFromPacket(squat([[4, 85, [8, 8, 8], null], [34, 100, [8, 8, 7]]]).packet);
+    expect(d).toMatchObject({ code: PROVENANCE.LOAD_ADVANCE_AFTER_BREAK, weightKg: 92.5, rated: null });
+    expect(reasonSentence(d)).toBe('Stepping back up after my break: 92.5 kg, was 85 kg, towards the 100 kg I lifted before it. My best set reached the top of the range last time.');
   });
 });
 

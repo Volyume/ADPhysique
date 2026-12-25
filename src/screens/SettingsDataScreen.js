@@ -26,6 +26,9 @@ import ChipRow from '../components/ChipRow';
 import PanelFootnote from '../components/PanelFootnote';
 import SettingsChoice from '../components/SettingsChoice';
 import ImportHistorySheet from '../components/food/ImportHistorySheet';
+import { getSendBodyWeight, setSendBodyWeight } from '../lib/askForFeedback/bodyWeightPref';
+import useSafetyState from '../hooks/useSafetyState';
+import { withholdsFiguresWiderChain } from '../lib/safetyState';
 import {
   getClipsStorage, getKeepDays, setKeepDays, sweepExpiredClips, deleteAllClipsForUser, countExpiredClips, countClipsForWorkout,
 } from '../lib/clips/store';
@@ -189,9 +192,20 @@ export default function SettingsDataScreen({ navigation, route }) {
     }
   }, [user?.id]);
 
+  // "Send to AI": whether body weight goes in the message. This phone only, off unless turned on.
+  const [sendBodyWeight, setSendBodyWeightState] = useState(false);
+  // Not drawn while figures are withheld, the same rule that closes "Send to AI" on the summary.
+  const figuresWithheld = withholdsFiguresWiderChain(useSafetyState(user?.id));
+  function toggleSendBodyWeight(value) {
+    haptics.selection();
+    setSendBodyWeightState(value);
+    setSendBodyWeight(value);
+  }
+
   useFocusEffect(
     useCallback(() => {
       refreshSyncSnapshot();
+      getSendBodyWeight().then(setSendBodyWeightState);
       refreshVideos();
       AsyncStorage.getItem(SCAN_SKIP_NAME_KEY)
         .then(v => setScanSkipName(v === 'true')).catch(() => {});
@@ -693,6 +707,22 @@ export default function SettingsDataScreen({ navigation, route }) {
           onPress={buildingReport ? null : exportCoachReport}
           showArrow={!buildingReport}
         />
+        {figuresWithheld ? null : (
+          <SettingRow
+            icon="sparkles-outline"
+            label="Include body weight in Send to AI"
+            sub="Off unless you turn it on. It is never put in a web address."
+            showArrow={false}
+            rightElement={
+              <Switch
+                value={sendBodyWeight}
+                onValueChange={toggleSendBodyWeight}
+                trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
+                thumbColor={sendBodyWeight ? t.colors.primary : t.colors.textMuted}
+              />
+            }
+          />
+        )}
       </View>
 
       {/* D229 addendum 15 (the founder: videos must not fill the phone):

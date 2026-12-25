@@ -1,5 +1,5 @@
 /**
- * askForFeedback.entry.guard.test.js: where "Ask for feedback" sits and what it may do (founder 24 Dec 2026). Source
+ * askForFeedback.entry.guard.test.js: where "Send to AI" sits and what it may do (founder 24 and 25 Dec 2026). Source
  * pins; the behaviour is in WorkoutSummaryScreen.pastSession.test.js and feedbackWorkout.test.js.
  */
 const fs = require('fs');
@@ -7,7 +7,7 @@ const path = require('path');
 
 const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8').replace(/\r\n/g, '\n');
 const SUMMARY = read('screens/WorkoutSummaryScreen.js');
-const SHEET = read('components/AskForFeedbackSheet.js');
+const SHEET = read('components/SendToAiSheet.js');
 
 test('the action sits under Share workout, after Done, and only while the text may be built', () => {
   const footer = SUMMARY.slice(SUMMARY.indexOf('styles.footerStack}'));
@@ -24,17 +24,29 @@ test('it is never part of sharing the picture', () => {
   expect(path_).not.toMatch(/[Ff]eedback/);
 });
 
-test('the safety state is read again at the press, before the share sheet opens, and nothing goes to a server or a model', () => {
-  const press = SHEET.slice(SHEET.indexOf('async function share()'), SHEET.indexOf('const footer = ('));
-  expect(press.indexOf('readSafetyState(')).toBeGreaterThan(0);
-  expect(press.indexOf('Share.share(')).toBeGreaterThan(press.indexOf('readSafetyState('));
+test('the safety state is read again at the tap, before anything is copied, handed over, opened or shared, and nothing goes to a server or a model', () => {
+  const press = SHEET.slice(SHEET.indexOf('async function send('), SHEET.indexOf('<BottomSheet visible'));
+  const read_ = press.indexOf('readSafetyState(');
+  expect(read_).toBeGreaterThan(0);
+  for (const leaves of ['Clipboard.setStringAsync(', 'handToAndroidApp(', 'Linking.openURL(', 'shareElsewhere(']) {
+    expect(press.indexOf(leaves)).toBeGreaterThan(read_);
+  }
+  expect(press.indexOf('if (!out.blocked)')).toBeLessThan(press.indexOf('Clipboard.setStringAsync('));
   expect(press).toContain('if (!out.blocked)');
-  expect(SHEET + read('lib/feedbackWorkout.js')).not.toMatch(/fetch\(|supabase|functions\.invoke|https?:/);
+  expect(SHEET.match(/Share\.share\(/g)).toHaveLength(1);
+  expect(SHEET + read('lib/feedbackWorkout.js') + read('lib/askForFeedback/handOff.js')).not.toMatch(/fetch\(|supabase|functions\.invoke|https?:/);
+  // The addresses live in one pure module, which only spells them: it calls nothing.
+  expect(read('lib/askForFeedback/aiTargets.js')).not.toMatch(/fetch\(|supabase|functions\.invoke|import |require\(/);
 });
 
-test('body weight starts off each time and its switch is left out, not disabled', () => {
-  expect(SHEET).toContain('useState(false)');
-  expect(SHEET).toContain('setIncludeBodyWeight(false)');
-  expect(SHEET).toContain('{offersBodyWeight && !blocked ? (');
-  expect(SHEET.match(/<SwitchRow[^>]*>/)[0]).not.toContain('disabled');
+test('body weight is off unless turned on in Settings, and is left out whenever it may not be offered', () => {
+  const pref = read('lib/askForFeedback/bodyWeightPref.js');
+  expect(pref).toContain("=== 'true'");
+  expect(pref).not.toMatch(/supabase|setUserPref|database/);
+  expect(SHEET).toContain('loaded.wantsBodyWeight && bodyWeightOffered({');
+  expect(SHEET).not.toContain('Switch');
+  const settings = read('screens/SettingsDataScreen.js');
+  expect(settings).toContain('label="Include body weight in Send to AI"');
+  expect(settings).toContain('const [sendBodyWeight, setSendBodyWeightState] = useState(false);');
+  expect(settings).toContain('const figuresWithheld = withholdsFiguresWiderChain(useSafetyState(user?.id));');
 });
