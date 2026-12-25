@@ -84,6 +84,7 @@ import { touchOf } from '../../../lib/setTickGuard';
 import { getWellbeingMode, isCalm } from '../../../lib/wellbeing';
 import useTheme from '../../../hooks/useTheme';
 import { samePropValues } from './memoLatest';
+import TickSettle from './TickSettle';
 
 const pv = redesignTokens;
 const INPUT_ROLE = designRole('valueSmall', pv.color.ink);
@@ -433,10 +434,16 @@ function WellCell({ field, word, text, spoken, isEditingThis, prescribed, input,
   );
 }
 
+// Only a tick logged on this screen is wrapped: a row drawn already logged carries no animation at all.
+const settling = (fresh, glyph) => (fresh ? <TickSettle>{glyph}</TickSettle> : glyph);
+
 function CheckButton({ check, onCheck, refuseCheck, testID, label, busy, onMore }) {
   const onPress = onCheck ? (e) => { if (!refuseCheck?.(touchOf(e))) onCheck(); } : undefined;
   const logged = check === 'logged';
   const next = check === 'next';
+  // The tick settles only when this box turns logged while it is on screen, never when a logged row is first drawn.
+  const seen = useRef({ check, fresh: false });
+  if (seen.current.check !== check) seen.current = { check, fresh: logged };
   const disabled = !onPress || !!busy;
   // A screen reader cannot hold a row, so the row's overflow is also an
   // accessibility action on the check (the one control every row has).
@@ -462,7 +469,7 @@ function CheckButton({ check, onCheck, refuseCheck, testID, label, busy, onMore 
           on the set you are on); done: the box filled, with a bold tick. Fill plus weight, never a shade. */}
       <View style={[styles.check, logged ? styles.checkDone : next ? styles.checkNext : styles.checkPending]}>
         {logged
-          ? <Ionicons name="checkmark" size={pv.iconRole.control} color={pv.color.onDone} />
+          ? settling(seen.current.fresh, <Ionicons name="checkmark" size={pv.iconRole.control} color={pv.color.onDone} />)
           : <Icon name="check" role="control" color={next ? pv.color.muted : pv.color.outline} />}
       </View>
     </Press>

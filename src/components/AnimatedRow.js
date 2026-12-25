@@ -37,7 +37,7 @@ export default function AnimatedRow({ children, index = 0, style }) {
   let entering, exiting, layout;
   try {
     const stagger = Math.min(index, MAX_STAGGER_ITEMS) * STAGGER_MS;
-    entering = FadeInDown.duration(motion.enter).delay(stagger);
+    entering = FadeInDown.duration(motion.state).delay(stagger);
     exiting = FadeOut.duration(motion.exit);
     layout = LinearTransition.duration(motion.state);
   } catch (_) {

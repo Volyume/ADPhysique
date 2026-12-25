@@ -8,6 +8,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { GestureDetector } from 'react-native-gesture-handler';
 import Reanimated from 'react-native-reanimated';
 import useExerciseSwipeGesture from '../components/workout/session/useExerciseSwipeGesture';
+import SwapArrival, { useSwappedIn } from '../components/workout/session/SwapArrival';
 import { useFocusEffect } from '@react-navigation/native';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as hapticsVocab from '../lib/haptics';
@@ -7619,6 +7620,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const exerciseSwipeBlocked = inputOpen || showExercisePicker || !!rowSheet || showRestLengthFor != null || !!durationOffer
     || !!structureOffer || showSetTypePicker || showOverflow || showRestSheet || showWhyTarget
     || showNotesSheet || !!exerciseNoteFor || showLeaveSheet || showExercisesSheet || showStaleModal || showSwapModal || finishing;
+  const justSwapped = useSwappedIn(workoutExercises, currentExerciseIndex);
   const exerciseSwipe = useExerciseSwipeGesture({
     onNext: () => { hapticsVocab.selection(); handleNextExercise(); },
     onPrevious: () => { hapticsVocab.selection(); handleJumpToExercise(currentExerciseIndex - 1); },
@@ -7833,20 +7835,22 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             stays put above the scroll, and the table's column labels stick under it. While the keyboard is up it is the
             exercise name alone, so the sets keep the room. */}
         <View key={`${slotKey}-header`} style={[styles.pinnedHeader, { paddingHorizontal: pageSide }]} testID="volyume-pinned-header">
-          <ExerciseHeader
-            name={exercise.name}
-            prescription={prescriptionText}
-            strip={headerStrip}
-            skipped={!!currentEntry?._timeCrunchSkipped}
-            onGuide={() => openExerciseDetail('guide')}
-            onHistory={() => openExerciseDetail('history')}
-            onRecords={() => openExerciseDetail('records')}
-            onMore={handleOpenOverflow}
-            guideExercise={exercise}
-            compact={headerCompact}
-            note={keptNote}
-            onNote={openExerciseNote}
-          />
+          <SwapArrival swapped={justSwapped}>
+            <ExerciseHeader
+              name={exercise.name}
+              prescription={prescriptionText}
+              strip={headerStrip}
+              skipped={!!currentEntry?._timeCrunchSkipped}
+              onGuide={() => openExerciseDetail('guide')}
+              onHistory={() => openExerciseDetail('history')}
+              onRecords={() => openExerciseDetail('records')}
+              onMore={handleOpenOverflow}
+              guideExercise={exercise}
+              compact={headerCompact}
+              note={keptNote}
+              onNote={openExerciseNote}
+            />
+          </SwapArrival>
         </View>
         <ScrollView
           ref={scrollRef}
