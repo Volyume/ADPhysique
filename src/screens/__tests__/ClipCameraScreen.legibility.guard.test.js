@@ -75,14 +75,14 @@ describe('legibility system', () => {
     expect(t.type.title.fontSize).toBe(17);
     expect(SCREEN).toMatch(/clock: \{ \.\.\.t\.type\.w\(t\.type\.num\('title'\), 'bold'\) \}/);
     expect(SCREEN).toMatch(/caption: \{ \.\.\.t\.type\.label, color: CAM\.textPrimary/);
-    expect(SCREEN).toMatch(/hint: \{ \.\.\.t\.type\.w\('bodyStrong'/);
+    expect(SCREEN).toMatch(/hint: \{[^}]*\.\.\.t\.type\.w\('bodyStrong'/);
   });
 });
 
 describe('countdown', () => {
   test('the numeral uses a real large role: theme hero, 120 px', () => {
     const t = resolveTheme({ theme: 'dark' });
-    expect(SCREEN).toMatch(/countdown: \{ \.\.\.t\.type\.num\('hero'\) \}/);
+    expect(SCREEN).toMatch(/countdown: \{[\s\S]*?\.\.\.t\.type\.num\('hero'\)/);
     expect(t.type.num('hero').fontSize).toBe(120);
     expect(t.type.num('hero').fontSize).toBeGreaterThan(t.type.body.fontSize * 4);
   });

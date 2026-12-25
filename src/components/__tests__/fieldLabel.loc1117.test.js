@@ -26,7 +26,7 @@ describe('one field-label role', () => {
   });
 
   test('Dropdown label and value read the shared roles on the redesign path', () => {
-    expect(dropdown).toMatch(/hairline = t\.redesign \? \{[\s\S]*?fieldLabel: \{ \.\.\.roleText\(FIELD_LABEL_ROLE\), color: t\.colors\.textMuted,/);
+    expect(dropdown).toMatch(/redesign = t\.redesign \? \{[\s\S]*?fieldLabel: \{ \.\.\.roleText\(FIELD_LABEL_ROLE\), color: t\.colors\.textMuted,/);
     expect(dropdown).toMatch(/dropdownValue: \{ \.\.\.roleText\(FIELD_VALUE_ROLE\)/);
   });
 

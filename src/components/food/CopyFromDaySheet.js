@@ -25,10 +25,11 @@ import SectionLabel from '../SectionLabel';
 import { NavRow, NavGroup } from '../NavRow';
 import { friendlyDate } from '../../lib/food/diaryDates';
 import { energyUnitLabel, formatEnergy } from '../../lib/format';
-import { colors, spacing, type } from '../../styles/theme';
+import { spacing } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { plural } from '../../lib/displayFormat';
 import useHideNumbers from '../../hooks/useHideNumbers';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 // "3 entries · 1,850 kcal"; "3 entries" alone while the Diary withholds its
 // figures under the wider chain (F-257, LOC-1214): a day's total is the same
@@ -43,7 +44,7 @@ export function copyDayMeta(day, energyUnit = 'kcal', figuresWithheld = false) {
 export default function CopyFromDaySheet({ days, onClose, onPick, energyUnit = 'kcal', figuresWithheld = true }) {
   const t = useTheme();
   const hidden = useHideNumbers();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   return (
     <BottomSheet
       visible={days != null}
@@ -53,7 +54,7 @@ export default function CopyFromDaySheet({ days, onClose, onPick, energyUnit = '
     >
       <SectionLabel heading style={styles.title}>Copy from another day</SectionLabel>
       {days && days.length === 0 ? (
-        <Text style={[styles.empty, live.empty]}>No earlier days with food logged yet.</Text>
+        <Text style={styles.empty}>No earlier days with food logged yet.</Text>
       ) : (
         <NavGroup>
           {(days || []).map((d) => (
@@ -72,19 +73,13 @@ export default function CopyFromDaySheet({ days, onClose, onPick, energyUnit = '
   );
 }
 
-const styles = StyleSheet.create({
-  title: {
-    paddingHorizontal: spacing.sm, paddingTop: spacing.xs, paddingBottom: spacing.sm,
-  },
-  empty: {
-    ...type.bodySm, color: colors.textMuted,
-    paddingHorizontal: spacing.sm, paddingBottom: spacing.md,
-  },
-});
-
-// The tree's frozen-plus-live pattern: colour- and type-bearing keys only.
-function buildLiveStyles(t) {
-  return {
-    empty: { ...t.type.bodySm, color: t.colors.textMuted },
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    title: {
+      paddingHorizontal: spacing.sm, paddingTop: spacing.xs, paddingBottom: spacing.sm,
+    },
+    empty: { paddingHorizontal: spacing.sm, paddingBottom: spacing.md, ...t.type.bodySm, color: t.colors.textMuted },
+  });
 }
+
+

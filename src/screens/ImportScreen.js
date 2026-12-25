@@ -9,7 +9,7 @@
  * pure presentation.
  */
 
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { appAlert } from '../components/AppAlert';
 import {
   View, StyleSheet, ScrollView, ActivityIndicator, AccessibilityInfo, findNodeHandle,
@@ -22,7 +22,7 @@ import { PageHeader } from '../components/Page';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 
-import { colors, fontSize, fontWeight, spacing, type, circle, letterSpacing, fontFamily } from '../styles/theme';
+import { fontWeight, spacing, circle, letterSpacing, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { formatNumber } from '../lib/format';
 import { formatDate, formatDateRange, plural } from '../lib/displayFormat';
@@ -42,6 +42,7 @@ import {
 import { lastImport, rememberImport, undoImport } from '../lib/importUndo';
 import { handoverGroups, loadImportHandover } from '../lib/importHandover';
 import { logError, logInfo } from '../lib/errorLog';
+import { themedStyles, useThemedStyles } from '../hooks/useThemedStyles';
 
 const SOURCES = [
   {
@@ -66,7 +67,7 @@ export default function ImportScreen({ navigation }) {
   const toast = useToast();
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
 
   const [stage, setStage] = useState('idle');
   // 'idle' → user hasn't picked a file yet
@@ -242,13 +243,13 @@ export default function ImportScreen({ navigation }) {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <PageHeader><BackHeader title="Import history" /></PageHeader>
       <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]}>
         {/* The BackHeader title already reads "Import history"; the body copy
             below explains the flow rather than repeating a second heading. */}
         {stage === 'done' ? null : (
-          <Text style={[styles.body, live.body]}>
+          <Text style={styles.body}>
             Import a workout-history CSV from Hevy or Strong. Workouts, sets, weights and reps all
             come across. An exercise Volyume does not recognise is added to your exercise list, so nothing is lost.
           </Text>
@@ -261,9 +262,9 @@ export default function ImportScreen({ navigation }) {
                 <Card key={src.key}>
                   <View style={styles.sourceHead}>
                     <Ionicons name="cloud-download-outline" size={18} color={t.colors.primary} />
-                    <Text style={[styles.sourceName, live.sourceName]}>{src.name}</Text>
+                    <Text style={styles.sourceName}>{src.name}</Text>
                   </View>
-                  <Text style={[styles.sourceText, live.sourceText]}>{src.instructions}</Text>
+                  <Text style={styles.sourceText}>{src.instructions}</Text>
                 </Card>
               ))}
             </View>
@@ -277,8 +278,8 @@ export default function ImportScreen({ navigation }) {
 
             {previous ? (
               <Card style={styles.lastImport}>
-                <Text style={[styles.sourceName, live.sourceName]}>Last import</Text>
-                <Text style={[styles.sourceText, live.sourceText]}>
+                <Text style={styles.sourceName}>Last import</Text>
+                <Text style={styles.sourceText}>
                   {`${previous.workoutIds.length} ${plural(previous.workoutIds.length, 'workout')} from ${previous.source === 'hevy' ? 'Hevy' : 'Strong'}, ${formatDate(new Date(previous.at), 'short-year')}.`}
                 </Text>
                 <Button title="Undo this import" variant="secondary" onPress={confirmUndo} style={styles.secondaryButton} />
@@ -290,7 +291,7 @@ export default function ImportScreen({ navigation }) {
                 ref={errorRef}
                 accessibilityRole="alert"
                 accessibilityLiveRegion="assertive"
-                style={[styles.errorText, live.errorText]}
+                style={styles.errorText}
               >
                 {error}
               </Text>
@@ -301,14 +302,14 @@ export default function ImportScreen({ navigation }) {
         {stage === 'parsing' && (
           <View style={styles.workingBlock}>
             <ActivityIndicator color={t.colors.primary} />
-            <Text style={[styles.workingText, live.workingText]}>Reading your file…</Text>
+            <Text style={styles.workingText}>Reading your file…</Text>
           </View>
         )}
 
         {stage === 'preview' && analysis && (
           <>
             <Card style={styles.previewCard}>
-              <Text style={[styles.previewSource, live.previewSource]}>{format === 'hevy' ? 'Hevy' : 'Strong'} export</Text>
+              <Text style={styles.previewSource}>{format === 'hevy' ? 'Hevy' : 'Strong'} export</Text>
               <View style={styles.statRow}>
                 <Stat label="Workouts" value={analysis.workoutCount} />
                 <Stat label="Sets" value={analysis.setCount} />
@@ -316,21 +317,21 @@ export default function ImportScreen({ navigation }) {
               </View>
 
               {analysis.firstAt ? (
-                <Text style={[styles.breakdownText, live.breakdownText, styles.dateRange]}>
+                <Text style={[styles.breakdownText, styles.dateRange]}>
                   {formatDateRange(formatDate(new Date(analysis.firstAt), 'short-year'), formatDate(new Date(analysis.lastAt), 'short-year'))}
                 </Text>
               ) : null}
 
               <View style={styles.breakdownRow}>
                 <BreakdownDot tone="success" />
-                <Text style={[styles.breakdownText, live.breakdownText]}>
+                <Text style={styles.breakdownText}>
                   {`${analysis.mappedCount} ${plural(analysis.mappedCount, 'exercise')} already in your list`}
                 </Text>
               </View>
               {analysis.unmappedCount > 0 && (
                 <View style={styles.breakdownRow}>
                   <BreakdownDot tone="warning" />
-                  <Text style={[styles.breakdownText, live.breakdownText]}>
+                  <Text style={styles.breakdownText}>
                     {`${analysis.unmappedCount} ${plural(analysis.unmappedCount, 'exercise')} will be added to your list`}
                   </Text>
                 </View>
@@ -338,7 +339,7 @@ export default function ImportScreen({ navigation }) {
               {analysis.alreadyImported > 0 && (
                 <View style={styles.breakdownRow}>
                   <BreakdownDot tone="muted" />
-                  <Text style={[styles.breakdownText, live.breakdownText]}>
+                  <Text style={styles.breakdownText}>
                     {`${analysis.alreadyImported} ${plural(analysis.alreadyImported, 'workout')} already in Volyume, will skip`}
                   </Text>
                 </View>
@@ -347,7 +348,7 @@ export default function ImportScreen({ navigation }) {
               {analysis.skippedRows > 0 && (
                 <View style={styles.breakdownRow}>
                   <BreakdownDot tone="warning" />
-                  <Text style={[styles.breakdownText, live.breakdownText]}>
+                  <Text style={styles.breakdownText}>
                     {`${analysis.skippedRows} ${plural(analysis.skippedRows, 'row')} with no date or exercise name, will skip`}
                   </Text>
                 </View>
@@ -355,16 +356,16 @@ export default function ImportScreen({ navigation }) {
               {analysis.unlikelySets > 0 && (
                 <View style={styles.breakdownRow}>
                   <BreakdownDot tone="warning" />
-                  <Text style={[styles.breakdownText, live.breakdownText]}>
+                  <Text style={styles.breakdownText}>
                     {`${analysis.unlikelySets} ${plural(analysis.unlikelySets, 'set')} over 500 kg or 100 reps. Check your file if that looks wrong.`}
                   </Text>
                 </View>
               )}
 
               {analysis.unmappedCount > 0 && (
-                <View style={[styles.unmappedBlock, live.unmappedBlock]}>
-                  <Text style={[styles.unmappedHead, live.unmappedHead]}>New exercises</Text>
-                  <Text style={[styles.unmappedText, live.unmappedText]}>
+                <View style={styles.unmappedBlock}>
+                  <Text style={styles.unmappedHead}>New exercises</Text>
+                  <Text style={styles.unmappedText}>
                     {analysis.unmappedNames.join(', ')}
                     {analysis.unmappedCount > analysis.unmappedNames.length
                       ? `, and ${analysis.unmappedCount - analysis.unmappedNames.length} more`
@@ -394,24 +395,24 @@ export default function ImportScreen({ navigation }) {
         {stage === 'undoing' && (
           <View style={styles.workingBlock}>
             <ActivityIndicator color={t.colors.primary} />
-            <Text style={[styles.workingText, live.workingText]}>Removing the imported workouts…</Text>
+            <Text style={styles.workingText}>Removing the imported workouts…</Text>
           </View>
         )}
 
         {stage === 'importing' && (
           <View style={styles.workingBlock}>
             <ActivityIndicator color={t.colors.primary} />
-            <Text style={[styles.workingText, live.workingText]}>Bringing your history in…</Text>
-            <Text style={[styles.workingSub, live.workingSub]}>This usually takes a few seconds.</Text>
+            <Text style={styles.workingText}>Bringing your history in…</Text>
+            <Text style={styles.workingSub}>This usually takes a few seconds.</Text>
           </View>
         )}
 
         {stage === 'done' && result && (
           <>
-            <Card padding="xl" style={[styles.doneCard, live.doneCard]}>
+            <Card padding="xl" style={styles.doneCard}>
               <Ionicons name="checkmark-circle" size={32} color={t.colors.success} />
-              <Text style={[styles.doneTitle, live.doneTitle]}>Import complete</Text>
-              <Text style={[styles.doneBody, live.doneBody]}>
+              <Text style={styles.doneTitle}>Import complete</Text>
+              <Text style={styles.doneBody}>
                 {result.exercisesCreated > 0
                   ? `${result.workouts} ${plural(result.workouts, 'workout')}, ${result.sets} ${plural(result.sets, 'set')} and ${result.exercisesCreated} new ${plural(result.exercisesCreated, 'exercise')} `
                   : `${result.workouts} ${plural(result.workouts, 'workout')} and ${result.sets} ${plural(result.sets, 'set')} `}
@@ -433,7 +434,7 @@ export default function ImportScreen({ navigation }) {
                     </Card>
                   </View>
                 ))}
-                <Text style={[styles.sourceText, live.sourceText]}>{handover.plan}</Text>
+                <Text style={styles.sourceText}>{handover.plan}</Text>
               </View>
             ) : null}
             <Button
@@ -450,7 +451,7 @@ export default function ImportScreen({ navigation }) {
       </ScrollView>
       {/* What the history says can fill the page, so Done is docked under it, always in reach (as on the workout summary). */}
       {stage === 'done' && result ? (
-        <View style={[styles.footer, live.footer, { paddingHorizontal: t.screenPadding }]}>
+        <View style={[styles.footer, { paddingHorizontal: t.screenPadding }]}>
           <Button title="Done" onPress={() => navigation.goBack()} />
         </View>
       ) : null}
@@ -458,17 +459,15 @@ export default function ImportScreen({ navigation }) {
   );
 }
 
-// CP-10 batch G (2026-07-11): sibling function-component scope (not
-// prop-drilled `live`/`t` from ImportScreen), so its own useTheme() call is
-// cleaner than threading two extra props through. Same shared
-// buildLiveStyles(t) as the parent screen.
+// Sibling function-component scope (not prop-drilled `t` from ImportScreen), so
+// its own useTheme() call is cleaner than threading props through.
 function Stat({ label, value }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   return (
     <View style={styles.stat}>
-      <Text style={[styles.statValue, live.statValue]}>{formatNumber(value)}</Text>
-      <Text style={[styles.statLabel, live.statLabel]}>{label}</Text>
+      <Text style={styles.statValue}>{formatNumber(value)}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
 }
@@ -479,6 +478,7 @@ function Stat({ label, value }) {
 // under founder review, so it converts on the buildLevelStyle(t, level)
 // plumbing precedent (DebugLogScreen, batch F): wording/logic byte-identical.
 function BreakdownDot({ tone }) {
+  const styles = useThemedStyles(buildStyles);
   const t = useTheme();
   const map = {
     success: t.colors.success,
@@ -488,177 +488,101 @@ function BreakdownDot({ tone }) {
   return <View style={[styles.dot, { backgroundColor: map[tone] || t.colors.textMuted }]} />;
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  h1: {
-    ...type.h2,
-    color: colors.textPrimary,
-    marginBottom: spacing.sm,
-  },
-  body: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-    marginBottom: spacing.xl,
-  },
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    content: { padding: spacing.lg, paddingBottom: spacing.xxl },
+    h1: { marginBottom: spacing.sm, ...t.type.h2, color: t.colors.textPrimary },
+    body: { marginBottom: spacing.xl, ...t.type.bodySm, color: t.colors.textSecondary },
 
-  sourcesBlock: { gap: spacing.md, marginBottom: spacing.xl },
-  // sourceCard was backgroundColor colors.surface, borderRadius radius.lg,
-  // borderWidth 1, borderColor colors.border, padding spacing.lg, i.e. Card's
-  // defaults exactly, so it's now the bare <Card> with no style needed.
-  sourceHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.xs,
-  },
-  sourceName: {
-    ...type.bodyStrong,
-    color: colors.textPrimary,
-  },
-  sourceText: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
-
-  primaryButton: { marginTop: spacing.lg },
-  secondaryButton: { marginTop: spacing.sm },
-
-  errorText: {
-    ...type.bodySm,
-    marginTop: spacing.lg,
-    color: colors.error,
-  },
-
-  workingBlock: {
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.xxl,
-  },
-  workingText: {
-    ...type.bodyStrong,
-    color: colors.textPrimary,
-  },
-  workingSub: {
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-  },
-
-  // backgroundColor/borderRadius/border/padding now come from Card's defaults
-  // (surface, radius.lg, 1px colors.border, spacing.lg); only the spacing
-  // below the card stays local.
-  previewCard: {
-    marginBottom: spacing.md,
-  },
-  lastImport: { marginTop: spacing.xl },
-  // B-5 uppercase consolidation: this eyebrow caption already matched
-  // type.overline's fontSize/letterSpacing/textTransform token-for-token
-  // and carried no fontWeight override, so folding it into the shared
-  // convention is a like-for-like swap (only fontFamily now resolves via
-  // the named role instead of the implicit default).
-  previewSource: {
-    ...type.overline,
-    color: colors.textMuted,
-    marginBottom: spacing.md,
-  },
-  statRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: spacing.lg,
-  },
-  stat: { flex: 1, alignItems: 'center' },
-  statValue: {
-    ...type.num('h2'),
-    color: colors.textPrimary,
-  },
-  statLabel: {
-    ...type.caption,
-    color: colors.textMuted,
-    marginTop: spacing.xxs,
-  },
-
-  breakdownRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.xs,
-  },
-  breakdownText: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
-  dateRange: { marginBottom: spacing.sm },
-  dot: { width: 8, height: 8, borderRadius: circle(8) },
-
-  unmappedBlock: {
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
-  },
-  unmappedHead: {
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    color: colors.textPrimary,
-    marginBottom: spacing.xxs,
-    textTransform: 'uppercase',
-    letterSpacing: letterSpacing.overline,
-  },
-  unmappedText: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
-
-  // backgroundColor/borderRadius/padding now come from Card (surface,
-  // radius.lg, padding="xl"); borderColor stays explicit (a solid success
-  // border, not Card's translucent tone tint).
-  doneCard: {
-    borderWidth: 1,
-    borderColor: colors.success,
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm, paddingBottom: spacing.sm },
-  handover: { marginTop: spacing.xl, gap: spacing.lg },
-  handoverGroup: { gap: spacing.sm },
-  doneTitle: {
-    ...type.title,
-    color: colors.textPrimary,
-  },
-  doneBody: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-    textAlign: 'center',
-  },
-});
-
-// CP-10 batch G (2026-07-11): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/gap/padding/width/borderWidth, no token) are correctly
-// omitted -- there is nothing to unfreeze for them. Same pattern as
-// ConsistencyScreen.js's buildLiveStyles (batch F).
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    h1: { ...t.type.h2, color: t.colors.textPrimary },
-    body: { ...t.type.bodySm, color: t.colors.textSecondary },
+    sourcesBlock: { gap: spacing.md, marginBottom: spacing.xl },
+    // sourceCard was backgroundColor colors.surface, borderRadius radius.lg,
+    // borderWidth 1, borderColor colors.border, padding spacing.lg, i.e. Card's
+    // defaults exactly, so it's now the bare <Card> with no style needed.
+    sourceHead: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      marginBottom: spacing.xs,
+    },
     sourceName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     sourceText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    errorText: { ...t.type.bodySm, color: t.colors.error },
+
+    primaryButton: { marginTop: spacing.lg },
+    secondaryButton: { marginTop: spacing.sm },
+
+    errorText: { marginTop: spacing.lg, ...t.type.bodySm, color: t.colors.error },
+
+    workingBlock: {
+      alignItems: 'center',
+      gap: spacing.sm,
+      paddingVertical: spacing.xxl,
+    },
     workingText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     workingSub: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
-    previewSource: { ...t.type.overline, color: t.colors.textMuted },
+
+    // backgroundColor/borderRadius/border/padding now come from Card's defaults
+    // (surface, radius.lg, 1px colors.border, spacing.lg); only the spacing
+    // below the card stays local.
+    lastImport: { marginTop: spacing.xl },
+    previewCard: {
+      marginBottom: spacing.md,
+    },
+    // B-5 uppercase consolidation: this eyebrow caption already matched
+    // type.overline's fontSize/letterSpacing/textTransform token-for-token
+    // and carried no fontWeight override, so folding it into the shared
+    // convention is a like-for-like swap (only fontFamily now resolves via
+    // the named role instead of the implicit default).
+    previewSource: { marginBottom: spacing.md, ...t.type.overline, color: t.colors.textMuted },
+    statRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginBottom: spacing.lg,
+    },
+    stat: { flex: 1, alignItems: 'center' },
     statValue: { ...t.type.num('h2'), color: t.colors.textPrimary },
-    statLabel: { ...t.type.caption, color: t.colors.textMuted },
+    statLabel: { marginTop: spacing.xxs, ...t.type.caption, color: t.colors.textMuted },
+
+    breakdownRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      marginBottom: spacing.xs,
+    },
     breakdownText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    footer: { borderTopColor: t.colors.borderSubtle, backgroundColor: t.colors.background },
-    unmappedBlock: { borderTopColor: t.colors.borderSubtle },
-    unmappedHead: { fontSize: t.fontSize.xs, color: t.colors.textPrimary },
+    dateRange: { marginBottom: spacing.sm },
+    dot: { width: 8, height: 8, borderRadius: circle(8) },
+
+    unmappedBlock: {
+      marginTop: spacing.md,
+      paddingTop: spacing.md,
+      borderTopWidth: 1,
+      borderTopColor: t.colors.borderSubtle,
+    },
+    unmappedHead: {
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      marginBottom: spacing.xxs,
+      textTransform: 'uppercase',
+      letterSpacing: letterSpacing.overline,
+      fontSize: t.fontSize.xs,
+      color: t.colors.textPrimary,
+    },
     unmappedText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    doneCard: { borderColor: t.colors.success },
+
+    // backgroundColor/borderRadius/padding now come from Card (surface,
+    // radius.lg, padding="xl"); borderColor stays explicit (a solid success
+    // border, not Card's translucent tone tint).
+    doneCard: { borderWidth: 1, alignItems: 'center', gap: spacing.sm, borderColor: t.colors.success },
+    footer: {
+      borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm, paddingBottom: spacing.sm,
+      borderTopColor: t.colors.borderSubtle, backgroundColor: t.colors.background,
+    },
+    handover: { marginTop: spacing.xl, gap: spacing.lg },
+    handoverGroup: { gap: spacing.sm },
     doneTitle: { ...t.type.title, color: t.colors.textPrimary },
-    doneBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-  };
+    doneBody: { textAlign: 'center', ...t.type.bodySm, color: t.colors.textSecondary },
+  });
 }
+
+

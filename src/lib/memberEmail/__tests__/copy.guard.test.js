@@ -53,7 +53,7 @@ test('the privacy policy date moved with the new section', () => {
 
 test('the sign-up notice is shown in create-account mode only and is not a checkbox', () => {
   const src = read('src', 'components', 'auth', 'AuthSheet.js');
-  expect(src).toContain("emailMode === 'signup' ? (\n          <Text style={[styles.emailNotice");
+  expect(src).toContain("emailMode === 'signup' ? (\n          <Text style={styles.emailNotice");
   expect(src).toContain('MEMBER_EMAIL_SIGNUP_NOTICE');
   expect(src).not.toMatch(/<Switch|Checkbox|CheckBox/);
 });

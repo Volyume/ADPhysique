@@ -17,11 +17,11 @@
  * Reads the locally-synced users_profile mirror (trial_state,
  * locked_in_price_tier, complete_trial_ends_at, pro_trial_ends_at).
  */
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback } from 'react';
 import { View, StyleSheet, ScrollView, Platform, Linking } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, spacing, fontSize, fontWeight, type, fontFamily } from '../styles/theme';
+import { spacing, fontWeight, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import Button from '../components/Button';
@@ -40,6 +40,7 @@ import { logError, logInfo } from '../lib/errorLog';
 import { audit } from '../lib/observability';
 import { storeName } from '../lib/storeName';
 import { DOT_JOIN } from '../lib/format';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 const STAGE_LABEL = {
   unstarted:       'Not started',
@@ -59,7 +60,7 @@ export default function SubscriptionScreen({ navigation, route }) {
 
   // CP-10 batch G lane 1 (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   // M-1 (audit): resolve the Pro/Free value from store.tier, the same source
   // every feature gate uses, so this screen can't disagree with the gates.
   // stage / daysRemaining stay derived from trial_state (trial-progress display,
@@ -145,18 +146,18 @@ export default function SubscriptionScreen({ navigation, route }) {
   }, [navigation, period, stage, route]);
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top']}>
       <BackHeader title="Subscription" />
 
       <ScrollView contentContainerStyle={styles.scroll}>
 
         {/* Current state card */}
         <Card borderless style={styles.card}>
-          <Text style={[styles.cardLabel, live.cardLabel]}>Your plan</Text>
-          <Text style={[styles.cardValue, live.cardValue]}>
+          <Text style={styles.cardLabel}>Your plan</Text>
+          <Text style={styles.cardValue}>
             {tier === 'pro' ? 'Pro' : 'Free'}
           </Text>
-          <Text style={[styles.cardSub, live.cardSub]}>
+          <Text style={styles.cardSub}>
             {STAGE_LABEL[stage] ?? '-'}
             {daysLeft != null ? `${DOT_JOIN}${daysLeft} day${daysLeft === 1 ? '' : 's'} remaining` : ''}
           </Text>
@@ -176,11 +177,11 @@ export default function SubscriptionScreen({ navigation, route }) {
 
         {currentSku ? (
           <Card borderless style={styles.card}>
-            <Text style={[styles.cardLabel, live.cardLabel]}>Price</Text>
+            <Text style={styles.cardLabel}>Price</Text>
             {/* PLAY-002: the store's localised price, or a short placeholder
                 until the active store responds. Never a hardcoded fallback. */}
-            <Text style={[styles.cardValue, live.cardValue]}>{priceFor('pro', period) ?? '...'}</Text>
-            <Text style={[styles.cardSub, live.cardSub]}>
+            <Text style={styles.cardValue}>{priceFor('pro', period) ?? '...'}</Text>
+            <Text style={styles.cardSub}>
               {period === 'annual' ? 'Billed yearly' : 'Billed monthly'}
             </Text>
           </Card>
@@ -213,7 +214,7 @@ export default function SubscriptionScreen({ navigation, route }) {
           ) : null}
         </View>
 
-        <Text style={[styles.footnote, live.footnote]}>
+        <Text style={styles.footnote}>
           Billing is handled by {platformStore}.
           To change your payment method or cancel, open subscription settings in
           {` ${platformStore}`}.
@@ -232,58 +233,35 @@ export default function SubscriptionScreen({ navigation, route }) {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  scroll: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xl,
-    paddingBottom: spacing.xxl,
-  },
-  card: {
-    marginBottom: spacing.md,
-  },
-  comparisonWrap: {
-    marginBottom: spacing.md,
-  },
-  cardLabel: {
-    color: colors.textMuted,
-    fontSize: fontSize.sm,
-    marginBottom: spacing.xs,
-  },
-  cardValue: {
-    color: colors.textPrimary,
-    fontSize: fontSize.xxl,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    marginBottom: spacing.xs,
-  },
-  cardSub: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-  },
-  actionGroup: {
-    marginTop: spacing.lg,
-    gap: spacing.md,
-  },
-  footnote: {
-    ...type.bodySm,
-    color: colors.textMuted,
-    marginTop: spacing.xl,
-  },
-});
-
-// CP-10 batch G lane 1 (2026-07-11): the frozen `styles` block above stays
-// byte-identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (padding/margin/gap, no token) and fontWeight (not part of
-// useTheme()'s shape) are correctly omitted. Cancel-subscription flow,
-// restore flow and every price/product read are untouched -- colours only.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    cardLabel: { color: t.colors.textMuted, fontSize: t.fontSize.sm },
-    cardValue: { color: t.colors.textPrimary, fontSize: t.fontSize.xxl },
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    scroll: {
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.xl,
+      paddingBottom: spacing.xxl,
+    },
+    card: {
+      marginBottom: spacing.md,
+    },
+    comparisonWrap: {
+      marginBottom: spacing.md,
+    },
+    cardLabel: { marginBottom: spacing.xs, color: t.colors.textMuted, fontSize: t.fontSize.sm },
+    cardValue: {
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      marginBottom: spacing.xs,
+      color: t.colors.textPrimary,
+      fontSize: t.fontSize.xxl,
+    },
     cardSub: { color: t.colors.textSecondary, fontSize: t.fontSize.sm },
-    footnote: { ...t.type.bodySm, color: t.colors.textMuted },
-  };
+    actionGroup: {
+      marginTop: spacing.lg,
+      gap: spacing.md,
+    },
+    footnote: { marginTop: spacing.xl, ...t.type.bodySm, color: t.colors.textMuted },
+  });
 }
+
+

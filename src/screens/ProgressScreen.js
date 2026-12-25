@@ -20,7 +20,7 @@
  * re-tap of the tab, and the `focusWeightTrend` arrival (Today's weigh-in trend
  * door) that scrolls to Bodyweight.
  */
-import { useRef, useCallback, useMemo } from 'react';
+import { useRef, useCallback } from 'react';
 import { StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useScrollToTop } from '@react-navigation/native';
@@ -30,8 +30,9 @@ import { tabRootContentStyle } from '../components/Page';
 import CoachProgress from '../components/coach/CoachProgress';
 import ProgressHome from '../components/progress/ProgressHome';
 import useProgressTab from '../hooks/useProgressTab';
-import { colors, spacing, redesignTokens } from '../styles/theme';
+import { spacing, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // The redesigned landing reads its own single load; the flag-off landing leaves the loading to CoachProgress.
 function RedesignedProgress({ navigation, scrollRef, focusBody, onFocusBodyDone }) {
@@ -49,10 +50,7 @@ function RedesignedProgress({ navigation, scrollRef, focusBody, onFocusBodyDone 
 
 export default function ProgressScreen({ navigation, route }) {
   const t = useTheme();
-  const live = useMemo(() => ({
-    safe: { backgroundColor: t.colors.background },
-    content: { paddingHorizontal: t.screenPadding },
-  }), [t]);
+  const styles = themedStyles(buildStyles, t);
 
   const scrollRef = useRef(null);
   useScrollToTop(scrollRef);
@@ -63,8 +61,8 @@ export default function ProgressScreen({ navigation, route }) {
 
   const Body = t.redesign ? RedesignedProgress : CoachProgress;
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
-      <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, live.content, tabRootContentStyle(t)]}>
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, tabRootContentStyle(t)]}>
         <ScreenHeader title="Progress" />
         <Body
           navigation={navigation}
@@ -77,9 +75,12 @@ export default function ProgressScreen({ navigation, route }) {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  // The gap under the title comes from the page's own first block (its first row is a 44 dp heading), so
-  // the scroller adds none of its own: one title-to-content distance on all five tabs.
-  content: { padding: spacing.lg, paddingBottom: redesignTokens.space.tabBottom },
-});
+
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    // The gap under the title comes from the page's own first block (its first row is a 44 dp heading), so
+    // the scroller adds none of its own: one title-to-content distance on all five tabs.
+    content: { padding: spacing.lg, paddingBottom: redesignTokens.space.tabBottom, paddingHorizontal: t.screenPadding },
+  });
+}

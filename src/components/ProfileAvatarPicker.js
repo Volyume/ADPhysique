@@ -1,8 +1,8 @@
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, spacing, radius, type, withAlpha, alpha, iconSize } from '../styles/theme';
+import { spacing, radius, withAlpha, alpha, iconSize } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 import BottomSheet from './BottomSheet';
@@ -13,6 +13,7 @@ import { settingsStyles, useSettingsStyles } from './SettingsPrimitives';
 import { saveAvatarPhoto, deleteAvatarPhoto } from '../lib/profileAvatar';
 import { AVATAR_PRESETS, avatarPresetFor } from '../lib/profileAvatarPresets';
 import { logError } from '../lib/errorLog';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 let ImagePicker;
 try { ImagePicker = require('expo-image-picker'); } catch (_) { ImagePicker = null; }
@@ -36,7 +37,7 @@ export default function ProfileAvatarPicker({ userId, userProfile, saveLocalProf
   const [sheetOpen, setSheetOpen] = useState(false);
   const t = useTheme();
   const settingsLive = useSettingsStyles();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
 
   const avatarUri = userProfile?.avatarUri || null;
   const avatarPreset = userProfile?.avatarPreset || null;
@@ -141,43 +142,43 @@ export default function ProfileAvatarPicker({ userId, userProfile, saveLocalProf
       >
         <View style={styles.sheetHeader}>
           <View style={styles.sheetCopy}>
-            <Text style={[styles.sheetTitle, live.sheetTitle]}>Profile picture</Text>
-            <Text style={[styles.sheetIntro, live.sheetIntro]}>Choose a photo from your phone or pick a Volyume avatar.</Text>
+            <Text style={styles.sheetTitle}>Profile picture</Text>
+            <Text style={styles.sheetIntro}>Choose a photo from your phone or pick a Volyume avatar.</Text>
           </View>
           {avatarUri || avatarPreset ? (
             <TouchableOpacity
-              style={[styles.clearButton, live.clearButton]}
+              style={styles.clearButton}
               onPress={removeAvatar}
               accessibilityRole="button"
               accessibilityLabel="Clear current avatar"
             >
-              <Text style={[styles.clearText, live.clearText]}>Clear</Text>
+              <Text style={styles.clearText}>Clear</Text>
             </TouchableOpacity>
           ) : null}
         </View>
         <TouchableOpacity
-          style={[styles.photoOption, live.photoOption]}
+          style={styles.photoOption}
           onPress={pickAvatar}
           accessibilityRole="button"
           accessibilityLabel={avatarUri ? 'Change profile photo' : 'Choose profile photo'}
         >
-          <View style={[styles.photoOptionIcon, live.photoOptionIcon]}>
+          <View style={styles.photoOptionIcon}>
             <Ionicons name="image-outline" size={20} color={t.colors.primary} />
           </View>
           <View style={styles.photoOptionCopy}>
-            <Text style={[styles.photoOptionTitle, live.photoOptionTitle]}>Photo from phone</Text>
-            <Text style={[styles.photoOptionSub, live.photoOptionSub]}>{avatarUri ? 'Replace your current photo.' : 'Use your own profile picture.'}</Text>
+            <Text style={styles.photoOptionTitle}>Photo from phone</Text>
+            <Text style={styles.photoOptionSub}>{avatarUri ? 'Replace your current photo.' : 'Use your own profile picture.'}</Text>
           </View>
           <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
         </TouchableOpacity>
-        <Text style={[styles.galleryLabel, live.galleryLabel]}>Choose an avatar</Text>
+        <Text style={styles.galleryLabel}>Choose an avatar</Text>
         <View style={styles.presetGrid}>
           {AVATAR_PRESETS.map((preset) => {
             const selected = avatarPreset === preset.key && !avatarUri;
             return (
               <TouchableOpacity
                 key={preset.key}
-                style={[styles.presetOption, live.presetOption, selected && [styles.presetOptionSelected, live.presetOptionSelected]]}
+                style={[styles.presetOption, selected && styles.presetOptionSelected]}
                 onPress={() => applyAvatarPreset(preset.key)}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
@@ -189,7 +190,7 @@ export default function ProfileAvatarPicker({ userId, userProfile, saveLocalProf
                   size={62}
                   selected={selected}
                 />
-                <Text style={[styles.presetOptionText, live.presetOptionText, selected && [styles.presetOptionTextSelected, live.presetOptionTextSelected]]} numberOfLines={2}>
+                <Text style={[styles.presetOptionText, selected && styles.presetOptionTextSelected]} numberOfLines={2}>
                   {preset.label}
                 </Text>
               </TouchableOpacity>
@@ -201,94 +202,75 @@ export default function ProfileAvatarPicker({ userId, userProfile, saveLocalProf
   );
 }
 
-const styles = StyleSheet.create({
-  row: { minHeight: touchTarget.minimum },
-  rowCopy: { flex: 1, minWidth: 0 },
-  sheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-  },
-  sheetCopy: { flex: 1, minWidth: 0, gap: spacing.xxs },
-  sheetTitle: { ...type.h3, color: colors.textPrimary },
-  sheetIntro: { ...type.bodySm, color: colors.textSecondary },
-  clearButton: {
-    minHeight: touchTarget.minimum,
-    justifyContent: 'center',
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.md,
-    borderWidth: 1,
-    borderColor: withAlpha(colors.error, alpha.edge),
-    backgroundColor: colors.errorBg,
-  },
-  clearText: { ...type.label, color: colors.error },
-  galleryLabel: { ...type.label, color: colors.textSecondary },
-  photoOption: {
-    minHeight: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface2,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  photoOptionIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primaryBg,
-  },
-  photoOptionCopy: { flex: 1, minWidth: 0 },
-  photoOptionTitle: { ...type.bodyStrong, color: colors.textPrimary },
-  photoOptionSub: { ...type.caption, color: colors.textSecondary, marginTop: spacing.xxs },
-  presetGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    justifyContent: 'space-between',
-  },
-  presetOption: {
-    flexBasis: '30.5%',
-    minWidth: 86,
-    alignItems: 'center',
-    gap: spacing.xs,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.surface,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.xs,
-  },
-  presetOptionSelected: {
-    borderColor: colors.primary,
-    backgroundColor: colors.surfaceElevated,
-  },
-  presetOptionText: { ...type.captionTight, color: colors.textSecondary, textAlign: 'center' },
-  presetOptionTextSelected: { color: colors.textPrimary },
-});
-
-// Live theme: mirrors only the colour and type bearing keys of `styles`, at
-// identical rest values (the pattern the Athlete profile screen used).
-function buildLiveStyles(t) {
-  return {
+function buildStyles(t) {
+  return StyleSheet.create({
+    row: { minHeight: touchTarget.minimum },
+    rowCopy: { flex: 1, minWidth: 0 },
+    sheetHeader: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: spacing.md,
+    },
+    sheetCopy: { flex: 1, minWidth: 0, gap: spacing.xxs },
     sheetTitle: { ...t.type.h3, color: t.colors.textPrimary },
     sheetIntro: { ...t.type.bodySm, color: t.colors.textSecondary },
-    clearButton: { borderColor: withAlpha(t.colors.error, alpha.edge), backgroundColor: t.colors.errorBg },
+    clearButton: {
+      minHeight: touchTarget.minimum,
+      justifyContent: 'center',
+      borderRadius: radius.full,
+      paddingHorizontal: spacing.md,
+      borderWidth: 1,
+      borderColor: withAlpha(t.colors.error, alpha.edge),
+      backgroundColor: t.colors.errorBg,
+    },
     clearText: { ...t.type.label, color: t.colors.error },
     galleryLabel: { ...t.type.label, color: t.colors.textSecondary },
-    photoOption: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
-    photoOptionIcon: { backgroundColor: t.colors.primaryBg },
+    photoOption: {
+      minHeight: 64,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderColor: t.colors.border,
+      backgroundColor: t.colors.surface2,
+    },
+    photoOptionIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.colors.primaryBg,
+    },
+    photoOptionCopy: { flex: 1, minWidth: 0 },
     photoOptionTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    photoOptionSub: { ...t.type.caption, color: t.colors.textSecondary },
-    presetOption: { borderColor: t.colors.borderSubtle, backgroundColor: t.colors.surface },
+    photoOptionSub: { marginTop: spacing.xxs, ...t.type.caption, color: t.colors.textSecondary },
+    presetGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+      justifyContent: 'space-between',
+    },
+    presetOption: {
+      flexBasis: '30.5%',
+      minWidth: 86,
+      alignItems: 'center',
+      gap: spacing.xs,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      paddingVertical: spacing.sm,
+      paddingHorizontal: spacing.xs,
+      borderColor: t.colors.borderSubtle,
+      backgroundColor: t.colors.surface,
+    },
     presetOptionSelected: { borderColor: t.colors.primary, backgroundColor: t.colors.surfaceElevated },
-    presetOptionText: { ...t.type.captionTight, color: t.colors.textSecondary },
+    presetOptionText: { textAlign: 'center', ...t.type.captionTight, color: t.colors.textSecondary },
     presetOptionTextSelected: { color: t.colors.textPrimary },
-  };
+  });
 }
+
+

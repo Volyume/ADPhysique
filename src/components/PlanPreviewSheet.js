@@ -63,7 +63,7 @@ import Text from './Text';
 import BottomSheet from './BottomSheet';
 import Button from './Button';
 import useTheme from '../hooks/useTheme';
-import { colors, fontSize, fontWeight, spacing, radius, type, letterSpacing, fontFamily } from '../styles/theme';
+import { fontWeight, spacing, radius, letterSpacing, fontFamily } from '../styles/theme';
 import { planShortfallNote } from '../lib/planAutoGen';
 import { fitCopy, alternativeCopy } from '../lib/planFit';
 import { demandLabel } from '../lib/capability/model';
@@ -75,6 +75,7 @@ import { OPTIONS_HEADING } from '../lib/structure/messages';
 import { refusalNextSteps } from '../lib/structure/adapt';
 import { loadAvoidedMovementsCount } from '../lib/avoidedMovementsCount';
 import { DOT_JOIN } from '../lib/format';
+import { themedStyles, useThemedStyles } from '../hooks/useThemedStyles';
 
 // D139: the three disclosures every confirm-before-commit moment owes the
 // athlete, in plain words. They are constants so the same sentence reaches
@@ -129,7 +130,7 @@ export default function PlanPreviewSheet({
   source = null,
 }) {
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
 
   // Programme funnel telemetry (D139): shown once per open, then confirmed or
   // dismissed. `source` is the surface enum ('home' | 'plans' | 'update' |
@@ -205,7 +206,7 @@ export default function PlanPreviewSheet({
       scroll
       contentContainerStyle={styles.diffSheetContent}
     >
-      <Text style={[styles.diffTitle, live.diffTitle]}>
+      <Text style={styles.diffTitle}>
         {isFirst ? 'Before you start' : 'Before you rebuild'}
       </Text>
 
@@ -213,7 +214,7 @@ export default function PlanPreviewSheet({
           completed blocks shaped the structure, say so BEFORE they confirm,
           not in a receipt toast afterwards. */}
       {memoryLine ? (
-        <Text style={[styles.diffSub, live.diffSub]}>{memoryLine}</Text>
+        <Text style={styles.diffSub}>{memoryLine}</Text>
       ) : null}
 
       {isFirst && !refusalText ? (
@@ -221,14 +222,13 @@ export default function PlanPreviewSheet({
         // the plan that is about to be built, in the same facts the diff
         // table uses for a rebuild.
         <>
-          <Text style={[styles.diffSub, live.diffSub]}>
+          <Text style={styles.diffSub}>
             Here's the plan Volyume would build from your setup. Nothing is saved until you confirm.
           </Text>
-          <View style={[styles.diffTable, live.diffTable]}>
-            <SummaryRow live={live} label="Training days" value={String(workouts.length)} />
-            <SummaryRow live={live} label="Split" value={splitLabel(preview.plan?.splitType) ?? '-'} />
+          <View style={styles.diffTable}>
+            <SummaryRow label="Training days" value={String(workouts.length)} />
+            <SummaryRow label="Split" value={splitLabel(preview.plan?.splitType) ?? '-'} />
             <SummaryRow
-              live={live}
               label="Workout length"
               value={realMinutes != null ? `${realMinutes} min`
                 : preview.sessionLengthMinutes != null ? `${preview.sessionLengthMinutes} min` : '-'}
@@ -236,11 +236,11 @@ export default function PlanPreviewSheet({
           </View>
           {workouts.length > 0 ? (
             <View style={styles.diffMoves}>
-              <Text style={[styles.diffMovesLabel, live.diffMovesLabel]}>Your week</Text>
+              <Text style={styles.diffMovesLabel}>Your week</Text>
               {workouts.map((w, i) => {
                 const count = Array.isArray(w?.exercises) ? w.exercises.length : 0;
                 return (
-                  <Text key={`w-${w?.name ?? 'session'}-${i}`} style={[styles.diffMoveText, live.diffMoveText]}>
+                  <Text key={`w-${w?.name ?? 'session'}-${i}`} style={styles.diffMoveText}>
                     {w?.name ?? `Workout ${i + 1}`}: {count} {count === 1 ? 'exercise' : 'exercises'}
                   </Text>
                 );
@@ -249,24 +249,23 @@ export default function PlanPreviewSheet({
           ) : null}
         </>
       ) : diff?.identical ? (
-        <Text style={[styles.diffSub, live.diffSub]}>
+        <Text style={styles.diffSub}>
           Your training days, split and moves already match this setup. Rebuilding refreshes your sets and volume.
         </Text>
       ) : diff ? (
         <>
-          <Text style={[styles.diffSub, live.diffSub]}>
+          <Text style={styles.diffSub}>
             Changes to your plan are below. Your current plan stays until you confirm.
           </Text>
-          <View style={[styles.diffTable, live.diffTable]}>
-            <View style={[styles.diffHeadRow, live.diffHeadRow]}>
-              <Text style={[styles.diffCell, live.diffCell, styles.diffCellLabel, live.diffCellLabel]} />
-              <Text style={[styles.diffCell, live.diffCell, styles.diffHeadText, live.diffHeadText]}>Now</Text>
-              <Text style={[styles.diffCell, live.diffCell, styles.diffHeadText, live.diffHeadText]}>After</Text>
+          <View style={styles.diffTable}>
+            <View style={styles.diffHeadRow}>
+              <Text style={[styles.diffCell, styles.diffCellLabel]} />
+              <Text style={[styles.diffCell, styles.diffHeadText]}>Now</Text>
+              <Text style={[styles.diffCell, styles.diffHeadText]}>After</Text>
             </View>
-            <DiffRow live={live} label="Training days" now={diff.days.now} after={diff.days.after} changed={diff.days.changed} />
-            <DiffRow live={live} label="Split" now={diff.split.now ?? '-'} after={diff.split.after ?? '-'} changed={diff.split.changed} />
+            <DiffRow label="Training days" now={diff.days.now} after={diff.days.after} changed={diff.days.changed} />
+            <DiffRow label="Split" now={diff.split.now ?? '-'} after={diff.split.after ?? '-'} changed={diff.split.changed} />
             <DiffRow
-              live={live}
               label="Workout length"
               now={diff.sessionLength.now != null ? `${diff.sessionLength.now} min` : '-'}
               after={realMinutes != null ? `${realMinutes} min`
@@ -285,12 +284,12 @@ export default function PlanPreviewSheet({
               engine path that did not run continuity). */}
           {receipt ? (
             <View style={styles.diffMoves}>
-              <Text style={[styles.diffMovesLabel, live.diffMovesLabel]}>
+              <Text style={styles.diffMovesLabel}>
                 {receipt.headline}
               </Text>
               {receipt.stays.length > 0 ? (
                 <>
-                  <Text style={[styles.diffReceiptHead, live.diffReceiptHead]}>What stays</Text>
+                  <Text style={styles.diffReceiptHead}>What stays</Text>
                   {/* Round 6 (R6-5): the rep-target change renders
                       on the line it belongs to - the headline's
                       count needs a section, and this renderer had
@@ -299,7 +298,7 @@ export default function PlanPreviewSheet({
                       one deliberately twice-programmed lift share
                       an id). */}
                   {receipt.stays.map((l, i) => (
-                    <Text key={`stay-${l.exerciseId ?? l.exerciseName}-${i}`} style={[styles.diffMoveText, live.diffMoveText]}>
+                    <Text key={`stay-${l.exerciseId ?? l.exerciseName}-${i}`} style={styles.diffMoveText}>
                       {l.exerciseName}{l.why ? `${DOT_JOIN}${l.why}` : ''}
                       {l.prescriptionCopy ? ` ${l.prescriptionCopy}` : ''}
                     </Text>
@@ -308,9 +307,9 @@ export default function PlanPreviewSheet({
               ) : null}
               {receipt.changes.length > 0 ? (
                 <>
-                  <Text style={[styles.diffReceiptHead, live.diffReceiptHead]}>What changes</Text>
+                  <Text style={styles.diffReceiptHead}>What changes</Text>
                   {receipt.changes.map((l, i) => (
-                    <Text key={`chg-${l.exerciseId ?? l.exerciseName}-${i}`} style={[styles.diffMoveText, live.diffMoveText]}>
+                    <Text key={`chg-${l.exerciseId ?? l.exerciseName}-${i}`} style={styles.diffMoveText}>
                       {l.previousExerciseName ? `${l.previousExerciseName} to ` : ''}{l.exerciseName}
                       {l.why ? `${DOT_JOIN}${l.why}` : ''}
                     </Text>
@@ -319,9 +318,9 @@ export default function PlanPreviewSheet({
               ) : null}
               {receipt.added.length > 0 ? (
                 <>
-                  <Text style={[styles.diffReceiptHead, live.diffReceiptHead]}>New in your plan</Text>
+                  <Text style={styles.diffReceiptHead}>New in your plan</Text>
                   {receipt.added.map((l, i) => (
-                    <Text key={`new-${l.exerciseId ?? l.exerciseName}-${i}`} style={[styles.diffMoveText, live.diffMoveText]}>
+                    <Text key={`new-${l.exerciseId ?? l.exerciseName}-${i}`} style={styles.diffMoveText}>
                       {l.exerciseName}{l.why ? `${DOT_JOIN}${l.why}` : ''}
                     </Text>
                   ))}
@@ -335,13 +334,13 @@ export default function PlanPreviewSheet({
                 // rebuild. Silence is the one outcome a change
                 // receipt may never have.
                 <>
-                  <Text style={[styles.diffReceiptHead, live.diffReceiptHead]}>No longer in your plan</Text>
+                  <Text style={styles.diffReceiptHead}>No longer in your plan</Text>
                   {/* Keys are the exercise's ID (round 5, R5-3):
                       one exercise on two days used to render two
                       identical name keys, and names are not
                       unique across custom and library lifts. */}
                   {receipt.noLongerIn.map((l, i) => (
-                    <Text key={`gone-${l.previousExerciseId ?? i}`} style={[styles.diffMoveText, live.diffMoveText]}>
+                    <Text key={`gone-${l.previousExerciseId ?? i}`} style={styles.diffMoveText}>
                       {l.exerciseName}{l.why ? `${DOT_JOIN}${l.why}` : ''}
                     </Text>
                   ))}
@@ -350,12 +349,12 @@ export default function PlanPreviewSheet({
             </View>
           ) : (diff.movesAdded.length > 0 || diff.movesDropped.length > 0) ? (
             <View style={styles.diffMoves}>
-              <Text style={[styles.diffMovesLabel, live.diffMovesLabel]}>Moves changed</Text>
+              <Text style={styles.diffMovesLabel}>Moves changed</Text>
               {diff.movesAdded.map(m => (
-                <Text key={`add-${m}`} style={[styles.diffMoveText, live.diffMoveText]}>Added: {m}</Text>
+                <Text key={`add-${m}`} style={styles.diffMoveText}>Added: {m}</Text>
               ))}
               {diff.movesDropped.map(m => (
-                <Text key={`drop-${m}`} style={[styles.diffMoveText, live.diffMoveText]}>Dropped: {m}</Text>
+                <Text key={`drop-${m}`} style={styles.diffMoveText}>Dropped: {m}</Text>
               ))}
             </View>
           ) : null}
@@ -363,7 +362,7 @@ export default function PlanPreviewSheet({
       ) : null}
 
       {preview.partial ? (
-        <Text style={[styles.diffShortfall, live.diffShortfall]}>{planShortfallNote(preview.missedCount)}</Text>
+        <Text style={styles.diffShortfall}>{planShortfallNote(preview.missedCount)}</Text>
       ) : null}
       {/* C9 cosmetic patch: a slot whose candidates the user has
           set aside shows its real state instead of naming the
@@ -374,7 +373,7 @@ export default function PlanPreviewSheet({
           with the honest way forward - never a quiet husk. */}
       {preview.thinSessions?.length ? (
         <View style={styles.thinSessionBanner}>
-          <Text style={[styles.diffShortfall, live.diffShortfall]}>
+          <Text style={styles.diffShortfall}>
             {preview.thinSessions.map(ts => `${ts.workoutName} is unusually reduced: ${ts.omitted} of ${ts.requested} exercises have no match within your limitations.`).join(' ')}
             {' '}You can pick replacements yourself, create a custom exercise, or keep the reduced workout. Volyume will not add lower-quality work to hit a number.
           </Text>
@@ -387,7 +386,7 @@ export default function PlanPreviewSheet({
         Object.entries(preview.capabilityNearMisses).map(([muscle, list]) => (
           <View key={muscle}>
             {list.map(nm => (
-              <Text key={nm.exerciseId} style={[styles.diffShortfall, live.diffShortfall]}>
+              <Text key={nm.exerciseId} style={styles.diffShortfall}>
                 {nm.name}: Volyume doesn't know yet whether this involves {nm.unknownAxes.map(a => demandLabel(a).toLowerCase()).join(', ')}. You can still add it yourself.
               </Text>
             ))}
@@ -399,7 +398,7 @@ export default function PlanPreviewSheet({
           const capabilityCount = preview.capabilityBlockedCount ?? 0;
           const intentCount = Math.max(0, preview.blockedCount - capabilityCount);
           return (
-            <Text style={[styles.diffShortfall, live.diffShortfall]}>
+            <Text style={styles.diffShortfall}>
               {intentCount > 0
                 ? `${intentCount === 1 ? 'One slot' : `${intentCount} slots`} would normally use exercises you have set aside. `
                 : ''}
@@ -414,8 +413,8 @@ export default function PlanPreviewSheet({
           confirms "5 days and cut" without seeing the goal and that the targets are recalculated. */}
       {preview.goalChange ? (
         <View style={styles.diffMoves}>
-          <Text style={[styles.diffMovesLabel, live.diffMovesLabel]}>Your goal changes too</Text>
-          <Text style={[styles.diffShortfall, live.diffShortfall]}>{preview.goalChange}</Text>
+          <Text style={styles.diffMovesLabel}>Your goal changes too</Text>
+          <Text style={styles.diffShortfall}>{preview.goalChange}</Text>
         </View>
       ) : null}
       {/* Schedule fit, from the shared resolver. The caller decides whether
@@ -424,16 +423,16 @@ export default function PlanPreviewSheet({
           week works every single time they rebuild is noise, not guidance. */}
       {preview.fit ? (
         <View style={styles.diffMoves}>
-          <Text style={[styles.diffMovesLabel, live.diffMovesLabel]}>
+          <Text style={styles.diffMovesLabel}>
             {fitCopy(preview.fit.state, preview.fit).title}
           </Text>
-          <Text style={[styles.diffShortfall, live.diffShortfall]}>
+          <Text style={styles.diffShortfall}>
             {fitCopy(preview.fit.state, preview.fit).body}
           </Text>
           {(preview.fit.alternatives ?? []).map((alt) => (
             <Text
               key={`${alt.kind}-${alt.daysPerWeek}-${alt.sessionLengthMinutes}`}
-              style={[styles.diffMoveText, live.diffMoveText]}
+              style={styles.diffMoveText}
             >
               {alternativeCopy(alt).label}: {alternativeCopy(alt).detail}
             </Text>
@@ -446,19 +445,19 @@ export default function PlanPreviewSheet({
       {structureLines.length > 0 ? (
         <View style={styles.diffMoves}>
           {structureLines.map((line, i) => (
-            <Text key={`structure-${i}`} style={[styles.diffShortfall, live.diffShortfall]}>{line}</Text>
+            <Text key={`structure-${i}`} style={styles.diffShortfall}>{line}</Text>
           ))}
         </View>
       ) : null}
       {refusalText ? (
-        <Text style={[styles.diffShortfall, live.diffShortfall]}>{refusalText}</Text>
+        <Text style={styles.diffShortfall}>{refusalText}</Text>
       ) : null}
       {/* D222 phase 7 (R83): every "Choose ..." the engine says has its
           control here, in the sheet's own buttons. Choosing one prepares the
           plan again with it; the plan as it is stays the confirm. */}
       {changeOptions.length > 0 ? (
         <View style={styles.diffMoves}>
-          <Text style={[styles.diffMovesLabel, live.diffMovesLabel]}>{OPTIONS_HEADING}</Text>
+          <Text style={styles.diffMovesLabel}>{OPTIONS_HEADING}</Text>
           {changeOptions.map((option) => (
             <Button
               key={option.key ?? option.label}
@@ -476,7 +475,7 @@ export default function PlanPreviewSheet({
       {nextSteps.length > 0 ? (
         <View style={styles.diffMoves}>
           {changeOptions.length === 0 ? (
-            <Text style={[styles.diffMovesLabel, live.diffMovesLabel]}>{OPTIONS_HEADING}</Text>
+            <Text style={styles.diffMovesLabel}>{OPTIONS_HEADING}</Text>
           ) : null}
           {nextSteps.map((st) => (
             <View key={st.key}>
@@ -488,7 +487,7 @@ export default function PlanPreviewSheet({
                 accessibilityLabel={`${st.label}. ${st.detail}`}
                 style={styles.optionBtn}
               />
-              <Text style={[styles.diffShortfall, live.diffShortfall]}>{st.detail}</Text>
+              <Text style={styles.diffShortfall}>{st.detail}</Text>
             </View>
           ))}
         </View>
@@ -501,17 +500,17 @@ export default function PlanPreviewSheet({
           none (D222 phase 6, R65). */}
       {refusalText ? null : (
       <View style={styles.consequences}>
-        <Text style={[styles.diffShortfall, live.diffShortfall]}>
+        <Text style={styles.diffShortfall}>
           {keptLine ?? `${BLOCK_START_SENTENCE}${blockLine ? ` ${blockLine}` : ''}`}
         </Text>
         {plansLine ? (
-          <Text style={[styles.diffShortfall, live.diffShortfall]}>{plansLine}</Text>
+          <Text style={styles.diffShortfall}>{plansLine}</Text>
         ) : null}
         {!isFirst ? (
-          <Text style={[styles.diffShortfall, live.diffShortfall]}>{HAND_EDITS_LINE}</Text>
+          <Text style={styles.diffShortfall}>{HAND_EDITS_LINE}</Text>
         ) : null}
         {!isFirst && currentPlanName ? (
-          <Text style={[styles.diffShortfall, live.diffShortfall]}>
+          <Text style={styles.diffShortfall}>
             {`This replaces "${currentPlanName}".`}
           </Text>
         ) : null}
@@ -532,7 +531,7 @@ export default function PlanPreviewSheet({
         title="Not yet"
         variant="tertiary"
         style={styles.diffBackBtn}
-        textStyle={[styles.diffBackText, live.diffBackText]}
+        textStyle={styles.diffBackText}
         onPress={dismiss}
         disabled={busy}
         accessibilityLabel="Not yet"
@@ -546,75 +545,94 @@ export default function PlanPreviewSheet({
 // CP-10 batch G (2026-07-11): rendered directly by the parent (not a list
 // row), so `live` is passed as a plain prop from the one component-level
 // useTheme() call rather than a second useTheme() call here.
-function DiffRow({ label, now, after, changed, live }) {
+function DiffRow({ label, now, after, changed }) {
+  const styles = useThemedStyles(buildStyles);
   const fmt = (v) => (v == null ? '-' : String(v));
   return (
-    <View style={[styles.diffRow, live.diffRow]}>
-      <Text style={[styles.diffCell, live.diffCell, styles.diffCellLabel, live.diffCellLabel]}>{label}</Text>
-      <Text style={[styles.diffCell, live.diffCell, styles.diffNow, live.diffNow]}>{fmt(now)}</Text>
-      <Text style={[styles.diffCell, live.diffCell, styles.diffAfter, live.diffAfter, changed && styles.diffAfterChanged]}>{fmt(after)}</Text>
+    <View style={[styles.diffRow]}>
+      <Text style={[styles.diffCell, styles.diffCellLabel]}>{label}</Text>
+      <Text style={[styles.diffCell, styles.diffNow]}>{fmt(now)}</Text>
+      <Text style={[styles.diffCell, styles.diffAfter, changed && styles.diffAfterChanged]}>{fmt(after)}</Text>
     </View>
   );
 }
 
 // The first-plan twin of DiffRow: one fact per row, with no "Now" column to
 // compare against, because there is no current plan.
-function SummaryRow({ label, value, live }) {
+function SummaryRow({ label, value }) {
+  const styles = useThemedStyles(buildStyles);
   return (
-    <View style={[styles.diffRow, live.diffRow]}>
-      <Text style={[styles.diffCell, live.diffCell, styles.diffCellLabel, live.diffCellLabel]}>{label}</Text>
-      <Text style={[styles.diffCell, live.diffCell, styles.diffAfter, live.diffAfter]}>{value}</Text>
+    <View style={[styles.diffRow]}>
+      <Text style={[styles.diffCell, styles.diffCellLabel]}>{label}</Text>
+      <Text style={[styles.diffCell, styles.diffAfter]}>{value}</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  saveBtn: { marginTop: spacing.xxl },
+function buildStyles(t) {
+  return StyleSheet.create({
+    saveBtn: { marginTop: spacing.xxl },
 
-  diffTitle: { color: colors.textPrimary, fontSize: fontSize.lg, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold },
-  diffSub: { ...type.bodySm, color: colors.textSecondary, marginTop: spacing.xs },
-  diffTable: { marginTop: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
-  diffHeadRow: { flexDirection: 'row', backgroundColor: colors.surface2, paddingVertical: spacing.xs },
-  diffRow: { flexDirection: 'row', paddingVertical: spacing.sm, borderTopWidth: 1, borderTopColor: colors.borderSubtle, alignItems: 'center' },
-  diffCell: { flex: 1, paddingHorizontal: spacing.sm, fontSize: fontSize.sm, color: colors.textPrimary },
-  diffCellLabel: { color: colors.textSecondary },
-  diffHeadText: { fontSize: fontSize.xs, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textMuted, textTransform: 'uppercase' },
-  diffNow: { color: colors.textMuted },
-  diffAfter: { color: colors.textPrimary },
-  diffAfterChanged: { fontFamily: fontFamily.bold, fontWeight: fontWeight.bold },
-  diffMoves: { marginTop: spacing.md, gap: spacing.xxs },
-  diffMovesLabel: { color: colors.textSecondary, fontSize: fontSize.xs, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, textTransform: 'uppercase', letterSpacing: letterSpacing.overline },
-  diffReceiptHead: { color: colors.textPrimary, fontSize: fontSize.sm, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold, marginTop: spacing.sm, marginBottom: spacing.xxs },
-  diffMoveText: { color: colors.textPrimary, fontSize: fontSize.sm },
-  diffShortfall: { ...type.bodySm, marginTop: spacing.md, color: colors.textSecondary },
-  thinSessionBanner: { marginTop: spacing.sm },
-  optionBtn: { marginTop: spacing.xs },
-  consequences: { marginTop: spacing.xs },
-  diffBackBtn: { marginTop: spacing.sm },
-  diffBackText: { color: colors.textSecondary, ...type.bodyStrong },
-  diffSheetContent: { gap: spacing.md },
-});
-
-// CP-10 batch G (2026-07-11) pattern, carried over with the sheet: this
-// mirrors ONLY the colour/fontSize/type-bearing sub-properties of the
-// matching frozen style, at identical rest values, so the sheet carries no
-// static island under a live theme toggle.
-function buildLiveStyles(t) {
-  return {
-    diffTitle: { color: t.colors.textPrimary, fontSize: t.fontSize.lg },
-    diffSub: { ...t.type.bodySm, color: t.colors.textSecondary },
-    diffTable: { borderColor: t.colors.border },
-    diffHeadRow: { backgroundColor: t.colors.surface2 },
-    diffRow: { borderTopColor: t.colors.borderSubtle },
-    diffCell: { fontSize: t.fontSize.sm, color: t.colors.textPrimary },
+    diffTitle: {
+      fontFamily: fontFamily.bold,
+      fontWeight: fontWeight.bold,
+      color: t.colors.textPrimary,
+      fontSize: t.fontSize.lg,
+    },
+    diffSub: { marginTop: spacing.xs, ...t.type.bodySm, color: t.colors.textSecondary },
+    diffTable: {
+      marginTop: spacing.md,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      overflow: 'hidden',
+      borderColor: t.colors.border,
+    },
+    diffHeadRow: { flexDirection: 'row', paddingVertical: spacing.xs, backgroundColor: t.colors.surface2 },
+    diffRow: {
+      flexDirection: 'row',
+      paddingVertical: spacing.sm,
+      borderTopWidth: 1,
+      alignItems: 'center',
+      borderTopColor: t.colors.borderSubtle,
+    },
+    diffCell: { flex: 1, paddingHorizontal: spacing.sm, fontSize: t.fontSize.sm, color: t.colors.textPrimary },
     diffCellLabel: { color: t.colors.textSecondary },
-    diffHeadText: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
+    diffHeadText: {
+      fontFamily: fontFamily.bold,
+      fontWeight: fontWeight.bold,
+      textTransform: 'uppercase',
+      fontSize: t.fontSize.xs,
+      color: t.colors.textMuted,
+    },
     diffNow: { color: t.colors.textMuted },
     diffAfter: { color: t.colors.textPrimary },
-    diffMovesLabel: { color: t.colors.textSecondary, fontSize: t.fontSize.xs },
-    diffReceiptHead: { color: t.colors.textPrimary, fontSize: t.fontSize.sm },
+    diffAfterChanged: { fontFamily: fontFamily.bold, fontWeight: fontWeight.bold },
+    diffMoves: { marginTop: spacing.md, gap: spacing.xxs },
+    diffMovesLabel: {
+      fontFamily: fontFamily.bold,
+      fontWeight: fontWeight.bold,
+      textTransform: 'uppercase',
+      letterSpacing: letterSpacing.overline,
+      color: t.colors.textSecondary,
+      fontSize: t.fontSize.xs,
+    },
+    diffReceiptHead: {
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      marginTop: spacing.sm,
+      marginBottom: spacing.xxs,
+      color: t.colors.textPrimary,
+      fontSize: t.fontSize.sm,
+    },
     diffMoveText: { color: t.colors.textPrimary, fontSize: t.fontSize.sm },
-    diffShortfall: { ...t.type.bodySm, color: t.colors.textSecondary },
+    diffShortfall: { marginTop: spacing.md, ...t.type.bodySm, color: t.colors.textSecondary },
+    thinSessionBanner: { marginTop: spacing.sm },
+    optionBtn: { marginTop: spacing.xs },
+    consequences: { marginTop: spacing.xs },
+    diffBackBtn: { marginTop: spacing.sm },
     diffBackText: { color: t.colors.textSecondary, ...t.type.bodyStrong },
-  };
+    diffSheetContent: { gap: spacing.md },
+  });
 }
+
+

@@ -63,7 +63,7 @@ import { runOnJS } from 'react-native-reanimated';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as haptics from '../lib/haptics';
 import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
-import { colors, redesignTokens } from '../styles/theme';
+import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import AnimatedEntrance from '../components/AnimatedEntrance';
 import PromptCard from '../components/PromptCard';
@@ -171,6 +171,7 @@ import { resolveMealReminderOfferEligible, MEAL_REMINDER_OFFER_DISMISSED_KEY_FOR
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import { plural } from '../lib/displayFormat';
 import { numbersHiddenIn } from '../lib/hideNumbers';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // D138 item 6: the diary resolves its food refs in ONE batched read (the
 // day's entries, and the usual chips per slot) via resolveFoodRefs.
@@ -296,7 +297,7 @@ export default function DiaryScreen({ navigation, route }) {
   const t = useTheme();
   // N7 (LOC-1074): the day pager is one row at every text size; the glyph beside the date grows with the text.
   const { fontScale: pagerFontScale } = useWindowDimensions();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
 
   // COMP-004's "Your trend" card was removed from the Diary (founder decision
   // 2026-06-16: a weight trend has nothing to do with the food diary). The
@@ -2248,7 +2249,7 @@ export default function DiaryScreen({ navigation, route }) {
   const bottomInset = Math.max(0, Number(insets?.bottom) || 0);
   const selectionBarStyle = useMemo(
     () => [styles.selectionBar, { backgroundColor: t.colors.surface, borderTopColor: t.colors.borderSubtle, paddingHorizontal: t.screenPadding, paddingBottom: redesignTokens.space.xl + bottomInset }],
-    [bottomInset, t],
+    [bottomInset, t, styles.selectionBar],
   );
 
   // The coach receipt chip (audit item 6), shared by the summary's footer and the target-less rings' footer:
@@ -2288,7 +2289,7 @@ export default function DiaryScreen({ navigation, route }) {
   );
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top']}>
       {/* C5: GestureDetector wraps the day content so a horizontal swipe
           changes day the same way the chevrons do (Directions.LEFT = next,
           Directions.RIGHT = previous). The chevrons and every touchable
@@ -3051,94 +3052,70 @@ function trackDiary(event, payload) {
 const trackPlannedConfirmed = (scope, n) => trackDiary('planned_meal_confirmed', { scope, items: toBucket('count', n) });
 const trackEntriesMoved = (action, n) => trackDiary('diary_entries_moved', { action, items: toBucket('count', n) });
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  // The approved date row (item 21): chevron, calendar, "Today, Tue 24 Nov", chevron, and the day tools glyph, all
-  // plain (no boxes), each a 48 dp target.
-  // The pager row is 48 tall and its first glyph (the chevron) sits 2 dp nearer the title than a heading's text, so
-  // it takes 2 dp on top: the title-to-content gap is then the same as the other four tabs.
-  dayPagerCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: redesignTokens.space.xxs, marginBottom: redesignTokens.space.sm },
-  dayPagerNav: { minWidth: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
-  dateRow: { flex: 1, minWidth: 0, minHeight: touchTarget.minimum, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: redesignTokens.space.sm },
-  jumpTodayRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: redesignTokens.space.sm, marginBottom: redesignTokens.space.sm },
-  dateLabel: { flexShrink: 1, textAlign: 'center' },
-  selCancel: { width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
-  selAction: { flex: 1, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center', gap: redesignTokens.space.xs },
-  // Audit item 6: the quiet coach-receipt chip, a full touch target on one row.
-  targetsChangedRow: { flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.xs, minHeight: touchTarget.minimum },
-  targetsChangedText: { flexShrink: 1 },
-  partLogged: { marginTop: redesignTokens.space.xs },
-  // Two rows so a wide selection ("5 selected") and four labelled actions never
-  // collide on a narrow screen the way a single row did: count + cancel on top,
-  // the action set spread evenly beneath.
-  selectionDock: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  selectionBar: {
-    paddingHorizontal: redesignTokens.space.lg,
-    paddingTop: redesignTokens.space.md,
-    paddingBottom: redesignTokens.space.xl,
-    backgroundColor: colors.surface,
-    borderTopWidth: 1, borderTopColor: colors.border,
-    gap: redesignTokens.space.md,
-  },
-  selTopRow: { flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.sm },
-  selActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  scroll: { flex: 1 },
-  // Bottom padding clears the 56pt scan FAB (bottom: redesignTokens.space.sm) plus a gap,
-  // so the water card / last food rows always scroll out from under it.
-  scrollContent: { padding: redesignTokens.space.lg, paddingBottom: redesignTokens.space.tabBottom },
-  macroRingsWrap: { marginBottom: redesignTokens.space.lg },
-  // D138 item 4: the no-targets way out, tucked under the rings.
-  noTargetsWrap: { marginTop: redesignTokens.space.md },
-  // RE-ANCHORED 2026-09-22/23 (founder order), restyled LOC-865: the day's doors are ONE grey panel holding a
-  // short list of flush FeatureRow children (the approved Diary frame's Panel of RowLinks); the colour is set at
-  // the use site from the theme.
-  featureRows: {
-    borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
-    paddingHorizontal: redesignTokens.space.lg,
-    overflow: 'hidden',
-  },
-  // One section of the page: its heading, then ONE panel (the rule on Coach, Settings, Train and Progress).
-  section: { marginTop: redesignTokens.space.sectionGap, gap: redesignTokens.space.headingGap },
-  plannedLineRow: { paddingVertical: redesignTokens.space.sm },
-  // The prompt card owns the surface, radius and inset (design audit 2026-12-19, #15); this is its place on the page.
-  dietaryCard: { marginBottom: redesignTokens.space.lg },
-  offCard: {
-    marginTop: redesignTokens.space.sectionGap,
-    marginBottom: redesignTokens.space.lg,
-  },
-  // D230 R11: layout only; the house outline Button owns its look.
-  addMealRow: { minHeight: touchTarget.minimum, justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel },
-  actionRow: { marginBottom: redesignTokens.space.sm },
-  dayChips: { flexDirection: 'row', flexWrap: 'wrap', gap: redesignTokens.space.sm },
-  // Equal-width cells: they share the row and wrap whole (never mid-button); at large text each is a full line.
-  actionCell: { flexGrow: 1, flexBasis: touchTarget.minimum * 2, minWidth: 0 },
-  actionCellStacked: { flexBasis: '100%' },
-});
-
-// CP-10 batch E (2026-07-10): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, shared
-// by this file's two function-component scopes (DiaryScreen, WaterRow) so
-// they can never drift out of step with each other or the frozen block.
-// Pure layout keys (flex/gap/padding/width, no token) are correctly omitted
-// -- there is nothing to unfreeze for them. Same pattern as
-// AddCustomFoodScreen.js's buildLiveStyles (batch D). fontWeight.* is not
-// part of useTheme()'s returned shape (src/hooks/useTheme.js -- it derives
-// colors/fontSize/shadow/resolvedTheme/type only) because it never varies by
-// theme/contrast, so it stays frozen wherever the source style spreads it.
-// scanFab's shadow.lg DOES vary by theme (shadowOpacity only -- see
-// src/styles/theme.js's lightShadowOpacity table), so that one opacity
-// value is mirrored the same way a colour would be; the rest of the shadow
-// shape (offset/radius/elevation/colour) is theme-invariant and stays
-// frozen. The `selActionLabel`/`{ color: colors.error }` inline override on
-// the Delete action is theme-neutral factual state (a destructive-action
-// colour), not an ED-gated valence mapping, so it converts mechanically
-// like every other colour token here.
-
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    // Item 21 (redesign): the date row is a plain row, no box around it or
-    // around its Today and tools controls.
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    // The approved date row (item 21): chevron, calendar, "Today, Tue 24 Nov", chevron, and the day tools glyph, all
+    // plain (no boxes), each a 48 dp target.
+    // The pager row is 48 tall and its first glyph (the chevron) sits 2 dp nearer the title than a heading's text, so
+    // it takes 2 dp on top: the title-to-content gap is then the same as the other four tabs.
+    dayPagerCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: redesignTokens.space.xxs, marginBottom: redesignTokens.space.sm },
+    dayPagerNav: { minWidth: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
+    dateRow: { flex: 1, minWidth: 0, minHeight: touchTarget.minimum, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: redesignTokens.space.sm },
+    jumpTodayRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: redesignTokens.space.sm, marginBottom: redesignTokens.space.sm },
+    dateLabel: { flexShrink: 1, textAlign: 'center' },
+    selCancel: { width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
+    selAction: { flex: 1, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center', gap: redesignTokens.space.xs },
+    // Audit item 6: the quiet coach-receipt chip, a full touch target on one row.
+    targetsChangedRow: { flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.xs, minHeight: touchTarget.minimum },
+    targetsChangedText: { flexShrink: 1 },
+    partLogged: { marginTop: redesignTokens.space.xs },
+    // Two rows so a wide selection ("5 selected") and four labelled actions never
+    // collide on a narrow screen the way a single row did: count + cancel on top,
+    // the action set spread evenly beneath.
+    selectionDock: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+    selectionBar: {
+      paddingHorizontal: redesignTokens.space.lg,
+      paddingTop: redesignTokens.space.md,
+      paddingBottom: redesignTokens.space.xl,
+      backgroundColor: t.colors.surface,
+      borderTopWidth: 1, borderTopColor: t.colors.border,
+      gap: redesignTokens.space.md,
+    },
+    selTopRow: { flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.sm },
+    selActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+    scroll: { flex: 1 },
+    // Bottom padding clears the 56pt scan FAB (bottom: redesignTokens.space.sm) plus a gap,
+    // so the water card / last food rows always scroll out from under it.
+    scrollContent: { padding: redesignTokens.space.lg, paddingBottom: redesignTokens.space.tabBottom },
+    macroRingsWrap: { marginBottom: redesignTokens.space.lg },
+    // D138 item 4: the no-targets way out, tucked under the rings.
+    noTargetsWrap: { marginTop: redesignTokens.space.md },
+    // RE-ANCHORED 2026-09-22/23 (founder order), restyled LOC-865: the day's doors are ONE grey panel holding a
+    // short list of flush FeatureRow children (the approved Diary frame's Panel of RowLinks); the colour is set at
+    // the use site from the theme.
+    featureRows: {
+      borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
+      paddingHorizontal: redesignTokens.space.lg,
+      overflow: 'hidden',
+    },
+    // One section of the page: its heading, then ONE panel (the rule on Coach, Settings, Train and Progress).
+    section: { marginTop: redesignTokens.space.sectionGap, gap: redesignTokens.space.headingGap },
+    plannedLineRow: { paddingVertical: redesignTokens.space.sm },
+    // The prompt card owns the surface, radius and inset (design audit 2026-12-19, #15); this is its place on the page.
+    dietaryCard: { marginBottom: redesignTokens.space.lg },
+    offCard: {
+      marginTop: redesignTokens.space.sectionGap,
+      marginBottom: redesignTokens.space.lg,
+    },
+    // D230 R11: layout only; the house outline Button owns its look.
+    addMealRow: { minHeight: touchTarget.minimum, justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel },
+    actionRow: { marginBottom: redesignTokens.space.sm },
+    dayChips: { flexDirection: 'row', flexWrap: 'wrap', gap: redesignTokens.space.sm },
+    // Equal-width cells: they share the row and wrap whole (never mid-button); at large text each is a full line.
+    actionCell: { flexGrow: 1, flexBasis: touchTarget.minimum * 2, minWidth: 0 },
+    actionCellStacked: { flexBasis: '100%' },
+  });
 }
+
+

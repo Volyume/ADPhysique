@@ -1,9 +1,10 @@
 import { View, StyleSheet } from 'react-native';
 import Text from './Text';
-import { colors, spacing, type } from '../styles/theme';
+import { spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import Card from './Card';
 import SectionHeader from './SectionHeader';
+import { themedStyles, useThemedStyles } from '../hooks/useThemedStyles';
 
 // The privacy policy text, on its own so two places can show it: the full
 // PrivacyPolicyScreen (a route with its own header) and the AuthSheet's second
@@ -18,10 +19,10 @@ export default function PrivacyPolicyBody() {
   // FlashList/SectionList), so an unmemoised call matches AddCustomFoodScreen's
   // own precedent (batch D).
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   return (
     <View>
-      <Text style={[styles.updated, live.updated]}>Last updated {LAST_UPDATED}</Text>
+      <Text style={styles.updated}>Last updated {LAST_UPDATED}</Text>
 
       <Section title="What Volyume collects">
         <Body>
@@ -327,10 +328,9 @@ export default function PrivacyPolicyBody() {
 }
 
 function Section({ title, children }) {
-  // CP-10 batch F (2026-07-11): sibling function-component scope (not
-  // prop-drilled `live`/`t` from PrivacyPolicyBody, matching
-  // AddCustomFoodScreen's Field/NumField precedent from batch D), own
-  // useTheme() call and shared buildLiveStyles(t).
+  const styles = useThemedStyles(buildStyles);
+  // Sibling function-component scope (not prop-drilled `t` from PrivacyPolicyBody), own
+  // useTheme() call.
   // Design round 4 (2026-12-20, X-049): a section is the app's section (the kit heading over ONE panel, 12 between them, 24
   // between sections), so the long policy reads as panels and not one run of loose text. The words are untouched.
   return (
@@ -345,38 +345,18 @@ function Body({ children }) {
   // CP-10 batch F (2026-07-11): sibling function-component scope, own
   // useTheme() call, same reasoning as Section above.
   const t = useTheme();
-  const live = buildLiveStyles(t);
-  return <Text verbatim style={[styles.body, live.body]}>{children}</Text>;
+  const styles = themedStyles(buildStyles, t);
+  return <Text verbatim style={styles.body}>{children}</Text>;
 }
 
-const styles = StyleSheet.create({
-  updated: { ...type.bodySm, color: colors.textMuted, marginBottom: spacing.xl },
-  section: { marginBottom: spacing.xl, gap: spacing.md },
-  panel: { gap: spacing.sm },
-  sectionTitle: {
-    ...type.label,
-    color: colors.textPrimary,
-    marginBottom: spacing.sm,
-  },
-  body: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
-});
-
-// CP-10 batch F (2026-07-11): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, shared
-// by this file's three function-component scopes (PrivacyPolicyScreen,
-// Section, Body) so they can never drift out of step with each other or the
-// frozen block. Pure layout keys (flex/padding/height, no token) are
-// correctly omitted -- there is nothing to unfreeze for them. Same pattern
-// as AddCustomFoodScreen.js's buildLiveStyles (batch D).
-function buildLiveStyles(t) {
-  return {
-    updated: { ...t.type.bodySm, color: t.colors.textMuted },
-    // Design audit r8 V-118: a policy heading is the app's section-heading size (h3, 20), not the 13 px label.
-    sectionTitle: { ...t.type.h3, color: t.colors.textPrimary },
+function buildStyles(t) {
+  return StyleSheet.create({
+    updated: { marginBottom: spacing.xl, ...t.type.bodySm, color: t.colors.textMuted },
+    section: { marginBottom: spacing.xl, gap: spacing.md },
+    panel: { gap: spacing.sm },
+    sectionTitle: { ...t.type.label, marginBottom: spacing.sm, ...t.type.h3, color: t.colors.textPrimary },
     body: { ...t.type.bodySm, color: t.colors.textSecondary },
-  };
+  });
 }
+
+

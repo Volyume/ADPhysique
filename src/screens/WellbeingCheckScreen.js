@@ -5,7 +5,7 @@ import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { colors, spacing, radius, type, redesignTokens } from '../styles/theme';
+import { spacing, radius, redesignTokens } from '../styles/theme';
 import { selectedChoice } from '../styles/selected';
 import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
@@ -17,6 +17,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { saveUserBodyProfile, getUserBodyProfile } from '../lib/database';
 import { logError } from '../lib/errorLog';
 import { answeredNow } from '../lib/scoffScoreRaise';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 const SCOFF_QUESTIONS = [
   'Have you ever made yourself sick after eating because you felt uncomfortably full?',
@@ -46,11 +47,11 @@ export default function WellbeingCheckScreen({ navigation }) {
   // selection indicator (same primary/primaryBg pair for either a "Yes" or
   // "No" tap), not a valence mapping, so they convert mechanically.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   // Design audit 2026-12-19 (#100): under the redesign each answer is the kit's choice box (the same outlined,
   // 10-radius box as every chip and segmented choice), not a 16-radius pill. Purely how the box is drawn: the pair
   // stays identical for either answer, so a chosen "Yes" and a chosen "No" look the same (no valence).
-  const choiceBox = (chosen) => (t.redesign ? [selectedChoice(t, chosen, { vertical: spacing.md }).box, live.choiceMin] : null);
+  const choiceBox = (chosen) => (t.redesign ? [selectedChoice(t, chosen, { vertical: spacing.md }).box, styles.choiceMin] : null);
 
   useFocusEffect(useCallback(() => {
     AsyncStorage.getItem(ANSWERS_KEY).then(raw => {
@@ -123,17 +124,17 @@ export default function WellbeingCheckScreen({ navigation }) {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <PageHeader><BackHeader title="Wellbeing check" onBack={() => navigation.goBack()} /></PageHeader>
-      <ScrollView contentContainerStyle={[styles.content, live.content]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
 
-        <Text style={[styles.intro, live.intro]}>
+        <Text style={styles.intro}>
           Five questions about your relationship with food and eating. Your answers help shape how Volyume approaches you.
         </Text>
 
         <View style={styles.list}>
           {SCOFF_QUESTIONS.map((q, i) => (
-            <View key={i} style={[styles.item, live.item]}>
+            <View key={i} style={styles.item}>
               {/* AX-14 (launch accessibility audit): each question is a labelled
                   radiogroup with two mutually-exclusive radios, so a screen
                   reader hears the question as the group and each option as a
@@ -143,7 +144,7 @@ export default function WellbeingCheckScreen({ navigation }) {
                   carries it (otherwise it would be read twice). Answer/scoring
                   behaviour (toggle) is unchanged. */}
               <Text
-                style={[styles.question, live.question]}
+                style={styles.question}
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
               >
@@ -151,24 +152,24 @@ export default function WellbeingCheckScreen({ navigation }) {
               </Text>
               <View style={styles.btnRow} accessibilityRole="radiogroup" accessibilityLabel={q}>
                 <TouchableOpacity
-                  style={[styles.btn, live.btn, answers[i] === true && [styles.btnSelected, live.btnSelected], choiceBox(answers[i] === true)]}
+                  style={[styles.btn, answers[i] === true && styles.btnSelected, choiceBox(answers[i] === true)]}
                   onPress={() => toggle(i, true)}
                   activeOpacity={0.8}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: answers[i] === true }}
                   accessibilityLabel="Yes"
                 >
-                  <Text style={[styles.btnText, live.btnText, answers[i] === true && [styles.btnTextSelected, live.btnTextSelected], live.choiceText]}>Yes</Text>
+                  <Text style={[styles.btnText, answers[i] === true && styles.btnTextSelected, styles.choiceText]}>Yes</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.btn, live.btn, answers[i] === false && [styles.btnSelected, live.btnSelected], choiceBox(answers[i] === false)]}
+                  style={[styles.btn, answers[i] === false && styles.btnSelected, choiceBox(answers[i] === false)]}
                   onPress={() => toggle(i, false)}
                   activeOpacity={0.8}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: answers[i] === false }}
                   accessibilityLabel="No"
                 >
-                  <Text style={[styles.btnText, live.btnText, answers[i] === false && [styles.btnTextSelected, live.btnTextSelected], live.choiceText]}>No</Text>
+                  <Text style={[styles.btnText, answers[i] === false && styles.btnTextSelected, styles.choiceText]}>No</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -182,7 +183,7 @@ export default function WellbeingCheckScreen({ navigation }) {
             greyed-out button; this caption explains it and, as a polite live
             region, is announced when it appears/clears as answers change. */}
         {!allAnswered ? (
-          <Text style={[styles.saveHint, live.saveHint]} accessibilityLiveRegion="polite">
+          <Text style={styles.saveHint} accessibilityLiveRegion="polite">
             Answer all five questions to save.
           </Text>
         ) : null}
@@ -199,7 +200,7 @@ export default function WellbeingCheckScreen({ navigation }) {
             local; the derived result syncs with the account so coaching
             survives a phone change. The old line claimed device-only storage
             for both, which was untrue of the synced result. */}
-        <Text style={[styles.privacy, live.privacy]}>
+        <Text style={styles.privacy}>
           Your answers stay on this device. Only the overall result is saved to your account, so your coaching stays adjusted if you change phones. Neither is ever shared outside Volyume.
         </Text>
       </ScrollView>
@@ -207,97 +208,53 @@ export default function WellbeingCheckScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxxl },
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxxl, paddingHorizontal: t.screenPadding },
 
-  intro: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
-
-  list: { gap: spacing.lg },
-
-  item: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.md,
-  },
-
-  question: {
-    ...type.bodySm,
-    color: colors.textPrimary,
-  },
-
-  btnRow: { flexDirection: 'row', gap: spacing.md },
-
-  btn: {
-    flex: 1,
-    paddingVertical: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface2,
-    alignItems: 'center',
-  },
-  btnSelected: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryBg,
-  },
-  // F-434: an unanswered choice reads as available, not disabled.
-  btnText: {
-    ...type.label,
-    color: colors.textPrimary,
-  },
-  btnTextSelected: {
-    color: colors.primary,
-  },
-
-
-  saveHint: {
-    ...type.captionTight,
-    color: colors.textSecondary,
-    textAlign: 'center',
-  },
-  privacy: {
-    ...type.captionTight,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-});
-
-// CP-10 batch F (2026-07-11): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/gap/padding/borderWidth, no token) are correctly omitted --
-// there is nothing to unfreeze for them. Same pattern as
-// AddCustomFoodScreen.js's buildLiveStyles (batch D). ED-SAFETY-ADJACENT:
-// btn/btnSelected/btnText/btnTextSelected are a plain selection indicator
-// (identical pair for either answer), never an ED valence mapping -- see the
-// comment at the useTheme() call site above.
-function buildLiveStyles(t) {
-  return {
-    content: { paddingHorizontal: t.screenPadding },
-    safe: { backgroundColor: t.colors.background },
     intro: { ...t.type.bodySm, color: t.colors.textSecondary },
-    // #100: a question is the filled grey panel every other screen uses (no outline, 12 radius).
-    item: t.redesign
-      ? { backgroundColor: t.colors.surface, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, borderRadius: redesignTokens.round.panel }
-      : { backgroundColor: t.colors.surface, borderColor: t.colors.border },
+
+    list: { gap: spacing.lg },
+
+    item: {
+      backgroundColor: t.colors.surface,
+      borderRadius: radius.lg,
+      padding: spacing.lg,
+      borderWidth: 1,
+      borderColor: t.colors.border,
+      gap: spacing.md,
+      ...t.redesign
+        ? { backgroundColor: t.colors.surface, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, borderRadius: redesignTokens.round.panel }
+        : { backgroundColor: t.colors.surface, borderColor: t.colors.border },
+    },
+
     question: { ...t.type.bodySm, color: t.colors.textPrimary },
-    // Round 8: in light a control on a panel is a white fill with the 3:1 outline (dark keeps its raised step).
-    btn: { borderColor: t.colors.border, backgroundColor: t.resolvedTheme === 'light' ? t.colors.background : t.colors.surface2 },
+
+    btnRow: { flexDirection: 'row', gap: spacing.md },
+
+    btn: {
+      flex: 1,
+      paddingVertical: spacing.md,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      alignItems: 'center',
+      borderColor: t.colors.border,
+      backgroundColor: t.resolvedTheme === 'light' ? t.colors.background : t.colors.surface2,
+    },
     btnSelected: { borderColor: t.colors.primary, backgroundColor: t.colors.primaryBg },
+    // F-434: an unanswered choice reads as available, not disabled.
     btnText: { ...t.type.label, color: t.colors.textPrimary },
     btnTextSelected: { color: t.colors.primary },
+
+
+    saveHint: { textAlign: 'center', ...t.type.captionTight, color: t.colors.textSecondary },
+    privacy: { textAlign: 'center', ...t.type.captionTight, color: t.colors.textMuted },
+
     choiceText: t.redesign ? { color: t.colors.textPrimary } : null,
     // #100: 48 dp, the kit choice box's own height, so an answer is as easy to hit as every other choice.
     choiceMin: { minHeight: touchTarget.minimum, justifyContent: 'center' },
-    saveHint: { ...t.type.captionTight, color: t.colors.textSecondary },
-    privacy: { ...t.type.captionTight, color: t.colors.textMuted },
-  };
+  });
 }
+
+

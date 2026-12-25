@@ -31,10 +31,11 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useSharedValue, useAnimatedStyle, runOnJS } from 'react-native-reanimated';
 import Text from '../Text';
 import useTheme from '../../hooks/useTheme';
-import { colors, radius, spacing, type, withAlpha } from '../../styles/theme';
+import { radius, spacing, withAlpha } from '../../styles/theme';
 import { formatClipDuration } from '../../lib/clips/rules';
 import { videoStripUris } from '../../lib/shareVideo/videoFrame';
 import { plural } from '../../lib/displayFormat';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 export const STRIP_HEIGHT = 56;
 export const FRAME_BOX = 48;
@@ -113,7 +114,7 @@ export default function VideoTrimBar({
   disabled = false,
 }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const dur = Math.max(0, Number(durationMs) || 0);
   const short = dur <= minWindowMs;
   const barW = Math.max(0, Number(width) || 0);
@@ -250,7 +251,7 @@ export default function VideoTrimBar({
   const boxW = trackW / count;
 
   const strip = (
-    <View style={[styles.strip, live.strip, { left: HANDLE_WIDTH, width: trackW }]}>
+    <View style={[styles.strip, { left: HANDLE_WIDTH, width: trackW }]}>
       {frames.map((frameUri, i) => (frameUri ? (
         <Image
           key={`f${i}`}
@@ -260,7 +261,7 @@ export default function VideoTrimBar({
           resizeMode="cover"
         />
       ) : (
-        <View key={`f${i}`} testID="video-trim-box" style={[{ width: boxW, height: STRIP_HEIGHT }, live.box]} />
+        <View key={`f${i}`} testID="video-trim-box" style={[{ width: boxW, height: STRIP_HEIGHT }, styles.box]} />
       )))}
     </View>
   );
@@ -287,72 +288,75 @@ export default function VideoTrimBar({
         {strip}
         {short ? null : (
           <>
-            <Animated.View pointerEvents="none" style={[styles.scrim, styles.scrimLeft, live.scrim, leftScrimStyle]} />
+            <Animated.View pointerEvents="none" style={[styles.scrim, styles.scrimLeft, leftScrimStyle]} />
             <Animated.View
               pointerEvents="none"
-              style={[styles.scrim, styles.scrimRight, live.scrim, { width: 0 }, rightScrimStyle]}
+              style={[styles.scrim, styles.scrimRight, { width: 0 }, rightScrimStyle]}
             />
             <GestureDetector gesture={gestures.window}>
-              <Animated.View style={[styles.window, live.window, windowStyle]} />
+              <Animated.View style={[styles.window, windowStyle]} />
             </GestureDetector>
             <GestureDetector gesture={gestures.start}>
               <Animated.View
-                style={[styles.handle, styles.handleStart, live.handle, startHandleStyle]}
+                style={[styles.handle, styles.handleStart, startHandleStyle]}
                 accessibilityLabel="Start handle"
                 hitSlop={HANDLE_HIT_SLOP}
               >
-                <View style={[styles.grip, live.grip]} />
+                <View style={styles.grip} />
               </Animated.View>
             </GestureDetector>
             <GestureDetector gesture={gestures.end}>
               <Animated.View
-                style={[styles.handle, styles.handleEnd, live.handle, endHandleStyle]}
+                style={[styles.handle, styles.handleEnd, endHandleStyle]}
                 accessibilityLabel="End handle"
                 hitSlop={HANDLE_HIT_SLOP}
               >
-                <View style={[styles.grip, live.grip]} />
+                <View style={styles.grip} />
               </Animated.View>
             </GestureDetector>
           </>
         )}
       </View>
-      <Text style={[styles.caption, live.caption]} numberOfLines={2}>{caption}</Text>
+      <Text style={styles.caption} numberOfLines={2}>{caption}</Text>
     </View>
   );
 }
 
-function buildLiveStyles(t) {
-  return {
-    strip: { backgroundColor: t.colors.surface2 },
-    box: { backgroundColor: withAlpha(t.colors.primary, 0.12) },
-    scrim: { backgroundColor: withAlpha(t.colors.background, 0.6) },
-    window: { borderColor: t.colors.primary },
-    handle: { backgroundColor: t.colors.primary },
-    grip: { backgroundColor: t.colors.background },
-    caption: { ...t.type.captionTight, color: t.colors.textMuted, textAlign: 'center' },
-  };
-}
 
-const styles = StyleSheet.create({
-  wrap: { alignSelf: 'center' },
-  disabled: { opacity: 0.5 },
-  bar: { height: STRIP_HEIGHT, position: 'relative' },
-  strip: {
-    position: 'absolute', top: 0, height: STRIP_HEIGHT, flexDirection: 'row',
-    overflow: 'hidden', borderRadius: radius.md,
-  },
-  scrim: { position: 'absolute', top: 0, height: STRIP_HEIGHT },
-  scrimLeft: { left: HANDLE_WIDTH, borderTopLeftRadius: radius.md, borderBottomLeftRadius: radius.md },
-  scrimRight: { right: HANDLE_WIDTH, borderTopRightRadius: radius.md, borderBottomRightRadius: radius.md },
-  window: { position: 'absolute', top: 0, height: STRIP_HEIGHT, borderWidth: 2 },
-  handle: {
-    position: 'absolute', top: 0, width: HANDLE_WIDTH, height: STRIP_HEIGHT,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  handleStart: { borderTopLeftRadius: radius.md, borderBottomLeftRadius: radius.md },
-  handleEnd: { borderTopRightRadius: radius.md, borderBottomRightRadius: radius.md },
-  grip: { width: spacing.xxs, height: spacing.lg, borderRadius: radius.sm },
-  // Centred under the screen's centred instruction above the bar (lead
-  // ruling 7, render audit 2026-10-16).
-  caption: { marginTop: spacing.sm, color: colors.textMuted, ...type.captionTight, textAlign: 'center' },
-});
+function buildStyles(t) {
+  return StyleSheet.create({
+    wrap: { alignSelf: 'center' },
+    disabled: { opacity: 0.5 },
+    bar: { height: STRIP_HEIGHT, position: 'relative' },
+    strip: {
+      position: 'absolute',
+      top: 0,
+      height: STRIP_HEIGHT,
+      flexDirection: 'row',
+      overflow: 'hidden',
+      borderRadius: radius.md,
+      backgroundColor: t.colors.surface2,
+    },
+    scrim: { position: 'absolute', top: 0, height: STRIP_HEIGHT, backgroundColor: withAlpha(t.colors.background, 0.6) },
+    scrimLeft: { left: HANDLE_WIDTH, borderTopLeftRadius: radius.md, borderBottomLeftRadius: radius.md },
+    scrimRight: { right: HANDLE_WIDTH, borderTopRightRadius: radius.md, borderBottomRightRadius: radius.md },
+    window: { position: 'absolute', top: 0, height: STRIP_HEIGHT, borderWidth: 2, borderColor: t.colors.primary },
+    handle: {
+      position: 'absolute',
+      top: 0,
+      width: HANDLE_WIDTH,
+      height: STRIP_HEIGHT,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.colors.primary,
+    },
+    handleStart: { borderTopLeftRadius: radius.md, borderBottomLeftRadius: radius.md },
+    handleEnd: { borderTopRightRadius: radius.md, borderBottomRightRadius: radius.md },
+    grip: { width: spacing.xxs, height: spacing.lg, borderRadius: radius.sm, backgroundColor: t.colors.background },
+    // Centred under the screen's centred instruction above the bar (lead
+    // ruling 7, render audit 2026-10-16).
+    caption: { marginTop: spacing.sm, ...t.type.captionTight, color: t.colors.textMuted, textAlign: 'center' },
+
+    box: { backgroundColor: withAlpha(t.colors.primary, 0.12) },
+  });
+}

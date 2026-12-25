@@ -30,7 +30,7 @@
  * fix, TextField.js).
  */
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { View, StyleSheet, Keyboard } from 'react-native';
 import Text from '../../Text';
 import Type from '../../Type';
@@ -39,6 +39,7 @@ import Button from '../../Button';
 import TextField from '../../TextField';
 import useTheme from '../../../hooks/useTheme';
 import { spacing } from '../../../styles/theme';
+import { themedStyles } from '../../../hooks/useThemedStyles';
 
 export default function SessionNotesSheet({
   visible, value, onSave, onClose, onRemove = null,
@@ -46,9 +47,7 @@ export default function SessionNotesSheet({
 }) {
   const spoken = title.toLowerCase();
   const t = useTheme();
-  const live = useMemo(() => ({
-    title: { ...t.type.title, color: t.colors.textPrimary },
-  }), [t]);
+  const styles = themedStyles(buildStyles, t);
 
   const [draft, setDraft] = useState(value ?? '');
   // Reseed the draft on the closed-to-open edge, during render, so the first
@@ -90,7 +89,7 @@ export default function SessionNotesSheet({
       keyboardAvoiding
       accessibilityLabel={title}
     >
-      <Text style={live.title} accessibilityRole="header">{title}</Text>
+      <Text style={styles.title} accessibilityRole="header">{title}</Text>
       {hint ? <Type role="sub" tone="muted">{hint}</Type> : null}
       <TextField
         value={draft}
@@ -132,9 +131,12 @@ export default function SessionNotesSheet({
   );
 }
 
-// Layout only (theme-invariant). The title's type role and colour come from
-// the live theme above.
-const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', gap: spacing.sm },
-  action: { flex: 1 },
-});
+
+function buildStyles(t) {
+  return StyleSheet.create({
+    actions: { flexDirection: 'row', gap: spacing.sm },
+    action: { flex: 1 },
+
+    title: { ...t.type.title, color: t.colors.textPrimary },
+  });
+}

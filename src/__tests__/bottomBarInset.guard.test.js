@@ -78,13 +78,13 @@ describe('ActiveWorkout bottom bar vs the hidden tab band', () => {
   // its flat spacing.lg token and sits flush on the band.
   test('WorkoutSummary owns only the top edge; the tab band owns the bottom inset', () => {
     const summary = read('screens/WorkoutSummaryScreen.js');
-    expect(summary).toMatch(/styles\.stickyFooter,\s*live\.stickyFooter,\s*\{\s*paddingBottom:\s*spacing\.lg\s*\}/);
+    expect(summary).toMatch(/styles\.stickyFooter,\s*\{\s*paddingBottom:\s*spacing\.lg\s*\}/);
     expect(summary).not.toMatch(/stickyFooter,\s*live\.stickyFooter,\s*\{\s*paddingBottom:\s*Math\.max/);
     // R2-5: top edge only. The old ['top', 'bottom'] must stay gone (it was
     // the double-counted inset the founder photographed).
     // Re-pinned 25 Dec 2026: the same top-only ownership, from the provider's figure (a native SafeAreaView drew a frame
     // with no inset during the screen's transition).
-    expect(summary).toMatch(/<View style=\{\[styles\.safe, live\.safe, \{ paddingTop: insets\.top \}\]\}>/);
+    expect(summary).toMatch(/<View style=\{\[styles\.safe, \{ paddingTop: insets\.top \}\]\}>/);
     expect(summary).not.toMatch(/<SafeAreaView|(padding|margin)Bottom: insets\./);
     // R2-6 (remediation 2026-07-11): the sticky footer is a normal-flow
     // sibling BELOW the scroll, never an overlay, so the scroll content's
@@ -93,7 +93,7 @@ describe('ActiveWorkout bottom bar vs the hidden tab band', () => {
     // clearance (which left ~85-100dp of dead space above the buttons) and
     // the onLayout measurement plumbing are removed.
     // D104-2 phase 2c padding sweep (2026-10-09): the page gutter follows t.screenPadding.
-    expect(summary).toMatch(/contentContainerStyle=\{\[styles\.content, live\.content\]\}/);
+    expect(summary).toMatch(/contentContainerStyle=\{styles\.content\}/);
     // No footerHeight state or measurement remains (mentions in the
     // explanatory comments describing the removed plumbing are fine).
     expect(summary).not.toMatch(/\[footerHeight, setFooterHeight\]/);
