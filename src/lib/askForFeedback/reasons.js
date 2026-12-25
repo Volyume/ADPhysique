@@ -118,7 +118,8 @@ export function decisionFromPacket(packet, { before = null } = {}) {
     // A hold that exists only because fewer sets were done last time by choice (D320).
     ...(rx.provenance === PROVENANCE.HOLD_BUILDING_RANGE && p.history.some((s) => s.shortened)
       && resolveSetPrescription(withoutShortened(p), 1).provenance !== rx.provenance ? { shortHeld: true } : {}),
-    recoverySets: targets ? targets.map((t) => ({ weightKg: num(t.weight), reps: num(t.reps) })) : null,
+    // The weight as the logger shows it: a kilogram load from last time is a loadable pound one to a person in pounds.
+    recoverySets: targets ? targets.map((t, i) => ({ weightKg: resolveSetPrescription(p, i + 1).weight ?? num(t.weight), reps: num(t.reps) })) : null,
     authoredPhase: p.authored?.phase ?? null,
     assisted,
     source: 'rebuilt',

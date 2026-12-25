@@ -6,6 +6,7 @@
  * injury; a set count is stated only when this phone knows it; and a workout opened later is explained with the sessions
  * before it, never the ones since.
  */
+import { resolveSetPrescription } from '../livePrescription';
 import {
   bodyWeightOffered, cutNote, evidenceSessions, feedbackAvailable, feedbackLift, loadFeedbackWorkout, matchPlan,
   recoveryTargets, servedSets, weightSuggested, whenDone,
@@ -197,6 +198,12 @@ describe('loadFeedbackWorkout', () => {
     expect(text).toMatch(/Next/);
     expect(text).not.toContain('Body weight');
     expect(textOf(facts, { includeBodyWeight: true })).toContain('Body weight: 80 kg.');
+  });
+  test('read in pounds: the stored kilograms are never taken for pounds, so the reason and the next weight are the logger\'s', async () => {
+    phone();
+    const facts = await load({ units: 'lbs' });
+    expect(facts.input.lifts[0].packet.exercise).toMatchObject({ units: 'kg', loadUnits: 'lbs' });
+    expect(resolveSetPrescription(facts.input.lifts[0].packet, 1).weight).toBe(63.503); // 140 lb, up from 60 kg
   });
   test('opened after a later session: that session is nowhere in the text, and nothing is promised about the next', async () => {
     phone();

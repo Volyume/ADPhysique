@@ -66,6 +66,33 @@ describe('plateCaption (F-173)', () => {
   });
 });
 
+describe('plateGap in a recovery week (25 Dec 2026)', () => {
+  const first = (line) => Number(line.match(/^Load ([\d.]+)/)[1]);
+  test('names the weight at or under the one asked for; any other week the nearer one', () => {
+    expect(first(plateGap(62, 20))).toBe(62.5);
+    expect(first(plateGap(62, 20, 'kg', { atMost: true }))).toBe(60);
+    expect(first(plateGap(134, 45, 'lbs'))).toBe(135);
+    expect(first(plateGap(134, 45, 'lbs', { atMost: true }))).toBe(130);
+  });
+  test('over every quarter kilo: never above, never a step short, and the two weights it lists are unchanged', () => {
+    for (let w = 20.25; w <= 200; w += 0.25) {
+      const line = plateGap(w, 20, 'kg', { atMost: true });
+      const usual = plateGap(w, 20);
+      expect(line === null).toBe(usual === null);
+      if (line === null) continue;
+      expect(first(line)).toBeLessThan(w);
+      expect(w - first(line)).toBeLessThan(2.5);
+      expect(Math.abs(first(usual) - w)).toBeLessThanOrEqual(1.25);
+      expect(line.split(':')[1]).toBe(usual.split(':')[1]);
+    }
+  });
+  test('the logger asks for it from the same recovery flag the target is made from, in both units', () => {
+    const SCREEN = read('screens/ActiveWorkoutScreen.js');
+    expect(SCREEN).toMatch(/plateGapOpts = \{ atMost: !!packetBase\?\.senior\?\.isDeload \}/);
+    expect(SCREEN.match(/plateGap\([^\n]*plateGapOpts\)/g)).toHaveLength(2);
+  });
+});
+
 describe('normaliseBarWeightKg (F-175)', () => {
   test('keeps a valid bar, brings anything else to the nearest valid half kilo or the default', () => {
     expect(normaliseBarWeightKg(15)).toBe(15);

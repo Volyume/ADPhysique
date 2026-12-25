@@ -639,15 +639,15 @@ export function getTrainingNote(trainingGoal, volumeSignal, trainingSignal, matr
   // push while the prescription said reduce.
   if (trainingSignal === 'reduce') {
     const reduceNotes = {
-      general:             'Your recovery dipped this week, so your coach is taking some sets out of each muscle group to give it time to come back.',
-      mens_physique:       'Your recovery dipped this week, so your coach is taking some sets out of each muscle group, shoulders and back included, to give it time to come back.',
-      classic_physique:    'Your recovery dipped this week, so your coach is taking some sets out of every muscle group, calves, shoulders and back included, to give it time to come back.',
-      bodybuilding:        'Your recovery dipped this week, so your coach is taking some sets out of every muscle group to give it time to come back.',
-      bikini:              'Your recovery dipped this week, so your coach is taking some sets out of each muscle group, glutes and hamstrings included, to give it time to come back.',
-      wellness:            'Your recovery dipped this week, so your coach is taking some sets out of each muscle group, lower body included, to give it time to come back.',
-      figure:              'Your recovery dipped this week, so your coach is taking some sets out of each muscle group, shoulders, back and glutes included, to give it time to come back.',
-      womens_physique:     'Your recovery dipped this week, so your coach is taking some sets out of every muscle group, back and shoulders included, to give it time to come back.',
-      womens_bodybuilding: 'Your recovery dipped this week, so your coach is taking some sets out of every muscle group to give it time to come back.',
+      general:             'Your recovery dipped this week, so your coach is taking some sets out of each muscle that has sets to spare, to give it time to come back.',
+      mens_physique:       'Your recovery dipped this week, so your coach is taking some sets out of each muscle that has sets to spare, to give it time to come back.',
+      classic_physique:    'Your recovery dipped this week, so your coach is taking some sets out of each muscle that has sets to spare, to give it time to come back.',
+      bodybuilding:        'Your recovery dipped this week, so your coach is taking some sets out of each muscle that has sets to spare, to give it time to come back.',
+      bikini:              'Your recovery dipped this week, so your coach is taking some sets out of each muscle that has sets to spare, to give it time to come back.',
+      wellness:            'Your recovery dipped this week, so your coach is taking some sets out of each muscle that has sets to spare, to give it time to come back.',
+      figure:              'Your recovery dipped this week, so your coach is taking some sets out of each muscle that has sets to spare, to give it time to come back.',
+      womens_physique:     'Your recovery dipped this week, so your coach is taking some sets out of each muscle that has sets to spare, to give it time to come back.',
+      womens_bodybuilding: 'Your recovery dipped this week, so your coach is taking some sets out of each muscle that has sets to spare, to give it time to come back.',
     };
     return reduceNotes[trainingGoal] ?? reduceNotes.general;
   }

@@ -504,3 +504,5 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 424. On a barbell lift the plates cannot make, before logging a set and while resting. Expect: the plate line reads whole both times.
 425. Finish a workout with the wording service slow. Expect: no blank under the heading for longer than 2.5 seconds; a late note slides in.
 426. Open the summary and the Swap picker. Expect: titles never overlap the status bar. Add a food and close: the screen closes once.
+427. In pounds: hold a lift at 225 lb, then earn a step. Expect: 230 lb, never 200.1 or 248. A lift under 25 lb steps by 2.5 lb. In kilograms: targets as before.
+428. In a recovery week on a load the plates cannot make. Expect: the plate line names a weight at or below the target, never above.

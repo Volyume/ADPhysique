@@ -7061,11 +7061,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const warmupBarbell = BARBELL_EQUIPMENT.test(exercise?.equipment || '');
   // LOC-1090 (F-173): a read-only line saying how the typed weight loads on the
   // bar. Barbell weight-by-reps work only; a caption, never an editor.
+  // In a recovery week the weight it names is never above the one asked for.
+  const plateGapOpts = { atMost: !!packetBase?.senior?.isDeload };
   const platesLine = warmupBarbell && setTableKind === 'weight_reps'
     ? (entryUnit === 'lbs'
       ? plateCaption(kgToLb(warmupEntryWeight), kgToLb(barKgFor(barWeight, 'lbs')), 'lbs')
-        ?? plateGap(Math.round(kgToLb(warmupEntryWeight) * 10) / 10, kgToLb(barKgFor(barWeight, 'lbs')), 'lbs')
-      : plateCaption(warmupEntryWeight, barKgFor(barWeight, 'kg'), units) ?? plateGap(warmupEntryWeight, barKgFor(barWeight, 'kg'), units))
+        ?? plateGap(Math.round(kgToLb(warmupEntryWeight) * 10) / 10, kgToLb(barKgFor(barWeight, 'lbs')), 'lbs', plateGapOpts)
+      : plateCaption(warmupEntryWeight, barKgFor(barWeight, 'kg'), units) ?? plateGap(warmupEntryWeight, barKgFor(barWeight, 'kg'), units, plateGapOpts))
     : null;
   // Slice W (2026-12-18): ONE visible warm-up action above the table on every weight and reps exercise, compound or not,
   // until the last working set is logged (or once Add set has armed another). Not where the queue cannot run: supersets,

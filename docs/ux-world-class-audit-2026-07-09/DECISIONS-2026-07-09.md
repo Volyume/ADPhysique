@@ -13642,3 +13642,10 @@ What came of the coach's own calls.
 2. Training only. No body weight, calories, macros or food in either form by any option; calorie and weight decisions are left out; no free-text note. A coach's reason is shown only when every check-in answer behind it is switched on.
 3. Calm mode, an open flag, a positive screener, under 18, low BMI, the pregnancy answer or any failed safety read withholds more, checked again at send.
 4. The great-week recap stays, as its own row on great weeks, without the "Weight progress" switch on this route.
+
+## D323
+25 Dec 2026. Engine corrections (founder: engine improvements approved, 24 Dec 2026).
+1. More poor-recovery weeks never read as a better outcome. The recovery signal counts poor weeks and was compared as if higher were better; it is now read by signal, saved records included. No live increase was misjudged (increases are only proposed from a good check-in); the follow-up line on the decision screen was wrong.
+2. Pull-back notes name only "each muscle that has sets to spare".
+3. People lifting in pounds get loadable targets: 5 lb steps at 25 lb and above, 2.5 lb below, whole-pound kettlebells. No hold rounds up by more than 2.5 lb and a protective hold (joint pain, finished block, back from a break) or a recovery week never rounds up. Kilogram targets are unchanged, pinned by a seeded comparison test. Logged and typed weights stay as entered.
+4. In a recovery week the plate caption names a loadable weight at or below the target.

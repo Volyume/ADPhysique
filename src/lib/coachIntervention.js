@@ -84,6 +84,8 @@ export const OUTCOME = Object.freeze({
  *                      progress and systemic recovery are both like this:
  *                      recovery falling is worse whether volume went up or
  *                      down, and no intervention direction changes that.
+ *                      Recovery's own number counts poor weeks, so it is read
+ *                      the other way round (HIGHER_IS_WORSE below).
  */
 export const COMPARE = Object.freeze({
   DIRECTION: 'direction',
@@ -327,16 +329,9 @@ export function classifyOutcome(record, { after = null, userOverrode = false, wi
   // Not all good. Did something get worse, or merely not get better? Only
   // claimed where there is a baseline number to compare against; otherwise
   // UNCHANGED, which is the weaker and therefore safer claim.
-  const compare = record.observe?.compare ?? COMPARE.DIRECTION;
   for (const { key, fact } of facts) {
-    const before = num(baselineValue(record, key));
-    const now = num(fact.value);
-    if (before == null || now == null) continue;
-    const moved = compare === COMPARE.HIGHER_IS_BETTER
-      ? now - before
-      : (now - before) * record.direction;
-    if (compare === COMPARE.DIRECTION && record.direction === 0) continue;
-    if (moved < 0) return { outcome: OUTCOME.WORSENED, because: `${key}_moved_the_wrong_way` };
+    const moved = movedTowardsBetter(record, key, fact);
+    if (moved != null && moved < 0) return { outcome: OUTCOME.WORSENED, because: `${key}_moved_the_wrong_way` };
   }
   const offTarget = facts.find(({ fact }) => fact.signal !== SIGNAL.GOOD) ?? facts[0];
   return { outcome: OUTCOME.UNCHANGED, because: `${offTarget.key}_still_off_target` };
@@ -361,6 +356,28 @@ function baselineValue(record, key) {
     return record.baseline.value;
   }
   return null;
+}
+
+// Signals whose number counts something bad, so a rise is a move the wrong way. The recovery number is how many weeks
+// running have been poor (systemicRecoveryFact). Kept by signal, not in `observe`, because `observe` is stored inside
+// each record: this way the records already saved are read the right way round too.
+const HIGHER_IS_WORSE = new Set(['recovery.systemic']);
+
+/**
+ * How far one observed signal has moved towards better (above 0) or worse (below 0) since the change, or null when
+ * the record cannot say.
+ */
+function movedTowardsBetter(record, key, fact) {
+  const before = num(baselineValue(record, key));
+  const now = num(fact.value);
+  if (before == null || now == null) return null;
+  const compare = record.observe?.compare ?? COMPARE.DIRECTION;
+  if (compare === COMPARE.DIRECTION && record.direction === 0) return null;
+  if (HIGHER_IS_WORSE.has(key)) {
+    // Good now is never worse, whatever the count beside it says.
+    return fact.signal === SIGNAL.GOOD ? 0 : before - now;
+  }
+  return compare === COMPARE.HIGHER_IS_BETTER ? now - before : (now - before) * record.direction;
 }
 
 /** Read a `domain.fact` key out of a coach context. */

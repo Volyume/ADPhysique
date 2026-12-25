@@ -19,6 +19,7 @@ import {
   migrateProfileGoals,
   isCutPhase,
 } from '../coachingGoals';
+import { computeVolumeApply } from '../coachApply';
 
 describe('Division-specific weak-point sets', () => {
   const fullSet = new Set(WEAK_POINT_MUSCLES);
@@ -273,5 +274,19 @@ describe('getTrainingNote: a held volume step on a push week', () => {
   });
   test('volumeSignal 1 with push still offers the small step up', () => {
     expect(getTrainingNote('general', 1, 'push', false)).toMatch(/small step up/);
+  });
+});
+
+describe('getTrainingNote: a pull back says which muscles lose sets', () => {
+  // A muscle already at its minimum keeps its sets (coachApply.computeVolumeApply), so "each muscle group" was untrue.
+  test('the engine leaves a muscle at its minimum alone', () => {
+    const rows = [{ muscle: 'chest', planned_sets: 12, mev: 6, mrv: 22 }, { muscle: 'calves', planned_sets: 6, mev: 6, mrv: 20 }];
+    expect(computeVolumeApply(rows, -2).map((c) => c.muscle)).toEqual(['chest']);
+  });
+  test.each([
+    'general', 'mens_physique', 'classic_physique', 'bodybuilding', 'bikini', 'wellness', 'figure', 'womens_physique',
+    'womens_bodybuilding', 'made_up_goal',
+  ])('%s', (goal) => {
+    expect(getTrainingNote(goal, -2, 'reduce', false)).toBe('Your recovery dipped this week, so your coach is taking some sets out of each muscle that has sets to spare, to give it time to come back.');
   });
 });

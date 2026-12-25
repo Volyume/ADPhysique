@@ -431,7 +431,7 @@ export async function loadFeedbackWorkout({
           incrementKg: ex.incrementKg ?? null,
           equipmentCategory: ex.equipmentCategory ?? ex.equipment ?? null,
           loadSemantics: ex.loadSemantics ?? null,
-          units,
+          units: 'kg', // what is stored, whatever the person reads in, as the logger passes it (ActiveWorkoutScreen)
           loadUnits: gymUnitFor(units),
         },
         prescription: {
