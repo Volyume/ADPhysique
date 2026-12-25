@@ -4322,6 +4322,8 @@ async function _updateWorkoutOnDb(d, id, data, now = Date.now(), identity = null
     name: 'name',
     setCount: 'set_count',
     totalVolume: 'total_volume',
+    // "Use planned targets instead" clears the readiness answer, so that workout no longer counts as eased on purpose.
+    preWorkoutIntent: 'pre_workout_intent',
   };
   const fields = [];
   const values = [];

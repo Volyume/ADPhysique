@@ -170,7 +170,8 @@ describe('change a logged set\'s type (item 4) and renumber (item 5)', () => {
     expect(fn).toContain('if (isWeightReps && isWorkingSetRow({ setType: newType })) {');
     expect(fn).toContain('...loggedSets.filter((x) => x.id !== target.id && isWorkingSetRow(x)),');
     // RE-POINTED (LOC-970): the same call, handed the reset floor so a reset record is not the bar.
-    expect(fn).toContain('detectSetRecords({ weight, actualReps, setType: newType, evidenceClass: newEvidenceClass }, history, exercise, units, { floorMs: recordsFloorRef.current, celebratedOnly: true })');
+    // RE-POINTED (24 Dec 2026): the set also names its workout, so a most-reps record needs an earlier workout at that weight.
+    expect(fn).toContain('detectSetRecords({ weight, actualReps, setType: newType, evidenceClass: newEvidenceClass, workoutId: activeWorkout?.id }, history, exercise, units, { floorMs: recordsFloorRef.current, celebratedOnly: true })');
     expect(fn).toContain('const without = prev.filter((r) => r.setId !== target.id);');
     // LOC-1016 (L2): no record line is kept per exercise any more, so the session's PR list is the only record to correct.
     expect(fn).not.toContain('setExerciseRecords');

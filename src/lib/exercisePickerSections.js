@@ -58,6 +58,24 @@ export function buildRecentAndFrequentIds(recentIds, usageStats, cap = 10) {
   return ordered.slice(0, cap);
 }
 
+/** A lift counts as one the person does now when they logged it within this long. */
+const RECENT_USE_MS = 8 * 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * The search order's usage rank by exercise id: a lift logged in the last eight
+ * weeks ranks by its number of completed workouts; anything else has no rank and
+ * keeps the search's own order. `usageStats` is getExerciseUsageStats' result.
+ * @returns {Map<string, number>}
+ */
+export function usageRank(usageStats, now = Date.now()) {
+  const out = new Map();
+  for (const s of (Array.isArray(usageStats) ? usageStats : [])) {
+    if (s?.exerciseId == null || !(s.sessions > 0)) continue;
+    if (Number(s.lastTrainedMs) >= now - RECENT_USE_MS) out.set(String(s.exerciseId), s.sessions);
+  }
+  return out;
+}
+
 /**
  * EL-20's four-stage empty-query ordering. `base` is the ALREADY-FILTERED
  * candidate list (whatever equipment/muscle/intent/capability filters the

@@ -12,7 +12,7 @@
  * library, sample and other people's routines never.
  */
 import {
-  routineBaseline, finishedStructure, compareWorkoutStructure, updateAvailability,
+  routineBaseline, finishedStructure, servedSetCounts, compareWorkoutStructure, updateAvailability,
   buildRoutineUpdate, buildNewRoutine, describeStructureChanges, describeStructureChangeItems, excludeChanges,
 } from '../workoutStructure';
 
@@ -90,6 +90,55 @@ describe('compareWorkoutStructure', () => {
     expect(run({ slots: served }).cmp.changed).toBe(false);
     // r2 was omitted by serve: ignored on both sides.
     expect(run({ slots: [SLOTS[0], SLOTS[2]], ignoreRowIds: ['r2'] }).cmp.changed).toBe(false);
+  });
+});
+
+describe('Add set and Remove set where the app served another count than the routine holds (24 Dec 2026)', () => {
+  // The routine holds 3 bench sets. `served` is what the app put on screen before the lifter touched it.
+  const benchSets = ({ served, delta, logged = 0 }) => {
+    const baseline = routineBaseline(ROWS);
+    const finished = finishedStructure({
+      slots: SLOTS, baseline, workingLogged: { bench: logged }, adjustments: { bench: delta }, servedSets: served == null ? {} : { r1: served },
+    });
+    return { sets: finished[0].sets, changed: compareWorkoutStructure(baseline, finished).changed };
+  };
+
+  test.each([
+    ['served 2, one added: back to the routine', { served: 2, delta: 1, logged: 3 }, 3],
+    ['served 2, two added: one more than the routine', { served: 2, delta: 2, logged: 4 }, 4],
+    ['served 1, one added: still short of the routine', { served: 1, delta: 1, logged: 2 }, 3],
+    ['served 4, one removed: back to the routine', { served: 4, delta: -1, logged: 3 }, 3],
+    ['served 4, two removed: one fewer than the routine', { served: 4, delta: -2, logged: 2 }, 2],
+    ['served 5, one removed: still above the routine', { served: 5, delta: -1, logged: 3 }, 3],
+    ['served 2, one removed: the lifter took one off', { served: 2, delta: -1, logged: 1 }, 2],
+    ['served 4, one added: the lifter put one on', { served: 4, delta: 1, logged: 4 }, 4],
+    ['served 3 (the routine), one added', { served: 3, delta: 1, logged: 4 }, 4],
+    ['no served count given, one added', { delta: 1, logged: 4 }, 4],
+    ['served 2, untouched', { served: 2, delta: 0, logged: 2 }, 3],
+  ])('%s', (_name, input, sets) => {
+    expect(benchSets(input)).toEqual({ sets, changed: sets !== 3 });
+  });
+
+  test('servedSetCounts: the allocation, else the routine; a session adjustment; the lower of that and the readiness trim', () => {
+    const s = (id, ex, sets, extra) => ({ exercise: { id: ex }, routineExercise: { id, recommendedSets: sets }, ...extra });
+    const slots = [s('r1', 'bench', 3), s('r2', 'row', 3), s('r3', 'fly', 3)];
+    expect(servedSetCounts({ slots })).toEqual({ r1: 3, r2: 3, r3: 3 });
+    const sessionAdjustments = [{ exerciseId: 'row', setDelta: 1, adjustedSets: 4 }, { exerciseId: 'fly', setDelta: 1, adjustedSets: 4, reverted: true }];
+    expect(servedSetCounts({ slots, allocation: { bench: 5 }, sessionAdjustments })).toEqual({ r1: 5, r2: 4, r3: 3 });
+    expect(servedSetCounts({ slots, allocation: { bench: 5 }, sessionAdjustments, ease: (n) => n - 1 })).toEqual({ r1: 4, r2: 2, r3: 2 });
+    // An exercise added in the workout has no planned count, so none is given.
+    expect(servedSetCounts({ slots: [{ exercise: { id: 'curl' }, routineExercise: { id: 'new' } }], ease: (n) => n })).toEqual({});
+  });
+
+  test('servedSetCounts: a swap part-way was served its two slots together', () => {
+    const closed = { exercise: { id: 'bench' }, routineExercise: { id: 'r1', recommendedSets: 1 }, _ownSets: true };
+    const added = { exercise: { id: 'dbbench' }, routineExercise: { id: 'n1', recommendedSets: 1 }, _ownSets: true, _swappedFrom: 'r1' };
+    const joined = { ...added, routineExercise: { ...added.routineExercise, id: 'r1' } };
+    // Below par served 2: one bench, then swapped, one left; the set added back makes the routine's 3.
+    const servedSets = servedSetCounts({ slots: [joined], liveSlots: [closed, added], ease: (n) => n - 1 });
+    expect(servedSets).toEqual({ r1: 2 });
+    const baseline = routineBaseline([ROWS[0]]);
+    expect(finishedStructure({ slots: [joined], baseline, adjustments: { dbbench: 1 }, workingLogged: { dbbench: 2 }, servedSets })[0].sets).toBe(3);
   });
 });
 

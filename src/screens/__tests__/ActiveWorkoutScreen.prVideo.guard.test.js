@@ -42,7 +42,7 @@ function block(startMarker, endMarker) {
   return SRC.slice(start, end + endMarker.length);
 }
 
-const OFFER = () => block('const nextSetWouldBePR = useMemo(() => {', '\n  }, [exercise, nextRowShown, isWarmupEntry, cluster, perSide, currentSet, currentEvidenceClass, units, recordOfferHistory, recordsFloorMs]);');
+const OFFER = () => block('const nextSetWouldBePR = useMemo(() => {', '\n  }, [exercise, nextRowShown, isWarmupEntry, cluster, perSide, currentSet, currentEvidenceClass, units, recordOfferHistory, recordsFloorMs, activeWorkout?.id]);');
 
 describe('the threshold line stays gone (D220 addendum 9)', () => {
   test('workoutRecordLine is never imported, buildRecordLine never called', () => {
@@ -96,7 +96,9 @@ describe('item 1: "This set would be a new PR" is the Film row\'s wording, judge
 
   test('the numbers through the log\'s own validation, the dialled set\'s type and evidence class, the same exercise argument', () => {
     const offer = OFFER();
-    expect(offer).toContain('const offerSet = { setType: currentSet.setType, evidenceClass: currentEvidenceClass };');
+    // RE-POINTED (24 Dec 2026): it also names the running workout, as the logged set does, so the offer and the log
+    // agree that a most-reps record needs an earlier workout at that weight.
+    expect(offer).toContain('const offerSet = { setType: currentSet.setType, evidenceClass: currentEvidenceClass, workoutId: activeWorkout?.id };');
     expect(offer).toContain('if (!isE1rmEligibleRow(offerSet)) return false;');
     expect(offer).toContain('const entry = validateSetEntryValue({ value: currentSet, exercise, units });');
     expect(offer).toContain('if (!entry.ok || !entry.isWeightReps || recordOfferHistory.length === 0) return false;');

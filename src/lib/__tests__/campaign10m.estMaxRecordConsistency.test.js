@@ -199,13 +199,16 @@ describe('C10M: heaviest_weight and most_reps are raw facts and unchanged', () =
   });
 
   test('a rep record does not depend on calculate1RM at all', () => {
-    // 90 kg x 13 estimates 129.0, well under the history's 150.0 bar (set by
-    // 100 kg x 15), so NO Est. max PR fires - yet the rep record at 90 kg
-    // still does, because it counts reps rather than estimating anything.
-    const types = detectPR({ weight: 90, actualReps: 13 }, HISTORY).map((p) => p.type);
-    expect(calculate1RM(90, 13)).toBeLessThan(calculate1RM(100, 15));
-    expect(types).toContain('most_reps_at_weight');
-    expect(types).not.toContain('1rm_estimate');
+    // RE-POINTED (24 Dec 2026): 90 kg x 13 used to be the rep record here, but
+    // 100 kg x 15 is more reps at a heavier weight, so it is a hollow one. The
+    // rule kept is the same: 90 kg x 16 estimates 136.8, under the history's
+    // 150.0 bar (100 kg x 15), so NO Est. max PR fires - yet the rep record at
+    // 90 kg does, because it counts reps rather than estimating anything.
+    const typesOf = (set) => detectPR(set, HISTORY).map((p) => p.type);
+    expect(calculate1RM(90, 16)).toBeLessThan(calculate1RM(100, 15));
+    expect(typesOf({ weight: 90, actualReps: 16 })).toContain('most_reps_at_weight');
+    expect(typesOf({ weight: 90, actualReps: 16 })).not.toContain('1rm_estimate');
+    expect(typesOf({ weight: 90, actualReps: 13 })).toEqual([]);
   });
 });
 

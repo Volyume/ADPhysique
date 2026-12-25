@@ -210,8 +210,11 @@ describe('a set that breaks several records (LOC-1167)', () => {
     const exercise = { loadSemantics: 'assisted' };
     const hist = [{ weight: 30, actualReps: 7, setType: 'straight' }, { weight: 40, actualReps: 6, setType: 'straight' }];
     const types = (set) => detectPR({ ...set, setType: 'straight' }, hist, exercise, 'kg').map((p) => p.type);
-    // 40 x 7 is more reps at 40, but 30 kg already stands at 7 reps (less assistance): the row is not beaten.
-    expect(types({ weight: 40, actualReps: 7 })).toEqual(['most_reps_at_weight']);
+    // RE-POINTED (24 Dec 2026): 40 x 7 is more reps at 40, but 7 reps were already done with less help (30 kg), so the
+    // row is not beaten and, since a most-reps record must beat every harder set too, there is no record at all.
+    expect(types({ weight: 40, actualReps: 7 })).toEqual([]);
+    // More reps than at that assistance or any lighter one is still a most-reps record.
+    expect(types({ weight: 40, actualReps: 8 })).toContain('most_reps_at_weight');
     // 20 x 7 beats the 30 kg row.
     expect(types({ weight: 20, actualReps: 7 })).toContain('best_weight_at_reps');
   });

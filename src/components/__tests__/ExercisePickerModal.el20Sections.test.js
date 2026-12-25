@@ -25,7 +25,11 @@ describe('ExercisePickerModal — EL-20 search and empty-query sectioning', () =
   });
 
   test('a non-empty query search passes BOTH getAliases and getTier (aliases are searchable, staples outrank specialists)', () => {
-    expect(source).toMatch(/fuzzySearch\(base, query, e => e\.name, \{\s*\n\s*getAliases: e => e\.aliases,\s*\n\s*getTier: e => tierRank\(e\.name\),\s*\n\s*\}\)/);
+    // RE-POINTED (24 Dec 2026): the same call, with the lifts the person logs first among equal matches (getUsage), from
+    // the one usage read made when the picker opens and never on a keystroke.
+    expect(source).toMatch(/fuzzySearch\(base, query, e => e\.name, \{\s*\n\s*getAliases: e => e\.aliases,\s*\n\s*getTier: e => tierRank\(e\.name\),\s*\n\s*getUsage: e => usage\.get\(String\(e\.id\)\) \?\? 0,\s*\n\s*\}\)/);
+    expect(source).toContain('const usage = useMemo(() => usageRank(usageStats), [usageStats]);');
+    expect(source.match(/getExerciseUsageStats\(/g)).toHaveLength(1);
   });
 
   test('an empty query (add mode) builds sections rather than falling back to a flat alphabetical list', () => {

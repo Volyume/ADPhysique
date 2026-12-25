@@ -506,6 +506,25 @@ export function withoutMistypedLoads(sets, exercise = null) {
 // against, so the next eligible set after a reset is judged on its own. Only
 // the comparison set changes: the maths, the eligibility and the three record
 // types are untouched, and no stored set is read, edited or deleted.
+//
+// Most reps at a weight (owner, 24 Dec 2026): real only when that many reps were
+// never done at that weight or any harder one (heavier, or less assistance), and
+// only when the weight was lifted in an EARLIER workout: a set never earns it by
+// beating just this workout's own earlier sets. Rows of the set's own workout are
+// told by `newSet.workoutId`; without it every row counts as an earlier workout.
+function mostRepsAtWeightBar(rows, newSet, weight, { assisted = false } = {}) {
+  const today = newSet?.workoutId ?? newSet?.workout_id ?? null;
+  const loadOf = (s) => Number(s.weight) || 0;
+  const maxReps = (list) => list.reduce((best, s) => Math.max(best, s.actualReps || s.actual_reps || 0), 0);
+  const atWeight = rows.filter((s) => Math.abs(loadOf(s) - weight) < 0.1);
+  const harder = rows.filter((s) => (assisted ? loadOf(s) < weight : loadOf(s) > weight));
+  const earlier = today == null ? atWeight : atWeight.filter((s) => (s.workoutId ?? s.workout_id ?? null) !== today);
+  if (maxReps(earlier) === 0) return null;
+  // `previous` is the best on record at this weight, today's sets included (founder ruling 2026-08-23).
+  const previous = maxReps(atWeight);
+  return { previous, toBeat: Math.max(previous, maxReps(harder)) };
+}
+
 export function detectPR(newSet, historicalSets, exercise, units = 'kg', opts = null) {
   const prs = [];
   historicalSets = withoutMistypedLoads(setsSince(historicalSets, opts?.floorMs), exercise);
@@ -549,15 +568,13 @@ export function detectPR(newSet, historicalSets, exercise, units = 'kg', opts = 
         label: `New best: ${kgByReps(weight, `${reps} reps`, { units, assisted: true })}`,
       });
     }
-    const maxRepsAtSame = eligible
-      .filter(s => Math.abs((s.weight || 0) - weight) < 0.1)
-      .reduce((best, s) => Math.max(best, s.actualReps || s.actual_reps || 0), 0);
-    if (reps > maxRepsAtSame && maxRepsAtSame > 0) {
+    const repsBar = mostRepsAtWeightBar(eligible, newSet, weight, { assisted: true });
+    if (repsBar && reps > repsBar.toBeat) {
       prs.push({
         type: 'most_reps_at_weight',
         weight,
         value: reps,
-        previousValue: maxRepsAtSame,
+        previousValue: repsBar.previous,
         reps,
         label: `Most reps at ${formatKg(weight, { units })} assistance: ${reps} reps`,
       });
@@ -615,15 +632,13 @@ export function detectPR(newSet, historicalSets, exercise, units = 'kg', opts = 
     });
   }
 
-  const maxRepsAtWeight = strengthSets
-    .filter(s => Math.abs((s.weight || 0) - weight) < 0.1)
-    .reduce((best, s) => Math.max(best, s.actualReps || s.actual_reps || 0), 0);
-  if (reps > maxRepsAtWeight && maxRepsAtWeight > 0) {
+  const repsBar = mostRepsAtWeightBar(strengthSets, newSet, weight);
+  if (repsBar && reps > repsBar.toBeat) {
     prs.push({
       type: 'most_reps_at_weight',
       weight,
       value: reps,                       // the metric here is reps, not weight
-      previousValue: maxRepsAtWeight,
+      previousValue: repsBar.previous,
       reps,
       label: `Most reps at ${formatKg(weight, { units })}: ${reps} reps`,
     });

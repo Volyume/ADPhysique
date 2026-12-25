@@ -25,6 +25,8 @@ export function sessionRecordsFor({ sets, history, exercise, units, displayUnits
         actualReps: set.actualReps ?? set.reps,
         setType: set.setType ?? set.set_type ?? 'straight',
         evidenceClass: set.evidenceClass ?? set.evidence_class ?? null,
+        // The set's own workout, so a best is never measured against another set of the same workout.
+        workoutId: set.workoutId ?? set.workout_id ?? null,
       }, before, exercise, units, { floorMs, celebratedOnly: true });
       const setNumber = countProgressSets(sets.slice(0, i)) + 1;
       const earned = withSetRecords(prs, { units, displayUnits, setId: set.id, setNumber });

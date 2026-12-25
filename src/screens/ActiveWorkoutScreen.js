@@ -92,7 +92,7 @@ import {
   restAfterSwap, carriedSetCount, slotMuscleOf,
 } from '../lib/exercise/swapCarry';
 import { getAllCompletedSetsForExercise, getRecordsResets, exerciseIdsFor, getWorkoutById, getRoutineById, getProgrammeById, createWorkoutSet, updateWorkout, deleteIncompleteWorkout, getAllExercises, getCurrentMesocycleWeek, getWeek1SetsForExercise, getMesocycleWeekById, getLastNWorkoutSets, getNextTimeNotes, markNoteShown, getWorkoutSetsForWorkout, updateWorkoutSet, deleteWorkoutSet, renumberWorkoutSets, getProgrammePlanFacts, getActiveBlock, EXERCISE_INTENT, getExerciseLookup, updateRoutineExercise, uid, getRoutineExercisesWithDetails, getSessionConstraintEffect } from '../lib/database';
-import { routineBaseline, finishedStructure, compareWorkoutStructure, updateAvailability, describeStructureChangeItems, excludeChanges } from '../lib/workoutStructure';
+import { routineBaseline, finishedStructure, servedSetCounts, compareWorkoutStructure, updateAvailability, describeStructureChangeItems, excludeChanges } from '../lib/workoutStructure';
 import { updateRoutineStructure, saveAsNewRoutine, precheckStructureChanges, updateOutcomeMessage } from '../lib/routineStructureSave';
 import RoutineStructureSheet from '../components/RoutineStructureSheet';
 import { buildSessionReport, finishCountLine } from '../lib/sessionReport';
@@ -1425,8 +1425,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   //
   // resolveSessionEasingTweak never stacks the two: at most one downward step
   // is ever produced.
-  const reEntryEaseActive = !isDeloadWeek && !!activeWorkout?.reEntryEaseApplied;
-  const readinessTweak = !isDeloadWeek
+  // Once dismissed ("Use planned targets instead") there is no tweak at all: the engine eases the
+  // weights from this object itself, so leaving it set kept them eased after the lifter said no.
+  const reEntryEaseActive = !isDeloadWeek && !readinessDismissed && !!activeWorkout?.reEntryEaseApplied;
+  const readinessTweak = !isDeloadWeek && !readinessDismissed
     ? resolveSessionEasingTweak({
       intent: activeWorkout?.preWorkoutIntent ?? null,
       chips: { sleepQuality: activeWorkout?.sleepQuality, energyScore: activeWorkout?.energyScore },
@@ -3279,12 +3281,16 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         const weekRow = await getMesocycleWeekById(workout?.mesocycleWeekId ?? workout?.mesocycle_week_id ?? null).catch(() => null);
         if (cancelled) return;
         const isRecoverySession = !!(weekRow?.is_deload ?? weekRow?.isDeload);
-        if (!isRecoverySession) evidenceSessions += 1;
+        // A workout started on a below-par answer was eased on purpose, so the engine sets it aside and it takes none of
+        // the three places. Choosing the planned targets clears that answer, so such a workout counts as usual.
+        const isEased = (workout?.preWorkoutIntent ?? workout?.pre_workout_intent) === 'below_par';
+        if (!isRecoverySession && !isEased) evidenceSessions += 1;
         rawHistory.push({
           at: workout?.startedAt ?? workout?.started_at ?? null,
           difficulty: workout?.sessionDifficulty ?? workout?.session_difficulty ?? null,
           jointDiscomfort: workout?.jointDiscomfort ?? workout?.joint_discomfort ?? null,
           isDeload: isRecoverySession,
+          eased: isEased,
           weekRir: weekRow?.rir_target ?? weekRow?.rirTarget ?? null,
           // G2 / item 17: which block week the session belonged to, so the
           // recovery week can skip sessions already done inside it. Ignored
@@ -3425,8 +3431,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // state, which has not caught up with localIsDeloadWeek yet on the
       // very first exercise load of a session) - keeps this seed's senior
       // gate exact rather than one render stale.
-      const localReEntryEaseActive = !localIsDeloadWeek && !!activeWorkout?.reEntryEaseApplied;
-      const localReadinessTweak = !localIsDeloadWeek
+      const localReEntryEaseActive = !localIsDeloadWeek && !readinessDismissed && !!activeWorkout?.reEntryEaseApplied;
+      const localReadinessTweak = !localIsDeloadWeek && !readinessDismissed
         ? resolveSessionEasingTweak({
           intent: activeWorkout?.preWorkoutIntent ?? null,
           chips: { sleepQuality: activeWorkout?.sleepQuality, energyScore: activeWorkout?.energyScore },
@@ -4624,7 +4630,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           ? editingSet.evidenceClass
           : (editedType === 'warmup' ? null : currentEvidenceClass);
         const editedPrs = editPrHistory.length > 0 && editedType !== 'warmup'
-          ? detectSetRecords({ weight, actualReps, setType: editedType, evidenceClass: editedEvidenceClass }, editPrHistory, exercise, units, { floorMs: recordsFloorRef.current, celebratedOnly: true }) : [];
+          ? detectSetRecords({ weight, actualReps, setType: editedType, evidenceClass: editedEvidenceClass, workoutId: activeWorkout?.id }, editPrHistory, exercise, units, { floorMs: recordsFloorRef.current, celebratedOnly: true }) : [];
         // D229 addendum 9: the edited set's own number, as its row shows it.
         const editedIndex = loggedSets.findIndex((s) => s.id === editingSet.id);
         const editedSetNumber = editedIndex >= 0 ? countProgressSets(loggedSets.slice(0, editedIndex)) + 1 : undefined;
@@ -4898,7 +4904,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         ], recordsFloorRef.current);
         prHistoryLength = history.length;
         if (history.length > 0) {
-          prs = detectSetRecords({ weight, actualReps, setType: newType, evidenceClass: newEvidenceClass }, history, exercise, units, { floorMs: recordsFloorRef.current, celebratedOnly: true });
+          prs = detectSetRecords({ weight, actualReps, setType: newType, evidenceClass: newEvidenceClass, workoutId: activeWorkout?.id }, history, exercise, units, { floorMs: recordsFloorRef.current, celebratedOnly: true });
         }
       }
       const at = loggedSets.findIndex((x) => x.id === target.id);
@@ -5428,8 +5434,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       };
     });
     const baseline = routineBaseline(rows, { ignoreRowIds });
+    const servedSets = servedSetCounts({
+      slots: planSlots, liveSlots: slots, allocation: weeklyAllocation, sessionAdjustments,
+      ease: readinessReduces ? (n) => applyReadinessToSets(n, readinessTweak) : null,
+    });
     let finished = finishedStructure({
-      slots: planSlots, baseline, workingLogged, adjustments: targetAdjustments, layout, ignoreRowIds, defaultSets: DEFAULT_FREEFORM_TARGET_SETS,
+      slots: planSlots, baseline, workingLogged, adjustments: targetAdjustments, servedSets, layout, ignoreRowIds, defaultSets: DEFAULT_FREEFORM_TARGET_SETS,
     });
     if (!routine) finished = finished.filter((f) => (workingLogged[f.exerciseId] ?? 0) > 0);
     const comparison = routine
@@ -7530,18 +7540,27 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     if (!exercise?.id) return false;
     if (!historyLoadedRef.current || historyExerciseRef.current !== exercise.id) return false;
     if (!nextRowShown || isWarmupEntry || cluster || perSide) return false;
-    const offerSet = { setType: currentSet.setType, evidenceClass: currentEvidenceClass };
+    const offerSet = { setType: currentSet.setType, evidenceClass: currentEvidenceClass, workoutId: activeWorkout?.id };
     if (!isE1rmEligibleRow(offerSet)) return false;
     const entry = validateSetEntryValue({ value: currentSet, exercise, units });
     if (!entry.ok || !entry.isWeightReps || recordOfferHistory.length === 0) return false;
     return detectPR({ ...offerSet, weight: entry.weight, actualReps: entry.actualReps }, recordOfferHistory, exercise, units, { floorMs: recordsFloorMs }).length > 0;
-  }, [exercise, nextRowShown, isWarmupEntry, cluster, perSide, currentSet, currentEvidenceClass, units, recordOfferHistory, recordsFloorMs]);
+  }, [exercise, nextRowShown, isWarmupEntry, cluster, perSide, currentSet, currentEvidenceClass, units, recordOfferHistory, recordsFloorMs, activeWorkout?.id]);
   // LOC-960 (D1): what the full-screen exercise detail needs from this screen while it is pushed over it: the
   // exercise and its plan facts for the Guide, the weight in the open set and the prescribed rep range for the
   // Records tab, and the ONE write the detail may make, `applySet`, behind its explicit "Use ... for set N" button.
   // Re-published whenever any of it changes; cleared when this screen unmounts.
   const detailContextRef = useRef(null);
-  detailContextRef.current = { handleUseHistorySet, revertSessionAdjustment, dismissReadinessTweak };
+  // "Use planned targets instead": the workout is no longer an eased one, so its stored below-par
+  // answer is cleared too, and the engine reads it as ordinary evidence next time (`eased` in loadHistory).
+  const handleUsePlannedTargets = () => {
+    dismissReadinessTweak();
+    if (activeWorkout?.id && activeWorkout.preWorkoutIntent === 'below_par') {
+      updateWorkout(activeWorkout.id, { preWorkoutIntent: null })
+        .catch((e) => logError('ActiveWorkout.usePlannedTargets', e, { workoutId: activeWorkout.id }));
+    }
+  };
+  detailContextRef.current = { handleUseHistorySet, revertSessionAdjustment, dismissReadinessTweak: handleUsePlannedTargets };
   // The record check above already knows whether the set as it stands is a personal best, so its mark comes with the tick
   // instead of after the save. noteRecord still decides what is kept.
   const nextTableRow = setTableRows.find((row) => row.check === 'next');

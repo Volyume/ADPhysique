@@ -40,6 +40,7 @@ function repsOf(set) {
  * @param {string} args.units           'kg' | 'lbs'
  * @param {boolean} args.isWarmup       the current set is a warm-up
  * @param {string} args.exerciseType    schema of the active exercise
+ * @param {string} [args.workoutId]     the running workout's id
  * @returns {null | {
  *   isRecord: boolean, bestLabel: string, reasons: string[],
  *   headline: string, a11y: string,
@@ -58,6 +59,8 @@ export function buildRecordLine({
   // screen resolving a circuit station or a ballistic exercise). A
   // ballistic set is never a record attempt, same as a warm-up.
   evidenceClass = null,
+  // The running workout, so a set logged earlier in it is not read as an earlier workout (detectPR, most reps).
+  workoutId = null,
 } = {}) {
   // Same gate the logger applies before calling detectPR at all.
   const isWeightReps = exerciseType === 'weight_reps' || exerciseType === 'weighted_bodyweight';
@@ -118,7 +121,7 @@ export function buildRecordLine({
   // The same call, with the same history, that runs on log. loadSemantics
   // rides on the exercise argument so the assisted inversion (D107-2) is
   // the SAME branch on both sides of the D87 agreement contract.
-  const prs = detectSetRecords({ weight: w, actualReps: r }, history, { loadSemantics }, units, { celebratedOnly: true });
+  const prs = detectSetRecords({ weight: w, actualReps: r, workoutId }, history, { loadSemantics }, units, { celebratedOnly: true });
   if (!prs.length) {
     return { isRecord: false, bestLabel, reasons: [], headline: '', a11y: bestLabel };
   }

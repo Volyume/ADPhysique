@@ -27,7 +27,7 @@ const ACTIVE_WORKOUT = fs.readFileSync(
 // Mirrors exactly what handleSaveEditedSet / handleDeleteEditedSet do: keep a
 // list of "detected PRs" (one entry per exercise, tagged with the setId that
 // earned it) and a session history ref, then recompute after an edit/delete.
-function recomputeAfterEdit({ detectedPRs, sessionSets, allTimeSets, editedSetId, newWeight, newReps, exercise, units = 'kg' }) {
+function recomputeAfterEdit({ detectedPRs, sessionSets, allTimeSets, editedSetId, newWeight, newReps, exercise, units = 'kg', workoutId }) {
   const updatedSessionSets = sessionSets.map(s => (
     s.id === editedSetId ? { ...s, weight: newWeight, actualReps: newReps } : s
   ));
@@ -35,7 +35,7 @@ function recomputeAfterEdit({ detectedPRs, sessionSets, allTimeSets, editedSetId
     ...allTimeSets,
     ...updatedSessionSets.filter(s => s.exerciseId === exercise.id && s.id !== editedSetId),
   ];
-  const editedPrs = detectPR({ weight: newWeight, actualReps: newReps }, editPrHistory, exercise, units);
+  const editedPrs = detectPR({ weight: newWeight, actualReps: newReps, workoutId }, editPrHistory, exercise, units);
   const withoutThisSet = detectedPRs.filter(p => p.setId !== editedSetId);
   const nextDetectedPRs = (editedPrs.length === 0 || editPrHistory.length === 0)
     ? withoutThisSet
@@ -108,21 +108,25 @@ describe('L07-F2 contract 1: engine behaviour composes correctly on edit/delete'
   });
 
   test('a PR earned by an untouched sibling set survives an unrelated edit', () => {
-    const allTimeSets = [];
+    // RE-POINTED (24 Dec 2026): 60 kg now has an earlier workout behind it. A
+    // most-reps record needs one: beating only this workout's own set-4 is none.
+    const allTimeSets = [{ weight: 60, actualReps: 8, exerciseId: exercise.id, workoutId: 'w0' }];
     const sessionSets = [
-      { id: 'set-4', exerciseId: exercise.id, weight: 60, actualReps: 8 },
-      { id: 'set-5', exerciseId: exercise.id, weight: 40, actualReps: 8 },
+      { id: 'set-4', exerciseId: exercise.id, weight: 60, actualReps: 8, workoutId: 'w1' },
+      { id: 'set-5', exerciseId: exercise.id, weight: 40, actualReps: 8, workoutId: 'w1' },
     ];
-    // set-4 logged first against empty history -> first_lift, excluded from
-    // detectedPRs (mirrors the celebration-layer exclusion, not tested here).
-    // set-5 logged second, beats neither the all-time-empty history nor
-    // set-4 (40 < 60) -> no PR either. Now correct set-5's REPS (not weight)
+    // set-4 ties last time -> no PR. set-5 logged second, beats neither the
+    // history nor set-4 (40 < 60) -> no PR either. Now correct set-5's REPS (not weight)
     // upward so it earns a most_reps_at_weight PR without touching set-4.
     let detectedPRs = [];
     const result = recomputeAfterEdit({
       detectedPRs, sessionSets, allTimeSets, editedSetId: 'set-5',
-      newWeight: 60, newReps: 10, exercise,
+      newWeight: 60, newReps: 10, exercise, workoutId: 'w1',
     });
+    const firstTimeAtWeight = recomputeAfterEdit({
+      detectedPRs, sessionSets, allTimeSets: [], editedSetId: 'set-5', newWeight: 60, newReps: 10, exercise, workoutId: 'w1',
+    });
+    expect(firstTimeAtWeight.editedPrs.some(p => p.type === 'most_reps_at_weight')).toBe(false);
     // set-5 now matches set-4's weight (60) with more reps (10 > 8) -> PR.
     expect(result.editedPrs.some(p => p.type === 'most_reps_at_weight')).toBe(true);
     expect(result.detectedPRs.some(p => p.setId === 'set-5')).toBe(true);
@@ -148,7 +152,8 @@ describe('L07-F2 contract 2: the screen wires edit/delete back into PR state', (
     // type and evidence class, and an edited warm-up is never judged.
     expect(window).toContain("const editedPrs = editPrHistory.length > 0 && editedType !== 'warmup'");
     // RE-POINTED (LOC-970): the same call, handed the reset floor the log uses.
-    expect(window).toContain('? detectSetRecords({ weight, actualReps, setType: editedType, evidenceClass: editedEvidenceClass }, editPrHistory, exercise, units, { floorMs: recordsFloorRef.current, celebratedOnly: true }) : [];');
+    // RE-POINTED (24 Dec 2026): and names its workout, so a most-reps record needs an earlier workout at that weight.
+    expect(window).toContain('? detectSetRecords({ weight, actualReps, setType: editedType, evidenceClass: editedEvidenceClass, workoutId: activeWorkout?.id }, editPrHistory, exercise, units, { floorMs: recordsFloorRef.current, celebratedOnly: true }) : [];');
   });
 
   test('editing mirrors the log-time first-lift exclusion (empty history never celebrates or joins the PR list)', () => {

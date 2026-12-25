@@ -41,7 +41,7 @@ import { deriveExerciseMetadata } from '../lib/exerciseMetadata';
 import { fuzzySearch, findCanonicalNameMatch } from '../lib/exerciseFuzzySearch';
 import { tierRank } from '../lib/exercise/canonicality';
 import { buildRecentAndFrequentIds, buildEmptyQuerySections, flattenSectionsForList } from '../lib/exercisePickerSections';
-import { prependPlanOptionalSection } from '../lib/exercisePickerSections';
+import { prependPlanOptionalSection, usageRank } from '../lib/exercisePickerSections';
 import useAppStore from '../store/useAppStore';
 import * as haptics from '../lib/haptics';
 import Button from './Button';
@@ -377,12 +377,16 @@ export default function ExercisePickerModal({
     // the full library still works.
     if (!isSwapAction && userId) {
       getRecentlyUsedExerciseIds(userId).then(setRecentIds).catch(() => setRecentIds([]));
-      // EL-20: frequency, from completed-session counts per exercise, for
-      // the empty-query "Recent" section (recentAndFrequentItems below).
-      // Best-effort, same fail-quiet posture as the recency read above.
-      getExerciseUsageStats(userId).then(setUsageStats).catch(() => setUsageStats([]));
     } else {
       setRecentIds([]);
+    }
+    // EL-20: frequency, from completed-session counts per exercise, for
+    // the empty-query "Recent" section (recentAndFrequentItems below) and,
+    // in both modes, the search order (usage below). Read once per open.
+    // Best-effort, same fail-quiet posture as the recency read above.
+    if (userId) {
+      getExerciseUsageStats(userId).then(setUsageStats).catch(() => setUsageStats([]));
+    } else {
       setUsageStats([]);
     }
     // C9 Work 2/7: this picker is the shared entry point for the workout
@@ -475,6 +479,9 @@ export default function ExercisePickerModal({
     [recentIds, usageStats],
   );
 
+  // The lifts this person logs come first among equal matches (order only).
+  const usage = useMemo(() => usageRank(usageStats), [usageStats]);
+
   // EL-20: for a non-empty query, the alias-aware six-tier ranked search
   // (exerciseFuzzySearch.js) - staples outrank specialists within a tier
   // via `getTier`. For an EMPTY query (add-mode only; swap mode stays a
@@ -490,6 +497,7 @@ export default function ExercisePickerModal({
       return fuzzySearch(base, query, e => e.name, {
         getAliases: e => e.aliases,
         getTier: e => tierRank(e.name),
+        getUsage: e => usage.get(String(e.id)) ?? 0,
       });
     }
     // D227 H8: an authored plan's optional exercise for this session, first.
@@ -497,7 +505,7 @@ export default function ExercisePickerModal({
       buildEmptyQuerySections({ base, recentAndFrequentIds, planExercises }), base, planOptional,
     );
     return flattenSectionsForList(sections);
-  }, [base, query, isSwapAction, recentAndFrequentIds, planExercises, planOptional]);
+  }, [base, query, isSwapAction, usage, recentAndFrequentIds, planExercises, planOptional]);
 
   // A new search or filter starts at the top of the results, so the best match is never above the fold.
   const listRef = useRef(null);

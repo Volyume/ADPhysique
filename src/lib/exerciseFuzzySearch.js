@@ -399,7 +399,9 @@ function matchTier(nq, queryTokens, entry, pairCache) {
  * `getText(item)` (the exercise name) and, via `options.getAliases`, its
  * search aliases. Returns only items that match at least one of the four
  * tiers above, best tier first; within a tier a fully literal match sorts
- * above a typo-recovered one, then `options.getTier` breaks ties (the
+ * above a typo-recovered one, then `options.getUsage` puts the lifts the
+ * person logs first (exercisePickerSections.usageRank: higher first; omitted,
+ * nothing moves), then `options.getTier` breaks ties (the
  * picker passes the real auto-generation tierRank so staples outrank
  * specialists; omitted, every item ties and the order is purely
  * alphabetical, same as before EL-20), then alphabetically; any remaining
@@ -414,6 +416,7 @@ export function fuzzySearch(items, query, getText, options = {}) {
   if (!q) return items;
   const getAliases = options.getAliases || (() => []);
   const getTier = options.getTier || (() => 0);
+  const getUsage = options.getUsage || (() => 0);
   const nq = normaliseExerciseName(q);
   const queryTokens = tokenize(q);
   const index = getIndex(items, getText, getAliases);
@@ -432,6 +435,8 @@ export function fuzzySearch(items, query, getText, options = {}) {
     .sort((a, b) => {
       if (a.tier !== b.tier) return a.tier - b.tier;
       if (a.literal !== b.literal) return a.literal ? -1 : 1;
+      const usage = getUsage(b.entry.item) - getUsage(a.entry.item);
+      if (usage) return usage;
       const tierRankA = getTier(a.entry.item);
       const tierRankB = getTier(b.entry.item);
       if (tierRankA !== tierRankB) return tierRankA - tierRankB;

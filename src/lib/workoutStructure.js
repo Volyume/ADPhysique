@@ -46,13 +46,77 @@ export function routineBaseline(rows, { ignoreRowIds = [] } = {}) {
 }
 
 /**
+ * How many sets the app served on each routine row, before the lifter's own Add
+ * set or Remove set: the count the logger opens an exercise with (the week's
+ * allocation, else the routine's; a session adjustment; the readiness trim, the
+ * lower of the two). The logger's `adjustedSetCount` is the same sum for the
+ * exercise on screen. A swap made part-way (`_ownSets`) carries its own counts,
+ * so its row was served what its joined slots hold together.
+ *
+ * @param {object} input
+ * @param {Array} input.slots the workout's slots, one per routine row (joinSwappedSlots output)
+ * @param {Array} [input.liveSlots] the slots before that join
+ * @param {?Record<string, number>} [input.allocation] this week's sets, by exercise id
+ * @param {?Array} [input.sessionAdjustments]
+ * @param {?function(number): number} [input.ease] the readiness trim in force (null when none, or dismissed)
+ * @returns {Record<string, number>} by routine row id; a row with no known count is left out
+ */
+export function servedSetCounts({
+  slots, liveSlots = slots, allocation = null, sessionAdjustments = null, ease = null,
+}) {
+  const live = Array.isArray(liveSlots) ? liveSlots : [];
+  const out = {};
+  for (const slot of Array.isArray(slots) ? slots : []) {
+    const rowId = slot?.routineExercise?.id ?? null;
+    const exerciseId = slot?.exercise?.id;
+    if (rowId == null || exerciseId == null) continue;
+    let count = null;
+    if (slot._ownSets) {
+      if (slot._swappedFrom != null) {
+        count = Number(slot.routineExercise.recommendedSets) || 0;
+        const seen = new Set();
+        for (let from = slot._swappedFrom; from != null && !seen.has(from);) {
+          seen.add(from);
+          const id = from;
+          const prev = live.find((e) => e?.routineExercise?.id === id);
+          count += Number(prev?.routineExercise?.recommendedSets) || 0;
+          from = prev?._swappedFrom ?? null;
+        }
+      }
+    } else {
+      const planned = allocation?.[exerciseId] ?? slot.routineExercise.recommendedSets;
+      const adj = (sessionAdjustments ?? []).find((a) => a.exerciseId === exerciseId && !a.reverted);
+      count = adj && adj.setDelta !== 0 ? adj.adjustedSets : planned;
+      const eased = ease ? ease(planned) : null;
+      if (Number.isFinite(eased)) count = Number.isFinite(count) ? Math.min(count, eased) : eased;
+    }
+    if (Number.isFinite(count) && count > 0) out[rowId] = count;
+  }
+  return out;
+}
+
+/**
+ * The routine's count after the lifter's own change. Only what moved the count
+ * AWAY from the routine is theirs: where the app served fewer sets, an added set
+ * first gives those back, and where it served more, a removed set first takes
+ * those off.
+ */
+function ownCountAfter(own, delta, servedCount) {
+  const shown = (servedCount ?? own) + delta;
+  if (servedCount < own && delta > 0) return Math.max(own, shown);
+  if (servedCount > own && delta < 0) return Math.max(1, Math.min(own, shown));
+  return Math.max(1, own + delta);
+}
+
+/**
  * The finished workout's structure.
  *
  * Set count is the routine's own count plus what the lifter did to it: Add set
  * and Remove set (`adjustments`, by exercise id), and working sets logged past
  * the result. The served target (readiness, deload and weekly allocation move
- * it on their own) is never used, and logging fewer sets than planned is not a
- * change. An exercise added in the workout takes the working sets logged on it,
+ * it on their own) is never a change by itself: it only tells how much of an
+ * Add set or Remove set put the routine's own count back (ownCountAfter).
+ * Logging fewer sets than planned is not a change. An exercise added in the workout takes the working sets logged on it,
  * or the default target when none were.
  *
  * @param {object} input
@@ -60,12 +124,13 @@ export function routineBaseline(rows, { ignoreRowIds = [] } = {}) {
  * @param {Array<{rowId: *, exerciseId: *, sets: number}>} input.baseline routineBaseline output (to find a slot's own count)
  * @param {Record<string, number>} [input.workingLogged] working sets logged, by exercise id
  * @param {Record<string, number>} [input.adjustments] Add set / Remove set, by exercise id
+ * @param {Record<string, number>} [input.servedSets] sets the app served, by routine row id (servedSetCounts); absent = the routine's own
  * @param {Record<string, {warmupSets: number, setTypes: string[]}>} [input.layout] by exercise id
  * @param {Iterable<string>} [input.ignoreRowIds]
  * @param {number} [input.defaultSets]
  */
 export function finishedStructure({
-  slots, baseline = [], workingLogged = {}, adjustments = {}, layout = null, ignoreRowIds = [], defaultSets = 3,
+  slots, baseline = [], workingLogged = {}, adjustments = {}, servedSets = {}, layout = null, ignoreRowIds = [], defaultSets = 3,
 }) {
   const skip = new Set(ignoreRowIds);
   const baseByRow = new Map(baseline.map((b) => [b.rowId, b]));
@@ -81,7 +146,7 @@ export function finishedStructure({
     const delta = Number(adjustments[exerciseId]) || 0;
     const own = rowId != null ? baseByRow.get(rowId) : null;
     let sets;
-    if (own) sets = Math.max(1, own.sets + delta);
+    if (own) sets = ownCountAfter(own.sets, delta, servedSets[rowId]);
     else sets = logged > 0 ? logged : Math.max(1, defaultSets + delta);
     if (own && logged > sets) sets = logged;
     const entry = { rowId: own ? rowId : null, exerciseId, sets };
