@@ -2,16 +2,20 @@
  * CoachWords: one of the coach's own texts, as the coach's words (founder 25 Dec 2026). Plain body text in the screen's
  * primary style: no card, border, heading, icon or mark.
  *
- * Its place is exactly `lines` lines of that style at the person's text size, worked out from the line height, never from
- * a hidden paragraph. The checking lines, the words and the engine's own sentence are drawn inside it from the top, so none
- * of them moves anything on the screen. Words that need more lines than the place has are not shown at all: the engine's
- * sentence stands in, itself held to the same lines (where there is none, the place stays empty).
+ * While it is `waiting` its place is exactly `lines` lines of that style at the person's text size, worked out from the
+ * line height, never from a hidden paragraph, so the checking lines and arriving words move nothing on the screen. Once the
+ * outcome is known the place slides once to the height of what is shown (at once under reduced motion); one that never
+ * waited is that height from its first frame (the owner, 25 Dec 2026: a short sentence left a large gap). Words that need
+ * more than `lines` lines are not shown at all: the engine's sentence stands in, itself held to the same lines.
  */
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import CheckingLines from './CheckingLines';
 import Type from './Type';
 import { designRoleSize } from '../styles/designRole';
+import { motion } from '../styles/theme';
+import useAppStore from '../store/useAppStore';
 import { timesSign } from '../lib/displayFormat';
 
 /** The height of a place of `lines` lines at this text size, scaled no further than the text itself is. */
@@ -22,17 +26,45 @@ export function coachWordsHeight(lines, fontScale) {
 
 /**
  * @param {{ words?: string|null, checking?: { lines: string[] }|null, engine?: string|null, exists?: boolean,
- *   lines: number, testID?: string }} props exists: there is a place even before there is anything to put in it;
- *   engine: the engine's own sentence, shown when the words did not come in time or do not fit
+ *   waiting?: boolean, lines: number, testID?: string }} props exists: there is a place even before there is anything to
+ *   put in it; waiting: what it will show is not yet known; engine: the engine's own sentence, shown when the words did not
+ *   come in time or do not fit
  */
-export default function CoachWords({ words, checking = null, engine = null, exists = false, lines, testID }) {
+export default function CoachWords({
+  words, checking = null, engine = null, exists = false, waiting = false, lines, testID,
+}) {
   const { fontScale } = useWindowDimensions();
+  const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion) === true;
+  const reserved = coachWordsHeight(lines, fontScale);
   // How many lines the words last measured took, and at what text size.
   const [measured, setMeasured] = useState(null);
-  if (!exists && !words) return null;
   const mark = `${fontScale}|${words}`;
   const known = words && measured?.mark === mark ? measured.count : null;
   const tooLong = known != null && known > lines;
+
+  // Whether this visit ever held the place open: only then is there anything to slide from.
+  const waited = useRef(false);
+  if (waiting && (exists || words)) waited.current = true;
+  // Arrived words are held for too, until their lines are counted, so the place moves once.
+  const holding = waiting || (waited.current && !!words && known == null);
+  const sliding = waited.current && !holding && !reduceMotion;
+
+  const height = useSharedValue(reserved);
+  const measuredHeight = useRef(null);
+  const target = useRef(null);
+  const slideTo = useCallback((next) => {
+    if (next == null || target.current === next) return;
+    target.current = next;
+    height.value = withTiming(next, { duration: motion.state, easing: Easing.bezier(...motion.easeStandard) });
+  }, [height]);
+  useEffect(() => { if (sliding) slideTo(measuredHeight.current); }, [sliding, slideTo]);
+  const slide = useAnimatedStyle(() => ({ height: height.value }));
+  const onContentLayout = (e) => {
+    measuredHeight.current = e.nativeEvent.layout.height;
+    if (sliding) slideTo(measuredHeight.current);
+  };
+
+  if (!exists && !words) return null;
 
   let content = null;
   if (words && !tooLong) {
@@ -54,9 +86,12 @@ export default function CoachWords({ words, checking = null, engine = null, exis
   }
   return (
     <View testID={testID}>
-      <View style={[styles.place, { height: coachWordsHeight(lines, fontScale) }]} testID="coach-words-place">
-        {content}
-      </View>
+      <Animated.View
+        style={[styles.place, holding ? { height: reserved } : { maxHeight: reserved }, sliding ? slide : null]}
+        testID="coach-words-place"
+      >
+        <View onLayout={onContentLayout}>{content}</View>
+      </Animated.View>
     </View>
   );
 }

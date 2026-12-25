@@ -1,7 +1,7 @@
 /**
  * useCoachText: what to draw for one of the coach's own texts (founder 25 Dec 2026). Whether there is a place for it is
- * decided once, before the screen's content is first drawn, and never again for that visit, so nothing on the screen
- * moves when words arrive, fail or run late:
+ * decided once, before the screen's content is first drawn, and never again for that visit. While `waiting` the place is
+ * held at its full height; once the outcome is known CoachWords closes it to what is shown:
  *   - a screen with a loading state (`waits`) keeps it while `pending`, a read of this phone only;
  *   - a screen without one has a place only if memory already says so (peekCoachSlot: an earlier read in this run, or
  *     what was preloaded); otherwise the text shows from the next open. On the workout just finished (`justFinished`) the
@@ -31,7 +31,7 @@ const reducedMotion = () => useAppStore.getState?.()?.accessibility?.reduceMotio
  * @param {{ ready?: boolean, waits?: boolean, closed?: boolean, keptOnly?: boolean, send?: boolean,
  *   justFinished?: boolean, hasSets?: boolean }} [opts] hasSets: that workout has logged sets
  *   ready: the screen's own content can be drawn; closed: the screen knows nothing may be shown; send: false to read only
- * @returns {{ pending: boolean, exists: boolean, words: string|null, checking: { lines: string[] }|null,
+ * @returns {{ pending: boolean, waiting?: boolean, exists: boolean, words: string|null, checking: { lines: string[] }|null,
  *   engine: string|null }}
  */
 export default function useCoachText(enabled, about, {
@@ -114,11 +114,11 @@ export default function useCoachText(enabled, about, {
     return { ...NOTHING, pending, words };
   }
   const place = { ...NOTHING, pending, exists: true };
-  if (!looked) return place;
+  if (!looked) return { ...place, waiting: true };
   if (!state.slot) return { ...NOTHING, pending }; // closed since it was remembered
   // The engine's sentence goes with the words: CoachWords shows it instead when they do not fit their place.
   if (state.slot.words) return { ...place, words: state.slot.words, engine: state.slot.headline };
   if (state.words) return { ...place, words: state.words, engine: state.slot.headline };
   if (state.late || state.slot.spent) return { ...place, engine: state.slot.headline };
-  return state.lines ? { ...place, checking: { lines: state.lines } } : place;
+  return { ...place, waiting: true, checking: state.lines ? { lines: state.lines } : null };
 }

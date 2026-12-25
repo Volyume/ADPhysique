@@ -382,8 +382,12 @@ describe('the place held for the coach\'s own text', () => {
     shot(tree);
 
     expect(places).toEqual([CHECKING.sets, WORDS, ENGINE, ENGINE, ENGINE]);
-    expect(new Set(shots).size).toBe(1);
-    expect(shots[0]).toContain(`"height":${coachWordsHeight(5, Dimensions.get('window').fontScale)}`);
+    // Re-pinned 25 Dec 2026: the full height is held only while waiting. A short sentence left a large gap, so once the
+    // outcome is known the place takes the height of what is shown (CoachWords.height.test.js).
+    const held = `"height":${coachWordsHeight(5, Dimensions.get('window').fontScale)}`;
+    expect(shots[0]).toContain(held);
+    expect(new Set(shots.slice(2)).size).toBe(1);
+    expect(shots[2]).not.toContain(held);
   });
 
   test('five lines of the screen\'s body text, scaled with the text and no further than the text itself is', () => {
@@ -409,7 +413,7 @@ describe('the place held for the coach\'s own text', () => {
     expect(JSON.stringify(layoutOf(tree.toJSON()))).toBe(before);
   });
 
-  test('reduced motion: no lines, the same place, then the words or the engine\'s sentence', async () => {
+  test('reduced motion: no lines, the place held while waiting, then the words or the engine\'s sentence', async () => {
     useAppStore.getState().accessibility.reduceMotion = true;
     const call = fresh();
     const tree = await open();
@@ -418,7 +422,10 @@ describe('the place held for the coach\'s own text', () => {
     await act(async () => { call.done(null); });
     await flush();
     expect(inPlace(tree)).toBe(ENGINE);
-    expect(JSON.stringify(layoutOf(tree.toJSON()))).toBe(empty);
+    // Re-pinned 25 Dec 2026: the held height goes at once when the outcome is known (it was kept, leaving a gap).
+    const held = `"height":${coachWordsHeight(5, Dimensions.get('window').fontScale)}`;
+    expect(empty).toContain(held);
+    expect(JSON.stringify(layoutOf(tree.toJSON()))).not.toContain(held);
   });
 
   test('a screen with a loading state keeps it until the place is decided, and never longer than the limit', async () => {
@@ -479,5 +486,81 @@ describe('the place held for the coach\'s own text', () => {
     const tree = await open({ enabled: false });
     expect(mockOpenText).not.toHaveBeenCalled();
     expect(JSON.stringify(tree.toJSON())).not.toContain('coach-words-place');
+  });
+});
+
+// The height of that place (25 Dec 2026): held at its full lines only while waiting; once the outcome is known it slides
+// to what is shown, snaps under reduced motion, and one that never waited is natural from the first frame. The shared
+// reanimated mock drops animated styles, so the slide is read from the timing it starts.
+describe('the height of the coach\'s place', () => {
+  const ENGINE = 'Bench Press: your coach kept the weight.';
+  const WORDS = 'Your coach is holding the Bench Press while your reps build.';
+  const full = () => coachWordsHeight(6, Dimensions.get('window').fontScale);
+  const WAITING = { exists: true, waiting: true, lines: 6 };
+  const SETTLED = { exists: true, engine: ENGINE, lines: 6 };
+  let timing;
+
+  beforeEach(() => {
+    useAppStore.getState().accessibility.reduceMotion = false;
+    timing = jest.spyOn(require('react-native-reanimated'), 'withTiming');
+  });
+  afterEach(() => { timing.mockRestore(); useAppStore.getState().accessibility.reduceMotion = true; });
+
+  const heldAt = (tree) => Object.assign({}, ...[tree.root.find((n) => n.props.testID === 'coach-words-place' && typeof n.type === 'string').props.style].flat(Infinity).filter(Boolean)).height;
+  const layout = async (tree, height) => act(async () => {
+    tree.root.find((n) => typeof n.type === 'string' && n.props.onLayout).props.onLayout({ nativeEvent: { layout: { height } } });
+  });
+  const draw = async (props) => {
+    let tree;
+    await act(async () => { tree = create(<CoachWords {...props} />); });
+    const update = (next) => act(async () => { tree.update(<CoachWords {...next} />); });
+    return { tree, update };
+  };
+
+  test('waiting holds the whole place, whatever is in it', async () => {
+    const { tree } = await draw(WAITING);
+    await layout(tree, 0);
+    expect(heldAt(tree)).toBe(full());
+    expect(timing).not.toHaveBeenCalled();
+  });
+
+  test('a short sentence once settled: the hold goes and it slides to its own height', async () => {
+    const { tree, update } = await draw({ ...WAITING, checking: { lines: ['One', 'Two'] } });
+    await layout(tree, 40);
+    await update(SETTLED);
+    await layout(tree, 24);
+    expect(heldAt(tree)).toBeUndefined();
+    expect(timing).toHaveBeenLastCalledWith(24, expect.objectContaining({ duration: 200 }));
+  });
+
+  test('arrived words keep the place until their lines are counted, then it moves once', async () => {
+    const { tree, update } = await draw(WAITING);
+    await update({ exists: true, words: WORDS, lines: 6 });
+    await layout(tree, 48);
+    expect(heldAt(tree)).toBe(full());
+    expect(timing).not.toHaveBeenCalled();
+    await act(async () => {
+      tree.root.find((n) => typeof n.type === 'string' && n.props.onTextLayout).props.onTextLayout({ nativeEvent: { lines: [{}, {}] } });
+    });
+    expect(heldAt(tree)).toBeUndefined();
+    expect(timing).toHaveBeenCalledTimes(1);
+    expect(timing).toHaveBeenLastCalledWith(48, expect.anything());
+  });
+
+  test.each([['the engine\'s sentence', SETTLED], ['kept words', { words: WORDS, lines: 3 }]])('never waited, %s: natural from the first frame', async (_name, props) => {
+    const { tree } = await draw(props);
+    await layout(tree, 24);
+    expect(heldAt(tree)).toBeUndefined();
+    expect(timing).not.toHaveBeenCalled();
+  });
+
+  test('reduced motion: waiting holds, then it snaps to natural with no animation', async () => {
+    useAppStore.getState().accessibility.reduceMotion = true;
+    const { tree, update } = await draw(WAITING);
+    expect(heldAt(tree)).toBe(full());
+    await update(SETTLED);
+    await layout(tree, 24);
+    expect(heldAt(tree)).toBeUndefined();
+    expect(timing).not.toHaveBeenCalled();
   });
 });
