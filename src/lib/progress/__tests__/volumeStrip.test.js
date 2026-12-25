@@ -94,7 +94,7 @@ describe('N sets logged: working-set rows in the Monday week so far, never the c
     const s = strip(rows('press', 1));
     expect(s.loggedSets).toBe(1);
     expect(s.line).toMatch(/^This week so far: 1 set logged across 3 muscles/);
-    expect(strip(rows('bench', 1)).line).toMatch(/^This week so far: 1 set logged across 1 muscle · /);
+    expect(strip(rows('bench', 1)).line).toMatch(/^This week so far: 1 set logged across 1 muscle$/);
   });
 
   test('warm-ups, explosive sets and last Sunday never count; Monday morning does', () => {
@@ -137,14 +137,14 @@ describe('N below maintenance: the heatmap\'s first group, by construction', () 
     expect(s.loggedSets).toBe(34);
     expect(s.musclesWorked).toBe(3);
     expect(s.under).toBe(1);
-    expect(s.line).toBe('This week so far: 34 sets logged across 3 muscles · 1 muscles with too few sets');
+    expect(s.line).toBe('This week so far: 34 sets logged across 3 muscles');
   });
 
   test('a plan-programmed muscle with no sets yet counts; one the plan does not programme and has no sets never does', () => {
     const planTrained = new Set(['chest', 'back', 'quads', 'biceps']);
     expect(strip(sets, { planTrained }).under).toBe(2); // chest + biceps (no sets, programmed)
     // front_delts, calves and the rest have no sets and are not programmed: uncounted.
-    expect(strip(sets, { planTrained }).line).toContain('· 2 muscles with too few sets');
+    expect(strip(sets, { planTrained }).line).toBe('This week so far: 34 sets logged across 3 muscles');
   });
 
   test('a trained muscle below maintenance counts even when the plan does not programme it (lead ruling, D214 addendum 3)', () => {
@@ -152,10 +152,10 @@ describe('N below maintenance: the heatmap\'s first group, by construction', () 
     expect(strip(sets, { planTrained }).under).toBe(2); // chest (trained, below) + biceps (programmed, no sets)
   });
 
-  test('none below: "no muscle with too few sets", never "0 below"', () => {
+  test('none below: the line is the facts alone', () => {
     const s = strip([...rows('row', 12)]);
     expect(s.under).toBe(0);
-    expect(s.line).toBe('This week so far: 12 sets logged across 1 muscle · no muscle with too few sets');
+    expect(s.line).toBe('This week so far: 12 sets logged across 1 muscle');
   });
 
   test('the count equals the number of muscles whose heatmap group is the first one, over every muscle', () => {
@@ -276,7 +276,7 @@ describe('a recovery week: no count, no verdict (PR-14)', () => {
   });
 
   test('the spoken line never reads the middle dot', () => {
-    expect(strip(sets).spoken).toBe('This week so far: 34 sets logged across 3 muscles, 1 muscles with too few sets');
+    expect(strip(sets).spoken).toBe('This week so far: 34 sets logged across 3 muscles');
     expect(strip(sets).spoken).not.toContain('·');
   });
 });
@@ -355,10 +355,9 @@ describe('the module is pure, shares the one definition and never instructs', ()
       + 'A set counts once for the muscle it works most and half for each muscle that helps, so the muscle figures add up to more than the sets you logged. '
       + 'A muscle is read against these bands:\n'
       + `${volumeGroupLines()}\n\n`
-      + 'A muscle your plan trains reads as too few to hold size until its first set. '
       + volumeToneLine(),
     );
-    Object.values(VOLUME_BAND_LABELS).forEach((label) => expect(STRIP_TOOLTIP).toContain(label));
+    Object.values(VOLUME_BAND_LABELS).filter(Boolean).forEach((label) => expect(STRIP_TOOLTIP).toContain(label));
     Object.values(VOLUME_TONE_LABELS).forEach((word) => expect(STRIP_TOOLTIP).toContain(word));
     expect(STRIP_TOOLTIP).toContain('Very high (over 42)');
     expect(STRIP_TOOLTIP).not.toMatch(/stud(y|ies)|research/i);

@@ -76,7 +76,8 @@ describe('the wording table', () => {
           expect(line).not.toMatch(/—/);
           expect(line).toMatch(/\.$/);
         }
-        expect(v.line.length).toBeGreaterThan(10);
+        // Owner ruling 25 Dec 2026: the lowest band has no sentence.
+        if (w < 2) expect(v.line).toBe(''); else expect(v.line.length).toBeGreaterThan(10);
       }
     }
   });

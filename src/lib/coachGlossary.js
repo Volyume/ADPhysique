@@ -46,7 +46,7 @@ export const GLOSSARY = {
   // legend's (i). It says what the figure counts (sets, this week so far or a
   // weekly average over 2 or 4 weeks) and what the four colours are.
   volumeHeatmapBands:
-    'How many sets you have done for a muscle, this week so far or as a weekly average over 2 or 4 weeks.\n\nUnder 2 sets a week is too few to hold a muscle\'s size. 2 to 6 holds it, and 6 to 10 holds it with some growth. 10 to 20 is the usual range for growth. 20 to 30 is the higher range, for a muscle you picked to bring up. 30 to 42 is close to the upper limit, and past 42 extra sets are more than needed.\n\nA muscle you picked as a focus in your plan is read against the higher range. Each row\u2019s bar runs from 2 to 42 sets and marks the range your plan aims at.',
+    'How many sets you have done for a muscle, this week so far or as a weekly average over 2 or 4 weeks.\n\n2 to 6 sets a week holds a muscle\'s size, and 6 to 10 holds it with some growth. 10 to 20 is the usual range for growth. 20 to 30 is the higher range, for a muscle you picked to bring up. 30 to 42 is close to the upper limit, and past 42 extra sets are more than needed.\n\nA muscle you picked as a focus in your plan is read against the higher range. Each row\u2019s bar runs from 2 to 42 sets and marks the range your plan aims at.',
   repRegression:
     'Your average reps for a lift have trended down over recent weeks.',
   adaptiveTdee:

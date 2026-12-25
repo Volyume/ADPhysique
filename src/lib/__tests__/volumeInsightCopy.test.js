@@ -44,7 +44,7 @@ describe('getVolumeInsight', () => {
       for (const n of [0, 4, 8, 14, 24, 35, 50]) {
         const judgement = judgeWeek({ muscle: 'chest', sets: n, role });
         const line = getVolumeInsight(judgement);
-        expect(line).not.toContain(judgement.label);
+        if (judgement.label) expect(line).not.toContain(judgement.label); // the lowest band has no word
         expect(line).not.toMatch(NEVER);
         expect(line).not.toMatch(/\b(\w+)\s+\1\b/i);
       }
@@ -54,7 +54,7 @@ describe('getVolumeInsight', () => {
   test('the band word is still the judgement\'s own, said once by the status', () => {
     const words = [0, 4, 8, 14, 24, 35, 50].map((n) => judgeWeek({ muscle: 'chest', sets: n, role: 'standard' }).label);
     expect(words).toEqual([
-      'Too few to hold size',
+      '',
       'Holds your size',
       'Holds your size, some growth',
       'Usual range for growth',
@@ -98,6 +98,8 @@ describe('getVolumeWhy', () => {
     for (const role of ['focus', 'raised', 'standard', 'maintenance']) {
       for (const sets of [0, 3, 8, 14, 22, 27, 33, 44, 70]) {
         const why = getVolumeWhy(judgeWeek({ muscle: 'quads', sets, role, target: 12 }));
+        // The lowest band has nothing to say (owner ruling 25 Dec 2026), so there is no explanation to check.
+        if (why === null) { expect(sets).toBeLessThan(2); continue; }
         expect(why).not.toMatch(NEVER);
         expect(why).not.toContain('—');
       }

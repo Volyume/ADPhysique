@@ -381,7 +381,7 @@ function diagramSummaryLabel(volumeByMuscle, recoveryByMuscle, neutralVolume = f
     : 'Body diagram, front and back views, colour-coded by weekly training volume. ';
   return lead
     + `${withVolume} of ${total} muscles have logged sets this window. `
-    + 'The muscle list below has the full detail for each one.';
+    + 'The muscle list below has the detail.';
 }
 
 // Small solid triangle: up for a division-elevated muscle (ink, `textPrimary`),

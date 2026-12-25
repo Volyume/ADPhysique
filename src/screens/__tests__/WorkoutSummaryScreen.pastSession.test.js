@@ -495,6 +495,26 @@ describe('F-212: the volume card prints the status once and repeats no word', ()
   });
 });
 
+// Owner ruling 25 Dec 2026: a muscle in the lowest weekly band has no row on the volume card.
+describe('the volume card leaves out the lowest band', () => {
+  test('a one-set muscle is omitted and the others stay', async () => {
+    const sets = [0, 1, 2, 3].map((i) => setRow(`b${i}`, 'bench', 10 + i));
+    setUp({ sets: [...sets, setRow('p1', 'plank', 20, { weight: 0, actualReps: 45 })] });
+    const { tree } = await renderScreen(pastParams());
+    expect(headingText(tree)).toContain("That week's volume");
+    expect(lines(tree)).toContain('Chest');
+    expect(lines(tree)).not.toContain('Abs');
+  });
+
+  test('when every muscle is in the lowest band the card is not drawn', async () => {
+    setUp({ sets: [setRow('b0', 'bench', 1), setRow('p1', 'plank', 2, { weight: 0, actualReps: 45 })] });
+    const { tree } = await renderScreen(pastParams());
+    expect(headingText(tree)).not.toContain("That week's volume");
+    expect(lines(tree)).not.toContain('Chest');
+    expect(byLabel(tree, 'Why this status?')).toHaveLength(0);
+  });
+});
+
 describe('the fresh finish', () => {
   const fresh = (extra = {}) => ({
     workoutId: 'w1',

@@ -4,7 +4,7 @@
  * `docs/audit/progress-recovery-consistency-audit-2026-10-01/00-AUDIT-AND-PLAN.md`
  * section 7.1 item 2, line 3 and the strip).
  *
- *   This week so far: 42 sets logged across 12 muscles · 2 below maintenance
+ *   This week so far: 42 sets logged across 12 muscles
  *   [ a segmented bar in four tones ]
  *   Low · Steady · Growing · Very high
  *
@@ -24,8 +24,8 @@
  *     in the Monday-anchored week so far, a compound set counted once, never
  *     the per-muscle credits summed (VH-16);
  *   - "across M muscles" is the listed muscles with any credit that week;
- *   - "N below maintenance" counts the listed muscles whose `bandGroupFor`
- *     group is `below_maintenance`, which is the heatmap's first group by
+ *   - `under` (never printed: owner ruling 25 Dec 2026) counts the listed
+ *     muscles whose `bandGroupFor` group is `below_maintenance`, which is the heatmap's first group by
  *     construction: a muscle with sets this week below the maintenance band
  *     (whether or not the plan programmes it), or a muscle the active plan
  *     programmes with planned sets above zero and no sets yet. A muscle with no
@@ -67,7 +67,7 @@ export const RECOVERY_WEEK_LINE = 'Recovery week: sets are planned lower this we
 
 // The (i) behind the strip: what the count counts (and the credit rule behind
 // it, the sentence the Volume heatmap's (i) carries too), what the bands are,
-// why the count can include a muscle with no sets yet, and which groups the
+// and which groups the
 // middle tone folds (rule 5: explain on tap). It describes, never advises.
 const STRIP_OPENING = 'This week so far counts the sets you have logged since Monday.\n\n';
 const STRIP_CREDIT_SENTENCE = 'A set counts once for the muscle it works most and half for each muscle that helps, so the muscle figures add up to more than the sets you logged. ';
@@ -77,7 +77,6 @@ export const STRIP_TOOLTIP = STRIP_OPENING
   + STRIP_CREDIT_SENTENCE
   + 'A muscle is read against these bands:\n'
   + `${volumeGroupLines()}\n\n`
-  + 'A muscle your plan trains reads as too few to hold size until its first set. '
   + volumeToneLine();
 
 /**
@@ -158,20 +157,16 @@ export function isStripRecoveryWeek({ position = null, currentMesoWeek = null } 
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-function underClause(under) {
-  return under === 0 ? 'no muscle with too few sets' : `${under} muscles with too few sets`;
-}
-
 /**
  * @typedef {object} VolumeStrip
  * @property {boolean} hasSetsThisWeek - at least one logged working-set row since Monday
  * @property {number} loggedSets - logged working-set rows this week (a compound set counts once)
  * @property {number} musclesWorked - listed muscles with any credit this week
- * @property {number|null} under - muscles whose group is "Below maintenance"; null in a recovery week
+ * @property {number|null} under - muscles in the lowest band (data only, never printed); null in a recovery week
  * @property {boolean} recoveryWeek - the planned recovery week: no verdict, no under count
  * @property {Array<{ muscle: string, sets: number, tone: string }>} segments - one per muscle with
  *   credit, widest first; `sets` is the credit (the bar's width), `tone` a STRIP_TONE value
- * @property {string} line - "This week so far: 42 sets logged across 12 muscles · 2 below maintenance"
+ * @property {string} line - "This week so far: 42 sets logged across 12 muscles"
  * @property {string|null} recoveryLine - RECOVERY_WEEK_LINE in a recovery week, else null
  * @property {string} spoken - the line (and the recovery sentence) as one spoken sentence
  */
@@ -222,8 +217,8 @@ export function buildVolumeStrip({
     spokenLine = line;
   } else {
     const facts = `This week so far: ${plural(loggedSets, 'set', 'sets')} logged across ${plural(musclesWorked, 'muscle', 'muscles')}`;
-    line = recoveryWeek ? facts : `${facts} · ${underClause(under)}`;
-    spokenLine = recoveryWeek ? facts : `${facts}, ${underClause(under)}`;
+    line = facts;
+    spokenLine = facts;
   }
   const recoveryLine = recoveryWeek ? RECOVERY_WEEK_LINE : null;
   return {

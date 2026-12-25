@@ -26,7 +26,7 @@ const path = require('path');
 
 const { volumeGroupLines, volumeToneLine, VOLUME_BAND_LABELS, VOLUME_TONE_LABELS } = require('../../lib/volumeBandLabels');
 const SRC = fs.readFileSync(path.resolve(__dirname, '..', 'WorkoutSummaryScreen.js'), 'utf8');
-const SECTION = SRC.slice(SRC.indexOf('musclesWorked.length > 0 && ('), SRC.indexOf('COMP-005 + D2: block-end recap'));
+const SECTION = SRC.slice(SRC.indexOf('musclesListed.length > 0 && ('), SRC.indexOf('COMP-005 + D2: block-end recap'));
 const code = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 
 describe('the band words come from the one judgement', () => {
@@ -49,7 +49,7 @@ describe('the band words come from the one judgement', () => {
     expect(SECTION).toContain('${volumeGroupLines()}');
     expect(SECTION).toContain('${volumeToneLine()}');
     const lines = volumeGroupLines();
-    for (const band of Object.values(VOLUME_BAND_LABELS)) expect(lines).toContain(`${band}: `);
+    for (const band of Object.values(VOLUME_BAND_LABELS).filter(Boolean)) expect(lines).toContain(`${band}: `);
     expect(lines).toContain('Holds your size, some growth: 6 to 10 sets');
     expect(lines).toContain('More than needed: over 42 sets');
     expect(lines).toContain('Higher range for a focus: 20 to 30 sets, for a muscle you picked to bring up in your plan');

@@ -24,7 +24,7 @@ const { GROUP_ORDER, toneForGroup } = require('../../lib/volumeJudgement');
 
 describe('F-431 one vocabulary: the header starts with the legend\'s word', () => {
   test('every group heading is "<legend word>: <band word>", in the figure legend\'s own tone', () => {
-    for (const group of GROUP_ORDER) {
+    for (const group of GROUP_ORDER.filter((g) => g !== 'below_maintenance')) {
       const heading = volumeGroupHeading(group);
       const toneWord = VOLUME_TONE_LABELS[toneForGroup(group)];
       expect(heading.startsWith(`${toneWord}: `)).toBe(true);
@@ -35,7 +35,7 @@ describe('F-431 one vocabulary: the header starts with the legend\'s word', () =
 
   test('examples', () => {
     expect(volumeGroupHeading('maintenance')).toBe('Steady: holds your size');
-    expect(volumeGroupHeading('below_maintenance')).toBe('Low: too few to hold size');
+    expect(volumeGroupHeading('below_maintenance')).toBe(''); // the lowest band is never headed
     expect(volumeGroupHeading('beyond_studied')).toBe('Very high: more than needed');
     expect(volumeGroupHeading('not_a_group', 'x')).toBe('x');
   });

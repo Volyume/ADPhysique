@@ -140,6 +140,15 @@ describe("the check-in review, the founder's 27 biceps sets", () => {
     expect(t).not.toContain('Nothing to flag this week. Your training is looking nicely balanced.');
   });
 
+  // Owner ruling 25 Dec 2026: the lowest band is in neither list, and a card with nothing left is not drawn.
+  test('one biceps set: no volume card and no line about biceps under what stood out', async () => {
+    database.getCompletedWorkoutSets.mockImplementation(() => Promise.resolve(curlSets(1)));
+    const t = texts(await mount());
+    expect(t).not.toContain('Volume this week');
+    expect(t.join(' | ')).not.toContain('Biceps ·');
+    expect(t).toContain('Nothing to flag this week. Your training is looking nicely balanced.');
+  });
+
   test('the deload check is handed the plan roles, so a focus muscle is never counted as over', async () => {
     getPlanRoles.mockResolvedValue({ biceps: 'focus' });
     const spy = jest.spyOn(algorithms, 'buildLast4WeekDeloadBuckets');

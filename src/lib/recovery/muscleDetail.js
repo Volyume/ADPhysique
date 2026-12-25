@@ -46,6 +46,7 @@ import {
 } from '../algorithms';
 import { volumeWindowBounds } from '../volumeWindow';
 import { judgeWeek, rangeBarFor } from '../volumeJudgement';
+import { isListedGroup } from '../volumeBandLabels';
 import {
   ROLE, normaliseRole, roleLine, countedLine, formatSets, sessionVolumeFlag,
 } from '../plan/bands';
@@ -258,7 +259,8 @@ export function muscleDetailRows({
     rows.push({ label: 'This week so far', value: 'No sets yet.' });
   } else {
     rows.push({ label: 'This week so far', value: countedLine(week.direct, week.indirect) });
-    rows.push({ label: 'Band', value: judgement.line });
+    // The lowest band has no words, so it draws no row (volumeBandLabels.isListedGroup).
+    if (isListedGroup(judgement.group)) rows.push({ label: 'Band', value: judgement.line });
     const cap = focusLike ? PER_SESSION.focusFractionalCap : PER_SESSION.fractionalCap;
     rows.push({
       label: 'Most in one workout',
@@ -392,7 +394,8 @@ export function weekPanel({ muscle, role, week = null } = {}) {
     unit: `${setsWord(week.credit)} this week`,
     mainText: `${formatSets(direct)} as the main muscle worked`,
     helperText: `${formatSets(indirect)} from other exercises that help it, counted as half`,
-    bandLabel: judgement.label,
+    // Null in the lowest band: no range is named there (volumeBandLabels.isListedGroup).
+    bandLabel: isListedGroup(judgement.group) ? judgement.label : null,
     bandLine: judgement.line,
     bar,
     zoneText: focusLike
@@ -465,7 +468,7 @@ export function detailFacts({ muscle, entry = null, role, week = null, nowMs } =
         ? `${formatSets(direct)} as the main muscle, ${formatSets(helping)} from other exercises that help it (each counted as half)`
         : `${formatSets(direct)} as the main muscle`,
     });
-    weekRows.push({ label: 'Range it falls in', value: p.bandLabel });
+    if (p.bandLabel) weekRows.push({ label: 'Range it falls in', value: p.bandLabel });
     weekRows.push({
       label: focusLike ? 'Higher range for a focus' : 'Usual range for growth',
       value: `${p.bar.bandStart} to ${p.bar.bandEnd} sets a week`,

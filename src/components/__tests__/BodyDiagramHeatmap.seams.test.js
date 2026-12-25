@@ -59,6 +59,12 @@ const summaryOf = (tree) => tree.root.findAll((n) => typeof n.type === 'string' 
 beforeEach(() => { mockPrefs = {}; });
 
 describe('S4: the volume legend names exactly the colours the one judgement paints a tone with', () => {
+  // Owner ruling 25 Dec 2026: the lists drop the lowest band; the figure's neutral "Low" tone stays.
+  test('the legend still names the "Low" tone', () => {
+    const tree = create(<BodyDiagramHeatmap volumeByMuscle={{}} onMuscleTap={() => {}} />);
+    expect(JSON.stringify(tree.toJSON())).toContain(VOLUME_TONE_LABELS.below);
+  });
+
   PALETTES.forEach((prefs) => {
     test(`palette ${JSON.stringify(prefs)}`, () => {
       mockPrefs = prefs;

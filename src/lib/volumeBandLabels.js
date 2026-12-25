@@ -28,7 +28,8 @@
 import { WEEKLY_BANDS } from './plan/science';
 
 export const VOLUME_BAND_LABELS = Object.freeze({
-  below_maintenance: 'Too few to hold size',
+  // Owner ruling 25 Dec 2026: the lowest band is never named or listed. The key stays for the judgement; it has no words.
+  below_maintenance: '',
   maintenance: 'Holds your size',
   between: 'Holds your size, some growth',
   normal_growth: 'Usual range for growth',
@@ -64,9 +65,22 @@ export const VOLUME_GROUP_RANGES = Object.freeze({
   beyond_studied: `over ${B.studiedTop} sets`,
 });
 
-/** The eight group lines, "Label: range", in list order (the (i) behind a list). */
+/**
+ * THE ONE FILTER (owner ruling 25 Dec 2026: "omit the body parts that say too few to hold size"). A muscle in the
+ * lowest band gets no row, no group and no line in any per-muscle list, and nothing stands in for it. Every such list
+ * asks here. The figure's shading, the Progress bar, the counting and the judgement itself are untouched.
+ *
+ * @param {string} group  a volumeJudgement GROUP value
+ * @returns {boolean}
+ */
+export function isListedGroup(group) {
+  return group !== 'below_maintenance';
+}
+
+/** The group lines, "Label: range", in list order (the (i) behind a list); the lowest band has none. */
 export function volumeGroupLines() {
   return Object.keys(VOLUME_BAND_LABELS)
+    .filter(isListedGroup)
     .map((g) => `${VOLUME_BAND_LABELS[g]}: ${VOLUME_GROUP_RANGES[g]}`)
     .join('\n');
 }

@@ -62,7 +62,7 @@ import { getVolumeInsight, getVolumeWhy } from '../lib/volumeInsightCopy';
 // heatmap, so a band reads the same on both screens and a muscle the plan
 // raised reads inside its focus range, never "Too much".
 import { judgeWeek, roleFor, toneColors } from '../lib/volumeJudgement';
-import { volumeGroupLines, volumeToneLine } from '../lib/volumeBandLabels';
+import { isListedGroup, volumeGroupLines, volumeToneLine } from '../lib/volumeBandLabels';
 import {
   topSetFromExerciseData, intensityTier, liftOptionsFromExerciseData, shareCardTitle, shareHighlightOptions,
   compareWithRoutineHistory,
@@ -1705,12 +1705,16 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   const musclesWorked = Object.keys(weeklyVolume)
     .filter(m => weeklyVolume[m]?.workingSets > 0)
     .sort((a, b) => (weeklyVolume[b]?.workingSets || 0) - (weeklyVolume[a]?.workingSets || 0));
+  // Owner ruling 25 Dec 2026: a muscle in the lowest band has no row on the volume card.
+  const musclesListed = musclesWorked.filter((m) => isListedGroup(judgeWeek({
+    muscle: m, sets: Math.round(weeklyVolume[m].workingSets), role: roleFor(planRoles, m),
+  }).group));
   // D218 (audit F-21): what the volume card does not count from this workout,
   // said in the card. Explosive work on a muscle with other sets is already
   // said on that muscle's row; this line covers explosive work on muscles with
   // no row, and sets whose exercise has no muscle group.
   const explosiveOnlyMuscles = Object.keys(excludedVolume || {})
-    .filter(m => (excludedVolume[m]?.excludedSets ?? 0) > 0 && !(weeklyVolume[m]?.workingSets > 0));
+    .filter(m => (excludedVolume[m]?.excludedSets ?? 0) > 0 && !musclesListed.includes(m));
   const volumeNotes = uncreditedSetNotes(uncreditedSets);
   if ((uncreditedSets?.explosive ?? 0) > 0 && explosiveOnlyMuscles.length > 0) {
     volumeNotes.push('Explosive lifts like swings are not counted here.');
@@ -2380,7 +2384,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             view and delete, so there is no suppression read for it here. */}
         {readOnly ? <HistoryClipsRow userId={user?.id} workoutId={workoutId} /> : null}
 
-        {musclesWorked.length > 0 && (
+        {musclesListed.length > 0 && (
           <RevealSection delay={1460}>
           <View style={styles.section}>
             <View style={styles.sectionHead}>
@@ -2417,7 +2421,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                 the list, not once per row; the count under the name never
                 repeats it. One "Why this status?" disclosure serves the list. */}
             {(() => {
-              const rows = musclesWorked.map((muscle) => {
+              const rows = musclesListed.map((muscle) => {
                 const data = weeklyVolume[muscle];
                 // D219: the ONE judgement, on the figure shown (the week's credit
                 // rounded once), with this muscle's role in the active plan.
@@ -2551,7 +2555,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
         )}
         {/* D218 (audit F-21): a workout whose sets credit no muscle still says
             why the volume card has nothing to show for it. */}
-        {musclesWorked.length === 0 && volumeNotes.length > 0 && (
+        {musclesListed.length === 0 && volumeNotes.length > 0 && (
           <View style={styles.section}>
             <SectionLabel variant="title" heading>{readOnly ? "That week's volume" : "This week's volume"}</SectionLabel>
             {volumeNotes.map((note) => (

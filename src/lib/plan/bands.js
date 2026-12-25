@@ -84,7 +84,8 @@ export function bandLine(band, role, muscleLabel) {
   const muscle = muscleLabel || 'this muscle';
   switch (band) {
     case BAND.BELOW_MAINTENANCE:
-      return 'Too few sets this week to hold this muscle\'s size.';
+      // Owner ruling 25 Dec 2026: the lowest band has no sentence.
+      return '';
     case BAND.MAINTENANCE:
       return 'Enough to hold the size you have.';
     case BAND.BETWEEN:

@@ -609,7 +609,7 @@ describe('D214 (7.4 item 5): the rows are grouped with counts, in a fixed order'
   // RE-PINNED under D219 lane A5 (design 5.3, register D219): the groups are the one
   // judgement's (volumeJudgement.js), from Too few to hold size up to Beyond the
   // studied range, then No sets. "Too much" and "Near the limit" are retired.
-  test('Too few to hold size up to the top of the studied range, then No sets, each with its count; empty groups omitted', async () => {
+  test('the lowest listed band up to the top of the studied range, then No sets, each with its count; empty groups omitted', async () => {
     atWednesday();
     // The plan programmes quads and hamstrings (no sets yet this week) as well
     // as the four muscles trained below.
@@ -623,12 +623,12 @@ describe('D214 (7.4 item 5): the rows are grouped with counts, in a fixed order'
     const tree = await mount();
 
     expect(groupHeaders(tree)).toEqual([
-      'Too few to hold size, 2 muscles', // quads and hamstrings: planned, no sets
+      // quads and hamstrings (planned, no sets) have no group of their own: they sit under No sets
       'Holds your size, some growth, 1 muscle',
       'Usual range for growth, 1 muscle',
       'Above the usual range, 1 muscle',
       'Close to the upper limit, 1 muscle',
-      'No sets, 11 muscles', // the rest: unprogrammed and untrained
+      'No sets, 13 muscles', // the rest, and the planned muscles with no sets yet
     ]);
     expect(findMuscleRow(tree, 'Chest:').props.accessibilityLabel).toContain('Above the usual range');
     expect(findMuscleRow(tree, 'Back:').props.accessibilityLabel).toContain('Close to the upper limit');
@@ -838,14 +838,14 @@ describe('D214 (7.4 item 5): the rows are grouped with counts, in a fixed order'
 describe('D214 lane 5 review S2 (plan 7.4 item 5 and 7.1 item 2): the Too few to hold size group is the plan\'s population, and the rest with no sets is "No sets"', () => {
   const VERDICT_WORDS = /Too few to hold size|Holds your size|Holds your size, some growth|Usual range for growth|Higher range for a focus|Above the usual range|Close to the upper limit|More than needed/;
 
-  test('a plan-programmed muscle with no sets is Too few to hold size; an unprogrammed one with no sets is No sets', async () => {
+  test('a plan-programmed muscle with no sets and an unprogrammed one with no sets both list under No sets', async () => {
     atWednesday();
     planProgrammes('chest', 'quads');
     getCompletedWorkoutSets.mockResolvedValue(setsOf('bench', 10, MONDAY_9AM)); // chest 10: Usual range for growth
     const tree = await mount();
 
-    expect(groupHeaders(tree)).toEqual(['Too few to hold size, 1 muscle', 'Usual range for growth, 1 muscle', 'No sets, 15 muscles']);
-    expect(findMuscleRow(tree, 'Quads:').props.accessibilityLabel).toContain('0 sets so far this week, Too few to hold size');
+    expect(groupHeaders(tree)).toEqual(['Usual range for growth, 1 muscle', 'No sets, 16 muscles']);
+    expect(findMuscleRow(tree, 'Quads:').props.accessibilityLabel).not.toMatch(/too few|hold/i); // planned, no sets: a No sets row, no verdict
     // The No sets row prints its figure and no verdict word, aloud or on screen.
     const forearms = findMuscleRow(tree, 'Forearms:').props.accessibilityLabel;
     expect(forearms).toContain('0 sets so far this week');
@@ -867,8 +867,8 @@ describe('D214 lane 5 review S2 (plan 7.4 item 5 and 7.1 item 2): the Too few to
     getCompletedWorkoutSets.mockResolvedValue(setsOf('bench', 1, MONDAY_9AM)); // chest 1 < 2
     const tree = await mount();
 
-    expect(groupHeaders(tree)).toEqual(['Too few to hold size, 1 muscle', 'No sets, 16 muscles']);
-    expect(findMuscleRow(tree, 'Chest:').props.accessibilityLabel).toContain('Too few to hold size');
+    expect(groupHeaders(tree)).toEqual(['No sets, 16 muscles']);
+    expect(findMuscleRow(tree, 'Chest:')).toBeUndefined();
     expect(findMuscleRow(tree, 'Quads:').props.accessibilityLabel).not.toMatch(VERDICT_WORDS);
   });
 
@@ -878,8 +878,8 @@ describe('D214 lane 5 review S2 (plan 7.4 item 5 and 7.1 item 2): the Too few to
     getCompletedWorkoutSets.mockResolvedValue(setsOf('bench', 1, MONDAY_9AM)); // chest is off the plan
     const tree = await mount();
 
-    expect(groupHeaders(tree)).toEqual(['Too few to hold size, 2 muscles', 'No sets, 15 muscles']);
-    expect(findMuscleRow(tree, 'Chest:').props.accessibilityLabel).toContain('Too few to hold size');
+    expect(groupHeaders(tree)).toEqual(['No sets, 16 muscles']);
+    expect(findMuscleRow(tree, 'Chest:')).toBeUndefined();
   });
 
   test('the plan-trained set comes from the plan layer alone: a stored custom target of the person\'s changes no group, and the merged table is never read', async () => {
@@ -895,10 +895,9 @@ describe('D214 lane 5 review S2 (plan 7.4 item 5 and 7.1 item 2): the Too few to
     expect(getEffectiveLandmarks).not.toHaveBeenCalled();
     expect(AsyncStorage.getItem.mock.calls.map(([k]) => k)).not.toContain('@volyume_landmarks_u1');
 
-    expect(groupHeaders(tree)).toEqual(['Too few to hold size, 1 muscle', 'Usual range for growth, 1 muscle', 'No sets, 15 muscles']);
-    const quads = findMuscleRow(tree, 'Quads:').props.accessibilityLabel;
-    expect(quads).toContain('0 sets so far this week, Too few to hold size');
-    expect(quads).not.toContain('source:'); // D219: the landmark source is not a row's business any more
+    expect(groupHeaders(tree)).toEqual(['Usual range for growth, 1 muscle', 'No sets, 16 muscles']);
+    expect(findMuscleRow(tree, 'Quads:').props.accessibilityLabel).not.toMatch(/too few|hold/i); // planned, no sets: a No sets row, no verdict
+    expect(findMuscleRow(tree, 'Chest:').props.accessibilityLabel).not.toContain('source:'); // D219: the landmark source is not a row's business any more
   });
 
   test('the figure draws a muscle with no sets hollow whichever group its row sits in', async () => {
@@ -1205,8 +1204,8 @@ describe('D214 (7.4 item 4): the one legend', () => {
   // the figure's own legend names the same words and is held equal to the map here.
   test('the group headers read the one shared map, and the figure\'s legend reads its tone words', () => {
     // RE-PINNED (LOC-866, F-431): the headers also read volumeGroupHeading (legend word, then band word).
-    expect(VOLUME_HEATMAP_SOURCE).toMatch(/import \{ VOLUME_BAND_LABELS, volumeGroupHeading \} from '\.\.\/lib\/volumeBandLabels';/);
-    expect(VOLUME_HEATMAP_SOURCE).toContain('...GROUP_ORDER.map((group) => ({ status: group, label: VOLUME_BAND_LABELS[group], heading: volumeGroupHeading(group) })),');
+    expect(VOLUME_HEATMAP_SOURCE).toMatch(/import \{ VOLUME_BAND_LABELS, isListedGroup, volumeGroupHeading \} from '\.\.\/lib\/volumeBandLabels';/);
+    expect(VOLUME_HEATMAP_SOURCE).toContain('...GROUP_ORDER.filter(isListedGroup).map((group) => ({ status: group, label: VOLUME_BAND_LABELS[group], heading: volumeGroupHeading(group) })),');
     expect(BODY_DIAGRAM_SOURCE).toMatch(/import \{ VOLUME_TONE_LABELS \} from '\.\.\/lib\/volumeBandLabels';/);
   });
 });
@@ -1519,15 +1518,15 @@ describe('D214 addendum 9 (census 6.4): nothing is judged until a set is logged 
     for (const bar of bars) expect(bar.props.fillColor).toBeUndefined();
   });
 
-  test('the same plan with a set logged judges again: the planned muscles with no sets list under Too few to hold size', async () => {
+  test('the same plan with a set logged judges again: the planned muscles with no sets list under No sets', async () => {
     atWednesday();
     planProgrammes('chest', 'back', 'quads', 'hamstrings');
     getCompletedWorkoutSets.mockResolvedValue(setsOf('bench', 10, MONDAY_9AM)); // chest 10: Usual range for growth
     const tree = await mount();
 
-    expect(groupHeaders(tree)).toEqual(['Too few to hold size, 3 muscles', 'Usual range for growth, 1 muscle', 'No sets, 13 muscles']);
+    expect(groupHeaders(tree)).toEqual(['Usual range for growth, 1 muscle', 'No sets, 16 muscles']);
     expect(flattenText(tree.toJSON())).not.toContain(NOTHING_JUDGED);
-    expect(findMuscleRow(tree, 'Quads:').props.accessibilityLabel).toContain('Too few to hold size');
+    expect(findMuscleRow(tree, 'Quads:').props.accessibilityLabel).not.toMatch(/too few|hold/i); // planned, no sets: a No sets row, no verdict
   });
 
   test('it is about the window shown: sets 20 days ago leave "This week" unjudged and the 4 weeks view judged', async () => {
@@ -1567,7 +1566,7 @@ describe('D214 addendum 9 (census 6.4): nothing is judged until a set is logged 
 
   test('the rule lives in one flag that the rows, the groups and the figure all read (source guard)', () => {
     expect(VOLUME_HEATMAP_SOURCE).toContain('const unjudged = recoveryWeek || !view || view.loggedRows === 0;');
-    expect(VOLUME_HEATMAP_SOURCE).toContain('const judged = !unjudged && group !== NO_SETS_GROUP;');
+    expect(VOLUME_HEATMAP_SOURCE).toContain('const judged = !unjudged && group !== NO_SETS_GROUP && isListedGroup(group);');
     expect(VOLUME_HEATMAP_SOURCE).toContain('if (unjudged) return [{ key: \'flat\', label: null, status: null, rows: rowModels }];');
   });
 });

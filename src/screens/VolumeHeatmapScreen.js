@@ -37,7 +37,7 @@ import { MUSCLE_DISPLAY_NAMES } from '../lib/algorithms';
 // the role-aware band function with the muscle's role from the active plan's
 // facts, so a muscle the person picked to bring up reads inside its focus range.
 import SectionHeader from '../components/SectionHeader';
-import { VOLUME_BAND_LABELS, volumeGroupHeading } from '../lib/volumeBandLabels';
+import { VOLUME_BAND_LABELS, isListedGroup, volumeGroupHeading } from '../lib/volumeBandLabels';
 import {
   GROUP_ORDER, judgeWeek, roleFor, rangeBarFor, volumeFillColors, toneForGroup,
 } from '../lib/volumeJudgement';
@@ -125,7 +125,8 @@ const WINDOW_OPTIONS = [
 ];
 
 // The row groups, in the order the screen reads them (plan 7.4 item 5): the
-// bands from the lowest up, then "No sets" for a muscle outside the verdict
+// bands from the lowest listed one up (the lowest band has no group: owner
+// ruling 25 Dec 2026, volumeBandLabels.isListedGroup), then "No sets" for a muscle outside the verdict
 // population with no sets (volumeLogged.js bandGroupFor). D219: the groups are
 // volumeJudgement's (a band, with the focus range split by the muscle's role),
 // named by the one shared map the Workout Summary reads too
@@ -134,7 +135,7 @@ const WINDOW_OPTIONS = [
 // size"), so the legend under the figure and the headers over the rows are one vocabulary; `label`
 // stays the group's own band word (the spoken name of a row, and the figure's tap text).
 const BAND_GROUPS = [
-  ...GROUP_ORDER.map((group) => ({ status: group, label: VOLUME_BAND_LABELS[group], heading: volumeGroupHeading(group) })),
+  ...GROUP_ORDER.filter(isListedGroup).map((group) => ({ status: group, label: VOLUME_BAND_LABELS[group], heading: volumeGroupHeading(group) })),
   { status: NO_SETS_GROUP, label: 'No sets', heading: 'No sets' },
 ];
 const BAND_LABEL = Object.fromEntries(BAND_GROUPS.map(g => [g.status, g.label]));
@@ -517,8 +518,12 @@ export default function VolumeHeatmapScreen({ route }) {
       const hasCredit = credit > 0;
       // The below-maintenance group's population is the plan's (volumeLogged.js):
       // a muscle outside it with no sets is "No sets" and carries no verdict.
-      const group = bandGroupFor({ muscle, status, hasCredit, planTrained: planContext.planTrained });
-      const judged = !unjudged && group !== NO_SETS_GROUP;
+      const banded = bandGroupFor({ muscle, status, hasCredit, planTrained: planContext.planTrained });
+      // The lowest band has no group (owner ruling 25 Dec 2026), and a planned muscle must not vanish before its first
+      // set: with no sets it sits under "No sets" with the other untrained muscles, as the figure already draws it.
+      const group = !isListedGroup(banded) && !hasCredit ? NO_SETS_GROUP : banded;
+      // The lowest band has no band words (and, below, no group to sit in).
+      const judged = !unjudged && group !== NO_SETS_GROUP && isListedGroup(group);
       const setsWords = plural(sets, 'set', 'sets');
       // F-431: the row shows the figure alone ("6 sets", "6 sets a week"). The window is said once,
       // in the summary line above; the spoken label below still names it in full.
@@ -584,6 +589,12 @@ export default function VolumeHeatmapScreen({ route }) {
       .map(g => ({ key: g.status, label: g.label, heading: g.heading, status: g.status, rows: rowModels.filter(r => r.group === g.status) }))
       .filter(g => g.rows.length > 0);
   }, [rowModels, unjudged]);
+
+  // A muscle that has left the list keeps no position, so a tap on its shape never scrolls to where its row used to be.
+  useEffect(() => {
+    const listed = new Set(groups.flatMap((g) => g.rows.map((r) => r.muscle)));
+    for (const muscle of Object.keys(rowY.current)) if (!listed.has(muscle)) delete rowY.current[muscle];
+  }, [groups]);
 
 
   // Muscles trained at least once in the trend window, in heatmap order.
@@ -781,6 +792,7 @@ export default function VolumeHeatmapScreen({ route }) {
         {/* The rows, grouped by band with counts, so the strip's count lands on
             a list (VH-13). F-431: borderless panel, headers in sentence case. */}
         <View onLayout={(e) => { listY.current = e.nativeEvent.layout.y; }}>
+        {groups.length > 0 ? (
         <View style={styles.listCard}>
           {groups.map(group => (
             <View
@@ -829,6 +841,7 @@ export default function VolumeHeatmapScreen({ route }) {
             </View>
           ))}
         </View>
+        ) : null}
         </View>
 
         {/* Owner ruling (LOC-1117 Q21): one line under the list. */}

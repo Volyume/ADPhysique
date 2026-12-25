@@ -33,7 +33,7 @@ const codeOnly = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])
 describe('the eight group words and the four tone words', () => {
   test('the group words, in the order a list reads them', () => {
     expect(VOLUME_BAND_LABELS).toEqual({
-      below_maintenance: 'Too few to hold size',
+      below_maintenance: '', // owner ruling 25 Dec 2026: never named
       maintenance: 'Holds your size',
       between: 'Holds your size, some growth',
       normal_growth: 'Usual range for growth',
@@ -100,7 +100,7 @@ describe("the figure's own legend names the same four tones", () => {
     const heatmap = codeOnly(read('screens/VolumeHeatmapScreen.js'));
     for (const old of ['Below target', 'Good range', 'Getting close', 'Near the limit']) expect(heatmap).not.toContain(old);
     const summary = read('screens/WorkoutSummaryScreen.js');
-    const section = codeOnly(summary.slice(summary.indexOf('musclesWorked.length > 0 && ('), summary.indexOf('COMP-005 + D2: block-end recap')));
+    const section = codeOnly(summary.slice(summary.indexOf('musclesListed.length > 0 && ('), summary.indexOf('COMP-005 + D2: block-end recap')));
     expect(section.length).toBeGreaterThan(2000);
     for (const old of ['Below target', 'Good range', 'Getting close', 'Near the limit']) expect(section).not.toContain(old);
   });

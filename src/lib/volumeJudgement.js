@@ -146,7 +146,6 @@ const setsWord = (n) => (n === 1 ? 'set' : 'sets');
 function bandTail(band) {
   const b = WEEKLY_BANDS;
   switch (band) {
-    case BAND.BELOW_MAINTENANCE: return `below the ${b.maintenanceFrom} it takes to hold size`;
     case BAND.MAINTENANCE: return `enough to hold size, which takes ${b.maintenanceFrom} to ${b.maintenanceTop}`;
     case BAND.BETWEEN: return 'enough to hold size, with some growth';
     case BAND.NORMAL_GROWTH: return `the usual range for growth (${b.normalFrom} to ${b.normalTop})`;
@@ -162,13 +161,14 @@ function bandTail(band) {
  * raised muscle has one (a standard muscle's intent needs no demonstration).
  */
 function reasonFor({ muscle, role, band, sets }) {
-  if (!FOCUS_LIKE.has(role)) return null;
+  // The lowest band is never put into words (owner ruling 25 Dec 2026).
+  if (!FOCUS_LIKE.has(role) || band === BAND.BELOW_MAINTENANCE) return null;
   const name = muscleDisplayName(muscle);
   const n = formatSets(sets);
   const tail = `${n} ${setsWord(sets)} a week is ${bandTail(band)}`;
   if (role === ROLE.RAISED) return `Your check-ins raised the sets for ${name.toLowerCase()}. ${tail}.`;
   const lead = `${name} ${muscleVerb(muscle)} your focus this block. ${tail}`;
-  return band === BAND.NORMAL_GROWTH || band === BAND.BETWEEN || band === BAND.MAINTENANCE || band === BAND.BELOW_MAINTENANCE
+  return band === BAND.NORMAL_GROWTH || band === BAND.BETWEEN || band === BAND.MAINTENANCE
     ? `${lead}, and your plan is building up to the higher range.`
     : `${lead}.`;
 }

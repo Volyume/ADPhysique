@@ -31,6 +31,7 @@ import { formatWeekRange } from '../lib/checkinDerive';
 // so a muscle the plan raised reads inside its focus range with the reason and
 // nothing here calls planned focus volume "more than you can recover from".
 import { judgeWeek, roleFor, GROUP } from '../lib/volumeJudgement';
+import { isListedGroup } from '../lib/volumeBandLabels';
 import { DOT_JOIN } from '../lib/format';
 import { plural } from '../lib/displayFormat';
 
@@ -49,13 +50,12 @@ function isInGrowthRange(judgement) {
   return judgement.group === GROUP.NORMAL || judgement.group === GROUP.FOCUS;
 }
 
-// What stood out: below maintenance, above the normal growth range for a muscle
+// What stood out: above the normal growth range for a muscle
 // that is not a focus (and near the top of what studies have tested), or beyond
 // the studied range. A focus muscle inside its focus range, or at the top of
 // it, is the plan's own intent and never stands out.
 function standsOut(judgement) {
-  return judgement.group === GROUP.BELOW
-    || judgement.group === GROUP.ABOVE_NORMAL
+  return judgement.group === GROUP.ABOVE_NORMAL
     || judgement.group === GROUP.BEYOND
     || (judgement.group === GROUP.TOP && judgement.role !== 'focus' && judgement.role !== 'raised');
 }
@@ -373,7 +373,10 @@ export default function CoachReviewScreen({ route }) {
 
   const optimalMuscles = trainedMuscles.filter(([muscle, data]) => isInGrowthRange(judgeMuscle(muscle, data)));
 
-  const watchMuscles = trainedMuscles.filter(([muscle, data]) => standsOut(judgeMuscle(muscle, data)));
+  // Owner ruling 25 Dec 2026: a muscle in the lowest band is in neither list.
+  const listedMuscles = trainedMuscles.filter(([muscle, data]) => isListedGroup(judgeMuscle(muscle, data).group));
+
+  const watchMuscles = listedMuscles.filter(([muscle, data]) => standsOut(judgeMuscle(muscle, data)));
 
   // X6: was trainedMuscles.reduce(...data.workingSets), which sums muscle
   // CREDIT (allocateExerciseVolume gives each secondary muscle 0.5+), not a
@@ -451,7 +454,7 @@ export default function CoachReviewScreen({ route }) {
   const hasData = weeklyWorkouts.length > 0;
 
   // R1 (render pass 2): one list, each muscle with its own band as its second line, as the approved review draws it.
-  const volumeRows = trainedMuscles.map(([muscle, data]) => ({ muscle, data, verdict: judgeMuscle(muscle, data).label }));
+  const volumeRows = listedMuscles.map(([muscle, data]) => ({ muscle, data, verdict: judgeMuscle(muscle, data).label }));
 
   // What went well: one line per band (the muscles that share it), not the same sentence under each muscle.
   const wellGroups = [];
@@ -512,7 +515,7 @@ export default function CoachReviewScreen({ route }) {
             </View>
 
             {/* -- Volume status -- */}
-            {trainedMuscles.length > 0 && (
+            {volumeRows.length > 0 && (
               <View style={styles.section}>
                 <SectionHeader title={`Volume ${weekWord}`} />
                 <Type role="sub" tone="muted">
