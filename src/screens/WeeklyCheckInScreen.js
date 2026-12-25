@@ -43,7 +43,7 @@ import { localDayKey, localWeekStartMs, localWeekEndMs } from '../lib/dayKey';
 import {
   formatWeekRange, hasLoggedToday, earliestWeightTs,
   deriveTrainingPerformance, deriveCalsAdherence, finishedLoggedDays, stripAutoNotes,
-  everyLoggedDays, deriveCalsAdherenceEveryDay, storedCalsAnswer,
+  everyLoggedDays, deriveCalsAdherenceEveryDay, storedCalsAnswer, prefillCalsAnswer,
   trainingSummarySentence, trainingSummaryPhrase, weightSummaryLine, coverageSentence, thinDiaryEatHint,
 } from '../lib/checkinDerive';
 import { WEEK_CHANGED_NOTE, WEEK_CHANGED_QUESTION, WEEK_CHANGED_HINT, saidWeekChanged } from '../lib/bestCoach/weekChanged';
@@ -507,6 +507,9 @@ export default function WeeklyCheckInScreen({ navigation }) {
   const [calsAdherence, setCalsAdherence] = useState(null);
   // True while the answer shown is one the app read from the diary, not one the person gave (storedCalsAnswer).
   const calsFromDiaryRef = useRef(false);
+  // The finished-days reading behind a pre-filled answer. The held draft carries this, not the answer shown, so a
+  // cautious 'no' shown in the morning is not held to be saved after the day in progress has caught up.
+  const calsFinishedRef = useRef(null);
   const chooseCals = useCallback((value) => {
     calsFromDiaryRef.current = false;
     setCalsAdherence(value);
@@ -584,11 +587,20 @@ export default function WeeklyCheckInScreen({ navigation }) {
       const restore = (draft) => {
         if (!draft || typeof draft !== 'object') return;
         restorePendingRef.current = true;
+        // A held answer the app pre-filled is shown as it would be saved against the diary read now.
+        const draftCals = draft.calsFromDiary ? storedCalsAnswer({
+          answer: draft.calsAdherence ?? null,
+          fromDiary: true,
+          everyDayAnswer: autoDerived.calsMeta?.everyDayAnswer,
+          everyDayCount: autoDerived.calsMeta?.everyDayCount ?? 0,
+          minDays: MIN_INTAKE_DAYS,
+        }) : draft.calsAdherence ?? null;
+        if (draft.calsFromDiary) calsFinishedRef.current = draft.calsAdherence ?? null;
         openedSignatureRef.current = signatureOf({
           energyScore: draft.energyScore ?? null,
           stressScore: draft.stressScore ?? null,
           sleepHours: draft.sleepHours ?? '',
-          calsAdherence: draft.calsAdherence ?? null,
+          calsAdherence: draftCals,
           sorenessScore: draft.sorenessScore ?? null,
           soreMuscles: Array.isArray(draft.soreMuscles) ? draft.soreMuscles : [],
           jointPain: draft.jointPain ?? null,
@@ -603,7 +615,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
         setStressScore(draft.stressScore ?? null);
         setSleepHours(draft.sleepHours ?? '');
         calsFromDiaryRef.current = !!draft.calsFromDiary;
-        setCalsAdherence(draft.calsAdherence ?? null);
+        setCalsAdherence(draftCals);
         setSorenessScore(draft.sorenessScore ?? null);
         setSoreMuscles(Array.isArray(draft.soreMuscles) ? draft.soreMuscles : []);
         setJointPain(draft.jointPain ?? null);
@@ -646,6 +658,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
       energyScore, stressScore, sleepHours, calsAdherence, sorenessScore, soreMuscles, jointPain, notes,
       restrictionWeek, legsFlat, trainingPerformance, trainingPerfChosen, cycle, step, forceFullWizard,
       calsFromDiary: calsFromDiaryRef.current,
+      ...(calsFromDiaryRef.current ? { calsAdherence: calsFinishedRef.current } : null),
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [answersSignature, step, forceFullWizard, submitSuccess, busy, gateState]);
@@ -872,7 +885,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
           volDeltaPct,
           hasPriorWeek,
         });
-        const calsAdh = deriveCalsAdherence({
+        const calsFinished = deriveCalsAdherence({
           rollups,
           targetKcal: targets?.targetKcal ?? null,
         });
@@ -890,6 +903,10 @@ export default function WeeklyCheckInScreen({ navigation }) {
         // today pre-fill as five days always did. The saved answer is read from these days too.
         const everyDayCount = everyLoggedDays(rollups).length;
         const everyDayAnswer = deriveCalsAdherenceEveryDay({ rollups, targetKcal: targets?.targetKcal ?? null });
+        // What is pre-selected is what an untouched answer is saved as (the cautious one where the readings differ).
+        const calsAdh = prefillCalsAnswer({
+          finishedAnswer: calsFinished, everyDayAnswer, everyDayCount, minDays: MIN_INTAKE_DAYS,
+        });
 
         if (!cancelled) {
           setUnconfirmedPlannedDays(plannedDays);
@@ -949,6 +966,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
             const savedCals = VALID_CALS.includes(existingCheckin.calsAdherence)
               ? existingCheckin.calsAdherence : null;
             const diaryCals = (calsAdh && everyDayCount >= MIN_INTAKE_DAYS) ? calsAdh : null;
+            calsFinishedRef.current = calsFinished;
             calsFromDiaryRef.current = !savedCals && !!diaryCals;
             setCalsAdherence(savedCals ?? diaryCals);
             // Legacy rows (pre-fix) could hold a session-difficulty string in
@@ -971,6 +989,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
             if (calsAdh && everyDayCount >= MIN_INTAKE_DAYS) {
               calsFromDiaryRef.current = true;
               setCalsAdherence(calsAdh);
+              calsFinishedRef.current = calsFinished;
             }
           }
         }
@@ -1208,13 +1227,17 @@ export default function WeeklyCheckInScreen({ navigation }) {
       const endIso = localDayKey(localWeekEndMs(weekStartMs) - 1);
       const rollups = await getRollupsForRange(user.id, startIso, endIso).catch(() => []);
       const targetKcal = autoDerived.calsMeta?.target ?? null;
-      const calsAdh = deriveCalsAdherence({ rollups, targetKcal });
+      const calsFinished = deriveCalsAdherence({ rollups, targetKcal });
       const loggedRollups = finishedLoggedDays(rollups);
       const everyDayCount = everyLoggedDays(rollups).length;
       const everyDayAnswer = deriveCalsAdherenceEveryDay({ rollups, targetKcal });
+      const calsAdh = prefillCalsAnswer({
+        finishedAnswer: calsFinished, everyDayAnswer, everyDayCount, minDays: MIN_INTAKE_DAYS,
+      });
       if (calsAdh && everyDayCount >= MIN_INTAKE_DAYS) {
         calsFromDiaryRef.current = true;
         setCalsAdherence(calsAdh);
+        calsFinishedRef.current = calsFinished;
       }
       setAutoDerived((prev) => ({
         ...prev,

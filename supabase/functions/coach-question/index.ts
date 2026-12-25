@@ -13,10 +13,11 @@
 // service is set up, closed states, not too late, take one use, call the service, check the words, have the service
 // judge them, answer. Everything before "take one use" refuses without using one up.
 //
-// THE USE IS GIVEN BACK only when the writing call itself failed before producing anything: not reached, timed out, or
-// answered 4xx or 5xx. IT STAYS TAKEN once the service has been consumed, whatever became of the answer: shown, cut off
-// at its output cap, empty, off topic, declined by the model, refused by the check, judged anything but PASS, or the
-// judging call failing. Otherwise a question built to be refused could be asked again free for ever.
+// THE USE IS GIVEN BACK whenever the writing call itself failed, so no words came of it: not reached, timed out, answered
+// 4xx or 5xx, broke off part way, or answered with something that could not be read. IT STAYS TAKEN once the service has
+// given its reply, whatever became of it: shown, cut off at its output cap, empty, off topic, declined by the model,
+// refused by the check, judged anything but PASS, or the judging call failing. Otherwise a question built to be refused
+// could be asked again free for ever.
 //
 // A question is one of the closed list (limits.ts QUESTIONS): the request names its id and the words are taken from here.
 // Text of the caller's own is a bad request.
@@ -297,8 +298,8 @@ serve(async (req) => {
       })
     } catch (e) {
       const reason = serviceReason(e)
-      // Given back only when nothing was produced: the call did not get through, ran out of time or was turned away.
-      if (/^service_(\d{3}|timeout|unreached)$/.test(reason)) await giveBack()
+      // Every way the writing call can fail leaves the person without words, so every one gives the use back.
+      await giveBack()
       return done('service_failed', 503, { error: 'unavailable', reason }, reason)
     }
     if (words === CUT_OFF) return fallback(claim.remaining, 'cut_off')

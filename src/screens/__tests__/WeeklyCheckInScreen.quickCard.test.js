@@ -216,11 +216,48 @@ describe('the saved food answer and the day in progress', () => {
     return next;
   };
 
-  test("four finished days and today: pre-filled, not asked; today's low total still saves the under-target answer", async () => {
+  // The finished days are on target and today's part-day is the only low day: the two readings disagree, and the card
+  // shows the one that is saved.
+  test("four finished days and today: pre-filled, not asked; the card shows the under-target answer it saves", async () => {
     const tree = await mountWeek(ownWeek(4, 100));
-    expect(textOf(tree)).toContain('Hit your target');
+    expect(textOf(tree)).toContain('Off target');
+    expect(textOf(tree)).not.toContain('Hit your target');
     expect(textOf(tree)).not.toContain('Did you mostly eat to your target');
     expect((await submit(tree)).calsAdherence).toBe('no');
+  });
+
+  test('a held draft does not keep the cautious answer once the day in progress has caught up', async () => {
+    const morning = await mountWeek(ownWeek(4, 100));
+    await press(morning, 'Normal, 3 of 5');
+    expect(Object.values(fakeDrafts.checkInDrafts)[0]).toMatchObject({ calsFromDiary: true, calsAdherence: 'yes' });
+    await act(async () => { morning.unmount(); });
+    getRollupsForRange.mockResolvedValue(ownWeek(4, 2400));
+    let evening;
+    await act(async () => { evening = create(<WeeklyCheckInScreen navigation={nav} />); });
+    await flush();
+    _tree = evening;
+    expect(textOf(evening)).toContain('Hit your target');
+    expect((await submit(evening)).calsAdherence).toBe('yes');
+  });
+
+  test('where the readings disagree the person can still tap the other answer, and it is saved as tapped', async () => {
+    const tree = await mountWeek(ownWeek(4, 100));
+    await press(tree, 'Normal, 3 of 5');
+    await press(tree, 'Add more detail');
+    const next = () => tree.root.findAll((n) => n.props?.title === 'Next' && typeof n.props.onPress === 'function')[0];
+    await press(tree, 'Normal, 3 of 5');
+    await act(async () => { next().props.onPress(); });
+    await flush();
+    await press(tree, 'Hit your target');
+    const submitButton = () => buttons(tree).find((n) => n.props.title === 'See my first review' || n.props.title === "See this week's coaching");
+    for (let i = 0; i < 3 && !submitButton() && next(); i++) {
+      await act(async () => { next().props.onPress(); });
+      await flush();
+    }
+    const main = submitButton();
+    await act(async () => { main.props.onPress(); });
+    await flush();
+    expect(database.saveWeeklyCheckin.mock.calls[0]?.[1].calsAdherence).toBe('yes');
   });
 
   test('five finished days at target and an ordinary today: saved on target', async () => {

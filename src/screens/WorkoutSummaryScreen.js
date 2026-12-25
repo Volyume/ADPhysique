@@ -462,7 +462,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // session, and the "What changed" expand state for its detail list.
   // null = nothing to say (no record, a read failure, or a record with no
   // resolvable entries) - the line and the expander both render nothing.
-  const [constraintEffect, setConstraintEffect] = useState(null);
+  const [readConstraintEffect, setConstraintEffect] = useState(null);
   const [constraintDetailExpanded, setConstraintDetailExpanded] = useState(false);
   // Exercises answered "Just for today" on "Cannot do this?" and not trained
   // in the end: names for the one-off-or-limitation question. Live path only.
@@ -1791,14 +1791,24 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // A past session is drawn once, complete: its sets, records, wellbeing read, changes and comparison sit above or among
   // one another, so each one arriving late pushed the rest down. Held on the page's skeleton until they are in, for no
   // longer than the screen waits for anything else, and never again once drawn. The live finish is not held: its
-  // controls must be there at once.
+  // controls must be there at once. What had not been read when the page was first drawn (the wait ran out, or the sets
+  // failed and are tried again) is left out for this visit rather than put in above what is already on screen.
   const [holdExpired, setHoldExpired] = useState(false);
-  const pastDrawnRef = useRef(false);
+  const firstDrawRef = useRef(null);
   const comparisonDue = !!routineId && !!user?.id && !!(Number(startedAt) || Date.parse(startedAt));
   const pastSettled = (pastSetsState === 'error' || (pastSetsState === 'ready' && recordsRead))
     && (calmKnown || volumeReadFailed) && constraintRead && (!comparisonDue || shareComparisonRead);
-  const holding = readOnly && !!workoutId && !pastDrawnRef.current && !holdExpired && !pastSettled;
-  if (sessionReady && !holding) pastDrawnRef.current = true;
+  const holdsPast = readOnly && !!workoutId;
+  const holding = holdsPast && !firstDrawRef.current && !holdExpired && !pastSettled;
+  if (sessionReady && !holding && !firstDrawRef.current) {
+    firstDrawRef.current = {
+      comparison: !holdsPast || (calmKnown && (!comparisonDue || shareComparisonRead)),
+      records: !holdsPast || recordsRead,
+      changes: !holdsPast || constraintRead,
+    };
+  }
+  const drawn = firstDrawRef.current;
+  const constraintEffect = drawn?.changes === false ? null : readConstraintEffect;
   useEffect(() => {
     if (!readOnly || !workoutId || !sessionReady) return undefined;
     const timer = setTimeout(() => setHoldExpired(true), DECIDE_WITHIN_MS);
@@ -1875,7 +1885,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // per lift). LOC-868 (F-226): both are rows now, the past session's no longer
   // only an input of its share image.
   const unitLabel = units === 'lbs' ? 'lbs' : 'kg';
-  const recordRows = personalBestRows(sharePRs, unitLabel);
+  const recordRows = drawn?.records === false ? [] : personalBestRows(sharePRs, unitLabel);
 
   // Founder ruling 2026-08-23, after "it's oddly saying I only had 1 PR
   // when I had about 10". sharePRs is bestPRPerExercise's output, so it
@@ -1898,7 +1908,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // A concerning Wellbeing check score, or a flag (just raised, or open from an earlier launch), withholds every verdict on the live finish too (founder
   // ruling 24 Dec 2026); calm mode alone keeps what it always had.
   const comparisonLine = readOnly
-    ? (calmKnown && !calmSuppressed ? comparisonCopy(shareComparison, { past: true }) : null)
+    ? (calmKnown && !calmSuppressed && drawn?.comparison !== false ? comparisonCopy(shareComparison, { past: true }) : null)
     : (raisedAny || !calmKnown || flagOpen ? null : comparisonCopy(comparison, { calmSuppressed }));
 
   // Founder order 2026-09-22: what the Community share strip under the
@@ -1971,10 +1981,10 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             value={loadTotal(tonnage || 0, units === 'lbs' ? 'lbs' : 'kg')}
             label="Total weight lifted"
             tooltip={'Sets × reps × weight, added together. It is a rough guide to how much work you did, and more is not always better.'}
-            animateOrder={0}
+            still={readOnly} animateOrder={0}
             stacked={stackStats}
           />
-          <StatBox value={workoutMinutes(durationMinutes) ?? '-'} label="Time" animateOrder={1} stacked={stackStats} />
+          <StatBox value={workoutMinutes(durationMinutes) ?? '-'} label="Time" still={readOnly} animateOrder={1} stacked={stackStats} />
         </View>
         <View style={stackStats ? styles.statsStacked : styles.statsRow}>
           <StatBox
@@ -1984,10 +1994,10 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             // itself "the sets counted in your weekly totals", but those
             // totals leave explosive lifts out and this tile does not.
             tooltip={'Every set you logged in this workout except warm-ups, however it felt. The weekly muscle totals leave out explosive lifts like swings.'}
-            animateOrder={2}
+            still={readOnly} animateOrder={2}
             stacked={stackStats}
           />
-          <StatBox value={String(exerciseCount || 0)} label={exerciseCount === 1 ? 'Exercise' : 'Exercises'} animateOrder={3} stacked={stackStats} />
+          <StatBox value={String(exerciseCount || 0)} label={exerciseCount === 1 ? 'Exercise' : 'Exercises'} still={readOnly} animateOrder={3} stacked={stackStats} />
         </View>
       </View>
     );
@@ -3059,7 +3069,7 @@ function RevealSection({ children }) {
 // (reduceMotion), so it is exported purely so the live-theme flip contract
 // can be pinned against a real mounted instance (see
 // cp10Stage3WorkoutShellsLiveTheme.test.js). No behaviour change.
-export function StatBox({ value, label, tooltip, animateOrder = 0, stacked = false }) {
+export function StatBox({ value, label, tooltip, animateOrder = 0, stacked = false, still = false }) {
   const t = useTheme();
   const reduceMotion = useAppStore(s => s.accessibility?.reduceMotion);
   // Parse the value to detect whether it's "10,432 kg" (number with
@@ -3073,12 +3083,14 @@ export function StatBox({ value, label, tooltip, animateOrder = 0, stacked = fal
     return { num: cleanNum, unit: m[2].trim() };
   }, [value]);
 
-  const opacity = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
-  const translateY = useRef(new Animated.Value(reduceMotion ? 0 : 8)).current;
+  // `still`: a past session is drawn once, complete, so its figures are there with the panel (no fade, no count-up).
+  const atRest = reduceMotion || still;
+  const opacity = useRef(new Animated.Value(atRest ? 1 : 0)).current;
+  const translateY = useRef(new Animated.Value(atRest ? 0 : 8)).current;
   const delay = animateOrder * 80;
 
   useEffect(() => {
-    if (reduceMotion) return;
+    if (atRest) return;
     // Staggered reveal, each StatBox starts ~80ms after the previous one.
     Animated.parallel([
       Animated.timing(opacity, { toValue: 1, duration: motion.enter, delay, useNativeDriver: true }),
@@ -3104,7 +3116,7 @@ export function StatBox({ value, label, tooltip, animateOrder = 0, stacked = fal
         <View style={styles.figureRow} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           <RollingNumber
             value={parsed.num}
-            from={0}
+            from={still ? null : 0}
             delayMs={delay}
             style={figure.style}
             accessibilityLabel={String(value)}

@@ -453,3 +453,5 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 373. Restore from inside a started workout, then finish it. Expect: the saved workout holds the restored version and there is no offer to update it again. Not yet run on a device.
 374. On a real phone, follow the Cronometer setup steps. Expect: every menu name in them matches the other app. Not yet run on a device.
 375. On a real phone, follow the MyFitnessPal setup steps. Expect: every menu name in them matches the other app. Not yet run on a device.
+376. Open a past workout from Train. After the holding state lifts, nothing is inserted above "Your sets" and "Done" does not move. Not yet run on a device.
+377. Weekly check-in in a week where only today's part-day is low: the food answer shown first is the one that is saved, and reopening shows the same. Not yet run on a device.

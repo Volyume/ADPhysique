@@ -14,6 +14,7 @@ import {
   everyLoggedDays,
   deriveCalsAdherenceEveryDay,
   storedCalsAnswer,
+  prefillCalsAnswer,
   detectorCalsReading,
   stripAutoNotes,
 } from '../checkinDerive';
@@ -105,17 +106,38 @@ describe('storedCalsAnswer', () => {
     minDays: 5,
     ...over,
   });
+  const shown = (rollups, targetKcal) => prefillCalsAnswer({
+    finishedAnswer: deriveCalsAdherence({ rollups, targetKcal, todayKey }),
+    everyDayAnswer: deriveCalsAdherenceEveryDay({ rollups, targetKcal }),
+    everyDayCount: everyLoggedDays(rollups).length,
+    minDays: 5,
+  });
   // The reading as it was before today's change, written out by hand.
   const before = (rollups, target) => {
     const avg = rollups.reduce((a, r) => a + r.kcal_total, 0) / rollups.length;
     return Math.abs(avg - target) / target <= 0.1 ? 'yes' : 'no';
   };
 
-  test("five finished days at target and a 1,781 kcal today: shown 'yes', saved exactly as before", () => {
+  test("five finished days at target and a 1,781 kcal today: finished days read 'yes', shown and saved 'no' as before", () => {
     const rollups = week(4460, 1781);
     expect(deriveCalsAdherence({ rollups, targetKcal: 4460, todayKey })).toBe('yes');
     expect(before(rollups, 4460)).toBe('no');
     expect(save(rollups, 4460)).toBe('no');
+    expect(shown(rollups, 4460)).toBe('no');
+  });
+
+  test('what is pre-filled is what an untouched answer is saved as, in every case', () => {
+    for (const finished of [1500, 3600, 4460, 5600]) {
+      for (const today of [100, 1781, 4460, 9000]) {
+        for (const n of [3, 4, 5]) {
+          const rollups = week(finished, today, n);
+          const answer = shown(rollups, 4460);
+          if (answer !== null) expect(save(rollups, 4460, { answer })).toBe(save(rollups, 4460));
+          expect(answer === null).toBe(n < 4);
+          if (answer !== null) expect(answer).toBe(save(rollups, 4460));
+        }
+      }
+    }
   });
 
   test('finished days under target while today lifts the average: the lower reading is saved', () => {

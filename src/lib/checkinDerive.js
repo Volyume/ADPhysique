@@ -152,6 +152,16 @@ export function storedCalsAnswer({ answer, fromDiary, everyDayAnswer, everyDayCo
 }
 
 /**
+ * The food answer to PRE-FILL: the one storedCalsAnswer would save if left untouched, so what the person
+ * sees is what is stored when the two readings disagree. Nothing is pre-filled where finished days cannot
+ * be read or fewer than `minDays` days were logged.
+ */
+export function prefillCalsAnswer({ finishedAnswer, everyDayAnswer, everyDayCount, minDays }) {
+  if (!finishedAnswer || !(everyDayCount >= minDays)) return null;
+  return storedCalsAnswer({ answer: finishedAnswer, fromDiary: true, everyDayAnswer, everyDayCount, minDays });
+}
+
+/**
  * What the eating-disorder detector is given for one check-in week. `mapped` is the saved answer split by
  * the every-logged-day average; where a saved 'no' has its finished days under target, the detector is
  * told 'under' even if a big day in progress lifted that average over. It never turns 'under' into less.

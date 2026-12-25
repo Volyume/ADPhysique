@@ -782,6 +782,9 @@ Built, in no released build. D315 and D316; docs/ux-review.md 3.19; checklist 35
 - [ ] Health Connect row on iPhone-synced data
 - [ ] Crash-report source maps not uploaded for builds (reports arrive without file and line)
 - [ ] Released build 4.7.1 crash when closing a scaled meal sheet: already fixed on main, mark resolved in the crash tracker after the next build
-- [ ] Workout summary: the four-week comparison card still arrives after first paint on a slow phone and pushes "Your sets" down (seen on the Android emulator 25 Dec 2026). The 1.5 second holding state does not cover it yet.
+- [x] (fixed 25 Dec 2026: anything not read by first draw is left out for that visit, so nothing is inserted above what is on screen; not yet re-seen on a device) Workout summary: the four-week comparison card arrived after first paint on a slow phone and pushes "Your sets" down (seen on the Android emulator 25 Dec 2026). The 1.5 second holding state does not cover it yet.
 - [ ] Workout summary: the coach's note has a fixed six-line place; a short note or the coach's own sentence leaves blank lines beneath it. Kept so nothing moves; review once real notes are seen on a phone.
 - [ ] Coach's words on a real phone with the live service: not yet seen. Emulator showed the stand-in only.
+- [x] Weekly check-in now shows the same food answer it saves when the finished-days and every-logged-day readings disagree (25 Dec 2026). The value the safety system reads is unchanged. Not yet seen on a device.
+- [x] Coach's words: a failed or empty service reply now gives the month's use back (25 Dec 2026).
+- [ ] Workout summary: on a long history the comparison card may often miss its first-draw window and only show on the next open. Measure on a real phone.

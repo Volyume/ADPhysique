@@ -449,6 +449,32 @@ describe('F-234: loading, failure and an empty session are three different state
     }
   });
 
+  // The reads that feed what sits above "Your sets", each answering only after the wait has run out.
+  test.each([
+    ['the comparison', 'getRoutineWorkoutTonnages', () => [{ startedAt: STARTED - 7 * DAY, tonnage: 2000 }]],
+    ['the wellbeing read behind the comparison', 'getCompletedWorkoutSets', () => SETS],
+    ['the records', 'getAllCompletedSetsForExercise', () => PRIOR_BENCH],
+    ['the workout changes', 'getSessionConstraintEffect', () => ({ effects: [{ effect: 'omitted', exerciseFrom: 'row' }] })],
+  ])('%s arriving after the wait puts nothing in above "Your sets"', async (_name, read, value) => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+    try {
+      const waiting = [];
+      database[read].mockImplementation(() => new Promise((r) => { waiting.push(r); }));
+      const { tree } = await renderScreen(pastParams());
+      await act(async () => { jest.advanceTimersByTime(1500); });
+      await flush();
+      const aboveSets = () => { const all = lines(tree); const at = all.indexOf('Your sets'); expect(at).toBeGreaterThan(-1); return all.slice(0, at); };
+      const before = aboveSets();
+      for (let i = 0; i < 5 && waiting.length; i++) {
+        await act(async () => { waiting.splice(0).forEach((r) => r(value())); });
+        await flush();
+      }
+      expect(aboveSets()).toEqual(before);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test('a failed load says so calmly, offers Try again, and the retry loads the sets', async () => {
     database.getWorkoutSetsForWorkout.mockRejectedValueOnce(new Error('disk'));
     const { tree } = await renderScreen(pastParams());

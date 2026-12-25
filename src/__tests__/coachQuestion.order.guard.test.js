@@ -48,10 +48,15 @@ describe('coach-question', () => {
     expect(HANDLER).toContain('|| [asked.question, ...factTexts].some(holdsContact)) {');
   });
 
-  test('a use is given back in one place only, the writing call failing before it produced anything, and the receipt never leaves', () => {
+  test('a use is given back in one place only, on every failure of the writing call, and the receipt never leaves', () => {
     // What each branch does is run in coachQuestion.judge.guard.test.js.
     expect(HANDLER.match(/^.*await giveBack\(\).*$/gm).map((l) => l.trim())).toEqual([
-      'if (/^service_(\\d{3}|timeout|unreached)$/.test(reason)) await giveBack()',
+      'await giveBack()',
+    ]);
+    // No condition on the kind of failure: every road out of the writer's catch releases before it answers 503.
+    const failed = HANDLER.slice(HANDLER.indexOf('const reason = serviceReason(e)'), HANDLER.indexOf("return done('service_failed'"));
+    expect(failed.replace(/\/\/[^\n]*/g, '').split('\n').map((l) => l.trim()).filter(Boolean)).toEqual([
+      'const reason = serviceReason(e)', 'await giveBack()',
     ]);
     expect(HANDLER.split('receipt').length - 1).toBe(2); // the one line in giveBack: _receipt and claim.receipt
   });

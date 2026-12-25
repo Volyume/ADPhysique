@@ -23,7 +23,7 @@
 -- Account deletion: coach_question_usage.user_id cascades from auth.users;
 --                   coach_question_global holds no person.
 -- Applied locally:  not applicable (no table on the phone).
--- Applied remotely: NO. Written 2026-12-25.
+-- Applied remotely: YES, 2026-12-25 (founder approved). Written 2026-12-25.
 -- Depends on:       nothing but auth.users.
 -- Safe to re-run:   YES (IF NOT EXISTS, CREATE OR REPLACE; counts are kept).
 -- Old builds:       unaffected (nothing in them reads or calls any of this).

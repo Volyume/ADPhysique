@@ -2,7 +2,7 @@
  * coachQuestion.judge.guard.test.js: the second look at an answer of "Ask your coach" (register D303, 25 Dec 2026).
  *
  * WHAT THIS PINS: words that pass the check are judged once more by the same service, and only PASS lets them through;
- * anything else falls back; a use is given back only when the writing call failed before producing anything; words
+ * anything else falls back; a use is given back whenever the writing call failed, so no words came of it; words
  * refused by the check or off topic cost no second call; one 6 s budget from the request arriving covers every step, and no use is taken after 3.5 s of it; the judge is
  * told the facts, the question and the answer only; the log line holds codes, never anything a person or service wrote.
  *
@@ -195,7 +195,8 @@ test('a first call that fails gives the use back and is never judged', async () 
 
 test.each([
   ['service answered 429', 'service_429', true], ['service answered 403', 'service_403', true], ['service not reached', 'service_unreached', true],
-  ['service answered without words', 'service_failed', false], ['anything else a service said', 'service_failed', false],
+  ['service answered without words', 'service_failed', true], ['anything else a service said', 'service_failed', true],
+  ['error reading a body from connection', 'service_failed', true],
 ])('the writer failed (%s): the code is %s, given back %s, and none of the message goes back', async (message, reason, back) => {
   says(new Error(message));
   expect(await ask()).toEqual({ status: 503, body: { error: 'unavailable', reason } });
