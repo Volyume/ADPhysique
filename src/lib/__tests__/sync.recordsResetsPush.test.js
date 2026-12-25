@@ -100,6 +100,20 @@ describe('RECORDS_RESETS_PUSH: on since migrate_205 was applied (19 Dec 2026)', 
   });
 });
 
+test('scoff_score_at goes with the score, null when it is not known', async () => {
+  const { client, payloads } = makeClient(() => ({ error: null }));
+  getSupabaseClient.mockReturnValue(client);
+  const push = (over) => {
+    database.getUserBodyProfile.mockResolvedValue({ ...PROFILE, ...over });
+    return sync.pushUserBodyProfileNow('u1', 'u1');
+  };
+  await push({ scoffScoreAt: 5000 });
+  await push({ scoffScoreAt: null });
+  await push({ scoffScore: null });
+  expect(payloads.map((p) => ('scoff_score_at' in p ? p.scoff_score_at : 'left out')))
+    .toEqual([new Date(5000).toISOString(), null, 'left out']);
+});
+
 describe('flag on: the profile push carries records_resets', () => {
   beforeEach(() => { mockFlags.recordsResetsPush = true; });
 

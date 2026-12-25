@@ -75,7 +75,8 @@ function agedDb(version) {
   const raw = new DatabaseSync(':memory:');
   for (const r of headSchema) raw.exec(r.sql);
   if (version === SCHEMA_4_0_0) raw.exec('ALTER TABLE user_body_profile DROP COLUMN records_resets');
-  // Neither store release has the lift-target sync columns.
+  // Neither store release has the lift-target sync columns or the Wellbeing check's answer time.
+  raw.exec('ALTER TABLE user_body_profile DROP COLUMN scoff_score_at');
   raw.exec('ALTER TABLE exercise_goals DROP COLUMN updated_at');
   raw.exec('ALTER TABLE exercise_goals DROP COLUMN deleted_at');
   raw.exec(`PRAGMA user_version = ${version}`);
@@ -118,13 +119,13 @@ const schemaOf = (raw) => raw.prepare("SELECT type, name, sql FROM sqlite_master
 const version = (raw) => raw.prepare('PRAGMA user_version').get().user_version;
 
 describe('S3 schema contract', () => {
-  test('head adds two local migrations (tracker sync tables, lift-target sync columns) beyond 4.2.0', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(SCHEMA_4_2_0 + 2);
+  test('head adds three local migrations (tracker sync tables, lift-target sync columns, scoff_score_at) beyond 4.2.0', () => {
+    expect(CURRENT_SCHEMA_VERSION).toBe(SCHEMA_4_2_0 + 3);
   });
 });
 
 describe('4.2.0 -> current (user_version 98)', () => {
-  test('a 4.2.0 database with representative rows keeps every row; only exercise_goals gains two columns', async () => {
+  test('a 4.2.0 database with representative rows keeps every row; only exercise_goals and user_body_profile gain columns', async () => {
     const raw = agedDb(SCHEMA_4_2_0);
     seedRepresentative(raw);
     const rowsBefore = dump(raw);
@@ -133,8 +134,9 @@ describe('4.2.0 -> current (user_version 98)', () => {
     await expect(runMigrations(adapt(raw))).resolves.not.toThrow();
 
     expect(version(raw)).toBe(CURRENT_SCHEMA_VERSION);
-    expect(dump(raw)).toEqual(rowsBefore);
-    const others = (schema) => schema.filter((o) => o.name !== 'exercise_goals');
+    // A score saved before the answer's time was kept has none.
+    expect(dump(raw)).toEqual({ ...rowsBefore, user_body_profile: rowsBefore.user_body_profile.map((r) => ({ ...r, scoff_score_at: null })) });
+    const others = (schema) => schema.filter((o) => !['exercise_goals', 'user_body_profile'].includes(o.name));
     expect(others(schemaOf(raw))).toEqual(others(schemaBefore));
     expect(raw.prepare('PRAGMA table_info(exercise_goals)').all().map((c) => c.name).slice(-2))
       .toEqual(['updated_at', 'deleted_at']);

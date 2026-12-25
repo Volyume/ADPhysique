@@ -324,6 +324,10 @@ export async function syncAll({ userId, localUserId, triggeredBy = 'manual' } = 
             }
           }
         }
+        // A restore shows its screens while the pulls below run, so the row that says what they may show comes first.
+        if (!dbDeferred && !isSignOutWiping() && (triggeredBy === 'sign_in' || triggeredBy === 'manual')) {
+          await sync.pullBodyProfileFirst?.(userId).catch(() => {}); // pullFromCloud reads it again and reports
+        }
         // 3. Per-table pull for migrated tables.
         for (const tableName of MIGRATED_TABLES) {
           // Abort the pull track the moment a sign-out wipe is committing (audit

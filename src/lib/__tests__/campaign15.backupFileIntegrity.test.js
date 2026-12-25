@@ -54,6 +54,7 @@ let mockPrefWriteFailure = false;
 jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true,
   default: {
+    getItem: jest.fn(async k => mockPrefs.get(k) ?? null),
     getAllKeys: jest.fn(async () => [...mockPrefs.keys()]),
     multiGet: jest.fn(async ks => ks.map(k => [k, mockPrefs.get(k) ?? null])),
     multiSet: jest.fn(async es => {
@@ -387,6 +388,13 @@ describe('C15-5 the same law covers every reference this path can restore (22)',
     expect(mockState.restored.custom_foods).toHaveLength(1);
     expect(result.restored).toBe(true);
   });
+});
+
+test('an older backup never takes away the concerning Wellbeing check score this phone holds', async () => {
+  const key = `@volyume_user_profile_${U}`;
+  mockPrefs.set(key, JSON.stringify({ firstName: 'Sam', scoffScore: 3 }));
+  await runImport(backupFile({ prefs: { [key]: JSON.stringify({ firstName: 'Old', scoffScore: 0 }) } }));
+  expect(JSON.parse(mockPrefs.get(key))).toMatchObject({ firstName: 'Old', scoffScore: 3 });
 });
 
 describe('restore and export failure atomicity', () => {

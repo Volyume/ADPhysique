@@ -576,7 +576,13 @@ export async function importBackup(currentUserId) {
   // transaction. If the database transaction fails, preferences are restored
   // to their exact prior state; a preference write failure never starts the
   // destructive database phase at all.
+  // eslint-disable-next-line global-require
+  const { protectIncomingProfile, noteProfileWriteStarting } = require('./scoffScoreRaise');
+  const profileKey = `${PROFILE_PREF_PREFIX}${currentUserId}`;
+  // An older backup never takes away the Wellbeing check answer this phone holds.
+  if (safePrefs?.[profileKey]) safePrefs[profileKey] = await protectIncomingProfile(currentUserId, safePrefs[profileKey]);
   const preferenceRestore = await preparePreferenceRestore(safePrefs, currentUserId);
+  noteProfileWriteStarting();
   await preferenceRestore.apply();
   try {
     await restoreAllTables({ tables: safeTables }, currentUserId);

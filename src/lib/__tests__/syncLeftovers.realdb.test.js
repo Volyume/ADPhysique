@@ -273,7 +273,8 @@ describe('preferences', () => {
     mockCloud.tables.workouts = [{ id: 'w1', user_id: U, started_at: iso(T0), is_completed: true, updated_at: iso(T0), deleted_at: null }];
     mockMarkDataPulled.mockClear();
     await pullFromCloud(U);
-    expect(reads[0]).toBe('user_prefs');
+    // The body profile row (the Wellbeing check score) comes before everything, then the preferences.
+    expect(reads.slice(0, 2)).toEqual(['user_body_profile', 'user_prefs']);
     expect(mockMarkDataPulled).toHaveBeenCalledTimes(1);
     reads.length = 0;
     await pullFromCloud(U);

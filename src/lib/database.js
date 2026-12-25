@@ -3188,6 +3188,23 @@ const SCHEMA_MIGRATIONS = [
     'ALTER TABLE exercise_goals ADD COLUMN deleted_at INTEGER',
     'UPDATE exercise_goals SET updated_at = COALESCE(achieved_at, created_at) WHERE updated_at IS NULL',
   ],
+  // When the Wellbeing check was last answered.
+  //   Purpose:  one nullable INTEGER column (epoch ms) on `user_body_profile`,
+  //             `scoff_score_at`, beside `scoff_score`, so the later answer
+  //             stands when two copies meet (src/lib/scoffScoreRaise.js has
+  //             the rule). Only the check's own save sets it. NULL means not
+  //             known: every score saved before this.
+  //   Applied locally: yes, on every device that reaches this migration index;
+  //             ADD COLUMN only, no default and no backfill.
+  //   Applied remotely: the cloud counterpart is
+  //             supabase/migrate_213_scoff_score_at.sql, which must be live
+  //             before any build with this code: the profile push names it.
+  //   Safe to re-run: yes. The benign-duplicate-column skip
+  //             (isProvenBenignMigrationError) covers a second run.
+  //   Rollback: leave the column in place and ignore it.
+  [
+    'ALTER TABLE user_body_profile ADD COLUMN scoff_score_at INTEGER',
+  ],
 ];
 
 // Tests and diagnostics may compare a database's durable marker with the
@@ -8488,7 +8505,9 @@ export async function runInsightsEngine(userId) {
 
 // ─── User Body Profile ────────────────────────────────────────────
 
-export async function saveUserBodyProfile(userId, profile) {
+// `screener`: the Wellbeing check's own save, the only one that may change a score on the row, and the time beside it.
+// Any other save can be built on a row read before a pull brought the score (src/lib/scoffScoreRaise.js).
+export async function saveUserBodyProfile(userId, profile, { screener = false } = {}) {
   const d = await db();
   const now = Date.now();
   const existing = rowToCamel(await d.getFirstAsync(
@@ -8511,13 +8530,14 @@ export async function saveUserBodyProfile(userId, profile) {
       `UPDATE user_body_profile SET
         sex=?, date_of_birth=?, height_cm=?, experience_level=?,
         training_age_years=?, primary_goal=?, gdpr_consented=?,
-        scoff_score=?, updated_at=?
+        scoff_score=CASE WHEN ? = 1 OR scoff_score IS NULL THEN ? ELSE scoff_score END,
+        scoff_score_at=CASE WHEN ? = 1 OR scoff_score IS NULL THEN ? ELSE scoff_score_at END, updated_at=?
        WHERE user_id=?`,
       [
         pick('sex') ?? null, pick('dateOfBirth') ?? null, pick('heightCm') ?? null,
         pick('experienceLevel') ?? null, pick('trainingAgeYears') ?? null,
         pick('primaryGoal') ?? null, pick('gdprConsented') ? 1 : 0,
-        pick('scoffScore') ?? null, now, userId,
+        screener ? 1 : 0, pick('scoffScore') ?? null, screener ? 1 : 0, pick('scoffScoreAt') ?? null, now, userId,
       ],
     );
     _scheduleSync();
@@ -8528,14 +8548,14 @@ export async function saveUserBodyProfile(userId, profile) {
   await d.runAsync(
     `INSERT INTO user_body_profile
       (id, user_id, sex, date_of_birth, height_cm, experience_level,
-       training_age_years, primary_goal, gdpr_consented, scoff_score,
+       training_age_years, primary_goal, gdpr_consented, scoff_score, scoff_score_at,
        created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id, userId, profile.sex ?? null, profile.dateOfBirth ?? null, profile.heightCm ?? null,
       profile.experienceLevel ?? null, profile.trainingAgeYears ?? null,
       profile.primaryGoal ?? null, profile.gdprConsented ? 1 : 0,
-      profile.scoffScore ?? null, now, now,
+      profile.scoffScore ?? null, profile.scoffScoreAt ?? null, now, now,
     ],
   );
   _scheduleSync();
@@ -9557,6 +9577,13 @@ export async function restoreAllTablesIntoDb(d, dump, userId) {
   const queueInfo = await d.getAllAsync('PRAGMA table_info(pending_sync_ops)');
 
   await runInTransaction(d, async () => {
+    // A backup's Wellbeing check answer meets this phone's by the one rule (scoffScoreRaise.js).
+    // eslint-disable-next-line global-require
+    const { answerOfRow, laterAnswer } = require('./scoffScoreRaise');
+    const answerNow = async () => answerOfRow(
+      rowToCamel((await d.getAllAsync('SELECT * FROM user_body_profile WHERE user_id = ?', [userId]))?.[0]),
+    );
+    const held = await answerNow();
     if (Array.isArray(trackerInfo) && trackerInfo.length > 0) {
       await d.runAsync('DELETE FROM tracker_links WHERE user_id = ?', [userId]);
       await d.runAsync("UPDATE tracker_state SET last_error = 'pending' WHERE user_id = ?", [userId]);
@@ -9575,6 +9602,7 @@ export async function restoreAllTablesIntoDb(d, dump, userId) {
     }
     for (const table of [...BACKUP_TABLES].reverse()) {
       if (INDIRECT_BACKUP_TABLES.has(table)) continue;
+      if (held?.score >= 2 && table === 'user_body_profile' && tables[table].length === 0) continue; // nothing to put in its place
       await d.runAsync(`DELETE FROM ${table} WHERE user_id = ?`, [userId]);
     }
 
@@ -9591,6 +9619,13 @@ export async function restoreAllTablesIntoDb(d, dump, userId) {
           values,
         );
       }
+    }
+
+    if (held) {
+      const stands = laterAnswer(held, await answerNow());
+      await d.runAsync(
+        'UPDATE user_body_profile SET scoff_score = ?, scoff_score_at = ? WHERE user_id = ?', [stands.score, stands.at, userId],
+      );
     }
 
     // A restored session may have been deleted since the backup was made. Its
@@ -12806,8 +12841,14 @@ export async function insertOrUpdateUserBodyProfileFromCloud(userId, p) {
   // fresher than the local copy, so it does not replace one.
   const cloudUpdated = _tsToMs(p.updated_at);
   const existing = await d.getFirstAsync(
-    'SELECT id, updated_at FROM user_body_profile WHERE user_id = ? LIMIT 1', [userId],
+    'SELECT id, updated_at, scoff_score, scoff_score_at FROM user_body_profile WHERE user_id = ? LIMIT 1', [userId],
   );
+  // The Wellbeing check answer that stands, whichever row is newer: the rule is laterAnswer in scoffScoreRaise.js.
+  // eslint-disable-next-line global-require
+  const { answerOfRow, laterAnswer, mayFillEmpty } = require('./scoffScoreRaise');
+  const mine = answerOfRow(rowToCamel(existing));
+  const theirs = answerOfRow({ scoffScore: p.scoff_score, scoffScoreAt: _tsToMs(p.scoff_score_at), updatedAt: cloudUpdated });
+  const stands = laterAnswer(mine, theirs);
   // Campaign 1 P0-8 D13: goal_lock_advanced + goal_lock_set_at now
   // round-trip (the cloud columns have existed since migrate_017; only
   // the client never carried them). COALESCE so a cloud row pulled from
@@ -12825,7 +12866,17 @@ export async function insertOrUpdateUserBodyProfileFromCloud(userId, p) {
   const recordsResetsText = hasRecordsResets ? serialiseRecordsResets(p.records_resets) : null;
   if (existing?.id) {
     if (cloudUpdated == null) return;
-    if (Number(existing.updated_at ?? 0) >= cloudUpdated) return;
+    if (Number(existing.updated_at ?? 0) >= cloudUpdated) {
+      // Only the answer is taken, and the row keeps its own time: nothing else on it changed. Without a time an older
+      // 0 or 1 is left out where there was no score (scoffScoreRaise.js says why).
+      if (stands && (stands.score !== mine?.score || stands.at !== mine.at) && (mine || mayFillEmpty(stands))) {
+        await d.runAsync(
+          'UPDATE user_body_profile SET scoff_score = ?, scoff_score_at = ? WHERE user_id = ? AND scoff_score IS ? AND scoff_score_at IS ?',
+          [stands.score, stands.at, userId, existing.scoff_score ?? null, existing.scoff_score_at ?? null],
+        );
+      }
+      return;
+    }
     await d.runAsync(
       `UPDATE user_body_profile SET
         sex = ?, date_of_birth = ?, height_cm = ?, experience_level = ?,
@@ -12834,15 +12885,18 @@ export async function insertOrUpdateUserBodyProfileFromCloud(userId, p) {
         goal_lock_advanced = COALESCE(?, goal_lock_advanced),
         goal_lock_set_at = COALESCE(?, goal_lock_set_at),
         updated_at = ?,
-        records_resets = CASE WHEN ? = 1 THEN ? ELSE records_resets END
-       WHERE user_id = ?`,
+        records_resets = CASE WHEN ? = 1 THEN ? ELSE records_resets END,
+        scoff_score_at = ?
+       WHERE user_id = ? AND scoff_score IS ? AND scoff_score_at IS ?`,
       [
         p.sex ?? null, p.date_of_birth ?? null, p.height_cm ?? null,
         p.experience_level ?? null, p.training_age_years ?? null,
-        p.primary_goal ?? null, p.scoff_score ?? null,
+        p.primary_goal ?? null, stands?.score ?? null,
         p.gdpr_consented ? 1 : 0,
         goalLock, goalLockSetAt,
-        cloudUpdated, hasRecordsResets ? 1 : 0, recordsResetsText, userId,
+        cloudUpdated, hasRecordsResets ? 1 : 0, recordsResetsText, stands?.at ?? null, userId,
+        // A check saved here since the read above stays; the next pull brings the rest of the row.
+        existing.scoff_score ?? null, existing.scoff_score_at ?? null,
       ],
     );
     return;
@@ -12858,14 +12912,17 @@ export async function insertOrUpdateUserBodyProfileFromCloud(userId, p) {
     `INSERT INTO user_body_profile
       (id, user_id, sex, date_of_birth, height_cm, experience_level,
        training_age_years, primary_goal, scoff_score, gdpr_consented,
-       goal_lock_advanced, goal_lock_set_at, records_resets,
+       goal_lock_advanced, goal_lock_set_at, records_resets, scoff_score_at,
        created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(user_id) DO UPDATE SET
        sex=excluded.sex, date_of_birth=excluded.date_of_birth,
        height_cm=excluded.height_cm, experience_level=excluded.experience_level,
        training_age_years=excluded.training_age_years,
-       primary_goal=excluded.primary_goal, scoff_score=excluded.scoff_score,
+       primary_goal=excluded.primary_goal,
+       scoff_score=COALESCE(user_body_profile.scoff_score, excluded.scoff_score),
+       scoff_score_at=CASE WHEN user_body_profile.scoff_score IS NULL
+         THEN excluded.scoff_score_at ELSE user_body_profile.scoff_score_at END,
        gdpr_consented=excluded.gdpr_consented,
        goal_lock_advanced=COALESCE(excluded.goal_lock_advanced, user_body_profile.goal_lock_advanced),
        goal_lock_set_at=COALESCE(excluded.goal_lock_set_at, user_body_profile.goal_lock_set_at),
@@ -12877,7 +12934,7 @@ export async function insertOrUpdateUserBodyProfileFromCloud(userId, p) {
       p.experience_level ?? null, p.training_age_years ?? null,
       p.primary_goal ?? null, p.scoff_score ?? null,
       p.gdpr_consented ? 1 : 0,
-      goalLock ?? 0, goalLockSetAt, recordsResetsText,
+      goalLock ?? 0, goalLockSetAt, recordsResetsText, theirs?.at ?? null,
       _tsToMs(p.created_at) ?? now,
       cloudUpdated ?? now,
     ],

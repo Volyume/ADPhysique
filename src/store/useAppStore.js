@@ -6,6 +6,12 @@ import { safeIntInRange } from '../lib/nativeSafe';
 import { clampBarKg } from '../lib/warmupRamp';
 import { gymUnitFor, gymUnitOfProfile } from '../lib/gymLoad';
 import { entryIndexOfSet } from '../lib/loggerSlots';
+import {
+  answerOf, keepScoffScore, laterAnswer, mergeScoffScore, noteCheckAnswered, noteProfileWriteStarting, profileWriteCount,
+  restoreMissingScoffScore, withAnswer,
+} from '../lib/scoffScoreRaise';
+import { currentEpoch, isEpochCurrent } from '../lib/accountEpoch';
+import { isSignOutWiping } from '../lib/sync/signOutGuard';
 
 // Auto-instrumentation lives in observability.js. Wrapping the store
 // once at module evaluation means every action call gets a
@@ -112,6 +118,60 @@ async function _persistProfileTimestamps(userId, map) {
   } catch (_) {
     /* offline-friendly: tolerate */
   }
+}
+
+// Give the profile saved on disk the Wellbeing check answer the store holds, and touch nothing else in it. Never when
+// none is saved (a profile made from the score alone would hide that the real one is missing), or when anything has
+// moved since the read: AsyncStorage runs in order, so a profile write that starts later lands later.
+async function putAnswerOnDisk(userId) {
+  const key = PROFILE_KEY_PFX + userId;
+  const epoch = currentEpoch();
+  const writes = profileWriteCount();
+  const held = answerOf(useAppStore.getState().userProfile);
+  if (!held) return;
+  try {
+    const saved = JSON.parse(await AsyncStorage.getItem(key));
+    if (!saved || typeof saved !== 'object' || withAnswer(saved, held) === saved) return;
+    const s = useAppStore.getState();
+    if (!isEpochCurrent(epoch) || isSignOutWiping() || writes !== profileWriteCount()) return;
+    if (s.user?.id !== userId || s.userProfileOwnerId !== userId || withAnswer(s.userProfile, held) !== s.userProfile) return;
+    const at = held.at === null && saved.scoffScoreAt == null ? {} : { scoffScoreAt: held.at };
+    await AsyncStorage.mergeItem(key, JSON.stringify({ scoffScore: held.score, ...at }));
+  } catch (e) {
+    // eslint-disable-next-line global-require
+    require('../lib/errorLog').logError('useAppStore.putAnswerOnDisk', e, { uid: userId });
+  }
+}
+// Whose the profile is after a write made for `userId` over what the store held. Such a write is usually built on that
+// profile, so over somebody else's, or one nobody is known to own, it stays unknown.
+function ownerAfterMerge(s, userId) {
+  return userId && (!s.userProfile || s.userProfileOwnerId === userId) ? userId : null;
+}
+// The `set` every store action uses. A profile write is often built on a profile read some moments earlier, so it can
+// carry an old Wellbeing check score or none: the answer that stands is kept (src/lib/scoffScoreRaise.js has the
+// rule). It also keeps `userProfileOwnerId` true.
+function profileGuardedSet(rawSet) {
+  return (partial, replace) => {
+    if (replace) { rawSet(partial, true); return; }
+    let repair = null;
+    let claimed = null;
+    rawSet((s) => {
+      const next = typeof partial === 'function' ? partial(s) : partial;
+      if (!next || next === s || !('userProfile' in next)) return next;
+      if (!next.userProfile) return { ...next, userProfileOwnerId: null };
+      const owner = 'userProfileOwnerId' in next ? next.userProfileOwnerId : ownerAfterMerge(s, s.user?.id);
+      if (!owner || !s.userProfile || s.userProfileOwnerId !== owner) {
+        claimed = owner;
+        return { ...next, userProfileOwnerId: owner };
+      }
+      const userProfile = keepScoffScore(s.userProfile, next.userProfile);
+      if (userProfile !== next.userProfile) repair = owner;
+      return { ...next, userProfile, userProfileOwnerId: owner };
+    });
+    if (repair) putAnswerOnDisk(repair);
+    // This person's first profile here, whichever way it arrived: their row may hold a score it lacks.
+    if (claimed) restoreMissingScoffScore(claimed);
+  };
 }
 
 // Snapshot (or clear) the in-progress workout for crash/kill recovery (WK-1).
@@ -280,7 +340,11 @@ function pushPrefSoon(supabaseUid, key, value) {
     try {
       // eslint-disable-next-line global-require
       const { syncUserPref } = require('../lib/sync');
-      syncUserPref(supabaseUid, key, value).catch(() => {});
+      // A profile built before the Wellbeing check answer that stands was known goes up with that answer.
+      const s = useAppStore.getState();
+      const sent = key === PROFILE_KEY_PFX + supabaseUid && s.userProfileOwnerId === supabaseUid
+        ? JSON.stringify(withAnswer(JSON.parse(value), answerOf(s.userProfile))) : value;
+      syncUserPref(supabaseUid, key, sent).catch(() => {});
     } catch (_) { /* sync module not loadable yet (e.g. very early boot) */ }
   }, 0);
 }
@@ -305,7 +369,7 @@ function writeStoredCheckInDraft(value) {
   }).catch((e) => require('../lib/errorLog').logError('store.checkInDraftWrite', e));
 }
 
-const useAppStore = create((set, get) => ({
+const useAppStore = create((rawSet, get, _api, set = profileGuardedSet(rawSet)) => ({
   // Auth
   user: null,
   session: null,
@@ -360,6 +424,8 @@ const useAppStore = create((set, get) => ({
     set(initial, true);
   },
   setSession: (session) => set({ session }),
+  // Whose profile `userProfile` is; null when not known. `user` can change before the profile does.
+  userProfileOwnerId: null,
   setUserProfile: (userProfile) => {
     // Stamp every editable field in the incoming profile with
     // "now" so the per-field map matches the bulk write. Per-
@@ -408,7 +474,15 @@ const useAppStore = create((set, get) => ({
   // users AND pushes the change to Supabase if there's an authenticated
   // session, so profile edits (name, units, training fields) survive a
   // device swap.
-  saveLocalProfile: async (userId, profile) => {
+  // `screener`: the Wellbeing check's own save, whose answer stands whatever was held before.
+  saveLocalProfile: async (userId, given, { screener = false } = {}) => {
+    const profile = !screener && get().userProfileOwnerId === userId ? keepScoffScore(get().userProfile, given) : given;
+    const apply = (s) => ({ userProfile: profile, userProfileOwnerId: ownerAfterMerge(s, userId), _profileBlobRebuilt: false });
+    noteProfileWriteStarting();
+    if (screener) { // in the store at once, so nothing that starts from here on carries the older score
+      noteCheckAnswered();
+      rawSet(apply);
+    }
     try {
       await AsyncStorage.setItem(PROFILE_KEY_PFX + userId, JSON.stringify(profile));
     } catch (_) {}
@@ -419,7 +493,7 @@ const useAppStore = create((set, get) => ({
       // eslint-disable-next-line global-require
       require('../lib/sync').notePrefWrite(PROFILE_KEY_PFX + userId);
     } catch (_) { /* best effort */ }
-    set({ userProfile: profile, _profileBlobRebuilt: false });
+    if (!screener) set(apply);
     // Mirror to cloud if signed in. Fire-and-forget through the registry
     // runner (E12 step 1: the legacy per-save syncProfile dual writer is
     // retired; pushProfiles reads the store state set above). The runner's
@@ -434,6 +508,18 @@ const useAppStore = create((set, get) => ({
         syncAll({ userId: sess.user.id, localUserId: userId, triggeredBy: 'write' }).catch(() => {});
       }
     } catch (_) {}
+  },
+
+  // Bring the signed-in person's Wellbeing check score to the answer that stands between their profile and their body
+  // profile row (`rowAnswer`, null for none), in the store and on disk; `edited` is when the profile last was. Nothing
+  // happens unless the store is known to hold this person's profile. Answers true when it raised the store.
+  takeRowScore: async (userId, rowAnswer, edited) => {
+    const { user, userProfile, userProfileOwnerId } = get();
+    if (!userId || user?.id !== userId || userProfileOwnerId !== userId || !userProfile) return false;
+    const next = withAnswer(userProfile, laterAnswer(rowAnswer, answerOf(userProfile, edited)));
+    if (next !== userProfile) rawSet({ userProfile: next });
+    await putAnswerOnDisk(userId);
+    return next.scoffScore > (userProfile.scoffScore ?? -1);
   },
 
   // Sign-out. Per IDENTITY_AND_OWNERSHIP_LOCKED.md the locked design is
@@ -941,23 +1027,26 @@ const useAppStore = create((set, get) => ({
   // well as on disk. Before this, a sign-in on a new phone ran on the rebuilt
   // defaults (stone, no goal start date) until the app was closed and reopened,
   // and the next profile save would have pushed those defaults over the cloud copy.
-  adoptPulledProfile: (userId, raw) => {
+  adoptPulledProfile: (userId, raw, edited) => {
     if (!userId || get().user?.id !== userId) return;
     let saved = null;
     try { saved = JSON.parse(raw); } catch (_) { return; }
     if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return;
     // Same fields as the start-up hydration in RootNavigator.
     // eslint-disable-next-line global-require
-    const profile = require('../lib/coachingGoals').migrateProfileGoals(saved);
+    const pulled = require('../lib/coachingGoals').migrateProfileGoals(saved);
+    const profile = get().userProfileOwnerId === userId ? mergeScoffScore(get().userProfile, pulled, edited) : pulled;
     const gymUnit = gymUnitOfProfile(profile);
-    set({
+    rawSet({ // the answer that stands is already chosen, and another phone's counts
       userProfile: profile,
+      userProfileOwnerId: userId,
       _profileBlobRebuilt: false,
       units: gymUnit,
       gymUnits: gymUnit,
       barWeight: profile?.barWeight || get().barWeight,
       bodyWeightUnits: profile?.bodyWeightUnits || get().bodyWeightUnits,
     });
+    restoreMissingScoffScore(userId);
   },
 
   markDataPulled: () => set(s => ({ dataPulledVersion: s.dataPulledVersion + 1 })),
@@ -1306,6 +1395,7 @@ const useAppStore = create((set, get) => ({
         const gymUnit = gymUnitOfProfile(profile);
         set({
           userProfile: profile,
+          userProfileOwnerId: supabaseUserId,
           units: gymUnit,
           gymUnits: gymUnit,
           barWeight: profile?.barWeight || get().barWeight,
@@ -1349,6 +1439,7 @@ const useAppStore = create((set, get) => ({
       if (staleUid()) return;
       set({
         userProfile: profile,
+        userProfileOwnerId: supabaseUserId,
         units: 'kg',
         gymUnits: 'kg',
         barWeight: profile.barWeight,

@@ -66,14 +66,14 @@ export default function useWeightTrend(userId) {
       // F-104 (owner answer 11 Dec 2026): the Bodyweight figure follows the
       // wider chain, so a positive SCOFF score withholds it as calm does (the
       // calm branch: no figure, no rate, a line that names no reason). An open
-      // flag keeps its own branch and line. The score is the body profile's,
-      // or the store's when that read failed.
+      // flag keeps its own branch and line. The score is the higher of the
+      // body profile's and the store's.
       // eslint-disable-next-line global-require
       const storeScoff = require('../store/useAppStore').default.getState()?.userProfile?.scoffScore;
       const safety = deriveSafetyState({
         mode: wellbeingMode,
         edFlag,
-        scoffScore: Number.isFinite(profile?.scoffScore) ? profile.scoffScore : storeScoff,
+        scoffScore: Math.max(...[profile?.scoffScore, storeScoff].filter(Number.isFinite)),
       });
       const calm = isCalm(wellbeingMode) || wellbeingMode === 'read_failed' || (safety.scoffPositive && !edFlag);
       const nowMs = Date.now();

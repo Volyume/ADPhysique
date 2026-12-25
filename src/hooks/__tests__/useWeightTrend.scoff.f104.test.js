@@ -115,3 +115,30 @@ test('an open flag with a positive score keeps the flag line', async () => {
   expect(vm.insight).toBe(BODY_METRICS_FLAG_LINE);
   expect(bodyweightSection(vm, 'kg').figure).toBeNull();
 });
+
+// The central hook reads the store's score only; one that went missing there comes back from the row.
+// The score repair loads this large file on first use; loading it here keeps that out of the test's time limit.
+require('../../lib/sync');
+
+test('useSafetyState: row positive, store score missing at start, scoffPositive once it has been filled in', async () => {
+  const { restoreMissingScoffScore } = require('../../lib/scoffScoreRaise');
+  const useSafetyState = require('../useSafetyState').default;
+  getUserBodyProfile.mockResolvedValue({ scoffScore: 3 });
+  useAppStore.setState({ user: { id: 'u1' }, userProfile: { firstName: 'Sam' }, userProfileOwnerId: 'u1' });
+  let state = null;
+  const SafetyProbe = () => { state = useSafetyState(); return null; };
+  await act(async () => { create(<SafetyProbe />); });
+  expect(state).toMatchObject({ known: true, scoffPositive: false });
+  await act(async () => { await restoreMissingScoffScore('u1'); });
+  expect(state).toMatchObject({ known: true, scoffPositive: true });
+  useAppStore.setState({ user: null, userProfileOwnerId: null });
+});
+
+test('a 3 in the store withholds even when the body profile row still holds a lower score', async () => {
+  getUserBodyProfile.mockResolvedValue({ scoffScore: 0 });
+  useAppStore.setState({ userProfile: { scoffScore: 3 } });
+  expect((await mountAndSettle()).ewmaNow).toBeNull();
+  // The read itself took the higher score: it does not lean on the live store watch (useRaisedSafety).
+  act(() => { useAppStore.setState({ userProfile: null }); });
+  expect(latest.ewmaNow).toBeNull();
+});

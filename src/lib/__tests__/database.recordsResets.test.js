@@ -97,7 +97,7 @@ function preMigrationDb() {
 
 // The records-resets step is followed by two later steps (the tracker sync
 // tables, then lift targets), so a database one step before it is three back.
-const BEFORE_RECORDS_RESETS = CURRENT_SCHEMA_VERSION - 3;
+const BEFORE_RECORDS_RESETS = CURRENT_SCHEMA_VERSION - 4;
 
 describe('the local migration', () => {
   test('a fresh install has user_body_profile.records_resets as a nullable TEXT column', async () => {
@@ -127,7 +127,7 @@ describe('the local migration', () => {
     await runMigrations(adaptRaw(raw));
 
     expect(raw.prepare('SELECT * FROM user_body_profile WHERE id = ?').get('bp-old'))
-      .toEqual({ id: 'bp-old', user_id: 'u-old', sex: 'male', updated_at: 111, records_resets: null });
+      .toEqual({ id: 'bp-old', user_id: 'u-old', sex: 'male', updated_at: 111, records_resets: null, scoff_score_at: null });
     expect(raw.prepare('PRAGMA user_version').get().user_version).toBe(CURRENT_SCHEMA_VERSION);
   });
 

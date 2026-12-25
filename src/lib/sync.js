@@ -1721,7 +1721,7 @@ async function _pushUserBodyProfile(sb, supabaseUserId, localUserId) {
     // applied the migration. PostgREST refuses a whole upsert for one unknown column, so the column stays out
     // until the cloud has it rather than being sent, refused and retried on every sync.
     const resets = normaliseRecordsResets(p.recordsResets);
-    const { error } = await sb.from('user_body_profile').upsert({
+    const send = (withScoreTime) => sb.from('user_body_profile').upsert({
       user_id: supabaseUserId,
       sex: p.sex ?? null,
       date_of_birth: p.dateOfBirth ?? null,
@@ -1729,7 +1729,8 @@ async function _pushUserBodyProfile(sb, supabaseUserId, localUserId) {
       experience_level: p.experienceLevel ?? null,
       training_age_years: p.trainingAgeYears ?? null,
       primary_goal: p.primaryGoal ?? null,
-      scoff_score: p.scoffScore ?? null,
+      // Left out when this phone has none, so it never clears the one another phone sent.
+      ...(p.scoffScore == null ? {} : { scoff_score: p.scoffScore }),
       gdpr_consented: !!p.gdprConsented,
       // Campaign 1 P0-8 D13: the goal lock has always had cloud columns
       // (migrate_017) but was never pushed, so it stayed device-local.
@@ -1742,8 +1743,30 @@ async function _pushUserBodyProfile(sb, supabaseUserId, localUserId) {
       // beat every LWW gate. scoff_score is ED-screening data.
       updated_at: new Date(p.updatedAt ?? p.createdAt ?? Date.now()).toISOString(),
       ...(RECORDS_RESETS_PUSH ? { records_resets: hasAnyReset(resets) ? resets : null } : {}),
+      // When the Wellbeing check was answered (migrate_213, which must be live before this ships); null says not known,
+      // which is not the same as leaving the cloud's time in place.
+      ...(withScoreTime && p.scoffScore != null
+        ? { scoff_score_at: p.scoffScoreAt ? new Date(p.scoffScoreAt).toISOString() : null } : {}),
     }, { onConflict: 'user_id' });
+    let { error } = await send(true);
+    // A cloud without that column refuses the whole row, and a failed push blocks sign-out: once more, without it.
+    if (error?.code === 'PGRST204' && /scoff_score_at/.test(error.message ?? '')) ({ error } = await send(false));
     if (error) { logPgErr('sync._pushUserBodyProfile', error); return false; }
+    // An older row is answered as a success and left out, so a concerning score is read back. Counted as a failure when
+    // it is not there, or sign-out would clear the only copy.
+    if (p.scoffScore >= 2) {
+      const back = await sb.from('user_body_profile').select('*').eq('user_id', supabaseUserId).maybeSingle();
+      if (back.error) { logPgErr('sync._pushUserBodyProfile', back.error); return false; }
+      // eslint-disable-next-line global-require
+      const { cloudRowIsBehind } = require('./scoffScoreRaise');
+      const there = back.data;
+      if (cloudRowIsBehind(p, there && {
+        scoffScore: there.scoff_score, scoffScoreAt: timeToMs(there.scoff_score_at) || null, updatedAt: timeToMs(there.updated_at),
+      })) {
+        logBulkWarn('sync._pushUserBodyProfile', 'the cloud row does not hold the score that stands');
+        return false;
+      }
+    }
     return true;
   } catch (e) { logBulkWarn('sync._pushUserBodyProfile', e?.message); return false; }
 }
@@ -2357,7 +2380,7 @@ async function _dropStaleGuardedPushes(sb, supabaseUserId, rows) {
     const ms = timeToMs(r?.updated_at);
     if (Number.isFinite(ms)) cloudAt.set(r.key, ms);
   }
-  return rows.filter((r) => {
+  const current = rows.filter((r) => {
     if (!isGuardedPref(r.key)) return true;
     const theirs = cloudAt.get(r.key);
     if (!Number.isFinite(theirs)) return true;
@@ -2367,6 +2390,29 @@ async function _dropStaleGuardedPushes(sb, supabaseUserId, rows) {
     // repairs a row whose value was lost while the timestamp survived.
     return mine >= theirs;
   });
+  const profile = rows.find((r) => r.key === `@volyume_user_profile_${supabaseUserId}` && !current.includes(r));
+  const raised = profile && await _raiseCloudProfile(sb, supabaseUserId, profile);
+  return raised ? [...current, raised] : current;
+}
+
+// A stale saved profile stays out of the cloud, but a concerning Wellbeing check score in it does not: the cloud's own
+// profile goes back with that score when it stands (scoffScoreRaise.js). A millisecond later than it was, so other
+// phones take it and an edit waiting on one of them still wins. Null when there is nothing to send; a cloud copy that
+// cannot be read counts as a failed push, so sign-out does not clear the score.
+async function _raiseCloudProfile(sb, supabaseUserId, row) {
+  // eslint-disable-next-line global-require
+  const { raiseCloudProfile } = require('./scoffScoreRaise');
+  if (raiseCloudProfile(row.value, null, {}) === null) return null; // no concerning score here
+  try {
+    const { data, error } = await sb.from('user_prefs')
+      .select('key,value,updated_at').eq('user_id', supabaseUserId).in('key', [row.key]);
+    if (error) { logPgErr('sync._raiseCloudProfile', error); return null; }
+    const theirs = data?.find((r) => r.key === row.key);
+    const at = timeToMs(theirs?.updated_at);
+    const value = raiseCloudProfile(row.value, theirs?.value, { mine: timeToMs(row.updated_at), theirs: at });
+    if (value === null) return null;
+    return at > 0 ? { ...row, value, updated_at: isoFromMs(at + 1) } : { ...row, value };
+  } catch (e) { logBulkWarn('sync._raiseCloudProfile', e?.message); return null; }
 }
 
 // The union preferences (sync/trackerPrefs.js): join the cloud's value before
@@ -2466,7 +2512,7 @@ export async function syncUserPref(supabaseUserId, key, value) {
     // C14 job 2: never push a guarded value over a newer cloud edit.
     const keep = await _dropStaleGuardedPushes(sb, supabaseUserId, [row]);
     if (!keep.length) return;
-    const { error } = await sb.from('user_prefs').upsert(row, { onConflict: 'user_id,key' });
+    const { error } = await sb.from('user_prefs').upsert(keep[0], { onConflict: 'user_id,key' });
     if (error) logPgErr('sync.syncUserPref', error);
     else await _noteSharedPrefs(supabaseUserId, [row]);
   } catch (e) { logWarn('sync.syncUserPref', e?.message, { key }); }
@@ -2596,6 +2642,10 @@ export async function pullFromCloud(supabaseUserId) {
   let setFailures = 0;
 
   try {
+    // The Wellbeing check score decides what every screen may show, so its row comes before everything that takes
+    // time or can fail.
+    const bodyProfileFound = await _pullUserBodyProfile(sb, supabaseUserId);
+    if (bailForWipe('body_profile')) return 0;
     // ─── 1. Exercises FIRST ──────────────────────────────────────────────
     // routine_exercises and workout_sets carry exercise_id references
     // that need to resolve against local exercises. Pulling exercises
@@ -2741,7 +2791,6 @@ export async function pullFromCloud(supabaseUserId) {
     // New tables that previously stayed local-only on every cross-
     // device sign-in. Each is fault-tolerant, a missing cloud table
     // logs and returns 0 rather than crashing the whole pull.
-    const bodyProfileFound = await _pullUserBodyProfile(sb, supabaseUserId);
     const insightCount = await _pullUserInsights(sb, supabaseUserId);
     if (bailForWipe('notes_goals')) return workoutCount;
     const exerciseNoteCount = await _pullExerciseUserNotes(sb, supabaseUserId);
@@ -2903,6 +2952,12 @@ async function _pullExercises(sb, supabaseUserId) {
   } catch (e) { logPullWarn('sync._pullExercises', e?.message); return 0; }
 }
 
+/** The body profile row alone, ahead of a restore's long pulls (runner.js, after its own consent gate). */
+export async function pullBodyProfileFirst(supabaseUserId) {
+  const sb = getClient();
+  return !!sb && !!supabaseUserId && _pullUserBodyProfile(sb, supabaseUserId);
+}
+
 async function _pullUserBodyProfile(sb, supabaseUserId) {
   try {
     const { data, error } = await sb.from('user_body_profile')
@@ -2911,7 +2966,13 @@ async function _pullUserBodyProfile(sb, supabaseUserId) {
     if (!data) return false;
     // eslint-disable-next-line global-require
     const { insertOrUpdateUserBodyProfileFromCloud } = require('./database');
-    try { await insertOrUpdateUserBodyProfileFromCloud(supabaseUserId, data); return true; }
+    // eslint-disable-next-line global-require
+    const { restoreMissingScoffScore } = require('./scoffScoreRaise');
+    try {
+      await insertOrUpdateUserBodyProfileFromCloud(supabaseUserId, data);
+      await restoreMissingScoffScore(supabaseUserId);
+      return true;
+    }
     catch (e) { logPullWarn('sync._pullUserBodyProfile', 'insert failed', { error: e?.message }); return false; }
   } catch (e) { logPullWarn('sync._pullUserBodyProfile', e?.message); return false; }
 }
@@ -3318,6 +3379,9 @@ export async function filterGuardedPulledPrefs(Storage, rows) {
 }
 async function _pullUserPrefs(sb, supabaseUserId) {
   try {
+    // eslint-disable-next-line global-require
+    const { checksAnswered } = require('./scoffScoreRaise');
+    const answeredBefore = checksAnswered();
     const data = await fetchAllRows(
       'sync._pullUserPrefs',
       () => sb.from('user_prefs').select('*').eq('user_id', supabaseUserId)
@@ -3349,6 +3413,14 @@ async function _pullUserPrefs(sb, supabaseUserId) {
     // device actually did, so every reader now sees the same state either
     // way and the delete cannot be half-applied.
     await _joinLocalUnion(kept);
+    // eslint-disable-next-line global-require
+    const { protectIncomingProfile, noteProfileWriteStarting, profileEditedAt } = require('./scoffScoreRaise');
+    const profileKey = `@volyume_user_profile_${supabaseUserId}`;
+    const pulledProfile = kept.find((r) => r.key === profileKey && r.value);
+    const edited = { current: await profileEditedAt(supabaseUserId), incoming: timeToMs(pulledProfile?.updated_at) };
+    if (pulledProfile) pulledProfile.value = await protectIncomingProfile(supabaseUserId, String(pulledProfile.value), edited.incoming);
+    // A Wellbeing check finished here while this pull was running is newer than the profile it brought.
+    if (pulledProfile && checksAnswered() !== answeredBefore) kept.splice(kept.indexOf(pulledProfile), 1);
     const entries = [];
     const tombstoned = [];
     for (const r of kept) {
@@ -3359,12 +3431,13 @@ async function _pullUserPrefs(sb, supabaseUserId) {
     if (!entries.length && !tombstoned.length) return 0;
     if (entries.length) {
       try {
+        noteProfileWriteStarting();
         await AsyncStorage.multiSet(entries);
         await _noteSharedPrefs(supabaseUserId, kept);
         // The running app takes the restored profile now, not at the next launch.
-        const blob = entries.find(([k]) => k === `@volyume_user_profile_${supabaseUserId}`);
+        const blob = entries.find(([k]) => k === profileKey && checksAnswered() === answeredBefore);
         // eslint-disable-next-line global-require
-        if (blob) require('../store/useAppStore').default.getState().adoptPulledProfile?.(supabaseUserId, blob[1]);
+        if (blob) require('../store/useAppStore').default.getState().adoptPulledProfile?.(supabaseUserId, blob[1], edited);
       } catch (_) {}
     }
     if (tombstoned.length) { try { await AsyncStorage.multiRemove(tombstoned); } catch (_) {} }

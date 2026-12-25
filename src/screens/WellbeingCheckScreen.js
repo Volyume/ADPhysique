@@ -16,6 +16,7 @@ import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { saveUserBodyProfile, getUserBodyProfile } from '../lib/database';
 import { logError } from '../lib/errorLog';
+import { answeredNow } from '../lib/scoffScoreRaise';
 
 const SCOFF_QUESTIONS = [
   'Have you ever made yourself sick after eating because you felt uncomfortably full?',
@@ -77,7 +78,9 @@ export default function WellbeingCheckScreen({ navigation }) {
       const score = answers.filter(a => a === true).length;
       await AsyncStorage.setItem(ANSWERS_KEY, JSON.stringify(answers));
       if (user?.id) {
-        await saveLocalProfile(user.id, { ...(userProfile || {}), scoffScore: score });
+        // When it was answered travels beside the score in both copies, so the latest answer stands on every phone.
+        const scoffScoreAt = answeredNow(userProfile, await getUserBodyProfile(user.id).catch(() => null));
+        await saveLocalProfile(user.id, { ...(userProfile || {}), scoffScore: score, scoffScoreAt }, { screener: true });
         // SCOFF is a safety signal: the local profile write above is authoritative
         // for gating, but a swallowed cloud write left no trail (audit F-007). Log
         // the failure so a split-brain (UI says "noted" but the body-profile write
@@ -90,7 +93,7 @@ export default function WellbeingCheckScreen({ navigation }) {
         // sex-specific safety inputs the moment someone completed the
         // wellbeing check. SCOFF scoring itself is unchanged.
         await getUserBodyProfile(user.id)
-          .then((existing) => saveUserBodyProfile(user.id, { ...(existing || {}), scoffScore: score }))
+          .then((existing) => saveUserBodyProfile(user.id, { ...(existing || {}), scoffScore: score, scoffScoreAt }, { screener: true }))
           .catch(e => logError('WellbeingCheck.saveScoffScore', e, { uid: user?.id }));
         // Founder 2026-11-29 (LOC-784): a score of 2 or more holds the daily
         // weight reminders back and a lower one lets them resume, from the

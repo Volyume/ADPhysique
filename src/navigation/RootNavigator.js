@@ -4,6 +4,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createStackNavigator } from '@react-navigation/stack';
 import { CommonActions, StackActions } from '@react-navigation/native';
 import { gymUnitOfProfile } from '../lib/gymLoad';
+import { mergeScoffScore, profileEditedAt, restoreMissingScoffScore } from '../lib/scoffScoreRaise';
 import { safeGetStateFromPath } from './safeGetStateFromPath';
 export const navigationRef = createNavigationContainerRef();
 import { View, ScrollView, StyleSheet, AppState } from 'react-native';
@@ -2089,11 +2090,15 @@ export default function RootNavigator() {
       // the two can finish in either order.
       try {
         const PROFILE_KEY_PFX = '@volyume_user_profile_';
+        const edited = await profileEditedAt(userId);
         const raw = await AsyncStorage.getItem(PROFILE_KEY_PFX + userId);
         if (raw) {
           // eslint-disable-next-line global-require
           const { migrateProfileGoals } = require('../lib/coachingGoals');
-          const profile = migrateProfileGoals(JSON.parse(raw));
+          const saved = migrateProfileGoals(JSON.parse(raw));
+          // A pull can have landed first; the Wellbeing check answer that stands is kept.
+          const live = useAppStore.getState();
+          const profile = live.userProfileOwnerId === userId ? mergeScoffScore(live.userProfile, saved, { incoming: edited }) : saved;
           // The gym unit is the profile's explicit gymUnits choice
           // (absent means kg), set in the same write. The saved
           // `units` and the body-weight unit are never consulted.
@@ -2101,6 +2106,7 @@ export default function RootNavigator() {
           const hydratedGymUnit = gymUnitOfProfile(profile);
           useAppStore.setState({
             userProfile: profile,
+            userProfileOwnerId: userId,
             units: hydratedGymUnit,
             gymUnits: hydratedGymUnit,
             barWeight: profile?.barWeight || useAppStore.getState().barWeight,
@@ -2116,6 +2122,8 @@ export default function RootNavigator() {
         // Corrupt or missing, fall through; user can re-onboard
         // or the cloud restore will fill it in on next SIGNED_IN.
       }
+      // Not awaited: the launch never waits on the database. It answers only for the signed-in person.
+      restoreMissingScoffScore(userId);
     }
 
     // Open on this phone's own data when the sign-in is still good but cannot be renewed for want of
@@ -2136,6 +2144,7 @@ export default function RootNavigator() {
       useAppStore.getState().setHealthConsent(true, true); // readSavedAccount answered from the recorded consent
       useAppStore.getState().setSignInPending(true);
       setUser(saved);
+      restoreMissingScoffScore(saved.id); // hydrateLocalAccount ran before anybody was signed in
       setAuthLoading(false);
       // Not a guess to be retried: signing out from here goes to Welcome, never to the retry state.
       authGenuinelyResolvedRef.current = true;

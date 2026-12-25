@@ -64,7 +64,7 @@ import { reportPageSize } from './reportPageSize';
 import { gymUnitOfProfile, unitWord } from './gymLoad';
 import { formatBodyWeight, kgToLbs } from './units';
 import { localDayKey } from './dayKey';
-import { deriveSafetyState } from './safetyState';
+import { deriveSafetyState, higherScoffScore } from './safetyState';
 import { limitationsHtml, readLimitations } from './coachReportLimitations';
 import { goalNamed, readDeficitHold, reviewShown, storeProfileFor } from './deficitHold';
 
@@ -297,7 +297,8 @@ export async function gatherCoachReportData(userId, { weeks = 12, nowMs = Date.n
   ]);
   const scoffPositive =
     bodyProfile === 'read_failed' ||
-    (Number.isFinite(bodyProfile?.scoffScore) && bodyProfile.scoffScore >= 2);
+    (Number.isFinite(bodyProfile?.scoffScore) && bodyProfile.scoffScore >= 2) ||
+    deriveSafetyState({ scoffScore: higherScoffScore(userId) }).scoffPositive; // the profile's own copy
   // D228 item 2: the calm/flag/failed-read OR through the one composition;
   // the SCOFF arm keeps its own fail-closed read above (a failed profile
   // read is positive here, stricter than the helper's carried flag).

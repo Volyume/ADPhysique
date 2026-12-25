@@ -85,7 +85,7 @@ test('a caller that spreads the stored row first (the wellbeing check, the setti
   const u = freshUser();
   await saveUserBodyProfile(u, FULL);
   const existing = await getUserBodyProfile(u);
-  await saveUserBodyProfile(u, { ...existing, scoffScore: 1 });
+  await saveUserBodyProfile(u, { ...existing, scoffScore: 1 }, { screener: true });
   const row = await getUserBodyProfile(u);
   expect(row).toMatchObject({ ...FULL, gdprConsented: 1, scoffScore: 1 });
 });
