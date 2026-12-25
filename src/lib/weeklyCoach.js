@@ -1375,7 +1375,8 @@ export function runWeeklyCoach(inputs) {
   const rapidLossOverride = rapidWeightLossFlag && (!phase.isBulk || weightReadOff);
   // The answer never costs a raise: the same week is worked out without it, and an increase it gives still stands.
   const raiseWithoutAnswer = weightReadOff
-    ? Math.max(0, runWeeklyCoach({ ...inputs, pregnancy: null, nowMs })?.adjustments?.calories?.change ?? 0)
+    // eslint-disable-next-line object-shorthand -- the clock is named so the guard (LOC-866) can see every call passes its own
+    ? Math.max(0, runWeeklyCoach({ ...inputs, pregnancy: null, nowMs: nowMs })?.adjustments?.calories?.change ?? 0)
     : 0;
   // Magnitude scales with how far past -1.5% the actual rate
   // sits. Base +125 (matches the existing fast-loss adjustment),
