@@ -30,3 +30,15 @@ test('nothing left that beat the past, no past to beat, or only a warm-up: no re
 test('sets from before a records reset are not a bar', () => {
   expect(run([set('b', 100, 5)], { floorMs: 2000 })).toEqual([]);
 });
+
+// 25 Dec 2026: the set carries its own workout to the detector, so deleting or editing a set cannot bring back a
+// "most reps at this weight" best that only beat an earlier set of the same workout.
+test('a rep best that only beats this workout\'s own earlier set is not a record; in a later workout it is', () => {
+  const past = [
+    { id: 'h1', weight: 80, actualReps: 5, setType: 'straight', createdAt: 1000, workoutId: 'w0' },
+    { id: 'h2', weight: 70, actualReps: 5, setType: 'straight', createdAt: 4000, workoutId: 'w1' },
+  ];
+  const now = { ...set('n', 70, 8), workoutId: 'w1' };
+  expect(sessionRecordsFor({ sets: [now], history: past, exercise, units: 'kg' })).toEqual([]);
+  expect(sessionRecordsFor({ sets: [{ ...now, workoutId: 'w2' }], history: past, exercise, units: 'kg' })).toHaveLength(1);
+});

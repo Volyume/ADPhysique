@@ -84,4 +84,13 @@ describe('updateWorkout can correct the date', () => {
     expect(sql).toMatch(/UPDATE workouts SET started_at = \?, ended_at = \?/);
     expect(params.slice(0, 2)).toEqual([1000, 2000]);
   });
+
+  // 25 Dec 2026: "Use planned targets instead" clears the readiness answer. Without the column in the update map the
+  // clear was dropped, and the workout still counted as eased on purpose.
+  test('the readiness answer can be cleared', async () => {
+    await updateWorkout('w1', { preWorkoutIntent: null });
+    const [sql, params] = conn.runAsync.mock.calls[0];
+    expect(sql).toMatch(/UPDATE workouts SET pre_workout_intent = \?/);
+    expect(params[0]).toBeNull();
+  });
 });
