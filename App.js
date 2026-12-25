@@ -13,6 +13,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 // everything else. No screen needs to know it exists.
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import CoachWordsNotice from './src/components/CoachWordsNotice';
+import { pullTrackerIntake } from './src/lib/food/trackerSync/appTrigger';
 // Campaign item 14 (D25): react-native-keyboard-controller. KeyboardProvider
 // must be an ancestor of every screen that uses the library's components
 // (KeyboardAwareScrollView, KeyboardAvoidingView, KeyboardGestureArea) —
@@ -108,23 +109,6 @@ TaskManager.defineTask(VOLYUME_REST_TIMER_KEEPALIVE, () => {
 // next foreground sync (App.js useEffect below) picks things up.
 // ---------------------------------------------------------------------------
 const VOLYUME_DAILY_SYNC = 'VOLYUME_DAILY_SYNC';
-
-// Tracker sync: bring the health store's intake into the diary. At most once a
-// minute per person (the store's own change event is not throttled), never
-// awaited by the UI, errors swallowed.
-let trackerPull = { userId: null, at: 0 };
-function pullTrackerIntake(reason, { throttle = true } = {}) {
-  try {
-    // eslint-disable-next-line global-require
-    const userId = require('./src/store/useAppStore').default.getState().user?.id;
-    const now = Date.now();
-    if (!userId || (throttle && trackerPull.userId === userId && now - trackerPull.at < 60_000)) return;
-    // A change event never holds back the next launch or foreground pull.
-    if (throttle) trackerPull = { userId, at: now };
-    // eslint-disable-next-line global-require
-    require('./src/lib/food/trackerSync').syncTrackerIntake(userId, { reason }).catch(() => {});
-  } catch (_) { /* never block launch or the foreground */ }
-}
 
 TaskManager.defineTask(VOLYUME_DAILY_SYNC, async () => {
   try {
@@ -511,8 +495,8 @@ export default function App() {
   const loadPrivacyPrefs = useAppStore(s => s.loadPrivacyPrefs);
   const privacyUserId = useAppStore(s => s.user?.id ?? null);
   const healthConsented = useAppStore(s => s.healthConsent === true);
-  // Tracker sync at launch, once the session names the person (the database
-  // opens itself on first use), and whenever the health store reports a
+  // Tracker sync at launch (only while the app is active), once the session
+  // names the person (the database opens itself on first use), and whenever the health store reports a
   // change. Declared before the cloud sync effects.
   useEffect(() => {
     if (!privacyUserId) return undefined;

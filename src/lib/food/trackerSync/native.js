@@ -54,9 +54,35 @@ export async function setBackgroundEnabled(on) {
   return (await call('setBackgroundEnabled', [!!on], false)) === true;
 }
 
-/** null when the store could not be read; the caller keeps its old cursor. */
+// Why a read failed, as codes and class names only: never the error's words,
+// which are the health store's own. `locked` is Apple Health refusing because
+// the phone is locked. The words are matched for builds whose native module
+// sends neither a domain nor a code.
+function describeReadError(error) {
+  const text = String(error?.message ?? '');
+  const nativeCode = typeof error?.code === 'string' ? error.code : null;
+  const apple = /\[([A-Za-z0-9_.]+):(-?\d+)\]/.exec(text);
+  const thrown = /\b((?:java|javax|android|androidx|kotlin)\.[\w.]*(?:Exception|Error))\b/.exec(text);
+  const errorDomain = apple?.[1] ?? thrown?.[1] ?? null;
+  const errorCode = apple?.[2] ?? null;
+  const locked = nativeCode === 'ERR_TRACKER_LOCKED'
+    || (errorDomain === 'com.apple.healthkit' && errorCode === '6')
+    || /protected health data is inaccessible/i.test(text);
+  return { locked, nativeCode, errorDomain, errorCode };
+}
+
+/**
+ * null when there is no native module, `{ failure }` when the store could not
+ * be read; either way the caller keeps its old cursor.
+ */
 export async function readChanges(cursor, sinceMs) {
-  return call('readChanges', [cursor ?? null, sinceMs], null);
+  const native = getNative();
+  if (!native) return null;
+  try {
+    return await native.readChanges(cursor ?? null, sinceMs);
+  } catch (e) {
+    return { failure: describeReadError(e) };
+  }
 }
 
 /** Calls `fn` when the store reports a change; returns the unsubscribe. */

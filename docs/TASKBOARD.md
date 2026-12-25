@@ -815,3 +815,5 @@ Built, in no released build. D315 and D316; docs/ux-review.md 3.19; checklist 35
 - [x] Body metrics: saving a weigh-in keeps the scroll position; chart redraw and the Undo message are quicker (seen on the Android emulator).
 - [ ] Body metrics chart redraw after a save still takes 2 to 4 seconds on a slow debug emulator. Measure on a real phone.
 - [ ] From the emulator pass of 25 Dec 2026: Volume "1 workout so far" beside muscle counts that do not fit one workout; "across 3 muscles" with no This week row; a 248 lb prescription beside "plates make 245 or 250"; Finish dialog text leaves before its buttons; a plain x where the app uses the multiplication sign; "1" wrapping alone in the plan-week line.
+- [x] Tracker sync no longer runs on a background launch and a locked phone is not reported as a failure (25 Dec 2026; found in crash reports from the released build). Crash-report warnings now group by scope and code.
+- [ ] Tracker sync on a locked or backgrounded iPhone: not yet run on a device. The iPhone-side change is uncompiled until the next build.

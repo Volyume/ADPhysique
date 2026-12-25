@@ -18,7 +18,7 @@ import {
 import { mealPlace, slotFor } from '../importHistory';
 import { localDayKey, parseLocalDay } from '../../dayKey';
 import { isLocalDayKey } from '../../numericBoundary';
-import { logWarn, logError } from '../../errorLog';
+import { logWarn, logError, logInfo } from '../../errorLog';
 import { healthConsentCacheKey } from '../../consent/healthConsentRead';
 import { isSignOutWiping } from '../../sync/signOutGuard';
 import * as native from './native';
@@ -500,6 +500,7 @@ export async function standDown(userId) {
  */
 export async function runSync(userId, { reason, fresh = false } = {}) {
   let code = 'state_failed';
+  let cause = null; // why the read failed: codes and class names only
   try {
     if (isSignOutWiping()) return { status: 'off' };
     const state = await store.getState(userId);
@@ -527,7 +528,22 @@ export async function runSync(userId, { reason, fresh = false } = {}) {
     code = 'read_failed';
     const floorMs = historyFloorMs(state.connected_at);
     const changes = await native.readChanges(state.cursor, floorMs);
-    if (!changes) throw new Error(code);
+    if (changes?.failure?.locked) {
+      // Expected while the phone is locked (iOS wakes the app in the
+      // background): nothing is reported, and the next run reads again. An
+      // older failure mark becomes 'pending', which keeps the every-day check
+      // and stops the screen saying the last check failed.
+      if (state.last_error && state.last_error !== 'pending') {
+        await store.saveState(userId, { last_error: 'pending' });
+      }
+      logInfo('food.trackerSync', 'health data locked', { reason: reason ?? null });
+      return { status: 'locked' };
+    }
+    if (!changes || changes.failure) {
+      const { nativeCode, errorDomain, errorCode } = changes?.failure ?? {};
+      cause = { nativeCode, errorDomain, errorCode };
+      throw new Error(code);
+    }
     if (isSignOutWiping()) return { status: 'off' };
 
     code = 'apply_failed';
@@ -592,7 +608,7 @@ export async function runSync(userId, { reason, fresh = false } = {}) {
   } catch (e) {
     try {
       await store.saveState(userId, { last_error: code });
-      logWarn('food.trackerSync', 'sync failed', { code, reason: reason ?? null });
+      logWarn('food.trackerSync', 'sync failed', { code, reason: reason ?? null, ...cause });
       if (code === 'state_failed') logError('food.trackerSync.state', e, { code });
     } catch (_) { /* the store itself is unavailable: nothing to record */ }
     return { status: 'error', error: code };

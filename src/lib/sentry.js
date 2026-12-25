@@ -15,7 +15,7 @@
 // no-ops means the JS bundle keeps loading and the app keeps running
 // during the transition between "no Sentry" and "Sentry installed".
 
-import { scrubEvent, scrubBreadcrumb } from './observability/sentryScrub';
+import { scrubEvent, scrubBreadcrumb, scrubValue } from './observability/sentryScrub';
 import { NETWORK_NOISE, isNetworkNoise } from './observability/networkNoise';
 
 let SentryNative = null;
@@ -295,6 +295,22 @@ function _isExpectedOfflineNoise(message, ctx) {
   return false;
 }
 
+// Without a fingerprint Sentry groups message events by their stack, and every
+// warning is sent from this one function, so unrelated warnings merged into one
+// issue. One issue per scope and code; without a code, per scope and message
+// with ids and counts blanked. scrubEvent does not look at the fingerprint, so
+// the text is scrubbed here.
+function _warningFingerprint(message, ctx) {
+  const code = ctx.extra?.context?.code ?? ctx.extra?.code;
+  const kind = /^[A-Za-z0-9_.:-]{1,64}$/.test(String(code ?? ''))
+    ? String(code)
+    : String(scrubValue(String(message)))
+      .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '#')
+      .replace(/\d+/g, '#')
+      .slice(0, 120);
+  return ['warning', String(ctx.scope), kind];
+}
+
 /**
  * Forward a warning-level event. errorLog.logWarn → captureWarning.
  * Use this for "something's not right but we recovered" cases.
@@ -314,6 +330,9 @@ export function captureWarning(message, ctx = {}) {
     SentryNative.withScope((scope) => {
       scope.setLevel('warning');
       if (ctx.scope) scope.setTag('scope', ctx.scope);
+      try {
+        if (ctx.scope) scope.setFingerprint(_warningFingerprint(message, ctx));
+      } catch (_) { /* grouping never costs the event */ }
       if (ctx.tags) {
         for (const [k, v] of Object.entries(ctx.tags)) scope.setTag(k, String(v));
       }

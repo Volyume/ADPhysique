@@ -23,6 +23,7 @@ private final class ReadBox: @unchecked Sendable {
   var deleted: [String] = []
   var anchors: [String: HKQueryAnchor] = [:]
   var failure: String?
+  var locked = false
 }
 
 public class TrackerIntakeModule: Module {
@@ -127,7 +128,12 @@ public class TrackerIntakeModule: Module {
         ) { _, samples, deletedObjects, newAnchor, error in
           box.lock.lock()
           if let error = error {
-            box.failure = error.localizedDescription
+            // The domain and code let the JavaScript side tell causes apart;
+            // the description alone is in the phone's language. HealthKit
+            // code 6 is errorDatabaseInaccessible: the phone is locked.
+            let detail = error as NSError
+            box.failure = "[\(detail.domain):\(detail.code)] \(detail.localizedDescription)"
+            box.locked = detail.domain == "com.apple.healthkit" && detail.code == 6
           } else {
             for sample in samples ?? [] {
               if let quantitySample = sample as? HKQuantitySample, quantitySample.startDate >= since {
@@ -149,6 +155,7 @@ public class TrackerIntakeModule: Module {
       group.notify(queue: DispatchQueue.global(qos: .utility)) {
         box.lock.lock()
         let failure = box.failure
+        let locked = box.locked
         let result: [String: Any] = [
           "cursor": TrackerIntakeModule.encodeCursor(box.anchors),
           // A read with no usable cursor is a full snapshot from sinceMs.
@@ -158,7 +165,7 @@ public class TrackerIntakeModule: Module {
         ]
         box.lock.unlock()
         if let failure = failure {
-          promise.reject("ERR_TRACKER_READ", failure)
+          promise.reject(locked ? "ERR_TRACKER_LOCKED" : "ERR_TRACKER_READ", failure)
         } else {
           promise.resolve(result)
         }

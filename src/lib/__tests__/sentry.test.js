@@ -224,3 +224,35 @@ describe('sentry.js captureWarning expected-offline gate', () => {
     expect(SentryNative.captureMessage).toHaveBeenCalled();
   });
 });
+
+describe('sentry.js captureWarning grouping', () => {
+  function fingerprints(calls) {
+    jest.resetModules();
+    process.env.EXPO_PUBLIC_SENTRY_DSN = 'https://publicKey@o0.ingest.sentry.io/123';
+    jest.doMock('../observability', () => ({ isKnownOffline: jest.fn(() => false) }));
+    jest.doMock('../observability/sentryScrub', () => jest.requireActual('../observability/sentryScrub'));
+    const SentryNative = require('@sentry/react-native');
+    const seen = jest.fn();
+    SentryNative.withScope.mockImplementation((cb) => cb({
+      setLevel: jest.fn(), setTag: jest.fn(), setExtra: jest.fn(), setFingerprint: seen,
+    }));
+    const sentry = require('../sentry');
+    sentry.initSentry({ environment: 'test' });
+    calls.forEach(([message, ctx]) => sentry.captureWarning(message, ctx));
+    delete process.env.EXPO_PUBLIC_SENTRY_DSN;
+    jest.dontMock('../observability');
+    return seen.mock.calls.map(([f]) => f);
+  }
+
+  test('one issue per scope and code, else per scope and message without figures or emails', () => {
+    expect(fingerprints([
+      ['sync failed', { scope: 'food.trackerSync', extra: { context: { code: 'read_failed' } } }],
+      ['partial push 400 of 600', { scope: 'sync.bulk' }],
+      ['no row for a@b.com', { scope: 'auth' }],
+    ])).toEqual([
+      ['warning', 'food.trackerSync', 'read_failed'],
+      ['warning', 'sync.bulk', 'partial push # of #'],
+      ['warning', 'auth', expect.not.stringContaining('a@b.com')],
+    ]);
+  });
+});
