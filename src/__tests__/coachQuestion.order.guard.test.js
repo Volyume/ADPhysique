@@ -161,7 +161,7 @@ describe('coach-question', () => {
     const wf = read('.github/workflows/deploy-functions.yml');
     expect(wf).toMatch(/options:[\s\S]*?- coach-question\n[\s\S]*?- all\n/);
     expect(wf).toContain('if [ "$CHOICE" = "coach-question" ] || [ "$CHOICE" = "all" ]; then');
-    expect(wf).toContain('supabase functions deploy coach-question --project-ref "$REF"\n');
+    expect(wf).toContain('supabase functions deploy coach-question --project-ref "$REF" --yes\n');
   });
 
   test('no em dash in anything it can send', () => {

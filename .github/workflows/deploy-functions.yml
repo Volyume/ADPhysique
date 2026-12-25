@@ -88,19 +88,19 @@ jobs:
           echo "Project ref: $REF"
           if [ "$CHOICE" = "send-push" ] || [ "$CHOICE" = "all" ]; then
             echo "Deploying send-push (JWT verification on)"
-            supabase functions deploy send-push --project-ref "$REF"
+            supabase functions deploy send-push --project-ref "$REF" --yes
           fi
           if [ "$CHOICE" = "play-billing-rtdn" ] || [ "$CHOICE" = "all" ]; then
             echo "Deploying play-billing-rtdn (--no-verify-jwt for Google Pub/Sub OIDC)"
-            supabase functions deploy play-billing-rtdn --project-ref "$REF" --no-verify-jwt
+            supabase functions deploy play-billing-rtdn --project-ref "$REF" --no-verify-jwt --yes
           fi
           if [ "$CHOICE" = "app-store-verify" ] || [ "$CHOICE" = "all" ]; then
             echo "Deploying app-store-verify (JWT verification on; the app calls it authenticated)"
-            supabase functions deploy app-store-verify --project-ref "$REF"
+            supabase functions deploy app-store-verify --project-ref "$REF" --yes
           fi
           if [ "$CHOICE" = "app-store-notifications" ] || [ "$CHOICE" = "all" ]; then
             echo "Deploying app-store-notifications (--no-verify-jwt; Apple presents no Supabase JWT)"
-            supabase functions deploy app-store-notifications --project-ref "$REF" --no-verify-jwt
+            supabase functions deploy app-store-notifications --project-ref "$REF" --no-verify-jwt --yes
           fi
           if [ "$CHOICE" = "delete-account" ] || [ "$CHOICE" = "all" ]; then
             # GDPR Article 17 erasure endpoint. The app calls it authenticated
@@ -110,35 +110,35 @@ jobs:
             # anonymous callers. Codex audit BSEC-13: it was previously never
             # deployed, so erasure could not run in production.
             echo "Deploying delete-account (JWT verification on; authenticated erasure endpoint)"
-            supabase functions deploy delete-account --project-ref "$REF"
+            supabase functions deploy delete-account --project-ref "$REF" --yes
           fi
           if [ "$CHOICE" = "partner-cheer" ] || [ "$CHOICE" = "all" ]; then
             # Authenticated one-tap partner cheer. Verifies the caller JWT
             # internally (401 on missing/invalid), so gateway verification stays
             # ON. Codex audit BSEC-13: previously never deployed.
             echo "Deploying partner-cheer (JWT verification on; authenticated endpoint)"
-            supabase functions deploy partner-cheer --project-ref "$REF"
+            supabase functions deploy partner-cheer --project-ref "$REF" --yes
           fi
           if [ "$CHOICE" = "community-notify" ] || [ "$CHOICE" = "all" ]; then
             # The client calls it with its own JWT and the function proves the
             # action from the caller's own rows, so gateway verification stays
             # ON. Needs migrate_160 and migrate_161 applied first.
             echo "Deploying community-notify (JWT verification on; authenticated endpoint)"
-            supabase functions deploy community-notify --project-ref "$REF"
+            supabase functions deploy community-notify --project-ref "$REF" --yes
           fi
           if [ "$CHOICE" = "community-public" ] || [ "$CHOICE" = "all" ]; then
             # Anonymous read-only GET for the volyume.app link pages; returns an
             # explicit field allow-list only, 404 otherwise (SD-16). Deliberately
             # --no-verify-jwt, as its header documents.
             echo "Deploying community-public (--no-verify-jwt; anonymous link-page reads)"
-            supabase functions deploy community-public --project-ref "$REF" --no-verify-jwt
+            supabase functions deploy community-public --project-ref "$REF" --no-verify-jwt --yes
           fi
           if [ "$CHOICE" = "coach-question" ] || [ "$CHOICE" = "all" ]; then
             # The app calls it with the person's own JWT, so gateway
             # verification stays ON. Needs migrate_212 applied first. Without
             # its two secrets (see its header) it answers 503 and calls nothing.
             echo "Deploying coach-question (JWT verification on; authenticated endpoint)"
-            supabase functions deploy coach-question --project-ref "$REF"
+            supabase functions deploy coach-question --project-ref "$REF" --yes
           fi
           if [ "$CHOICE" = "member-email-admin" ] || [ "$CHOICE" = "all" ]; then
             # The private members page signs in with its own one-time link and
@@ -146,7 +146,7 @@ jobs:
             # every action; it holds no Supabase JWT. Deliberately
             # --no-verify-jwt, as its header documents. Needs migrate_198.
             echo "Deploying member-email-admin (--no-verify-jwt; own admin session)"
-            supabase functions deploy member-email-admin --project-ref "$REF" --no-verify-jwt
+            supabase functions deploy member-email-admin --project-ref "$REF" --no-verify-jwt --yes
           fi
           if [ "$CHOICE" = "member-email-public" ] || [ "$CHOICE" = "all" ]; then
             # Survey page, unsubscribe page and the RFC 8058 one-click POST from
@@ -154,7 +154,7 @@ jobs:
             # bound to a signed token. Deliberately --no-verify-jwt, as its
             # header documents. Needs migrate_198.
             echo "Deploying member-email-public (--no-verify-jwt; signed links and one-click unsubscribe)"
-            supabase functions deploy member-email-public --project-ref "$REF" --no-verify-jwt
+            supabase functions deploy member-email-public --project-ref "$REF" --no-verify-jwt --yes
           fi
           if [ "$CHOICE" = "member-email-runner" ] || [ "$CHOICE" = "all" ]; then
             # Called every 5 minutes by pg_cron through pg_net, which holds no
@@ -162,7 +162,7 @@ jobs:
             # x-runner-secret that migrate_199 generated. Deliberately
             # --no-verify-jwt, as its header documents. Needs migrate_199.
             echo "Deploying member-email-runner (--no-verify-jwt; pg_cron with its own secret)"
-            supabase functions deploy member-email-runner --project-ref "$REF" --no-verify-jwt
+            supabase functions deploy member-email-runner --project-ref "$REF" --no-verify-jwt --yes
           fi
           if [ "$CHOICE" = "member-email-webhook" ] || [ "$CHOICE" = "all" ]; then
             # Resend's webhook, signed with Svix and verified in the function
@@ -170,5 +170,5 @@ jobs:
             # Deliberately --no-verify-jwt, as its header documents. Needs
             # migrate_199.
             echo "Deploying member-email-webhook (--no-verify-jwt; Svix-signed Resend events)"
-            supabase functions deploy member-email-webhook --project-ref "$REF" --no-verify-jwt
+            supabase functions deploy member-email-webhook --project-ref "$REF" --no-verify-jwt --yes
           fi
