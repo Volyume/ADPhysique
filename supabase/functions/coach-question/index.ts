@@ -9,6 +9,16 @@
 // is logged per request, by done() and nowhere else: the status, which way it went and, for an answer that was not
 // shown, the code of the rule it broke. Never the question, a fact, the answer, a topic or who asked.
 //
+// SWITCHED OFF (migrate_215): a kind (note, review, change, question) listed in the row 'kinds_off' of
+// coach_words_settings is answered 503 unavailable, takes no use and is counted. The row is read at most once a minute by
+// each running copy of this function; if it cannot be read, nothing is off.
+//
+// COUNTS BY DAY (migrate_215): a request that reached the count of uses adds its counts to the day's row after the
+// answer has gone (countRequest). Numbers only, no person. When the day passes 70% or 90% of the free allowance, or
+// the month passes 70% or 90% of the whole app's count, one fixed line is logged and, if the secrets are there, one
+// email of totals goes to the owner. Without migrate_215 one line says the request was not counted, and the answer is
+// the same.
+//
 // ORDER (pinned by coachQuestion.order.guard.test.js): running in the EU, sign-in, body and shape, topic screen, a
 // service is set up, closed states, not too late, take one use, call the service, check the words, have the service
 // judge them, answer. Everything before "take one use" refuses without using one up.
@@ -23,13 +33,14 @@
 // Text of the caller's own is a bad request.
 //
 // The person's own rows are read with their own sign-in. The service role does one thing here: it takes and gives back a
-// use, for the id that sign-in proved.
+// use, for the id that sign-in proved, adds the day's counts, which name nobody, and reads the two settings of
+// migrate_215.
 //
 // The same path words three texts nobody types a question for (limits.ts TEXT_KINDS): the note on a finished workout,
 // the opening of the weekly review and why the plan changed. The request names the `kind` instead of a question, and
 // has its own monthly count. `voice` is how the person likes the coach to word things.
 //
-// Needs migrate_212 applied first. Deploys with JWT verification on. The service is Cloudflare Workers AI on its free plan,
+// Needs migrate_212 applied first (migrate_215 for the counts by day). Deploys with JWT verification on. The service is Cloudflare Workers AI on its free plan,
 // default model @cf/google/gemma-4-26b-a4b-it: the owner's choice, 25 Dec 2026. Cloudflare does not promise where a request
 // is processed. Secrets (founder action):
 //   COACH_QUESTION_PROVIDER = cloudflare, with CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN
@@ -41,6 +52,8 @@
 //     Mistral's public pages say regional hosts carry only some models and do not say which.
 //   COACH_QUESTION_PROVIDER = bedrock, with BEDROCK_API_KEY and, if not eu-west-1, BEDROCK_REGION
 //     First set the AWS account's data retention to "none" in that region (providers/bedrock.ts).
+// The usage warning email needs RESEND_API_KEY (the member emails' key) and an address: the row 'alert_email' of
+// coach_words_settings, else the secret COACH_WORDS_ALERT_EMAIL. With either missing no email is sent and the log line stays.
 // COACH_QUESTION_JUDGE = 0 turns the second call off on a local stack only; a hosted project always judges.
 // Until the service and its key are set, or when the region is not an allowed one, it answers 503 before it reads any row
 // or takes a use, and the app shows the coach's own notes instead. So it is safe to deploy before the key is set.
@@ -56,6 +69,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.4'
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { readBoundedJson } from '../_shared/boundedJson.ts'
+import { FROM_ADDRESS, RESEND_EMAILS_URL, resendRequest } from '../_shared/memberEmail.ts'
 import { checkAnswer, checkCoachText } from './checkAnswer.ts'
 import { figuresWithheld } from './closedStates.ts'
 import { holdsContact } from './contact.ts'
@@ -64,7 +78,7 @@ import {
   QUESTIONS, SERVICE_TIMEOUT_MS, SURFACES, TEXT_KINDS, UNITS, VOICES, WIRE_VERSION,
 } from './limits.ts'
 import { bedrockRegion, word as bedrock } from './providers/bedrock.ts'
-import { cloudflareModel, word as cloudflare } from './providers/cloudflare.ts'
+import { cloudflareModel, neurons, word as cloudflare } from './providers/cloudflare.ts'
 import { word as mistral } from './providers/mistral.ts'
 import { word as stub } from './providers/stub.ts'
 import { CUT_OFF, JUDGE_OUTPUT_TOKENS, REFUSED, type Usage, type Word, type WordRequest } from './providers/types.ts'
@@ -85,7 +99,7 @@ const corsHeaders = {
 
 type Branch =
   | 'method' | 'outside_eu' | 'no_env' | 'not_signed_in' | 'bad_request' | 'refused_topic' | 'no_service' | 'withheld'
-  | 'too_late' | 'claim_failed' | 'cap' | 'app_cap' | 'service_failed' | 'off_topic' | 'fallback' | 'answered' | 'error'
+  | 'switched_off' | 'too_late' | 'claim_failed' | 'cap' | 'app_cap' | 'service_failed' | 'off_topic' | 'fallback' | 'answered' | 'error'
 
 // The one way out, and the one line logged. `reason` is a code from checkAnswer, judgedAgainst or here, never any words.
 function done(branch: Branch, status: number, body: unknown, reason?: string | null): Response {
@@ -187,6 +201,115 @@ async function judgedAgainst(
   }
 }
 
+// Counting a request and sending a warning happen after the answer, each with its own limit.
+const AFTER_BY_MS = 3000
+declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void } | undefined
+
+// What one request adds to its day (migrate_215): numbers and fixed words only.
+interface Tally {
+  db: ReturnType<typeof createClient>
+  kind: string | null | undefined
+  granted: boolean
+  outcome?: 'shown' | 'stopped_code' | 'stopped_judge' | 'cut_off' | 'service_failed'
+  refused?: 'cap' | 'ceiling'
+  switchedOff?: boolean
+  tokens: { write?: Usage; judge?: Usage }
+}
+
+interface Totals {
+  day: number | null; month: number | null
+  day_requests: number; day_neurons: number; month_used: number; month_ceiling: number
+}
+
+// One of the two rows the operator sets (migrate_215), or '' when it is not there. Throws when it cannot be read.
+async function setting(db: Tally['db'], key: string, ms: number): Promise<string> {
+  const { data, error } = await before(Date.now() + ms, db.from('coach_words_settings').select('value').eq('key', key).maybeSingle())
+  if (error) throw new Error('setting not read')
+  const value = (data as { value?: unknown } | null)?.value
+  return typeof value === 'string' ? value : ''
+}
+
+// The kinds switched off, read at most once a minute. A read that fails or is slow switches nothing off.
+const SWITCH_TTL_MS = 60_000
+const SWITCH_BY_MS = 500
+let switches: { at: number; off: Promise<string[]> } | null = null
+
+function kindsOff(db: Tally['db']): Promise<string[]> {
+  if (!switches || Date.now() - switches.at >= SWITCH_TTL_MS) {
+    const off = setting(db, 'kinds_off', SWITCH_BY_MS)
+      .then((list) => list.split(',').map((k) => k.trim().toLowerCase()), () => [])
+    switches = { at: Date.now(), off }
+  }
+  return switches.off
+}
+
+// One plain email of totals to the owner. The address is never written here: it is the settings row, else the secret.
+// Without an address, or without the key, nothing is sent.
+async function emailOwner(db: Tally['db'], span: 'day' | 'month', at: number, totals: Totals): Promise<void> {
+  const apiKey = Deno.env.get('RESEND_API_KEY')
+  if (!apiKey) return
+  const stored = await setting(db, 'alert_email', AFTER_BY_MS).catch(() => '')
+  const to = stored.trim() || (Deno.env.get('COACH_WORDS_ALERT_EMAIL') ?? '').trim()
+  if (!to) return
+  const limit = span === 'day' ? "the day's free allowance" : "the month's app cap"
+  const { status } = await before(Date.now() + AFTER_BY_MS, resendRequest(apiKey, 'POST', RESEND_EMAILS_URL, {
+    from: FROM_ADDRESS,
+    to: [to],
+    subject: `Volyume coach words: ${at}% of ${limit}`,
+    text: [
+      `The coach's words have reached ${at}% of ${limit}.`,
+      '',
+      `Today (UTC): ${totals.day_requests} requests, about ${totals.day_neurons} of 10000 Neurons.`,
+      `This month: ${totals.month_used} of ${totals.month_ceiling} uses.`,
+      '',
+      'The options now:',
+      '1. Lower the notes each person gets in a month.',
+      "2. Switch a kind off now: the row 'kinds_off' in coach_words_settings (note, review, change, question).",
+      '3. Add a second free service.',
+    ].join('\n'),
+  }))
+  if (status < 200 || status >= 300) throw new Error('email not sent')
+}
+
+// Adds one request to its day and passes on any warning it set off. Never awaited by the answer, and never throws.
+function countRequest({ db, kind, granted, outcome, refused, switchedOff, tokens }: Tally): void {
+  const work = (async () => {
+    const calls = [tokens.write, tokens.judge].filter((u): u is Usage => Boolean(u))
+    const took = (of: string | null) => Number(granted && kind === of)
+    const { data, error } = await before(Date.now() + AFTER_BY_MS, db.rpc('coach_words_daily_add', {
+      _notes: took('note'),
+      _reviews: took('review'),
+      _changes: took('change'),
+      _questions: took(null),
+      _shown: Number(outcome === 'shown'),
+      _stopped_code: Number(outcome === 'stopped_code'),
+      _stopped_judge: Number(outcome === 'stopped_judge'),
+      _cut_off: Number(outcome === 'cut_off'),
+      _service_failed: Number(outcome === 'service_failed'),
+      _refused_cap: Number(refused === 'cap'),
+      _refused_ceiling: Number(refused === 'ceiling'),
+      _switched_off: Number(Boolean(switchedOff)),
+      _input_tokens: calls.reduce((sum, u) => sum + u.input, 0),
+      _output_tokens: calls.reduce((sum, u) => sum + u.output, 0),
+      _neurons: calls.reduce((sum, u) => sum + neurons(u), 0),
+    }))
+    if (error || !data) throw new Error('not counted')
+    const totals = data as Totals
+    for (const span of ['day', 'month'] as const) {
+      const at = totals[span]
+      if (at !== 70 && at !== 90) continue
+      console.warn(`coach-words usage: ${span} ${at}%`)
+      await emailOwner(db, span, at, totals).catch(() => console.warn('coach-words usage: email not sent'))
+    }
+  })().catch(() => console.warn('coach-words usage: not counted'))
+  // Keeps the function alive until the counting is done, where the host offers it.
+  try {
+    if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(work)
+  } catch (_) {
+    // Nothing to do: the counting is already under way, and the answer must not fail for it.
+  }
+}
+
 const text = (v: unknown, max: number): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= max
 
 // The request when every part of it is the shape the app sends, else null.
@@ -228,6 +351,8 @@ serve(async (req) => {
   // Before anything the person sent is read.
   if (outsideEu()) return done('outside_eu', 503, { error: 'unavailable' })
 
+  // Set once the request reaches the count of uses; whichever way it then ends, it is counted.
+  let tally: Tally | null = null
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')
     const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
@@ -266,30 +391,42 @@ serve(async (req) => {
 
     // 6. Take one use, unless the app would have given up before the answer came. The person's own sign-in may not do this
     // (migrate_212), so the service role does, and only for the id proved in step 1.
-    if (Date.now() > claimBy) throw TOO_LATE
     const counter = createClient(supabaseUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } })
+    const counts: Tally = { db: counter, kind: asked.kind, granted: false, tokens: {} }
+    // A kind switched off takes no use: the app shows the coach's own sentence, as whenever this is unavailable.
+    if ((await kindsOff(counter)).includes(asked.kind ?? 'question')) {
+      counts.switchedOff = true
+      tally = counts
+      return done('switched_off', 503, { error: 'unavailable' })
+    }
+    if (Date.now() > claimBy) throw TOO_LATE
+    tally = counts
     // The texts nobody asked for are counted apart from the questions; both count against the whole app's month.
     const { data: claim, error: claimErr } = await counter.rpc(asked.kind ? 'coach_note_claim' : 'coach_question_claim', { _user_id: user.id })
     if (claimErr || !claim) return done('claim_failed', 503, { error: 'unavailable' })
     if (claim.granted !== true) {
+      counts.refused = claim.refusal === 'cap' ? 'cap' : 'ceiling'
       return claim.refusal === 'cap'
         ? done('cap', 429, { error: 'cap', resetsOn: claim.resets_on })
         : done('app_cap', 503, { error: 'unavailable' })
     }
+
+    counts.granted = true
 
     // Gives the use back, and says how many are left. One that could not be given back is not counted as if it were.
     const giveBack = async (): Promise<number> => {
       const { data } = await counter.rpc(asked.kind ? 'coach_note_release' : 'coach_question_release', { _user_id: user.id, _receipt: claim.receipt })
       return data === true ? claim.remaining + 1 : claim.remaining
     }
-    const fallback = (remaining: number, reason: string | null) => (
-      done('fallback', 200, { v: WIRE_VERSION, fallback: true, remaining, reason }, reason)
-    )
+    const fallback = (remaining: number, reason: string | null) => {
+      counts.outcome = reason === 'cut_off' ? 'cut_off' : reason?.startsWith('judge_') ? 'stopped_judge' : 'stopped_code'
+      return done('fallback', 200, { v: WIRE_VERSION, fallback: true, remaining, reason }, reason)
+    }
 
     // 7. The service writes, once. No second try: a retry would double the cost of every bad answer.
     const writer = cloudflareModel(Deno.env.get('COACH_QUESTION_WRITER_MODEL'))
     const judge = cloudflareModel(Deno.env.get('COACH_QUESTION_JUDGE_MODEL'), writer)
-    const tokens: { write?: Usage; judge?: Usage } = {}
+    const { tokens } = counts
     let words: string
     try {
       const system = asked.kind ? textRules(asked.kind, asked.voice) : answerRules(asked.voice)
@@ -297,6 +434,7 @@ serve(async (req) => {
         system, user: buildUserMessage(asked), model: writer, onUsage: (u) => { tokens.write = u },
       })
     } catch (e) {
+      counts.outcome = 'service_failed'
       const reason = serviceReason(e)
       // Every way the writing call can fail leaves the person without words, so every one gives the use back.
       await giveBack()
@@ -313,7 +451,10 @@ serve(async (req) => {
     const checked = asked.kind
       ? checkText(asked.kind, words, ids, liftNames(facts), values)
       : check(words, ids, liftNames(facts), values)
-    if (checked.offTopic) return done('off_topic', 200, { v: WIRE_VERSION, offTopic: true, remaining: claim.remaining })
+    if (checked.offTopic) {
+      counts.outcome = 'stopped_code'
+      return done('off_topic', 200, { v: WIRE_VERSION, offTopic: true, remaining: claim.remaining })
+    }
     if (!checked.ok) return fallback(claim.remaining, checked.reason)
 
     // 9. Words that pass are judged by the service, in a second call.
@@ -322,8 +463,11 @@ serve(async (req) => {
     if (refusedFor) return fallback(claim.remaining, refusedFor)
     const ms = Date.now() - arrived
     const counted = tokens.write ? { tokens } : null
+    counts.outcome = 'shown'
     return done('answered', 200, { v: WIRE_VERSION, answer: words.trim(), remaining: claim.remaining, ms, ...counted })
   } catch (e) {
     return done(e === TOO_LATE ? 'too_late' : 'error', 503, { error: 'unavailable' })
+  } finally {
+    if (tally) countRequest(tally)
   }
 })

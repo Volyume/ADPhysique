@@ -836,6 +836,7 @@ themselves; add a row here whenever a migration is added.
 | 210 | `migrate_210_exercise_goals_achieved_at.sql` | exercise_goals.achieved_at (nullable timestamptz): a lift target marked reached on one phone came back unreached after a reinstall or on a second phone, and the push that carries it was rejected for the unknown column (Sentry VOLYUME-3R). No RLS, policy, function or index change. | 2026-12-23 05:58 UTC |
 | 212 | `migrate_212_coach_question_usage.sql` | Use counts for "Ask your coach" (register D303): `coach_question_usage` (per person per month, cascades with the account) and `coach_question_global` (per month, no person), RLS on, no client grants. `coach_question_claim(user)` takes one use (20 a month a person, 2,000 a month in all, both counts or neither); `coach_question_release(user, receipt)` gives it back. Both can be run by the service role only: the edge function calls them after it has verified the sign-in. Counts only: no question or answer is stored. The `coach-question` edge function needs it and answers 503 without it. **Settings of that function** (secrets, founder action): the service is Cloudflare Workers AI on its free plan, default model `@cf/google/gemma-4-26b-a4b-it`, the owner's choice of 2026-12-25: `COACH_QUESTION_PROVIDER` = `cloudflare` with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Optional, to compare models without a redeploy: `COACH_QUESTION_WRITER_MODEL` and `COACH_QUESTION_JUDGE_MODEL`, one of the ids listed in `providers/cloudflare.ts` (that one, `@cf/openai/gpt-oss-20b`, `@cf/qwen/qwen3.8-27b`, `@cf/thinkingmachines/inkling-2-small`, the last needing a paid plan); unset or unlisted means the default for the writer and the writer's model for the judge. `mistral` (with `MISTRAL_API_KEY`) and `bedrock` (with `BEDROCK_API_KEY` and, if not `eu-west-1`, `BEDROCK_REGION`, an EU region from the list in `providers/bedrock.ts`; London and Zurich are refused) remain as untested alternatives. No adapter has a recorded run against its real service. Until a service and its key are set it answers 503 before it reads any row, and the app shows the coach's own notes. In the app the feature is on by default (founder, 2026-12-25); the person sees a one-time notice before anything is sent and can turn it off, and `EXPO_PUBLIC_ASK_COACH=0` in a build turns it off. It also answers 503 when Supabase runs it outside Ireland, Paris or Frankfurt; the app asks for `eu-west-1`. Deploy choice `all` includes it. Safe to re-run: yes. Rollback in the header. | **Applied 2026-12-25** (founder's approval that day; two independent reviews on the local stack first) |
 | 213 | `migrate_213_scoff_score_at.sql` | `user_body_profile.scoff_score_at` (nullable timestamptz: when the Wellbeing check was answered) and a BEFORE INSERT OR UPDATE trigger that keeps the answer that stands on `scoff_score` / `scoff_score_at`, whatever app version writes the row: the later answer wins; when only one has a time it wins if it is later than the other row's last edit; otherwise the higher score wins; and no score never replaces a score. A write older than the row is still left out (134), except that an answer in it that stands is put on the row, whose other columns stay. It also defines 134's `_user_body_profile_touch_updated_at` (this table only) again so a write that changes nothing no longer moves `updated_at`; run 213 again after any re-run of 134. It refuses no write and needs no rights of its own; own-row RLS covers the column. Accepted: once it is live, a person on the released 4.7.1 build who really does the check again and scores lower keeps the higher score in the cloud until they update the app and do the check again (the protective direction). **Must be live before any build that carries the app code**: the profile push names the column, and a cloud without it refuses the row, which the app then sends once more without the time (nothing is blocked, but the time is not kept). Safe to re-run: yes. Rollback in the header. | **NOT APPLIED** (written 2026-12-25; proved on the local stack only) |
+| 215 | `migrate_215_coach_words_daily.sql` | Usage counts by day for the coach's words: `coach_words_daily` (one row per UTC day, numbers only: no question, answer, fact, person or device), and `coach_words_settings` (the alert address and the kinds switched off, set by hand), RLS on, no client grants; `coach_words_daily_add(...)`, service role only, adds one request's counts and returns the warning it set off (70% or 90% of the day's 10,000 Neurons, or of the whole app's month), each once. `coach-question` calls it after the answer has gone; without this file it answers as before and logs `coach-words usage: not counted`. How to read it: "Reading coach-words usage" below. Additive. Safe to re-run: yes. Rollback in the header. DEPENDS ON 212. | **NOT APPLIED to production** (written 2026-12-25) |
 
 > Ledger gap noted 2026-08-20: `migrate_144_apple_review_password_reset.sql`
 > exists in this folder but has no row in this table (it predates CC26 and
@@ -848,6 +849,80 @@ themselves; add a row here whenever a migration is added.
 > 2026-08-06. The applied fact is not in doubt; the exact date is not
 > resolvable from the repository, so both readings are left visible rather
 > than one being silently picked.
+
+## Reading coach-words usage (migrate_215)
+
+Run in the Supabase SQL editor (service role). Days and months are UTC.
+
+Today and the last 14 days:
+
+```sql
+SELECT day, notes, reviews, changes, questions, shown, stopped_code, stopped_judge,
+       cut_off, service_failed, refused_cap, refused_ceiling, switched_off, input_tokens, output_tokens,
+       round(neurons_estimate) AS neurons,
+       round(neurons_estimate / 100, 1) AS percent_of_free_day
+  FROM public.coach_words_daily
+ WHERE day > (now() AT TIME ZONE 'UTC')::date - 14
+ ORDER BY day DESC;
+```
+
+This month against the whole app's count:
+
+```sql
+SELECT g.used, public.coach_question_app_ceiling() AS ceiling,
+       round(100.0 * g.used / public.coach_question_app_ceiling(), 1) AS percent
+  FROM public.coach_question_global g
+ WHERE g.month = date_trunc('month', now() AT TIME ZONE 'UTC')::date;
+```
+
+| Column | Meaning |
+|---|---|
+| `notes`, `reviews`, `changes`, `questions` | Requests that took a use, by kind: the workout note, the weekly review's opening, why the plan changed, a tapped question. A use later given back is still counted here. |
+| `shown` | Text was returned to the app (the app checks it once more). |
+| `stopped_code` | Words that did not reach the second check: refused by the code check, off topic, empty, or declined by the model. |
+| `stopped_judge` | Stopped at the second check, including that call failing. |
+| `cut_off` | The words hit the output cap. |
+| `service_failed` | The writing call failed (includes the free day being used up, which answers 429). The use was given back. |
+| `refused_cap` | The person's own monthly count was used up. |
+| `refused_ceiling` | The whole app's month was used up. |
+| `switched_off` | Refused because the kind was switched off. No use was taken. |
+| `input_tokens`, `output_tokens` | As the service reported them, both calls together. |
+| `neurons` | Estimated from those tokens at the model's rate (`providers/cloudflare.ts`). A call that timed out or failed reports no tokens, so the service's own figure (Cloudflare dashboard) can be higher. |
+
+**Warnings.** At 70% and 90% of the day's 10,000 Neurons, and at 70% and 90% of the month's count, the function logs one
+line (`coach-words usage: day 70%`, `coach-words usage: month 90%`, in the function's logs) and emails totals to the owner.
+The email needs the function secret `RESEND_API_KEY` (the member emails' key) and an address: the `alert_email` row below,
+else the function secret `COACH_WORDS_ALERT_EMAIL`. The address is never written in the repository. Without either, no
+email is sent and the line is still logged. A failed email logs `coach-words usage: email not sent` and is not retried.
+
+**Settings** (table `coach_words_settings`, SQL editor; type the address there, never into a file):
+
+```sql
+-- Where the warnings are emailed.
+INSERT INTO public.coach_words_settings (key, value) VALUES ('alert_email', '<address>')
+ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = now();
+
+-- Switch kinds off: any of note, review, change, question, separated by commas.
+INSERT INTO public.coach_words_settings (key, value) VALUES ('kinds_off', 'note,review')
+ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = now();
+
+-- Everything on again.
+DELETE FROM public.coach_words_settings WHERE key = 'kinds_off';
+```
+
+A change reaches the function within a minute, with no deploy or app update. A kind switched off answers as unavailable,
+so the app shows the coach's own sentence, and no use is taken. If the row cannot be read, nothing is off.
+
+**What to do.** At 70%: watch the next days with the first query. At 90% (or 70% reached early in the day or month), choose:
+
+1. Lower the notes each person gets in a month (35 today: `coach_note_claim` in a new migration, `NOTES_PER_MONTH` in
+   `src/lib/askCoach/limits.js` and in the function's `limits.ts`).
+2. Switch a kind off with the `kinds_off` row above (within a minute). The build settings `EXPO_PUBLIC_COACH_NOTE`,
+   `EXPO_PUBLIC_COACH_REVIEW` and `EXPO_PUBLIC_COACH_CHANGE` set to `0` also stop the app asking, from the next build or update.
+3. Add a second free service (a new adapter in `providers/`).
+
+Nothing is charged at 100%: the service refuses until 00:00 UTC, or the month's count refuses until the 1st, and the app
+shows the coach's own notes.
 
 ## Gym challenge operations (migrate_201)
 

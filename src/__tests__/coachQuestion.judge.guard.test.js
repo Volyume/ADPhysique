@@ -23,11 +23,15 @@ let handler;
 let log;
 const mockWord = jest.fn();
 const mockRpc = jest.fn();
+// The day's counts (migrate_215) go to their own mock, so mockRpc still holds exactly the uses taken and given back.
+const mockTally = jest.fn();
 const mockUser = jest.fn();
 const mockWithheld = jest.fn();
 jest.doMock('https://esm.sh/@supabase/supabase-js@2.43.4', () => ({
   // Which key a client was made with decides what it can do: only the service role's can count uses.
-  createClient: (_url, key) => (key === 'svc' ? { rpc: mockRpc } : { auth: { getUser: mockUser } }),
+  createClient: (_url, key) => (key === 'svc' ? {
+    rpc: (name, args) => (name === 'coach_words_daily_add' ? mockTally(args) : mockRpc(name, args)),
+  } : { auth: { getUser: mockUser } }),
 }), { virtual: true });
 jest.doMock('https://deno.land/std@0.168.0/http/server.ts', () => ({ serve: (h) => { handler = h; } }), { virtual: true });
 jest.doMock(path.join(FN, 'closedStates.ts'), () => ({ figuresWithheld: mockWithheld }));
@@ -41,6 +45,7 @@ beforeEach(() => {
   mockWord.mockReset();
   mockUser.mockReset().mockResolvedValue({ data: { user: { id: 'person-1', email: 'a@b.c' } }, error: null });
   mockWithheld.mockReset().mockResolvedValue(false);
+  mockTally.mockReset().mockResolvedValue({ data: { day: null, month: null }, error: null });
   mockRpc.mockReset().mockImplementation(async (name) => ({ data: name.endsWith('_claim') ? { granted: true, remaining: 7, receipt: 'r1' } : true, error: null }));
   log = jest.spyOn(console, 'log').mockImplementation(() => {});
   require(path.join(FN, 'index.ts'));

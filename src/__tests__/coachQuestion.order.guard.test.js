@@ -29,6 +29,7 @@ describe('coach-question', () => {
       'screenTopic(asked.question',
       'chosenService()',
       'figuresWithheld(',
+      'await kindsOff(counter)',
       'if (Date.now() > claimBy) throw TOO_LATE',
       "rpc(asked.kind ? 'coach_note_claim' : 'coach_question_claim'",
       'await within(Math.max(0, answerBy - JUDGE_MIN_MS - Date.now()), word,',
@@ -66,6 +67,10 @@ describe('coach-question', () => {
     expect(INDEX.split('serviceRoleKey').length - 1).toBe(3); // read, checked, given to the one client
     expect(HANDLER).toContain('const counter = createClient(supabaseUrl, serviceRoleKey,');
     expect(HANDLER.match(/\bcounter\b[^\n]*/g).slice(1)).toEqual([
+      // Handed to the day's counts (migrate_215; coachQuestion.daily.guard.test.js).
+      'counter, kind: asked.kind, granted: false, tokens: {} }',
+      // Reads which kinds are switched off (migrate_215); it writes nothing.
+      "counter)).includes(asked.kind ?? 'question')) {",
       "counter.rpc(asked.kind ? 'coach_note_claim' : 'coach_question_claim', { _user_id: user.id })",
       "counter.rpc(asked.kind ? 'coach_note_release' : 'coach_question_release', { _user_id: user.id, _receipt: claim.receipt })",
     ]);
@@ -109,12 +114,18 @@ describe('coach-question', () => {
     expect(HANDLER.indexOf('outsideEu()')).toBeLessThan(HANDLER.indexOf('req.headers'));
   });
 
-  test('nothing is stored, and one line of codes is logged, by done() only', () => {
+  test('nothing is stored, and one line of codes is logged per request, by done() only', () => {
     expect(files.length).toBeGreaterThanOrEqual(11);
     for (const f of files) {
       const code = noComments(read(`${DIR}/${f}`));
-      expect([f, code.match(/\bconsole\b.*/g) ?? []]).toEqual([f, f === 'index.ts'
-        ? ["console.log(JSON.stringify({ fn: 'coach-question', status, branch, reason: reason ?? undefined }))"] : []]);
+      expect([f, (code.match(/\bconsole\b.*/g) ?? []).sort()]).toEqual([f, f === 'index.ts'
+        // Beside it, three fixed warnings about usage (migrate_215): a threshold crossed, and either step failing.
+        ? [
+          'console.warn(`coach-words usage: ${span} ${at}%`)',
+          "console.warn('coach-words usage: email not sent'))",
+          "console.warn('coach-words usage: not counted'))",
+          "console.log(JSON.stringify({ fn: 'coach-question', status, branch, reason: reason ?? undefined }))",
+        ].sort() : []]);
       expect([f, /Deno\.(std(out|err)|write)|sentry/i.test(code)]).toEqual([f, false]);
       expect([f, /\.(insert|upsert|update)\(|\.storage\b/.test(code)]).toEqual([f, false]);
       expect([f, /SERVICE_ROLE/.test(code)]).toEqual([f, f === 'index.ts']);
@@ -129,8 +140,10 @@ describe('coach-question', () => {
     // The writer's failure is coded from its status alone.
     expect(HANDLER).toContain('const reason = serviceReason(e)\n');
     expect(HANDLER).toContain('return done(\'service_failed\', 503, { error: \'unavailable\', reason }, reason)');
-    // The only two database calls outside the closed-state reads carry no words.
-    expect(INDEX.match(/\.rpc\([^)]*\)/g)).toEqual(["rpc(asked.kind ? 'coach_note_claim' : 'coach_question_claim', { _user_id: user.id })", "rpc(asked.kind ? 'coach_note_release' : 'coach_question_release', { _user_id: user.id, _receipt: claim.receipt })"].map((s) => `.${s}`));
+    // The database calls outside the closed-state reads carry no words: take a use, give it back, add the day's counts.
+    expect(INDEX.match(/\.rpc\('coach_words_daily_add'/g)).toHaveLength(1);
+    expect(INDEX.match(/\.rpc\(asked[^)]*\)/g)).toEqual(["rpc(asked.kind ? 'coach_note_claim' : 'coach_question_claim', { _user_id: user.id })", "rpc(asked.kind ? 'coach_note_release' : 'coach_question_release', { _user_id: user.id, _receipt: claim.receipt })"].map((s) => `.${s}`));
+    expect(INDEX.match(/\.rpc\(/g)).toHaveLength(3);
   });
 
   test('the message holds the rules, the facts and the question, and nothing about the person', () => {

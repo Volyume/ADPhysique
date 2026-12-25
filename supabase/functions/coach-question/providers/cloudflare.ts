@@ -19,7 +19,7 @@
 //   - inkling-2-small (27,273 / 90,909): reasoning_effort none. PAID ONLY: not available on the free plan.
 // Nothing here is logged, and an error carries the status only: never what the service said, and never the address,
 // which holds the account id.
-import { CUT_OFF, MAX_OUTPUT_TOKENS, REFUSED, type WordRequest } from './types.ts'
+import { CUT_OFF, MAX_OUTPUT_TOKENS, REFUSED, type Usage, type WordRequest } from './types.ts'
 
 const DEFAULT_MODEL = '@cf/google/gemma-4-26b-a4b-it'
 const TEMPERATURE = 0.2
@@ -32,6 +32,20 @@ const MODELS: Record<string, (cap: number) => Record<string, unknown>> = {
   '@cf/openai/gpt-oss-20b': (cap) => ({ max_tokens: cap + REASONING_ALLOWANCE }),
   '@cf/qwen/qwen3.8-27b': noThinking,
   '@cf/thinkingmachines/inkling-2-small': (cap) => ({ max_completion_tokens: cap, reasoning_effort: 'none' }),
+}
+
+// Neurons per million tokens, in and out, for the day's count (migrate_215).
+const NEURONS_PER_MILLION: Record<string, [number, number]> = {
+  [DEFAULT_MODEL]: [9091, 27273],
+  '@cf/openai/gpt-oss-20b': [18182, 27273],
+  '@cf/qwen/qwen3.8-27b': [40909, 290909],
+  '@cf/thinkingmachines/inkling-2-small': [27273, 90909],
+}
+
+// An estimate of what one call used of the allowance; nothing for a model that is not in the list.
+export function neurons({ model, input, output }: Usage): number {
+  const rate = NEURONS_PER_MILLION[model]
+  return rate ? (input * rate[0] + output * rate[1]) / 1_000_000 : 0
 }
 
 // The model named, when it is one of those above; else `fallback`.
