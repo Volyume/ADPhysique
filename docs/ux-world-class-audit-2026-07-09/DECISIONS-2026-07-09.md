@@ -13398,3 +13398,83 @@ The safety raise assumes the light activity band when no training days are set.
 
 1. When the safety raise applies to someone who uses only the food side and has no training days set, maintenance is worked out at the engine's existing lowest activity band, light (the same band anyone training 0 to 2 days a week gets).
 2. It is the more protective of the two plausible choices: a sedentary assumption would raise the target less.
+
+## D296 (2026-12-25, founder ruling)
+
+The Coach handover report leaves the injuries section out while figures are withheld.
+
+1. As built.
+
+## D297 (2026-12-25, founder ruling)
+
+First run: four cuts.
+
+1. The check-in day is pre-chosen.
+2. The body fat screen is folded in.
+3. The Community choice comes later.
+4. Length and focus have defaults: 60 minutes and Maintain.
+5. `CLAUDE.md`'s onboarding rule ("no defaults") carries this as its one stated exception. Sex, age, height, weight, experience, training days and consent still block until chosen.
+6. Lead's rule for reminders: left unanswered, nothing about reminders is written (a new person ends with them off and no permission prompt; a person who already holds reminders keeps them exactly), except the check-in day if it was changed.
+
+## D298 (2026-12-25, founder ruling)
+
+A light safety raise for food-only users: yes.
+
+1. Confirms D295.
+
+## D299 (2026-12-25, founder ruling)
+
+Sharing to an AI is a one-tap text share.
+
+1. A ChatGPT or Claude connector that needs setting up in the AI app was never approved and is not to be built. The lead had read the ruling of 24 December 2026 as a connector; that reading was wrong, and nothing of the kind was built.
+
+## D300 (2026-12-25, founder ruling)
+
+The name is "Send to AI".
+
+1. It lists ChatGPT, Gemini and Claude, keeps the message's context, and is tested.
+This replaces the "Ask for feedback" name and sheet.
+
+## D301 (2026-12-25, founder ruling)
+
+Two native modules may be added.
+
+1. `expo-clipboard` and `expo-intent-launcher`.
+
+## D302 (2026-12-25, founder ruling)
+
+The free AI apps may be installed on a test emulator.
+
+1. ChatGPT, Gemini and Claude, not signed in. Nothing is to be sent to ChatGPT or Gemini.
+
+## D303 (2026-12-25, founder ruling)
+
+Questions inside the app are approved.
+
+1. Asked in Volyume and answered in Volyume from the engine's own figures, on the workout summary and the Coach tab. This is the language model ruling of 24 December.
+2. This REVERSES the lead's decision of 24 December, D290, "No in-app language model for now".
+3. Not built yet. The "No AI. Ever." line in `CLAUDE.md` is reworded only in the landing that ships the feature, with the founder's wording agreed first.
+
+## D304 (2026-12-25, founder ruling)
+
+A share for a human coach is a separate weekly summary.
+
+1. It is not the AI message. Not started.
+
+## D305 (2026-12-25, lead's rulings, engine pass two)
+
+Eased sessions and unrated returns.
+
+1. A session completed on a day eased by a "below par" answer is set aside and the decision is made from the session before it. It still counts if the due weight was lifted anyway, reps were missed or joint pain was reported. The first session back after a break is never set aside.
+2. Set-aside sessions do not use up one of the three sessions read; older ones refill them.
+3. The engine never reaches past its 45-day evidence limit; with nothing inside it, the eased session is ordinary evidence.
+4. During the climb back after a break, an unrated session steps up only if every working set was at the top weight and the top of the range; a very hard rating holds. This changes the unrated condition in D289.
+5. Sentences that could become untrue were rewritten, and "Use planned targets instead" clears the readiness answer. No schema change.
+
+## D306 (2026-12-25, lead's ruling)
+
+The Community Join screen stands as it is after leaving first run.
+
+1. It is the screen everyone already uses; no wording is added to it.
+2. Stated plainly, because the outcome differs from the old first run: an adult who joins on the Join screen has "finished workouts are posted when you finish them, to people who follow you" ON by default (founder order 2026-09-22), shown on the switch row before Create profile and confirmed by a one-time line afterwards with "Change who sees this". A person who joined in the old first-run step posted nothing until they turned it on (D254). Under 18, or an age that cannot be read: sharing starts off and the profile is followers only, as before.
+3. Calm mode or an open wellbeing flag still holds automatic posting, as before.

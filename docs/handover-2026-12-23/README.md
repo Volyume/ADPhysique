@@ -2,6 +2,26 @@
 
 Everything the cloud session held that was not already in the repo is in this folder. Nothing here is live code.
 
+## 25 December 2026
+
+**State of main:** `d489a49b` (the 24 December evening landing below is on it). This landing sits in the working tree on
+top of it.
+
+**It adds:** "Send to AI" (ChatGPT, Gemini, Claude or another app) in place of "Ask for feedback"; engine pass two
+(eased days set aside, unrated climb after a break); logger batch two (set counting, hollow rep bests, your lifts first
+in search); four first-run cuts (29 taps to 22, 7 set-up steps to 5, Community no longer part of it). Evidence `docs/ux-review.md` 3.15; phone steps `docs/DEVICE-CHECKLIST-4.6.md` 292 onwards; rulings D296 to
+D306. Nothing seen on an iPhone.
+
+**Two new native modules,** `expo-clipboard` and `expo-intent-launcher`: a new store build is needed before a phone
+outside the emulator has them. None was started.
+
+**In flight:** nothing from this landing (the independent review of the first-run change is done and its two findings
+are fixed). Approved and not built: questions inside the app. Not started: the weekly summary
+for a human coach.
+
+**To resume:** read `docs/TASKBOARD.md` "EIGHTH PASS" (next engine job first), then `docs/ux-review.md` 3.15 and section
+5 items 46, 48, 49 and 50.
+
 ## 24 December 2026, evening
 
 Built and tested in the working tree, to land together: logger gaps (unlikely numbers, personal best on the set,
@@ -17,6 +37,8 @@ with no error screen or clipped text. The weekly review and the Coach "why" shee
 account).
 
 Owed next, in this order (detail in `docs/ux-review.md` 3.14, "Found, not fixed"):
+
+(Updated 25 December: items 1, 2 and 5 are fixed, and item 4 for the case described. See the section above.)
 
 1. Engine: a readiness-eased session becomes the base for the next one (next engine job, old-against-new proof).
 2. Engine: after a break, an unrated session at the top of the range holds once before stepping up.

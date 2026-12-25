@@ -197,13 +197,11 @@ the decision rounds and every landed section were retired to
 
 ## 3. FOUNDER-SIDE OPS (not agent work - only the founder can do these)
 
-### OPEN (2026-12-24) - five choices left from the evening pass
-Detail: docs/ux-review.md section 5, items 43 to 47.
-(1) Whether the Coach handover report keeps its injuries section while figures are withheld (built the cautious way:
-left out). (2) First run from 29 taps towards 20: pre-select the check-in day, fold the optional body fat screen into
-starting details, move the Community choice off first run. (3) ChatGPT has not been tested with the "Ask for feedback"
-text (needs a signed-in phone or browser). (4) A dozen exercises that could be one-sided or two-sided. (5) Confirm D295: the safety raise for a food-only account
-with no training days works out maintenance at the light activity band.
+### OPEN (2026-12-24, updated 2026-12-25) - choices left from the evening and 25 December passes
+Detail: docs/ux-review.md section 5, items 43 to 50. Ruled on 25 December: items 43 (injuries section left out, D296),
+44 (first run, D297) and 47 (the light safety raise, D298). Still open: (46) a dozen exercises that could be one-sided
+or two-sided; (48) the model service and key for questions inside the app, when built; (49) the exact rewording of the
+"No AI" rule in CLAUDE.md, agreed before the landing that ships that feature; (50) whether training style gets a default in first run.
 
 ### OPEN (2026-10-20) - migrate_202 (usage data catalogue) waits for your phrase
 `supabase/migrate_202_telemetry_catalogue_3_3.sql` teaches the server two new
@@ -637,7 +635,7 @@ The safety system, calm mode, the detector and the screener stay untouched; anyt
 the existing safety rules. Deterministic, no AI, no schema change (a rule that needs one is listed under Blocked).
 
 Proven bugs (section 3, founder go given first): [ ] 3.1 to 3.22
-Built and tested in the working tree 2026-12-24 (D265 to D283); not yet on main at the time of ticking.
+Built and tested 2026-12-24 (D265 to D283). On main since 24 December 2026 (commit 5c7e6c1c2).
 Best coach rules (section 2):
 - [x] 2.1 trailing three weeks  - [x] 2.2 follow up last week's call  - [x] 2.3 weekday patterns
 - [x] 2.4 offer the plan at the trained frequency  - [x] 2.5 early warnings (recovery week, plateau forming, holiday weeks, diet length)
@@ -654,7 +652,7 @@ Blocked on a schema or server change: progression_anchor_week sync; cross-phone 
 
 ## SEVENTH PASS 2026-12-24 EVENING (logger gaps, the coach after a break, switching, safety holds)
 
-Built and tested in the working tree 2026-12-24 (D286 to D295); not yet on main at the time of ticking. Needs a new
+Built and tested 2026-12-24 (D286 to D295). On main since 24 December 2026 (commit d489a49b5). Needs a new
 build. Evidence docs/ux-review.md 3.14, checklist 233 onwards. Nothing seen on an iPhone.
 
 - [x] Logger: unlikely number asked about once; personal best on the set; last time in one tap; rest counts up and stays visible; reopen returns to the workout; 8 swap suggestions; exercise stills and About history
@@ -667,11 +665,11 @@ build. Evidence docs/ux-review.md 3.14, checklist 233 onwards. Nothing seen on a
 - [x] Safety: deficit hold under 18 or BMI under 18.5, lose-weight goals withheld, typed targets raised; typed-targets wording (not re-seen); report PDF removed by the sign-out clean-up (tests only)
 
 Known and not fixed (owed). Next, in this order, engine first (detail in docs/ux-review.md 3.14, "Found, not fixed"):
-- [ ] 1. ENGINE: a readiness-eased session becomes the base for the next (102.5 kg due, below-par day 95, next normal day 97.5, a second below-par day 92.5). Older than today. Next engine job, old-against-new proof
-- [ ] 2. ENGINE: after a break, an unrated session at the top of the range holds once before stepping up. Proposed: below the pre-break weight, step up unless rated very hard
+- [x] 1. ENGINE: a readiness-eased session becomes the base for the next (102.5 kg due, below-par day 95, next normal day 97.5, a second below-par day 92.5). Older than today. Next engine job, old-against-new proof (fixed 25 December, see EIGHTH PASS)
+- [x] 2. ENGINE: after a break, an unrated session at the top of the range holds once before stepping up. Proposed: below the pre-break weight, step up unless rated very hard (fixed 25 December, see EIGHTH PASS)
 - [ ] 3. ENGINE: ordinary steps can leave the loadable grid (20 kg lift asked for 21; 5 kg cable stack asked for 42.75); pounds rounded on the kilogram grid (a held 225 lb shows 224.9)
-- [ ] 4. "Keep these changes?" after a readiness answer served one set fewer: said "3 sets to 4" with 3 done; Update existing workout would save 4. Fix in src/lib/workoutStructure.js, finishedStructure
-- [ ] 5. PB mark for "most reps at that weight" when it only beats the same workout, or a heavier weight already has as many reps. Proposed: no mark
+- [x] 4. "Keep these changes?" after a readiness answer served one set fewer: said "3 sets to 4" with 3 done; Update existing workout would save 4. Fix in src/lib/workoutStructure.js, finishedStructure (fixed 25 December for that case; the served-4 case is open, see EIGHTH PASS)
+- [x] 5. PB mark for "most reps at that weight" when it only beats the same workout, or a heavier weight already has as many reps. Proposed: no mark (fixed 25 December, see EIGHTH PASS)
 - [ ] 6. The sheet-wrapper pattern behind the Back crash, still on Welcome, onboarding and the scanner screens
 
 Also owed:
@@ -685,3 +683,40 @@ Also owed:
 - [ ] One word for a workout: notifications, plan-building text and the privacy policy still say "session" (owed a later sweep)
 - [ ] The goal is named differently on Coach ("Lose fat (cut)") and Nutrition targets ("Lose weight (steady)"): needs one name
 - [ ] Coach outputs already stored keep the old word until the next check-in
+
+## EIGHTH PASS 2026-12-25 (Send to AI, eased days, logger batch two)
+
+Built and tested 2026-12-25 (D296 to D306); it lands on main in the same commits as this block. Needs a new
+store build (two new native modules; none started). Evidence docs/ux-review.md 3.15, checklist 292 onwards. Nothing seen
+on an iPhone.
+
+- [x] "Send to AI" replaces "Ask for feedback": ChatGPT, Gemini, Claude, Another app; body weight setting in Settings; Android hand-off seen (chooser fault found and fixed)
+- [x] Message context tuned by reading tests on Claude models
+- [x] Engine: eased days set aside; older sessions refill the three; unrated climb step; rewritten sentences; "Use planned targets instead" clears the answer
+- [x] Logger: "Keep these changes?" served count; hollow rep bests no longer celebrated; lifts you use first in search
+- [x] First run: four founder-approved cuts (check-in day pre-chosen, body fat folded in, Community out of first run, length and focus defaults): 29 taps to 22, 7 steps to 5, same plan before and after
+
+Next engine job (owed):
+- [ ] The "ease back in" choice is not stored, so those sessions are not marked
+- [ ] Recovery-week targets are built from the last session even when it was eased
+- [ ] In-session drops and ordinary days can ask weights that cannot be loaded (26.25 kg machine; 200.1 lb)
+- [ ] A reps-only lift with logged weights can be given a weight
+
+Also owed:
+- [ ] "Keep these changes?" still offers "3 sets to 4" when the coach served 4 against a routine of 3 and all 4 were logged
+- [ ] Sign-out clears the phone before it can fail: check against a real bad-signal sign-out
+- [ ] Set row screen reader label says kilograms when the unit is pounds
+- [ ] Unlogged rows can show 200.1 lb
+- [ ] The save sheet's Cancel is misaligned
+- [ ] Send to AI not seen: the message inside any of the three apps (none signed in); Gemini past its "Update your Google app" screen; a web page actually receiving the text; anything on iPhone. Seen with no AI app installed: ChatGPT and Claude open the browser with the message in the address (about 4,300 characters), Gemini opens its plain address, and with body weight turned on the address is plain and the message is only copied
+- [ ] Send to AI not tested: ChatGPT and Gemini (founder chose not to have test workouts sent); any signed-in app
+- [ ] Questions inside the app: approved (D303), NOT built
+- [ ] Weekly summary for a human coach: separate, NOT started (D304)
+- [ ] A body fat figure outside the allowed range is silently ignored while the closed row shows the typed number
+- [ ] The first-run Community join helpers are unused code
+- [ ] Changing the check-in day with reminders off shows "Reminder schedule saved" (read from code, not seen)
+- [x] First run independent review: done. It found one red test (coaching-mode step jump, re-pointed) and that a re-run of set-up left unanswered could rewrite held reminders (fixed: unanswered writes nothing about reminders). No consent, age-gate or safety fault found.
+- [ ] Two first-run join helpers lost their callers (`performEarlyCommunityJoin`, `applyOnboardingGym`): remove once queued joins from old builds can no longer exist
+- [ ] Training week step: the dropdown's muted field label sits beside bold question labels; decide one treatment for that step
+- [ ] Under-18 Community behaviour after the first-run change: tests and code only, not seen on a device
+- [ ] First run is 22 taps against a standard of 20; training style default needs the founder (item 50)

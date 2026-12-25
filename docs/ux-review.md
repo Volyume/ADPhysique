@@ -562,15 +562,15 @@ the engine: a returning lifter is stepped back up instead of jumping. The engine
 
 | Found | Changed | Evidence |
 | --- | --- | --- |
-| After a break, the eased first session back was thrown away as an off day, so the next ask jumped past the old weight (100 kg, a month off, 85, then 102.5) | The first session more than 14 days after the previous one always counts; each step up after that is half the gap to the old weight, at most 10% of it, at least one normal step, on a weight the bar can make, never past the old weight until it has been matched (100 kg, 30 days: 85, 92.5, 95, 97.5, 100). A step up needs what any step up needs: an effort rating that supports it, or two sessions running at the top of the range with no rating. New line "Stepping back up after your break" | Seen in the real logger (32 days away: 85 kg on every set; four days later, the session rated, 92.5 kg on every set). Also tests: old against new over 80,000 ordinary-day cases, no differences, checked twice by an independent reviewer; 1,327 engine tests pass |
+| After a break, the eased first session back was thrown away as an off day, so the next ask jumped past the old weight (100 kg, a month off, 85, then 102.5) | The first session more than 14 days after the previous one always counts; each step up after that is half the gap to the old weight, at most 10% of it, at least one normal step, on a weight the bar can make, never past the old weight until it has been matched (100 kg, 30 days: 85, 92.5, 95, 97.5, 100). A step up needs what any step up needs: an effort rating that supports it, or two sessions running at the top of the range with no rating. New line "Stepping back up after your break" | Seen in the real logger (32 days away: 85 kg on every set; four days later, the session rated, 92.5 kg on every set). Also tests: old against new over 80,000 ordinary-day cases, no differences, checked twice by an independent reviewer; 1,327 engine tests pass (the condition for an unrated session changed on 25 December: section 3.15) |
 | A readiness or "ease back in" cut was applied more than once (100 kg gave 90, 81, 81) | Applied once per session, on every set (90, 90, 90) | Seen in the real logger (a below-par answer: 95 kg on every set, and it stayed there as sets were logged) |
 | An eased weight could be one the bar or stack cannot make | Always one it can make, never under the existing 80% floor; pounds carried exactly; back-off sets rounded; the reason names the weight ("eased this to 35 kg") | Seen in the real logger; pounds and back-off sets tests only |
-| Asking another assistant about a workout | "Ask for feedback" on the workout summary, under Share workout: the exact text that will leave (the workout, what it was for, the coach's reason for each lift, a request for honest feedback), an "Include body weight" switch (off; absent when weight is withheld), a first-time notice that the text leaves Volyume, and the phone's share sheet. Absent under an open flag, a concerning score, calm mode or a failed safety read. No model runs in the app | Seen (plan workout, blank workout, from history, calm mode, eight lifts) |
-| Plain numbers got a correct recovery week called "clearly below last week" | With the coach's reasoning the same week was called "carried out exactly as planned", and a poor session was still called poor | Test record; Claude Sonnet and Haiku only, ChatGPT not tested |
+| Asking another assistant about a workout | "Ask for feedback" on the workout summary, under Share workout: the exact text that will leave (the workout, what it was for, the coach's reason for each lift, a request for honest feedback), an "Include body weight" switch (off; absent when weight is withheld), a first-time notice that the text leaves Volyume, and the phone's share sheet. Absent under an open flag, a concerning score, calm mode or a failed safety read. No model runs in the app (superseded on 25 December by "Send to AI", section 3.15) |
+| Plain numbers got a correct recovery week called "clearly below last week" | With the coach's reasoning the same week was called "carried out exactly as planned", and a poor session was still called poor (of the "Ask for feedback" message; the later tuning is in section 3.15) |
 | The block review | "What got stronger" with start, end and change per lift, "Did not move", "Ended lower than they started", "What your coach changed, and why", "You did 10 of the 12 workouts planned", "Your next block" | Seen (seeded block) |
 | Injuries and limitations in the Coach handover report (Settings, and now How you train) | An "Injuries and limitations" section: what is kept out of training now, what ended in the period, weekly joint or tendon pain answers, and how many exercises were swapped or left out. Left out while figures are withheld. Units follow the person's own | Seen (PDF read in the print preview) |
 | On a below-par day with a step up due, the reason read "supported a step up of -5 kg" | It names the step that was decided (2.5 kg), then "Your readiness answer today eased this to 95 kg." | Tests only, not re-seen |
-| Ask for feedback when a readiness answer had lowered the weights | The purpose line says "normal training, a little lighter on purpose, after my answer about how I felt before starting"; the answer itself is never named | Tests only, not re-seen |
+| Ask for feedback when a readiness answer had lowered the weights | The purpose line says "normal training, a little lighter on purpose, after my answer about how I felt before starting"; the answer itself is never named (the sheet is superseded by "Send to AI", section 3.15; the purpose line stays in the message) |
 | The summary said "First time on this workout" for a workout last done 32 days ago (it looked back four weeks only) | It says that only when the workout has never been done, and claims nothing when the four weeks hold nothing to compare with | Tests only, not re-seen |
 | The new row on How you train | It is named "Coach handover report", as in Settings, with "Your training and recorded injuries in one document, for a coach, GP or clinician" (the app's medical wording rule bans the word the first label used) | Tests only, not re-seen |
 | One word for a workout: the coach's own text said sessions in about 90 places | Now workouts | Seen on the review header and block review |
@@ -600,7 +600,7 @@ until the founder's choices.
 
 | Found | Changed | Evidence |
 | --- | --- | --- |
-| First run took 35 taps | 29: the cursor moves on by itself, and "Full gym" ticks four pieces of equipment in one. The standard of 20 needs founder choices (section 5, item 44) | Seen |
+| First run took 35 taps | 29: the cursor moves on by itself, and "Full gym" ticks four pieces of equipment in one. The standard of 20 needs founder choices (section 5, item 44) | Seen (superseded by 3.15: now 22) |
 | Hevy's real export file was refused for its date format | It imports; dates, odd sets and new names are shown before; undo; common names matched; offered in first run | Seen |
 | Imported warm-ups and working sets were numbered together, so the first working set of a lift had no "last time" and no starting weight; bodyweight sets were stored blank and ignored | Both fixed | Seen (first working set fills in) |
 | The import result | "What your history says": where you are strong, what has been moving, what has stalled, and how the starting weights use it. Done stays docked. Strength lines are withheld under a flag or a concerning score | Seen |
@@ -625,6 +625,9 @@ text. Not seen on it: the weekly review and the Coach "why" sheet (the test acco
 
 **Found, not fixed**, in the order to take them:
 
+(Partly superseded by 3.15: items 1, 2 and 5 are fixed, and item 4 is fixed for the case it describes. Items 3 and 6 are
+still open. "Lifts you use first in search", named under the logger benchmarks above, is built.)
+
 1. Engine: a session eased by a readiness answer becomes the base for the next one. Measured: 100 kg topped twice,
    102.5 kg due; a below-par day gives 95; the next normal day then asks 97.5, not 102.5, and a second below-par day
    92.5. One tired day costs two sessions of progress. Older than today. The next engine job, with an old-against-new
@@ -648,6 +651,99 @@ rounded on the kilogram grid (a held 225 lb shows 224.9); both are older than to
 an old-against-new proof. The new-phone restore does not fetch the person's own plan first. Sign-out sometimes hit its
 20 second sync limit on the busy test PC. A custom exercise's per-side setting is lost on a cloud pull. Imports made
 before the numbering fix are not repaired (undo and import again).
+
+### 3.15 Eighth pass, 25 December 2026: Send to AI, eased days, logger batch two
+
+Built in the working tree on top of the 24 December evening landing. It adds two native modules, so a new store build is
+needed before a phone outside the emulator has them; none was started. "Seen" means seen on an Android emulator with
+ChatGPT, Gemini and Claude installed and not signed in: nothing was tapped inside them and nothing was sent. Nothing was
+seen on an iPhone. Phone steps: checklist 292 onwards.
+
+**Sharing a workout to an AI.** Benchmark: Hevy's "Send to AI", seen hands-on in Hevy 3.6.2. A sparkle button in its
+share row copies the workout and offers ChatGPT or Claude only, each opening a web link with the text filled in, two
+taps after finishing. The text is 154 characters for a one-exercise workout (title, date, one line per set, its handle,
+a link), with no question, no reasons and no context. In Volyume one tap on the summary opens the sheet and one tap on a row sends; it offers ChatGPT, Gemini,
+Claude and another app, and sends the workout with the coach's reasons and context. Nothing was recorded that Hevy does
+better.
+
+| Found | Changed | Evidence |
+| --- | --- | --- |
+| The name "Ask for feedback" was long and the lead's own | "Send to AI" with a sparkle, on the workout summary under Share workout, under the same conditions as before (closed while figures are withheld: unknown state, calm mode, open flag, failed safety read, a screener score of 2 or more; or no working sets) | Seen (the button); no check of the conditions is recorded for this pass |
+| The old sheet showed the whole message, with a switch and a Share button | A short sheet: "Your workout with your coach's reasons, so the answer fits your plan.", "It is copied as well. If it doesn't appear, paste it.", once only the line that this leaves Volyume, and four rows: ChatGPT, Gemini, Claude, Another app. No message text, no switch, no Share button | Seen, nothing clipped; the one-time line was gone on the second open |
+| Getting the message into the chosen app | One tap reads the safety state again, copies the message, then on Android hands it straight to the app (falling back to the web link, then the phone's share sheet). On iPhone the web link opens: ChatGPT and Claude fill the message in; Gemini has no fill-in link, so it opens with the message copied. "Another app" copies and opens the share sheet. A web link carries the message only when it holds no body weight and the address is at most 8,000 characters | Seen on Android after the fix below (ChatGPT about 3 seconds, Gemini's entry screen under 1, after which Gemini itself showed "Update your Google app", Claude about 1); "Another app" showed the share sheet with a preview, ChatGPT and Claude listed and Gemini after scrolling; the message pasted into a field; a double tap started one hand-off; Back and swipe-down sent nothing. The web link on a phone and iPhone not seen |
+| First check on the emulator failed: tapping ChatGPT, Gemini or Claude brought up Android's "Just once / Always" chooser | Each target now carries its screen class as well as its package; if an app renames it the launch fails and the sheet falls back | Seen: no chooser, no browser |
+| The body weight switch sat in the sheet | It is in Settings, data screen: "Include body weight in Send to AI", off unless turned on, stored on the phone only, hidden while figures are withheld, and never put in a web address | Seen (off by default, aligned, turned on for one send and back off) |
+| The message could be read as inviting fault-finding, and undersold a long stall | Context added, nothing cut: the return-after-break line now explains the half-gap steps; "My best set has been the same for two sessions or more."; the closing rule now asks for a plain disagreement naming the numbers | Read by Claude Haiku (seven made-up workouts) and Claude Sonnet (three); the three changed ones read again. ChatGPT and Gemini not tested |
+
+**Coach: eased days and unrated returns.** No rival is named for this.
+
+| Found | Changed | Evidence |
+| --- | --- | --- |
+| A session eased on purpose by a "below par" answer became the base for the next one | It is set aside and the decision is made from the session before it. It still counts if the due weight was lifted anyway, reps were missed or joint pain was reported; the first session back after a break is never set aside. The engine never reaches past its 45-day limit to find an earlier one | Seen (below par opened at 95 after 100 kg with 102.5 due; the next normal day, and the day after two eased days, asked 102.5; a second below-par day gave 95 again) |
+| Set-aside sessions could use up the three sessions read | Older ones refill the three; the logger and the Send to AI history read up to six and do not count an eased day or a recovery week | Tests only |
+| An unrated session at the top of the range held once during the climb back | It steps up only if every working set was at the top weight and the top of the range; a very hard rating still holds | Tests only |
+| Sentences could become untrue once a session was set aside | Rewritten, for example "Last time was eased on purpose, so your coach works from the session before it: 100 kg." | Seen on the emulator for that sentence |
+| "Use planned targets instead" left the workout counted as eased | It restores the planned weights and clears the readiness answer on that workout (one field in the existing update; no schema change) | Tests only |
+
+An independent reviewer found three weight faults and several untrue sentences in the first build of these rules; all
+were fixed and proved again. Old engine against new: 60,000 ordinary cases, no difference, text included; 120,000
+marked or after-break cases, every difference in one of four explained classes; 68 test suites, 1,307 passed, 3
+skipped.
+
+**Training logger.**
+
+| Found | Changed | Evidence |
+| --- | --- | --- |
+| "Keep these changes?" counted sets wrongly after a readiness cut (routine 3, served 2, one added, three done read "3 sets to 4") | The served count goes into the comparison: that case now shows no sheet | Tests only |
+| A "most reps at this weight" best was celebrated when a heavier weight already had as many reps, or when it only beat a set of the same workout | Not celebrated; the Records tab agrees | Tests only |
+| Exercise search did not put your own lifts first | Lifts you use come first; the empty list is unchanged | Tests only; opening the picker was measured at about 2 to 3 seconds before and after |
+
+The logger batch's test run was 10,571 of 10,572; the one failure came from another lane's navigator edit.
+
+**First run.** Benchmark: the shortest honest set-up among the coaching loggers measured hands-on. Volyume asked more
+than it needed before showing a plan: 29 taps before, 22 after, with the same 5 typed fields, and set-up steps down from
+7 to 5. Counted on the emulator on a fresh account with the same made-up person before and after. The founder approved
+all four cuts.
+
+| Found | Changed | Evidence |
+| --- | --- | --- |
+| The check-in day had to be picked and reminders answered (3 taps on that screen, now 1) | Sunday is pre-chosen; reminders stay off unless turned on, and the phone's permission prompt appears only after "Yes, remind me" then "Build my plan". The hint begins "Reminders are off unless you turn them on." In Settings, reminders, the check-in day picker is now always shown | Taps counted; changing the day in Settings saved and synced |
+| Body fat was a step of its own | A closed "Body fat (optional)" row on the details step; stored as before (18% with the source "visual", blank as nothing); the help text ends "Not sure? Leave it blank."; still changeable in Body metrics | Taps counted |
+| Community was a step before the plan existed | No longer part of first run. Opening Community shows the existing page (Join Community or Browse first), then the existing Join screen with the first name filled in; no wording added to it (lead's ruling, D306) | Taps counted; a finished workout with no join made no profile and no post. Under-18 behaviour checked by tests and code, not on the device |
+| Workout length and focus had to be chosen | 60 minutes and Maintain are pre-chosen, from the constants the plan builder uses; both can be changed in set-up and in Settings | Taps counted |
+
+For the same made-up person (body fat blank) the programme, routines, exercises, sets, reps, rest and targets (2,755
+kcal, 168 g protein) were identical before and after. The building lane's full suite run was 786 suites, 13,281 tests,
+all passing, before the later Send to AI hand-off fix, whose three test files were re-run on their own. An independent
+review of this change was still running when this was written.
+
+Left as they are: training style (a separate question from focus: needs the founder), experience (a wrong guess sets
+wrong loads), injuries (close to safety), plan fit (it flags a tight week), height and weight units (the founder ruled
+against pre-selecting them), start choice and "See my plan" (not in the approved four); sex, consent and training days
+must stay
+
+**Found, not fixed.**
+
+- A body fat figure outside the allowed range is still silently ignored while the closed row shows the typed number.
+- The first-run Community join helpers are now unused code.
+- Changing the check-in day with reminders off shows "Reminder schedule saved" (read from code, not seen).
+- The "ease back in" choice is not stored, so those sessions are not marked as eased.
+- Recovery-week targets are built from the last session even when it was eased.
+- In-session drops and ordinary days can ask weights that cannot be loaded (26.25 kg on a machine, 200.1 lb).
+- A reps-only lift with logged weights can be given a weight.
+- "Keep these changes?" still offers "3 sets to 4" when the coach served 4 against a routine of 3 and all 4 were logged.
+- Sign-out clears the phone before it can fail (seen on the local test setup, where it always fails; to check against a
+  real bad-signal sign-out).
+- A set row's screen reader label says kilograms when the unit is pounds; unlogged rows can show 200.1 lb; the save
+  sheet's Cancel is misaligned.
+
+**Seen with no AI app installed** (a second Android emulator): ChatGPT and Claude open the browser with the message in the
+address (about 4,300 characters), Gemini opens its plain address, the wait before the browser is about a second, and with
+body weight turned on the address is plain and the message is only copied. No error was shown.
+
+**Not seen or not tested.** The message inside ChatGPT, Gemini or Claude (none signed in), so whether the message box
+really fills is unverified on both kinds of phone; a web page actually receiving the text; ChatGPT and Gemini reading the
+message; Gemini past its "Update your Google app" screen; anything on iPhone.
 
 ## 4. Journeys
 
@@ -741,6 +837,7 @@ where none did.
     defaults would cut it further; the rulings chose honesty over speed.
     *24 December: still open.*
     *24 December, evening: first run is now 29 taps (was 35) and "Full gym" ticks four pieces of equipment in one (section 3.14). The rest is still open: see item 44.*
+    *25 December: now 22 taps and 5 steps; Sunday, 60 minutes and Maintain are pre-chosen (section 3.15).*
 15. **Building the plan waits at least 3.7 seconds** by design, even when the plan is ready sooner.
     *24 December: still open.*
 16. **Prompts that open by themselves:** the feedback sheet after workouts 1 and 10, the store rating prompt, "tell
@@ -758,6 +855,7 @@ where none did.
     shortening it changes the first-run structure.
     *24 December: still open.*
     *24 December, evening: still open: see item 44.*
+    *25 December: closed. Community is no longer part of first run (D297).*
 
 20. **The Goal lock page tells everyone they picked an aggressive cut.** "You picked a goal that involves an
     aggressive cut" shows whatever the goal is (seen with a lean-gain goal). It is safety-system wording, so it was
@@ -851,11 +949,14 @@ where none did.
 43. **The Coach handover report while figures are withheld.** Should it keep its "Injuries and limitations" section?
     Built the cautious way: left out.
     *24 December: still open.*
+    *25 December: ruled by the founder: left out, as built (D296).*
 44. **First run from 29 taps towards 20.** The choices: pre-select the check-in day, fold the optional body fat screen
     into starting details, move the Community choice off first run.
     *24 December: still open.*
-45. **ChatGPT has not been tested with the "Ask for feedback" text.** It needs a signed-in phone or browser.
+    *25 December: all of these were ruled by the founder and built (D297): 22 taps, against the standard of 20 (section 3.15).*
+45. **ChatGPT and Gemini have not been tested with the "Send to AI" message** (it was "Ask for feedback" when this was written). The founder chose on 25 December 2026 not to have test workouts sent to them, so this needs his own signed-in phone; the message was read by Claude models only.
     *24 December: still open.*
+    *25 December: the sheet is superseded by "Send to AI" (3.15). ChatGPT and Gemini are still untested: the founder chose not to have test workouts sent to them.*
 46. **A dozen exercises that could be one-sided or two-sided.** Which way each is marked.
     *24 December: still open.*
 
@@ -863,6 +964,20 @@ where none did.
     has no training days set, maintenance is worked out at the engine's lowest activity band, light (as for anyone
     training 0 to 2 days a week). A sedentary assumption would raise the target less.
     *24 December: built this way; open for reversal.*
+    *25 December: confirmed by the founder: yes (D298).*
+
+**Added on the eighth pass (25 December 2026). Recorded, not asked.**
+
+48. **The model service and key for questions inside the app.** Approved (D303), not built. Which service, and its key,
+    are yours when it is built.
+    *25 December: still open.*
+49. **The exact rewording of the "No AI" rule in `CLAUDE.md`.** It changes only in the landing that ships questions
+    inside the app, with your wording agreed first.
+    *25 December: still open.*
+
+50. **Training style in first run.** Still asked, because it is a separate question from focus. Whether it gets a
+    default is yours.
+    *25 December: still open.*
 
 ## 6. What needs a real phone or an emulator
 
@@ -918,6 +1033,11 @@ From the seventh pass (3.14), none seen on an iPhone (checklist 233 onwards):
   next touch (173 ms median), not yet for showing a second quick tick (about 0.5 s).
 - Sign-out on a real phone, against its 20 second sync limit.
 - How long a new phone takes to show the person's own plan (1.5 to 4 minutes on the test build).
+
+From the eighth pass (3.15), not yet run on a device (checklist 292 onwards):
+- **iPhone:** all of "Send to AI": ChatGPT and Claude filling the message in, Gemini opening with it copied.
+- **Signed-in ChatGPT, Gemini and Claude** on both kinds of phone: that the message box really fills.
+- A new store build before any phone outside the emulator has the two new modules.
 
 ### 6.1 What the emulator passes settled, and what still needs a phone (2026-12-23)
 
@@ -1032,6 +1152,8 @@ After the seventh pass (3.14), on the Android emulator: Coach "Joined-up" is **E
 change is followed up); First run and sign-in "Joined-up" is **E+** (imported history now gives "last time" and a
 starting weight). Workout logger "Speed" stays **P**: the tick speed was measured and the standard is not yet met for a second quick tick. No
 iPhone cell changes.
+
+After the eighth pass (3.15): no cell changes on the strength of it.
 
 What the E cells rest on: a new account taken from Welcome through consent, setup and the first workout, food and
 weigh-in; a lived-in account used across all five tabs for a day's worth of logging; an audit of every prompt,

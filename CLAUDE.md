@@ -259,8 +259,10 @@ must never leak into the runtime experience.
 field) blocks progression until explicitly chosen — no defaults, no
 tap-through (regression-guarded in `proOnboarding.sexGate.test.js`).
 Exception by founder ruling 2026-12-25 (register D297): the check-in day,
-workout length and focus arrive pre-chosen (Sunday, 60 minutes, Maintain:
-never a deficit) and can be changed. Nothing else is given a default.
+workout length and focus arrive pre-chosen and can be changed. A new person
+gets Sunday, 60 minutes and Maintain (never a deficit); on a re-run of set-up
+the choice they already hold is pre-chosen, where the age and BMI answers
+still allow it. Nothing else is given a default.
 
 **Never add dependencies without asking.** Name, purpose, licence — wait for
 yes.

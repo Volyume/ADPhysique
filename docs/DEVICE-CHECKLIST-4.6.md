@@ -316,7 +316,7 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 248. On a real phone with a release build, tick sets one after another, then two quickly. Expect: the row shows done at once and the next set takes a touch without a wait (standard 0.2 s; on the test build the next touch is accepted in 173 ms, but a second quick tick shows done only after about 0.5 s).
 249. Open an exercise Guide and press the speaker, on iPhone too. Expect: the video card does not vanish; if the video fails it shows the still and "The video could not load. Tap to try again."
 250. Look at the tick box of the set you are on. Expect: it takes the amber accent; the other rows do not.
-251. Come back to a lift more than 14 days after you last did it (for example 100 kg, 30 days off) and complete each session at the top of the range, rating the effort (with no rating it takes two sessions running). Expect: an eased first session back, then steps up towards the old weight (85, 92.5, 95, 97.5, 100), "Stepping back up after your break", and never past the old weight before you have matched it.
+251. Come back to a lift more than 14 days after you last did it (for example 100 kg, 30 days off) and complete each session at the top of the range, rating the effort (with no rating it takes two sessions running). Expect: an eased first session back, then steps up towards the old weight (85, 92.5, 95, 97.5, 100), "Stepping back up after your break", and never past the old weight before you have matched it. (For sessions with no effort rating, step 308 replaces the "two sessions running" part.)
 252. On a day the app eases you (a low readiness answer, or easing back in), look at every set and reopen the workout. Expect: the cut is applied once: from 100 kg, 90, 90, 90, not 90, 81, 81.
 253. On an eased day, try a barbell, a dumbbell and a stack exercise, in kilos and in pounds. Expect: every weight is one the bar or stack can make, never under the 80% floor, and the reason names the weight.
 254. At the end of a training block, read the block review. Expect: what got stronger (start, end, change), what did not move, what ended lower, what your coach changed and why, how many planned workouts you did, and your next block.
@@ -357,3 +357,39 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 289. After a readiness answer lowered the weights, finish and press "Ask for feedback". Expect: the purpose says "normal training, a little lighter on purpose, after my answer about how I felt before starting"; your answer is not named.
 290. Finish a workout you last did more than four weeks ago. Expect: the summary does not say "First time on this workout"; that line appears only for a workout never done.
 291. Open How you train. Expect: a row "Coach handover report", with "Your training and recorded injuries in one document, for a coach, GP or clinician".
+
+## 25 December 2026: needs a new build
+
+292. Finish a workout with working sets. Expect: "Send to AI" with a sparkle under Done and "Share workout"; no "Ask for feedback" (this replaces step 257).
+293. Turn calm mode on and open a finished workout. Expect: no "Send to AI" (this replaces step 258).
+294. Press "Send to AI". Expect: two short lines, the "This leaves Volyume" line the first time only, and rows ChatGPT, Gemini, Claude and Another app; no message text, no switch, no Share button.
+295. On Android with the three apps installed, tap ChatGPT; go back and repeat with Gemini, then Claude. Expect: the app opens directly with the message, with no "Just once / Always" chooser and no browser. Not yet seen with a signed-in app.
+296. Paste into any text box after sending. Expect: the message, starting "Please give me honest feedback on a workout".
+297. Tap "Another app". Expect: the phone's share sheet with the message.
+298. Open the sheet and close it with Back, then by swiping down; then double tap a row. Expect: nothing sent on closing; one hand-off only on the double tap.
+299. Settings, data screen: look for "Include body weight in Send to AI". Expect: off by default; turned on, the message includes body weight and it never appears in a web address; hidden while figures are withheld.
+300. After a readiness answer lowered the weights, send the workout and read the pasted message. Expect: "normal training, a little lighter on purpose, after my answer about how I felt before starting"; your answer is not named (this replaces step 289).
+301. Send a workout from a return after a break, and one with a stalled lift, and read the pasted messages. Expect: the return line explains the half-gap steps; the stall says "for two sessions or more"; the closing line asks for a plain disagreement naming the numbers.
+302. iPhone, not yet run on a device: "Send to AI", ChatGPT. Expect: ChatGPT opens with the message filled in.
+303. iPhone, not yet run on a device: "Send to AI", Claude. Expect: Claude opens with the message filled in.
+304. iPhone, not yet run on a device: "Send to AI", Gemini. Expect: Gemini opens with the message copied, ready to paste.
+305. With 100 kg topped and 102.5 kg due, answer "below par" and train; next time answer normally. Expect: 95 kg on the eased day, then 102.5 kg with "Last time was eased on purpose, so your coach works from the session before it: 100 kg."
+306. Do two below-par days in a row, then a normal one. Expect: the second eased day is 95 kg again, not lower; the normal day asks 102.5 kg.
+307. On a below-par day, miss reps or report joint pain (or lift the due weight anyway). Expect: that session is not set aside; the next one is decided from it.
+308. During the climb back after a break, finish every working set at the top weight and top of the range with no effort rating. Expect: it steps up next time; a very hard rating holds (this replaces step 251 for unrated sessions).
+309. On a lift with several eased or recovery sessions lately, send the workout and read the history in it. Expect: three ordinary sessions where there are that many, not fewer because of the eased ones.
+310. After a readiness answer, choose "Use planned targets instead". Expect: the planned weights come back and the next decision treats the workout as an ordinary one.
+311. On a day served one set fewer than the routine, add one set and finish. Expect: no "Keep these changes?" sheet for that.
+312. Beat a rep count only against another set of the same workout, or at a weight where a heavier one already has as many reps. Expect: no PB mark, and the Records tab shows the same.
+313. Open exercise search in a workout. Expect: lifts you use come first.
+314. After a break of more than 14 days, answer "below par" on the first session back and complete it. Expect: that session still counts; the next one is decided from it.
+315. On a lift whose only session before an eased one is more than 45 days older, open it again. Expect: the eased session is used as an ordinary one; the coach does not reach back past 45 days.
+316. New account, coaching set-up, the check-in step. Expect: Sunday already chosen, reminders off with "Reminders are off unless you turn them on."; the phone's permission prompt appears only after "Yes, remind me" then "Build my plan" (this replaces step 130 for the reminders step).
+317. Settings, reminders, with the check-in reminder off. Expect: the check-in day picker is shown; change the day, and it is kept after a restart and on a second phone.
+318. On "Your starting details", open "Body fat (optional)". Expect: closed until tapped, "Not sure? Leave it blank."; a value entered shows later in Body metrics, and blank stores nothing.
+319. Finish first run, then open Community. Expect: no Community step during set-up; the Community page with "Join Community" or "Browse first", then Join with your first name filled in. A workout finished without joining posts nothing.
+320. In set-up, look at workout length and focus. Expect: 60 minutes and Maintain already chosen; both can be changed there and later in Settings.
+321. As a new account, count the taps from Welcome to Today and read the step header. Expect: about 22 with 5 typed fields, and set-up shows 5 steps, for example "Step 2 of 5" (this replaces steps 142 and 263).
+322. With a check-in reminder already on (and a morning reminder at a time you chose), run coaching set-up again and leave the reminders question unanswered, tapping a different morning hour on the way. Expect: both reminders still on at their old times afterwards; only a changed check-in day is taken, and the phone does not ask for notification permission. Not yet run on a device (covered by tests).
+323. On Android with none of ChatGPT, Gemini or Claude installed, tap each in "Send to AI". Expect: the browser opens within about a second, at chatgpt.com and claude.ai with the message already in the box and at gemini.google.com with the message copied for pasting; with "Include body weight in Send to AI" on, the browser opens the plain address and the message is only copied. No error is shown.
+324. Start a workout, answer below par, then tap "Use planned targets instead" and finish. Expect: the planned weights are back, and the next workout treats this one as an ordinary session, not an eased one. Not yet run on a device since the save was fixed (covered by a test).
