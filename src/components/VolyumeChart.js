@@ -52,7 +52,7 @@ import { runOnJS } from 'react-native-reanimated';
 import { colors as theme, withAlpha, alpha, fontSize, fontWeight, spacing, radius, type, fontFamily, redesignTokens, fontScaleCaps } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import {
-  plotPoints, linePath, smoothPath, areaPath, ticks, paddedDomain, nearestPointIndex, scale, axisTopPad, AXIS_LABEL_DROP,
+  plotPoints, linePath, dotsPath, smoothPath, areaPath, ticks, paddedDomain, nearestPointIndex, scale, axisTopPad, AXIS_LABEL_DROP,
 } from '../lib/chartGeometry';
 import * as haptics from '../lib/haptics';
 import Button from './Button';
@@ -370,11 +370,15 @@ export default function VolyumeChart({
   // Built only for a chart whose host listens (the exercise detail's progress chart); every other chart keeps
   // exactly the one gesture it had.
   const hasPointPress = !!onPointPress;
-  const tapGesture = useMemo(() => (hasPointPress
-    ? Gesture.Tap()
+  const tapGesture = useMemo(() => {
+    if (!hasPointPress) return null;
+    // Made here, on the JS thread, as pan's two are: runOnJS takes only a function that already lives there. One written
+    // inside the callback is made on the UI thread, and handing that over ends the app.
+    const onTap = (x) => handlersRef.current.tap?.(x);
+    return Gesture.Tap()
       .maxDuration(250)
-      .onEnd((e, success) => { if (success) runOnJS((x) => handlersRef.current.tap?.(x))(e.x); })
-    : null), [hasPointPress]);
+      .onEnd((e, success) => { if (success) runOnJS(onTap)(e.x); });
+  }, [hasPointPress]);
 
   if (values.length < 2) return null;
 
@@ -521,9 +525,9 @@ export default function VolyumeChart({
               stroke={resolvedColor2} strokeWidth={thickness2} fill="none" />
           ) : null}
 
-          {points2 && dots2 ? points2.map((p, i) => (
-            <Circle key={`dot2-${i}`} cx={p.x} cy={p.y} r={dotRadius2} fill={resolvedColor2} />
-          )) : null}
+          {/* One shape for all the dots. On Android every shape that moves reports its new place on the UI thread, so fifty
+              weigh-ins drawn one by one held the page, and the Undo message with it, each time the scale changed. */}
+          {points2 && dots2 ? <Path d={dotsPath(points2, dotRadius2)} fill={resolvedColor2} /> : null}
 
           {tickXs.map((x, i) => (
             <Line key={`tick-${i}`} x1={x} y1={baselineY} x2={x} y2={baselineY + 3}

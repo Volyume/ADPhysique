@@ -39,6 +39,7 @@ import { createOwnedTrees } from './ownedTrees';
 let mockStore;
 let mockNavigation;
 const mockCaptured = { chart: null, legend: null, picker: null };
+const mockCardDraws = []; // every hairline row's label, each time it is drawn
 const mockAlert = jest.fn();
 const mockToastShow = jest.fn();
 const mockToastHide = jest.fn();
@@ -111,9 +112,10 @@ jest.mock('../../components/DisplayFigure', () => {
 // A hairline row's tap is a plain button here, as the Button and NavRow doubles above are.
 jest.mock('../../components/PressableCard', () => {
   const { TouchableOpacity } = require('react-native');
-  return ({ children, onPress, accessibilityLabel, style }) => (
-    <TouchableOpacity accessibilityLabel={accessibilityLabel} onPress={onPress} style={style}>{children}</TouchableOpacity>
-  );
+  return ({ children, onPress, accessibilityLabel, style }) => {
+    mockCardDraws.push(accessibilityLabel);
+    return <TouchableOpacity accessibilityLabel={accessibilityLabel} onPress={onPress} style={style}>{children}</TouchableOpacity>;
+  };
 });
 jest.mock('../../components/Chip', () => {
   const { Text: RNText, TouchableOpacity } = require('react-native');
@@ -403,6 +405,7 @@ beforeEach(() => {
     ],
   });
   jest.clearAllMocks();
+  mockCardDraws.length = 0;
   mockCaptured.chart = null;
   mockCaptured.legend = null;
   mockCaptured.picker = null;
@@ -1097,7 +1100,8 @@ describe('the weight jump line', () => {
   const PERSON = { weightKg: 82, scoffScore: 0, trainingPhase: 'cut' };
   const SAVED = { dateOfBirth: '1990-05-01', heightCm: 178, scoffScore: 0 };
   const REVIEW = { weekStart: at(10), heldDecisions: [] };
-  const mountJump = (over = {}) => mount({ morning: jumped(), userProfile: PERSON, profile: SAVED, coach: REVIEW, targets: { goal: 'mild_cut' }, ...over });
+  // The targets as they are saved: the goal by its key, the phase by its name (nutritionEngine.js PHASE_LABELS).
+  const mountJump = (over = {}) => mount({ morning: jumped(), userProfile: PERSON, profile: SAVED, coach: REVIEW, targets: { goal: 'mild_cut', phase: 'Lose weight (steady)' }, ...over });
   const saveToday = async (tree) => {
     await press(tree, 'Log weight');
     await typeInto(tree, 'Weight in kilograms', '83.3');
@@ -1184,6 +1188,7 @@ describe('the weight jump line', () => {
 
   test.each([
     ['a goal to gain weight', { targets: { goal: 'lean_gain' } }],
+    ['targets whose phase alone is one to gain weight', { targets: { goal: null, phase: 'Build muscle (lean gain)' } }],
     ['a review with a safety hold', { coach: { ...REVIEW, heldDecisions: [{ type: 'ed_pattern_lockout' }] } }],
     ['no height', { profile: { ...SAVED, heightCm: null } }],
   ])('%s: a save, a tap and the History row all say nothing', async (name, over) => {
@@ -1248,5 +1253,63 @@ describe('the weight jump line', () => {
     await act(async () => { release(); });
     await settle();
     expect(said()).toEqual(['Entry deleted.']);
+  });
+});
+
+// Emulator pass 25 Dec 2026: a save jumped the page to the top and the chart followed seconds later; Undo came seconds
+// after a delete. The page drew every History row again at each step, and the sync shared the database with its reads.
+describe('a save or a delete keeps the page where it was, and is quick', () => {
+  const rowDraws = () => mockCardDraws.filter((l) => /^Edit weigh-in/.test(l ?? ''));
+
+  test('the form is brought into view as it opens, and closing it returns to where it was opened', async () => {
+    setup();
+    const scrollTo = jest.fn();
+    const epoch = owned.epoch();
+    let tree;
+    await act(async () => { tree = create(<BodyMetricsScreen />, { createNodeMock: (el) => (el.type === 'ScrollView' ? { scrollTo } : null) }); });
+    await owned.track(tree, epoch);
+    await settle();
+    const page = tree.root.findAll((n) => n.type === 'ScrollView' && n.props.onScroll)[0];
+    await act(async () => { page.props.onScroll({ nativeEvent: { contentOffset: { y: 420 } } }); });
+    await press(tree, 'Log weight');
+    expect(scrollTo).not.toHaveBeenCalled();
+    let form = controls(tree, 'Save entry')[0];
+    while (!(form.type === 'View' && form.props.onLayout)) form = form.parent;
+    await act(async () => { form.props.onLayout({ nativeEvent: { layout: { y: 900 } } }); });
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo.mock.calls[0][0].y).toBeGreaterThan(800);
+    // Once: a later change of layout does not move a page the person is typing on.
+    await act(async () => { form.props.onLayout({ nativeEvent: { layout: { y: 940 } } }); });
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    await typeInto(tree, 'Weight in kilograms', '82.4');
+    await press(tree, 'Save entry');
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 420, animated: false });
+  });
+
+  test('the sync starts only once the page has read the weigh-in back', async () => {
+    const { syncAll } = require('../../lib/sync');
+    const { tree } = await mount();
+    mockStore.session = { user: { id: 'cloud' } };
+    await press(tree, 'Log weight');
+    await typeInto(tree, 'Weight in kilograms', '82.4');
+    db.getMorningWeights.mockClear();
+    await press(tree, 'Save entry');
+    expect(syncAll).toHaveBeenCalledTimes(1);
+    expect(db.getMorningWeights.mock.invocationCallOrder[0]).toBeLessThan(syncAll.mock.invocationCallOrder[0]);
+  });
+
+  test('opening the form and deleting a weigh-in draw no other History row again', async () => {
+    const { tree } = await mount();
+    expect(rowDraws().length).toBeGreaterThan(5);
+    mockCardDraws.length = 0;
+    await press(tree, 'Log weight');
+    expect(rowDraws()).toEqual([]);
+    await press(tree, 'Cancel');
+    expect(rowDraws()).toEqual([]);
+    await press(tree, 'Edit weigh-in. Mon 7 Sep, 82.1 kg');
+    await press(tree, 'Delete this entry');
+    expect(rowDraws().length).toBeLessThanOrEqual(1);
+    expect(mockToastShow).toHaveBeenCalledWith('Entry deleted.', expect.objectContaining({ variant: 'undo' }));
   });
 });

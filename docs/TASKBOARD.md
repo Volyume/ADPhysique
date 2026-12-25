@@ -810,3 +810,8 @@ Built, in no released build. D315 and D316; docs/ux-review.md 3.19; checklist 35
 - [ ] Over the air, unproven: an update actually reaching an installed iPhone build and an installed Android build (including that the recorded runtime versions match).
 - [ ] Over the air, unproven: behaviour past the free plan's 1,000 updating users.
 - [ ] Over the air, unproven: fallback after an update crashes on launch.
+- [x] Tapping a point on a tappable chart closed the app (in the code since 11 Dec 2026, on the exercise History chart; found on the weight chart 25 Dec 2026). Fixed and seen fixed on the Android emulator. Whether released builds crash on that tap is not tested; the fix must ship in the next build.
+- [x] Weight jump line never showed: the saved goal is stored by name, not key. Fixed; line and chart sheet seen on the Android emulator 25 Dec 2026.
+- [x] Body metrics: saving a weigh-in keeps the scroll position; chart redraw and the Undo message are quicker (seen on the Android emulator).
+- [ ] Body metrics chart redraw after a save still takes 2 to 4 seconds on a slow debug emulator. Measure on a real phone.
+- [ ] From the emulator pass of 25 Dec 2026: Volume "1 workout so far" beside muscle counts that do not fit one workout; "across 3 muscles" with no This week row; a 248 lb prescription beside "plates make 245 or 250"; Finish dialog text leaves before its buttons; a plain x where the app uses the multiplication sign; "1" wrapping alone in the plan-week line.

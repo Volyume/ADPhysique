@@ -90,7 +90,7 @@ describe('BodyMetricsScreen edit/delete (D16 NAV-2) source guard', () => {
   });
 
   test('BM-49: one tappable row opens the entry; no bordered icon pair on any row', () => {
-    expect(source).toMatch(/onPress=\{\(\) => openEdit\(entry\)\}/);
+    expect(source).toMatch(/onPress=\{\(\) => onEdit\(id\)\}/);
     // The swipe's own bin icon (SwipeActionsRow buttons, drawn only on a swipe) is the one allowed use of it.
     const withoutSwipe = source.replace(/key: 'delete', label: 'Delete entry', shortLabel: 'Delete', icon: 'trash-outline'/, '');
     expect(withoutSwipe).not.toMatch(/pencil-outline|trash-outline|historyActionBtn|historyActions/);
@@ -117,15 +117,26 @@ describe('BodyMetricsScreen edit/delete (D16 NAV-2) source guard', () => {
 });
 
 describe('BodyMetricsScreen weigh-in swipe (owner order 19 Dec 2026)', () => {
-  const body = fnBody(source, '  function renderHistoryRow(entry, index) {');
+  // The row is its own memoised component (25 Dec 2026), given its words and the two routes by renderHistoryRow.
+  const row = source.match(/^const HistoryRow = memo\([\s\S]*?\r?\n\}\);/m)[0];
+  const caller = fnBody(source, '  function renderHistoryRow(entry, index) {');
+  const body = `${row}\n${caller}`;
+  test('the row\'s two routes are the page\'s own openEdit and confirmDelete, for that row\'s entry', () => {
+    expect(caller).toMatch(/id=\{entry\.id\}/);
+    expect(caller).toMatch(/onEdit=\{editRow\}\s*onDelete=\{deleteRow\}/);
+    expect(source).toMatch(/rowActionsRef\.current = \{ edit: openEdit, del: confirmDelete, entries \};/);
+    expect(source).toMatch(/const editRow = useCallback\(\(id\) => \{\s*const \{ edit, entries: held \} = rowActionsRef\.current;\s*const entry = held\.find\(\(e\) => e\.id === id\);\s*if \(entry\) edit\(entry\);/);
+    expect(source).toMatch(/const deleteRow = useCallback\(\(id\) => \{\s*const \{ del, entries: held \} = rowActionsRef\.current;\s*const entry = held\.find\(\(e\) => e\.id === id\);\s*if \(entry\) del\(entry\);/);
+  });
   test('Edit and Delete swipe to the row\'s own routes; Delete keeps its confirm, so there is no full swipe', () => {
-    expect(body).toMatch(/key: 'edit'.*onPress: \(\) => openEdit\(entry\)/);
-    expect(body).toMatch(/key: 'delete'.*destructive: true, onPress: \(\) => confirmDelete\(entry\)/);
+    expect(row).toMatch(/key: 'edit'.*onPress: \(\) => onEdit\(id\)/);
+    expect(row).toMatch(/key: 'delete'.*destructive: true, onPress: \(\) => onDelete\(id\)/);
     expect(body).not.toMatch(/fullSwipeKey/);
   });
   test('weight screen: the swipe is silent, and the row\'s own content and tap are unchanged', () => {
-    expect(body).toMatch(/haptic=\{false\}/);
-    expect(body).toMatch(/label=\{title\}\s*detail=\{detail\}\s*detail2=\{note\}\s*onPress=\{\(\) => openEdit\(entry\)\}/);
+    expect(row).toMatch(/haptic=\{false\}/);
+    expect(row).toMatch(/label=\{title\}\s*detail=\{detail\}\s*detail2=\{note\}\s*onPress=\{\(\) => onEdit\(id\)\}/);
+    expect(caller).toMatch(/title=\{title\}\s*detail=\{detail\}\s*note=\{note\}/);
     expect(body).toMatch(/accessibilityActions=\{accessibilityActions\}/);
     // No calm or ED branch was added to the row: History's visibility stays policy.show.history.
     expect(body.replace(/^\s*\/\/.*$/gm, '')).not.toMatch(/policy|edFlag|calm/);

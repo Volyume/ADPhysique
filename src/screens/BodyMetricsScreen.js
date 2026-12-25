@@ -29,7 +29,7 @@
  * windowing, `trendWindowRows`, through the SAME deriveWeightTrend), so the
  * two screens print the same figure for the same person.
  */
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { memo, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   AccessibilityInfo, View, StyleSheet, ScrollView, TouchableOpacity, useWindowDimensions,
 } from 'react-native';
@@ -287,6 +287,34 @@ function rangeStartFor(nowMs, weeks) {
 const UNDO_MS = 8000;
 const readErrorLine = (what) => `Could not load your ${what} just now.`;
 
+// One History row. Drawn again only when its own words change (every prop is a word, a colour or a stable function): the
+// page draws itself on each step of a save or a delete, and drawing two months of rows each time held up the chart and
+// Undo behind it.
+const HistoryRow = memo(function HistoryRow({ id, first, title, detail, note, label, background, onEdit, onDelete }) {
+  // Swipe left: Edit and Delete, the row's own routes (the tap opens the form; Delete is the form's Delete, with its
+  // Undo). A full swipe only opens the buttons. No haptic here (this weight screen has none).
+  const swipeActions = [
+    { key: 'edit', label: 'Edit weigh-in', shortLabel: 'Edit', icon: 'create-outline', onPress: () => onEdit(id) },
+    { key: 'delete', label: 'Delete entry', shortLabel: 'Delete', icon: 'trash-outline', destructive: true, onPress: () => onDelete(id) },
+  ];
+  return (
+    <SwipeActionsRow actions={swipeActions} haptic={false} rowBackground={background}>
+      {({ accessibilityActions, onAccessibilityAction }) => (
+        <HairlineRow
+          first={first}
+          label={title}
+          detail={detail}
+          detail2={note}
+          onPress={() => onEdit(id)}
+          accessibilityLabel={label}
+          accessibilityActions={accessibilityActions}
+          onAccessibilityAction={onAccessibilityAction}
+        />
+      )}
+    </SwipeActionsRow>
+  );
+});
+
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
 // The form's one label column and the note field's three lines, named so no
@@ -327,6 +355,9 @@ export default function BodyMetricsScreen() {
   const scrollYRef = useRef(0);
   const measurementsYRef = useRef(null);
   const openedFromYRef = useRef(null);
+  // The weight form opens under the chart, below the fold on most phones: set as it opens, and the page goes to it once
+  // it is laid out.
+  const showWeightFormRef = useRef(false);
   // Two digits of stone move on to the pounds box, as Today's weigh-in does.
   const poundsRef = useRef(null);
   const siteRefs = useRef({});
@@ -790,6 +821,7 @@ export default function BodyMetricsScreen() {
   const closeForm = useCallback(() => {
     if (openedFromYRef.current != null) scrollRef.current?.scrollTo?.({ y: openedFromYRef.current, animated: false });
     openedFromYRef.current = null;
+    showWeightFormRef.current = false;
     setFormMode(null);
     setEditingEntry(null);
     setShowMore(false);
@@ -803,11 +835,18 @@ export default function BodyMetricsScreen() {
     setShowMore(mode === 'measure');
     setFormMode(mode);
     // A measurement is written into the panel above the form, so the page goes back no further down than its heading.
-    openedFromYRef.current = mode === 'measure' ? Math.min(scrollYRef.current, measurementsYRef.current ?? scrollYRef.current) : 0;
-    // The weight form opens at the top. The measurements form opens where "Add measurements" was, so the
-    // page stays put and the first site takes the cursor.
+    openedFromYRef.current = mode === 'measure' ? Math.min(scrollYRef.current, measurementsYRef.current ?? scrollYRef.current) : scrollYRef.current;
+    // The page goes to the weight form (showWeightForm). The measurements form opens where "Add measurements" was, so
+    // the page stays put and the first site takes the cursor.
+    showWeightFormRef.current = mode === 'weight';
     if (mode === 'measure') setTimeout(() => siteRefs.current[MEASUREMENTS[0].key]?.focus?.(), 150);
-    else scrollRef.current?.scrollTo?.({ y: 0, animated: true });
+  }
+
+  // Opened from Progress the form is laid out before the weigh-ins above it are read, and moves down when they are.
+  function showWeightForm(e) {
+    if (!showWeightFormRef.current) return;
+    if (entriesStatus !== 'loading') showWeightFormRef.current = false;
+    scrollRef.current?.scrollTo?.({ y: Math.max(0, e.nativeEvent.layout.y - spacing.lg), animated: true });
   }
 
   function openEdit(entry) {
@@ -1002,9 +1041,10 @@ export default function BodyMetricsScreen() {
       await commitPendingDeletesOn(dayKey);
       if (entry) await saveEdit(data, entry, dayKey);
       else await saveNew(data, dayKey);
-      syncNow();
       closeForm();
+      // The page's own reads first: a sync started here would share the database with them and hold up the chart.
       await loadAll();
+      syncNow();
       // A save or delete can raise or clear the ED flag: re-read it (N7).
       readSafety();
       if (sayJump) sayJumpOnSave(dayKey, say);
@@ -1077,6 +1117,21 @@ export default function BodyMetricsScreen() {
     }
     go();
   }
+
+  // What a History row calls, by its entry's id: one function for the life of the page, always acting on the entries and
+  // the form as they are now.
+  const rowActionsRef = useRef({});
+  rowActionsRef.current = { edit: openEdit, del: confirmDelete, entries };
+  const editRow = useCallback((id) => {
+    const { edit, entries: held } = rowActionsRef.current;
+    const entry = held.find((e) => e.id === id);
+    if (entry) edit(entry);
+  }, []);
+  const deleteRow = useCallback((id) => {
+    const { del, entries: held } = rowActionsRef.current;
+    const entry = held.find((e) => e.id === id);
+    if (entry) del(entry);
+  }, []);
 
   function confirmDelete(entry) {
     if (pendingDeletesRef.current.has(entry.id)) return;
@@ -1554,7 +1609,12 @@ export default function BodyMetricsScreen() {
         ) : null}
       </View>
     );
-    return inline ? content : <View style={[styles.formPanel, { backgroundColor: t.colors.surface }]}>{content}</View>;
+    if (inline) return content;
+    return (
+      <View style={[styles.formPanel, { backgroundColor: t.colors.surface }]} onLayout={formMode === 'weight' ? showWeightForm : undefined}>
+        {content}
+      </View>
+    );
   }
 
   // "+ Log weight" is the approved frame's tertiary action under the chart; the entry form opens in its place.
@@ -1791,28 +1851,19 @@ export default function BodyMetricsScreen() {
     const detail = historyRowDetail(entry, SITE_LABELS, 3, lengthUnit);
     const note = noteForDisplay(entry);
     const jump = shownJumpLines?.get(entry.metric_date)?.line;
-    // Swipe left: Edit and Delete, the row's own routes (the tap opens the form; Delete is the form's confirm). Delete has
-    // no Undo, so a full swipe only opens the buttons. No haptic here (this weight screen has none). The swipe is only a
-    // route to what the row already does; the row's content and what shows under calm mode or an ED flag are unchanged.
-    const swipeActions = [
-      { key: 'edit', label: 'Edit weigh-in', shortLabel: 'Edit', icon: 'create-outline', onPress: () => openEdit(entry) },
-      { key: 'delete', label: 'Delete entry', shortLabel: 'Delete', icon: 'trash-outline', destructive: true, onPress: () => confirmDelete(entry) },
-    ];
     return (
-      <SwipeActionsRow key={entry.id} actions={swipeActions} haptic={false} rowBackground={t.colors.surface}>
-        {({ accessibilityActions, onAccessibilityAction }) => (
-          <HairlineRow
-            first={index === 0}
-            label={title}
-            detail={detail}
-            detail2={note}
-            onPress={() => openEdit(entry)}
-            accessibilityLabel={`Edit weigh-in. ${title.replace(' · ', ', ')}${note ? `. ${note}` : ''}${jump ? `. ${jump}` : ''}`}
-            accessibilityActions={accessibilityActions}
-            onAccessibilityAction={onAccessibilityAction}
-          />
-        )}
-      </SwipeActionsRow>
+      <HistoryRow
+        key={entry.id}
+        id={entry.id}
+        first={index === 0}
+        title={title}
+        detail={detail}
+        note={note}
+        label={`Edit weigh-in. ${title.replace(' · ', ', ')}${note ? `. ${note}` : ''}${jump ? `. ${jump}` : ''}`}
+        background={t.colors.surface}
+        onEdit={editRow}
+        onDelete={deleteRow}
+      />
     );
   }
 

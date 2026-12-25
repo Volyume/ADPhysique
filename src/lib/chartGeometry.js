@@ -39,6 +39,13 @@ export function linePath(points) {
   return points.map((p, i) => `${i === 0 ? 'M' : 'L'}${r(p.x)} ${r(p.y)}`).join(' ');
 }
 
+// A filled dot at every point, as one path: each dot is two half circles, starting at its left edge.
+export function dotsPath(points, radius) {
+  if (!points || points.length === 0) return '';
+  const across = 2 * radius;
+  return points.map((p) => `M${r(p.x - radius)} ${r(p.y)}a${radius} ${radius} 0 1 0 ${across} 0a${radius} ${radius} 0 1 0 ${-across} 0`).join('');
+}
+
 // Smooth path through the points using a Catmull-Rom spline converted to
 // cubic beziers. This is the curved look the old gifted-charts `curved`
 // prop gave us. End points clamp to themselves so the curve doesn't

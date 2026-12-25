@@ -401,15 +401,21 @@ describe('D214 addendum 4: time-spaced points, a dots series, ticks, round rules
     const tree = create(
       <VolyumeChart data={DATA} data2={DOTS} dots2 color="#111111" color2="#999999" width={WIDTH} height={HEIGHT} curved={false} min={81.8} max={82.6} />,
     );
-    const dots = tree.root.findAllByType('Circle').filter((c) => c.props.fill === '#999999');
+    // All the dots are one shape (25 Dec 2026: one each held up the UI thread at every change of scale).
+    const shapes = tree.root.findAllByType('Path').filter((p) => p.props.fill === '#999999');
+    expect(shapes).toHaveLength(1);
+    expect(tree.root.findAllByType('Circle').filter((c) => c.props.fill === '#999999')).toHaveLength(0);
+    // Each dot is a full circle of radius 2.5: from its left edge, across and back.
+    const dots = [...shapes[0].props.d.matchAll(/M(-?[\d.]+) ([\d.]+)a2\.5 2\.5 0 1 0 5 0a2\.5 2\.5 0 1 0 -5 0/g)].map((m) => ({ cx: Number(m[1]) + 2.5, cy: Number(m[2]) }));
     expect(dots).toHaveLength(4);
-    expect(dots.every((c) => c.props.r === 2.5)).toBe(true);
     // one line only (the main series): the faint line variant is not drawn
     expect(pathOf(tree).filter((p) => p.props.stroke === '#999999')).toHaveLength(0);
     expect(pathOf(tree).filter((p) => p.props.stroke === '#111111')).toHaveLength(1);
     // the dots share the time axis with the line
-    const lineXs = [...pathOf(tree)[0].props.d.matchAll(/[ML]([\d.]+) /g)].map((m) => Number(m[1]));
-    expect(dots.map((c) => c.props.cx)).toEqual(lineXs);
+    const line = pathOf(tree).find((p) => p.props.stroke === '#111111');
+    const lineXs = [...line.props.d.matchAll(/[ML]([\d.]+) /g)].map((m) => Number(m[1]));
+    expect(dots).toHaveLength(lineXs.length);
+    dots.forEach((dot, i) => expect(dot.cx).toBeCloseTo(lineXs[i], 1));
   });
 
   test('without `dots2` the second series is the faint line it always was', () => {
@@ -461,4 +467,21 @@ describe('D214 addendum 4: time-spaced points, a dots series, ticks, round rules
     const dflt = create(<VolyumeChart data={DATA} width={WIDTH} height={HEIGHT} accessibilitySummary="x" />);
     expect(dflt.root.findAllByType(Button)).toHaveLength(1);
   });
+});
+
+// 25 Dec 2026: tapping a chart dot closed the app. runOnJS hands a function back to the JS thread, so it must have been
+// made there; one written inside a gesture's callback is made on the UI thread and stops the app (worklets,
+// _scheduleHostFunctionOnJS). Jest runs everything on one thread and cannot show it, so the source is read.
+test('no file hands runOnJS a function written on the spot', () => {
+  const files = [];
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).forEach((f) => {
+    const at = path.join(dir, f.name);
+    if (f.isDirectory()) { if (f.name !== '__tests__') walk(at); } else if (f.name.endsWith('.js')) files.push(at);
+  });
+  walk(path.join(__dirname, '..', '..'));
+  expect(files.length).toBeGreaterThan(100);
+  const inline = /\b(?:runOnJS|scheduleOnRN)\(\s*(?:async\b|function\b|\([^()]*\)\s*=>|\w+\s*=>)/;
+  expect(inline.test('runOnJS((x) => go(x))(1)')).toBe(true);
+  expect(inline.test('runOnJS(onTap)(e.x)')).toBe(false);
+  expect(files.filter((f) => inline.test(fs.readFileSync(f, 'utf8')))).toEqual([]);
 });

@@ -22,6 +22,7 @@ import { readDeficitHold } from '../deficitHold';
 import { WELLBEING_KEY } from '../wellbeing';
 import { markEdFlagOpened, markEdFlagClosed } from '../safetyRaised';
 import { localDayKey } from '../dayKey';
+import { nutritionPhaseLabel } from '../nutritionEngine';
 
 const realGet = AsyncStorage.getItem.getMockImplementation();
 const at = (ago, h = 7) => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ago, h, 5).getTime(); };
@@ -36,7 +37,8 @@ beforeEach(async () => {
   Object.values(mockDb).forEach((f) => f.mockReset().mockResolvedValue(null));
   mockDb.getAllWorkouts.mockResolvedValue([]);
   mockDb.getUserBodyProfile.mockResolvedValue({ dateOfBirth: '1990-05-01', heightCm: 178, scoffScore: 0 });
-  mockDb.getNutritionTargets.mockResolvedValue({ goal: 'mild_cut' });
+  // As saveNutritionTargets stores them: the goal by its key, the phase by its name.
+  mockDb.getNutritionTargets.mockResolvedValue({ goal: 'mild_cut', phase: 'Lose weight (steady)' });
   mockDb.getLatestCoachOutput.mockResolvedValue(CALM_REVIEW);
   mockDb.getMorningWeights.mockResolvedValue(weighIns);
 });
@@ -50,6 +52,12 @@ const profile = (over) => mockDb.getUserBodyProfile.mockResolvedValue({ dateOfBi
 const review = (over) => mockDb.getLatestCoachOutput.mockResolvedValue({ ...CALM_REVIEW, ...over });
 const seventeen = () => { const d = new Date(); return `${d.getFullYear() - 17}-01-01`; };
 
+test.each(['maintain', 'recomp', 'mild_cut', 'aggressive_cut'])('the saved targets for %s, as the engine names their phase, leave it free to speak', async (goal) => {
+  expect(nutritionPhaseLabel(goal)).toBeTruthy();
+  mockDb.getNutritionTargets.mockResolvedValue({ goal, phase: nutritionPhaseLabel(goal) });
+  expect(await read()).not.toBeNull();
+});
+
 describe('absent in every state that withholds it', () => {
   const states = {
     'calmer coaching': () => AsyncStorage.setItem(WELLBEING_KEY, 'calm'),
@@ -61,6 +69,9 @@ describe('absent in every state that withholds it', () => {
     'under 18': () => profile({ dateOfBirth: seventeen() }),
     'a low BMI at the latest weigh-in': () => { mockDb.getMorningWeights.mockResolvedValue(rowsAt(55, 55)); },
     'a nutrition goal to gain weight': () => { mockDb.getNutritionTargets.mockResolvedValue({ goal: 'lean_gain' }); },
+    'targets whose phase alone names a lean gain': () => { mockDb.getNutritionTargets.mockResolvedValue({ goal: 'mild_cut', phase: nutritionPhaseLabel('lean_gain') }); },
+    'targets whose phase alone names a bulk': () => { mockDb.getNutritionTargets.mockResolvedValue({ goal: 'mild_cut', phase: nutritionPhaseLabel('build') }); },
+    'targets with a phase nobody knows': () => { mockDb.getNutritionTargets.mockResolvedValue({ goal: 'mild_cut', phase: 'Something else' }); },
     'a training phase to gain weight': () => { mockStore.userProfile.trainingPhase = 'strength_size'; },
     'a coach phase to gain weight': () => { mockStore.userProfile.goalPhase = 'bulk'; },
     'a review with the eating-pattern lockout': () => review({ heldDecisions: [{ type: 'ed_pattern_lockout' }] }),

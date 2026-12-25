@@ -20,7 +20,7 @@ import { storeProfileFor } from './deficitHold';
 import { buildMaintenanceInputs, latestWeighIn } from './maintenanceInputs';
 import { normaliseMaintenanceInputs } from './effectiveMaintenanceService';
 import { liveSafetyHolds } from './coachOutput/liveSafetyHolds';
-import { computeEWMA } from './nutritionEngine';
+import { computeEWMA, nutritionPhaseLabel } from './nutritionEngine';
 import { localDayKey, parseLocalDay, addLocalCalendarDays } from './dayKey';
 import { logError } from './errorLog';
 import { findWeightJump, weightJumpLine, legDayFacts, NORM_DAYS } from './weightJump';
@@ -51,6 +51,14 @@ function reviewIsClear(output) {
   return !!output && !('outputJson' in output) && !output.rapidWeightLossFlag && liveSafetyHolds(output).length === 0;
 }
 
+/**
+ * The saved targets hold their phase as the name shown for it ("Lose weight (steady)"), not as a key. Its key when it is
+ * the name of a goal the line may speak under; anything else (a goal to gain weight, an unknown name) goes on as it is
+ * stored, which is silence.
+ */
+const NAMED_PHASES = ['maintain', 'recomp', 'mild_cut', 'aggressive_cut'];
+const targetPhaseKey = (phase) => NAMED_PHASES.find((key) => nutritionPhaseLabel(key) === phase) ?? phase;
+
 /** @returns {Promise<?{ body: object, goals: Array }>} what the line needs of the person, or null: say nothing */
 async function readClearance(userId, userProfile) {
   const held = storeProfileFor(userId);
@@ -67,7 +75,7 @@ async function readClearance(userId, userProfile) {
   const { ageYears, heightCm } = normaliseMaintenanceInputs(buildMaintenanceInputs({ profile }));
   return {
     body: { ageYears, heightCm, latestWeightsKg: [Number(latestWeighIn(weights)?.weightKg), computeEWMA(weights).pop()?.ewma] },
-    goals: [targets?.goal, targets?.phase, held.trainingPhase, held.goalPhase, held.goal],
+    goals: [targets?.goal, targetPhaseKey(targets?.phase), held.trainingPhase, held.goalPhase, held.goal],
   };
 }
 
