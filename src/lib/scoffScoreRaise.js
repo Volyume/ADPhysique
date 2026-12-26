@@ -92,11 +92,12 @@ export async function profileEditedAt(userId) {
 }
 
 /**
- * The time for a check finished now: after the last one known here, and after the last edit of this phone's `row`, even
- * if a clock has gone back.
+ * The time for a check finished now: after the last one known here, in the profile or on this phone's `row` (which can
+ * hold a later one), and after the last edit of that row, even if a clock has gone back.
  */
 export function answeredNow(profile, row) {
-  return Math.max(Date.now(), (timeOf(profile?.scoffScoreAt) ?? 0) + 1, (Number(row?.updatedAt) || 0) + 1);
+  const last = Math.max(timeOf(profile?.scoffScoreAt) ?? 0, timeOf(row?.scoffScoreAt) ?? 0);
+  return Math.max(Date.now(), last + 1, (Number(row?.updatedAt) || 0) + 1);
 }
 
 /**

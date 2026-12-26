@@ -13706,3 +13706,10 @@ What came of the coach's own calls.
 2. The switch is on the Welcome screen (top right) and is the first row of Settings. Display keeps its own. One tap changes it; the app restarts to apply it, with no question, and Settings comes back to Settings.
 3. Known limits: the launch splash is fixed at build time and stays dark; a choice made on Welcome gives way to an account's own saved choice at the next start.
 4. The recipe sheet (library meals and own recipes) is rebuilt on the kit: figures in a card, ingredients and portions in ruled panels, two equal secondary buttons. Seen on the emulator in Light.
+
+## D329
+
+26 December 2026. Repair to the founder-approved rule of 25 December (the latest finished Wellbeing check stands, and a concerning score is never lost). The founder's instruction on the open question was that the lead decides.
+
+1. A check finished now is timed after the answer already held on this phone's row, as well as after the profile's answer and the row's last edit. Before, a tie let the older answer win, in either direction, including an older lower score over a new concerning one.
+2. No threshold, wording, merge rule, stored field or database trigger changed. The change only ever makes a new check later.

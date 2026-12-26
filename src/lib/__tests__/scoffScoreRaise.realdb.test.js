@@ -455,6 +455,59 @@ test('finding 6: nothing is followed up once a sign-out has begun, at any timing
   }
 });
 
+// The row can hold an answer time the profile does not have yet, no earlier than this phone's clock: the same millisecond,
+// a clock put back, or another phone a little fast. A check finished here must still be the later answer.
+describe('a check finished while the row holds an answer time the clock has not passed', () => {
+  afterEach(() => { mockSql.afterRead = null; jest.restoreAllMocks(); });
+  // A fill whose read of the row is answered only when the test lets go.
+  const heldFill = () => {
+    let letGo;
+    const held = new Promise((r) => { letGo = r; });
+    let first = true;
+    mockSql.afterRead = (sql) => {
+      if (!first || !sql.includes('user_body_profile')) return undefined;
+      first = false;
+      return held;
+    };
+    const done = restoreMissingScoffScore(u);
+    return async () => { letGo(); await done; };
+  };
+
+  const CASES = [[3, 0], [0, 3]].flatMap(([was, now]) => [0, 60000].map((ahead) => [was, now, ahead]));
+  test.each(CASES)('a %p, then a check scoring %p, the time %p ms ahead: a fill already under way changes neither copy', async (was, now, ahead) => {
+    const clock = Date.now();
+    jest.spyOn(Date, 'now').mockReturnValue(clock);
+    await setProfile({ firstName: 'Sam', scoffScore: was });
+    await setRow({ scoffScore: was, scoffScoreAt: clock + ahead });
+    const finishFill = heldFill();
+    await ticks(20); // the fill's read of the old row is made, and waits
+    await finishCheck(now);
+    await finishFill();
+    await settle();
+    expect([...await everywhere(), await rowScore()]).toEqual([now, now, now]);
+    await restoreMissingScoffScore(u);
+    await restart();
+    expect([...await everywhere(), await rowScore()]).toEqual([now, now, now]);
+  });
+
+  test.each([[3, 0], [0, 3]])('a %p, then a check scoring %p whose row write failed: it stands after a restart too', async (was, now) => {
+    await setProfile({ firstName: 'Sam', scoffScore: was });
+    await setRow({ scoffScore: was, scoffScoreAt: Date.now() + 60000 });
+    const scoffScoreAt = answeredNow(store().userProfile, await getUserBodyProfile(u));
+    await store().saveLocalProfile(u, { ...store().userProfile, scoffScore: now, scoffScoreAt }, { screener: true });
+    await restoreMissingScoffScore(u);
+    expect(await everywhere()).toEqual([now, now]);
+    await restart();
+    expect(await everywhere()).toEqual([now, now]);
+  });
+
+  test('its time is after the one on the row, unless that one is too far ahead to count', () => {
+    const soon = Date.now() + 300000;
+    expect(answeredNow({}, { scoffScoreAt: soon, updatedAt: T })).toBe(soon + 1);
+    expect(answeredNow({}, { scoffScoreAt: Date.now() + 9e10, updatedAt: T })).toBeLessThan(soon);
+  });
+});
+
 describe('a check finished again may lower it', () => {
   test('here: both copies, and nothing brings the 3 back, at any timing of a fill or a save already under way', async () => {
     for (let wait = 0; wait < 30; wait += 1) {
