@@ -3,15 +3,12 @@
  * rework, batch 3: "the diary comes first"; docs/app-rework-2026-10/SPEC.md).
  *
  * RE-PINNED for LOC-852 (the redesign ships ON in 4.0.0): the calorie card is
- * the redesigned NutritionSummary, not MacroRings. Once anything is logged it is
- * the compact day panel (calories left, and the protein, carbs and fat left);
- * one tap on it opens the full panel, which carries "of N kcal", a By meal
- * button (the by-meal breakdown) and a "Nutrition targets" button (the target
- * door), with the "Targets updated. See why" chip as the panel's footer. Every
- * behaviour below is the same (the destinations, the conditions, the 48 dp
- * targets, the labels); only the look it is reached through changed. The text
- * helpers read the shared Text's no-break space between a figure and its unit
- * ("600\u00a0kcal") as a plain space.
+ * the redesigned NutritionSummary, not MacroRings. RE-POINTED (founder ruling,
+ * 26 Dec 2026): that card is now two pages (energy rings, then targets) with no
+ * opened form, no "By meal" button and no target button of its own; "Nutrition
+ * targets" is the row after the tools. The "Targets updated. See why" chip is
+ * still the card's footer. The text helpers read the shared Text's no-break
+ * space between a figure and its unit ("600\u00a0kcal") as a plain space.
  *
  * What this suite pins, and why each pin is written to fail:
  *
@@ -262,9 +259,6 @@ function flattenStyle(style) {
 beforeEach(async () => {
   jest.clearAllMocks();
   await AsyncStorage.clear();
-  // Usability round one (F2-8): the one-time dietary question sits at the top of the tab until answered; every suite
-  // below tests the page without it, and its own describe clears this marker.
-  await AsyncStorage.setItem('@volyume_dietary_asked_u1', 'later');
   mockGetFoodEntriesForDay.mockImplementation(() => Promise.resolve([]));
   mockGetNutritionTargets.mockResolvedValue(targets);
   mockGetOpenEdPatternFlag.mockResolvedValue(false);
@@ -289,47 +283,21 @@ const { preloadModuleGraph } = require('../../__tests__/mountGuards');
 preloadModuleGraph(require.resolve('../DiaryScreen'));
 
 describe('the calorie card: its target is a button of its own', () => {
-  // Flag on: with food logged the card is the compact day panel; this opens it
-  // to the full panel (the one tap on the panel), which is where the target
-  // line and the target button live.
-  const openFullPanel = async (tree) => {
-    expect(tree.root.findAllByProps({ testID: 'nutrition-summary-compact' }).length).toBeGreaterThan(0);
-    const open = tree.root.findAll(
-      (n) => n.props?.accessibilityHint === 'Opens the full summary' && typeof n.props?.onPress === 'function',
-    )[0];
-    await act(async () => { open.props.onPress(); });
-    expect(tree.root.findAllByProps({ testID: 'nutrition-summary-full' }).length).toBeGreaterThan(0);
-  };
-
-  // RE-WRITTEN (LOC-865 piece 8, the approved Diary frame and the owner's brief: the empty summary carries no extra
-  // "Nutrition targets" action): the summary panel is only the ring, the figure and the bars, and "Nutrition
-  // targets" is a hairline row after the tools. What the old test protected still holds: it opens Nutrition targets
-  // in this tab, with coaching set up, and it is a control of its own, separate from the by-meal button.
-  test('the summary carries no target action; "Nutrition targets" is a row after the tools, separate from the card\'s By meal breakdown', async () => {
+  // RE-POINTED (founder ruling, 26 Dec 2026): no opened panel and no "By meal" button; "Nutrition targets" is still a
+  // row after the tools that opens in this tab.
+  test('the card carries no target or By meal action; "Nutrition targets" is a row after the tools', async () => {
     dayWith({ [TODAY]: [entry()] });
     const tree = await mountDiary();
-    // The compact panel does not say the target; the full one does, and neither holds a target button.
-    expect(textOf(tree)).not.toContain('of 2,600 kcal');
-    await openFullPanel(tree);
+    expect(tree.root.findAllByProps({ testID: 'nutrition-summary-compact' }).length).toBeGreaterThan(0);
     expect(byLabel(tree, 'Target 2,600 calories. Open nutrition targets.')).toHaveLength(0);
-    expect(textOf(tree)).toContain('of 2,600 kcal');
+    expect(byLabel(tree, "Show the day's breakdown by meal")).toHaveLength(0);
+    expect(textOf(tree)).not.toContain('By meal');
     const matches = byLabel(tree, 'Nutrition targets');
     expect(matches).toHaveLength(1);
-    const target = matches[0];
-    await act(async () => { target.props.onPress(); });
+    await act(async () => { matches[0].props.onPress(); });
     // RE-ANCHORED (route; founder review 26 Dec 2026): opened in the Nutrition tab's own stack, so that tab stays lit.
     expect(mockNavigate).toHaveBeenCalledWith('NutritionTargets');
     expect(mockParentNavigate).not.toHaveBeenCalled();
-    // It did not open the by-meal sheet: its header is not on screen (the "By meal"
-    // button of the full panel is the only "By meal" there is).
-    expect(textOf(tree).split('By meal')).toHaveLength(2);
-
-    // The card's own by-meal button is a different element and still opens the breakdown.
-    const byMeal = byLabel(tree, "Show the day's breakdown by meal");
-    expect(byMeal).toHaveLength(1);
-    expect(byMeal[0]).not.toBe(target);
-    await act(async () => { byMeal[0].props.onPress(); });
-    expect(textOf(tree).split('By meal')).toHaveLength(3);
     expect(mockNavigate).toHaveBeenCalledTimes(1);
   });
 
@@ -354,12 +322,14 @@ describe('the calorie card: its target is a button of its own', () => {
     const text = textOf(tree);
     // Eaten: 1,625 kcal, 128 g protein, 186 g carbs, 46 g fat. Remaining = target less eaten, with its label.
     const T = targets;
-    // LOC-1018 (N6): the number alone, then the unit with its word as one regular label.
-    expect(text.split('\n')).toEqual(expect.arrayContaining([String(T.targetKcal - 1625), 'kcal remaining']));
+    // RE-POINTED (founder ruling, 26 Dec 2026): the Remaining ring, then eaten / target and what remains per macro.
+    expect(text.split('\n')).toEqual(expect.arrayContaining([String(T.targetKcal - 1625), 'kcal', 'Remaining']));
     expect(text).toContain(`Protein`);
-    expect(text).toContain(`${Math.round(T.proteinG - 128)} g to go`);
-    expect(text).toContain(`${Math.round(T.carbsG - 186)} g to go`);
-    expect(text).toContain(`${Math.round(T.fatG - 46)} g to go`);
+    expect(text.split('\n')).toEqual(expect.arrayContaining([
+      `  128 / ${T.proteinG} g`, `${T.proteinG - 128} g`,
+      `  186 / ${T.carbsG} g`, `${T.carbsG - 186} g`,
+      `  46 / ${T.fatG} g`, `${T.fatG - 46} g`,
+    ]));
     // RE-ANCHORED (founder ruling, 26 Dec 2026): each meal is a card, "Add food" once in it; a food is two lines, its energy alone
     // on the right; the meal's energy is alone too, with one line of macros under its name.
     // RE-ANCHORED (founder ruling 26 Dec 2026, diary rebuild): a food's figure is the number alone.
@@ -371,7 +341,9 @@ describe('the calorie card: its target is a button of its own', () => {
   test('the empty day shows no target action in the summary either (the owner\'s build 11 screenshot)', async () => {
     dayWith({});
     const tree = await mountDiary();
-    expect(tree.root.findAllByProps({ testID: 'nutrition-summary-full' }).length).toBeGreaterThan(0);
+    // RE-POINTED (founder ruling, 26 Dec 2026): an empty day draws the same two-page card.
+    expect(tree.root.findAllByProps({ testID: 'nutrition-summary-compact' }).length).toBeGreaterThan(0);
+    expect(tree.root.findAllByProps({ testID: 'nutrition-summary-full' })).toHaveLength(0);
     expect(byLabel(tree, 'Target 2,600 calories. Open nutrition targets.')).toHaveLength(0);
     expect(byLabel(tree, 'Nutrition targets')).toHaveLength(1);
   });
@@ -938,10 +910,12 @@ describe('source wiring (what the mounted tests above cannot see)', () => {
     expect(SRC).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'CoachOutput', \{ weekStart: latestCoachOutput\.weekStart, returnToTab: 'DiaryTab' \}\)/);
   });
 
-  test('one offer: the reminder offer first, else the barcode offer, in one conditional after the tools (Re-pinned 2026-12-20: usability round one, the dietary question takes the slot first)', () => {
+  // RE-POINTED (founder ruling, 26 Dec 2026): neither offer waits for a dietary question.
+  test('one offer: the reminder offer first, else the barcode offer, in one conditional after the tools (RE-POINTED 26 Dec 2026: the dietary question is gone)', () => {
+    expect(SRC).not.toMatch(/dietaryPromptVisible/);
     expect(SRC).toMatch(
       // RE-POINTED (design audit 2026-12-19, #15): each offer is the one prompt card.
-      /\{dietaryPromptVisible \? null : mealReminderOfferVisible \? \(\s*<PromptCard\s+style=\{styles\.offCard\}[\s\S]*?\) : showOffCard && selectedDate === isoDate\(new Date\(\)\) \? \(\s*<PromptCard\s+style=\{styles\.offCard\}[\s\S]*?\) : null\}/,
+      /\{mealReminderOfferVisible \? \(\s*<PromptCard\s+style=\{styles\.offCard\}[\s\S]*?\) : showOffCard && selectedDate === isoDate\(new Date\(\)\) \? \(\s*<PromptCard\s+style=\{styles\.offCard\}[\s\S]*?\) : null\}/,
     );
     expect(SRC.indexOf('title="Training days"')).toBeLessThan(SRC.indexOf('mealReminderOfferVisible ? (\n          <PromptCard'));
     // The reminder offer's gate is the lib's, with both safety reads failing closed (untouched).
@@ -962,79 +936,29 @@ describe('source wiring (what the mounted tests above cannot see)', () => {
 
 // LOC-945: written to fail on the suite as it was, where nothing was unmounted. By the time this test runs, the
 // ones above have each mounted at least one Diary; none of them may still be mounted.
-// Usability round one (F2-8, N-031, 2026-12-20): the dietary question, once, at the top of the Nutrition tab.
-describe('the dietary question at the top of the Nutrition tab (F2-8)', () => {
-  const find = (tree, id) => tree.root.findAll((n) => n.props?.testID === id && typeof n.props?.onPress === 'function');
-
+// RE-POINTED (founder ruling, 26 Dec 2026): the allergies question no longer sits on top of the Nutrition tab (dietary
+// needs are set in Settings). This replaces the F2-8 suite for the card.
+describe('the dietary question is gone from the Nutrition tab', () => {
   beforeEach(async () => { await AsyncStorage.removeItem('@volyume_dietary_asked_u1'); });
 
-  test('shows first, with the ruled words, when nothing is set; "Set dietary needs" opens Dietary needs', async () => {
-    const tree = await mountDiary();
-    const text = textOf(tree);
-    expect(text).toContain('Any allergies or foods you avoid?');
-    expect(text).toContain('Set them once and Volyume flags matching foods in search, scans and meal plans.');
-    // It sits above the day pager (the first thing on the tab after the title).
-    expect(text.indexOf('Any allergies or foods you avoid?')).toBeLessThan(text.indexOf('Today'));
-    const set = find(tree, 'diary-dietary-set');
-    expect(set.length).toBeGreaterThan(0);
-    await act(async () => { set[0].props.onPress(); });
-    expect(mockParentNavigate).toHaveBeenCalledWith('ProfileTab', expect.objectContaining({ screen: 'SettingsDietary' }));
-    // Leaving for the screen does not count as an answer: nothing was saved, so it is still asked.
-    expect(await AsyncStorage.getItem('@volyume_dietary_asked_u1')).toBeNull();
-  });
-
-  test('"None" records the answer and the card never shows again, on a fresh mount too', async () => {
-    const tree = await mountDiary();
-    await act(async () => { find(tree, 'diary-dietary-none')[0].props.onPress(); });
-    expect(textOf(tree)).not.toContain('Any allergies or foods you avoid?');
-    expect(await AsyncStorage.getItem('@volyume_dietary_asked_u1')).toBe('none');
-    const again = await mountDiary();
-    expect(textOf(again)).not.toContain('Any allergies or foods you avoid?');
-  });
-
-  test('the second answer reads "No, none" with a spoken label that says what is none (R1-4), not a bare "None"', async () => {
-    const tree = await mountDiary();
-    const none = find(tree, 'diary-dietary-none')[0];
-    expect(none.props.title).toBe('No, none');
-    expect(none.props.accessibilityLabel).toBe('No allergies or foods to avoid');
-  });
-
-  test('the cross puts it away for good', async () => {
-    const tree = await mountDiary();
-    await act(async () => { find(tree, 'diary-dietary-dismiss')[0].props.onPress(); });
-    expect(textOf(tree)).not.toContain('Any allergies or foods you avoid?');
-    expect(await AsyncStorage.getItem('@volyume_dietary_asked_u1')).toBe('later');
-  });
-
-  test.each([
-    ['a diet', { dietPreference: 'vegan' }],
-    ['an allergen', { mealPlanExcludeTags: ['milk'] }],
-    ['a food to leave out', { mealPlanExcludeFoods: ['curated:tofu'] }],
-  ])('it never shows when dietary needs are already set (%s)', async (_n, patch) => {
-    useAppStore.setState({ userProfile: { ...useAppStore.getState().userProfile, ...patch } });
+  test('a person never asked and with nothing set sees no card', async () => {
     const tree = await mountDiary();
     expect(textOf(tree)).not.toContain('Any allergies or foods you avoid?');
+    expect(tree.root.findAll((n) => String(n.props?.testID ?? '').startsWith('diary-dietary'))).toHaveLength(0);
+    const src = fs.readFileSync(path.join(__dirname, '..', 'DiaryScreen.js'), 'utf8');
+    expect(src).not.toMatch(/diary-dietary-|dietaryPromptVisible|markDietaryAsked/);
   });
 
-  test('only one prompt shows: with the reminder offer due, the dietary card takes the top and the offer waits until it is answered', async () => {
+  test('the reminder offer, when due, shows without waiting for any answer', async () => {
     await AsyncStorage.removeItem(MEAL_REMINDER_OFFER_DISMISSED_KEY_FOR('u1'));
-    const tree = await mountDiary();
-    const text = textOf(tree);
-    expect(text).toContain('Any allergies or foods you avoid?');
-    expect(text).not.toContain('Want a nudge to log?');
-  });
-
-  test('it states no calorie or macro figure, so a withheld-figures day shows it unchanged (ED flag open)', async () => {
-    mockGetOpenEdPatternFlag.mockResolvedValue(true);
-    const tree = await mountDiary();
-    const text = textOf(tree);
-    expect(text).toContain('Any allergies or foods you avoid?');
-    expect(text).not.toMatch(/kcal/);
+    dayWith({ [TODAY]: [entry()] });
+    expect(textOf(await mountDiary())).toContain('Want a nudge to log?');
   });
 });
 
 // Usability round one (F2-5, N-011, 2026-12-20): the one door from "what is left" to "what to eat".
-describe('the summary card\'s last row: Find foods that fit what is left (F2-5)', () => {
+// RE-POINTED (founder ruling, 26 Dec 2026): the door left the day card and is a button under Scan and Saved meals.
+describe('the button under Scan and Saved meals: Find foods that fit what is left (F2-5)', () => {
   const ROW = 'Find foods that fit what is left of today';
 
   test('with targets set it is one row, and it opens food search on the Fits today tab for the next meal with nothing eaten', async () => {
@@ -1045,6 +969,10 @@ describe('the summary card\'s last row: Find foods that fit what is left (F2-5)'
     const tree = await mountDiary();
     const row = byLabel(tree, ROW);
     expect(row).toHaveLength(1);
+    expect(tree.root.findAll((n) => n.props?.testID === 'diary-find-fit').length).toBeGreaterThan(0);
+    const card = tree.root.find((n) => n.props?.testID === 'nutrition-summary-compact' && typeof n.type === 'string');
+    expect(card.findAll((n) => n.props?.accessibilityLabel === ROW)).toHaveLength(0);
+    expect(textOf(tree).indexOf('Saved meals')).toBeLessThan(textOf(tree).indexOf('Find foods that fit what is left'));
     expect(textOf(tree)).toContain('Find foods that fit what is left');
     await act(async () => { row[0].props.onPress(); });
     expect(mockNavigate).toHaveBeenCalledWith('FoodSearch', { mealSlot: 'meal_3', entryDate: TODAY, initialTab: 'suggested' });
@@ -1172,7 +1100,8 @@ describe('F4-1c an own row is read, and nothing the engine drives opens', () => 
     const tree = await mountDiary();
     const text = textOf(tree);
     // 2,200 less the 227 eaten: the same arithmetic the coached summary does, and the bank did not move it.
-    expect(text.split('\n')).toEqual(expect.arrayContaining(['1,973', 'kcal remaining']));
+    // RE-POINTED (founder ruling, 26 Dec 2026): the figure, its unit and "Remaining" are three lines of the ring.
+    expect(text.split('\n')).toEqual(expect.arrayContaining(['1,973', 'kcal', 'Remaining', '1,973 kcal']));
     expect(text).not.toContain('Set a calorie and protein target to log against.');
     expect(text).toContain('Your own numbers');
     expect(text).not.toContain('Higher-calorie day');

@@ -161,10 +161,10 @@ describe('DiaryScreen empty-day add flow', () => {
 });
 
 describe('DiaryScreen macro detail entry points', () => {
-  test('the macro rings open breakdown details without a duplicate day-summary card', () => {
-    // RE-POINTED (26 Dec 2026): as one list the breakdown only repeated the card, so it opens when the day is grouped by
-    // meal or holds what a tracker sent; the door and the sheet are the same.
-    expect(SRC).toMatch(/<NutritionSummary[\s\S]*onOpenBreakdown=\{\(grouped \? viewEntries\.length > 0 : mealBreakdown\(viewEntries\)\.rows\.some\(\(r\) => r\.key\.startsWith\('sync:'\)\)\)\s*\? \(\) => setBreakdownVisible\(true\) : undefined\}/);
+  // RE-POINTED (founder ruling, 26 Dec 2026): the by-meal breakdown is no longer reachable from the Diary.
+  test('the day card has no breakdown door, and there is no duplicate day-summary card', () => {
+    expect(SRC.match(/<NutritionSummary\b/g)).toHaveLength(1);
+    expect(SRC).not.toMatch(/onOpenBreakdown|MacroBreakdownSheet|setBreakdownVisible/);
     expect(SRC).not.toMatch(/DiaryDaySummaryCard/);
     expect(SRC).not.toMatch(/Today at a glance/);
   });
@@ -282,7 +282,9 @@ describe('DiaryScreen date navigation polish', () => {
     const navStyle = SRC.match(/dayPagerNav: \{[^\n]*\},/)?.[0] || '';
     const rowStyle = SRC.match(/dateRow: \{[^\n]*\},/)?.[0] || '';
     expect(SRC).toMatch(/<Icon name="chevron-back" role="control"/);
-    expect(SRC).toMatch(/<Icon name="calendar" role="inline"/);
+    // RE-POINTED (founder ruling, 26 Dec 2026): no calendar glyph; the row still opens the calendar.
+    expect(SRC).not.toMatch(/<Icon name="calendar" role="inline"/);
+    expect(SRC).toMatch(/onPress=\{openDatePicker\}/);
     expect(SRC).toMatch(/<Icon name="chevron" role="control"/);
     expect(navStyle).toMatch(/minWidth: touchTarget\.minimum/);
     expect(navStyle).toMatch(/minHeight: touchTarget\.minimum/);

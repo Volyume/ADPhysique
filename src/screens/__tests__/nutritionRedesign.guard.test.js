@@ -60,15 +60,18 @@ describe('item 22: "Higher-calorie day" has its own icon', () => {
 
 describe('item 23: the reminder offer is gated by the lib and drawn last', () => {
   test('it renders only on mealReminderOfferVisible, which is set from the lib gate with both reads failing closed', () => {
-    // Re-pinned 2026-12-20: usability round one (F2-8): the dietary question takes the slot first.
-    expect(DIARY).toMatch(/\{dietaryPromptVisible \? null : mealReminderOfferVisible \? \(/);
+    // RE-POINTED (founder ruling, 26 Dec 2026): the offer's condition no longer waits for a dietary question.
+    expect(DIARY).toMatch(/\{mealReminderOfferVisible \? \(/);
+    // RE-POINTED (founder ruling, 26 Dec 2026): the allergies card is gone, so the offer waits for nothing.
+    expect(DIARY).not.toMatch(/dietaryPromptVisible/);
     expect(DIARY).toMatch(/setMealReminderOfferVisible\(resolveMealReminderOfferEligible\(\{/);
     expect(DIARY).toMatch(/calmMode: wellbeingRaw === 'read_failed' \|\| isCalm\(wellbeing\)/);
     expect(DIARY).toMatch(/edFlagOpen: !!edFlagOpen/);
   });
 
+  // RE-POINTED (founder ruling, 26 Dec 2026): the offer's condition is found without the dietary half.
   test('the offer sits after the tools and nothing follows it inside the scroll', () => {
-    const offer = DIARY.indexOf('{dietaryPromptVisible ? null : mealReminderOfferVisible ? (');
+    const offer = DIARY.indexOf('{mealReminderOfferVisible ? (');
     expect(offer).toBeGreaterThan(DIARY.indexOf('title="Training days"'));
     const afterOffer = DIARY.slice(offer);
     const scrollEnd = afterOffer.indexOf('</ScrollView>');

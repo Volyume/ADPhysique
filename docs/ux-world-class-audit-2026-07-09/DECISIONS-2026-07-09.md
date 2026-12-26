@@ -13727,3 +13727,18 @@ What came of the coach's own calls.
 7. With the day as one list the Breakdown sheet only repeated the card behind it, so its button shows only when the day is grouped by meal or holds what a tracker sent.
 
 Open, not changed: the coach counts a "full day" from three meal slots, which a one-sitting flat day may not meet (engine change, needs its own review); added lifts copy last time instead of following the engine's progression; library rep ranges differ from plan ranges for the same lift (founder to rule).
+
+## D331
+
+26 December 2026. Founder rulings on the Nutrition day card, made from his own screens and a rival's day summary set beside ours. They supersede item 7 of D330.
+
+1. The day card is two pages you swipe between, with an arrow either side of two dots beneath so it is plain where you are and that it swipes. The short and opened forms, Show less, Breakdown and By meal, the percentage line and the Fibre line are gone. Fibre is not a macro and has no place on the card. The by-meal sheet is no longer opened from the Nutrition tab.
+2. Page one is the day's energy as three rings, Eaten, Target and Remaining, the figure inside each. Page two is Calories, Protein, Carbs and Fat, each with eaten / target, what remains at the right, and a bar. Both pages fill the same size box.
+3. Colour says which figure a ring or bar is, never good or bad. Amber is the calories, on the Remaining ring and the Calories bar alike. Protein, carbs and fat each have a colour of their own (teal, blue, violet; the blue and violet are the 29 June 2026 macro hues, teal is new so protein no longer shares amber), the same on the Eaten ring's arc and on the bars. The ring line is the weight of the app's other rings.
+4. A sideways swipe that starts on the card turns the card's page and never the day; anywhere else above the list it still changes the day.
+5. The date row reads Today on today and the date alone on any other day, with no calendar picture; tapping it still opens the calendar and its spoken name is unchanged.
+6. The allergies question no longer sits on top of the Nutrition tab. Dietary needs are set in Settings, and foods are still flagged against them.
+7. An empty day shows the same two pages as a day with food, so the card is one thing whatever the day holds.
+8. "Find foods that fit what is left" leaves the card and is one of the day's buttons, a full-width line under Scan and Saved meals.
+9. The Today button under the date row on another day is removed; the arrows and the calendar go back to today.
+10. The Training days row no longer ends "Your weekly total stays the same."; the sheet it opens still says so.

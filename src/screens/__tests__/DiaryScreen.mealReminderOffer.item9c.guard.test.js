@@ -43,9 +43,10 @@ describe('Item 9(c): DiaryScreen gates the meal-reminder offer on calm mode and 
   });
 
   test('the offer card only renders when the resolver says visible, no separate bypass', () => {
-    // Re-pinned 2026-12-20: usability round one (F2-8): the dietary question takes the slot first, so the offer's
-    // condition now follows `dietaryPromptVisible ? null :`; it is still gated by the resolver's flag alone.
-    expect(SOURCE).toMatch(/\{dietaryPromptVisible \? null : mealReminderOfferVisible \? \(/);
+    // RE-POINTED (founder ruling, 26 Dec 2026): the offer's condition is the resolver's flag alone again.
+    expect(SOURCE).toMatch(/\{mealReminderOfferVisible \? \(/);
+    // RE-POINTED (founder ruling, 26 Dec 2026): the allergies card is gone, so the offer waits for nothing.
+    expect(SOURCE).not.toMatch(/dietaryPromptVisible/);
   });
 
   test('waits for a later visit once food has just been logged, and the water hint waits for it', () => {

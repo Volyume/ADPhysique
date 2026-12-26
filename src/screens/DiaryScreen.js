@@ -59,7 +59,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { appAlert } from '../components/AppAlert';
-import { AccessibilityInfo, AppState, View, StyleSheet, ScrollView, RefreshControl, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, AppState, View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector, Directions } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
@@ -122,7 +122,6 @@ import NutritionSummary from '../components/food/NutritionSummary';
 import PinnedDaySummary from '../components/food/PinnedDaySummary';
 import { amountWords } from '../lib/food/recipeWeight';
 import { bankingAvailableFor } from '../lib/food/remainingToday';
-import MacroBreakdownSheet, { mealBreakdown } from '../components/food/MacroBreakdownSheet';
 import FoodDetailSheet from '../components/food/FoodDetailSheet';
 import EmptyState from '../components/EmptyState';
 import { SkeletonRow } from '../components/Skeleton';
@@ -139,8 +138,7 @@ import Button from '../components/Button';
 import Type from '../components/Type';
 import Press from '../components/Press';
 import SectionHeader from '../components/SectionHeader';
-import Icon, { textIconScale } from '../components/Icon';
-import { NavRow } from '../components/NavRow';
+import Icon from '../components/Icon';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import useReloadOnPull from '../hooks/useReloadOnPull';
 import FeatureRow from '../components/food/FeatureRow';
@@ -300,7 +298,6 @@ export default function DiaryScreen({ navigation, route }) {
   // AddCustomFoodScreen's/FoodInsightsScreen's own precedent (batch D/E).
   const t = useTheme();
   // N7 (LOC-1074): the day pager is one row at every text size; the glyph beside the date grows with the text.
-  const { fontScale: pagerFontScale } = useWindowDimensions();
   const live = useMemo(() => buildLiveStyles(t), [t]);
 
   // COMP-004's "Your trend" card was removed from the Diary (founder decision
@@ -889,11 +886,11 @@ export default function DiaryScreen({ navigation, route }) {
     if (Number.isNaN(d.getTime())) return calorieBank?.bigDayKey ?? '';
     return d.toLocaleDateString('en-GB', { weekday: 'long' });
   }, [calorieBank]);
-  let bankingRowSub = 'Eat more on the days you train, or plan one higher-calorie day. Your weekly total stays the same.';
+  let bankingRowSub = 'Eat more on the days you train, or plan one higher-calorie day.';
   if (bankActiveThisWeek) {
     bankingRowSub = bankPurpose(calorieBank) === 'training'
       ? `Training days this week: ${listDayLabels(bankHigherDays(calorieBank).map(weekdayShort))}.`
-      : `Planned for ${bankedDayLabel}. Your weekly total stays the same.`;
+      : `Planned for ${bankedDayLabel}.`;
   }
 
   const applyBank = useCallback(async (bank) => {
@@ -1171,14 +1168,6 @@ export default function DiaryScreen({ navigation, route }) {
       .then((v) => { if (active) setDietaryAsked(!!v); })
       .catch((e) => { logError('DiaryScreen.dietaryAsked', e, { userId }); if (active) setDietaryAsked(true); }); // a failed read shows no card (it returns next launch)
     return () => { active = false; };
-  }, [userId]);
-  const dietaryNeedsSet = (dietPreference && dietPreference !== 'omnivore')
-    || (Array.isArray(mealPlanExcludeTags) && mealPlanExcludeTags.length > 0)
-    || (Array.isArray(mealPlanExcludeFoods) && mealPlanExcludeFoods.length > 0);
-  const dietaryPromptVisible = loaded && !!userId && dietaryAsked === false && !dietaryNeedsSet;
-  const markDietaryAsked = useCallback((how) => {
-    setDietaryAsked(true);
-    AsyncStorage.setItem(DIETARY_ASKED_KEY_FOR(userId), how).catch(() => {}); // the marker is a convenience; the card returns at worst
   }, [userId]);
   const dismissMealReminderOffer = useCallback(() => {
     setMealReminderOfferVisible(false);
@@ -1675,7 +1664,6 @@ export default function DiaryScreen({ navigation, route }) {
   // bare reference.
   function gotoYesterday() { haptics.selection(); setSelectedDate(shiftDate(selectedDate, -1)); }
   function gotoTomorrow()  { haptics.selection(); setSelectedDate(shiftDate(selectedDate, 1)); }
-  function gotoToday()     { setSelectedDate(isoDate(new Date())); }
 
   // NAV-3 (elite audit 2026-07-04): the diary only had single-day chevrons
   // for the whole history, so correcting food from three weeks ago meant
@@ -1714,15 +1702,21 @@ export default function DiaryScreen({ navigation, route }) {
   // touches that land on its own view or inside it (UIKit, and the gesture library on Android), and the meals are in
   // neither part, so over a row the row's own pan is the only sideways gesture there is. One gesture can be attached
   // to one view, hence one each from the same builder.
+  // The day card's own two pages swipe sideways too (founder, 26 Dec 2026). `cardPages` is that card's own swipe:
+  // the day swipe above the list waits for it to fail, so a swipe that starts on the card turns the card's page and
+  // never the day, and a swipe anywhere else still changes the day.
+  const cardPages = useMemo(() => Gesture.Pan(), []);
   const [daySwipe, daySwipeBelow] = useMemo(() => {
     const next = () => dayNavRef.current.next();
     const prev = () => dayNavRef.current.prev();
-    const build = () => Gesture.Race(
-      Gesture.Fling().direction(Directions.LEFT).onEnd(() => { runOnJS(next)(); }),
-      Gesture.Fling().direction(Directions.RIGHT).onEnd(() => { runOnJS(prev)(); }),
-    );
-    return [build(), build()];
-  }, []);
+    const build = (waitFor) => {
+      const left = Gesture.Fling().direction(Directions.LEFT).onEnd(() => { runOnJS(next)(); });
+      const right = Gesture.Fling().direction(Directions.RIGHT).onEnd(() => { runOnJS(prev)(); });
+      if (waitFor) { left.requireExternalGestureToFail(waitFor); right.requireExternalGestureToFail(waitFor); }
+      return Gesture.Race(left, right);
+    };
+    return [build(cardPages), build()];
+  }, [cardPages]);
 
   function addFood(slot) {
     // Search-first flow: most adds will be a known food. The search
@@ -1745,14 +1739,6 @@ export default function DiaryScreen({ navigation, route }) {
   const [saveMealName, setSaveMealName] = useState('');
   const [savingMeal, setSavingMeal] = useState(false);
   const savingMealRef = useRef(false);
-  const [breakdownVisible, setBreakdownVisible] = useState(false);
-  // F-257 (LOC-1214): the breakdown lists the day's figures; when the wider
-  // chain starts withholding them, an open breakdown closes.
-  useEffect(() => {
-    if (figuresWithheld) setBreakdownVisible(false);
-  }, [figuresWithheld]);
-  // F-6: jump from the macro breakdown sheet to a meal card. We capture each
-  // meal section's y in the scroll content and scrollTo it.
   // The bridge also lets a food being dragged scroll the page at its edges.
   const { scrollRef, scrollOffset, onScroll: onDragScroll, onContentSizeChange } = useDragAutoScrollBridge();
   useScrollToTop(scrollRef);
@@ -1765,11 +1751,6 @@ export default function DiaryScreen({ navigation, route }) {
   // Each card's y is within the Meals section, whose own y is within the page.
   const mealLayoutY = useRef({});
   const mealsSectionY = useRef(0);
-  const jumpToMeal = useCallback((slotKey) => {
-    setBreakdownVisible(false);
-    const y = mealLayoutY.current[slotKey];
-    if (Number.isFinite(y)) scrollRef.current?.scrollTo({ y: Math.max(0, mealsSectionY.current + y - 8), animated: true });
-  }, [scrollRef]);
   const [copyDays, setCopyDays] = useState(null); // recent logged days | null (picker hidden)
 
   // Leaving the day, or deselecting the last row, drops selection mode
@@ -2522,21 +2503,6 @@ export default function DiaryScreen({ navigation, route }) {
     && viewEntries.some((e) => !e.is_planned && e.kcal > 0)
     && !isFullDayOfEntries(selectedDate, viewEntries, { targetKcal: targets.targetKcal, todayKey: todayIso });
 
-  // N7 round 2 (LOC-1074 review): at large text the row keeps "‹ date ›" and the tools on one line, so the calendar
-  // glyph is dropped (the date is still the jump-to-date control) and the "Today" jump sits on its own line under
-  // the row; with both inline, "Yesterday," / "Tomorrow," did not fit the room left and broke mid-word.
-  const pagerLarge = pagerFontScale > 1.3;
-  const jumpToToday = (
-    <Button
-      variant="secondary"
-      size="sm"
-      fullWidth={false}
-      title="Today"
-      onPress={() => { haptics.selection(); gotoToday(); }}
-      accessibilityLabel="Jump to today"
-    />
-  );
-
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
       <View style={styles.scroll}>
@@ -2561,31 +2527,7 @@ export default function DiaryScreen({ navigation, route }) {
             approved Diary frame; same destination (FoodInsights) and spoken label. */}
         <ScreenHeader title="Nutrition" />
 
-        {/* F2-8 (N-031): the one allergy and diet question, above everything else on the tab (it takes the slot first, and
-            nothing else here is a prompt at the top, so only one shows). */}
-        {dietaryPromptVisible ? (
-          <PromptCard
-            style={styles.dietaryCard}
-            title="Any allergies or foods you avoid?"
-            line="Set them once and Volyume flags matching foods in search, scans and meal plans."
-            actionLabel="Set dietary needs"
-            actionKind="button"
-            actionAccessibilityLabel="Set dietary needs"
-            accessibilityLabel="Any allergies or foods you avoid? Set them once and Volyume flags matching foods in search, scans and meal plans."
-            // Not marked as asked here: the card hides itself once a need is saved, and returns if they leave with none.
-            onAction={() => navigateCrossTab(navigation, 'ProfileTab', 'SettingsDietary', { returnToTab: 'DiaryTab' })}
-            // Usability round one (R1-4): "None" read as the current value of "Set dietary needs"; it is an answer to the question.
-            secondaryLabel="No, none"
-            secondaryAccessibilityLabel="No allergies or foods to avoid"
-            onSecondary={() => markDietaryAsked('none')}
-            onDismiss={() => markDietaryAsked('later')}
-            dismissLabel="Not now"
-            testID="diary-dietary-prompt"
-            actionTestID="diary-dietary-set"
-            secondaryTestID="diary-dietary-none"
-            dismissTestID="diary-dietary-dismiss"
-          />
-        ) : null}
+        {/* Founder, 26 Dec 2026: the allergies question no longer sits on top of the tab; dietary needs are set in Settings. */}
 
         {/* Founder decision 2026-10-20 ("Open the diary"): a person who has not
             set coaching up logs food and sees the day's totals; Meal plans and
@@ -2614,15 +2556,15 @@ export default function DiaryScreen({ navigation, route }) {
             onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'copyDay') openCopyPicker(); }}
             style={styles.dateRow}
           >
-            {pagerLarge ? null : <Icon name="calendar" role="inline" scale={textIconScale(pagerFontScale)} color={t.colors.textMuted} />}
-            <Type role="label" style={styles.dateLabel}>{dateSubCopy ? `${dateHeading}, ${dateSubCopy}` : dateHeading}</Type>
+            {/* Founder, 26 Dec 2026: no calendar glyph (it pushed the date off centre) and one thing said once: "Today" on
+                today, the date alone on any other day. The row still opens the calendar, and its spoken name is unchanged. */}
+            <Type role="label" style={styles.dateLabel}>{isViewingToday ? 'Today' : (selectedDateDetail || dateHeading)}</Type>
           </Press>
           <Press label="Next day" onPress={gotoTomorrow} style={styles.dayPagerNav}>
             <Icon name="chevron" role="control" color={t.colors.textMuted} />
           </Press>
         </View>
-        {/* "Today" jumps back from another day. */}
-        {!isViewingToday ? <View style={styles.jumpTodayRow}>{jumpToToday}</View> : null}
+        {/* Founder, 26 Dec 2026: no Today button under the date row; the arrows and the calendar go back to today. */}
 
         <View
           style={styles.macroRingsWrap}
@@ -2638,25 +2580,12 @@ export default function DiaryScreen({ navigation, route }) {
               false about a day that never loaded; the load-error state below says so instead. */}
           {loaded && !(loadError && viewEntries.length === 0) ? (
             <NutritionSummary
+              pagesGesture={cardPages}
               rollup={rollup}
               targets={surfaceTargets}
               planned={plannedTotals}
               dayTypeLabel={coachingSetUp ? dayTypeChip : null}
-              // As one list the day has no meals to split by, so the breakdown is offered only when it has more to say than
-              // the card: meals when grouped, or what a tracker sent.
-              onOpenBreakdown={(grouped ? viewEntries.length > 0 : mealBreakdown(viewEntries).rows.some((r) => r.key.startsWith('sync:')))
-                ? () => setBreakdownVisible(true) : undefined}
               footer={summaryFooter}
-              // F2-5: the card's last row, only when targets are set and the figures are shown (the panel itself
-              // also draws nothing here in its withheld and totals-only forms).
-              lastRow={surfaceTargets && !figuresWithheld ? (
-                <NavRow
-                  inPanel
-                  label="Find foods that fit what is left"
-                  accessibilityLabel="Find foods that fit what is left of today"
-                  onPress={() => navigation.navigate('FoodSearch', { mealSlot: doorSlot(fitMealSlot), entryDate: selectedDate, initialTab: 'suggested' })}
-                />
-              ) : null}
               withheld={figuresWithheld}
             />
           ) : null}
@@ -2750,6 +2679,22 @@ export default function DiaryScreen({ navigation, route }) {
                   testID="diary-saved-meals"
                 />
               </View>
+              {/* Founder, 26 Dec 2026: "Find foods that fit what is left" left the day card and is one of the day's doors,
+                  a full-width line under Scan and Saved meals, as "Copy yesterday" is. Only when targets are set and the
+                  figures are shown. */}
+              {surfaceTargets && !figuresWithheld ? (
+                <View style={styles.actionCellStacked}>
+                  <Button
+                    title="Find foods that fit what is left"
+                    icon="search-outline"
+                    variant="secondary"
+                    size="sm"
+                    onPress={() => navigation.navigate('FoodSearch', { mealSlot: doorSlot(fitMealSlot), entryDate: selectedDate, initialTab: 'suggested' })}
+                    accessibilityLabel="Find foods that fit what is left of today"
+                    testID="diary-find-fit"
+                  />
+                </View>
+              ) : null}
               {showCopyYesterday ? (
                 <View style={styles.actionCellStacked}>
                   <Button
@@ -3057,7 +3002,7 @@ export default function DiaryScreen({ navigation, route }) {
         {/* Design audit 2026-12-19 (#15): both offers are the one dismissible prompt card (PromptCard): the panel's
             16 inset (they were 12, with their buttons 12 in), the action word, and "Not now" as the card's cross. */}
         {/* F2-8: one prompt at a time; the dietary question (safety) takes the slot first. */}
-        {dietaryPromptVisible ? null : mealReminderOfferVisible ? (
+        {mealReminderOfferVisible ? (
           <PromptCard
             style={styles.offCard}
             title="Want a nudge to log?"
@@ -3181,18 +3126,6 @@ export default function DiaryScreen({ navigation, route }) {
           if (entry) enterSelection(entry);
         }}
         onClose={() => setEditSheet(null)}
-      />
-
-      <MacroBreakdownSheet
-        visible={breakdownVisible}
-        entries={viewEntries}
-        noMacrosRef={rollup?.calories_only_ref ?? null}
-        dateLabel={friendlyDate(selectedDate)}
-        onClose={() => setBreakdownVisible(false)}
-        onSelectMeal={jumpToMeal}
-        // D230 R3 (lane 1B): the one on-demand line about planned food, where
-        // the rings card's standing line used to be.
-        hasPlanned={plannedCount > 0}
       />
 
       {/* The floating scan button of the old layout is gone: "Scan" is the outlined
@@ -3347,7 +3280,6 @@ const styles = StyleSheet.create({
   dayPagerCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: redesignTokens.space.xxs, marginBottom: redesignTokens.space.sm },
   dayPagerNav: { minWidth: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   dateRow: { flex: 1, minWidth: 0, minHeight: touchTarget.minimum, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: redesignTokens.space.sm },
-  jumpTodayRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: redesignTokens.space.sm, marginBottom: redesignTokens.space.sm },
   dateLabel: { flexShrink: 1, textAlign: 'center' },
   selCancel: { width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   selAction: { flex: 1, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center', gap: redesignTokens.space.xs },
@@ -3391,7 +3323,6 @@ const styles = StyleSheet.create({
   section: { marginTop: redesignTokens.space.sectionGap, gap: redesignTokens.space.headingGap },
   plannedLineRow: { paddingVertical: redesignTokens.space.sm },
   // The prompt card owns the surface, radius and inset (design audit 2026-12-19, #15); this is its place on the page.
-  dietaryCard: { marginBottom: redesignTokens.space.lg },
   offCard: {
     marginTop: redesignTokens.space.sectionGap,
     marginBottom: redesignTokens.space.lg,

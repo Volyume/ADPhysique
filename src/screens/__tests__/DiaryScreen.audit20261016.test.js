@@ -515,13 +515,12 @@ describe('item 12: a day named by its date shows it once', () => {
     expect(shown).toHaveLength(1);
     expect(btn.props.accessibilityLabel).toBe(`${shown[0]}. Jump to a date`);
     const y = await mountDiary({}, { date: YESTERDAY });
-    expect(textOf(y)).toContain('Yesterday');
-    // The new look (item 21) draws "Yesterday" and its date as ONE row of text,
-    // "Yesterday, Mon 30 Nov", so the date is still shown exactly once.
+    // RE-POINTED (founder ruling, 26 Dec 2026): any day but today draws its date alone; "Yesterday" is still spoken.
     const dated = collectText(y.toJSON()).filter((t) => /(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d/.test(t));
     expect(dated).toHaveLength(1);
-    expect(dated[0]).toMatch(/^Yesterday, (Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d/);
-    expect(pressable(y, (l) => l.endsWith('Jump to a date'))[0].props.accessibilityLabel).toBe(`${dated[0]}. Jump to a date`);
+    expect(dated[0]).toMatch(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d/);
+    expect(textOf(y)).not.toContain('Yesterday');
+    expect(pressable(y, (l) => l.endsWith('Jump to a date'))[0].props.accessibilityLabel).toBe(`Yesterday, ${dated[0]}. Jump to a date`);
   });
 });
 
@@ -538,6 +537,9 @@ describe('the flat diary, the default', () => {
   const rowLabels = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && /Tap to edit\.$/.test(String(n.props?.accessibilityLabel ?? '')))
     .map((n) => n.props.accessibilityLabel);
   const drawn = (tree) => textOf(tree).replace(/\u00a0/g, ' ').split('\n');
+  // RE-POINTED (founder ruling, 26 Dec 2026): the day card now draws its figures on an empty day too, so what is said
+  // about the food list is read from its own stretch of the page, between its "Food" heading and "Water".
+  const foodList = (words) => words.slice(words.indexOf('Food'), words.indexOf('Water'));
 
   beforeEach(async () => { mockGrouped = null; await grouping.refreshDiaryGrouping(); });
   afterEach(() => { mockGrouped = true; });
@@ -585,8 +587,8 @@ describe('the flat diary, the default', () => {
 
   test('an empty day says one quiet line and nothing about meals', async () => {
     const words = drawn(await mountDiary({ [TODAY]: [] }));
-    expect(words).toContain('Nothing logged yet.');
-    expect(words).not.toContain('kcal');
+    expect(foodList(words)).toContain('Nothing logged yet.');
+    expect(foodList(words)).not.toContain('kcal');
     expect(words.join('\n')).not.toMatch(/Meal \d|Add another meal/);
   });
 
@@ -625,7 +627,8 @@ describe('the flat diary, the default', () => {
     const quick = oats({ id: 'q', food_ref: 'quick:1', note: 'Work lunch', quantity_g: 0, kcal: 640, logged_at: 1 });
     const words = drawn(await mountDiary({ [TODAY]: [quick] }));
     expect(words).toEqual(expect.arrayContaining(['Work lunch', '640']));
-    expect(words.join('\n')).not.toMatch(/^\d+ g$/m);
+    expect(foodList(words)).toContain('Work lunch');
+    expect(foodList(words).join('\n')).not.toMatch(/^\d+ g$/m);
   });
 
   // Founder ruling 26 Dec 2026: "You should be able to reorder!!"

@@ -46,9 +46,13 @@ test('fails closed: no state passed means withheld', () => {
   expect(allText(render({}))).not.toMatch(/kcal/);
 });
 
-test('the Diary passes its withhold to the copy sheet, the edit sheet, and closes the breakdown', () => {
+// RE-POINTED (founder ruling, 26 Dec 2026): the Diary has no breakdown sheet any more; the withhold now reaches the day
+// card and the "Find foods that fit what is left" button.
+test('the Diary passes its withhold to the copy sheet, the edit sheet and the day card, and has no breakdown', () => {
   const SRC = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'screens', 'DiaryScreen.js'), 'utf8');
   expect(SRC).toMatch(/<CopyFromDaySheet[\s\S]*?figuresWithheld=\{figuresWithheld\}[\s\S]*?\/>/);
   expect(SRC).toMatch(/<FoodDetailSheet\s+visible=\{!!editSheet\}\s+mode="edit"[\s\S]*?figuresWithheld=\{figuresWithheld\}/);
-  expect(SRC).toMatch(/if \(figuresWithheld\) setBreakdownVisible\(false\);/);
+  expect(SRC).toMatch(/<NutritionSummary[\s\S]*?withheld=\{figuresWithheld\}/);
+  expect(SRC).toMatch(/surfaceTargets && !figuresWithheld \? \(/);
+  expect(SRC).not.toMatch(/MacroBreakdownSheet|setBreakdownVisible|onOpenBreakdown/);
 });

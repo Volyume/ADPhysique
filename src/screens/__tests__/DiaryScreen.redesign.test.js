@@ -5,12 +5,10 @@
  * default, so every older Diary suite runs the legacy path and stays green).
  *
  * What this suite pins:
- *  - COMPACT SUMMARY (owner requirement 1): once anything is logged the
- *    summary is the compact panel and the calories, protein, carbs and fat
- *    REMAINING are all present as numbers, each macro with its label and a
- *    bar;
- *  - EMPTY DAY (S5): the full panel with the ring's start tick and
- *    "Nothing logged yet";
+ *  - THE DAY CARD (owner requirement 1; RE-POINTED, founder ruling, 26 Dec
+ *    2026): two pages, and the calories, protein, carbs and fat REMAINING are
+ *    all present as numbers, each with its label and a bar;
+ *  - EMPTY DAY (S5): the same card, nothing eaten;
  *  - SCAN (S9): one outlined "Scan" in the action row under the summary, and
  *    the floating scan button is gone (never two); the legacy path keeps its
  *    floating button;
@@ -152,6 +150,9 @@ const byId = (tree, id) => tree.root.findAll((n) => n.props.testID === id);
 // The hero is a wrapping row of whole pieces ("1,400" over "kcal"); the row's own
 // label is the figure as written.
 const heroLabel = (tree) => byId(tree, 'summary-hero').map((n) => n.props.accessibilityLabel).find(Boolean);
+// The figure in the Remaining ring.
+const ringFigure = (tree) => [].concat(tree.root.find((n) => n.props.testID === 'summary-hero' && typeof n.type === 'string').props.children).join('');
+const spoken = (tree) => tree.root.find((n) => n.props.testID === 'summary-pages' && typeof n.type === 'string').props.accessibilityLabel.replace(/\u00a0/g, ' ');
 const scanButtons = (tree) => tree.root
   .findAllByProps({ accessibilityLabel: 'Scan barcode' })
   .filter((n) => typeof n.props.onPress === 'function');
@@ -183,6 +184,7 @@ beforeEach(() => {
 });
 
 describe('the compact summary once anything is logged (owner requirement 1)', () => {
+  // RE-POINTED (founder ruling, 26 Dec 2026): the figures sit on the card's two pages; "to go" is spoken.
   test('calories, protein, carbs and fat remaining are all numbers, each macro with its label and a bar', async () => {
     getRollupForDay.mockResolvedValue(LOGGED_ROLLUP);
     const tree = await mountDiary();
@@ -190,15 +192,9 @@ describe('the compact summary once anything is logged (owner requirement 1)', ()
     expect(byId(tree, 'nutrition-summary-full')).toHaveLength(0);
     const text = textOf(tree);
     // 2,600 - 1,200 = 1,400 kcal; 180 - 80 = 100 g; 300 - 120 = 180 g; 80 - 30 = 50 g.
-    // LOC-1018 (N6): the bold figure is the number alone; the unit is in the regular "kcal remaining" label.
-    expect(heroLabel(tree)).toBe('1,400');
-    expect(text).toContain('kcal remaining');
-    expect(text).toContain('Protein');
-    expect(text).toContain('100 g to go');
-    expect(text).toContain('Carbs');
-    expect(text).toContain('180 g to go');
-    expect(text).toContain('Fat');
-    expect(text).toContain('50 g to go');
+    expect(ringFigure(tree)).toBe('1,400');
+    expect(text.split(' | ')).toEqual(expect.arrayContaining(['Remaining', '1,400 kcal', '100 g', '180 g', '50 g']));
+    expect(spoken(tree)).toMatch(/Protein 100 g to go\. Carbs 180 g to go\. Fat 50 g to go/);
     // The legacy rings card is not drawn beside it.
     expect(byId(tree, 'macro-summary')).toHaveLength(0);
   });
@@ -207,34 +203,33 @@ describe('the compact summary once anything is logged (owner requirement 1)', ()
     getRollupForDay.mockResolvedValue({ kcal_total: 2700, protein_g: 190, carbs_g: 300, fat_g: 80 });
     const tree = await mountDiary();
     const text = textOf(tree);
-    expect(heroLabel(tree)).toBe('100');
-    expect(text).toContain('kcal over');
-    expect(text).toContain('10 g over');
+    // RE-POINTED (founder ruling, 26 Dec 2026): the ring's word is "Over", the row reads "100 kcal over".
+    expect(ringFigure(tree)).toBe('100');
+    expect(text.split(' | ')).toEqual(expect.arrayContaining(['Over', '100 kcal over', '10 g over']));
     expect(text).not.toMatch(/exceed|limit|too much|failed|warning/i);
   });
 });
 
-describe('the opened panel keeps what the live card shows (review of 56841bb64)', () => {
-  test('fibre, protein per kilo and the macro split are on the redesigned Diary', async () => {
+// RE-POINTED (founder ruling, 26 Dec 2026): there is no opened panel; fibre, protein per kilo and the split left the card.
+describe('the day card has no opened form', () => {
+  test('no button opens it, no fibre, per-kilo or split line, and the two page arrows are there', async () => {
     getRollupForDay.mockResolvedValue(LOGGED_ROLLUP);
     const tree = await mountDiary();
-    const press = tree.root.find((n) => n.props.accessibilityHint === 'Opens the full summary' && typeof n.props.onPress === 'function');
-    await act(async () => { press.props.onPress(); });
-    const text = textOf(tree);
-    expect(text).toContain('Fibre');
-    expect(text).toContain('18 g to go');
-    expect(text).toContain('0.9 g/kg bodyweight today');
-    expect(text).toMatch(/\d+% protein · \d+% carbs · \d+% fat of calories/);
+    expect(tree.root.findAll((n) => n.props.accessibilityHint === 'Opens the full summary')).toHaveLength(0);
+    expect(textOf(tree)).not.toMatch(/Fibre|g\/kg|% protein|Show less|By meal/);
+    expect(byId(tree, 'summary-page-back').length).toBeGreaterThan(0);
+    expect(byId(tree, 'summary-page-next').length).toBeGreaterThan(0);
   });
 });
 
 describe('an empty day (S5)', () => {
-  test('the full panel, the ring with its start tick and "Nothing logged yet"', async () => {
+  // RE-POINTED (founder ruling, 26 Dec 2026): the same card as a day with food.
+  test('the same two-page card, nothing eaten, and the whole target remaining', async () => {
     const tree = await mountDiary();
-    expect(byId(tree, 'nutrition-summary-full').length).toBeGreaterThan(0);
-    expect(textOf(tree)).toContain('Nothing logged yet');
-    // The ring draws its tick as a Line beside the track Circle.
-    expect(tree.root.findAll((n) => n.type === 'Line').length).toBeGreaterThan(0);
+    expect(byId(tree, 'nutrition-summary-compact').length).toBeGreaterThan(0);
+    expect(byId(tree, 'nutrition-summary-full')).toHaveLength(0);
+    expect(ringFigure(tree)).toBe('2,600');
+    expect(textOf(tree)).toContain('0 / 2,600 kcal');
   });
 });
 
@@ -336,7 +331,9 @@ describe('S15 matrix on the redesigned Diary', () => {
     useAppStore.setState({ userProfile: { ...useAppStore.getState().userProfile, scoffScore: 1 } });
     getRollupForDay.mockResolvedValue(LOGGED_ROLLUP);
     const tree = await mountDiary();
-    expect(textOf(tree)).toContain('100 g to go');
+    // RE-POINTED (founder ruling, 26 Dec 2026): the drawn figure is "100 g"; "to go" is spoken.
+    expect(textOf(tree).split(' | ')).toContain('100 g');
+    expect(spoken(tree)).toContain('100 g to go');
     expect(byId(tree, 'nutrition-summary-withheld')).toHaveLength(0);
   });
 

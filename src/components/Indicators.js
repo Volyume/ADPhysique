@@ -43,14 +43,28 @@ function Label({ role = 'detail', muted, style, children, ...rest }) {
  * words beside it carry the figure.
  * @param {{ value: number, max: number, size?: number, startTick?: boolean }} props
  */
-export function Ring({ value, max, size = 40, startTick }) {
+export function Ring({ value, max, size = 40, startTick, segments, color, stroke = 4.5 }) {
   const frac = max > 0 ? clamp01(value / max) : 0;
+  // `segments` (the Nutrition day card's Eaten ring): the arc drawn as coloured parts, each `{ share, color }` with the
+  // shares summing to 1, so the ring also says what the arc is made of.
+  const parts = [];
+  if (segments && frac > 0) {
+    let from = 0;
+    segments.forEach((sg, i) => {
+      const len = Math.max(0, sg.share) * frac * CIRC;
+      if (len > 0) parts.push({ key: i, color: sg.color, len, from });
+      from += len;
+    });
+  }
   return (
     <View style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Svg width={size} height={size} viewBox="0 0 44 44">
-        <Circle cx={22} cy={22} r={R} stroke={pv.color.ringTrack} strokeWidth={4.5} fill="none" />
-        {frac > 0 ? (
-          <Circle cx={22} cy={22} r={R} stroke={pv.color.amberGraphic} strokeWidth={4.5} strokeLinecap="round" fill="none" strokeDasharray={`${frac * CIRC} ${CIRC}`} transform="rotate(-90 22 22)" />
+        <Circle cx={22} cy={22} r={R} stroke={pv.color.ringTrack} strokeWidth={stroke} fill="none" />
+        {parts.map((pt) => (
+          <Circle key={pt.key} cx={22} cy={22} r={R} stroke={pt.color} strokeWidth={stroke} fill="none" strokeDasharray={`${pt.len} ${CIRC}`} strokeDashoffset={-pt.from} transform="rotate(-90 22 22)" />
+        ))}
+        {frac > 0 && !parts.length ? (
+          <Circle cx={22} cy={22} r={R} stroke={color || pv.color.amberGraphic} strokeWidth={stroke} strokeLinecap="round" fill="none" strokeDasharray={`${frac * CIRC} ${CIRC}`} transform="rotate(-90 22 22)" />
         ) : null}
         {startTick ? <Line x1={22} y1={2.5} x2={22} y2={7.5} stroke={pv.color.ink} strokeWidth={2.2} strokeLinecap="round" /> : null}
       </Svg>

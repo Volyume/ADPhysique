@@ -83,12 +83,19 @@ test('the one module declares the switch and the producers read it', () => {
     // HintCaption left the list in design pass round 3: its 24 dp cross stays beside the words at every size.
     'components/NextInPlanCard.js', 'components/NavRow.js',
     'components/ScalePicker.js', 'components/TextBesideAction.js', 'components/SettingsPrimitives.js',
-    'components/food/NutritionSummary.js', 'components/home/TodayDesign.js', 'components/progress/PageParts.js',
+    // RE-POINTED (founder ruling, 26 Dec 2026): NutritionSummary left the list; its side-by-side macro cells are gone.
+    'components/home/TodayDesign.js', 'components/progress/PageParts.js',
     'components/workout/summary/SummaryRow.js', 'screens/BlockReflectionScreen.js', 'components/ArchetypePicker.js', 'screens/ShareCardScreen.js',
     'components/workout/exerciseDetail/parts.js', 'components/workout/session/ExerciseHeader.js', 'screens/SettingsWorkoutScreen.js',
   ]) {
     expect(fs.readFileSync(path.join(SRC, rel), 'utf8')).toMatch(/useStackAtLargeText/);
   }
+});
+
+// RE-POINTED (founder ruling, 26 Dec 2026): the day card has no cells to stack; its macros are one row each.
+test('the Nutrition day card draws no side-by-side cells that would need the switch', () => {
+  const src = fs.readFileSync(path.join(SRC, 'components/food/NutritionSummary.js'), 'utf8');
+  expect(src).not.toMatch(/summary-macros-cells|summary-macros-stacked|useStackAtLargeText\(/);
 });
 
 describe('the patterns see the forms the first version missed, and not the look-alikes', () => {

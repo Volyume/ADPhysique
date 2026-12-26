@@ -562,4 +562,10 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 481. Logger, an exercise whose guide has not been opened. Expect: a small amber dot on the Guide picture, gone after opening it.
 482. Logger, add a lift last done at 90 lb with gym weights in kilos. Expect: 40 in the weight box, Last shows 40.82, no weight offered that cannot be loaded.
 483. Nutrition, tap a logged food. Expect: a boxed amount with its unit between minus and plus; one card with the energy large and Protein, Carbs, Fat, Fibre in a row beneath, as the recipe sheet; Select and Delete as ruled rows above Cancel and Save changes.
-484. Nutrition, day shown as one list, tap Show more on the day card. Expect: no Breakdown button. Turn on grouping by meal: By meal appears and opens the meal split.
+484. Nutrition, the day card with food logged. Expect: no Show more, Show less, Breakdown or By meal control, no percentage line and no Fibre line (superseded on 26 December 2026 by step 485).
+485. Nutrition, the day card with food logged. Expect: three rings, Eaten, Target and Remaining, each with its figure inside; arrows and two dots beneath. Swipe the card left, or tap the right arrow: Calories, Protein, Carbs and Fat each on a row with eaten / target, the remaining amount at the right and a bar, in a box the same size as the rings. Calories and the Remaining ring are amber; Protein, Carbs and Fat each have their own colour, the same on the Eaten ring.
+486. Nutrition, swipe sideways on the day card. Expect: the card's page turns and the day does not change. Swipe sideways on the buttons below the card: the day changes.
+487. Nutrition, top of the tab. Expect: no allergies question. The date row reads Today with no calendar picture and sits centred between the arrows; on another day it reads the date alone. Tapping it opens the calendar.
+488. Nutrition, under Log food. Expect: Scan and Saved meals side by side, then Find foods that fit what is left on its own full-width line; it is not inside the day card. On another day there is no Today button under the date row.
+489. Nutrition, a day with nothing logged. Expect: the same two-page card, Eaten 0 and Remaining equal to the target.
+490. Nutrition, Plan, the Training days row. Expect: "Eat more on the days you train, or plan one higher-calorie day." and nothing after it.

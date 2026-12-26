@@ -421,6 +421,12 @@ const designColorLight = Object.freeze({
   // Round 8: the OFF track is a control, so it takes the control outline grey: #7A8187, 3.6:1 on the panel (was #878D93, 3.07:1).
   switchOff: '#7A8187',
   amberGraphic: '#B06F00',
+  // Macro category colours on the Nutrition day card (founder, 26 Dec 2026; the hues are the 29 June 2026 macro colours).
+  // They say WHICH macro an arc or bar is, never good or bad; protein keeps the graphic amber.
+  // Protein is teal here (founder, 26 Dec 2026): amber is the calories, on the Remaining ring and the Calories bar alike.
+  proteinGraphic: '#0F7F6B',
+  carbGraphic: '#1E78B4',
+  fatGraphic: '#8E5BC7',
   scrim: 'rgba(25, 27, 30, 0.33)',
   onInk: '#FFFFFF',
   // Quiet "done" mark (a ticked set, a completed workout): the ink fill with a white tick, as drawn.
@@ -457,6 +463,9 @@ const designColorDark = Object.freeze({
   raised: '#30302C',
   amber: '#F5A623',
   amberGraphic: '#F5A623',
+  proteinGraphic: '#4EC9B0',
+  carbGraphic: '#56B4E9',
+  fatGraphic: '#C792EA',
   outline: '#8A867B',
   outlineQuiet: '#45453F',
   track: '#3A3A35',
@@ -497,6 +506,9 @@ const designColor = Object.freeze({
   get amber() { return activeDesign.amber; },
   // Amber for a ring, bar or fill (round 2, U-005): the same amber in dark, the deeper 3:1 amber in light.
   get amberGraphic() { return activeDesign.amberGraphic; },
+  get proteinGraphic() { return activeDesign.proteinGraphic; },
+  get carbGraphic() { return activeDesign.carbGraphic; },
+  get fatGraphic() { return activeDesign.fatGraphic; },
   // Round 2 (U-003, U-004): light-only panel hairline and switch OFF track; dark has no edge and uses its track tone.
   get panelEdge() { return activeDesign.panelEdge ?? activeDesign.surface; },
   // Round 8: the one panel edge's width: 1 in light, 0 in dark (dark panels have no edge, so no layout change).

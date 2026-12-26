@@ -304,7 +304,9 @@ describe('DiaryScreen training days (D252)', () => {
   test('no plan: the row is "Training days" and says both uses', async () => {
     const tree = await mountWith(null);
     expect(texts(tree)).toContain('Training days');
-    expect(texts(tree)).toContain('Eat more on the days you train, or plan one higher-calorie day. Your weekly total stays the same.');
+    // RE-POINTED (founder ruling, 26 Dec 2026): the row's subtitle dropped "Your weekly total stays the same."
+    expect(texts(tree)).toContain('Eat more on the days you train, or plan one higher-calorie day.');
+    expect(texts(tree).join(' | ')).not.toContain('Your weekly total stays the same');
     expect(texts(tree)).not.toContain('Training day');
   });
 
@@ -323,7 +325,8 @@ describe('DiaryScreen training days (D252)', () => {
   test('a bigger day keeps its sub line', async () => {
     const tree = await mountWith({ bigDayKey: today, appliedAt: 1, perDayDeltaKcal: { [today]: 300 } });
     const long = new Date(`${today}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long' });
-    expect(texts(tree)).toContain(`Planned for ${long}. Your weekly total stays the same.`);
+    // RE-POINTED (founder ruling, 26 Dec 2026): the planned row's subtitle is the day alone.
+    expect(texts(tree)).toContain(`Planned for ${long}.`);
   });
 
   test('an open ED flag draws neither the row nor the chip', async () => {

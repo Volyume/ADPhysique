@@ -3,7 +3,7 @@
  * 05174df25 and pins the approved frame (tag loc742-samples, `src/preview/b/nutrition/Diary.js`,
  * `src/preview/kit/Nutrition.js`) rather than the old code:
  *
- *  - N1  the day panel says "kcal remaining" and "101 g to go", never "left", in every form and text size;
+ *  - N1  the day panel says remaining (and speaks "101 g to go"), never "left", in every form and text size;
  *  - N2  at large text a logged food keeps its whole name and the amount drops under it, by the one switch
  *        every paired row reads (`useStackAtLargeText`);
  *  - N3  paired buttons ("Log food" and "Scan") stack, full width, at large text, by the same switch;
@@ -75,11 +75,13 @@ describe('N1: the day panel says remaining and to go, never left', () => {
     expect(spoken).not.toMatch(/\bleft\b/i);
   });
 
-  test('the figures read "kcal remaining" and "101 g to go" as the approved frame does', () => {
+  // RE-POINTED (founder ruling, 26 Dec 2026): the grams sit under a "Remaining" heading as "101 g"; "to go" is spoken.
+  test('the figures read "Remaining" and "101 g", and "101 g to go" is spoken', () => {
     const r = at(1, () => <NutritionSummary rollup={{ kcal_total: 1200, protein_g: 79, carbs_g: 120, fat_g: 30 }} targets={TARGETS} />);
-    expect(text(r)).toContain('remaining');
-    expect(text(r)).toContain('101 g to go');
-    expect(text(at(1, () => <NutritionSummary rollup={null} targets={TARGETS} />))).toContain('2,600 | kcal remaining');
+    expect(text(r)).toContain('Remaining');
+    expect(text(r).split(' | ')).toContain('101 g');
+    expect(hosts(r, (n) => n.props.testID === 'summary-pages')[0].props.accessibilityLabel.replace(/\u00a0/g, ' ')).toContain('101 g to go');
+    expect(text(at(1, () => <NutritionSummary rollup={null} targets={TARGETS} />))).toContain('2,600 | kcal | Remaining');
   });
 
   test('past the target the word is still "over" (the ED-safe neutral wording is unchanged)', () => {
@@ -90,7 +92,9 @@ describe('N1: the day panel says remaining and to go, never left', () => {
 
   test('copy guard: the summary source holds no "left" word in its user-facing strings', () => {
     // The words only: comments and `${...}` expressions (a local named `left` is not copy) are stripped first.
-    const code = read('components/food/NutritionSummary.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\$\{[^}]*\}/g, '');
+    const code = read('components/food/NutritionSummary.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\$\{[^}]*\}/g, '')
+      // RE-POINTED (founder ruling, 26 Dec 2026): 'left' is also the Remaining ring's internal key, which is not copy.
+      .replace(/(key: |key === )'left'/g, '$1');
     expect(code).not.toMatch(/['`"][^'`"\n]*\bleft\b[^'`"\n]*['`"]/);
   });
 });

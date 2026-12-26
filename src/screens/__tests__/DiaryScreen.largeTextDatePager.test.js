@@ -15,6 +15,9 @@
  * it always was. Written to fail on `38b3f9cb1`: the date shared a row with the tools control at 2.0x and the
  * glyph was 16 at every scale.
  *
+ * RE-POINTED (founder ruling, 26 Dec 2026): the date row has no calendar glyph at any size, and there is no
+ * "Today" jump button under it. The one row of arrows and date is pinned as before.
+ *
  * Harness (native mocks, whole-module DB mocks) is DiaryScreen.foodLevelUp.test.js's.
  */
 import { create, act } from 'react-test-renderer';
@@ -226,15 +229,16 @@ const lcaDirection = (a, b) => {
 const hostByLabelStart = (tree, start) => tree.root.find(
   (n) => typeof n.type === 'string' && typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(start),
 );
-const dateGlyph = (tree) => hostByLabelStart(tree, 'Today').find((n) => typeof n.type === 'string' && n.props.viewBox === '0 0 24 24');
+const dateGlyphs = (tree) => hostByLabelStart(tree, 'Today').findAll((n) => typeof n.type === 'string' && n.props.viewBox === '0 0 24 24');
 
 // LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
 require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
 
 describe('N7: the date row at large text', () => {
-  test.each([[1.0, 16], [1.29, 21], [2.0, null]])(
-    'at %fx the date and the arrows share one row, and the calendar glyph is %s dp (dropped at large text)',
-    async (scale, glyph) => {
+  // RE-POINTED (founder ruling, 26 Dec 2026): no glyph, and the row says "Today" once.
+  test.each([1.0, 1.29, 2.0])(
+    'at %fx the date and the arrows share one row, with no calendar glyph',
+    async (scale) => {
       dayWith({ today: [] });
       const tree = await mountDiaryAt(scale);
       const date = hostByLabelStart(tree, 'Today');
@@ -242,8 +246,8 @@ describe('N7: the date row at large text', () => {
         expect(lcaDirection(date, hostByLabelStart(tree, l))).toBe('row');
         // The same parent, so one row: the nearest common ancestor is the pager's own row.
       }
-      if (glyph === null) expect(() => dateGlyph(tree)).toThrow();
-      else expect(Number(dateGlyph(tree).props.width)).toBe(glyph);
+      expect(dateGlyphs(tree)).toHaveLength(0);
+      expect(date.findAll((n) => n.type === 'Text').map((n) => [].concat(n.props.children).join(''))).toEqual(['Today']);
     },
   );
 
@@ -277,31 +281,13 @@ describe('N7 (round 2): a day that is not today at 2.0x', () => {
     } finally { Dimensions.get = orig; }
   }
 
-  test('the Today jump is not on the row with the arrows and the date, so the heading word has room', async () => {
-    const tree = await mountYesterdayAt(2.0);
-    const jump = byLabel(tree, 'Jump to today');
-    expect(jump).toHaveLength(1);
-    const host = hostByLabelStart(tree, 'Jump to today');
-    const prev = hostByLabelStart(tree, 'Previous day');
-    // Not a sibling inside the pager row: the nearest common ancestor is the column, not the pager row.
-    const hostParent = (n) => chain(n).slice(1).find((x) => typeof x.type === 'string');
-    expect(hostParent(host)).not.toBe(hostParent(prev));
+  // RE-POINTED (founder ruling, 26 Dec 2026): the Today jump is gone; the arrows and the calendar go back to today.
+  test.each([1.0, 2.0])('at %fx there is no Today button, and the date stays on the row with the arrows', async (scale) => {
+    const tree = await mountYesterdayAt(scale);
+    expect(byLabel(tree, 'Jump to today')).toHaveLength(0);
     for (const l of ['Previous day', 'Next day']) {
       expect(lcaDirection(hostByLabelStart(tree, 'Yesterday'), hostByLabelStart(tree, l))).toBe('row');
     }
-  });
-
-  // RE-POINTED (kit pass on the tab roots): the Today jump is a compact button on the row under the pager (beside the
-  // "Day tools" link) at every text size, so the pager row keeps its three parts only.
-  // RE-POINTED (design audit 2026-12-19, #14): "Day tools" is the Meals heading's link once the meals are on the page,
-  // so the row under the pager carries the Today jump alone; the pager row still keeps its three parts only.
-  // RE-ANCHORED (founder ruling, 26 Dec 2026): there is no Day tools link any more.
-  test('at normal text the Today jump sits on the row under the pager, and nothing else does', async () => {
-    const tree = await mountYesterdayAt(1.0);
-    const host = hostByLabelStart(tree, 'Jump to today');
-    const prev = hostByLabelStart(tree, 'Previous day');
-    const hostParent = (n) => chain(n).slice(1).find((x) => typeof x.type === 'string');
-    expect(hostParent(host)).not.toBe(hostParent(prev));
     expect(tree.root.findAll((n) => String(n.props?.accessibilityLabel ?? '').startsWith('Day tools'))).toHaveLength(0);
   });
 });
