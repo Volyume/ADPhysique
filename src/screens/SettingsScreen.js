@@ -3,6 +3,7 @@ import { View, Platform, StyleSheet } from 'react-native';
 import { appAlert } from '../components/AppAlert';
 import Text from '../components/Text';
 import SearchBar from '../components/SearchBar';
+import AppearanceRow from '../components/AppearanceRow';
 import { ICON_MEANING } from '../lib/iconMeaning';
 import { SettingsPage, SettingRow, SectionHeader, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
 import useAppStore from '../store/useAppStore';
@@ -60,7 +61,7 @@ export default function SettingsScreen({ navigation }) {
       {searching ? (
         results.length > 0 ? (
           <View style={[styles.section, live.section]}>
-            {results.map((entry) => (
+            {results.map((entry) => (entry.id === 'appearance' ? <AppearanceRow key={entry.id} /> : (
               <SettingRow
                 key={entry.id}
                 icon={entry.icon}
@@ -68,7 +69,7 @@ export default function SettingsScreen({ navigation }) {
                 sub={entry.where}
                 onPress={() => { haptics.selection(); openSettingsEntry(navigation, entry); }}
               />
-            ))}
+            )))}
           </View>
         ) : (
           <Text maxFontSizeMultiplier={noResults.maxFontSizeMultiplier} style={[noResults.style, local.none]}>
@@ -76,6 +77,10 @@ export default function SettingsScreen({ navigation }) {
           </Text>
         )
       ) : (<>
+      {/* Founder ruling 26 Dec 2026: Light / Dark is the first row, not buried under Display. */}
+      <View style={[styles.section, live.section]}>
+        <AppearanceRow />
+      </View>
       {/* Stage 2 item 11 (owner answer): six headings, rows exactly as the
           owner's table. Row mapping old -> new is in J2.md. */}
       {/* D231 (app layout rework, batch 5; amends item 11): "Injuries &

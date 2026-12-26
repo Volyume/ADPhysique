@@ -767,10 +767,11 @@ let flatShadows = false;
 // palette. 'system' reads the OS scheme at call time; absent => 'dark'.
 function resolveThemeChoice(prefs, redesign = REDESIGN_ENABLED) {
   // Owner order 18 Dec 2026 (supersedes ruling D1, "light only"): the redesign
-  // has two palettes, Graphite dark by DEFAULT and light when chosen in
-  // Settings. The choice is its own key, `appearance`, so a stale `theme`
-  // ('light', 'system') left on a phone by the pre-redesign app is never read
-  // here and the phone still opens in dark.
+  // has two palettes, Graphite dark and light. The choice is its own key,
+  // `appearance`, so a stale `theme` ('light', 'system') left on a phone by the
+  // pre-redesign app is never read here. No `appearance` reads as dark: that is
+  // the existing person's look. Founder ruling 26 Dec 2026: a NEW install opens
+  // in light, and boot passes that in explicitly (lib/appearance.js).
   if (redesign) return prefs?.appearance === 'light' ? 'light' : 'dark';
   const t = prefs?.theme;
   if (t === 'light') return 'light';

@@ -196,6 +196,7 @@ import { getSupabaseClient } from './src/lib/supabase';
 import { applyAccessibility, resolvedTheme } from './src/styles/theme';
 import { appFonts, installTextDefaults } from './src/styles/fonts';
 import { loadA11yPrefs } from './src/lib/accessibilityPrefs';
+import { resolveAppearance } from './src/lib/appearance';
 import * as Updates from 'expo-updates';
 // CP-10 stage 2 (docs/ux-world-class-audit-2026-07-09/
 // CP-10-restart-free-theming-plan.md, "Stage 2 — Root chrome"): App()'s own
@@ -212,9 +213,13 @@ import useTheme from './src/hooks/useTheme';
 // StyleSheets.
 async function bootstrapAccessibility() {
   const prefs = await loadA11yPrefs();
+  // Founder ruling 26 Dec 2026: a new install opens in Light, everyone who has the app keeps what they see
+  // (lib/appearance.js). The store is seeded here too, so the live theme never shows another palette first.
+  const appearance = await resolveAppearance(prefs);
   // Always apply so the theme (incl. 'system') resolves and resolvedTheme is
-  // set for the chrome below; null prefs resolve to dark (no user changes).
-  applyAccessibility(prefs || {});
+  // set for the chrome below.
+  applyAccessibility({ ...(prefs || {}), appearance });
+  useAppStore.setState((s) => ({ accessibility: { ...s.accessibility, appearance } }));
   // COMP-029: align native surfaces (keyboards, pickers, OS alerts) with the
   // in-app choice. Requires app.json userInterfaceStyle "automatic" + a native
   // rebuild to take effect; harmless before then.

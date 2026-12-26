@@ -16,8 +16,8 @@ import useHideNumbers from '../hooks/useHideNumbers';
 import { HIDE_NUMBERS_COPY, withHideNumbers } from '../lib/hideNumbers';
 import { useToast } from '../components/Toast';
 
-// COMP-029: appearance is a FREE display setting (never Pro-gated). Default
-// Dark; Light is opt-in; Match phone follows the OS scheme.
+// COMP-029: appearance is a FREE display setting (never Pro-gated). These three
+// choices are the pre-redesign `theme`; Match phone follows the OS scheme.
 const THEME_OPTIONS = [
   { value: 'dark', label: 'Dark' },
   { value: 'light', label: 'Light' },
@@ -25,8 +25,8 @@ const THEME_OPTIONS = [
 ];
 
 // Owner order 18 Dec 2026 (supersedes D1, "light only"): the redesign has two
-// palettes, Graphite dark by default and light on choice. It is its own saved
-// key, `appearance`, never the old `theme`.
+// palettes, Graphite dark and light. It is its own saved key, `appearance`,
+// never the old `theme`. Founder ruling 26 Dec 2026: a new install opens in light.
 const APPEARANCE_OPTIONS = [
   { value: 'dark', label: 'Dark' },
   { value: 'light', label: 'Light' },
@@ -121,14 +121,14 @@ export default function SettingsDisplayScreen() {
 
   return (
     <SettingsPage title="Display">
-      {/* Appearance: Dark (the default) or Light. With the redesign on it is the two-option
+      {/* Appearance: Light (a new install) or Dark. With the redesign on it is the two-option
           `appearance` choice; the old three-option `theme` choice is shown only with it off. */}
         <SectionHeader title="Appearance" />
         <View style={[styles.section, live.section]}>
           <View style={local.block}>
             <Text style={[local.sub, liveText.sub]}>
               {REDESIGN_ENABLED
-                ? 'Dark is the Volyume default. Light is easier to read in daylight. Changing it restarts Volyume.'
+                ? 'Light is easier to read in daylight. Dark is easier on the eyes at night. Changing it restarts Volyume.'
                 : 'Dark is the Volyume default. Light is easier to read in daylight. Match phone follows your system setting.'}
             </Text>
             <ChipRow

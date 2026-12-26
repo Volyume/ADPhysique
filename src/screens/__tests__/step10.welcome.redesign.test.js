@@ -31,12 +31,17 @@ jest.mock('expo-haptics', () => ({
 }));
 jest.mock('../../components/welcome/TurningMark', () => (props) => mockStage(props));
 jest.mock('../../components/auth/AuthSheet', () => () => null);
+const mockSetState = jest.fn();
 jest.mock('../../store/useAppStore', () => {
-  const state = { accessibility: { get reduceMotion() { return mockReduceMotion; } } };
+  const state = { user: null, accessibility: { appearance: 'light', get reduceMotion() { return mockReduceMotion; } } };
   const useAppStore = (sel) => (sel ? sel(state) : state);
   useAppStore.getState = () => state;
+  useAppStore.setState = (patch) => mockSetState(patch);
   return { __esModule: true, default: useAppStore };
 });
+const mockReload = jest.fn(() => Promise.resolve());
+jest.mock('expo-updates', () => ({ reloadAsync: () => mockReload() }));
+jest.mock('../../lib/restSound', () => ({ unloadRestBeeps: () => Promise.resolve() }));
 
 const WelcomeScreen = require('../WelcomeScreen').default;
 
@@ -99,6 +104,40 @@ describe('Welcome', () => {
     expect(src).not.toMatch(/sheet == null \? \(/);
     expect(src).toMatch(/pointerEvents=\{sheet != null \? 'none' : 'auto'\}/);
     expect(src).toMatch(/importantForAccessibility=\{sheet != null \? 'no-hide-descendants' : 'auto'\}/);
+  });
+});
+
+// Founder ruling 26 Dec 2026: a new install opens in Light, and Dark is one tap away on the first screen.
+describe('the Light / Dark switch on the first screen', () => {
+  const chip = (r, label) => r.root.find((n) => n.props?.accessibilityLabel === label && n.props.accessibilityRole === 'radio' && typeof n.props.onPress === 'function');
+
+  test('both choices are there with their state, one group named Appearance', () => {
+    const r = mount();
+    expect(chip(r, 'Light appearance')).toBeTruthy();
+    expect(chip(r, 'Dark appearance')).toBeTruthy();
+    expect(r.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'radiogroup' && n.props.accessibilityLabel === 'Appearance')).toHaveLength(1);
+    expect(r.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Light appearance')[0].props.accessibilityState).toMatchObject({ checked: true });
+  });
+
+  test('one tap on Dark saves it on this phone, restarts with no question, and does not create the synced blob', async () => {
+    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+    const { Alert } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert');
+    const r = mount();
+    await act(async () => { await chip(r, 'Dark appearance').props.onPress(); });
+    expect(await AsyncStorage.getItem('@volyume_appearance_device')).toBe('dark');
+    expect(await AsyncStorage.getItem('@volyume_a11y_prefs')).toBeNull();
+    expect(await AsyncStorage.getItem('@volyume_return_to_settings')).toBeNull();
+    expect(mockReload).toHaveBeenCalledTimes(1);
+    expect(alert).not.toHaveBeenCalled();
+    alert.mockRestore();
+  });
+
+  test('tapping the palette already showing does nothing', async () => {
+    mockReload.mockClear();
+    const r = mount();
+    await act(async () => { await chip(r, 'Light appearance').props.onPress(); });
+    expect(mockReload).not.toHaveBeenCalled();
   });
 });
 

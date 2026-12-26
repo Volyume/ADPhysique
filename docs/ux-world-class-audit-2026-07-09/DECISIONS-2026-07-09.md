@@ -13697,3 +13697,12 @@ What came of the coach's own calls.
 9. Archived plans carry when they were trained or created. "To swap" on a plan is judged on the full exercise record (it counted every lift as unknown). A rebuild in week one asks once; mid-block the restart question stays.
 10. Android Back in the exercise picker puts the keyboard away first. Dumbbells carry the dumbbell glyph. A lift's change reads "since first" and is not shown when the latest workout is under 60% of its best.
 11. Progress, founder note: the featured record is the newest personal best (the heaviest of that day where several were set), labelled "Latest personal best" with its date. This reverses D214 lane 3 (PR-8), which featured the heaviest exercise's best and could show one weeks old. The Coach tab's Training row follows. The row says "All records" beside its chevron.
+
+## D328
+
+26 December 2026. Founder ruling: a new install opens in Light, with a visible Light / Dark switch. This reverses the 18 December ruling that Dark is the default.
+
+1. A new install opens in Light. A phone that already has the app keeps what it shows now, including one that never opened the setting. The phone's own install date tells the two apart where nothing is saved; the cut-off date in the code must be the day this ships.
+2. The switch is on the Welcome screen (top right) and is the first row of Settings. Display keeps its own. One tap changes it; the app restarts to apply it, with no question, and Settings comes back to Settings.
+3. Known limits: the launch splash is fixed at build time and stays dark; a choice made on Welcome gives way to an account's own saved choice at the next start.
+4. The recipe sheet (library meals and own recipes) is rebuilt on the kit: figures in a card, ingredients and portions in ruled panels, two equal secondary buttons. Seen on the emulator in Light.

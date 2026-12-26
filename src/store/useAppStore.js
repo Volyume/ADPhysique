@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { A11Y_PREFS_KEY, loadA11yPrefs } from '../lib/accessibilityPrefs';
+import { resolveAppearance } from '../lib/appearance';
 import { USAGE_DATA_CONSENT_KEY, loadPrivacyPrefs, usageDataConsentValue } from '../lib/privacyPrefs';
 import { safeIntInRange } from '../lib/nativeSafe';
 import { clampBarKg } from '../lib/warmupRamp';
@@ -2873,9 +2874,12 @@ const useAppStore = create((rawSet, get, _api, set = profileGuardedSet(rawSet)) 
     reduceMotion: false,          // skips PRCelebration particles, RestTimer pulse, big spring anims
     reduceMotionUserPref: false, // the user's own in-app toggle; Settings reads/writes THIS
     hapticsEnabled: true,  // item 11: own switch, default on; Reduce motion no longer silences haptics
-    // Owner order 18 Dec 2026: the redesign's appearance, 'dark' (Graphite, the default) or 'light'.
+    // Owner order 18 Dec 2026: the redesign's appearance, 'dark' (Graphite) or 'light'.
     // Its own key on purpose: the redesign never reads `theme`, which an older install may hold as
-    // 'light' or 'system'. Absent reads as dark.
+    // 'light' or 'system'.
+    // Founder ruling 26 Dec 2026: a new install opens in Light. This value is only what stands before the boot
+    // read: lib/appearance.js decides it (new install light, everyone else what they already see), and App.js
+    // and loadAccessibility write its answer here.
     appearance: 'dark',
     theme: 'dark',         // COMP-029: 'dark' | 'light' | 'system'. Default dark, no existing user changes
     energyUnit: 'kcal',    // food-UI energy DISPLAY unit: 'kcal' | 'kj'. Display-only (read reactively,
@@ -2906,6 +2910,7 @@ const useAppStore = create((rawSet, get, _api, set = profileGuardedSet(rawSet)) 
   accessibilityLoaded: false,
   loadAccessibility: async () => {
     const parsed = await loadA11yPrefs();
+    const appearance = await resolveAppearance(parsed);
     if (parsed) {
       // AX-09 migration: installs from before the system/user split persisted
       // the user's explicit choice under `reduceMotion` directly (there was
@@ -2917,7 +2922,7 @@ const useAppStore = create((rawSet, get, _api, set = profileGuardedSet(rawSet)) 
       const userPref = parsed.reduceMotionUserPref !== undefined
         ? !!parsed.reduceMotionUserPref
         : !!parsed.reduceMotion;
-      const merged = { ...get().accessibility, ...parsed, reduceMotionUserPref: userPref };
+      const merged = { ...get().accessibility, ...parsed, appearance, reduceMotionUserPref: userPref };
       merged.reduceMotion = !!(get().systemReduceMotion || userPref);
       // Haptics got their own switch after Reduce motion used to silence
       // them. Someone who already had Reduce motion on had no haptics, so
@@ -2930,7 +2935,7 @@ const useAppStore = create((rawSet, get, _api, set = profileGuardedSet(rawSet)) 
         await get().setAccessibilityPref('hapticsEnabled', false);
       }
     } else {
-      set({ accessibilityLoaded: true });
+      set({ accessibility: { ...get().accessibility, appearance }, accessibilityLoaded: true });
     }
   },
   setAccessibilityPref: async (key, value) => {

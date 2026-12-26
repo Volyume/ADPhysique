@@ -59,6 +59,7 @@ import Icon from '../components/Icon';
 import { runExerciseSeedChain } from '../lib/seedExercises';
 import { DB_RESET_COPY, shouldOfferDbReset, runDbResetAndReopen } from '../lib/localDbReset';
 import * as haptics from '../lib/haptics';
+import { takeSettingsReturn } from '../lib/appearance';
 import {
   configureNotificationHandler,
   installNotificationListeners,
@@ -1591,6 +1592,15 @@ export default function RootNavigator() {
     if (held.kind === 'link' && isAlreadyShowing(target, { currentRouteName: current?.name ?? null, currentTabName })) return;
     openTarget(target);
   }, [appReadyForTargets, user?.id]);
+
+  // The Light / Dark switch in Settings restarts Volyume to apply it (founder ruling 26 Dec 2026): this puts the
+  // person back on Settings. One use, and only just after the switch (lib/appearance.js).
+  useEffect(() => {
+    if (!appReadyForTargets) return;
+    takeSettingsReturn().then((back) => {
+      if (back && navigationRef.isReady()) openTarget({ tab: 'ProfileTab', screen: 'Settings' });
+    });
+  }, [appReadyForTargets]);
 
   // E8 (founder decision 2026-07-02): a returning, already-onboarded user is
   // released the moment the bootstrap checks resolve. The old 350ms

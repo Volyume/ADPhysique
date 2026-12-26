@@ -220,7 +220,10 @@ describe('Settings landing and the retired palette options (D1)', () => {
     // LOC-1018 (S1): the approved wording, less the retired parts (appearance,
     // contrast, colour-blind palette); text size, motion and haptics are still on the screen.
     expect(all).toContain('Text size, motion and haptics');
-    expect(all).not.toMatch(/Appearance|contrast|colour-blind/i);
+    // Founder ruling 26 Dec 2026: Settings opens with its own Appearance row (Light / Dark). It is the one place
+    // the word may stand on this screen; the Display row and everything else still name no retired option.
+    expect(all).toContain('Appearance | Volyume restarts to apply it | Light | Dark');
+    expect(all.replace('Appearance | Volyume restarts to apply it | Light | Dark', '')).not.toMatch(/Appearance|contrast|colour-blind/i);
   });
 
   test('flag off: the Display row reads as it always did', () => {

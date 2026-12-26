@@ -551,3 +551,7 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 470. Exercise picker, keyboard up, Android Back. Expect: keyboard goes, picker stays. Equipment list: Dumbbells shows a dumbbell.
 471. Lifts list. Expect: "+12% since first"; no figure where the latest workout was far lighter than the best.
 472. Progress with several recent records. Expect: "Latest personal best" names the newest with its date, and the row says "All records".
+473. Fresh install. Expect: Light. A phone that already had the app: what it showed before.
+474. Welcome screen. Expect: a Light / Dark switch top right; one tap changes the look after a short restart and returns to Welcome.
+475. Settings. Expect: Appearance is the first row; one tap changes the look and returns to Settings. Search "dark" finds it.
+476. Open a library meal from food search. Expect: calories and macros in a card, ingredients in a ruled panel, Portions as one row, "Save recipe" and "Close" equal under "Add to Meal 1".

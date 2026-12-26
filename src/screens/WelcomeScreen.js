@@ -8,6 +8,7 @@ import WelcomeOpening, { FromLine, Rise } from '../components/welcome/WelcomeOpe
 import PillarSquares from '../components/welcome/PillarSquares';
 import { CLOCK } from '../lib/welcomeOpening';
 import Button from '../components/Button';
+import AppearanceSwitch from '../components/AppearanceSwitch';
 import { designRole } from '../styles/designRole';
 import AuthSheet from '../components/auth/AuthSheet';
 
@@ -56,6 +57,10 @@ export default function WelcomeScreen({ navigation, route }) {
   const free_ = designRole('detail', t.colors.textMuted);
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+      {/* Founder ruling 26 Dec 2026: Light on a new install, and Dark one tap away, quiet in the top corner. */}
+      <View style={[styles.appearance, { paddingHorizontal: t.screenPadding }]}>
+        <AppearanceSwitch />
+      </View>
       <ScrollView contentContainerStyle={[styles.designPage, { paddingHorizontal: t.screenPadding }]} showsVerticalScrollIndicator={false}>
         <WelcomeOpening paused={sheet != null}>
           <View style={styles.designWords}>
@@ -108,6 +113,7 @@ export default function WelcomeScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
+  appearance: { alignItems: 'flex-end', paddingTop: spacing.sm },
   designPage: { flexGrow: 1, paddingTop: spacing.md, paddingBottom: spacing.md },
   designWords: { gap: spacing.lg, paddingBottom: spacing.lg },
   designHidden: { opacity: 0 },

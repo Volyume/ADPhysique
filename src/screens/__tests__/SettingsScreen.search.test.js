@@ -30,10 +30,11 @@ jest.mock('../../components/SettingsPrimitives', () => {
   return {
     SettingsPage: ({ children }) => React.createElement(View, null, children),
     SectionHeader: ({ title }) => React.createElement(Text, { accessibilityRole: 'header' }, title),
-    SettingRow: ({ label, sub, onPress }) => React.createElement(
+    SettingRow: ({ label, sub, onPress, rightElement }) => React.createElement(
       Pressable,
       { accessibilityRole: 'button', accessibilityLabel: label, accessibilityHint: sub, onPress },
       React.createElement(Text, null, label),
+      rightElement,
     ),
     settingsStyles: { section: {} },
     useSettingsStyles: () => ({ section: {} }),
@@ -132,6 +133,29 @@ describe('the search field on the Settings home', () => {
   });
 });
 
+// Founder ruling 26 Dec 2026: Appearance is the first row of Settings, with Light / Dark on it.
+describe('the Appearance row', () => {
+  const chips = (tree) => tree.root
+    .findAll((n) => typeof n.type === 'string' && n.props?.accessibilityRole === 'radio')
+    .map((n) => n.props.accessibilityLabel);
+  const firstRow = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && n.props?.accessibilityRole === 'button' && n.props.accessibilityLabel !== 'Clear search')[0];
+
+  test('it is the first row, before the first heading, and carries both choices', () => {
+    const { tree } = mount();
+    expect(firstRow(tree).props.accessibilityLabel).toBe('Appearance');
+    expect(chips(tree)).toEqual(['Light appearance', 'Dark appearance']);
+    const src = read('screens/SettingsScreen.js');
+    expect(src.indexOf('<AppearanceRow />')).toBeLessThan(src.indexOf('<SectionHeader title="Training"'));
+  });
+
+  test.each(['dark', 'light', 'dark mode', 'appearance', 'theme'])('searching "%s" shows the row with its switch first', (query) => {
+    const { tree } = mount();
+    type(tree, query);
+    expect(firstRow(tree).props.accessibilityLabel).toBe('Appearance');
+    expect(chips(tree)).toEqual(['Light appearance', 'Dark appearance']);
+  });
+});
+
 describe('searchSettings, the index behind the field', () => {
   const first = (q) => searchSettings(q)[0]?.route;
 
@@ -203,7 +227,6 @@ describe('searchSettings, the index behind the field', () => {
     const { navigateCrossTab } = require('../../navigation/navigateCrossTab');
     for (const [query, label, route] of [
       ['calorie target', 'Nutrition targets', 'NutritionTargets'],
-      ['dark mode', 'Dark or light mode', 'SettingsDisplay'],
     ]) {
       const { tree, navigation } = mount();
       type(tree, query);
@@ -211,6 +234,10 @@ describe('searchSettings, the index behind the field', () => {
       act(() => { row.props.onPress(); });
       expect(navigation.navigate.mock.calls[0][0]).toBe(route);
     }
+    // Founder ruling 26 Dec 2026: "dark mode" no longer sends anyone to Display, the result is the switch itself.
+    const found = mount();
+    type(found.tree, 'dark mode');
+    expect(found.tree.root.findAll((n) => typeof n.type === 'string' && n.props?.accessibilityLabel === 'Dark appearance')).toHaveLength(1);
     for (const [query, label] of [['meals per day', 'Meals per day and meal names'], ['water target', 'Water target']]) {
       const { tree, navigation } = mount();
       type(tree, query);

@@ -75,7 +75,7 @@ export const SETTINGS_SEARCH_INDEX = [
 
   // Display and units
   { id: 'display', label: 'Display', words: 'screen appearance accessibility', route: 'SettingsDisplay', where: 'Settings', icon: 'contrast-outline' },
-  { id: 'appearance', label: 'Dark or light mode', words: 'dark mode light mode theme appearance colours colors night', route: 'SettingsDisplay', where: 'Display', icon: 'contrast-outline' },
+  { id: 'appearance', label: 'Appearance: dark or light mode', words: 'theme colours colors night', route: 'SettingsDisplay', where: 'Settings', icon: 'contrast-outline' },
   { id: 'text-size', label: 'Text size', words: 'larger text font bigger accessibility', route: 'SettingsDisplay', where: 'Display', icon: 'text-outline' },
   { id: 'reduce-motion', label: 'Reduce motion', words: 'animation animations movement', route: 'SettingsDisplay', where: 'Display', icon: 'pause-circle-outline' },
   { id: 'haptics', label: 'Haptics', words: 'vibration vibrate buzz', route: 'SettingsDisplay', where: 'Display', icon: 'phone-portrait-outline' },
