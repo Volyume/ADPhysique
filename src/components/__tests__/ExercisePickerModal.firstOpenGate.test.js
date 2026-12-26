@@ -80,6 +80,7 @@ describe('ExercisePickerModal first-open native-race gate', () => {
   });
 
   test('the showBrowseFilters chip block is gated on modalShown too', () => {
-    expect(source).toMatch(/\{modalShown && showBrowseFilters \? \(/);
+    // Re-pinned 26 Dec 2026: the block is now the applied filters (the choices moved to the Filters page); the gate stays.
+    expect(source).toMatch(/\{modalShown && showBrowseFilters && filtersApplied \? \(/);
   });
 });

@@ -17,14 +17,21 @@ const path = require('path');
 const SRC = fs.readFileSync(path.join(__dirname, '../ExercisePickerModal.js'), 'utf8');
 
 describe('ExercisePickerModal filter rows keep their own height', () => {
-  it('the filter row style neither grows nor shrinks', () => {
-    expect(SRC).toMatch(/filterScroll: \{ flexGrow: 0, flexShrink: 0 \}/);
+  // RE-PINNED 26 Dec 2026 (founder: the two chip rows ran off the side of the screen; a filter menu is better than
+  // filters jammed on the screen). The rows are gone, so nothing sideways-scrolling can take the list's height again:
+  // every choice is on the Filters page, wrapped so all of it is in view.
+  it('no sideways-scrolling filter row sits above the list', () => {
+    expect(SRC).not.toMatch(/<ScrollView\s+horizontal/);
+    expect(SRC).not.toContain('styles.filterScroll');
   });
 
-  it('both browse filter ScrollViews use it', () => {
-    const blocks = SRC.match(/<ScrollView\s+horizontal[\s\S]*?>\s*\{PICKER_(MUSCLES|EQUIPMENT)/g) || [];
-    expect(blocks).toHaveLength(2);
-    blocks.forEach((b) => expect(b).toMatch(/style=\{styles\.filterScroll\}/));
+  it('every muscle and equipment choice is on the Filters page, wrapped', () => {
+    const page = SRC.slice(SRC.indexOf(') : showFilters ? ('), SRC.indexOf('styles.filtersFoot'));
+    expect(page).toContain('<ModalHeader title="Filters"');
+    expect(page.match(/<View style=\{styles\.chipRow\}/g) || []).toHaveLength(2);
+    expect(page).toContain('{PICKER_MUSCLES.map(');
+    expect(page).toContain('{PICKER_EQUIPMENT.map(');
+    expect(SRC).toMatch(/chipRow: \{ flexDirection: 'row', flexWrap: 'wrap'/);
   });
 
   // RE-PINNED 24 Dec 2026: the same exercises were shown twice, as a rail of chips and as the list's first section. The

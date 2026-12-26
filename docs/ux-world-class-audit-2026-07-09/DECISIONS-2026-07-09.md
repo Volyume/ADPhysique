@@ -13757,3 +13757,11 @@ Open, not changed: the coach counts a "full day" from three meal slots, which a 
 8. Nothing in the database schema changed: the choice is kept in the recovery week's existing notes.
 
 Open: taking recovery early on one of the founder's authored plans can leave that plan's own last week described as recovery by some readers; the PDF coach report keeps a decision's original wording until it is opened again after a choice.
+
+## D333
+
+26 December 2026. Founder, from his own phone: the exercise picker's two rows of muscle and equipment chips ran off the side of the screen, and "having a filter menu is better than the filters all being jammed on the screen". Two rivals' pickers, from the earlier walk's screenshots, both keep the choices off the list: one opens a list from a button for each filter, the other opens one filter page from the header.
+
+1. The two chip rows are removed from the picker. The app's existing filter pattern (the Community people list) is used as it is: a bare filter glyph in the header, filled when a filter is applied, opening a Filters page with a heading and wrapped chips for Muscle and for Equipment, then Clear all and Show results.
+2. What is applied shows above the list as chips, each taking its own filter off. "Your equipment" is one of them when it applies, and is the first Equipment choice on the page.
+3. Swap mode is unchanged: search and select, no filter glyph.

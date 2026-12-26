@@ -334,11 +334,18 @@ describe('P-1 add mode picks several exercises in one visit', () => {
   test('a muscle filter keeps the ticks, and clearing it shows the row still ticked', async () => {
     await mount({ onClose: jest.fn(), onSelect: jest.fn(), onSelectMany: jest.fn(), saveLabel: 'Add to workout' });
     await tap('Alpha Squat');
-    const chip = () => host((p) => p.accessibilityLabel === 'Filter by Chest' && typeof p.onPress === 'function')[0];
-    await act(async () => { chip().props.onPress(); });
+    // Re-pinned 26 Dec 2026: the choices are on the Filters page, opened from the header; an applied filter comes off
+    // from its own chip above the list.
+    const press = async (label) => {
+      const node = host((p) => p.accessibilityLabel === label && typeof p.onPress === 'function')[0];
+      await act(async () => { node.props.onPress(); });
+    };
+    await press('Filters');
+    await press('Filter by Chest');
+    await press('Show results');
     expect(list().props.data.map((d) => d.name).filter(Boolean)).toEqual(['Bravo Press']);
     expect(addButton().props.accessibilityLabel).toBe('Add 1 exercise');
-    await act(async () => { chip().props.onPress(); });
+    await press('Remove filter: Chest');
     expect(rowFor('Alpha Squat').state).toMatchObject({ checked: true });
   });
 

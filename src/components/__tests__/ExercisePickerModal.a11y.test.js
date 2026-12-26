@@ -32,7 +32,9 @@ describe('ExercisePickerModal accessibility labels', () => {
     // "exercise picker first-open fix"), which additionally gates this
     // block on `modalShown` -- the showBrowseFilters half of the condition
     // is unchanged, so this still pins swap mode staying search-and-select.
-    expect(source).toContain('modalShown && showBrowseFilters ? (');
+    // Re-pinned 26 Dec 2026: filters open from the header glyph, which swap mode does not show.
+    expect(source).toContain('modalShown && showBrowseFilters && filtersApplied ? (');
+    expect(source).toMatch(/\{showBrowseFilters \? \(\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*<HeaderGlyph/);
     expect(source).toContain('Swap mode stays');
     expect(source).toContain('ListFooterComponent={!isSwapAction ? (');
     expect(source).toContain("isSwapAction ? 'No swaps found. '");
