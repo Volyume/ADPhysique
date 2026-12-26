@@ -1,6 +1,6 @@
 # Community Rules: Volyume Community
 
-**In-app rules text, version 4.** Shown on the Join screen before a
+**In-app rules text, updated 25 December 2026.** Shown on the Join screen before a
 profile is created, and reachable any time from Community settings and
 from the Community Rules screen. Written in Volyume's house voice: calm,
 plain, no shame, no guilt, no clipped commands.
@@ -22,9 +22,11 @@ reporting/blocking copy are rewritten accordingly. The in-app
 document; that code change is for the screens lane to make, not this
 update.
 
-Version 4 (2026-12-25) names the profile photo, that a report on someone
-covers it, and that a moderator can remove it. The server requires it from
-`supabase/migrate_218_community_rules_version_4.sql`.
+The text of 2026-12-25 names the profile photo, that a report on someone
+covers it, and that a moderator can remove it. A change to the rules never
+stops anyone using Community (founder ruling 2026-12-26): the version number
+stays at 3 in the app and on the server (`supabase/migrate_220_community_rules_version_3.sql`),
+so nobody is asked to accept the rules twice.
 
 ---
 
@@ -108,9 +110,8 @@ rather raise directly: **support@volyume.app**.
 
 ## Rules version
 
-Community rules version **4**, published **25 December 2026**. Any future
-change to these rules is a new version, and you will be asked to accept it
-before you can keep using Community.
+Community rules, updated **25 December 2026**. If these rules change, the
+new text is shown here.
 
 ---
 
@@ -221,10 +222,8 @@ export const COMMUNITY_RULES_TEXT = {
   version: {
     number: COMMUNITY_RULES_VERSION,
     publishedDate: '2026-12-25',
-    label: 'Community rules version 4, published 25 December 2026.',
-    changeNote:
-      'Any future change to these rules is a new version, and you will ' +
-      'be asked to accept it before you can keep using Community.',
+    label: 'Community rules, updated 25 December 2026.',
+    changeNote: 'If these rules change, the new text is shown here.',
   },
 };
 ```

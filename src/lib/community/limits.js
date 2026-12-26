@@ -31,11 +31,16 @@
  * reporting/blocking copy no longer mention programmes. Same re-consent
  * mechanism as version 2, now gating on "accepted version < 3".
  *
- * Version 4 (2026-12-25): the text names the profile photo, that a report on
- * someone covers it, and that a moderator can remove it. The server follows in
- * migrate_218, after a build with this number is out.
+ * 2026-12-25: the text names the profile photo, that a report on someone
+ * covers it, and that a moderator can remove it.
+ *
+ * 2026-12-26 (founder ruling): a change to the rules never stops anyone using
+ * Community. The number stays at 3, the one every member has accepted, so
+ * nobody is asked to accept the rules twice; they are accepted once, on
+ * joining. Do not raise this number for a wording change. The server agrees
+ * from migrate_220.
  */
-export const COMMUNITY_RULES_VERSION = 4;
+export const COMMUNITY_RULES_VERSION = 3;
 
 /**
  * SD-10: a dimension (style, gym, area) is surfaced on the

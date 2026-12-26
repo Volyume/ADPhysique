@@ -155,13 +155,13 @@ describe('Part 1: migrate_170 lines 2597-2902 plus the marked changes only', () 
   });
 });
 
-describe('Part 2: the rules version is 3 again (the client is on 4 since migrate_218)', () => {
+describe('Part 2: the rules version is 3 again (and the client is on 3: migrate_220 undid 218)', () => {
   test('SELECT 3 on the pinned search_path, IMMUTABLE, SECURITY DEFINER', () => {
     expect(RULES).toContain('SELECT 3;');
     expect(RULES).toMatch(/\nIMMUTABLE\n/);
     expect(RULES).toMatch(/SECURITY DEFINER/);
     expect(RULES).toMatch(/SET search_path = public, pg_temp/);
-    expect(COMMUNITY_RULES_VERSION).toBe(4);
+    expect(COMMUNITY_RULES_VERSION).toBe(3);
   });
 });
 

@@ -13774,3 +13774,9 @@ Open: taking recovery early on one of the founder's authored plans can leave tha
 4. The `delete-account` function is redeployed from main with sign-in checking on. It now removes a member's profile photo file.
 5. The hosted privacy pages lacked the profile photo wording the app's own policy carries. The four copies now match the app: the profile photo paragraph, set counts per exercise, automatic posts only after the switch is on, and leaving deletes the photo. Published to volyume.app.
 Open: the founder's review of the risk ratings in the two Community assessments (D325 item 4).
+
+## D335
+26 Dec 2026. A change to the Community rules never stops anyone using Community (founder: "Why is this a thing and a blocker it's just more obstacles and issues for users stop this shit"; "I keep telling you stop with the friction").
+1. Nobody is asked to accept the Community rules a second time. The rules are accepted once, on joining. The version number stays at 3, the one every member has accepted, in the app and on the server (migration 220, applied, undoes 218). Do not raise it for a wording change.
+2. The rules screen no longer says a change is a new version to accept before carrying on. It reads "Community rules, updated 25 December 2026." and "If these rules change, the new text is shown here."
+3. Replaces the re-acceptance promise of versions 2 to 4, and D334 item 3.

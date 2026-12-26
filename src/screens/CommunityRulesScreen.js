@@ -141,10 +141,8 @@ export const COMMUNITY_RULES_TEXT = {
   version: {
     number: COMMUNITY_RULES_VERSION,
     publishedDate: '2026-12-25',
-    label: 'Community rules version 4, published 25 December 2026.',
-    changeNote:
-      'Any future change to these rules is a new version, and you will '
-      + 'be asked to accept it before you can keep using Community.',
+    label: 'Community rules, updated 25 December 2026.',
+    changeNote: 'If these rules change, the new text is shown here.',
   },
 };
 

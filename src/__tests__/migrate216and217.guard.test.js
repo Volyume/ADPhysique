@@ -238,14 +238,24 @@ describe('216: your own posts are in the Everyone feed, and nobody else gains an
   });
 });
 
-describe('218: the changed rules are a new version', () => {
-  test('the server asks for the version this build carries, and shows', () => {
-    expect(body(M218, '_community_rules_version')).toContain(`SELECT ${COMMUNITY_RULES_VERSION};`);
-    expect(addedLines(body(migration(175), '_community_rules_version').replace('SELECT 3;', 'SELECT 4;'), body(M218, '_community_rules_version')))
+// Founder ruling 2026-12-26: a change to the rules never stops anyone using
+// Community. migrate_220 undoes 218, and the app stays on the version every
+// member has accepted, so nobody is asked to accept the rules twice.
+describe('220: changed rules are not accepted a second time', () => {
+  const M220 = read('supabase/migrate_220_community_rules_version_3.sql');
+  test('the server and the app agree on 3, and 220 is 175s function again', () => {
+    expect(COMMUNITY_RULES_VERSION).toBe(3);
+    expect(body(M220, '_community_rules_version')).toContain(`SELECT ${COMMUNITY_RULES_VERSION};`);
+    expect(addedLines(body(migration(175), '_community_rules_version'), body(M220, '_community_rules_version')))
       .toEqual({ added: [], missing: [] });
-    const label = `Community rules version ${COMMUNITY_RULES_VERSION}, published 25 December 2026.`;
-    expect(read('src/screens/CommunityRulesScreen.js')).toContain(label);
-    expect(read('docs/community-safety/COMMUNITY-RULES.md')).toContain(label);
+    expect(M220).toContain('Applied remotely: YES, 2026-12-26');
+  });
+  test('the rules screen does not promise a second acceptance', () => {
+    const label = 'Community rules, updated 25 December 2026.';
+    for (const f of ['src/screens/CommunityRulesScreen.js', 'docs/community-safety/COMMUNITY-RULES.md']) {
+      expect(read(f)).toContain(label);
+      expect(read(f)).not.toMatch(/asked to accept it/);
+    }
   });
 });
 
