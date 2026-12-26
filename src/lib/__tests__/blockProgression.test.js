@@ -14,7 +14,7 @@
 import {
   SESSION_STATE, resolveWeekSessions, nextOutstandingSession,
   weekProgressionResolved, executionSummary, isResolved, isPerformedInFull,
-  requiredSessions, sessionDisplayName, skipConfirmation, endEarlyConfirmation,
+  requiredSessions, sessionDisplayName, skipConfirmation, endEarlyConfirmation, recoveryFollows,
   RESOLUTION_PRECEDENCE, precedenceFor, pickCurrentResolution,
   compareSessionResolutionVersions,
 } from '../blockProgression';
@@ -469,5 +469,30 @@ describe('CONFIRMATION COPY', () => {
         expect(s).not.toMatch(/should|must|fail|excuse|commit/i);
       }
     }
+  });
+});
+
+describe('recoveryFollows: the recovery week is promised only when it is next', () => {
+  const at = (activeWeekIndex, over = {}) => ({
+    recoveryWeek: 6, activeWeekIndex, activeWeekId: `w${activeWeekIndex}`,
+    sessions: [{ routineId: 'push', state: 'outstanding' }, { routineId: 'pull', state: 'completed' }], ...over,
+  });
+  const push = { routineId: 'push', weekId: 'w5' };
+  test('the last session of week 1 of 6 is followed by week 2, that of week 5 by the recovery week', () => {
+    expect(recoveryFollows(at(1), { routineId: 'push', weekId: 'w1' })).toBe(false);
+    expect(recoveryFollows(at(5), push)).toBe(true);
+    expect(recoveryFollows(at(6), { routineId: 'push', weekId: 'w6' })).toBe(false);
+  });
+  test('never while another session is still to do, for another week, or with nothing known', () => {
+    expect(recoveryFollows(at(5, { sessions: [...at(5).sessions, { routineId: 'legs', state: 'outstanding' }] }), push)).toBe(false);
+    expect(recoveryFollows(at(5), { ...push, weekId: 'w4' })).toBe(false);
+    expect(recoveryFollows(at(5), { routineId: 'other' })).toBe(false);
+    expect(recoveryFollows(at(5, { recoveryWeek: null }), push)).toBe(false);
+    expect(recoveryFollows(null, push)).toBe(false);
+  });
+  test('the finish question and the skip question both ask it', () => {
+    const read = (f) => require('fs').readFileSync(require('path').join(__dirname, '../../screens', f), 'utf8');
+    expect(read('ActiveWorkoutScreen.js')).toContain('const recoveryNext = recoveryFollows(programmePosition, {');
+    expect(read('HomeScreen.js')).toContain('const recoveryNext = recoveryFollows(position, {');
   });
 });

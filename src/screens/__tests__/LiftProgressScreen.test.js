@@ -455,7 +455,9 @@ describe('LiftProgressScreen — design-system census (LOC-868, replaces the R2 
 
   test('the headline readout is the numeral role (tabular figures), drawn through SetLockup', () => {
     expect(LIFT_PROGRESS_SOURCE).toMatch(/designRole\('value'/);
-    expect(LIFT_PROGRESS_SOURCE).toMatch(/<SetLockup weight=\{headlineMetric === 'volume'/);
+    // The series is already whole in the unit it is read in (wholeTotalKg): rounding it here again would drift a pound.
+    expect(LIFT_PROGRESS_SOURCE).toMatch(/<SetLockup weight=\{headlineValue\} units=\{units\}/);
+    expect(LIFT_PROGRESS_SOURCE).toMatch(/buildExerciseMetricSeries\([^;]*, units\)\)/);
   });
 });
 
@@ -962,5 +964,13 @@ describe('strengthRowSub (pure; the rule the profile\'s liftBaselineSub carried,
   test('a distance never goes negative and an unknown best e1RM names no distance', () => {
     expect(strengthRowSub({ level, bestE1rm: 150, units: 'kg', withheld: true })).toBe('0\u00a0kg to Advanced');
     expect(strengthRowSub({ level, bestE1rm: null, units: 'kg', withheld: true })).toBeNull();
+  });
+});
+
+describe('Hide numbers keeps the next level (D324 item 5: gym weights stay)', () => {
+  test('the next-level line is withheld by the safety state only, never by Hide numbers', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'LiftProgressScreen.js'), 'utf8');
+    expect(src).toContain('withheld={withholdStanding || hideNumbers}');
+    expect(src).toContain('nextWithheld={withholdStanding}');
   });
 });

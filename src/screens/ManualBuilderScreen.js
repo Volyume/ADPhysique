@@ -30,6 +30,7 @@ import { colors, fontSize, spacing, radius, hitSlop, redesignTokens } from '../s
 import { roleText } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
+import { saveBuilderDraft, loadBuilderDraft, clearBuilderDraft } from '../lib/planBuilderDraft';
 import {
   createProgramme, createRoutine, addExerciseToRoutine,
   activatePlanWithBlock, uid, getProgrammeById, getRoutinesForPlan,
@@ -301,7 +302,25 @@ function TargetStepper({
   min,
   max,
   step = 1,
+  // Sets and reps can be typed: tap the figure. `lowest`/`highest` are the limits a typed figure is held to.
+  typed = false,
+  lowest = min,
+  highest = max,
 }) {
+  const [text, setText] = useState(null);
+  const editing = text !== null;
+  // Each keystroke that already reads as an allowed figure is kept at once, so Save never loses one still in the box.
+  function type(next) {
+    const digits = next.replace(/[^0-9]/g, '');
+    setText(digits);
+    const n = Number(digits);
+    if (digits && n >= lowest && n <= highest) onChange(n);
+  }
+  function finish() {
+    const n = Number(text);
+    if (text && Number.isFinite(n)) onChange(Math.max(lowest, Math.min(highest, n)));
+    setText(null);
+  }
   return (
     <View style={styles.controlGroup}>
       {/* One line only: a two-word label (Reps min/Reps max) must not wrap
@@ -322,6 +341,25 @@ function TargetStepper({
         valueLabel={valueLabel}
         decreaseLabel={decreaseLabel}
         increaseLabel={increaseLabel}
+        onValuePress={typed && !editing ? () => setText(String(value)) : undefined}
+        valuePressLabel={typed ? `Type a number. ${valueLabel}` : undefined}
+        centreStyle={typed ? styles.typedSlot : undefined}
+        centre={editing ? (
+          <TextField
+            accessibilityLabel={`Type a number. ${valueLabel}`}
+            containerStyle={styles.typedField}
+            inputStyle={styles.typedInput}
+            value={text}
+            onChangeText={type}
+            onBlur={finish}
+            onSubmitEditing={finish}
+            keyboardType="number-pad"
+            returnKeyType="done"
+            maxLength={2}
+            autoFocus
+            selectTextOnFocus
+          />
+        ) : null}
       />
     </View>
   );
@@ -450,6 +488,44 @@ export default function ManualBuilderScreen({ navigation, route }) {
   // the removal is dispatched in the same tick.
   const savedAndLeavingRef = useRef(false);
 
+  // A new plan under way is kept on the phone (lib/planBuilderDraft), so a closed app loses nothing. Offered back
+  // once on opening; cleared when saved or discarded. An edit of a saved plan is never drafted.
+  const draftDoneRef = useRef(false);
+  const offeredRef = useRef(false);
+  useEffect(() => {
+    if (isEditMode || offeredRef.current || !user?.id) return undefined;
+    offeredRef.current = true;
+    let cancelled = false;
+    loadBuilderDraft(user.id).then((draft) => {
+      if (cancelled || !draft) return;
+      const what = draft.name.trim() ? `"${draft.name.trim()}"` : 'A plan';
+      appAlert('Carry on with your plan?', `${what} was not saved. It has ${draft.exerciseCount} ${plural(draft.exerciseCount, 'exercise')}.`, [
+        { text: 'Discard', style: 'destructive', onPress: () => { clearBuilderDraft(user.id); } },
+        {
+          text: 'Carry on',
+          onPress: () => {
+            setPlanName(draft.name);
+            setEditableName(draft.name);
+            if (draft.goal) setGoal(draft.goal);
+            setDaysPerWeek(draft.days.length);
+            setDayList(draft.days);
+            setPage(2);
+          },
+        },
+      ]);
+    });
+    return () => { cancelled = true; };
+  }, [isEditMode, user?.id]);
+  useEffect(() => {
+    if (isEditMode || page !== 2 || draftDoneRef.current) return;
+    saveBuilderDraft(user?.id, { name: editablePlanName, goal: selectedGoal, days });
+  }, [isEditMode, page, editablePlanName, selectedGoal, days, user?.id]);
+  // The plan is saved for real: the draft has done its job.
+  function dropDraft() {
+    draftDoneRef.current = true;
+    clearBuilderDraft(user?.id);
+  }
+
   // D139: hardware back / header back / swipe-back off page 2 with unsaved
   // exercises must ask before discarding them. Nothing has been written yet
   // at this point (the programme row is created by ensureProgramme on Save,
@@ -471,11 +547,11 @@ export default function ManualBuilderScreen({ navigation, route }) {
       e.preventDefault();
       appAlert('Discard this plan?', 'The workouts you added here will not be saved.', [
         { text: 'Keep editing', style: 'cancel' },
-        { text: 'Discard', style: 'destructive', onPress: () => navigation.dispatch(e.data.action) },
+        { text: 'Discard', style: 'destructive', onPress: () => { clearBuilderDraft(user?.id); navigation.dispatch(e.data.action); } },
       ]);
     });
     return unsub;
-  }, [navigation, isEditMode, page, days]);
+  }, [navigation, isEditMode, page, days, user?.id]);
 
   // An edited plan asks too, once something in it has really changed: it used to be left without a word, edits and all.
   const { allowLeave } = useUnsavedChangesGuard(
@@ -1067,6 +1143,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
       const pid = await ensureProgramme();
       await updateProgrammeName(pid, finalName);
       await persistDays(pid);
+      dropDraft();
       await activatePlanWithBlock(user.id, pid, finalName);
       track(user.id, 'manual_plan_saved', { activated: true })?.catch?.(() => {});
       setSavedPlanName(finalName);
@@ -1090,6 +1167,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
       const pid = await ensureProgramme();
       await updateProgrammeName(pid, editablePlanName.trim() || 'My Plan');
       await persistDays(pid);
+      dropDraft();
       track(user.id, 'manual_plan_saved', { activated: false })?.catch?.(() => {});
       // A5 (certification 2026-09-05): this was navigate('PlansTab'), the tab
       // this screen already lives in. The action bubbled to the tab navigator,
@@ -1493,6 +1571,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
                           {!isCircuit && (
                             <TargetStepper
                               label="Sets"
+                              typed
                               value={ex.sets}
                               displayValue={ex.sets}
                               valueLabel={`${ex.sets} ${plural(ex.sets, 'set')}`}
@@ -1505,6 +1584,8 @@ export default function ManualBuilderScreen({ navigation, route }) {
                           )}
                           <TargetStepper
                             label="Reps min"
+                            typed
+                            highest={ex.repsMax}
                             value={ex.repsMin}
                             displayValue={ex.repsMin}
                             valueLabel={`${ex.repsMin} minimum reps`}
@@ -1516,6 +1597,8 @@ export default function ManualBuilderScreen({ navigation, route }) {
                           />
                           <TargetStepper
                             label="Reps max"
+                            typed
+                            lowest={ex.repsMin}
                             value={ex.repsMax}
                             displayValue={ex.repsMax}
                             valueLabel={`${ex.repsMax} maximum reps`}
@@ -1906,6 +1989,9 @@ const styles = StyleSheet.create({
   controlLabel: {
     textAlign: 'center',
   },
+  typedSlot: { flex: 0, minWidth: 48 },
+  typedField: { gap: 0, width: 48 },
+  typedInput: { textAlign: 'center', paddingHorizontal: 0 },
   addExerciseAction: {
     flexDirection: 'row',
     alignItems: 'center',

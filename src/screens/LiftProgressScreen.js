@@ -286,7 +286,7 @@ export default function LiftProgressScreen({ navigation, route }) {
           return id != null && id !== (s.exerciseId ?? s.exercise_id) ? { ...s, exerciseId: id } : s;
         })
         : sets;
-      setMetricSeries(buildExerciseMetricSeries(resolvedSets, typeById, lookup?.loadSemanticsById ?? null));
+      setMetricSeries(buildExerciseMetricSeries(resolvedSets, typeById, lookup?.loadSemanticsById ?? null, units));
       const exerciseTypeById = Object.fromEntries(typeById);
       // D107-2: per-hand sets count x2 in weekly load, assistance excluded.
       const loadSemanticsById = buildLoadSemanticsById(exercises);
@@ -715,7 +715,7 @@ function LiftRow({
         <View style={styles.rowValue}>
           {headlineMeta.isWeight
             ? (Number(headlineValue) > 0
-              ? <SetLockup weight={headlineMetric === 'volume' ? Math.round(headlineValue) : headlineValue} units={units} style={valueStyle} />
+              ? <SetLockup weight={headlineValue} units={units} style={valueStyle} />
               : <Type role="value">{kg(0, { units })}</Type>)
             : <Type role="value">{headlineValue}</Type>}
           {showBadge ? (

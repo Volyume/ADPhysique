@@ -224,6 +224,19 @@ export function decisionNumbersLine(decision, { suppressed = true, energyUnit = 
 }
 
 /**
+ * The numbers line of a review from an EARLIER week, said as that review's, with its date: under a later week
+ * that holds, "Calorie target -100 kcal" alone read as an instruction still to follow. Null without a line.
+ * @param {string|null} line decisionNumbersLine's result
+ * @param {{ createdAt?: number }|null} decision
+ * @param {number} [now] epoch ms, injectable for tests
+ */
+export function pastReviewLine(line, decision, now = Date.now()) {
+  if (!line) return null;
+  const date = reviewDateLabel(decision?.createdAt, now);
+  return date ? `At your ${date} review: ${line}` : `At an earlier review: ${line}`;
+}
+
+/**
  * The decision as its own screen draws it. A light step up on a plan that climbs by itself is that climb, and a step
  * up is not made into a recovery week: in both the decision screen says next week stays as planned and draws no Apply,
  * so a line naming added sets and "A change is suggested" here named a change that is not being made.

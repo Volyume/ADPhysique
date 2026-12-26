@@ -48,7 +48,16 @@
 
 import { defaultIncrement, calculate1RM, MISTYPED_LOAD_FACTOR } from './algorithms';
 import { kg as formatKg, KG_PER_LB } from './format';
+import {
+  bellAtOrBelowKg, dumbbellRackStep, kitFor, loadableAround, nextDumbbellLoadKg, nextKettlebellLoadKg, nextLoadable,
+  prevDumbbellLoadKg, prevKettlebellLoadKg, prevLoadable,
+} from './loadable';
 import { withoutHeavySingle, loadForHigherRange } from './bestCoach/trainingEvidence';
+
+// The bell ladders live with the rest of what kit can be loaded to (loadable.js); their importers find them here.
+export {
+  KETTLEBELL_LADDER_KG, nextDumbbellLoadKg, nextKettlebellLoadKg, prevDumbbellLoadKg, prevKettlebellLoadKg,
+} from './loadable';
 
 // ── Provenance vocabulary (§17) — 14 codes, one per prescription ──
 export const PROVENANCE = Object.freeze({
@@ -103,45 +112,7 @@ function clamp(x, lo, hi) {
 // ("move up to the next kettlebell size", seedRoutines.js:2075). The corpus
 // stays generic; the snap lives HERE, in the one consumer that turns an
 // increment into a prescribed load.
-//
-// Standard cast/competition ladder, in kilograms.
-// Lead ruling (final pass, 2026-09-05): 2 kg steps stop at 12 kg. Above
-// that the ladder moves in the 4 kg steps a cast-iron set is sold in, so
-// "the next bell" is one most people actually own (16 -> 20 -> 24). A
-// person with competition 2 kg steps types the bell they have.
-export const KETTLEBELL_LADDER_KG = Object.freeze([
-  4, 6, 8, 10, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48,
-]);
-
-// Above the ruled ladder its own last step, 4 kg, carries on (engine review
-// 2026-12-24): 48 used to step to 50.5, which is no bell at all.
-const TOP_LADDER_BELL_KG = 48;
-const HEAVY_BELL_STEP_KG = 4;
-
-// The heaviest bell at or under `kg`, or null under the smallest one.
-function bellAtOrBelowKg(kg) {
-  if (kg > TOP_LADDER_BELL_KG) return Math.floor(kg / HEAVY_BELL_STEP_KG) * HEAVY_BELL_STEP_KG;
-  return KETTLEBELL_LADDER_KG.reduce((best, bell) => (bell <= kg ? bell : best), null);
-}
-
-/**
- * PURE. The next real bell size strictly above `current`, or null when
- * there is none to give - a non-positive / non-finite load - in which case the caller keeps its ordinary increment
- * behaviour rather than inventing a bell. A load that is not itself a bell
- * size still snaps UP to the next one (15 -> 16), never down.
- *
- * Double-bell work (the corpus marks doubles by NAME only - "Double
- * Kettlebell Press" etc. - it carries no per-bell flag) logs the weight of
- * one bell, so the same ladder applies per bell with no special case.
- */
-export function nextKettlebellLoadKg(current) {
-  const w = Number(current);
-  if (!Number.isFinite(w) || w <= 0) return null;
-  for (const bell of KETTLEBELL_LADDER_KG) {
-    if (bell > w) return bell;
-  }
-  return (Math.floor(w / HEAVY_BELL_STEP_KG) + 1) * HEAVY_BELL_STEP_KG;
-}
+// The ladder itself is in loadable.js.
 
 // Accepts the db/corpus `equipment_category` value ('kettlebell') and the
 // raw free-text `equipment` string ('Kettlebell') alike.
@@ -149,65 +120,8 @@ function isKettlebell(equipmentCategory) {
   return String(equipmentCategory || '').toLowerCase().includes('kettlebell');
 }
 
-/**
- * Dumbbell racks are discrete too (D220 addendum 34, 2026-10-09, the logger
- * audit's D11: the 5%-capped plate increment put a 22 kg bell at 23 kg,
- * which no rack has). The next bell up from `current`, in kg: below 10 kg
- * racks step by 1 kg; from 10 kg a rack steps by 2.5 kg or by 2 kg, and the
- * load the person is already lifting says which rack they are on (a load on
- * the 2.5 grid steps 2.5; a load on the even grid steps 2; a load on
- * neither rounds up to the 2.5 grid). Null for a non-positive or non-finite
- * load, so the caller keeps its ordinary increment.
- */
-export function nextDumbbellLoadKg(current) {
-  const w = Number(current);
-  if (!Number.isFinite(w) || w <= 0) return null;
-  if (w < 10) return Math.floor(w) + 1;
-  const onHalfGrid = Math.abs(w / 2.5 - Math.round(w / 2.5)) < 1e-9;
-  if (onHalfGrid) return w + 2.5;
-  const onEvenGrid = Math.abs(w / 2 - Math.round(w / 2)) < 1e-9;
-  if (onEvenGrid) return w + 2;
-  return Math.ceil(w / 2.5) * 2.5;
-}
-
 function isDumbbell(equipmentCategory) {
   return String(equipmentCategory || '').toLowerCase().includes('dumbbell');
-}
-
-/**
- * PURE. The bell one step DOWN the ladder from `current` (the largest bell
- * strictly below it), or null when there is none. The keyboard bar's "-"
- * key needs this: stepping down by the gap to the NEXT bell up skipped
- * bells (12 kg minus the 4 kg gap to 16 gave 8 kg, past the 10 on the
- * shelf; D220 addendum 37, audit D7).
- */
-export function prevKettlebellLoadKg(current) {
-  const w = Number(current);
-  if (!Number.isFinite(w) || w <= 0) return null;
-  if (w > TOP_LADDER_BELL_KG) return (Math.ceil(w / HEAVY_BELL_STEP_KG) - 1) * HEAVY_BELL_STEP_KG;
-  let prev = null;
-  for (const bell of KETTLEBELL_LADDER_KG) {
-    if (bell < w) prev = bell;
-  }
-  return prev;
-}
-
-/**
- * PURE. The dumbbell one step down the rack from `current`, by the same
- * rack rule nextDumbbellLoadKg reads upward: at or below 10 kg the rack
- * steps by 1 kg; above 10 kg a load on the 2.5 grid steps 2.5 and a load on
- * the even grid steps 2; a load on neither drops to the 2.5 grid below.
- * Null at or below 1 kg, or for a non-finite load.
- */
-export function prevDumbbellLoadKg(current) {
-  const w = Number(current);
-  if (!Number.isFinite(w) || w <= 1) return null;
-  if (w <= 10) return Math.ceil(w) - 1;
-  const onHalfGrid = Math.abs(w / 2.5 - Math.round(w / 2.5)) < 1e-9;
-  if (onHalfGrid) return w - 2.5;
-  const onEvenGrid = Math.abs(w / 2 - Math.round(w / 2)) < 1e-9;
-  if (onEvenGrid) return w - 2;
-  return Math.floor(w / 2.5) * 2.5;
 }
 
 // Engine review 2026-12-24 (3.10): the step DOWN after missed reps. On a bell it
@@ -220,12 +134,6 @@ function loadDropStep(weight, opts) {
     if (isDumbbell(opts.equipmentCategory)) return weight - (prevDumbbellLoadKg(weight) ?? weight);
   }
   return resolveLoadIncrement(weight, opts);
-}
-
-// From 10 kg up a dumbbell rack steps by 2.5 kg, or by 2 kg when the load is on that grid only.
-function dumbbellRackStep(base) {
-  const on = (step) => Math.abs(base / step - Math.round(base / step)) < 1e-9;
-  return !on(2.5) && on(2) ? 2 : 2.5;
 }
 
 // Engine review 2026-12-24 (3.10): a trimmed bell load lands on the heaviest real
@@ -344,6 +252,85 @@ function poundTarget(kg, packet, { from = null, way = 0, atMost = false } = {}) 
   return poundsToKg(to > 0 ? to : Math.max(1, atMost && !assisted ? Math.floor(lb) : Math.round(lb)));
 }
 
+// The kit a kilogram target has to fit, or null: a person who loads in pounds (poundTarget), kit nobody has described, or
+// an authored plan (`ownSteps`), whose weights and steps are its author's and are given exactly as they are.
+const kilogramKit = (exercise) => (!exercise || exercise.ownSteps || exercise.units === 'lbs' || targetsInPounds(exercise) ? null
+  : kitFor({ equipmentCategory: readEquipmentCategory(exercise), incrementKg: exercise.incrementKg, barKg: exercise.barKg }));
+
+const wasLogged = (kg, packet) => [
+  ...[...(packet.history ?? []), ...(packet.older ?? []), ...(packet.easedAside ?? [])].flatMap((s) => s.logged ?? s.working ?? []),
+  ...(packet.today?.working ?? []),
+].some((set) => set?.weight === kg);
+
+// A stack somebody has lifted can be set to that weight, whatever its steps are (many go 7, 14, 21 kg or are marked in
+// pounds). A logged half or quarter kilo off the steps is not one: that is where this engine's own sums used to land.
+// A bar gets no such allowance: what it can carry is known, and the plate line under the box says the same.
+function onLoggedStack(kg, kit, packet) {
+  if (kit.kind !== 'stack' || (Math.abs(kg * 4 - Math.round(kg * 4)) < 1e-6 && Math.abs(kg - Math.round(kg)) > 1e-6)) return false;
+  return wasLogged(kg, packet);
+}
+
+/**
+ * No step asks for more than a tenth above the weight last lifted, on kit whose weights are known and in pounds. Where the kit's own
+ * next weight is further than that (20 to 22.5 kg on a light bar, 16 to 20 kg on a kettlebell), the weight waits and the
+ * reps go on past the range first. (An authored plan keeps its own steps.) On an assistance machine a tenth of the help says nothing about the work, so the
+ * machine's own step stands there.
+ */
+const MOST_STEP = 1.1;
+const REPS_PAST_THE_TOP = 2;
+// Past 15% two reps over the range are not enough: by the Epley estimate, 14 reps at 5 kg leave none at 7.5. The best set
+// then has to show the reps that leave the bottom of the range at the next weight, 20 at the most.
+const BIG_STEP = 1.15;
+const MOST_REPS_ASKED = 20;
+const isBigStep = (next, from) => next > from * BIG_STEP + 1e-6;
+const repsBeforeStep = (next, from, { min, max }) => (isBigStep(next, from)
+  ? Math.max(max + REPS_PAST_THE_TOP, Math.min(MOST_REPS_ASKED, Math.ceil((30 + min) * (next / from) - 30 - 1e-6)))
+  : max + REPS_PAST_THE_TOP);
+const withinStep = (kg, from) => kg <= from * MOST_STEP + 1e-6;
+// A step that is further than that asks for no more than a tenth, or for the next bell; loadTarget finds the weight.
+const shortStep = (kit, kg, from) => (withinStep(kg, from) ? kg
+  : (kit.kind === 'kettlebell' || kit.kind === 'dumbbell' ? nextLoadable(kit, from) : from * MOST_STEP));
+
+// Whether that limit covers this lift: a person who loads in pounds (not on an authored plan), or known kit in kilograms.
+const stepsInPounds = (exercise) => targetsInPounds(exercise) && !exercise.ownSteps;
+// The same for a step up in pounds: the pound weight to go to, the next one up where a tenth is less than a step.
+function poundStepUp(kg, from, packet) {
+  if (withinStep(kg, from) || isKettlebell(packet.exercise.equipmentCategory)) return poundTarget(kg, packet, { from, way: 1 });
+  const fromLb = from / KG_PER_LB;
+  const most = poundsAtMost(fromLb * MOST_STEP);
+  return poundsToKg(most > fromLb + 0.01 ? most : poundsAbove(fromLb));
+}
+
+/**
+ * The one way a target becomes a weight that can be loaded, in either unit. Same arguments as poundTarget:
+ *   - already loadable: untouched;
+ *   - a step up (`way` towards harder): the heaviest loadable weight inside the step that is above `from`. A step can
+ *     be smaller than the kit's own (5% of 20 kg is 1 kg on a bar that moves by 2.5); then it is the next one up;
+ *   - a drop (`way` towards easier): the nearest one that is still below `from`;
+ *   - a hold: the nearest, the easier one on a tie; with `atMost` (protective), or further than a tenth, never a harder one.
+ * With nothing left to move to, the load stays at `from`. On an assistance machine less weight is harder, so all of it
+ * is mirrored. Kit nobody has described: untouched.
+ */
+function loadTarget(kg, packet, { from = null, way = 0, atMost = false } = {}) {
+  if (targetsInPounds(packet?.exercise)) return poundTarget(kg, packet, { from, way, atMost });
+  const kit = packet?.authored ? null : kilogramKit(packet?.exercise);
+  if (!kit || !(kg > 0)) return kg;
+  if (way && !((kg - from) * way > 2e-3)) return loadTarget(from, packet, { atMost });
+  const { on, under, over } = loadableAround(kit, kg, from ?? kg);
+  if (on || onLoggedStack(kg, kit, packet)) return kg;
+  const assisted = packet.exercise.loadSemantics === 'assisted';
+  const [easier, harder] = assisted ? [over, under] : [under, over];
+  if (!way) {
+    // Nothing easier exists: a weight somebody lifted stands, rather than a hold or a drop asking for more.
+    if (easier == null) return atMost || harder == null || wasLogged(kg, packet) ? kg : harder;
+    return atMost || harder == null || (!assisted && !withinStep(harder, kg)) || Math.abs(kg - easier) <= Math.abs(harder - kg) ? easier : harder;
+  }
+  const stepsUp = way === (assisted ? -1 : 1);
+  const near = stepsUp || atMost ? easier : loadTarget(kg, packet);
+  if (near != null && (near - from) * way > 2e-3) return near;
+  return (way > 0 ? nextLoadable(kit, from) : prevLoadable(kit, from)) ?? loadTarget(from, packet, { atMost });
+}
+
 // The step a kilogram bar or stack is loaded by: a pair of the smallest plates, or
 // the lift's own increment where that is finer (1.25 kg on most isolation lifts).
 const loadableStepKg = (incrementKg) => (incrementKg > 0 ? Math.min(incrementKg, LOADABLE_STEP_KG) : LOADABLE_STEP_KG);
@@ -363,7 +350,27 @@ function bellAbove(bell, base, equipmentCategory) {
 // Bells have no half step: with none between the floor and the base (16 kg on a
 // kettlebell rack), the one below the base is the only easier bell there is.
 // On an assistance machine every direction is mirrored.
-function snapEaseToLoadable(eased, base, exercise, { assisted = false, oneBellAtMost = false, floor = null, limit = null } = {}) {
+//
+// Where that lands between two weights the kit can make (8.75 kg on a bar), it is the easier of them, even under the
+// floor: like the bells, there is no other easier weight to give. With none at all, the base stays.
+function snapEaseToLoadable(eased, base, exercise, opts = {}) {
+  const snapped = easeToStep(eased, base, exercise, opts);
+  if (targetsInPounds(exercise) && !exercise.ownSteps && isKettlebell(exercise.equipmentCategory) && !opts.assisted && eased > 0 && eased < base) {
+    // A pound kettlebell is a kilogram bell by another name (18 kg is 40 lb). Between two of them it is the easier one:
+    // 35 lb eases to 26 lb, not to 30.
+    const inLb = (bell) => Math.round(bell / KG_PER_LB);
+    const same = Math.max(4, Math.round(snapped / 2) * 2);
+    if (Math.abs(inLb(same) - snapped / KG_PER_LB) < 0.02) return snapped;
+    const under = bellAtOrBelowKg(snapped + 0.01);
+    return under == null ? base : Math.min(base, poundsToKg(inLb(under)));
+  }
+  const kit = loadsInPounds(base, exercise) ? null : kilogramKit(exercise);
+  if (!kit || !(eased > 0) || (opts.assisted ? eased <= base : eased >= base)) return snapped;
+  const { on, under, over } = loadableAround(kit, snapped, base);
+  return on ? snapped : (opts.assisted ? over : under) ?? base;
+}
+
+function easeToStep(eased, base, exercise, { assisted = false, oneBellAtMost = false, floor = null, limit = null } = {}) {
   if (!(eased > 0) || (assisted ? eased <= base : eased >= base)) return eased;
   const pounds = loadsInPounds(base, exercise);
   const inPounds = pounds || exercise?.units === 'lbs';
@@ -576,6 +583,17 @@ function unratedRepFallbackSupports(usable, top, ceilingFor, climbing = false) {
 
 // Every working set at or above the bottom of the range it was done in.
 const noSetMissed = (session) => session.working.every((w) => w.reps >= session.band.min);
+
+// A session that fell short, or was rated 4 or 5: what follows it is never rounded up.
+const wentBadly = (session) => !!session && (!noSetMissed(session) || session.difficulty >= 4
+  || effectiveDifficulty(session.difficulty, session.weekRir) >= 4);
+
+// Two sessions running at one weight with every set there at the top of its range, the last of them counted too.
+function twoCleanSessions(usable, last) {
+  const [recent] = usable;
+  return !recent.shortened && last.atW.every((x) => x.reps >= recent.band.max)
+    && unratedRepFallbackSupports(usable, last, (session) => session.band.max);
+}
 
 function topLoadAndReps(session) {
   const capability = (session?.working || []).filter((s) => CAPABILITY_TYPES.has(s.setType));
@@ -1157,6 +1175,11 @@ export function assembleEvidencePacket(input) {
       const byDate = [...normalizedSessions].sort((a, b) => b.at - a.at);
       byDate.forEach((s, i) => { if (s.eased && (byDate[i - 1]?.isDeload || byDate[i + 1]?.isDeload)) s.besideRecovery = true; });
     }
+    // Recovery weeks never teach, but pain reported in the latest session still counts when it was one.
+    const newest = normalizedSessions.reduce((m, s) => (s.working.length && s.at <= now && !(m?.at >= s.at) ? s : m), null);
+    const lifted = newest?.isDeload && (newest.jointFlag || senior?.isDeload)
+      ? topLoadAndReps({ ...newest, assisted: (exercise?.loadSemantics ?? exercise?.load_semantics) === 'assisted' })?.W : null;
+    const soreRecovery = lifted > 0 && newest.jointFlag ? { weight: lifted } : null;
     const { marked, waitingDays } = markReturnsFromBreak(normalizedSessions.map((s) => {
         const overlapWidth = Math.max(0, Math.min(s.band.max, todayBand.max) - Math.max(s.band.min, todayBand.min));
         const todayWidth = todayBand.max - todayBand.min;
@@ -1212,6 +1235,8 @@ export function assembleEvidencePacket(input) {
         // gets exactly the previous behaviour.
         equipmentCategory: readEquipmentCategory(exercise),
         incrementKg: num(exercise?.incrementKg),
+        // Optional: the person's bar in kilograms (20 when absent).
+        ...(num(exercise?.barKg) > 0 ? { barKg: num(exercise.barKg) } : {}),
         // 3.8: what the logged weight means ('assisted' inverts the direction).
         loadSemantics: exercise?.loadSemantics ?? exercise?.load_semantics ?? null,
         units: exercise?.units === 'lbs' ? 'lbs' : 'kg',
@@ -1237,6 +1262,8 @@ export function assembleEvidencePacket(input) {
       },
       history: historySessions,
       ...(older.length ? { older } : {}),
+      ...(soreRecovery ? { soreRecovery } : {}),
+      ...(lifted > 0 && senior?.isDeload ? { recoveryLifted: lifted } : {}),
       // Register D227 (spec E1): the authored plan's progression context
       // ({ phase, kind, repsFirst, increment }), or null for every other plan.
       authored: normalizeAuthored(input?.authored),
@@ -1463,7 +1490,11 @@ function setEasedAside(history, older, { exercise, authored }) {
     if (!base || tooOld(base) || !peers.some((x) => !x.eased)) { noBase.add(s); continue; }
     const done = topLoadAndReps(s)?.W;
     const then = { exercise: { ...exercise, ...(poundsOnRecord(before, null, exercise) ? { poundLoaded: true } : {}) }, history: before.slice(0, 3), older: before.slice(3) };
-    const due = openingLoadFor(then, then.history.filter((x) => !tooOld(x)), s.band, opts).weight;
+    // In kilograms the target of that day is the smaller of the sum and the weight it is loaded as: older builds asked
+    // for the sum itself.
+    const asked = openingLoadFor(then, then.history.filter((x) => !tooOld(x)), s.band, opts);
+    const due = !kilogramKit(then.exercise) || asked.weight == null ? asked.weight
+      : (opts.assisted ? Math.max : Math.min)(asked.weight, loadTarget(asked.weight, then, asked.rounding));
     // A pound weight never matches a kilogram target exactly: a quarter of its smallest step is not an easing.
     const pounds = exercise.units === 'lbs' ? LOADABLE_STEP_LBS / 4 : (loadsInPounds(done, then.exercise) ? (LOADABLE_STEP_LBS / 4) * KG_PER_LB : 0);
     const slack = Math.max(2e-3, pounds);
@@ -1534,17 +1565,19 @@ function normalizePacket(packet) {
   // The heaviest load on record: a load over MISTYPED_LOAD_FACTOR times it today is a slip too.
   const bestLogged = assisted ? 0 : historyRead.reduce((m, s) => s.working.reduce((x, w) => Math.max(x, w.weight), m), 0);
   const believable = (kg) => !(bestLogged > 0 && kg > bestLogged * MISTYPED_LOAD_FACTOR);
+  const authored = normalizeAuthored(p.authored);
   const exercise = {
     id: p.exercise?.id ?? null,
     exerciseType: p.exercise?.exerciseType ?? 'weight_reps',
     category: p.exercise?.category ?? 'compound',
     equipmentCategory: readEquipmentCategory(p.exercise),
     incrementKg: Number.isFinite(p.exercise?.incrementKg) ? p.exercise.incrementKg : null,
+    ...(p.exercise?.barKg > 0 ? { barKg: p.exercise.barKg } : {}),
     ...(assisted ? { loadSemantics: 'assisted' } : {}),
     units: p.exercise?.units === 'lbs' ? 'lbs' : 'kg',
     ...(p.exercise?.loadUnits ? { loadUnits: p.exercise.loadUnits } : {}),
+    ...(authored ? { ownSteps: true } : {}),
   };
-  const authored = normalizeAuthored(p.authored);
   const { history, older, easedAside } = setEasedAside(historyRead, olderRead, { exercise, authored });
   // Already set aside by an earlier pass over the same packet: kept for the words and the reference row.
   const aside = [...easedAside, ...(Array.isArray(p.easedAside) ? clean(p.easedAside) : [])];
@@ -1567,6 +1600,8 @@ function normalizePacket(packet) {
     },
     history,
     ...(older ? { older } : {}),
+    ...(p.recoveryLifted > 0 ? { recoveryLifted: p.recoveryLifted } : {}),
+    ...(p.soreRecovery?.weight > 0 ? { soreRecovery: { weight: p.soreRecovery.weight } } : {}),
     ...(aside.length ? { easedAside: aside } : {}),
     authored,
     today: {
@@ -1666,7 +1701,8 @@ export function preBreakLoad(packet) {
     const done = topLoadAndReps(s);
     if (!done) return false;
     // In pounds, 220 lb matches a 100 kg (220.5 lb) lift from before: it is what that weight is asked for as.
-    const asked = poundTarget(top.W, packet);
+    // In kilograms a 101 kg lift on a bar is matched by the 100 it can be loaded as.
+    const asked = loadTarget(top.W, packet, targetsInPounds(packet?.exercise) ? {} : { from: done.W, atMost: true });
     return (s.assisted ? done.W <= Math.max(top.W, asked) : done.W >= Math.min(top.W, asked)) && done.R_top >= s.band.min;
   });
   return matched ? null : top.W;
@@ -1693,25 +1729,76 @@ function climbAfterBreak(opening, climb, packet, opts) {
   const { assisted } = opts;
   const pounds = loadsInPounds(from, packet.exercise);
   const grid = opts.units === 'lbs' ? LOADABLE_STEP_LBS : loadableStepKg(opts.incrementKg);
+  const kit = pounds ? null : kilogramKit(packet.exercise);
   const next = (w) => {
+    if (kit) return (assisted ? prevLoadable(kit, w) : nextLoadable(kit, w)) ?? 0;
     if (!pounds && opts.units !== 'lbs' && !assisted) {
       const bell = isKettlebell(opts.equipmentCategory) ? nextKettlebellLoadKg(w)
         : (isDumbbell(opts.equipmentCategory) ? nextDumbbellLoadKg(w) : null);
       if (bell != null) return bell;
     }
+    // The next kettlebell, by its name in pounds: 26 lb, then 35 lb.
+    if (pounds && !assisted && isKettlebell(opts.equipmentCategory)) return poundsToKg(Math.round(nextKettlebellLoadKg(w + 0.25) / KG_PER_LB));
     if (pounds) return poundsToKg(Math.max(0, assisted ? poundsBelow(w / KG_PER_LB) : poundsAbove(w / KG_PER_LB)));
     const steps = w / grid;
     return Math.max(0, (assisted ? Math.ceil(steps - 1e-3) - 1 : Math.floor(steps + 1e-3) + 1) * grid);
   };
   const most = Math.min(Math.abs(old - from) / 2, old * CLIMB_STEP_CAP);
   // The larger of that and the ordinary step, whichever loadable weight is at or under it.
-  const reach = Math.max(most, Math.abs(opening.weight - from)) + 1e-6;
+  const furthest = Math.max(most, Math.abs(opening.weight - from));
+  const reach = (kit && !assisted ? Math.min(furthest, from * (MOST_STEP - 1)) : furthest) + 1e-6;
   let L = next(from);
   for (let w = next(L); w > 0 && Math.abs(w - from) <= reach; w = next(w)) L = w;
-  return { ...opening, weight: (assisted ? Math.max : Math.min)(L, old), provenance: PROVENANCE.LOAD_ADVANCE_AFTER_BREAK };
+  const top = kit ? loadTarget(old, packet, { from, atMost: true }) : old;
+  return { ...opening, weight: (assisted ? Math.max : Math.min)(L, top), provenance: PROVENANCE.LOAD_ADVANCE_AFTER_BREAK };
 }
 
 const ADVANCES = new Set([PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED, PROVENANCE.LOAD_ADVANCE_AFTER_BREAK]);
+
+const HOLDS = new Set([PROVENANCE.MATCH_LOAD_ADD_REP, PROVENANCE.HOLD_BUILDING_RANGE, PROVENANCE.HOLD_EFFORT_UNKNOWN, PROVENANCE.HOLD_EFFORT_VERY_HARD]);
+
+// Joint pain reported the last time this exercise was done, a recovery week included.
+const soreLast = (packet) => !!(packet.history[0]?.jointFlag || packet.soreRecovery);
+
+/**
+ * Joint pain last time, the first day back after a break and a finished block never ask for more than was lifted last:
+ * today's heaviest set, or the latest session's. On an assistance machine that is never less help. Every unit and kit.
+ * An authored plan keeps its own answers after a break and at the end of a block; joint pain comes before the plan.
+ */
+function noMoreThanLast(kg, packet) {
+  if (kg == null || !(soreLast(packet) || (!packet.authored && (isLayoff(packet.senior) || packet.senior.blockFinished)))) return kg;
+  const assisted = packet.exercise.loadSemantics === 'assisted';
+  const today = packet.today.working.map((w) => w.weight);
+  // Back in another rep range first: this range still returns from what was lifted in it before the break.
+  const before = (!soreLast(packet) && packet.senior.firstBack && packet.history.find((s) => s.comparable)) || packet.history[0];
+  const lifted = today.length ? (assisted ? Math.min(...today) : Math.max(...today))
+    : packet.soreRecovery?.weight ?? topLoadAndReps(before)?.W;
+  if (!(lifted > 0) || (assisted ? kg >= lifted : kg <= lifted)) return kg;
+  // Kilograms lifted today stand as they are, unless it is a bar's plates or a pound weight that has to make them.
+  return today.length && !targetsInPounds(packet.exercise) && kilogramKit(packet.exercise)?.kind !== 'bar' ? lifted : loadTarget(lifted, packet, { atMost: true });
+}
+
+/**
+ * A recovery week's own target, never harder than the heaviest set of the latest session, one in the same recovery week
+ * included (a session eased on purpose is looked past, as everywhere else). Sets that build up in weight keep doing so, unless today's were lighter than the plan: then today's heaviest
+ * is the most the next one asks for. (An authored plan's recovery weights are its author's.)
+ */
+function recoveryTarget(kg, packet, latest) {
+  const target = loadTarget(kg, packet, { atMost: true });
+  if (packet.authored) return target;
+  const assisted = packet.exercise.loadSemantics === 'assisted';
+  const easierOf = assisted ? Math.max : Math.min;
+  const heaviest = assisted ? Math.min : Math.max;
+  const capped = (load, limit) => (limit > 0 && load > 0 && easierOf(load, limit) !== load ? loadTarget(limit, packet, { atMost: true }) : load);
+  const last = packet.recoveryLifted ?? topLoadAndReps(latest)?.W;
+  const planned = (load) => capped(loadTarget(load, packet, { atMost: true }), last);
+  const today = packet.today.working;
+  if (!today.length) return planned(kg);
+  const rows = packet.senior.deloadTargets;
+  const asked = heaviest(...today.map((_, i) => planned(rows[Math.min(i, rows.length - 1)]?.weight)).filter(Number.isFinite));
+  const lifted = heaviest(...today.map((w) => w.weight));
+  return Math.abs(asked - lifted) > 2e-3 && easierOf(asked, lifted) === lifted ? capped(planned(kg), lifted) : planned(kg);
+}
 
 // Engine review 2026-12-24 (4.7): joint pain reported the last time this exercise
 // was done holds its load. Only an increase is stopped; a hold or a drop stands.
@@ -1720,17 +1807,41 @@ const ADVANCES = new Set([PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED, PROVENANCE.LOAD_
 function openingLoadFor(packet, comparableHistory, band, opts) {
   const climb = climbInProgress(packet, comparableHistory, opts);
   // Joint pain holds, rated or not; with no weight to step (reps only) there is nothing to climb.
-  const climbing = !!climb && !packet.history[0]?.jointFlag && packet.exercise.exerciseType !== 'reps_only';
-  const computed = climbAfterBreak(nextSessionOpeningLoad(comparableHistory, band, climbing ? { ...opts, climbing } : opts), climb, packet, opts);
-  const source = discountOutliers(comparableHistory)[0];
-  const top = topLoadAndReps(source)?.W;
+  const climbing = !!climb && !soreLast(packet) && packet.exercise.exerciseType !== 'reps_only';
+  let computed = climbAfterBreak(nextSessionOpeningLoad(comparableHistory, band, climbing ? { ...opts, climbing } : opts), climb, packet, opts);
+  const usable = discountOutliers(comparableHistory);
+  const source = usable[0];
+  const last = topLoadAndReps(source);
+  const top = last?.W;
   const up = opts.assisted ? -1 : 1;
   const way = ADVANCES.has(computed.provenance) ? up : (computed.provenance === PROVENANCE.LOAD_DROP_CONSECUTIVE_MISS ? -up : 0);
+  const kit = kilogramKit(packet.exercise);
+  const pounds = stepsInPounds(packet.exercise);
+  const capped = (!!kit || pounds) && way === up && !opts.assisted && computed.weight != null;
+  if (capped && kit) computed = { ...computed, weight: shortStep(kit, computed.weight, top) };
+  // A kilogram target is rounded once, at the very end, so an easing starts from the sum and not from a rounded weight:
+  // `rounding` says how (loadTarget).
+  const rounding = { from: top, way };
   const opening = targetsInPounds(packet.exercise) && computed.weight != null
-    ? { ...computed, weight: poundTarget(way ? computed.weight : top, packet, { from: top, way }) } : computed;
+    ? { ...computed, weight: capped ? poundStepUp(computed.weight, top, packet)
+      : poundTarget(way ? computed.weight : top, packet, { from: top, way, atMost: !way && pounds && (wentBadly(packet.history[0]) || wentBadly(source)) }) }
+    : { ...computed, ...(kit && way ? { rounding } : {}) };
+  // Nothing on the kit to move to: the lightest weight holds, as the lightest bell does.
+  const stays = !!kit && !!way && !((loadTarget(computed.weight, packet, rounding) - top) * way > 2e-3);
+  if (stays && way !== up) return { ...computed, weight: top, provenance: PROVENANCE.HOLD_BUILDING_RANGE };
   if (!ADVANCES.has(opening.provenance)) return opening;
-  const joint = !!packet.history[0]?.jointFlag;
-  if (!joint && !packet.history[0]?.shortened && !source.shortened) return opening;
+  const joint = soreLast(packet);
+  // The last of the assistance holds too, with the reps kept at the top of the range.
+  if (!joint && !packet.history[0]?.shortened && !source.shortened) {
+    if (stays) return { ...computed, weight: top, repsTarget: band.max };
+    const next = !capped ? null : kit ? loadTarget(computed.weight, packet, rounding) : opening.weight;
+    if (next == null || withinStep(next, top)) return opening;
+    // A step of more than a tenth is taken once the best set shows the reps for it (repsBeforeStep) or, up to 15%, after
+    // two sessions with every set at the top of the range.
+    const big = isBigStep(next, top);
+    if (last.R_top >= repsBeforeStep(next, top, big ? band : source.band || band) || (!big && twoCleanSessions(usable, last))) return opening;
+    return { weight: poundTarget(top, packet), provenance: PROVENANCE.HOLD_BUILDING_RANGE, sourceAt: opening.sourceAt, repsTarget: repsBeforeStep(next, top, band), nextStepKg: next };
+  }
   return {
     weight: poundTarget(top, packet, { atMost: true }), provenance: PROVENANCE.HOLD_BUILDING_RANGE, sourceAt: opening.sourceAt, ...(joint ? { jointHeld: true } : { shortHeld: true }),
   };
@@ -1783,20 +1894,36 @@ function determineWorkingLoad({ packet, comparableHistory, band, pos }) {
 
     const weaker = adjustWeaker({ today, band, comparableHistory, category: exercise.category });
     if (weaker.changed) {
+      const rounding = { from: weaker.basisWeight, way: assisted ? 1 : -1 };
       const L = weaker.drop
-        ? poundTarget(easierLoad(weaker.basisWeight, loadDropStep(weaker.basisWeight, opts), assisted), packet, { from: weaker.basisWeight, way: assisted ? 1 : -1 })
+        ? poundTarget(easierLoad(weaker.basisWeight, loadDropStep(weaker.basisWeight, opts), assisted), packet, rounding)
         : L0;
-      return { L, provenance: weaker.provenance, repsOverride: weaker.repsTargetOverride, sessionDriven: true };
+      return { L, ...(weaker.drop ? { rounding } : {}), provenance: weaker.provenance, repsOverride: weaker.repsTargetOverride, sessionDriven: true };
     }
 
     const stronger = adjustStronger({ today, band, senior });
-    if (stronger.changed && !packet.history[0]?.jointFlag) {
-      const step = harderLoad(L0, resolveLoadIncrement(L0, opts), assisted);
+    let nextStepKg = null;
+    // Nor on the first day back after a break: today's weight has been shown, and the next session steps on from it.
+    if (stronger.changed && !soreLast(packet) && (packet.authored || !isLayoff(senior))) {
+      const kit = kilogramKit(exercise);
+      const wanted = harderLoad(L0, resolveLoadIncrement(L0, opts), assisted);
+      const step = kit && !assisted ? shortStep(kit, wanted, L0) : wanted;
       // Building back after a break: a step within the session stops at the old load too.
       const old = preBreakLoad(packet);
       const passes = old != null && (assisted ? L0 > old && step < old : L0 < old && step > old);
-      const L = poundTarget(passes ? old : step, packet, { from: L0, way: assisted ? -1 : 1 });
-      return { L, provenance: stronger.provenance, repsOverride: stronger.repsTargetOverride, sessionDriven: true };
+      const rounding = { from: L0, way: assisted ? -1 : 1 };
+      const pounds = stepsInPounds(exercise) && !assisted;
+      const L = pounds ? poundStepUp(passes ? old : step, L0, packet) : poundTarget(passes ? old : step, packet, rounding);
+      const raise = { L, rounding, provenance: stronger.provenance, repsOverride: stronger.repsTargetOverride, sessionDriven: true };
+      if (!kit && (!pounds || withinStep(L, L0))) return raise;
+      const isHarder = (a, b) => (assisted ? a < b - 2e-3 : a > b + 2e-3);
+      const loaded = kit ? loadTarget(L, packet, rounding) : L;
+      if (kit && old != null && isHarder(old, L0) && isHarder(loaded, old)) raise.L = loadTarget(old, packet, { from: L0, atMost: true });
+      // With no loadable weight to step to, today's weight is held below.
+      if (isHarder(loaded, L0) && isHarder(raise.L, L0)) {
+        if (assisted || withinStep(loaded, L0)) return raise;
+        nextStepKg = loaded; // too far for the middle of a workout: the weight holds and the next session decides
+      }
     }
 
     // Default: hold at today's demonstrated load (§12.1's HOLD rule — never
@@ -1810,7 +1937,7 @@ function determineWorkingLoad({ packet, comparableHistory, band, pos }) {
     const provenance = (histRef && (assisted ? L0 < histRef.weight - halfInc : L0 > histRef.weight + halfInc))
       ? PROVENANCE.CURRENT_SESSION_STRONGER
       : PROVENANCE.MATCH_LOAD_ADD_REP;
-    return { L: L0, provenance, repsOverride: null, sessionDriven: false };
+    return { L: L0, provenance, repsOverride: null, sessionDriven: false, ...(nextStepKg ? { nextStepKg } : {}) };
   }
 
   // No today evidence yet: senior opening-time overrides (§10.5 layoff,
@@ -1835,6 +1962,7 @@ function determineWorkingLoad({ packet, comparableHistory, band, pos }) {
       const layoff = isLayoff(senior);
       return {
         L: capped,
+        ...(capped === opening.weight && opening.rounding ? { rounding: opening.rounding } : {}),
         atMost: true, // rounded once, after any easing, and never to a harder weight than this
         provenance: PROVENANCE.SENIOR_RECOVERY_HOLD,
         // G2 / item 17 (owner 2026-10-20): a layoff trims the LOAD only; the
@@ -1852,11 +1980,14 @@ function determineWorkingLoad({ packet, comparableHistory, band, pos }) {
   const opening = openingLoadFor(packet, comparableHistory, band, opts);
   return {
     L: opening.weight,
+    ...(opening.rounding ? { rounding: opening.rounding } : {}),
     provenance: opening.provenance,
     // D227 (E1, H4): the authored rule's own rep target (the reduction week's
     // bottom of the range) and reps-first ceiling; absent on every other plan.
-    repsOverride: Number.isFinite(opening.repsTarget) ? opening.repsTarget : null,
+    // The reps past the range before a big step are asked of the first set: it is the best set that has to show them.
+    repsOverride: Number.isFinite(opening.repsTarget) && !(opening.nextStepKg && pos > 1) ? opening.repsTarget : null,
     sessionDriven: false,
+    ...(opening.nextStepKg ? { nextStepKg: opening.nextStepKg } : {}),
     ...(Number.isFinite(opening.repsCeiling) ? { repsCeiling: opening.repsCeiling } : {}),
     ...(opening.shortHeld ? { shortHeld: true } : {}),
     ...(opening.jointHeld || opening.shortHeld ? { atMost: true } : {}),
@@ -2148,7 +2279,7 @@ export function explainRecommendation(packet, position = 1) {
       return whyNone(`You have not logged this exercise before, and your plan gives no starting weight. Pick a weight you can lift for ${range} reps today, log it, and your next workout has a target.`);
     }
     const eased = rx.weight != null && !isLayoff(p.senior) ? higherRangeLoad(p, pos.index, { min: band.repsMin, max: band.repsMax }) : null;
-    if (eased) {
+    if (eased && rx.weight < eased.from.weight) {
       const looksPast = easedAsideLine(p, eased.session, wt(eased.from.weight));
       return { available: true, title: `Drop to ${wt(rx.weight)}`, sections: [{ heading: 'Why', lines: [...(looksPast ? [looksPast] : []), `Your plan has moved this exercise to ${range} reps. ${looksPast ? 'In that session' : 'Last time'} you did ${reps(eased.from.reps)} at ${wt(eased.from.weight)}, so the weight comes down to one you can lift for ${band.repsMin}.`] }] };
     }
@@ -2182,8 +2313,26 @@ export function explainRecommendation(packet, position = 1) {
   const lastTwo = lastTwoSessions(p, usable);
   const keep = aside ? 'Back to' : 'Keep'; // the eased weight was the last one lifted
   let title;
+  if (rx.nextStepKg) {
+    // The next weight on the kit is more than a tenth heavier, so reps come first.
+    title = `${todaySets.length ? 'Keep' : keep} ${wt(W)}${trimPct == null ? ' and add reps' : ''}`;
+    const during = todaySets.length > 0 && !!lastToday;
+    const from = during ? Math.max(...todaySets.map((x) => x.weight)) : top?.W;
+    const big = isBigStep(rx.nextStepKg, from);
+    const needed = repsBeforeStep(rx.nextStepKg, from, { min: band.repsMin, max: band.repsMax });
+    const next = `The next weight this kit loads is ${wt(rx.nextStepKg)}.`;
+    if (during) {
+      const shown = todaySets.some((x) => x.weight === from && x.reps >= needed);
+      const then = big && shown ? 'That is enough reps, so the step up waits for your next workout.'
+        : big && trimPct == null ? `Reach ${needed} reps first.` : (trimPct == null ? 'Add reps first.' : 'More reps come first.');
+      why.push(`Your last set today was ${reps(lastToday.reps)} at ${wt(lastToday.weight)}, above your ${range} range. ${next} ${then}`);
+    } else {
+      const first = trimPct != null ? 'More reps come first' : (big ? `Reach ${needed} reps first` : 'Add reps first');
+      why.push(`You reached the top of your rep range at ${wt(from)} ${lastTime}. ${next} ${first}: it steps up once your best set reaches ${needed}${big ? '' : `, or once every set at ${wt(from)} reaches ${band.repsMax} two sessions running`}.`);
+    }
+  }
 
-  switch (prov) {
+  if (!why.length) switch (prov) {
     case PROVENANCE.FIRST_TIME_BAND:
       title = `Start at ${wt(W)}`;
       why.push(`You have not logged this exercise before, so there is no history to build on. Your plan sets the starting weight at ${wt(W)}.`);
@@ -2255,7 +2404,7 @@ export function explainRecommendation(packet, position = 1) {
       break;
     case PROVENANCE.CURRENT_SESSION_STRONGER: {
       const up = adjustStronger({ today: p.today, band: { min: band.repsMin, max: band.repsMax }, senior: p.senior });
-      if (up.changed && lastToday) {
+      if (up.changed && lastToday && Math.abs(W - lastToday.weight) > 2e-3) {
         title = `Increase to ${wt(W)}`;
         why.push(`Your last set today was ${reps(lastToday.reps)} at ${wt(lastToday.weight)}, at least two above the top of your ${range} range. The weight steps up and your reps restart from ${band.repsMin}.`);
       } else {
@@ -2315,10 +2464,16 @@ export function explainRecommendation(packet, position = 1) {
     return whyNone('There is no target for this set to explain.');
   }
   if (aside) why.unshift(aside);
+  // A held weight that was rounded to one the kit can make: say so, as the sentence above names the one lifted.
+  if (kilogramKit(p.exercise) && HOLDS.has(prov) && trimPct == null && !todaySets.length && Number.isFinite(top?.W) && Math.abs(W - top.W) > 2e-3
+    && [false, true].some((atMost) => loadTarget(top.W, p, { atMost }) === W)) {
+    why.push(`${wt(top.W)} cannot be loaded exactly, so today's weight is ${wt(W)}.`);
+  }
   if (trimPct != null && prov !== PROVENANCE.USER_CHOICE_RESPECTED) {
     // Against the same set without the answer, so the words match what was taken off.
     const plain = { ...p, senior: { ...p.senior, readinessTweak: null } };
-    const untrimmed = resolveSetPrescription(plain, pos).weight;
+    // A hold is compared with the weight lifted, not with what that rounds to.
+    const untrimmed = kilogramKit(p.exercise) && HOLDS.has(prov) && top && !todaySets.length ? roundQuarter(top.W) : resolveSetPrescription(plain, pos).weight;
     const fresh = { working: [], overrideLoad: null, overrideReps: null };
     const opensAt = (packetNow) => resolveSetPrescription({ ...packetNow, today: { ...p.today, ...fresh } }, 1).weight;
     const lowered = untrimmed !== W || opensAt(plain) !== opensAt(p);
@@ -2403,8 +2558,8 @@ export function resolveSetPrescription(packet, position, weightOnly = false) {
   if (p.senior.isDeload && Array.isArray(p.senior.deloadTargets) && p.senior.deloadTargets.length) {
     const idx = Math.max(0, Math.min(pos.index - 1, p.senior.deloadTargets.length - 1));
     const row = p.senior.deloadTargets[idx] || {};
-    // Never rounded up in a recovery week.
-    const w = Number.isFinite(row.weight) ? poundTarget(row.weight, p, { atMost: true }) : null;
+    // Never rounded up in a recovery week, and never above what was lifted last.
+    const w = Number.isFinite(row.weight) ? noMoreThanLast(recoveryTarget(row.weight, p, p.history[0] ?? latest[0]), p) : null;
     const r = Number.isFinite(row.reps) ? row.reps : band.min;
     return {
       weight: w,
@@ -2442,6 +2597,7 @@ export function resolveSetPrescription(packet, position, weightOnly = false) {
 
   // 3. FIRST-TIME: no history at all (never logged) AND nothing today.
   if (noHistoryAtAll && noTodayEvidence) {
+    // In kilograms the starting weight stays as the person typed it.
     const sw = poundTarget(p.prescription.startingWeight, p);
     return {
       weight: sw != null ? sw : null,
@@ -2458,6 +2614,15 @@ export function resolveSetPrescription(packet, position, weightOnly = false) {
   const working = determineWorkingLoad({ packet: p, comparableHistory, band, pos: pos.index });
   let L = working.L;
   let provenance = working.provenance;
+  let rounding = working.rounding ?? {};
+  const kit = kilogramKit(p.exercise);
+  const tweak = p.senior.readinessTweak;
+  const trimmed = !!tweak?.reduces && tweak.loadFactor < 1;
+  const joint = soreLast(p);
+  // A sore joint, missed reps or a very hard session last time, or an eased day: never harder than the target, whatever
+  // set the weight.
+  const badly = wentBadly(p.history[0]) || wentBadly(discountOutliers(comparableHistory)[0]) || p.today.working.some((w) => w.reps < band.min);
+  const careful = !!working.atMost || (!!kit && (trimmed || joint || badly)) || (targetsInPounds(p.exercise) && !p.exercise.ownSteps && (joint || badly));
 
   // 5. STRUCTURE (Law E, §13): skipped when an explicit today-evidence event
   // already decided the load (§7: current-session evidence outranks
@@ -2466,14 +2631,17 @@ export function resolveSetPrescription(packet, position, weightOnly = false) {
   if (p.today.overrideLoad == null && !working.sessionDriven && L != null) {
     backoff = stableBackoffRatio(comparableHistory, pos.index);
     if (backoff) {
-      L = poundTarget(roundQuarter(L * backoff.ratio), p, { from: L, way: p.exercise.loadSemantics === 'assisted' ? 1 : -1, atMost: !!working.atMost });
+      // Lighter than the top set as it will be loaded, so the two never round to the same weight.
+      const topSet = kilogramKit(p.exercise) ? loadTarget(L, p, { ...rounding, atMost: careful }) : L;
+      rounding = { from: topSet, way: p.exercise.loadSemantics === 'assisted' ? 1 : -1 };
+      L = poundTarget(roundQuarter(L * backoff.ratio), p, { ...rounding, atMost: !!working.atMost });
       provenance = PROVENANCE.STABLE_BACKOFF_PATTERN;
     }
   }
 
   // 6. REP TARGET (§11 beat rule + §13 expected-curve prior).
   let repsTarget;
-  if (working.repsOverride != null) {
+  if (working.repsOverride != null && !(trimmed && working.nextStepKg)) { // an eased day asks for no reps past the range
     repsTarget = working.repsOverride;
   } else if (ADVANCES.has(provenance) || provenance === PROVENANCE.LOAD_DROP_CONSECUTIVE_MISS) {
     repsTarget = band.min; // fresh range at the new load
@@ -2518,10 +2686,9 @@ export function resolveSetPrescription(packet, position, weightOnly = false) {
   // training-gap layoff and a same-day readiness answer can coexist) so
   // they compose rather than picking one — unlike readiness/re-entry
   // easing, which share one magnitude and are never stacked upstream.
-  const tweak = p.senior.readinessTweak;
   const assisted = p.exercise.loadSemantics === 'assisted';
   const seniorTrim = (load, layoffFactor) => applySeniorTrims(load, { tweak, layoffFactor, assisted, exercise: p.exercise });
-  const trimmed = !!tweak?.reduces && tweak.loadFactor < 1;
+  const untrimmed = L;
   const buildingBack = preBreakLoad(p) != null;
   const [harder, easier] = assisted ? [Math.min, Math.max] : [Math.max, Math.min];
   const backoffFrom = (top) => {
@@ -2568,10 +2735,17 @@ export function resolveSetPrescription(packet, position, weightOnly = false) {
 
   const confidence = resolveConfidence({ comparableHistory, today: p.today, provenance });
 
-  const inPounds = targetsInPounds(p.exercise);
-  // A weight the person chose today stands exactly; every other pound target is one they can load.
-  const keepExact = inPounds ? provenance === PROVENANCE.USER_CHOICE_RESPECTED : exactPounds;
-  const rounded = (kg) => (inPounds ? poundTarget(kg, p, { atMost: !!working.atMost }) : roundQuarter(kg));
+  // A weight the person chose or logged today stands exactly (a logged bar weight only if that bar makes it); every
+  // other target is one they can load.
+  const theirs = provenance === PROVENANCE.USER_CHOICE_RESPECTED || (!!kit && kit.kind !== 'bar' && p.today.working.some((w) => w.weight === L));
+  const keepExact = kit || targetsInPounds(p.exercise) ? theirs : exactPounds;
+  const rounded = (kg) => {
+    if (!kit) return targetsInPounds(p.exercise) ? loadTarget(kg, p, { atMost: careful }) : roundQuarter(kg);
+    if (L !== untrimmed) return loadTarget(kg, p, { atMost: careful });
+    // An easing with nothing lighter to give does not leave the step up standing either.
+    if (trimmed && rounding.way === (assisted ? -1 : 1)) return loadTarget(rounding.from, p, { atMost: true });
+    return loadTarget(kg, p, { ...rounding, atMost: careful });
+  };
   let finalWeight = (L == null || !Number.isFinite(L)) ? null : Math.max(0, keepExact ? L : rounded(L));
   // Ruling 1 (B-plus): LOW confidence never manufactures a recommendation —
   // it falls back to the factual last-actual reference instead.
@@ -2580,7 +2754,8 @@ export function resolveSetPrescription(packet, position, weightOnly = false) {
     const believed = p.history.map((s) => s.working.find((w) => w.pos === pos.index)).find(Boolean);
     finalWeight = believed ? believed.weight : null;
     // Best coach 5.2 item 4 (D277): the plan moved to a higher rep range, so the weight comes down to fit it.
-    finalWeight = higherRangeLoad(p, pos.index, band)?.weight ?? finalWeight;
+    const fits = higherRangeLoad(p, pos.index, band);
+    finalWeight = fits?.weight ?? finalWeight;
     // Engine review 2026-12-24 (3.9): the ruled return after a break (D237 item 17,
     // layoffTier) and the "I haven't trained" easing hold on this fallback too.
     // Past 45 days no session is comparable, so the longest breaks land here and
@@ -2590,8 +2765,13 @@ export function resolveSetPrescription(packet, position, weightOnly = false) {
       && (layoff || (tweak && tweak.because === 'athlete_reentry_choice'))) {
       finalWeight = seniorTrim(finalWeight, layoff ? layoffTier(p.senior.layoffDays).loadFactor : null);
     }
-    finalWeight = poundTarget(finalWeight, p, { atMost: layoff });
+    finalWeight = loadTarget(finalWeight, p, { atMost: layoff || careful, ...(kit && fits && !layoff ? { from: fits.from.weight, way: -1 } : {}) });
   }
+
+  // A weight the person set themselves today stands.
+  if (p.today.overrideLoad == null) finalWeight = noMoreThanLast(finalWeight, p);
+  // Held because the kit's next weight is too far: which one it is, for the words beside the target.
+  const nextStepKg = !backoff && finalWeight != null && provenance !== PROVENANCE.SENIOR_RECOVERY_HOLD ? working.nextStepKg : null;
 
   const prefill = (excludedExerciseType || excludedSetType)
     ? false
@@ -2605,5 +2785,6 @@ export function resolveSetPrescription(packet, position, weightOnly = false) {
     confidence,
     prefill,
     reference: shownRow,
+    ...(nextStepKg ? { nextStepKg } : {}),
   };
 }

@@ -142,8 +142,8 @@ describe('a session eased on purpose does not become the base for the next one',
 
   test('bells: a day one bell down does not lose the bell that was due', () => {
     const opts = { exercise: { equipmentCategory: 'kettlebell' } };
-    // 16 kg topped, 20 kg due, eased back to 16 kg and only held there.
-    expect(ask([session(0, 16), session(4, 16, [7, 7, 7], E)], 8, opts).weight).toBe(20);
+    // 16 kg for the 15 reps that earn it, 20 kg due (a quarter more), eased back to 16 kg and only held there.
+    expect(ask([session(0, 16, [15, 10, 10]), session(4, 16, [7, 7, 7], E)], 8, opts).weight).toBe(20);
   });
 
   test('bodyweight: there is no weight to lower, so nothing is set aside', () => {

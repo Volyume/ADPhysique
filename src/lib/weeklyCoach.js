@@ -814,6 +814,8 @@ export function runWeeklyCoach(inputs) {
     // caller) keeps claims byte-identical to before.
     evidencedWeeksInPhase: _evidencedWeeksRaw = null,
     goalStartDate = null,
+    // A diet break with a length (lib/dietBreak.js dietBreakRecord), or null: none, or one started without a length.
+    dietBreak = null,
     consecutiveOffTargetWeeks: _consecutiveOffTargetWeeks = 0,
     lastOffTargetDirection = null,
     consecutivePoorRecoveryWeeks = 0,
@@ -2131,6 +2133,8 @@ export function runWeeklyCoach(inputs) {
   // intake logged in the last 7.
   let ffmFloorHeld = false;
   let ffmFloorContext = null;
+  // Intake at or under that floor, whether or not a cut was asked for: no return from a diet break is offered then.
+  let intakeAtFfmFloor = false;
   // Wave-3 review blocker fix (2026-07-02): the gate used to require a
   // profile bodyweightKg with no fallback, so a null profile weight let a
   // cut through while intake sat at or below the floor.
@@ -2168,6 +2172,7 @@ export function runWeeklyCoach(inputs) {
       recentIntakeAvgKcal: floorIntake.recentIntakeAvgKcal,
       recentIntakeDaysLogged: floorIntake.recentIntakeDaysLogged,
     };
+    intakeAtFfmFloor = floorIntake.recentIntakeAvgKcal <= floor.floorKcal;
     if (
       floorIntake.recentIntakeAvgKcal <= floor.floorKcal &&
       calorieAdjustment != null &&
@@ -2227,6 +2232,19 @@ export function runWeeklyCoach(inputs) {
       calorieAdjustment = null;
     }
   }
+
+  // ── A DIET BREAK UNDER WAY (lead's decision 25 Dec 2026) ─────────────────
+  // While a break with a length is running, and after it until the person answers, calories stay at the break
+  // level: no reduction is offered. An increase is untouched.
+  // A target set by hand above the break level cannot be "gone back" from: that break is let go a week after its end.
+  const onDietBreak = !!dietBreak && !dietBreak.readFailed && dietBreak.resolvedAtMs == null && phase.isCut
+    && !(dietBreak.canReturn === false && nowMs >= dietBreak.endsAtMs + 8 * 86400000);
+  // The week after an answer settles first (lead's decision 25 Dec 2026). Increases and safety actions are untouched.
+  const settlingAfterBreak = phase.isCut && dietBreak?.settlesUntilMs != null && nowMs < dietBreak.settlesUntilMs;
+  // The saved reviews could not be read: there may be a break in them, so nothing is lowered this time.
+  const dietBreakUnread = phase.isCut && dietBreak?.readFailed === true;
+  const dietBreakHolds = onDietBreak || settlingAfterBreak || dietBreakUnread;
+  if (dietBreakHolds && calorieAdjustment != null && calorieAdjustment.change < 0) calorieAdjustment = null;
 
   // ── THE COORDINATION GATE (C18 adversarial closure, job C) ───────────────
   //
@@ -2366,11 +2384,15 @@ export function runWeeklyCoach(inputs) {
   // select a cutting phase) so the trigger is anchored to the real start
   // date rather than the approximate weeksInPhase counter.
   // Pregnant or postnatal: the target is already at maintenance or above, and no next stretch of a cut is spoken of.
-  if (phase.isCut && !weightReadOff) {
-    if (goalStartDate) {
+  // After an answered break the eight weeks count from the answer, not from the start of the cut.
+  const breakAnsweredAt = dietBreak?.resolvedAtMs ?? null;
+  const deficitSince = breakAnsweredAt == null ? goalStartDate
+    : new Date(Math.max(breakAnsweredAt, goalStartDate ? new Date(goalStartDate).getTime() : 0));
+  if (phase.isCut && !weightReadOff && !onDietBreak) {
+    if (deficitSince) {
       // F10 (EN-5): pass the injected clock into shouldSuggestDietBreak's
       // existing currentDate parameter (its default is new Date()).
-      const dietBreakResult = shouldSuggestDietBreak(goalStartDate, new Date(nowMs));
+      const dietBreakResult = shouldSuggestDietBreak(deficitSince, new Date(nowMs));
       if (dietBreakResult.suggest) {
         dietBreakSuggested = true;
         dietBreakWeeksInDeficit = dietBreakResult.weeksInDeficit;
@@ -2530,7 +2552,9 @@ export function runWeeklyCoach(inputs) {
   // F3 (EN-10): never stack a generic "calories held" reason under the ED
   // lockout — two different explanations for the same held decision dilute
   // the safety message the lockout card is meant to lead with.
-  if ((phase.isCut || phase.isBulk) && currentCalTarget !== null && calorieAdjustment === null && !ffmFloorHeld && !edPatternHeld && !coachHold && !weightReadOffSaid) {
+  const onDietBreakSaid = dietBreakHolds && currentCalTarget !== null && calorieAdjustment === null
+    && !ffmFloorHeld && !edPatternHeld && !coachHold && !weightReadOffSaid;
+  if ((phase.isCut || phase.isBulk) && currentCalTarget !== null && calorieAdjustment === null && !ffmFloorHeld && !edPatternHeld && !coachHold && !weightReadOffSaid && !onDietBreakSaid) {
     if (safeMinimumHeld) {
       heldDecisions.push({ type: 'calories', reason: SAFE_MINIMUM_LINE });
     } else if (scoffPositive) {
@@ -2601,6 +2625,31 @@ export function runWeeklyCoach(inputs) {
     scoffPositive ||
     calmMode
   );
+
+  // The break has finished: the review asks before anything changes. Going back is a return to a deficit, so it
+  // is not offered while any hold on a deficit stands; with joint pain, an injury or illness, or poor recovery;
+  // while weight is already falling faster than the goal rate; or beside an increase this review is offering.
+  const fallingFast = [actualRatePct, decisionRatePct].some((r) => r != null && r < phase.goalRatePct - onTargetBand);
+  const dietBreakDue = onDietBreak && nowMs >= dietBreak.endsAtMs
+    && !(dietBreak.snoozedUntilMs != null && nowMs < dietBreak.snoozedUntilMs);
+  const dietBreakReturn = dietBreakDue && dietBreak.canReturn !== false && calorieAdjustment == null
+    && !edPatternHeld && !scoffPositive && !calmMode && !rapidWeightLossFlag && !ffmFloorHeld
+    && !intakeAtFfmFloor && !intakeReadFailed && !weightReadOff && !safetyHold && !poorRecovery && !fallingFast
+    && deficitHoldReason({ ageYears, heightCm, weightKg: ffmSafetyWeightKg, pregnancy }) === null
+    ? { breakAt: dietBreak.breakAt, weeks: dietBreak.weeks, raiseKcal: dietBreak.raiseKcal } : null;
+
+  if (onDietBreakSaid) {
+    const [code, reason] = dietBreakUnread
+      ? ['diet_break_unread', 'Calorie target stays the same this week. Your past reviews could not be read.']
+      : !onDietBreak
+        ? ['diet_break_return', 'Calorie target stays the same this week. Your diet break has only just been answered.']
+        : dietBreakReturn
+          ? ['diet_break', 'Calorie target stays the same until you answer about your diet break.']
+          : dietBreakDue
+            ? ['diet_break', 'Calorie target stays the same. Your diet break has run, and going back to your plan is not offered this week.']
+            : ['diet_break', 'Calorie target stays the same while your diet break settles.'];
+    heldDecisions.push({ type: 'calories', code, reason });
+  }
 
   // ── SUSTAINED OVER-PERFORMANCE ESCALATION (D15) ───────────────────────────
   // Founder ruling 2026-07-09 (D15 / plan-G section 3.2, "BOTH (a) and (b)"):
@@ -2976,8 +3025,8 @@ export function runWeeklyCoach(inputs) {
       calorieTargetKcal: currentCalTarget,
       phaseIsCut: phase.isCut,
       phaseIsBulk: phase.isBulk,
-      weeksInDeficit: phase.isCut
-        ? (goalStartDate ? shouldSuggestDietBreak(goalStartDate, new Date(nowMs)).weeksInDeficit : weeksInPhase) : null,
+      weeksInDeficit: phase.isCut && !onDietBreak
+        ? (deficitSince ? shouldSuggestDietBreak(deficitSince, new Date(nowMs)).weeksInDeficit : weeksInPhase) : null,
     },
     // The run length this decision used (restarted when the direction flipped).
     consecutiveOffTargetWeeks,
@@ -2997,6 +3046,8 @@ export function runWeeklyCoach(inputs) {
     dietBreakSuggested,
     dietBreakNote,
     dietBreakWeeksInDeficit,
+    // Present only when a finished break is waiting for its answer (nothing added otherwise).
+    ...(dietBreakReturn ? { dietBreakReturn } : {}),
     // C6 P-2 (D97-20): false when a phase-continuity gap means "in a
     // deficit for N weeks" cannot be claimed; the card then states the
     // cut's set-age instead. True for every continuously coached user

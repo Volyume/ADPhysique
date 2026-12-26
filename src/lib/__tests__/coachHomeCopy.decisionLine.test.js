@@ -87,3 +87,27 @@ describe('decisionAsDrawn: Coach home names no step its decision screen does not
     for (const [d, ctx] of cases) expect(decisionAsDrawn(d, ctx)).toBe(d);
   });
 });
+
+describe('a review from an earlier week reads as history, with its date', () => {
+  const { pastReviewLine } = require('../coachHomeCopy');
+  const now = new Date(2026, 11, 25, 12).getTime();
+  test('dated, undated and empty', () => {
+    expect(pastReviewLine('Calorie target -100 kcal', { createdAt: new Date(2026, 11, 17, 9).getTime() }, now)).toBe('At your 17 Dec review: Calorie target -100 kcal');
+    expect(pastReviewLine('Targets unchanged', {}, now)).toBe('At an earlier review: Targets unchanged');
+    expect(pastReviewLine(null, { createdAt: now }, now)).toBeNull();
+  });
+  test('the Coach home uses it for any review that is not this week\'s', () => {
+    const screen = fs.readFileSync(path.join(__dirname, '..', '..', 'screens', 'YouScreen.js'), 'utf8');
+    expect(screen).toContain('const decisionLine = thisWeekDecision ? numbersLine : pastReviewLine(numbersLine, latestDecision);');
+  });
+});
+
+describe('the dated line under Hide numbers', () => {
+  const { coverFigures } = require('../hideNumbers');
+  test('the calorie figure goes, the direction and the date stay', () => {
+    const said = coverFigures(true, 'At your 17 Dec review: Calorie target -100 kcal');
+    expect(said).toMatch(/17 Dec/);
+    expect(said).toMatch(/comes down/);
+    expect(said).not.toMatch(/100/);
+  });
+});

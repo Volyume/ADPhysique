@@ -13,7 +13,7 @@
  */
 import {
   routineBaseline, finishedStructure, servedSetCounts, compareWorkoutStructure, updateAvailability,
-  buildRoutineUpdate, buildNewRoutine, describeStructureChanges, describeStructureChangeItems, excludeChanges,
+  addedRepRange, buildRoutineUpdate, buildNewRoutine, describeStructureChanges, describeStructureChangeItems, excludeChanges,
 } from '../workoutStructure';
 
 const row = (id, exerciseId, extra = {}) => ({
@@ -307,5 +307,27 @@ describe('excludeChanges: a blocked change is left out of the update', () => {
     expect(ops.some((o) => o.op === 'remove')).toBe(false);
     expect(ops.some((o) => o.op === 'sets' && o.rowId === 'r1' && o.sets === 4)).toBe(true);
     expect(ops.some((o) => o.op === 'add' && o.exerciseId === 'curl')).toBe(true);
+  });
+});
+
+describe('an exercise added in the workout is saved as the logger showed it (25 Dec 2026)', () => {
+  const added = (over = {}) => ({ exercise: { id: 'wide' }, routineExercise: null, _userAdded: true, ...over });
+  const setsOf = (entry, input = {}) => finishedStructure({ slots: [entry], baseline: [], ...input })[0].sets;
+  test('sets: what was logged, else the count it opened with, else the default', () => {
+    const opened = added({ _lastSets: { exerciseId: 'wide', count: 1 } });
+    expect(setsOf(opened, { workingLogged: { wide: 2 } })).toBe(2);
+    expect(setsOf(opened)).toBe(1);
+    expect(setsOf(opened, { adjustments: { wide: 1 } })).toBe(2);
+    expect(setsOf(added())).toBe(3);
+  });
+  test('reps: one range for the logger and the saved routine', () => {
+    const ex = { defaultRepMin: 6, defaultRepMax: 10 };
+    expect(addedRepRange(ex)).toEqual({ repsMin: 6, repsMax: 10 });
+    expect(addedRepRange(null)).toEqual({ repsMin: 6, repsMax: 12 });
+    const add = buildRoutineUpdate([], [{ rowId: null, exerciseId: 'wide', sets: 1 }], { exerciseDefaults: { wide: ex } }).find((o) => o.op === 'add');
+    expect(add).toMatchObject({ sets: 1, ...addedRepRange(ex) });
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../../screens/ActiveWorkoutScreen.js'), 'utf8');
+    expect(src).toContain('repsMin: ownRange?.repsMin ?? routineExercise?.recommendedRepsMin,');
+    expect(src).toContain('? addedRepRange(exercise) : null;');
   });
 });

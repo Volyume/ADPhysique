@@ -20,6 +20,7 @@
  * six-tier alias-aware search.
  */
 import { autoTier, AUTO_TIER } from './exercise/canonicality';
+import { answerFromItems, itemsFromAnswer, normaliseItems } from './equipmentItems';
 
 /**
  * Merge recency (`getRecentlyUsedExerciseIds`, already recency-first) with
@@ -157,4 +158,38 @@ export function flattenSectionsForList(sections) {
     out.push(...s.items);
   }
   return out;
+}
+
+// ── The person's own equipment (lead's decision 25 Dec 2026) ────────────────
+// The picker opens filtered to the kit the person has. This is what they can use by hand, not the plan
+// generator's profile (which, say, keeps pull-ups out of a full-gym plan): bodyweight is always theirs.
+const CATEGORIES_BY_ITEM = Object.freeze({
+  barbell: ['barbell', 'landmine'],
+  dumbbells: ['dumbbell'],
+  cables: ['cable'],
+  machines: ['machine', 'machine_selectorised', 'machine_plate_loaded', 'smith'],
+  kettlebells: ['kettlebell'],
+  bands: ['band'],
+});
+
+/**
+ * The equipment categories the saved profile covers, or null when nothing is filtered: no equipment saved,
+ * or a full gym (which has everything).
+ */
+export function ownKitCategories(profile) {
+  const ticked = normaliseItems(profile?.equipmentItems);
+  const answer = ticked.length > 0 ? answerFromItems(ticked) : (profile?.equipment ?? null);
+  if (!answer || answer === 'full_gym') return null;
+  const items = ticked.length > 0 ? ticked : itemsFromAnswer(answer).items;
+  if (items.length === 0 && answer !== 'bodyweight') return null;
+  return new Set(['bodyweight', ...items.flatMap((i) => CATEGORIES_BY_ITEM[i] ?? [])]);
+}
+
+const ASKED_ABOUT = new Set(Object.values(CATEGORIES_BY_ITEM).flat());
+
+/** Never hidden or marked: a person's own exercise, and any kit the equipment question does not ask about. */
+export function fitsOwnKit(exercise, kit) {
+  const category = exercise?.equipmentCategory;
+  if (!kit || exercise?.isCustom || !ASKED_ABOUT.has(category)) return true;
+  return kit.has(category);
 }

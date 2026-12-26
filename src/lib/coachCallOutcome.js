@@ -78,7 +78,7 @@ function caloriesOutcome(week, later, nowMs) {
   if (Number(week.adjustments?.calories?.change) !== record.direction * record.magnitude) return null;
   const judged = judgingReview(record, later, nowMs);
   if (!judged || later.some((r) => r.weekStart <= judged.review.weekStart && safetySpeaks(r))) return null;
-  if (isApplied(week, 'dietBreak') || changedBetween(later, judged.review, ['calories', 'dietBreak'])) return null;
+  if (isApplied(week, 'dietBreak') || changedBetween(later, judged.review, ['calories', 'dietBreak', 'dietBreakReturn'])) return null;
   // No target saved with the review: nothing shows the person left this one in place.
   if (!finite(judged.review.context?.nutrition?.targetKcal)) return null;
   const { outcome } = classifyOutcome({ ...record, appliedValue: record.appliedValue ?? receipt.newKcal ?? null }, {

@@ -109,6 +109,25 @@ describe('update on a programme routine goes through the plan screen functions',
     expect(plan.keepTypedStructureCount).toHaveBeenCalled();
     expect(structure().map((r) => r.exerciseId)).toEqual(['bench', 'row', 'fly', 'curl']);
   });
+  test('an added exercise the plan has no ladder for keeps the count that was done, three included', async () => {
+    const slots = [slot('r1', 'bench'), slot('r2', 'row'), slot('r3', 'fly'), slot(null, 'curl')];
+    await finishWith(slots, { ...P, workingLogged: { curl: 3 } });
+    expect(db.recordTypedSetCount).not.toHaveBeenCalled(); // on the ladder: the plan's own default
+    mockStore.rows = mockStore.rows.filter((r) => r.exerciseId !== 'curl');
+    plan.confirmStructureChange.mockResolvedValueOnce({ proceed: true, structure: null }).mockResolvedValueOnce({ proceed: true, structure: null });
+    await finishWith(slots, { ...P, workingLogged: { curl: 3 } });
+    expect(db.recordTypedSetCount).toHaveBeenCalledWith('p1', expect.any(String), 3);
+    // Why it is recorded: untyped, the week's sets are shared out over it; typed, it is served as done.
+    const { computeWeeklySessionAllocation } = jest.requireActual('../coachApply');
+    const served = (typed) => computeWeeklySessionAllocation([{ exerciseId: 'curl', slotId: 'n' }], { chest: 4 }, { chest: 4 }, {
+      facts: { version: 2 },
+      sessions: [{ id: 'rt', slots: [
+        { id: 'r1', muscle: 'chest', kind: 'freeCompound', baseSets: 3, credits: {} },
+        { id: 'n', muscle: 'chest', kind: 'freeCompound', baseSets: 3, credits: {}, ...(typed ? { typedSets: 3 } : {}) },
+      ] }],
+    }).curl;
+    expect([served(false), served(true)]).toEqual([2, 3]);
+  });
   test('a removed exercise: gate, remove row, structure remove', async () => {
     await finishWith([slot('r1', 'bench'), slot('r2', 'row')], P);
     expect(plan.confirmStructureChange).toHaveBeenCalledWith('p1', { kind: 'removeExercise', ref: { routineExerciseId: 'r3' } }, { consented: true });

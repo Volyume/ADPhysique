@@ -186,3 +186,38 @@ describe('one set of check-in words (F-137)', () => {
     expect(ledger).not.toMatch(/Check-in is today|days to your next check-in/);
   });
 });
+
+describe('the hold answers "what would change that" in one line', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const engine = fs.readFileSync(path.join(__dirname, '..', 'weeklyCoach.js'), 'utf8');
+  const early = engine.match(/'(Your coach reads everything you log from day one\.[^']*)'/)[1];
+  const later = engine.match(/'(Keep logging your morning weight\.[^']*)'/)[1];
+
+  test("the engine's early-weeks note waits on time, and no title claims weigh-ins are short", () => {
+    const r = buildHoldReceipt({ dataNote: early, weighIns7d: 5, hasEarlierReview: true, nextCheckinDate: 'Thursday 31 December', now: WED });
+    expect(r.changeLine).toBe('What would change that: two weeks of weigh-ins to compare, at your week 3 check-in.');
+    expect(r.dateLine).toBe('Your next review is on Thursday 31 December.');
+    expect(r.title).toBeNull();
+  });
+
+  test('otherwise weigh-ins, counted when some are missing', () => {
+    const base = { dataNote: later, hasEarlierReview: true, nextCheckinDate: 'Thursday 31 December', now: WED };
+    expect(buildHoldReceipt({ ...base, weighIns7d: 1 }).changeLine).toBe('What would change that: 2 more morning weigh-ins, so your coach can read your weight trend.');
+    expect(buildHoldReceipt({ ...base, weighIns7d: 4 }).changeLine).toBe('What would change that: weighing in on most mornings, so your coach can read your weight trend.');
+  });
+
+  test('under the neutral variant nothing is said about weigh-ins', () => {
+    const r = buildHoldReceipt({ dataNote: later, weighIns7d: 1, hasEarlierReview: true, edFlagOpen: true, now: WED });
+    expect(r.changeLine).toBeNull();
+    expect(r.dateLine).toBeNull();
+  });
+});
+
+describe('the hold line without an engine note', () => {
+  test('claims no wait on weeks and keeps the title', () => {
+    const r = buildHoldReceipt({ weighIns7d: 4, hasEarlierReview: true, now: WED });
+    expect(r.changeLine).not.toMatch(/week 3/);
+    expect(r.title).toBe('Waiting on a few more weigh-ins');
+  });
+});

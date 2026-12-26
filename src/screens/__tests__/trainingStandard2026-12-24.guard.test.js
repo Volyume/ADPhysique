@@ -23,7 +23,9 @@ describe('starting', () => {
   });
 
   test("the first row opens on the plan's own reps, and the entry baseline agrees with it", () => {
-    expect(LOGGER).toContain('const opensAt = openingReps({ exercise, plan: routineExercise });');
+    expect(LOGGER).toContain('const opensAt = ownRange?.repsMin ?? openingReps({ exercise, plan: routineExercise });');
+    // Its own range only where no plan row gives one.
+    expect(LOGGER).toContain('const ownRange = routineExercise?.recommendedRepsMin == null && ');
     expect(LOGGER).toContain('setCurrentSet({ ...DEFAULT_SET, reps: opensAt });');
     expect(LOGGER).toContain('seededEntryRef.current = { weight: DEFAULT_SET.weight, reps: opensAt };');
   });

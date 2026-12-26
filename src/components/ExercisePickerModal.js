@@ -41,7 +41,7 @@ import { deriveExerciseMetadata } from '../lib/exerciseMetadata';
 import { fuzzySearch, findCanonicalNameMatch } from '../lib/exerciseFuzzySearch';
 import { tierRank } from '../lib/exercise/canonicality';
 import { buildRecentAndFrequentIds, buildEmptyQuerySections, flattenSectionsForList } from '../lib/exercisePickerSections';
-import { prependPlanOptionalSection, usageRank } from '../lib/exercisePickerSections';
+import { prependPlanOptionalSection, usageRank, ownKitCategories, fitsOwnKit } from '../lib/exercisePickerSections';
 import useAppStore from '../store/useAppStore';
 import * as haptics from '../lib/haptics';
 import Button from './Button';
@@ -214,6 +214,7 @@ export default function ExercisePickerModal({
 }) {
   const toast = useToast();
   const userId = useAppStore(s => s.user?.id);
+  const userProfile = useAppStore(s => s.userProfile);
   const reduceMotion = useAppStore(s => s.accessibility?.reduceMotion);
   // CP-10 stage 3 (theming batch 2): live theme, same append-after pattern
   // as batch 1. `styles` stays frozen; `live` carries the colour/fontSize/
@@ -284,6 +285,8 @@ export default function ExercisePickerModal({
   const [query, setQuery] = useState('');
   const [muscleFilter, setMuscleFilter] = useState('');
   const [equipmentFilter, setEquipmentFilter] = useState('');
+  // The browse list opens filtered to the person's own equipment; one tap on the chip clears it.
+  const [ownKitOn, setOwnKitOn] = useState(true);
   const [allExercises, setAll] = useState([]);
   const [recentIds, setRecentIds] = useState([]);
   // EL-20: per-exercise completed-session counts ({exerciseId, sessions,
@@ -371,6 +374,7 @@ export default function ExercisePickerModal({
     setQuery('');
     setMuscleFilter('');
     setEquipmentFilter('');
+    setOwnKitOn(true);
     setShowCreate(false);
     getAllExercises().then(exs => {
       setAll(exs);
@@ -455,7 +459,14 @@ export default function ExercisePickerModal({
   // `base` array reference) of name/alias tokenisation, so a keystroke
   // pays only for the ranked comparison itself, never for re-filtering or
   // re-tokenising the library from scratch.
+  // Browsing only: a search looks at everything (and marks what needs other kit), a swap is its own list,
+  // and an equipment chip the person taps is their own choice.
+  const ownKit = useMemo(() => ownKitCategories(userProfile), [userProfile]);
+  const searching = query.trim() !== '';
+  const kitApplied = ownKitOn && !searching && !isSwapAction && !equipmentFilter ? ownKit : null;
+
   const base = useMemo(() => allExercises.filter(e =>
+    fitsOwnKit(e, kitApplied) &&
     matchesMuscleFilter(e, muscleFilter) &&
     matchesEquipmentFilter(e, equipmentFilter) &&
     // Hidden from SUGGESTIONS, never from the user: the toggle below
@@ -472,7 +483,7 @@ export default function ExercisePickerModal({
     // as the family term above: the pinned id-level clause stays intact.
     (showIncompatible || !intentState?.capability
       || capabilityBlockReason(intentState.capability, e) === null),
-  ), [allExercises, muscleFilter, equipmentFilter, intentState, showExcluded, showIncompatible]);
+  ), [allExercises, muscleFilter, equipmentFilter, intentState, showExcluded, showIncompatible, kitApplied]);
 
   // EL-20: recent-and-frequent ids, merged and capped
   // (exercisePickerSections.js), recomputed only when the underlying reads
@@ -517,7 +528,7 @@ export default function ExercisePickerModal({
   const listRef = useRef(null);
   useEffect(() => {
     listRef.current?.scrollToOffset?.({ offset: 0, animated: false });
-  }, [query, muscleFilter, equipmentFilter, showExcluded, showIncompatible]);
+  }, [query, muscleFilter, equipmentFilter, ownKitOn, showExcluded, showIncompatible]);
 
   // CC27 (section 9.4): the manual-conflict flows. Selection of a
   // capability-conflicted movement is never silent and never hard-blocked
@@ -1059,27 +1070,46 @@ export default function ExercisePickerModal({
                     />
                   ))}
                 </ScrollView>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  keyboardShouldPersistTaps="handled"
-                  style={styles.filterScroll}
-                  contentContainerStyle={styles.filterRow}
-                >
-                  {PICKER_EQUIPMENT.map(eq => (
-                    <Chip
-                      accessibilityRole="radio"
-                      key={eq}
-                      label={eq}
-                      selected={equipmentFilter === eq}
-                      onPress={() => { haptics.selection(); setEquipmentFilter(prev => (prev === eq ? '' : eq)); }}
-                      accessibilityLabel={`Filter by ${eq}`}
-                      style={styles.filterChip}
-                      labelStyle={[styles.filterChipText, live.filterChipText]}
-                      selectedLabelStyle={[styles.filterChipTextActive, live.filterChipTextActive]}
-                    />
-                  ))}
-                </ScrollView>
+                {/* "Your equipment" sits outside the scrolling row, so it is always in view. */}
+                <View style={ownKit ? styles.kitRow : null}>
+                  {ownKit ? (
+                    <View style={styles.kitChip}>
+                      <Chip
+                        accessibilityRole="checkbox"
+                        label="Your equipment"
+                        selected={ownKitOn && !equipmentFilter}
+                        onPress={() => { haptics.selection(); setOwnKitOn(!(ownKitOn && !equipmentFilter)); setEquipmentFilter(''); }}
+                        accessibilityLabel="Show only exercises for your equipment"
+                        style={styles.filterChip}
+                        labelStyle={[styles.filterChipText, live.filterChipText]}
+                        selectedLabelStyle={[styles.filterChipTextActive, live.filterChipTextActive]}
+                      />
+                    </View>
+                  ) : null}
+                  <View style={ownKit ? styles.kitRest : null}>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    style={styles.filterScroll}
+                    contentContainerStyle={[styles.filterRow, ownKit && styles.filterRowAfterKit]}
+                  >
+                    {PICKER_EQUIPMENT.map(eq => (
+                      <Chip
+                        accessibilityRole="radio"
+                        key={eq}
+                        label={eq}
+                        selected={equipmentFilter === eq}
+                        onPress={() => { haptics.selection(); setEquipmentFilter(prev => (prev === eq ? '' : eq)); }}
+                        accessibilityLabel={`Filter by ${eq}`}
+                        style={styles.filterChip}
+                        labelStyle={[styles.filterChipText, live.filterChipText]}
+                        selectedLabelStyle={[styles.filterChipTextActive, live.filterChipTextActive]}
+                      />
+                    ))}
+                  </ScrollView>
+                  </View>
+                </View>
               </>
             ) : null}
 
@@ -1173,6 +1203,9 @@ export default function ExercisePickerModal({
                     <ExerciseThumb exercise={item} />
                     <View style={styles.pickerRowContent}>
                       <MatchedName name={item.name} query={query} style={[styles.pickerExName, live.pickerExName]} />
+                      {searching && !fitsOwnKit(item, ownKit) ? (
+                        <Text style={[styles.pickerSetAside, live.pickerSetAside]}>Not in your equipment</Text>
+                      ) : null}
                       {setAside ? (
                         <Text style={[styles.pickerSetAside, live.pickerSetAside]}>
                           {intentFor(intentState, item.id)?.kind === 'avoided_block'
@@ -1378,6 +1411,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl, paddingTop: spacing.sm,
   },
   filterChip: { paddingVertical: spacing.xs, paddingHorizontal: spacing.sm },
+  kitRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  kitChip: { paddingLeft: spacing.xl, paddingTop: spacing.sm },
+  kitRest: { flex: 1 },
+  // The kit chip already gave the page margin, so the scrolling chips start one gap after it.
+  filterRowAfterKit: { paddingLeft: spacing.xs },
   filterChipText: { ...type.label, color: colors.textSecondary },
   filterChipTextActive: { color: colors.primary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
   createSaveBtn: {

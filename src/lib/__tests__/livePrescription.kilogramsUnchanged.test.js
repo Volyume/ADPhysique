@@ -1,9 +1,16 @@
 /**
- * A person in kilograms is asked for exactly what they were before pound targets came in (25 Dec 2026).
+ * What the engine answers for a person in kilograms, pinned, and proof of whom the loadable-weight rules left alone.
  *
  * Fixed-seed random packets for a lifter in kilograms (some with loads logged in pounds), and a digest of every weight,
- * rep target and reason the engine gave them on the commit before that change (07ea16c5a). A pound rule that leaks into
- * kilograms changes a digest. A deliberate change to the kilogram rules does too: check it is meant, then renew them.
+ * rep target and reason the engine gave them. A pound rule that leaks into kilograms changes a digest. A deliberate
+ * change to the kilogram rules does too: check it is meant, then renew them.
+ *
+ * The first five were taken on 25 Dec 2026, after every kilogram target became a weight the kit can be loaded with
+ * (loadable.js): they pin that behaviour and say nothing about the one before it. The last four were taken on the commit
+ * before it (2458e6315): with no kit named, or a person who loads in pounds, nothing moved but a kettlebell's easing.
+ * Renewed from that same commit later that day from the packets where no protective hold applies (`isProtected`): joint
+ * pain, a break, a recovery week and a finished block stopped asking for more than was lifted last, for everybody. The authored plans' two
+ * are from it as well: such a plan is answered as it always was, joint pain apart.
  */
 import { assembleEvidencePacket, resolveSetPrescription, preBreakLoad } from '../livePrescription';
 
@@ -66,18 +73,55 @@ const answers = (engine, input) => {
   return JSON.stringify([[1, 2, 3].map((i) => engine.resolveSetPrescription(packet, i)), engine.preBreakLoad(packet)]);
 };
 
-function digest(engine, seed, count) {
+function digest(engine, seed, count, change = (input) => input, skip = () => false) {
   const r = seeded(seed);
   let h = 0x811C9DC5;
-  for (let i = 0; i < count; i += 1) {
-    const text = answers(engine, randomInput(r));
+  for (let kept = 0; kept < count;) {
+    const input = change(randomInput(r));
+    if (skip(input)) continue;
+    kept += 1;
+    const text = answers(engine, input);
     for (let k = 0; k < text.length; k += 1) h = Math.imul(h ^ text.charCodeAt(k), 0x01000193);
   }
   return (h >>> 0).toString(16);
 }
 
 test.each([
-  [1, '3711f77c'], [2, 'c1508cb'], [3, '7ddb044d'], [4, '842c32bc'], [5, '9cac4ddd'],
-])('2,000 kilogram packets, seed %i: every answer as before', (seed, expected) => {
+  [1, '37efc04b'], [2, '32615132'], [3, '33da6042'], [4, '82f7ca68'], [5, 'c9a8a52b'],
+])('2,000 kilogram packets, seed %i: the answers pinned on 25 Dec 2026', (seed, expected) => {
   expect(digest({ assembleEvidencePacket, resolveSetPrescription, preBreakLoad }, seed, 2000)).toBe(expected);
+});
+
+const withExercise = (over) => (input) => ({ ...input, exercise: { ...input.exercise, ...over } });
+// All but kettlebells, whose easing in pounds changed with it: to a real bell (35 lb to 26 lb), not to 30 or 22.5 lb.
+const inPounds = (input) => withExercise({ loadUnits: 'lbs', ...(input.exercise.equipmentCategory === 'kettlebell' ? { equipmentCategory: 'cable' } : {}) })(input);
+
+// Where the engine is meant to differ from that commit, whatever the kit or the unit.
+const isSore = (input) => {
+  const packet = assembleEvidencePacket(input);
+  return !!(packet.history[0]?.jointFlag || packet.soreRecovery);
+};
+const wentBadly = (session) => session.difficulty >= 4 || session.working.some((w) => w.reps < (session.band?.min ?? 8));
+// A step up in pounds of more than a tenth now waits for the reps: under 110 lb a 5 kg step is one, and so can a climb back be.
+const mayStepFar = (packet, read) => read.some((x) => x.afterBreak)
+  || [...read, packet.today].some(({ working }) => working.length > 0 && Math.max(...working.map((w) => w.weight)) < 50);
+const isProtected = (input) => {
+  const packet = assembleEvidencePacket(input);
+  // The engine may set the newest session aside (an eased day, an off day) and read the one before it.
+  const read = packet.history.slice(0, 2);
+  return isSore(input) || read.some((x) => x.jointFlag) || packet.senior.blockFinished || packet.senior.isDeload || packet.senior.layoffDays > 14
+    || (input.exercise.loadUnits === 'lbs' && (packet.today.working.some((w) => w.reps < 8) || read.some(wentBadly) || mayStepFar(packet, read)));
+};
+const authoredOnly = (input) => ({ ...input, authored: { increment: [null, { kg: 5 }, { kg: 2.5 }][input.rawHistory.length % 3], phase: ['growth', 'ramp', 'reduction'][input.rawHistory.length % 3], kind: 'compound', repsFirst: input.rawToday.length === 0 } });
+
+test.each([
+  ['no kit named', withExercise({ equipmentCategory: null }), 1, '31e68069', isProtected],
+  ['no kit named', withExercise({ equipmentCategory: null }), 2, 'fab61b53', isProtected],
+  ['loads in pounds', inPounds, 3, 'c866529', isProtected],
+  ['loads in pounds', inPounds, 4, '5037f4b2', isProtected],
+  ['an authored plan', authoredOnly, 5, 'a54604a2', isSore],
+  ['an authored plan', authoredOnly, 6, '459c69d0', isSore],
+  ['an authored plan in pounds', (input) => authoredOnly(withExercise({ loadUnits: 'lbs' })(input)), 7, 'd10bddbb', isSore],
+])('%s, seed %#: exactly as on 2458e6315', (_name, change, seed, expected, skip) => {
+  expect(digest({ assembleEvidencePacket, resolveSetPrescription, preBreakLoad }, seed, 2000, change, skip)).toBe(expected);
 });

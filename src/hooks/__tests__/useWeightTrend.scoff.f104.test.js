@@ -142,3 +142,22 @@ test('a 3 in the store withholds even when the body profile row still holds a lo
   act(() => { useAppStore.setState({ userProfile: null }); });
   expect(latest.ewmaNow).toBeNull();
 });
+
+// D324 item 5 with Hide numbers on: the plan verdict is silent.
+test('Hide numbers: no plan verdict is read from the saved target', async () => {
+  const { getNutritionTargets } = require('../../lib/database');
+  getNutritionTargets.mockResolvedValue({ targetRateKgPerWeek: -0.4 });
+  const shownVm = await mountAndSettle();
+  expect(shownVm.verdictLine).toBeTruthy();
+  useAppStore.setState({ userProfile: { hideNumbers: true } });
+  const hidden = await mountAndSettle();
+  expect(hidden.verdictLine).toBeNull();
+  expect(hidden.planLine).toBeNull();
+  getNutritionTargets.mockResolvedValue(null);
+});
+
+test('a target only in the phone mirror still gives the plan verdict, as Body metrics does', async () => {
+  AsyncStorage.getItem.mockImplementation(async (key) => (key === '@volyume_nutrition_targets' ? JSON.stringify({ targetRateKgPerWeek: -0.4 }) : 'unspecified'));
+  const vm = await mountAndSettle();
+  expect(vm.verdictLine).toBeTruthy();
+});

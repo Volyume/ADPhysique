@@ -119,7 +119,7 @@ export function buildChartModel({
   const rows = (sets || []).filter(isLoggableRow).map((s) => ({ ...s, exerciseId }));
   const sessions = chartSessions(rows);
   if (sessions.length === 0) return empty;
-  const series = buildExerciseMetricSeries(rows, null, { [exerciseId]: loadSemantics }).get(exerciseId);
+  const series = buildExerciseMetricSeries(rows, null, { [exerciseId]: loadSemantics }, units).get(exerciseId);
   if (!series) return empty;
   // The series builder and `chartSessions` apply the same rule; if they ever
   // disagree in length the points cannot be named, so no chart rather than a

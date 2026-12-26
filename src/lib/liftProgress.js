@@ -8,6 +8,7 @@
 // rendering; this owns the maths.
 
 import { calculate1RM, isE1rmEligibleRow, isEstimatedMaxRow, loadMultiplierFor } from './algorithms';
+import { roundLoad, wholeTotalKg } from './format';
 import { buildExerciseLookup, exerciseTypeOf, loadSemanticsOf } from './exercise/lookup';
 
 // A Map (the screens' type maps) or a plain object (the shared lookup's
@@ -127,7 +128,7 @@ export function buildLiftProgressRows(sets, exercisesOrLookup) {
       lastTrainedAt: latest.at,
       bestE1rm: Math.round(bestE1rm * 10) / 10,
       latestE1rm: Math.round(latest.bestE1rm * 10) / 10,
-      latestWeight: Math.round(latest.topWeight * 10) / 10,
+      latestWeight: roundLoad(latest.topWeight),
       latestReps: latest.topReps,
       trend,
       deltaPct,
@@ -159,7 +160,8 @@ export function buildLiftProgressRows(sets, exercisesOrLookup) {
 // lens counts load as the workout summary's Total lifted does
 // (loadMultiplierFor: a per-hand set twice, an assistance machine's help not
 // at all), so a dumbbell lift's chart total is the total the summary shows.
-export function buildExerciseMetricSeries(sets, exerciseTypeById = null, loadSemanticsById = null) {
+// `units` is the unit it is read in: a session total is whole in that unit, as the exercise's history writes it.
+export function buildExerciseMetricSeries(sets, exerciseTypeById = null, loadSemanticsById = null, units = 'kg') {
   const NON_LOAD = new Set(['distance', 'duration']);
   const byExercise = new Map();
   const assistedIds = new Set();
@@ -206,9 +208,9 @@ export function buildExerciseMetricSeries(sets, exerciseTypeById = null, loadSem
     const ordered = [...sessionMap.values()].sort((a, b) => a.at - b.at);
     out.set(exerciseId, {
       e1rm: assistedIds.has(exerciseId) ? [] : ordered.map(s => Math.round(s.e1rm * 10) / 10),
-      heaviest: ordered.map(s => Math.round(s.heaviest * 10) / 10),
+      heaviest: ordered.map(s => roundLoad(s.heaviest)),
       reps: ordered.map(s => s.reps),
-      volume: ordered.map(s => Math.round(s.volume)),
+      volume: ordered.map(s => wholeTotalKg(s.volume, units)),
     });
   }
   return out;

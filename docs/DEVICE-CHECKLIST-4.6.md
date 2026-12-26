@@ -527,3 +527,15 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 447. With the pregnancy or postnatal answer set. Expect: Today shows no weigh-in prompt; Body metrics still logs one.
 448. Community feed. Expect: avatar at the left, three figures at most, three pictured exercises with their sets, "See N more exercises"; the post page shows the muscle split.
 449. Community profile: add, change and remove a photo. View as a follower, a stranger and a blocked member. As an under-18 member: no photo control and no photos anywhere.
+450. Barbell, 20 kg bar: log 104 kg below target reps. Expect: next time the coach says a weight the plate line also shows, with the reason. Change the bar in Settings and repeat.
+451. A light lift whose next loadable weight is more than 10 percent heavier. Expect: the weight holds and the coach names the reps to reach first; reach them and it steps, with reps back at the bottom of the range.
+452. In pounds: log 90 lb. Expect: 90 lb everywhere, and history and lift progress totals agree.
+453. Start a one or two week diet break. Expect: no cut offered during it; at its end "Your break has finished. Go back to your plan?" with the old and new figures; nothing changes until answered; a past week shows no live buttons.
+454. Open a workout on a settled account in aeroplane mode. Expect: weights, best and last appear together at once.
+455. Add a lift mid-workout whose last workout had one set. Expect: one row, none empty. Save the routine: sets and reps match the logger.
+456. Finish a workout mid-block. Expect: the finish dialog and the summary agree on when the recovery week is.
+457. Progress and Body metrics. Expect: the same weight verdict. Coach tab: a past change carries its review date. Today after an extra workout: "Plus 1 extra".
+458. Exercise picker with equipment set. Expect: it opens on your equipment; one tap clears it; search finds everything.
+459. Kill the app in the plan builder. Expect: carry on or discard offered on return.
+460. Community with fewer than five follows: your own posts show; an empty feed says what shows there. Report a profile: its photo is hidden for everyone until reviewed.
+

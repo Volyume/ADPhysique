@@ -996,6 +996,33 @@ supersets drawn as one card; a half-built plan surviving a closed app; set-up ne
 restore saying what is missing; a reminder for a workout left open; a forgotten finish timed to the last set; timed
 sets counting themselves; a diet break with an end date. Some may have been met already.
 
+### 3.22 Fourth emulator pass and its defects, 26 December 2026
+
+**Seen working on the emulator (pass four, on the 25 December build):** checklist steps 429 (outline), 431 to 436, 438,
+443 to 445, 448, and 441 in part. **Not seen:** 437 and 446 (need a fresh install or a second phone), 439 and 440
+(nothing was pending), 447 (needs a profile with that answer), the second tick's timing (not measurable on an emulator).
+
+**Found wrong, and changed (D326). None of the changes has been seen on a device yet (checklist 450 to 460).**
+- The coach asked for 104 kg beside a plate line saying the plates make 102.5 or 105. Every suggested weight is now one
+  the kit loads, and the coach reads the person's bar. Three independent reviews; the first two failed it. What they
+  caught: large unearned jumps, holds rounding up after a missed session, a sore joint going heavier, the founder's
+  authored plans changing. All closed; steps more than 10 percent heavier now have to be earned on reps.
+- 90 lb read back as 89.9 lb. It reads 90, and totals agree between history and lift progress.
+- Weights, best and last arrived late in the logger. The reads now run together and draw once. The cause is inferred.
+- An added lift showed three rows with two empty. It keeps last workout's count.
+- The routine saved different reps from the logger. Both use the exercise's own range.
+- The finish dialog and the summary disagreed about the recovery week. One source now.
+- Body metrics and Progress gave different weight verdicts. One function now.
+- A past calorie change read as if it were live. It carries its review date.
+- The week card and Community disagreed on the count. Extras are said beside the planned count.
+- The Community feed was blank for a member sharing with followers only. Their own posts always show.
+
+**Also built from the comparison:** a diet break with a length and a question at its end (two reviews; the first
+failed it, on a return that could apply twice); the picker opening on your equipment; plan library filters; a plan
+builder draft that survives a closed app; set-up that does not ask what it knows.
+
+**Still unexplained:** the routine saved as two sets after one was logged; the week card refreshing late.
+
 ## 4. Journeys
 
 Six core journeys are now walked end to end by the render harness
@@ -1245,31 +1272,28 @@ where none did.
 
 **Added on 25 December 2026, after the comparison work. Recorded, not asked.**
 
-51. **Before Community photos go live.** (a) Read the risk ratings in the two Community assessments. They were set when
-    Community carried no pictures. (b) Give the go for three database changes (profile photos, set counts and version 4
-    of the Community rules), the matching account-deletion update and the new privacy pages on the website. Until then
-    none of it is live. There is also no export of a person's Community data yet.
-    *25 December: still open.*
-52. **First run is still 22 taps**, against a standard of 20. Going lower means cutting questions the plan uses. Keep
-    them, or say which goes.
-    *25 December: still open.*
-53. **A diet break has no end date.** Should a break have a chosen length, and say what happens when it ends?
-    *25 December: still open.*
-54. **The exercise picker's equipment filter starts empty.** It could start filtered to the equipment you have.
-    *25 December: still open.*
-55. **Two phones and settings.** Ordinary settings carry no time of change, so an older unsent change on one phone can
-    replace a newer one from the other. Fixing it needs a change to how settings are stored. Fix it, or accept it.
-    *25 December: still open.*
-56. **The moment a record is set.** Whether it should move or stay as it is (the rest of the motion work waits for it,
-    with the calories-left count and a changed target).
-    *25 December: still open.*
-57. **Waiting for your word or your key:** the day-by-day count of the coach's words (a database change, a warning
-    email address and a deploy), the model service's key, and a database change for two new usage event names.
-    *25 December: still open.*
-58. **Older choices still listed as open on the task board (July).** Stop signed-out callers from running the billing
-    database functions (no harm found, but poor practice; billing, so it needs your yes). Retire the square share card
-    (may since be out of date). Correct one sentence in `CLAUDE.md` about body weight on the weekly recap card.
-    *25 December: still open.*
+51. **Before Community photos go live.** *Decided 25 December, for you to override.* The lead re-rates the two
+    Community assessments before photos go live, with one new safeguard built: a single report on a profile hides its
+    photo from everyone until a moderator removes it or closes the report. The three database changes, the
+    account-deletion update and the privacy pages go live with the build that carries the feature, and version 4 of the
+    Community rules only once that build is in the stores. None of it is live today. There is no export of a person's
+    Community data yet.
+52. **First run is 22 taps**, against a standard of 20. *Decided: it stays.* Each remaining question changes the plan.
+53. **A diet break has a length.** *Decided and built (D326):* one or two weeks, cuts held throughout, and at the end
+    the coach asks before going back; nothing changes until the person answers.
+54. **The exercise picker opens on your equipment.** *Decided and built (D326):* one tap clears it; search always
+    covers everything.
+55. **Two phones and settings.** *Decided: accepted.* An older unsent change on one phone can replace a newer one from
+    the other. Fixing it means changing how settings are stored, for a case few people meet.
+56. **The moment a record is set.** *Decided, not built yet:* the set number becomes the record mark and settles in
+    about a second, with no banner and no sound.
+57. **Closed.** The coach's words count, its warning address and its service key are all in place.
+58. **Older choices from July.** *Decided:* retire the square share card if nothing uses it, and correct the sentence in
+    `CLAUDE.md` about body weight on the weekly recap card; neither is done yet. Stopping signed-out callers from
+    running the billing database functions is the one item left with you, because billing is yours: the lead's advice is
+    to close it with the next database changes.
+59. **Who sees a new member's posts.** The decision record said "everyone by default". In the code a new member's
+    default is followers only, and it has been left there. Say if it should be everyone.
 
 ## 6. What needs a real phone or an emulator
 

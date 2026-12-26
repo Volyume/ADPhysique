@@ -26,6 +26,7 @@
  * users, and framed as the user's own strongest set.
  */
 import { calculate1RM } from './algorithms';
+import { roundLoad } from './format';
 
 /**
  * @param {Array<{exerciseId:*, exerciseName?:string, weight:number, reps:number}>} weekSets
@@ -91,7 +92,7 @@ export function pickBestLift(weekSets, priorBestByExercise, e1rmFn = calculate1R
   if (!pick) return null;
   return {
     exerciseName: pick.exerciseName,
-    weight: Math.round(pick.weight * 10) / 10,
+    weight: roundLoad(pick.weight),
     reps: pick.reps,
     isNewBest: !!bestGain,
     gainKg: bestGain ? Math.round(bestGain.gainKg * 10) / 10 : null,

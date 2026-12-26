@@ -174,7 +174,10 @@ export default function useWeightTrend(userId) {
       // The saved plan's pace, for a week with no coach verdict: none under 18, at a low BMI or with numbers hidden.
       // eslint-disable-next-line global-require
       const hidden = numbersHiddenIn(require('../store/useAppStore').default.getState());
-      const plannedRate = heldNow || hidden || !targets ? null : hydrateLoadedTargets(targets)?.targetRateKgPerWeek ?? null;
+      // The phone's mirror stands in where the database holds no target, as Body metrics reads it, so both say the
+      // same verdict. Only this display pace reads it; the maintenance inputs above are unchanged.
+      const paced = targets ?? await AsyncStorage.getItem('@volyume_nutrition_targets').then((raw) => (raw ? JSON.parse(raw) : null)).catch(() => null);
+      const plannedRate = heldNow || hidden || !paced ? null : hydrateLoadedTargets(paced)?.targetRateKgPerWeek ?? null;
 
       const vm = deriveWeightTrend({
         plannedRate,

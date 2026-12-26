@@ -326,8 +326,9 @@ describe('F-353 (Hub part): one filled button per state, the empty-feed action o
   test('a member\'s tapped empty scope: no filled button, and the action is the outlined secondary', async () => {
     asMember();
     const view = await render();
-    // Quiet when empty: the feed they did not ask for has no button at all.
-    expect(view.find(Button, (b) => b.props.title === 'Find people')).toHaveLength(0);
+    // The feed they did not ask for says what lands in it, with the same outlined action (ruling 25 Dec 2026).
+    expect(primaries(view)).toHaveLength(0);
+    expect(view.find(Button, (b) => b.props.title === 'Find people').map((b) => b.props.variant)).toEqual(['secondary']);
     const sheet = view.tree.root.findAll((n) => n.props?.title === 'What you see' && Array.isArray(n.props.rows))[0];
     await act(async () => { sheet.props.rows.find((r) => r.label === 'My groups').onPress(); });
     await act(async () => { sheet.props.rows.find((r) => r.label === 'Following').onPress(); });

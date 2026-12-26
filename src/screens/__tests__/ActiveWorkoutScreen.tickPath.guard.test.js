@@ -91,7 +91,7 @@ describe('what the screen hands on', () => {
   test('the prescription packet says which unit this lift is loaded in', () => {
     const at = SCREEN.indexOf('const base = {\n        exercise: {');
     expect(at).toBeGreaterThan(-1);
-    expect(SCREEN.slice(at, SCREEN.indexOf('prescription: {', at))).toMatch(/units,\s*loadUnits: entryUnit,\s*\},/);
+    expect(SCREEN.slice(at, SCREEN.indexOf('prescription: {', at))).toMatch(/units,\s*loadUnits: entryUnit,\s*barKg: barKgFor\(barWeight, 'kg'\),\s*\},/);
     expect(SCREEN).toContain('const entryUnit = gymUnitFor(gymUnits);');
   });
   test('a timed set is seeded from openingReps, never the resolver\'s rep target', () => {

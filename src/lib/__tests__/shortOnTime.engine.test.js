@@ -215,7 +215,7 @@ describe('(c) the next weights', () => {
       ...extra,
       at: NOW - n * 7 * DAY,
       difficulty: 2,
-      sets: reps.map((r, i) => ({ id: `${n}-${i}`, workoutId: `k${n}`, exerciseId: 'sot-curl', setNumber: i + 1, setType: 'straight', weight: 20, actualReps: r, targetRepsMin: 8, targetRepsMax: 12, failed: 0, isAmrap: 0, rir: null, evidenceClass: null, createdAt: NOW - n * 7 * DAY + i })),
+      sets: reps.map((r, i) => ({ id: `${n}-${i}`, workoutId: `k${n}`, exerciseId: 'sot-curl', setNumber: i + 1, setType: 'straight', weight: 40, actualReps: r, targetRepsMin: 8, targetRepsMax: 12, failed: 0, isAmrap: 0, rir: null, evidenceClass: null, createdAt: NOW - n * 7 * DAY + i })),
     });
     const by = { shortened: true };
     const packetOf = (history, extra = {}) => assembleEvidencePacket({ exercise: lift, prescription: { repsMin: 8, repsMax: 12 }, senior: {}, rawHistory: history, rawToday: [], now: NOW, ...extra });
@@ -226,32 +226,32 @@ describe('(c) the next weights', () => {
       ['every set kept at the top', [12, 12]],
     ])('%s: no raise, where the same sets without the choice raise it', (_name, reps) => {
       const before = session(2, [11, 10, 9]);
-      expect(next([session(1, reps), before])[0].weight).toBeGreaterThan(20);
+      expect(next([session(1, reps), before])[0].weight).toBeGreaterThan(40);
       const held = next([session(1, reps, by), before]);
-      expect(held[0]).toMatchObject({ weight: 20, provenance: PROVENANCE.HOLD_BUILDING_RANGE, repsTarget: 12 });
-      expect(Math.max(...held.map((s) => s.weight))).toBe(20);
+      expect(held[0]).toMatchObject({ weight: 40, provenance: PROVENANCE.HOLD_BUILDING_RANGE, repsTarget: 12 });
+      expect(Math.max(...held.map((s) => s.weight))).toBe(40);
     });
     test('an authored plan holds too, and an unrated raise cannot rest on the shortened day', () => {
       const authored = { phase: 'growth', kind: 'isolation' };
       const opens = (history, extra) => resolveSetPrescription(packetOf(history, extra), 1).weight;
-      expect(opens([session(1, [12])], { authored })).toBeGreaterThan(20);
-      expect(opens([session(1, [12], by)], { authored })).toBe(20);
+      expect(opens([session(1, [12])], { authored })).toBeGreaterThan(40);
+      expect(opens([session(1, [12], by)], { authored })).toBe(40);
       const unrated = { difficulty: null };
       const pair = (extra) => [{ ...session(1, [12, 12, 12]), ...unrated }, { ...session(2, [12], extra), ...unrated }];
-      expect(opens(pair({}))).toBeGreaterThan(20);
-      expect(opens(pair(by))).toBe(20);
+      expect(opens(pair({}))).toBeGreaterThan(40);
+      expect(opens(pair(by))).toBe(40);
     });
     test('the full sets done the time after raise it as usual', () => {
-      expect(next([session(1, [12, 12, 12]), session(2, [12], by)])[0].weight).toBeGreaterThan(20);
+      expect(next([session(1, [12, 12, 12]), session(2, [12], by)])[0].weight).toBeGreaterThan(40);
     });
     test('falls and easing are as they were', () => {
       const missed = [session(1, [6], by), session(2, [6, 6, 5])];
-      expect(next(missed)[0].weight).toBeLessThan(20);
+      expect(next(missed)[0].weight).toBeLessThan(40);
       expect(next(missed)).toEqual(next([session(1, [6]), session(2, [6, 6, 5])]));
       const senior = { layoffDays: 20 };
       const eased = resolveSetPrescription(packetOf([session(1, [12], by)], { senior }), 1);
       expect(eased.weight).toBe(resolveSetPrescription(packetOf([session(1, [12])], { senior }), 1).weight);
-      expect(eased.weight).toBeLessThan(20);
+      expect(eased.weight).toBeLessThan(40);
     });
     test('a session with no such record is prescribed exactly as before', () => {
       for (let a = 5; a <= 14; a += 1) {
@@ -259,7 +259,7 @@ describe('(c) the next weights', () => {
           const plain = [session(1, reps), session(2, [a, a, a])];
           expect(next(plain.map((s) => ({ ...s, shortened: false })))).toEqual(next(plain));
           // Holds and falls are the same with the record too: only a raise is stopped.
-          if (next(plain)[0].weight <= 20) expect(next([{ ...plain[0], ...by }, plain[1]]).map((s) => s.weight)).toEqual(next(plain).map((s) => s.weight));
+          if (next(plain)[0].weight <= 40) expect(next([{ ...plain[0], ...by }, plain[1]]).map((s) => s.weight)).toEqual(next(plain).map((s) => s.weight));
         }
       }
     });
@@ -269,8 +269,14 @@ describe('(c) the next weights', () => {
       expect(reasonSentence(decisionFromPacket(packet))).toContain('I chose to do fewer sets that day');
       const today = { sets: session(0, [12]).sets, at: NOW, difficulty: 2 };
       const start = packetOf([session(2, [11, 10, 9])]);
-      expect(nextDecisionFromPacket(start, today).weightKg).toBeGreaterThan(20);
-      expect(nextDecisionFromPacket(start, { ...today, shortened: true })).toMatchObject({ weightKg: 20, shortHeld: true });
+      expect(nextDecisionFromPacket(start, today).weightKg).toBeGreaterThan(40);
+      expect(nextDecisionFromPacket(start, { ...today, shortened: true })).toMatchObject({ weightKg: 40, shortHeld: true });
+    });
+    test('where the step would have waited for reps anyway, the reason is still the shorter day', () => {
+      const light = (list) => list.map((s) => ({ ...s, sets: s.sets.map((x) => ({ ...x, weight: 20 })) }));
+      const packet = packetOf(light([session(1, [12], by), session(2, [11, 10, 9])]));
+      expect(decisionFromPacket(packet)).toMatchObject({ weightKg: 20, shortHeld: true });
+      expect(reasonSentence(decisionFromPacket(packet))).toContain('I chose to do fewer sets that day');
     });
   });
 

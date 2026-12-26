@@ -721,8 +721,9 @@ export default function CommunityHubScreen({ navigation, route }) {
   // The quiet line is about CACHED content: it is only true when there is
   // something on screen that was read earlier. A failure with no cache is
   // an empty state, not a caption.
-  const offline = !!hub?.fromCache && !!hub?.error;
-  const failed = !!hub?.error && !hub?.fromCache;
+  // A cache with no posts in it shows nothing, so that failure is a failure too.
+  const offline = !!hub?.fromCache && !!hub?.error && posts.length > 0;
+  const failed = !!hub?.error && !offline;
 
   const cohorts = useMemo(
     () => (summary?.cohorts ?? [])
@@ -856,8 +857,16 @@ export default function CommunityHubScreen({ navigation, route }) {
   const moderated = isModeratedStatus(status?.status);
   // `consistencyGated` is a second check beside the read in
   // `refreshJoinReceipt` (it fails closed until the gate has cleared).
-  const notices = (moderated || rulesBehind || (joinReceipt && !consistencyGated)) ? (
+  // A reported photo is hidden until a moderator looks at it; its owner is told here.
+  const photoHeld = !!me?.profile?.avatar_photo_review;
+  const notices = (moderated || photoHeld || rulesBehind || (joinReceipt && !consistencyGated)) ? (
     <View style={styles.notices}>
+      {photoHeld ? (
+        <AttentionLine actionLabel="Edit profile" onAction={() => navigation.navigate('CommunityEditProfile')}>
+          Your profile photo was reported. It is hidden while a moderator reviews it, and people see your avatar.
+        </AttentionLine>
+      ) : null}
+
       {moderated ? (
         // LOC-1024 (F-359): the notice's one action is the appeal route (a restricted or suspended person can ask for the
         // decision to be looked at again); that page links on to the Community rules, which the notice used to open.
@@ -1037,17 +1046,15 @@ export default function CommunityHubScreen({ navigation, route }) {
     </View>
   );
 
-  // Quiet when empty (founder ruling 22 Dec 2026): a feed the person did not
-  // ask for draws nothing when it has no posts. A scope they tapped gets one
-  // calm line about them and what they can do, never about how many are here.
+  // An empty feed always says what lands in it (lead's ruling 25 Dec 2026: a
+  // blank tab read as a fault), in one calm line about the person and what they
+  // can do, never about how many are here.
+  const findPeople = { label: 'Find people', onPress: () => navigation.navigate('CommunityFindPeople') };
   const scopeEmpty = (() => {
-    if (!scopeChosenRef.current) return null;
+    // A reader without a profile has the hero above a feed they did not ask for.
+    if (!joined && !scopeChosenRef.current) return null;
     if (scope === 'following') {
-      return {
-        line: 'Posts from people you follow show here.',
-        label: 'Find people',
-        onPress: () => navigation.navigate('CommunityFindPeople'),
-      };
+      return { line: 'Posts from people you follow show here.', ...findPeople };
     }
     if (scope === 'gym') {
       // The server matches on gym_id (migrate_190), which the self card
@@ -1067,7 +1074,7 @@ export default function CommunityHubScreen({ navigation, route }) {
         onPress: () => chooseSegment('groups'),
       };
     }
-    return { line: 'Posts show here. Write one whenever you like.' };
+    return { line: 'Posts show here. Write one whenever you like.', ...(joined ? findPeople : null) };
   })();
 
   const feedEmpty = (loading || meLoading) ? (

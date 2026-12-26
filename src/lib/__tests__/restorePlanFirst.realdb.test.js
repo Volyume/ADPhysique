@@ -208,6 +208,57 @@ describe('order', () => {
   });
 });
 
+describe('a phone that owes no restore', () => {
+  // Everything the workout screen reads for an exercise before its weights show.
+  const loggerReads = () => Promise.all([
+    dbm.getLastNWorkoutSets('bench', 'today', 6), dbm.getAllCompletedSetsForExercise('bench', 'today'),
+    dbm.getCurrentMesocycleWeek(U), require('../library/authoredCoachIO').loadAuthoredProgression(U, { exerciseId: 'bench', routineId: 'day' }),
+    dbm.getWorkoutById('w-new'), dbm.getMesocycleWeekById('week-1'),
+  ]);
+  // The cloud never answers, so a read that asked it would hang.
+  const silentCloud = () => {
+    const asked = [];
+    mockCloud.onRead = (t) => { asked.push(t); return new Promise(() => {}); };
+    return asked;
+  };
+  const expectLocal = async () => {
+    const asked = silentCloud();
+    const [last, all] = await loggerReads();
+    expect(last.map((s) => s[0].weight)).toEqual([60, 90]);
+    expect(all).toHaveLength(2);
+    // The prescription itself, through the library's own builder.
+    const lp = require('../livePrescription');
+    const packet = await lp.buildEvidencePacket({ exerciseId: 'bench', currentWorkoutId: 'today', exercise: { id: 'bench' }, prescription: { repsMin: 5, repsMax: 8 } });
+    expect(lp.resolveSetPrescription(packet, 1).weight).toBeGreaterThan(0);
+    expect(asked).toEqual([]);
+  };
+  test('with no marker the logger reads the phone at once and never asks the cloud', async () => {
+    await restore();
+    relaunch();
+    expect(await AsyncStorage.getItem(pendingKey(U))).toBeNull();
+    await expectLocal();
+  });
+  test('the same once a marker has been cleared, in this run of the app and the next', async () => {
+    await AsyncStorage.setItem(pendingKey(U), JSON.stringify({ held: true, training: false, ready: [] }));
+    expect(await isHistoryHeld(U)).toBe(true);
+    await restore();
+    await expectLocal();
+    relaunch();
+    await expectLocal();
+  });
+  test('the logger asks for its reads together, draws them once, and no weight waits for the programme position', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../../screens/ActiveWorkoutScreen.js'), 'utf8').replace(/\r\n/g, '\n');
+    const load = src.slice(src.indexOf('async function loadHistoryReads()'), src.indexOf('Restore an in-progress draft'));
+    expect(load).toMatch(/await Promise\.all\(\[\n\s*getLastNWorkoutSets/);
+    expect(load).not.toMatch(/await (showProgrammePosition|resolveProgrammePosition)/);
+    const drawn = load.slice(load.indexOf('setPrevSets(prev);'));
+    expect(drawn).toContain('setPacketBase(base);');
+    expect(drawn).toContain('setCurrentSet({ ...DEFAULT_SET, ...seeded });');
+    expect(drawn).not.toMatch(/\bawait\b/);
+    expect(load.slice(0, load.indexOf('setPrevSets(prev);'))).not.toMatch(/\n\s*set[A-Z]\w+\(/);
+  });
+});
+
 describe('a restore that fails part way', () => {
   test.each(['user_body_profile', 'capability_constraints', 'routine_exercises', 'mesocycles', 'workout_sets'])('without %s the plan is not shown early, and the next launch finishes', async (table) => {
     mockCloud.fail.add(table);

@@ -24,6 +24,7 @@ import { formatCount, formatDate, joinFigureUnit } from '../displayFormat';
 import { formatBodyWeight, formatApproxBodyWeightRate } from '../units';
 import { bodyPillarCopy } from './pillars';
 import { trendDirection, twoWeekWindowPhrase } from '../weightTrend';
+import { weightVerdictLines } from '../bodyMetricsDisplay';
 import { PLAN_WORKOUTS_LABEL, WEEK_WORKOUTS_LABEL } from './weeklyWorkoutCount';
 
 /** S12 (LOC-754): says what "stronger" means in the Strength section. */
@@ -168,11 +169,16 @@ export function bodyweightSection(weightTrend, bodyWeightUnits) {
   const twoWeek = weightTrend.twoWeek;
   // The rate is shown only where the engine says a rate is justified (`showRate`): in the "still taking shape" state
   // (7 to 13 weigh-ins) the derivation's own sentence is the caveat and stands alone.
-  const line = weightTrend.showRate === true && twoWeek && twoWeek.enough && Number.isFinite(twoWeek.ratePerWeek)
-    ? trendDirection(twoWeek) === 'steady'
+  // With a verdict (coach or plan) the line is that verdict, in the words Body metrics prints (weightVerdictLines);
+  // a bare direction never replaces it.
+  const said = weightVerdictLines(weightTrend, twoWeek, bodyWeightUnits || 'st');
+  let line = sentence;
+  if (said.verdict) line = [said.verdict, said.direction].filter(Boolean).join(' ');
+  else if (weightTrend.showRate === true && twoWeek && twoWeek.enough && Number.isFinite(twoWeek.ratePerWeek)) {
+    line = trendDirection(twoWeek) === 'steady'
       ? `Holding steady ${twoWeekWindowPhrase(twoWeek)}`
-      : `${formatApproxBodyWeightRate(twoWeek.ratePerWeek, bodyWeightUnits || 'st')} ${twoWeekWindowPhrase(twoWeek)}`
-    : sentence;
+      : `${formatApproxBodyWeightRate(twoWeek.ratePerWeek, bodyWeightUnits || 'st')} ${twoWeekWindowPhrase(twoWeek)}`;
+  }
   return {
     withheld: false,
     figure,

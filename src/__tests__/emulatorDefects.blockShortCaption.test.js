@@ -65,6 +65,14 @@ describe('the plate caption is never left cut by the rest panel', () => {
     expect(captionRevealY({ top: 420, height: 40, offset: 0, viewport: 400 })).toBeNull();
     expect(captionRevealY({ top: 380, height: 40, offset: 0, viewport: 0 })).toBeNull();
   });
+  test('the chips over the table are never left cut by that move: it goes just past them, and an open one stays put', () => {
+    const cut = { top: 380, height: 40, offset: 0, viewport: 400 };
+    expect(captionRevealY({ ...cut, whole: { top: 0, height: 40 } })).toBe(40);
+    expect(captionRevealY({ ...cut, whole: { top: 0, height: 15 } })).toBe(20);
+    expect(captionRevealY({ ...cut, whole: { top: 30, height: 40 } })).toBe(20);
+    expect(captionRevealY({ ...cut, whole: { top: 0, height: 180 } })).toBeNull();
+    expect(read('screens/ActiveWorkoutScreen.js')).toContain('whole: strip ?');
+  });
   test('the logger runs it when the list or the table moves, resting or not', () => {
     const logger = read('screens/ActiveWorkoutScreen.js');
     expect(logger).toContain('else revealCaption();');

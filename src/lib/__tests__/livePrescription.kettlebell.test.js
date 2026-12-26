@@ -161,8 +161,9 @@ const session = (at, sets, difficulty) => ({
 
 // A single comparable session that TOPPED the range at 16 kg with a
 // supportive effort rating - the §10.1 ADVANCE gate, which is where the
-// 18.5 kg bell came from.
-const toppedAt16 = [session(NOW - 3 * DAY, [{ w: 16, r: 12 }, { w: 16, r: 12 }, { w: 16, r: 12 }], 2)];
+// 18.5 kg bell came from. The next bell is a quarter heavier, so its best set
+// is two reps past the range: a step of more than a tenth waits for that.
+const toppedAt16 = [session(NOW - 3 * DAY, [{ w: 16, r: 18 }, { w: 16, r: 12 }, { w: 16, r: 12 }], 2)];
 
 const kbPacket = () => assembleEvidencePacket({
   exercise: {
@@ -261,11 +262,13 @@ describe('kettlebell prefill through resolveSetPrescription (A1)', () => {
         },
         prescription: { repsMin: BAND.min, repsMax: BAND.max },
         senior: {},
-        rawHistory: [session(NOW - 3 * DAY, [{ w: bell, r: 12 }, { w: bell, r: 12 }], 2)],
+        rawHistory: [session(NOW - 3 * DAY, [{ w: bell, r: 20 }, { w: bell, r: 12 }], 2)],
         rawToday: [],
         now: NOW,
       });
-      expect(ladder.has(resolveSetPrescription(packet, 1).weight)).toBe(true);
+      const { weight } = resolveSetPrescription(packet, 1);
+      expect(weight).toBeGreaterThan(bell);
+      expect(ladder.has(weight)).toBe(true);
     }
   });
 });

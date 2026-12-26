@@ -83,7 +83,8 @@ afternoon, evening or late, and never where you are right now.
 Every profile, post, comment and group has a Report option with a
 short list of reasons to choose from, including a dedicated reason for
 harmful body or eating content. Reports go straight to a moderator queue.
-Reporting someone covers their profile photo as well.
+Reporting someone covers their profile photo as well. A reported profile
+has its photo hidden at once, until a moderator has looked at it.
 
 You can also block anyone. Blocking is two-way: once you block someone,
 neither of you can see the other's profile, posts, groups or
@@ -192,7 +193,8 @@ export const COMMUNITY_RULES_TEXT = {
       'with a short list of reasons to choose from, including a ' +
       'dedicated reason for harmful body or eating content. Reports go ' +
       'straight to a moderator queue. Reporting someone covers their ' +
-      'profile photo as well.\n\n' +
+      'profile photo as well. A reported profile has its photo hidden at ' +
+      'once, until a moderator has looked at it.\n\n' +
       'You can also block anyone. Blocking is two-way: once you block ' +
       'someone, neither of you can see the other’s profile, posts, ' +
       'groups or comments, and any follow between you is removed. ' +

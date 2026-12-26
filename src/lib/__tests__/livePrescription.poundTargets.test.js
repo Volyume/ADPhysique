@@ -16,6 +16,7 @@ const NOW = 1_750_000_000_000;
 const KG_PER_LB = 0.45359237;
 const lb = (n) => Math.round(n * KG_PER_LB * 1000) / 1000;
 const TOP = [12, 12, 12];
+const PAST = [20, 20, 20]; // the most ever asked: a step of any size is earned
 const MISS = [5, 5, 5];
 
 const session = (weight, reps = TOP, extra = {}) => ({ weight, reps, ...extra });
@@ -48,7 +49,8 @@ describe('the weight asked for, in pounds', () => {
 
   test('a step up is one the bar takes', () => {
     const steps = [[45, 50], [95, 100], [135, 140], [185, 190], [225, 230], [315, 320]];
-    for (const [from, to] of steps) expect([from, shown([session(lb(from))])]).toEqual([from, to]);
+    for (const [from, to] of steps) expect([from, shown([session(lb(from), PAST)])]).toEqual([from, to]);
+    expect([45, 95].map((n) => shown([session(lb(n))]))).toEqual([45, 100]); // 50 is more than a tenth above 45: reps first
   });
 
   test('under 25 lb the steps are 2.5 lb, up and down', () => {
@@ -56,19 +58,20 @@ describe('the weight asked for, in pounds', () => {
     for (const equipmentCategory of ['barbell', 'dumbbell', 'cable']) {
       const exercise = { equipmentCategory, category: 'isolation' };
       for (const [from, to] of steps) {
-        expect([from, shown([session(lb(from))], { exercise })]).toEqual([from, to]);
+        expect([from, shown([session(lb(from), PAST)], { exercise })]).toEqual([from, to]);
+        expect([from, shown([session(lb(from))], { exercise })]).toEqual([from, from]); // more than a tenth: reps first
         expect([to, shown([session(lb(to), MISS), session(lb(to), MISS)], { exercise })]).toEqual([to, from]);
       }
     }
   });
 
-  test('a step up is never more than a tenth of the load plus one step, an authored plan and a climb back included', () => {
+  test('a step up is never more than a tenth of the load, or plus one step in an authored plan; a climb back included', () => {
     const authored = { phase: 'growth', kind: 'compound' };
     const at = (weight) => { const p = packetFor([session(weight)]); p.authored = authored; return kgToLb(resolveSetPrescription(p, 1).weight); };
     expect([at(lb(20)), at(lb(45)), at(lb(225))]).toEqual([22.5, 50, 235]); // 11 lb asked for each time
     const climb = packetFor([session(lb(220)), session(lb(315))]);
     climb.history[0].afterBreak = true;
-    expect(kgToLb(resolveSetPrescription(climb, 1).weight)).toBe(245); // 22 lb and a step; a tenth of 315 would be 250
+    expect(kgToLb(resolveSetPrescription(climb, 1).weight)).toBe(240); // a tenth of 220 is 22
   });
 
   test('a hold never goes up by more than 2.5 lb, and a protective one never goes up at all', () => {
@@ -121,7 +124,8 @@ describe('the weight asked for, in pounds', () => {
 
   test('a kettlebell steps to the next bell as it is sold in pounds', () => {
     const bell = { exercise: { equipmentCategory: 'kettlebell' } };
-    expect([18, 26, 35, 44, 53, 62].map((n) => shown([session(lb(n))], bell))).toEqual([22, 35, 44, 53, 62, 71]);
+    expect([18, 26, 35, 44, 53, 62].map((n) => shown([session(lb(n), PAST)], bell))).toEqual([22, 35, 44, 53, 62, 71]);
+    expect([18, 26, 35, 44, 53, 62].map((n) => shown([session(lb(n))], bell))).toEqual([18, 26, 35, 44, 53, 62]); // reps first
     expect(shown([session(lb(44), MISS), session(lb(44), MISS)], bell)).toBe(Math.round(prevKettlebellLoadKg(20) / KG_PER_LB));
   });
 

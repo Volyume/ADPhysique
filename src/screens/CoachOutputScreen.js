@@ -218,6 +218,11 @@ import { deriveSafetyState, withholdsWeightFigures } from '../lib/safetyState';
 import useSafetyState from '../hooks/useSafetyState';
 import useDeficitHold from '../hooks/useDeficitHold';
 import { reviewShown } from '../lib/deficitHold';
+import {
+  dietBreakRecord, dietBreakReceipt, computeDietBreakReturnTargets, DIET_BREAK_UNREAD,
+  DIET_BREAK_WEEK_CHOICES, DIET_BREAK_DEFAULT_WEEKS, DIET_BREAK_RETURN_QUESTION,
+} from '../lib/dietBreak';
+import ChipRow from '../components/ChipRow';
 import WeekShareSheet from '../components/WeekShareSheet';
 import { weekShareWithheld } from '../lib/weekShare';
 import { medicineLineFor, pregnancyIn, reviewSince, trendReadFrom } from '../lib/bodyAnswers';
@@ -667,13 +672,14 @@ function TrainingNextWeekCard({
   );
 }
 
-// What happens at the end, from what the code does: nothing ends the target on a date and nothing asks first.
-const DIET_BREAK_END_NOTE = 'Your training plan does not change. There is no end date and the app does not ask before carrying on: this target stays until you accept another change or edit it in Nutrition targets.';
+// What happens at the end: the next check-in asks (lib/dietBreak.js); nothing changes until it is answered.
+const DIET_BREAK_END_NOTE = 'Your training plan does not change. After the break, a check-in asks whether to go back to your plan, once nothing is holding that back. Your coach lowers nothing until you answer.';
+const DIET_BREAK_OVER_NOTE = 'This break is already finished, so nothing has changed.';
 
 // NU-4: the button drops the old "week" claim (the write has no expiry) and
 // the card states the post-tap absolute + honest duration before the tap.
 // NU-3: a tap-time null renders its reason (notice) instead of silence.
-function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, declined = false, onApply, onDecline, applyState, onApplySettled, energyUnit, previewKcal, notice, allowApplyWithNotice = false, hero, eyebrow = null, footer = null, figuresWithheld = true, currentTargets = null, previewMacros = null }) {
+function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, declined = false, onApply, onDecline, applyState, onApplySettled, energyUnit, previewKcal, notice, allowApplyWithNotice = false, hero, eyebrow = null, footer = null, figuresWithheld = true, currentTargets = null, previewMacros = null, weeks = DIET_BREAK_DEFAULT_WEEKS, onWeeks }) {
   const combinedApplyCtx = useContext(CombinedApplyContext);
   const hideNumbers = useHideNumbers();
   const stacked = useStackAtLargeText();
@@ -716,6 +722,14 @@ function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, de
       ) : null}
       {!applied && previewKcal != null && !hideNumbers && !figuresWithheld && macroLine(previewMacros, currentTargets) ? (
         <Type role="detail" tone="muted">{macroLine(previewMacros, currentTargets)}</Type>
+      ) : null}
+      {!applied && !declined && onWeeks ? (
+        <ChipRow
+          accessibilityLabel="Length of the break"
+          options={DIET_BREAK_WEEK_CHOICES.map((w) => ({ value: w, label: w === 1 ? '1 week' : `${w} weeks` }))}
+          value={weeks}
+          onChange={onWeeks}
+        />
       ) : null}
       {!applied && !declined ? (
         <Type role="detail" tone="muted" testID="diet-break-end-note">{DIET_BREAK_END_NOTE}</Type>
@@ -969,6 +983,7 @@ function InsufficientDataView({ dataNote, receipt, onClose, startingLine = null 
           <Icon name="clock" role="feature" color={redesignTokens.color.muted} />
         </View>
         <Type role="section" accessibilityRole="header" style={styles.centred}>{receipt?.title ?? 'Not enough to go on yet.'}</Type>
+        {receipt?.changeLine ? <Type role="label" style={styles.centred} testID="what-would-change">{receipt.changeLine}</Type> : null}
         {/* A3 (audit 04 §4): the hold is a decision, so it renders as a full
             receipt, what the coach read, the rule it applied, and the named
             unlock date, not a bare "come back later" panel. The neutral
@@ -996,7 +1011,7 @@ function InsufficientDataView({ dataNote, receipt, onClose, startingLine = null 
           <Type role="body" style={styles.centred}>{startingLine}</Type>
         ) : null}
         {receipt?.unlockLine ? (
-          <Type role="label" style={styles.centred}>{receipt.unlockLine}</Type>
+          <Type role="label" style={styles.centred}>{receipt.dateLine ?? receipt.unlockLine}</Type>
         ) : null}
       </Card>
       <MainAction title="Got it" onPress={onClose} />
@@ -1243,6 +1258,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // NU-3: tap-time explanation when a compute nulls (a stale-suggestion
   // race); keyed by adjustment. An Apply must never end in silence.
   const [applyNotice, setApplyNotice] = useState({});
+  const [dietBreakWeeks, setDietBreakWeeks] = useState(DIET_BREAK_DEFAULT_WEEKS);
   // M4 (audit 03b §3.3b): presentational success-beat markers, keyed by
   // adjustment. The DATA truth (markApplied → setOutput) lands immediately,
   // the double-apply guards never wait on animation (fit rule 5); this only
@@ -1821,6 +1837,67 @@ export default function CoachOutputScreen({ navigation, route }) {
   // destination as the calorie apply (nutrition_targets), so it flows to
   // every diary surface that reads the targets. Re-reads current targets
   // at tap time so it never scales from a stale snapshot.
+
+  // The answer to "Go back to your plan?" (lib/dietBreak.js). The break is read again at the tap, so an answer
+  // given already (an earlier week, another phone) or a target changed since is never acted on twice. "Yes" takes
+  // the break's calories off through the same floors and one-commit save as every calorie change; "no" and
+  // "end the break" only record the answer.
+  async function handleDietBreakReturn(answer) {
+    if (applyingRef.current || applyingKey || !user?.id || !output?.dietBreakReturn) return;
+    if (isApplied(output, 'dietBreakReturn') || isDeclined(output, 'dietBreakReturn')) return;
+    applyingRef.current = true;
+    setApplyingKey('dietBreakReturn');
+    const say = (words) => setApplyNotice(n => ({ ...n, dietBreakReturn: words }));
+    try {
+      const current = await readCoachTargets(user.id);
+      const record = dietBreakRecord(await getCoachOutputHistory(user.id, 52), {
+        currentCalTarget: current?.targetKcal ?? null, goalStartDate: userProfile?.goalStartDate ?? null,
+      });
+      const { breakAt } = output.dietBreakReturn;
+      if (weekStart !== localWeekStartMs() || !record || record.breakAt !== breakAt || record.resolvedAtMs != null
+        || (answer === 'back' && !record.canReturn)) {
+        say(DIET_BREAK_OVER_NOTE);
+        return;
+      }
+      if (answer !== 'back') {
+        const updated = markDeclined(output, 'dietBreakReturn', { breakAt, ...(answer === 'end' ? { ended: true } : {}) });
+        await saveCoachOutput(user.id, { weekStart, ...updated });
+        setOutput(updated);
+        outputRef.current = updated;
+        return;
+      }
+      const computed = computeDietBreakReturnTargets(
+        current, output.dietBreakReturn.raiseKcal, profileSex, userProfile?.weightKg ?? null,
+      );
+      if (!computed) {
+        setApplyNotice(n => ({ ...n, dietBreakReturn: 'Nothing to change. Your target stays as it is.' }));
+        return;
+      }
+      // The figures shown are part of consent: if they moved, show the new ones and ask for a second tap.
+      if (Number(dietBreakReturnPreview?.newKcal) !== Number(computed.newKcal)
+        || Number(currentTargets?.targetKcal) !== Number(current.targetKcal)) {
+        setCurrentTargets(current);
+        say('Your targets changed. Review the updated amount, then tap again.');
+        return;
+      }
+      const updated = markApplied(output, 'dietBreakReturn', { newKcal: computed.newKcal, breakAt });
+      await applyCoachCalorieAdjustmentAtomically({
+        userId: user.id, targets: computed.targets, coachOutput: { weekStart, ...updated },
+      });
+      setCurrentTargets(computed.targets);
+      await AsyncStorage.setItem('@volyume_nutrition_targets', JSON.stringify(computed.targets)).catch(() => {});
+      setOutput(updated);
+      outputRef.current = updated;
+      say(null);
+    } catch (e) {
+      logError('CoachOutputScreen.handleDietBreakReturn', e, { userId: user?.id });
+      say('That did not apply, so nothing has changed. Please try again.');
+    } finally {
+      setApplyingKey(null);
+      applyingRef.current = false;
+    }
+  }
+
   async function handleApplyDietBreak() {
     if (applyingRef.current || applyingKey || !user?.id || !output) return;
     if (isApplied(output, 'dietBreak')) return;
@@ -1867,6 +1944,7 @@ export default function CoachOutputScreen({ navigation, route }) {
       const updated = markApplied(output, 'dietBreak', {
         newKcal: computed.newKcal,
         maintenanceAuthority: effectiveMaintenanceReceipt(freshAuthority.resolved),
+        ...dietBreakReceipt(dietBreakWeeks, Number(current.targetKcal), computed.newKcal),
       });
       // C3: target and receipt in one commit, as the calorie row above.
       await applyCoachCalorieAdjustmentAtomically({
@@ -2352,6 +2430,14 @@ export default function CoachOutputScreen({ navigation, route }) {
       // week's own pass and, for a past week, once more on the live clock. The inputs that depend on the clock
       // (the engine's own nowMs, the food average, the phase clock, the scan basis, the check-in's mapped calorie
       // answer) come in as arguments; everything else is the same read for both.
+      // A year of reviews, so a break and its answer are both found (lib/dietBreak.js).
+      // A read that fails is not "no break": the engine holds cuts (fail closed).
+      const dietBreak = await getCoachOutputHistory(user.id, 52).then((rows) => dietBreakRecord(rows, {
+        currentCalTarget: nutrition?.targetKcal ?? null, goalStartDate: userProfile?.goalStartDate ?? null,
+      })).catch((e) => {
+        logError('CoachOutputScreen.dietBreakRead', e, { userId: user?.id });
+        return DIET_BREAK_UNREAD;
+      });
       const runEngine = ({ clockMs, intake, engineCheckin, weeksInPhase, photoCorroborationBasis }) => runWeeklyCoach({
         checkin: engineCheckin,
         physicalConstraint,
@@ -2407,6 +2493,7 @@ export default function CoachOutputScreen({ navigation, route }) {
         weeksInPhase,
         evidencedWeeksInPhase,
         goalStartDate: userProfile?.goalStartDate ?? null,
+        dietBreak,
         consecutiveOffTargetWeeks,
         priorWeekRates: trailingRates,
         intakePattern: weekdayPattern,
@@ -3429,6 +3516,9 @@ export default function CoachOutputScreen({ navigation, route }) {
   const caloriePreview = adjustments?.calories && !isApplied(output, 'calories')
     ? classifyCalorieApply(currentTargets, adjustments.calories.change ?? 0, profileSex, userProfile?.weightKg ?? null)
     : null;
+  const dietBreakReturnPreview = output?.dietBreakReturn && !isApplied(output, 'dietBreakReturn') && currentTargets
+    ? computeDietBreakReturnTargets(currentTargets, output.dietBreakReturn.raiseKcal, profileSex, userProfile?.weightKg ?? null)
+    : null;
   // s5: whether each card draws an Apply right now, from the same functions
   // the cards use, so the combined Apply only carries changes a card offers
   // and every change a card offers is in it (lib/coachOutput/applyAll.js).
@@ -3585,8 +3675,8 @@ export default function CoachOutputScreen({ navigation, route }) {
           Manual mode: these are suggestions. Your coach doesn't apply anything itself; any change is yours to make. Change modes in Settings, under Coaching.
         </Type>
       ) : null}
-      {decisionReason ? <Type role="body">{coverFigures(hideNumbers, decisionReason)}</Type> : null}
       {changeLine ? <Type role="sub" tone="muted" testID="what-would-change">{changeLine}</Type> : null}
+      {decisionReason ? <Type role="body">{coverFigures(hideNumbers, decisionReason)}</Type> : null}
       {/* CAMPAIGN 18 outcome follow-up: what came of the LAST accepted
           change, the thing the athlete has been waiting to hear. */}
       {weeklyStory?.outcome ? (settlingSaidAbove ? null :
@@ -3661,6 +3751,8 @@ export default function CoachOutputScreen({ navigation, route }) {
       figuresWithheld={figuresWithheld}
       continuityEvidenced={output?.dietBreakContinuityEvidenced !== false}
       applied={isApplied(output, 'dietBreak')}
+      weeks={dietBreakWeeks}
+      onWeeks={applyDisabled ? undefined : setDietBreakWeeks}
       onApply={rowApply(handleApplyDietBreak, 'dietBreak')}
       onDecline={rowDecline('dietBreak', 'dietBreak')}
       declined={isDeclined(output, 'dietBreak')}
@@ -3880,6 +3972,41 @@ export default function CoachOutputScreen({ navigation, route }) {
             (with their ED-pattern and rapid-loss blocks, untouched). */}
         {rapidWeightLossFlag && <RapidLossAlert />}
         {zones.dietBreakInSafety ? dietBreakCardEl : null}
+        {/* Going back is a return to a deficit: never drawn while figures are withheld, a hold or a safety line
+            stands, and never on a past week. Manual mode changes nothing, so it can only end the break. */}
+        {output?.dietBreakReturn && weekStart === localWeekStartMs() && !figuresWithheld && !deficitHeld && !safetySpeaks(output) ? (
+          <DecisionPanel
+            title="Your diet break"
+            actions={!isApplied(output, 'dietBreakReturn') && !isDeclined(output, 'dietBreakReturn') ? (
+              <View style={[styles.applySlot, styles.applySlotRow]}>
+                {applyDisabled ? (
+                  <>
+                    <Button title="Nutrition targets" variant="secondary" onPress={() => navigation.navigate('NutritionTargets')} style={styles.equalWidth} />
+                    <Button title="End the break" variant="secondary" onPress={() => handleDietBreakReturn('end')} style={styles.equalWidth} />
+                  </>
+                ) : (
+                  <>
+                    <Button title="Go back to my plan" variant="secondary" onPress={() => handleDietBreakReturn('back')} style={styles.equalWidth} />
+                    <Button title="Stay at this target" variant="secondary" onPress={() => handleDietBreakReturn('stay')} style={styles.equalWidth} />
+                  </>
+                )}
+              </View>
+            ) : null}
+          >
+            <Type role="body">{DIET_BREAK_RETURN_QUESTION}</Type>
+            {dietBreakReturnPreview && !hideNumbers && !isDeclined(output, 'dietBreakReturn') ? (
+              <Type role="label" testID="diet-break-return-figures">
+                {preTapTargetLine(dietBreakReturnPreview.newKcal, energyUnit, { fromKcal: currentTargets?.targetKcal, noDuration: true })}
+              </Type>
+            ) : null}
+            {applyDisabled ? (
+              <Type role="detail" tone="muted">Manual mode: your coach changes nothing. To go back, set your target in Nutrition targets.</Type>
+            ) : null}
+            {isApplied(output, 'dietBreakReturn') ? <Type role="action" style={styles.applied}>Applied</Type> : null}
+            {isDeclined(output, 'dietBreakReturn') ? <Type role="detail" tone="muted">You chose to keep this as it is.</Type> : null}
+            {applyNotice.dietBreakReturn ? <Type role="label">{applyNotice.dietBreakReturn}</Type> : null}
+          </DecisionPanel>
+        ) : null}
         {shownHeldDecisions.length > 0 ? (
           <View style={styles.section}>
             <SectionLabel variant="title" heading>{heldSectionLabel(shownHeldDecisions)}</SectionLabel>

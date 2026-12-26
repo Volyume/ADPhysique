@@ -84,9 +84,11 @@ export function calorieRow(week, energyUnit = 'kcal') {
 }
 
 export const DIET_BREAK_SET_LABEL = 'Maintenance calories set for a diet break';
+export const DIET_BREAK_RETURN_LABEL = 'Back to your plan after a diet break';
 
 /** The row for an applied diet break, or null. Its receipt lasts after a later check-in stops suggesting one. */
 export function dietBreakRow(week) {
+  if (week.appliedAdjustments?.dietBreakReturn) return { label: DIET_BREAK_RETURN_LABEL, detail: APPLIED_EARLIER_DETAIL };
   if (!week.appliedAdjustments?.dietBreak) return null;
   return { label: DIET_BREAK_SET_LABEL, detail: week.dietBreakNote || APPLIED_EARLIER_DETAIL };
 }

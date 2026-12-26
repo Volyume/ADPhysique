@@ -16,6 +16,8 @@ import { deriveSafetyState, SAFETY_STATE_UNKNOWN } from '../safetyState';
 
 jest.mock('../errorLog', () => ({ logError: jest.fn(), logWarn: jest.fn(), logInfo: jest.fn() }));
 jest.mock('../deficitHold', () => ({ readDeficitHold: jest.fn(async () => ({ reason: null, inputs: { weightKg: 80, ageYears: 30, heightCm: 180 } })) }));
+const mockStore = { barWeight: 20 };
+jest.mock('../../store/useAppStore', () => ({ __esModule: true, default: { getState: () => mockStore } }));
 jest.mock('../programmePosition', () => ({ resolveProgrammePosition: jest.fn(async () => null) }));
 const mockDb = {};
 jest.mock('../database', () => new Proxy({}, { get: (_t, k) => (k === '__esModule' ? true : mockDb[k] ?? (async () => null)) }));
@@ -204,6 +206,19 @@ describe('loadFeedbackWorkout', () => {
     const facts = await load({ units: 'lbs' });
     expect(facts.input.lifts[0].packet.exercise).toMatchObject({ units: 'kg', loadUnits: 'lbs' });
     expect(resolveSetPrescription(facts.input.lifts[0].packet, 1).weight).toBe(63.503); // 140 lb, up from 60 kg
+  });
+  test.each([[18, 63], [20, 62.5]])('the bar in Settings (%s kg) decides the next weight, as in the logger', async (barWeight, next) => {
+    phone();
+    mockStore.barWeight = barWeight;
+    const { getLastNWorkoutSets } = mockDb;
+    const [detail] = await mockDb.getRoutineExercisesWithDetails();
+    mockDb.getRoutineExercisesWithDetails = async () => [{ ...detail, exercise: { ...bench, equipmentCategory: 'barbell' } }];
+    const heavier = (rows, by) => rows.map((x) => ({ ...x, weight: x.weight + by }));
+    mockDb.getLastNWorkoutSets = async (...a) => (await getLastNWorkoutSets(...a)).map((rows) => heavier(rows, 0.5));
+    const { packet } = (await load()).input.lifts[0];
+    mockStore.barWeight = 20;
+    expect(packet.exercise.barKg).toBe(barWeight);
+    expect(resolveSetPrescription(packet, 1).weight).toBe(next); // up from 60.5 kg
   });
   test('opened after a later session: that session is nowhere in the text, and nothing is promised about the next', async () => {
     phone();

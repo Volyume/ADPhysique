@@ -114,7 +114,7 @@ import {
 import {
   weightChartUnitLabel, weightChartValue, weightChartTooltipTitle,
   formatWeightAmount, formatWeightRatePerWeek, shortDate, weekdayDate, shortDateYear, weekdayDateYear,
-  morningsCaption, plannedPaceLine, twoWeekVerdictLine, notEnoughForDirectionLine, weekChangeStat, fortnightChangeStat, noiseLine,
+  morningsCaption, plannedPaceLine, twoWeekVerdictLine, weightVerdictLines, notEnoughForDirectionLine, weekChangeStat, fortnightChangeStat, noiseLine,
   TREND_WEIGHT_INFO, DAY_ZERO_LINE, startingWeightLine, lastWeighInCaption, coachVerdictFromOutput,
   trendTitle, stoneAxisLabel, STONE_AXIS_STEPS, formInUnit, trendInfo, fittedAxis, weeklyTickTimes, niceAxisTicks, axisGutterWidth,
   MAINTENANCE_TITLE, MAINTENANCE_INFO, maintenanceModel, intakeLine,
@@ -1344,7 +1344,7 @@ export default function BodyMetricsScreen() {
     else if (policy.show.verdict) {
       if (weightTrendVm.lapsed) verdict = weightTrendVm.insight;
       else if (coachLine && weightTrendVm.insight === coachLine) verdict = weightTrendVm.insight;
-      else verdict = twoWeekVerdictLine(twoWeek, bwu) ?? (planLine ? null : notEnoughForDirectionLine(twoWeek));
+      else verdict = weightVerdictLines(weightTrendVm, twoWeek, bwu).direction ?? (planLine ? null : notEnoughForDirectionLine(twoWeek));
     }
 
     let body;

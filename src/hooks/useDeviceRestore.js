@@ -6,7 +6,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import useAppStore from '../store/useAppStore';
 import useIsOffline from './useIsOffline';
 import { readRestoredCounts, restoreLine, runSignInRestore } from '../lib/deviceRestore';
-import { isPlanKnown } from '../lib/sync/historyHold';
+import { isPlanKnown, isHistoryHeld } from '../lib/sync/historyHold';
+import { withRestoreDetail } from '../lib/restoreMessages';
 
 const POLL_MS = 2500;
 const DONE_MS = 10_000;
@@ -35,7 +36,9 @@ export default function useDeviceRestore() {
     const read = async () => {
       const read1 = await readRestoredCounts(userId).catch(() => null);
       if (!alive || !read1) return;
-      const next = { ...read1, planKnown: isPlanKnown(userId) };
+      const historyHeld = status === 'failed' ? await Promise.resolve(isHistoryHeld(userId)).catch(() => false) : false;
+      if (!alive) return;
+      const next = { ...read1, planKnown: isPlanKnown(userId), historyHeld };
       setCounts(next);
       // Today re-reads as rows land, so the plan and the last workout appear as they arrive.
       const sig = JSON.stringify(next);
@@ -71,7 +74,7 @@ export default function useDeviceRestore() {
 
   return {
     status,
-    line: restoreLine(status, counts, { offline, slow }),
+    line: withRestoreDetail(restoreLine(status, counts, { offline, slow }), status, counts),
     // Until the plan lands, or is known not to exist, "Choose your plan" would be untrue.
     waitingForPlan: status === 'running' && !counts?.plans && !counts?.planKnown,
     waitingForWeighIns: status === 'running' && !counts?.weighIns,

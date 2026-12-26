@@ -19,6 +19,7 @@ import { useToast } from '../Toast';
 import { authErrorMessage, isDuplicateSignup, isNetworkFailure, isInvalidEmailError, looksLikeEmail, AUTH_COPY } from '../../lib/authErrorCopy';
 import { touchTarget } from '../../styles/layout';
 import { MEMBER_EMAIL_SIGNUP_NOTICE } from '../../lib/memberEmail/copy';
+import { noteSignInIntent } from '../../lib/signInIntent';
 
 
 // AuthSheet (D145, third pass, founder direction 2026-09-04): the account
@@ -122,6 +123,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
     if (oauthInFlightRef.current) return;
     oauthInFlightRef.current = true;
     audit('auth.signin.attempt', { method: provider });
+    noteSignInIntent(emailMode);
     // Disable both buttons while the OAuth dialog is up. The actual sign-in
     // completion is handled by RootNavigator's onAuthStateChange listener
     // once the deep-link redirect comes back into App.js.
@@ -207,6 +209,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
     setEmailError(null);
     setPasswordError(null);
     audit('auth.signin.attempt', { method: emailMode === 'signup' ? 'email_signup' : 'email' });
+    noteSignInIntent(emailMode);
     const { logInfo, logError } = require('../../lib/errorLog');
     logInfo('LoginScreen.email.begin', `mode=${emailMode}`);
     // A mistyped password is ordinary use, not a defect (2026-09-06, Sentry

@@ -34,6 +34,17 @@
 --                   _community_group_message_json and community_challenge_board
 --                   (191), community_moderate (160) and
 --                   community_moderation_queue (165).
+--                     9. one report hides a photo (lead's ruling 2026-12-25).
+--                        A report on a profile that has a photo sets
+--                        community_profiles.avatar_photo_review, and while it is
+--                        set the one rule gives the photo to nobody, the member
+--                        and any replacement included; the member's own card
+--                        says so. A moderator's 'remove_photo' ends it, and so
+--                        does any other decision (the photo is kept) once no
+--                        report on the profile is open. Moderators still see it
+--                        in the queue. community_report is re-issued from 209 with only
+--                        the marked lines added; post and comment reports keep
+--                        their three-reporter rule and do not touch the photo.
 -- Under 18:         has no photo and is shown nobody's (lead's ruling 2026-12-25:
 --                   docs/community-safety/ records "no images" for minors as a
 --                   control, and it stays true). Both sides are read fresh with
@@ -51,10 +62,10 @@
 -- RLS:              community_profiles is unchanged (on, no policy, no grant).
 -- Applied locally:  not applicable (no table on the phone).
 -- Applied remotely: NO
--- Depends on:       160, 165, 174, 180, 191, and Supabase Storage.
+-- Depends on:       160, 165, 174, 180, 191, 209, and Supabase Storage.
 -- Safe to re-run:   YES (IF NOT EXISTS, ON CONFLICT, CREATE OR REPLACE, and
 --                   DROP POLICY IF EXISTS before each CREATE POLICY).
--- Rollback:         run the seven functions again from the files named above; drop
+-- Rollback:         run the eight functions again from the files named above (community_report: 209); drop
 --                   the three policies and the four new functions; empty and then
 --                   delete the bucket through the Storage API; the column may stay.
 -- Transaction:      no explicit BEGIN/COMMIT; the runner supplies one.
@@ -69,6 +80,8 @@ BEGIN
 END $$;
 
 ALTER TABLE public.community_profiles ADD COLUMN IF NOT EXISTS avatar_photo text;
+ALTER TABLE public.community_profiles
+  ADD COLUMN IF NOT EXISTS avatar_photo_review boolean NOT NULL DEFAULT false;
 
 DO $$
 BEGIN
@@ -99,6 +112,7 @@ AS $$
   SELECT p.avatar_photo
   FROM public.community_profiles p
   WHERE p.user_id = _owner AND p.avatar_photo IS NOT NULL AND p.is_minor = false
+    AND NOT p.avatar_photo_review -- reported and not yet reviewed: nobody is given it
     AND NOT public._community_minor(_owner)
     AND NOT public._community_minor(_viewer)
     AND public._community_can_view(_viewer, _owner);
@@ -250,6 +264,7 @@ BEGIN
     'display_name',    p.display_name,
     'avatar_preset',   p.avatar_preset,
     'avatar_photo',    public._community_avatar_photo(_uid, _viewer), -- migrate_217
+    'avatar_photo_review', _viewer = _uid AND p.avatar_photo_review, -- migrate_217 told to its owner only
     'bio',             p.bio,
     'styles',          CASE WHEN v_viewable THEN to_jsonb(p.styles) ELSE '[]'::jsonb END,
     -- migrate_170: same v_viewable gate styles uses, same empty-array
@@ -739,6 +754,16 @@ BEGIN
     resolution  = _action
   WHERE id = _report_id;
 
+  -- migrate_217 review: the review ends when the photo is removed, or when no
+  -- report on the profile is left open (any other decision keeps it), so it can
+  -- never stay hidden with nothing left to look at.
+  IF _action = 'remove_photo'
+     OR (v_r.target_kind = 'profile' AND NOT EXISTS (
+       SELECT 1 FROM public.community_reports o
+       WHERE o.target_kind = 'profile' AND o.target_id = v_r.target_id AND o.status = 'open')) THEN
+    UPDATE public.community_profiles SET avatar_photo_review = false WHERE user_id = v_r.target_owner_id;
+  END IF; -- migrate_217 review end
+
   -- Every moderator action is auditable, always (SD-11).
   INSERT INTO public.community_moderation_log
     (moderator_id, action, target_kind, target_id, report_id, note)
@@ -846,7 +871,98 @@ END $$;
 REVOKE ALL ON FUNCTION public.community_moderation_queue(text, text, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.community_moderation_queue(text, text, integer) TO authenticated;
 
--- ─── Part 7: acceptance check (read-only) ──────────────────────────────────
+-- ─── Part 7: one report hides a photo ──────────────────────────────────────
+
+CREATE OR REPLACE FUNCTION public.community_report(
+  _target_kind text, _target_id uuid, _reason text, _detail text DEFAULT NULL)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid    uuid := public._community_caller();
+  v_owner  uuid;
+  v_detail text;
+  v_id     uuid;
+BEGIN
+  IF _target_kind NOT IN ('profile', 'post', 'comment', 'message', 'group', 'group_message') -- 191
+     OR _target_id IS NULL THEN
+    RAISE EXCEPTION USING message = 'invalid_input';
+  END IF;
+  IF _reason NOT IN ('spam', 'harassment', 'impersonation',
+                     'harmful_body_or_eating_content', 'inappropriate', 'other') THEN
+    RAISE EXCEPTION USING message = 'invalid_input';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.community_reports
+    WHERE reporter_id = v_uid AND target_kind = _target_kind
+      AND target_id = _target_id AND status = 'open'
+  ) THEN
+    RAISE EXCEPTION USING message = 'already_reported';
+  END IF;
+
+  PERFORM public._community_rate_check(v_uid, 'report', 20, 20);
+
+  v_detail := nullif(btrim(coalesce(_detail, '')), '');
+  IF v_detail IS NOT NULL AND length(v_detail) > 1000 THEN
+    v_detail := left(v_detail, 1000);
+  END IF;
+
+  IF _target_kind = 'profile' THEN
+    SELECT user_id  INTO v_owner FROM public.community_profiles   WHERE user_id = _target_id;
+  ELSIF _target_kind = 'post' THEN
+    SELECT author_id INTO v_owner FROM public.community_posts      WHERE id = _target_id;
+  ELSIF _target_kind = 'comment' THEN
+    SELECT author_id INTO v_owner FROM public.community_comments   WHERE id = _target_id;
+  ELSIF _target_kind = 'group' THEN
+    -- Design 60 §3: the group's owner is its creator.
+    SELECT created_by INTO v_owner FROM public.community_groups WHERE id = _target_id;
+  ELSIF _target_kind = 'group_message' THEN
+    -- migrate_191 round 3R (S3, marked addition): the message must exist and
+    -- the reporter must be a CURRENT member of its group; otherwise
+    -- v_owner stays NULL and the call raises not_found below.
+    SELECT gm.author_id INTO v_owner
+    FROM public.community_group_messages gm
+    WHERE gm.id = _target_id
+      AND public._community_group_role(gm.group_id, v_uid) IS NOT NULL;
+  ELSE
+    SELECT m.sender_id INTO v_owner
+    FROM public.community_messages m
+    JOIN public.community_conversations c ON c.id = m.conversation_id
+    WHERE m.id = _target_id AND (c.user_a = v_uid OR c.user_b = v_uid);
+  END IF;
+  IF v_owner IS NULL -- migrate_209: a group outlives its creator, so it stays reportable
+     AND NOT (_target_kind = 'group' AND EXISTS (SELECT 1 FROM public.community_groups WHERE id = _target_id)) -- migrate_209
+  THEN RAISE EXCEPTION USING message = 'not_found'; END IF; -- migrate_209
+
+  INSERT INTO public.community_reports
+    (reporter_id, target_kind, target_id, target_owner_id, reason, detail, priority)
+  VALUES (v_uid, _target_kind, _target_id, v_owner, _reason, v_detail,
+          _reason = 'harmful_body_or_eating_content')
+  RETURNING id INTO v_id;
+
+  -- migrate_217 review: one report on a profile hides its photo from everyone but
+  -- moderators, at once, until a moderator keeps it or removes it.
+  IF _target_kind = 'profile' THEN
+    UPDATE public.community_profiles SET avatar_photo_review = true
+    WHERE user_id = v_owner AND avatar_photo IS NOT NULL;
+  END IF; -- migrate_217 review end
+
+  -- migrate_160's auto-hide only knows post/comment/programme; a group is
+  -- never auto-hidden (the same posture a profile already has -- suspension
+  -- is a human decision), so it is deliberately not passed through.
+  IF _target_kind IN ('post', 'comment') THEN
+    PERFORM public._community_auto_hide(_target_kind, _target_id);
+  END IF;
+
+  RETURN jsonb_build_object('id', v_id);
+END $$;
+REVOKE ALL ON FUNCTION public.community_report(text, uuid, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.community_report(text, uuid, text, text) TO authenticated;
+
+-- ─── Part 8: acceptance check (read-only) ──────────────────────────────────
 
 DO $$
 DECLARE

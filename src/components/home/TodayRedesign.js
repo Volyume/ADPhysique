@@ -345,7 +345,9 @@ export default function TodayRedesign({ v }) {
   // or no facts yet all read `edFlagOpen !== false`).
   const withheld = firstReviewFacts?.edFlagOpen !== false;
   // Weight read off: the row never asks. A weight already logged today still shows, with its Edit.
-  const weighIn = !initialLoading && user?.id && !(weightReadOff && todayWeight == null) ? (
+  // Silent while the weight is read off (pregnancy or postnatal answer, or that answer unread) and nothing is logged today.
+  const weighInSilent = weightReadOff && todayWeight == null;
+  const weighIn = !initialLoading && user?.id ? (weighInSilent ? null : (
     <TodayStrip
       bwu={bwu}
       todayWeight={todayWeight}
@@ -359,7 +361,7 @@ export default function TodayRedesign({ v }) {
       onOpenTrend={() => navigateCrossTab(navigation, 'ProfileTab', 'You', { focusWeightTrend: true })}
       asRows
     />
-  ) : null;
+  )) : null;
   // The Nutrition row (CEO ruling on LOC-894, 2 Dec, item 8, which replaced
   // ruling B2): it opens FOOD SEARCH for today, not the Diary, and shows the
   // figure the Nutrition tab shows, and none where it shows none. remainingToday is the Diary's own chain

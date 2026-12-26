@@ -370,6 +370,22 @@ export function sessionDisplayName(session, sessions = []) {
 }
 
 /**
+ * Whether the planned recovery week is what comes after this session: the block's own position (programmePosition.js, the
+ * source the plan and the summary count from) stands in the week before it, this session belongs to that week, and nothing
+ * else in it is still to do. The last session of any earlier week is followed by another training week.
+ * @param {?{recoveryWeek: ?number, activeWeekIndex: ?number, activeWeekId: ?string, sessions: Array<{routineId: string, state: string}>}} position
+ * @param {{routineId: ?string, weekId?: ?string}} session  weekId: the block week it belongs to; left out, the active one
+ */
+export function recoveryFollows(position, { routineId, weekId = null } = {}) {
+  const { recoveryWeek, activeWeekIndex, activeWeekId, sessions } = position ?? {};
+  if (!Number.isInteger(recoveryWeek) || activeWeekIndex !== recoveryWeek - 1) return false;
+  if (weekId != null && weekId !== activeWeekId) return false;
+  const list = Array.isArray(sessions) ? sessions : [];
+  return list.some((x) => x.routineId === routineId)
+    && list.every((x) => x.routineId === routineId || x.state !== 'outstanding');
+}
+
+/**
  * The one-time skip confirmation.
  *
  * Neutral, no guilt, no mandatory reason, and explicit that the programme is

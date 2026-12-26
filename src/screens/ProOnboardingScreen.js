@@ -40,8 +40,9 @@ import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import {
   logBodyMetric, logMorningWeight, saveNutritionTargets, saveUserBodyProfile,
-  getProgrammeById,
+  getProgrammeById, getUserBodyProfile, getMorningWeights,
 } from '../lib/database';
+import { knownSetupAnswers } from '../lib/knownSetupAnswers';
 import { stoneLbsToKg, ftInToCm, parseBodyWeightToKg } from '../lib/units';
 import { signInWithGoogle, signInWithApple } from '../lib/supabase';
 import { isAppleUser, appleFirstName } from '../lib/appleIdentity';
@@ -1186,6 +1187,39 @@ export default function ProOnboardingScreen({ navigation, route }) {
     }).catch(() => { draftLoadedRef.current = true; /* fresh start, same as no draft */ });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
+
+  // Coaching set up after a quick start: what is already saved arrives filled in, so its step is one tap
+  // (lib/knownSetupAnswers). An answer already typed or restored from the draft always stands.
+  const knownFilledRef = useRef(false);
+  useEffect(() => {
+    if (!coachingMode || knownFilledRef.current || !user?.id) return;
+    knownFilledRef.current = true;
+    (async () => {
+      // After the draft has been applied, so a blank in an older draft cannot wipe a known answer.
+      await loadDraft(user.id).catch(() => null);
+      const [body, weighIns] = await Promise.all([
+        getUserBodyProfile(user.id).catch(() => null),
+        getMorningWeights(user.id, 1).catch(() => []),
+      ]);
+      const known = knownSetupAnswers({ profile: userProfile, bodyProfile: body, lastWeighIn: weighIns?.[0] ?? null });
+      const fill = (value, set) => { if (value !== undefined) set((held) => held || value); };
+      fill(known.sex, setSex);
+      fill(known.age, setAge);
+      fill(known.heightUnits, setLocalHeightUnits);
+      fill(known.heightCm, setHeightCm);
+      fill(known.heightFt, setHeightFt);
+      fill(known.heightIn, setHeightIn);
+      fill(known.bodyWeight, setBodyWeight);
+      fill(known.bodyWeightSt, setBodyWeightSt);
+      fill(known.bodyWeightStLbs, setBodyWeightStLbs);
+      fill(known.experience, setExperience);
+      fill(known.daysPerWeek, setDaysPerWeek);
+      fill(known.equipment, setEquipment);
+      if (known.equipmentItems) setEquipmentItems((held) => (held.length > 0 ? held : known.equipmentItems));
+    })().catch((e) => logError('ProOnboarding.knownAnswers', e));
+    // Once, on opening: later profile writes are this wizard's own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coachingMode, user?.id]);
 
   // Debounced draft save on any answer/step change while the wizard is live.
   // Skips step 1 (auth-owned) and the final submission (advanceFrom8 clears

@@ -793,6 +793,7 @@ export default function DiaryScreen({ navigation, route }) {
   // explanation engine, no new persistence, this reads the same coach_outputs
   // row YouScreen already reads via getLatestCoachOutput.
   const coachTargetsChange = latestCoachOutput?.appliedAdjustments?.calories
+    ?? latestCoachOutput?.appliedAdjustments?.dietBreakReturn
     ?? latestCoachOutput?.appliedAdjustments?.dietBreak
     ?? null;
   const targetsChangedRecently = !!coachTargetsChange?.appliedAt

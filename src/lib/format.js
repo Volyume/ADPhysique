@@ -285,6 +285,26 @@ export function toStoredKg(value, units) {
 }
 
 /**
+ * A STORED load trimmed to one decimal for a summary, unless it was lifted in pounds: 90 lb is stored as 40.823 kg, and
+ * 40.8 would read back as 89.9 lb. A load that is a half or whole pound, and not one kilogram plates make, keeps its stored decimals.
+ */
+export function roundLoad(kgValue) {
+  const n = Number(kgValue);
+  const halves = (n / KG_PER_LB) * 2;
+  // 0.024: how far storing (three decimals) or a sync or import (two) can move a half-pound count.
+  const inPounds = Math.abs(halves - Math.round(halves)) < 0.024 && Math.abs(n / 1.25 - Math.round(n / 1.25)) > 1e-6;
+  return inPounds ? Math.round(n * 1000) / 1000 : Math.round(n * 10) / 10;
+}
+
+/**
+ * A total in STORED kilograms, rounded so that it is whole in the unit it will be read in. For a total that is kept or
+ * passed on; loadTotal writes one.
+ */
+export function wholeTotalKg(kgValue, units) {
+  return isPoundUnit(units) ? toStoredKg(Math.round(kgToLb(kgValue)), units) : Math.round(kgValue);
+}
+
+/**
  * A total of STORED kilograms (tonnage, volume) written in the unit it is read
  * in, as a whole number: "1,625 kg", "3,583 lb". It rounds AFTER converting, so
  * a caller hands in the raw kilograms (rounding first would drift a pound

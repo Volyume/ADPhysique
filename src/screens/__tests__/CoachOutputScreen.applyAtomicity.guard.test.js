@@ -95,6 +95,15 @@ describe('direction B: a failed apply says so and changes nothing', () => {
   });
 });
 
+describe('going back after a diet break', () => {
+  const body = () => handler('handleDietBreakReturn').split('\n  }\n')[0];
+  test('"yes" writes target and receipt in the one commit, and a failure says nothing changed', () => {
+    expect(body()).toMatch(/await applyCoachCalorieAdjustmentAtomically\(\{\s*userId: user\.id, targets: computed\.targets, coachOutput: \{ weekStart, \.\.\.updated \},\s*\}\);/);
+    expect(body()).not.toMatch(/await saveNutritionTargets\(/);
+    expect(body()).toMatch(/say\('That did not apply, so nothing has changed\. Please try again\.'\)/);
+  });
+});
+
 describe('the ED-safety floor path is untouched by this change', () => {
   test('the floor classification and computation still gate the write', () => {
     const body = handler('handleApplyCalories');

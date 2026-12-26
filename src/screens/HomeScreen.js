@@ -43,7 +43,7 @@ import {
 import {
   setPendingReEntryEase, clearPendingReEntryEaseIfMatches,
 } from '../lib/reEntryEaseState';
-import { sessionDisplayName, skipConfirmation } from '../lib/blockProgression';
+import { recoveryFollows, sessionDisplayName, skipConfirmation } from '../lib/blockProgression';
 import { nextWorkoutRecoveryLabel, isLighterTrainingState, RECOVERY_STATE } from '../lib/recoveryState';
 import { useToast } from '../components/Toast';
 // Campaign 22 Phase 2 Stage 2 (HOME-TODAY-UX-SPEC.md §17 R3, hero merge):
@@ -1698,9 +1698,7 @@ export default function HomeScreen({ navigation, route }) {
     if (!user?.id || !session || !position?.activeWeekId) return;
     // Only warn about the recovery week when resolving THIS session genuinely
     // finishes the pre-recovery work, so the sentence is never a guess.
-    const recoveryNext = position.sessions
-      .filter((x) => x.routineId !== session.routineId)
-      .every((x) => x.state !== 'outstanding');
+    const recoveryNext = recoveryFollows(position, { routineId: session.routineId });
     const copy = skipConfirmation(session, position.sessions, { recoveryNext });
     if (!copy) return;
     appAlert(copy.title, copy.body, [

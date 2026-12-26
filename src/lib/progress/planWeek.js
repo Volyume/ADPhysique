@@ -36,7 +36,7 @@
  * never an instruction. "Every session done" is the complete-week fact Home
  * reads through `isWeekComplete` (inlined here to keep this module pure).
  */
-import { weeklyWorkoutCount } from './weeklyWorkoutCount';
+import { weeklyWorkoutCount, weekLedger } from './weeklyWorkoutCount';
 import { localWeekStartMs, localWeekEndMs, localDayKeysEndingAt } from '../dayKey';
 import { sessionDisplayName, SESSION_STATE } from '../blockProgression';
 import { RECOVERY_STATE } from '../recoveryState';
@@ -144,18 +144,8 @@ function dayList(items) {
  * @returns {string[]}
  */
 export function weekAccountNotes(position, now = Date.now()) {
-  const ledger = (Array.isArray(position?.blockWorkouts) ? position.blockWorkouts : [])
-    .filter((x) => Number.isFinite(x?.startedAt));
+  const { ledger, counted, start, earlier, extra } = weekLedger(position, now);
   if (ledger.length === 0) return [];
-  const start = localWeekStartMs(now);
-  const end = localWeekEndMs(start);
-  const counted = new Set((Array.isArray(position?.sessions) ? position.sessions : [])
-    .filter((x) => x?.workoutId && (x.state === SESSION_STATE.COMPLETED || x.state === SESSION_STATE.ENDED_EARLY))
-    .map((x) => x.workoutId));
-  const active = Number(position?.activeWeekIndex);
-  const thisWeek = ledger.filter((x) => x.startedAt >= start && x.startedAt < end).sort((a, b) => a.startedAt - b.startedAt);
-  const earlier = thisWeek.filter((x) => !counted.has(x.id) && Number.isFinite(active) && x.weekIndex != null && x.weekIndex < active);
-  const extra = thisWeek.filter((x) => !counted.has(x.id) && !earlier.includes(x));
   // A workout of a routine the plan owns that is not counted is a repeat: an extra session. A blank workout, or a
   // routine the plan does not hold, is outside the plan. The two are different facts, so they are said apart.
   const planRoutines = new Set((Array.isArray(position?.sessions) ? position.sessions : []).map((x) => x?.routineId).filter(Boolean));

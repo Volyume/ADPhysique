@@ -183,6 +183,23 @@ export function twoWeekVerdictLine(twoWeek, bwu = 'st') {
 }
 
 /**
+ * The verdict and the direction sentence, for Progress and Body metrics alike, so one set of weigh-ins reads the
+ * same on both and never two ways. A direction stands beside a verdict only when the verdict is the plan's (read
+ * over the same two weeks) and the trend is not steady: "Holding steady" beside "Moving slower than planned." or
+ * "Moving at the planned rate." said two things of one trend. The coach's verdict is of its own week, so it stands
+ * alone. Without a verdict the direction is said as before.
+ * @param {object|null} vm deriveWeightTrend's result
+ * @param {object} [twoWeek] the reading the direction is drawn from
+ * @param {string} [bwu]
+ * @returns {{ verdict: ?string, direction: ?string }}
+ */
+export function weightVerdictLines(vm, twoWeek = vm?.twoWeek, bwu = 'st') {
+  const verdict = vm?.verdictLine ?? null;
+  const beside = !verdict || (vm.verdictFrom === 'plan' && trendDirection(twoWeek) !== 'steady');
+  return { verdict, direction: beside ? twoWeekVerdictLine(twoWeek, bwu) : null };
+}
+
+/**
  * The pace the saved calorie target was built for, to stand beside the real one:
  * "Your plan aims for about 0.25 kg a week down." It judges nothing (that is the
  * coach's sentence) and is null without a saved pace.

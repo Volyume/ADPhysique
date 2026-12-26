@@ -88,7 +88,7 @@ import { touchTarget } from '../styles/layout';
 import ProgressStrip from '../components/community/ProgressStrip';
 import {
   getProfile, listFollows, loadProfilePosts, profileUrl, reactToPost, unblockUser, relationships, connectionState,
-  readShareSettings, loadConsistency,
+  readShareSettings, loadConsistency, clearCachedHub, currentUserId,
 } from '../lib/community';
 
 /**
@@ -724,6 +724,11 @@ export default function CommunityProfileScreen({ navigation, route }) {
         onClose={() => setReportOpen(false)}
         targetKind="profile"
         targetId={card?.user_id}
+        onReported={() => {
+          // One report hides the photo (migrate_217): the reporter sees the avatar at once, here and offline.
+          patchCard({ ...card, avatar_photo: null });
+          clearCachedHub(currentUserId());
+        }}
       />
 
       <BottomSheet

@@ -18,6 +18,8 @@ import { trackNow, trackFeatureSeen } from '../lib/telemetry/growth';
 import { deferCoachingSetup } from '../lib/onboarding/deferCoachingSetup';
 import { hasChallengeActiveFlag } from '../lib/challenges/pending';
 import { COACHING_NOTE } from '../lib/challenges/copy';
+import { askedToSignIn, accountHasNothingSaved, EMPTY_ACCOUNT_LINE } from '../lib/signInIntent';
+import useAccountActions from '../hooks/useAccountActions';
 
 // Founder brief 2026-10-19: coaching-first onboarding with an optional quick
 // start. After the Article 9 consent gate the person chooses between the full
@@ -73,6 +75,18 @@ export default function StartChoiceScreen({ navigation }) {
   const t = useTheme();
   const toast = useToast();
   const userId = useAppStore((s) => s.user?.id);
+  const { handleSignOut } = useAccountActions();
+  // Asked to sign in, yet here with nothing saved: most likely a different sign-in method from last time.
+  const [emptyAccount, setEmptyAccount] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    if (!userId) return undefined;
+    (async () => {
+      const empty = (await askedToSignIn()) && (await accountHasNothingSaved(userId));
+      if (alive) setEmptyAccount(empty);
+    })().catch(() => {});
+    return () => { alive = false; };
+  }, [userId]);
   const busy = useRef(false);
   // Hold a blank screen until the draft check settles, so the resume action
   // is on screen from the first frame and does not pop in under the choices.
@@ -168,6 +182,13 @@ export default function StartChoiceScreen({ navigation }) {
             Coaching is free, like everything else in Volyume. You can change your mind later.
           </Type>
         </View>
+
+        {emptyAccount ? (
+          <View style={styles.resume} testID="start-choice-empty-account">
+            <Type role="detail" tone="muted">{EMPTY_ACCOUNT_LINE}</Type>
+            <Button variant="secondary" title="Sign out" onPress={handleSignOut} accessibilityLabel="Sign out" />
+          </View>
+        ) : null}
 
         {hasDraft ? (
           <View style={styles.resume}>

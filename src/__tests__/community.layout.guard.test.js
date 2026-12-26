@@ -271,9 +271,9 @@ describe('a section with nothing in it is one quiet line, not a poster', () => {
     // F11 (Opus adversarial review, founder order 2026-09-22 item 5):
     // re-anchored copy naming the action beneath it.
     // D221 2.3: the per-scope empty lines replace it.
-    // Quiet when empty (founder ruling 22 Dec 2026): a line only for a scope the member tapped.
+    // An empty feed says what lands in it, tapped or not (lead's ruling 25 Dec 2026, a blank tab read as a fault).
     expect(hub).toContain('Posts from people you follow show here.');
-    expect(hub).toContain('if (!scopeChosenRef.current) return null;');
+    expect(hub).toContain('if (!joined && !scopeChosenRef.current) return null;');
     expect(hub).not.toContain('title="Nothing here yet"');
     // The error and offline states keep the shared box: they carry a retry.
     expect(hub).toContain('Could not load Community');

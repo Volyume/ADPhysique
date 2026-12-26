@@ -114,7 +114,7 @@ describe('F8 (adversarial review): the mechanism is DRIVEN, not only read - prod
 });
 
 describe('the rendered note: generic line, always visible, positioned near the constraint-notice strip (T2-20/T1-24)', () => {
-  const stripEnd = SRC.indexOf('return <StatusStrip items={items} />;\n          })()}');
+  const stripEnd = SRC.indexOf('<StatusStrip items={items} />\n              </View>\n            );\n          })()}');
   const noteIdx = SRC.indexOf('{carvedForOneSide ? (', stripEnd);
   const noteEnd = SRC.indexOf(') : null}', noteIdx) + ') : null}'.length;
   const noteBlock = (noteIdx >= 0 && noteEnd > noteIdx) ? SRC.slice(noteIdx, noteEnd) : '';

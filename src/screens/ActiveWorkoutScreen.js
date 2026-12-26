@@ -97,7 +97,7 @@ import {
 import { addedSetCount, lastSessionPlan } from '../lib/addedLift';
 import { loadNoteFor } from '../lib/loadNote';
 import { getAllCompletedSetsForExercise, getRecordsResets, exerciseIdsFor, getWorkoutById, getRoutineById, getProgrammeById, createWorkoutSet, updateWorkout, deleteIncompleteWorkout, getAllExercises, getRecentlyUsedExerciseIds, getExerciseUsageStats, getCurrentMesocycleWeek, getWeek1SetsForExercise, getMesocycleWeekById, getLastNWorkoutSets, getNextTimeNotes, markNoteShown, getWorkoutSetsForWorkout, updateWorkoutSet, deleteWorkoutSet, renumberWorkoutSets, getProgrammePlanFacts, getActiveBlock, EXERCISE_INTENT, getExerciseLookup, updateRoutineExercise, uid, getRoutineExercisesWithDetails, getSessionConstraintEffect, createAdaptationEvent } from '../lib/database';
-import { routineBaseline, finishedStructure, servedSetCounts, compareWorkoutStructure, updateAvailability, describeStructureChangeItems, excludeChanges } from '../lib/workoutStructure';
+import { routineBaseline, finishedStructure, addedRepRange, servedSetCounts, compareWorkoutStructure, updateAvailability, describeStructureChangeItems, excludeChanges } from '../lib/workoutStructure';
 import { updateRoutineStructure, saveAsNewRoutine, precheckStructureChanges, updateOutcomeMessage } from '../lib/routineStructureSave';
 import RoutineStructureSheet from '../components/RoutineStructureSheet';
 import { buildSessionReport, finishCountLine } from '../lib/sessionReport';
@@ -882,8 +882,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const [recoveryDifferences, setRecoveryDifferences] = useState([]);
   // C18 progression: the required sessions for the athlete's active programme
   // week, so an ended-early resolution names the right instance.
-  const [progressionSessions, setProgressionSessions] = useState(null);
-  const [progressionBlockId, setProgressionBlockId] = useState(null);
+  const [programmePosition, setProgrammePosition] = useState(null);
+  const progressionBlockId = programmePosition?.blockId ?? null;
   // B2 (Wave-3 review): the session-wide dismissal of the readiness tweak
   // lives ON the active workout (store action dismissReadinessTweak) so it
   // survives screen remounts and the WK-1 crash restore, the a11y copy
@@ -1477,7 +1477,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const readinessSetCount = readinessReduces
     // FQ-4: the readiness trim starts from the same allocated base as every
     // other session surface, so the two layers compose on one number.
-    ? applyReadinessToSets(weeklyAllocation?.[exercise?.id] ?? routineExercise?.recommendedSets, readinessTweak)
+    ? applyReadinessToSets(weeklyAllocation?.[exercise?.id] ?? routineExercise?.recommendedSets ?? addedSetCount(currentEntry), readinessTweak)
     : null;
   // "Short on time" is a ceiling over all of it (shortCap): it never adds a set and never stacks with an easing.
   const adjustedSetCount = shortCap(ownSets != null ? ownSets : (Number.isFinite(readinessSetCount) && Number.isFinite(comp015SetCount))
@@ -1685,6 +1685,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const scrollViewportRef = useRef(0);
   const scrollOffsetRef = useRef(0);
   const captionBoxRef = useRef(null);
+  const stripBoxRef = useRef(null); // the chips row, in the active section
   const [barHeight, setBarHeight] = useState(0);
   // On mount (a restore after a kill included) the sheet opens on the
   // active section, not on the title.
@@ -3283,7 +3284,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     historyLoadedRef.current = false;
     historyExerciseRef.current = null;
     // The plan's own reps while the history is read, never a stock 8 that then changes under the thumb.
-    const opensAt = openingReps({ exercise, plan: routineExercise });
+    // With no plan row the range is the exercise's own, the one a saved routine is given for it.
+    const ownRange = routineExercise?.recommendedRepsMin == null && !isTimedExercise(exercise) ? addedRepRange(exercise) : null;
+    const opensAt = ownRange?.repsMin ?? openingReps({ exercise, plan: routineExercise });
     setCurrentSet({ ...DEFAULT_SET, reps: opensAt });
     seededEntryRef.current = { weight: DEFAULT_SET.weight, reps: opensAt };
     setGhostSet(null);
@@ -3311,6 +3314,22 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // previous exercise.
     let cancelled = false;
 
+    // C18: the SAME authoritative position Home and Plans read. Words only (the recovery label, the finish question), so
+    // the weights never wait for it. Train shows the GATED recovery state, so it cannot announce a recovery week Home is
+    // correctly withholding.
+    async function showProgrammePosition(currentWeek) {
+      let pos = null;
+      try {
+        // eslint-disable-next-line global-require
+        const { resolveProgrammePosition } = require('../lib/programmePosition');
+        pos = await resolveProgrammePosition(user?.id);
+      } catch (_) { /* progression is best-effort here */ }
+      if (cancelled) return;
+      if (pos?.recoveryState) setRecoveryState(pos.recoveryState);
+      else setRecoveryState(currentWeek.recoveryState ?? null);
+      setProgrammePosition(pos);
+    }
+
     async function loadHistoryReads() {
       // Campaign 20 Phase 2, Stage 3 (design section 9.1/19, 2 - one bounded
       // evidence pass): getLastNWorkoutSets moves from N=2 to N=3, the one
@@ -3318,15 +3337,28 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // stays exactly as it was (PR detection, allTimeSets state).
       // Engine review 2026-12-24 (3.1): six are read so that recovery-week
       // sessions, which never count as evidence, cannot use up the three.
-      const lastN = await getLastNWorkoutSets(exercise.id, activeWorkout.id, 6);
-      if (cancelled) return;
-      const allTime = await getAllCompletedSetsForExercise(exercise.id, activeWorkout.id);
+      // Nothing here needs another's answer, so they are asked for together: one after the other, on a busy screen, the
+      // weights stood empty for seconds. Nothing on this path asks the network unless a restore is still owed (historyHold).
+      const [lastN, allTime, localAuthored, currentWeek] = await Promise.all([
+        getLastNWorkoutSets(exercise.id, activeWorkout.id, 6),
+        getAllCompletedSetsForExercise(exercise.id, activeWorkout.id),
+        // Register D227 lane B (spec E1, H4): an exercise of an AUTHORED plan
+        // progresses by the plan's own double progression, and its reduction
+        // week holds the load at normal reps and the plan's own effort, never
+        // the house deload's halved reps at RIR 4. Null for every other plan.
+        (async () => {
+          try {
+            // eslint-disable-next-line global-require
+            const { loadAuthoredProgression } = require('../lib/library/authoredCoachIO');
+            return await loadAuthoredProgression(user?.id, {
+              exerciseId: exercise.id, routineId: activeWorkout?.routineId ?? null,
+            });
+          } catch (_e) { return null; }
+        })(),
+        getCurrentMesocycleWeek(user?.id).catch(() => null),
+      ]);
       if (cancelled) return;
       const prev = lastN[0] || [];
-      setPrevSets(prev);
-      setAllTimeSets(allTime);
-      historyLoadedRef.current = true;
-      historyExerciseRef.current = exercise.id;
 
       // The packet's raw history: up to 3 comparable sessions, each with its
       // own workout row fetched once for its difficulty rating - mirrors
@@ -3334,19 +3366,19 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // (same two-call IO shape per session), but reuses the lastN already
       // fetched above instead of a second getLastNWorkoutSets round trip.
       const rawHistory = [];
-      let evidenceSessions = 0;
-      for (const sessionSets of lastN) {
-        if (evidenceSessions === 3) break;
+      const sessionRows = await Promise.all(lastN.map(async (sessionSets) => {
         const workoutId = sessionSets?.[0]?.workoutId ?? sessionSets?.[0]?.workout_id ?? null;
         let workout = null;
-        if (workoutId != null) {
-          workout = await getWorkoutById(workoutId).catch(() => null);
-          if (cancelled) return;
-        }
+        if (workoutId != null) workout = await getWorkoutById(workoutId).catch(() => null);
         // The session's own block week (engine review 3.1, 3.3): was it a
         // recovery week, and how hard did the plan ask for.
         const weekRow = await getMesocycleWeekById(workout?.mesocycleWeekId ?? workout?.mesocycle_week_id ?? null).catch(() => null);
-        if (cancelled) return;
+        return { sessionSets, workout, weekRow };
+      }));
+      if (cancelled) return;
+      let evidenceSessions = 0;
+      for (const { sessionSets, workout, weekRow } of sessionRows) {
+        if (evidenceSessions === 3) break;
         const isRecoverySession = !!(weekRow?.is_deload ?? weekRow?.isDeload);
         // A workout started on a below-par answer was eased on purpose, so the engine sets it aside and it takes none of
         // the three places. Choosing the planned targets clears that answer, so such a workout counts as usual.
@@ -3389,10 +3421,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       const lastTs = (rawHistory[0]?.sets || []).reduce((m, s) => Math.max(m, s.createdAt ?? s.created_at ?? 0), 0);
       const layoffDays = lastTs > 0 ? Math.floor((Date.now() - lastTs) / (24 * 60 * 60 * 1000)) : null;
 
-      // Read now, not from the render that started this load: a set may have
-      // been logged since.
-      setLoggedSets(liveSlotSets());
-
       // Warm-up sets are no longer forced on the first set of every
       // exercise. Forcing every exercise to start with a warm-up that
       // the user has to click through (or change the set type to
@@ -3405,48 +3433,15 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // BEFORE assembling the packet: senior.isDeload/deloadTargets/
       // blockFinished are packet INPUTS (design section 14, Law F), so this
       // fetch has to land before the resolver can seed the entry.
-      // Register D227 lane B (spec E1, H4): an exercise of an AUTHORED plan
-      // progresses by the plan's own double progression, and its reduction
-      // week holds the load at normal reps and the plan's own effort, never
-      // the house deload's halved reps at RIR 4. Null for every other plan.
-      let localAuthored = null;
-      try {
-        // eslint-disable-next-line global-require
-        const { loadAuthoredProgression } = require('../lib/library/authoredCoachIO');
-        localAuthored = await loadAuthoredProgression(user?.id, {
-          exerciseId: exercise.id, routineId: activeWorkout?.routineId ?? null,
-        });
-      } catch (_e) { localAuthored = null; }
-      if (cancelled) return;
       let localIsDeloadWeek = false;
       let localBlockFinished = false;
       let localDeloadTargets = null; // {weight, reps} pairs, the packet's shape
       let deloadRirSeed = null; // generateDeloadPrescription's own fixed RIR
+      let localDifferences = null;
       try {
-        const currentWeek = await getCurrentMesocycleWeek(user?.id);
         if (currentWeek) {
           localIsDeloadWeek = !!currentWeek.isDeload;
           localBlockFinished = !!currentWeek.awaitingDecision;
-          setIsDeloadWeek(localIsDeloadWeek);
-          setBlockFinished(localBlockFinished);
-          // C18 recovery visibility: the SAME resolved state Home renders, so
-          // Train is a detail surface rather than a second opinion. It used to
-          // say "Recovery week" whether the block had reached its recovery
-          // week or the coach had eased off mid-block, which told a week-three
-          // athlete the hard part of their block had finished.
-          setRecoveryState(currentWeek.recoveryState ?? null);
-          // C18: the SAME authoritative position Home and Plans read.
-          try {
-            // eslint-disable-next-line global-require
-            const { resolveProgrammePosition } = require('../lib/programmePosition');
-            const pos = await resolveProgrammePosition(user?.id).catch(() => null);
-            setProgressionSessions(pos?.sessions ?? null);
-            // C18: Train shows the GATED recovery state, so it cannot announce
-            // a recovery week Home is correctly withholding.
-            if (pos?.recoveryState) setRecoveryState(pos.recoveryState);
-            setProgressionBlockId(pos?.blockId ?? null);
-          } catch (_) { /* progression is best-effort here */ }
-
           // If this is a deload week, generate deload prescription from
           // week-1 sets - now a SENIOR INPUT to the resolver
           // (packet.senior.deloadTargets, design section 14 Law F) rather
@@ -3490,9 +3485,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 // measured against the baseline it was built from, rather
                 // than asserting a generic reduction. Built from last time's
                 // weights, so "lighter weights" is never claimed.
-                setRecoveryDifferences(
-                  describePrescriptionDifferences(week1Sets, deloadTargets),
-                );
+                localDifferences = describePrescriptionDifferences(week1Sets, deloadTargets);
               }
             }
           }
@@ -3534,10 +3527,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           loadSemantics: exercise?.loadSemantics ?? exercise?.load_semantics ?? null,
           units,
           loadUnits: entryUnit,
+          barKg: barKgFor(barWeight, 'kg'),
         },
         prescription: {
-          repsMin: routineExercise?.recommendedRepsMin,
-          repsMax: routineExercise?.recommendedRepsMax,
+          repsMin: ownRange?.repsMin ?? routineExercise?.recommendedRepsMin,
+          repsMax: ownRange?.repsMax ?? routineExercise?.recommendedRepsMax,
           targetSets: routineExercise?.recommendedSets ?? null,
           startingWeight: routineExercise?.startingWeight ?? null,
           goal: null,
@@ -3551,6 +3545,21 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         },
         authored: localAuthored,
       };
+      // Everything the reads found goes to the screen in one draw, with the entry below: there is no wait from here to the
+      // seed, so Best, Last and the weights appear together. Each draw in between cost a whole redraw of this screen.
+      setPrevSets(prev);
+      setAllTimeSets(allTime);
+      historyLoadedRef.current = true;
+      historyExerciseRef.current = exercise.id;
+      // Read now, not from the render that started this load: a set may have
+      // been logged since.
+      setLoggedSets(liveSlotSets());
+      if (currentWeek) {
+        setIsDeloadWeek(localIsDeloadWeek);
+        setBlockFinished(localBlockFinished);
+        if (localDifferences) setRecoveryDifferences(localDifferences);
+        showProgrammePosition(currentWeek);
+      }
       setPacketBase(base);
       setOverrideLoad(null);
       setOverrideReps(null);
@@ -3637,13 +3646,15 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         seeded.targetRir = localAuthored.rirTarget;
       }
       // An exercise the person added, done before: last workout's sets come back as suggestions, one tick each, instead of
-      // the coach's three rows. Never where today is meant to be lighter (lastSessionPlan).
+      // the coach's three rows. Where today is meant to be lighter only the count does (lastSessionPlan).
       const again = currentSGI == null ? lastSessionPlan({
         entry: currentEntry,
         lastSets: lastDone,
         position: seedPos,
         coach: seedPrescription,
-        eased: localIsDeloadWeek || !!localAuthored || !!localReadinessTweak,
+        // "Sharp" and "average" are answers too, and neither eases anything: only a reduction counts.
+        eased: localIsDeloadWeek || !!localAuthored || localReadinessReduces,
+        most: localDeloadTargets?.length ?? null,
         layoffDays,
         assisted: base.exercise.loadSemantics === 'assisted',
       }) : null;
@@ -5185,6 +5196,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   }
   function completeSetPress(_confirmed) {
     if (saving) return;
+    // R4 (D64): mid-pair, the permanent primary IS the side-two commit -
+    // "Log other side" relabels the same button in the same position, so a
+    // per-side set is exactly two taps on one stable control, no separate
+    // confirm step and no sheet. (Before it: leaving a correction saves it.)
     typedLogRef.current = false;
     // Ticking the next set is leaving a correction, and leaving one saves it: the corrected set first, then this one.
     if (tickAfterEditRef.current) return undefined; // that tick is already waiting for the correction to be saved
@@ -5194,10 +5209,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         handleSaveEditedSet().then((saved) => { if (!saved) { tickAfterEditRef.current = null; resolve(); } });
       });
     }
-    // R4 (D64): mid-pair, the permanent primary IS the side-two commit -
-    // "Log other side" relabels the same button in the same position, so a
-    // per-side set is exactly two taps on one stable control, no separate
-    // confirm step and no sheet.
     if (perSide) return finishPerSide();
     if (!_confirmed && askUnlikely(() => handleCompleteSetPressRef.current?.())) return undefined;
     // D43 S3: the bottom bar's logging primary is now permanent (blueprint
@@ -6084,8 +6095,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             exerciseId: g.exerciseId,
             name: g.name,
             recommendedSets: g.workingSetCount || 3,
-            repsMin: entry?.routineExercise?.recommendedRepsMin || 8,
-            repsMax: entry?.routineExercise?.recommendedRepsMax || 12,
+            repsMin: entry?.routineExercise?.recommendedRepsMin || addedRepRange(entry?.exercise).repsMin,
+            repsMax: entry?.routineExercise?.recommendedRepsMax || addedRepRange(entry?.exercise).repsMax,
             loggedSets: g.loggedSets,
           };
         }).filter(e => e.exerciseId),
@@ -6286,12 +6297,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 
     if (isEndedEarly && canResolveEndedEarly) {
       // eslint-disable-next-line global-require
-      const { endEarlyConfirmation } = require('../lib/blockProgression');
-      const sessions = progressionSessions ?? [];
+      const { endEarlyConfirmation, recoveryFollows } = require('../lib/blockProgression');
+      const sessions = programmePosition?.sessions ?? [];
       const instance = sessions.find((x) => x.routineId === activeWorkout?.routineId) ?? null;
-      const recoveryNext = !!instance && sessions
-        .filter((x) => x.routineId !== instance.routineId)
-        .every((x) => x.state !== 'outstanding');
+      const recoveryNext = recoveryFollows(programmePosition, { routineId: activeWorkout?.routineId, weekId: endedEarlyWeekId });
       const copy = endEarlyConfirmation(
         instance ?? { name: activeWorkout?.name ?? '', order: 0 }, sessions, { recoveryNext },
       );
@@ -6755,7 +6764,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const box = captionBoxRef.current;
     if (!box) return;
     const top = activeSectionYRef.current + tableYRef.current + box.y;
-    const y = captionRevealY({ top, height: box.height, offset: scrollOffsetRef.current, viewport: scrollViewportRef.current });
+    const strip = stripBoxRef.current;
+    const y = captionRevealY({
+      top, height: box.height, offset: scrollOffsetRef.current, viewport: scrollViewportRef.current,
+      whole: strip ? { top: activeSectionYRef.current + strip.y, height: strip.height } : null,
+    });
     if (y != null) scrollRef.current?.scrollTo({ y, animated: true });
   }
   const inputRowRef = useRef(null);
@@ -7109,7 +7122,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // session) read every set ever logged on the lift, so they follow a moment later (useDeferredValue) in a draw of their
   // own; the set rows never wait for them.
   // Both lists move together, so a figure is never made from one lift's past and another's today.
-  const { past: laterPast, logged: laterLogged } = useDeferredValue(useMemo(() => ({ past: allTimeSets, logged: loggedSets }), [allTimeSets, loggedSets]));
+  // Only a tick waits: when the history itself changes (read in, or another lift) the figures change with it.
+  const figuresNow = useMemo(() => ({ past: allTimeSets, logged: loggedSets }), [allTimeSets, loggedSets]);
+  const figuresLater = useDeferredValue(figuresNow);
+  const { past: laterPast, logged: laterLogged } = figuresLater.past === figuresNow.past ? figuresLater : figuresNow;
   const exerciseLoadSemantics = exercise?.loadSemantics ?? exercise?.load_semantics ?? 'total';
   // Every kind has a history and records (D220 addendum 34, audit C16).
   const previousHistory = useMemo(() => (
@@ -7550,6 +7566,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   }
   for (let n = (isWarmupEntry ? workingLogged + 1 : workingLogged + 2); n <= targetSets; n += 1) {
     const p = prescriptions[n - 1] ?? null;
+    // An added exercise with a set past last workout's: the engine has nothing at that place, so it repeats the set before.
+    const pWeight = p?.weight ?? (addedSetCount(currentEntry) != null ? [...prescriptions.slice(0, n - 1)].reverse().find((x) => x?.weight != null)?.weight : null) ?? '';
     const lc = lastCellFor(n - 1);
     // A pending row's wells are the coach's numbers as placeholders: the
     // weight, and the rep range ("6-10") rather than one rep count, so the
@@ -7567,7 +7585,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       wells: {
         weight: waiting && !followNoWeight ? (loadLb ? kgToEntryText(waiting.weight, 'lbs') : String(waiting.weight ?? '')) : followLast
           ? (followNoWeight ? '' : (loadLb ? kgToEntryText(lc.set.weight ?? 0, 'lbs') : String(lc.set.weight ?? 0)))
-          : ((setTableKind === 'weight_reps') ? (loadLb ? kgToEntryText(p?.weight ?? '', 'lbs') : (p?.weight ?? '')) : ''),
+          : ((setTableKind === 'weight_reps') ? (loadLb ? kgToEntryText(pWeight, 'lbs') : pWeight) : ''),
         reps: followLast
           ? String(lc.set.actualReps ?? lc.set.reps ?? '')
           : ((setTableKind === 'weight_reps' || setTableKind === 'reps_only') ? (range ?? p?.repsTarget ?? '') : ''),
@@ -8350,7 +8368,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 ),
               });
             }
-            return <StatusStrip items={items} />;
+            if (items.length === 0) { stripBoxRef.current = null; return null; }
+            return (
+              <View onLayout={(e) => { stripBoxRef.current = e?.nativeEvent?.layout ?? null; }}>
+                <StatusStrip items={items} />
+              </View>
+            );
           })()}
 
           {/* T2-20/T1-24 (D112 R5; roles split in round 8, R8-1): this

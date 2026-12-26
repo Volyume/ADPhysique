@@ -161,12 +161,27 @@ export function buildHoldReceipt({ dataNote = null, hasEarlierReview = false, ne
   // Best coach P1, P10, P11: what is missing, how many and by when. The neutral
   // variant never counts or asks for weigh-ins, so it keeps its own words.
   const needed = Math.max(0, MIN_WEIGH_INS - (Number(ledgerArgs.weighIns7d) || 0));
+  // The one line that answers "what would change that", keyed on the engine's own reason: its early-weeks note
+  // (weeklyCoach.js) waits on time, every other on weigh-ins. Never under the neutral variant.
+  const waitsOnWeeks = /week 3 check-in/.test(dataNote ?? '');
+  let changeLine = null;
+  if (ledger.variant !== 'neutral') {
+    if (waitsOnWeeks) changeLine = 'What would change that: two weeks of weigh-ins to compare, at your week 3 check-in.';
+    else if (hasEarlierReview) {
+      changeLine = needed > 0
+        ? `What would change that: ${needed} more morning weigh-in${needed === 1 ? '' : 's'}, so your coach can read your weight trend.`
+        : 'What would change that: weighing in on most mornings, so your coach can read your weight trend.';
+    }
+  }
   if (hasEarlierReview) {
     const day = nextCheckinDate ? `on ${nextCheckinDate}` : 'at your next check-in';
     return {
-      title: ledger.variant === 'neutral' ? null : 'Waiting on a few more weigh-ins',
+      title: ledger.variant === 'neutral' || (waitsOnWeeks && needed === 0) ? null : 'Waiting on a few more weigh-ins',
       ledger,
       rule,
+      changeLine,
+      // With a changeLine the date stands alone under it, so nothing is said twice.
+      dateLine: changeLine ? `Your next review is ${day}.` : null,
       unlockLine: ledger.variant === 'neutral'
         ? `Your next review is ${day}.`
         : needed > 0
@@ -181,5 +196,5 @@ export function buildHoldReceipt({ dataNote = null, hasEarlierReview = false, ne
         ? `${needed} more morning weigh-in${needed === 1 ? '' : 's'} and your first coaching review is ready on ${ledger.unlockLabel}.`
         : `Keep logging and your first coaching review is ready on ${ledger.unlockLabel}.`)
     : 'Log your first morning weight and your first review date is set.';
-  return { title: null, ledger, rule, unlockLine };
+  return { title: null, ledger, rule, changeLine, dateLine: null, unlockLine };
 }

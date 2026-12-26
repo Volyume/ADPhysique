@@ -234,7 +234,7 @@ describe('an eased weight is one the bar can make', () => {
   test('the 80% floor holds for every load, kind of kit and easing; the longest breaks keep their own, and a bell with none nearer steps down one', () => {
     const easing = { readinessTweak: { reduces: true, loadFactor: 0.9, because: 'athlete_reentry_choice' } };
     for (const exercise of [{}, { category: 'isolation', incrementKg: 1.25 }, { equipmentCategory: 'dumbbell' }, { equipmentCategory: 'kettlebell' }, { loadSemantics: 'assisted' }]) {
-      for (const kg of [4, 5, 7.5, 12, 16, 20, 22, 24, 30, 47.5, 60, 97.5, 101.25, 142.5]) {
+      for (const kg of [4, 5, 7.5, 12, 16, 20, 22, 24, 30, 47.5, 60, 97.5, 101.25, exercise.equipmentCategory === 'kettlebell' ? 48 : 142.5]) {
         for (const gap of [5, 20, 40, 60, 90, 120, 200]) {
           for (const senior of [{}, easing]) {
             const { weight } = ask([session(0, kg, [7, 7, 7])], gap, { exercise, senior });
@@ -247,7 +247,10 @@ describe('an eased weight is one the bar can make', () => {
               const below = { kettlebell: prevKettlebellLoadKg, dumbbell: prevDumbbellLoadKg }[exercise.equipmentCategory]?.(kg);
               if (below != null && below < floor) expect(weight === kg ? gap : weight).toBe(weight === kg ? 5 : below);
               else expect(weight).toBeGreaterThanOrEqual(floor);
-              expect(weight).toBeLessThanOrEqual(kg);
+              // With no break and no easing, a weight no kettlebell comes in is held at the nearest bell.
+              const bell = exercise.equipmentCategory === 'kettlebell' && gap === 5 && !senior.readinessTweak ? { 7.5: 8, 47.5: 48 }[kg] : null;
+              if (bell) expect(weight).toBe(bell);
+              else expect(weight).toBeLessThanOrEqual(kg);
             }
           }
         }
@@ -376,7 +379,7 @@ describe('one easing a session, on loadable weights, for every set number', () =
     const at = (kg) => [session(-3, kg, [8, 8, 8]), session(0, kg, [8, 8, 8])];
     expect(chain(at(20), 30, 2)).toEqual([17.5, 20]);
     const cable = { exercise: { category: 'isolation', incrementKg: 5, equipmentCategory: 'cable' } };
-    expect(chain(at(65), 20, 4, { ...cable, reads: 6 })).toEqual([57.5, 60, 62.5, 65]);
+    expect(chain(at(65), 20, 4, { ...cable, reads: 6 })).toEqual([55, 60, 65, 70]); // back at 65 on the third, then an ordinary step up
     for (const exercise of [{}, { category: 'isolation', incrementKg: 1.25 }, { incrementKg: 5 }, { loadSemantics: 'assisted' }]) {
       const step = exercise.incrementKg === 1.25 ? 1.25 : 2.5;
       for (const kg of [10, 17.5, 20, 22.5, 40, 65, 100, 140, 200]) {

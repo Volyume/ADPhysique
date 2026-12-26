@@ -26,8 +26,13 @@ const REFUSALS = {
   minor_restricted: 'Profile photos are available to people aged 18 and over.',
 };
 
-/** @param {{ photo: string|null, presetKey: string|null, displayName: string, onChanged: () => any }} props */
-export default function ProfilePhotoField({ photo, presetKey, displayName, onChanged }) {
+/**
+ * `underReview`: the photo was reported and a moderator has not looked yet. The
+ * server gives it to nobody, its owner included, who can still remove it.
+ *
+ * @param {{ photo: string|null, presetKey: string|null, displayName: string, underReview?: boolean, onChanged: () => any }} props
+ */
+export default function ProfilePhotoField({ photo, presetKey, displayName, underReview = false, onChanged }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
 
@@ -70,7 +75,11 @@ export default function ProfilePhotoField({ photo, presetKey, displayName, onCha
         <CommunityAvatar photo={photo} presetKey={presetKey} displayName={displayName} size={SIZE} />
       </View>
       <View style={styles.body}>
-        <Type role="detail" tone="muted">Shown to people who can see your profile, never on a public link.</Type>
+        <Type role="detail" tone="muted">
+          {underReview
+            ? 'Your photo was reported and is hidden while a moderator reviews it. A new one waits for the same review.'
+            : 'Shown to people who can see your profile, never on a public link.'}
+        </Type>
         <View style={styles.actions}>
           <Button
             variant="secondary"
@@ -80,7 +89,7 @@ export default function ProfilePhotoField({ photo, presetKey, displayName, onCha
             loading={busy}
             onPress={choose}
           />
-          {photo ? (
+          {photo || underReview ? (
             <Button variant="tertiary" size="sm" fullWidth={false} title="Remove photo" disabled={busy} onPress={remove} />
           ) : null}
         </View>

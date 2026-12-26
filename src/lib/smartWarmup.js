@@ -12,7 +12,8 @@
  *     when it is an isolation exercise.
  *
  * Every weight can be loaded: whole plate pairs on the person's own bar, the dumbbell rack the working weight is on,
- * real kettlebell sizes, 2.5 kg on anything else; 5 lb steps, worked out in pounds, for a pound lifter. No step ever
+ * real kettlebell sizes, a stack's own step where it is wider, 2.5 kg on anything else (loadable.js, the same answer the
+ * coach's targets and the plate line use); 5 lb steps, worked out in pounds, for a pound lifter. No step ever
  * reaches the working weight. On an assistance machine more weight is EASIER, so its one step adds help.
  *
  * It only reads the coach's number, never changes it. The logger lines the rows up as ordinary warm-up sets (the
@@ -22,7 +23,7 @@
  */
 import { kgToLb, lbToKg, loadFigure, unitWord, showLoad } from './gymLoad';
 import { weightFigure } from './format';
-import { KETTLEBELL_LADDER_KG } from './livePrescription';
+import { kitFor, loadableAround } from './loadable';
 
 // Share of the working weight, and reps. Reps fall as the weight climbs, so the ramp rehearses without tiring.
 const HEAVY = [[0.4, 8], [0.6, 5], [0.8, 3], [0.9, 1]];
@@ -104,18 +105,11 @@ function stepsFor({ reps, totalKg, isolation, muscleWarm }) {
 
 const nearest = (value, step, from = 0) => from + Math.round((value - from) / step) * step;
 
-// Dumbbell racks (the rule livePrescription reads them by): 1 kg steps under 10 kg, then 2 kg steps for a person
-// lifting an even weight that is not on the 2.5 kg grid, 2.5 kg steps for everyone else.
-function nearestDumbbell(target, working) {
-  if (target < 10) return Math.max(1, Math.round(target));
-  const on = (step) => Math.abs(working / step - Math.round(working / step)) < 1e-9;
-  return Math.max(10, nearest(target, !on(2.5) && on(2) ? 2 : 2.5));
-}
-
-function nearestKettlebell(target) {
-  const top = KETTLEBELL_LADDER_KG[KETTLEBELL_LADDER_KG.length - 1];
-  if (target > top) return nearest(target, 4);
-  return KETTLEBELL_LADDER_KG.reduce((best, bell) => (Math.abs(bell - target) < Math.abs(best - target) ? bell : best));
+// The nearest weight the kit can be set to, the heavier on a tie (the lighter kettlebell). `working` says which dumbbell rack the person is on.
+function nearestOn(kit, target, working) {
+  const { under, over } = loadableAround(kit, target, working, { steps: true });
+  const gap = over - target - (target - under);
+  return under != null && (gap > 0 || (gap === 0 && kit.kind === 'kettlebell')) ? under : over;
 }
 
 /**
@@ -171,11 +165,10 @@ export function smartWarmup({ kind = 'weight_reps', workingKg, reps = null, exer
   const barbell = equipment.includes('barbell');
   const bar = lb ? kgToLb(barKg) : Number(barKg);
   if (barbell && !(working > bar)) return { rows: [], reason: null };
+  const kit = lb ? null : kitFor({ equipmentCategory: equipment, barKg: bar, incrementKg: Math.max(plate, Number(exercise?.incrementKg ?? exercise?.increment_kg) || 0) });
   const round = (target) => {
-    if (barbell) return nearest(target, plate, bar);
-    if (!lb && equipment.includes('dumbbell')) return nearestDumbbell(target, working);
-    if (!lb && equipment.includes('kettlebell')) return nearestKettlebell(target);
-    return nearest(target, plate);
+    if (kit) return nearestOn(kit, target, working);
+    return nearest(target, plate, barbell ? bar : 0);
   };
 
   const totalKg = workingStored * (semantics === 'per_hand' ? 2 : 1);

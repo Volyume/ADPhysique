@@ -13,6 +13,10 @@
 --                        the one key added to 'session'
 --                     3. community_create_post  migrate_187's body with one
 --                        marked check after the forbidden-keys check
+--                     4. community_discover_posts (160) and community_feed (190):
+--                        the Everyone scope also gives the caller their own
+--                        posts, so someone whose workouts post to followers does
+--                        not open a blank feed. Nobody else sees anything new
 -- Existing posts:   untouched. A post without the key reads exactly as before.
 -- Old app builds:   send no such key, so nothing changes for them. They read a new
 --                   post by its names. A new build talking to a server without this
@@ -20,11 +24,11 @@
 -- RLS:              not applicable (no table, column or policy).
 -- Applied locally:  not applicable (no table on the phone).
 -- Applied remotely: NO
--- Depends on:       178 (payload keys), 187 (community_create_post).
+-- Depends on:       160, 178 (payload keys), 187 (community_create_post), 190.
 -- Safe to re-run:   YES (CREATE OR REPLACE and repeated grants; the check at the
 --                   end only reads).
--- Rollback:         run 178's _community_payload_keys and 187's
---                   community_create_post again. Posts already made keep the key,
+-- Rollback:         run 178's _community_payload_keys, 187's community_create_post,
+--                   160's community_discover_posts and 190's community_feed again. Posts already made keep the key,
 --                   which is harmless.
 -- Transaction:      no explicit BEGIN/COMMIT; the runner supplies one.
 
@@ -347,7 +351,271 @@ END $$;
 REVOKE ALL ON FUNCTION public.community_create_post(text, jsonb, text, uuid, text, boolean, text, uuid[]) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.community_create_post(text, jsonb, text, uuid, text, boolean, text, uuid[]) TO authenticated;
 
--- ─── Part 4: acceptance check (read-only) ──────────────────────────────────
+-- ─── Part 4: the Everyone feed includes your own posts ─────────────────────
+-- A new member's feed opens on Everyone, which gave out public posts only, so
+-- someone whose workouts post to followers saw an empty feed just after sharing.
+-- Your own posts are now in it, for you alone. Nobody else's view changes.
+-- Both bodies are 160's and 190's with only the marked lines added.
+
+CREATE OR REPLACE FUNCTION public.community_discover_posts(
+  _cursor text DEFAULT NULL, _limit int DEFAULT 20)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid  uuid := public._community_caller();
+  v_lim  int  := public._community_limit(_limit);
+  v_ts   timestamptz;
+  v_id   uuid;
+  v_rows jsonb;
+  v_lts  timestamptz;
+  v_lid  uuid;
+BEGIN
+  SELECT c_ts, c_id INTO v_ts, v_id FROM public._community_cursor_parts(_cursor);
+
+  WITH page AS (
+    SELECT r AS rec, r.created_at AS created_at, r.id AS id, r.author_id AS author_id
+    FROM public.community_posts r
+    JOIN public.community_profiles p ON p.user_id = r.author_id
+    WHERE r.status = 'visible'
+      AND ((r.author_id = v_uid AND p.status <> 'suspended') OR (true -- migrate_218 own posts
+      AND r.visibility = 'public'
+      AND p.status = 'active'
+      AND p.visibility = 'public'
+      AND p.is_minor = false
+      )) -- migrate_218
+      AND NOT public._community_is_blocked(v_uid, r.author_id)
+      AND NOT EXISTS (
+        SELECT 1 FROM public.community_mutes m
+        WHERE m.muter_id = v_uid AND m.muted_id = r.author_id)
+      AND (v_ts IS NULL OR (r.created_at, r.id) < (v_ts, v_id))
+    ORDER BY r.created_at DESC, r.id DESC
+    LIMIT v_lim
+  )
+  SELECT
+    coalesce(jsonb_agg(jsonb_build_object(
+        'post',   public._community_post_json(page.rec),
+        'author', public._community_profile_card(page.author_id, v_uid),
+        'my_reaction', EXISTS (
+          SELECT 1 FROM public.community_reactions rr
+          WHERE rr.post_id = page.id AND rr.user_id = v_uid))
+      ORDER BY page.created_at DESC, page.id DESC), '[]'::jsonb),
+    (array_agg(page.created_at ORDER BY page.created_at ASC, page.id ASC))[1],
+    (array_agg(page.id         ORDER BY page.created_at ASC, page.id ASC))[1]
+  INTO v_rows, v_lts, v_lid
+  FROM page;
+
+  RETURN jsonb_build_object(
+    'posts', coalesce(v_rows, '[]'::jsonb),
+    'cursor', public._community_cursor_of(v_lts, v_lid));
+END $$;
+REVOKE ALL ON FUNCTION public.community_discover_posts(text, int) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.community_discover_posts(text, int) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.community_feed(
+  _cursor text DEFAULT NULL, _limit int DEFAULT 20,
+  _scope text DEFAULT 'following', _sort text DEFAULT 'newest')
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid   uuid := public._community_caller();
+  v_lim   int  := public._community_limit(_limit);
+  v_scope text := coalesce(_scope, 'following');
+  v_sort  text := coalesce(_sort, 'newest');
+  v_gym   uuid;
+  v_ts    timestamptz;
+  v_id    uuid;
+  v_n     int;
+  v_rows  jsonb;
+  v_lts   timestamptz;
+  v_lid   uuid;
+  v_ln    int;
+  v_cursor text;
+BEGIN
+  IF v_scope NOT IN ('following', 'gym', 'groups', 'everyone')
+     OR v_sort NOT IN ('newest', 'respected') THEN
+    RAISE EXCEPTION USING message = 'invalid_input';
+  END IF;
+
+  -- 'everyone' is community_discover_posts' body, which never needed a
+  -- Community profile (SD-04); every other scope is the Following feed's
+  -- gate, unchanged.
+  IF v_scope <> 'everyone' THEN
+    PERFORM public._community_require_profile(v_uid, false);
+  END IF;
+
+  IF v_sort = 'respected' THEN
+    SELECT c_n, c_ts, c_id INTO v_n, v_ts, v_id FROM public._community_cursor_parts3(_cursor);
+  ELSE
+    SELECT c_ts, c_id INTO v_ts, v_id FROM public._community_cursor_parts(_cursor);
+  END IF;
+
+  IF v_scope = 'gym' THEN
+    SELECT me.gym_id INTO v_gym
+    FROM public.community_profiles me WHERE me.user_id = v_uid;
+  END IF;
+
+  WITH page AS (
+    SELECT r AS rec, r.created_at AS created_at, r.id AS id,
+           r.author_id AS author_id, r.reaction_count AS rc,
+           (CASE WHEN v_sort = 'respected' THEN r.reaction_count ELSE 0 END) AS sort_n
+    FROM public.community_posts r
+    WHERE r.status = 'visible'
+      AND (
+        -- following: today's WHERE (migrate_170 B8), unchanged.
+        (v_scope = 'following'
+          AND (
+            r.author_id = v_uid
+            OR EXISTS (
+              SELECT 1 FROM public.community_follows f
+              WHERE f.follower_id = v_uid AND f.followee_id = r.author_id
+                AND f.state = 'accepted')
+          )
+          AND (
+            r.visibility <> 'groups'
+            OR r.author_id = v_uid
+            OR EXISTS (
+              SELECT 1 FROM public.community_post_groups pg
+              JOIN public.community_group_members gm ON gm.group_id = pg.group_id
+              WHERE pg.post_id = r.id AND gm.user_id = v_uid AND gm.state = 'member')
+          ))
+        -- gym: same gym_id (main or other) as the caller, show_gym on, plus own.
+        OR (v_scope = 'gym'
+          AND (
+            r.author_id = v_uid
+            OR (
+              v_gym IS NOT NULL
+              AND EXISTS (
+                SELECT 1 FROM public.community_profiles gp
+                WHERE gp.user_id = r.author_id
+                  AND (gp.gym_id = v_gym OR v_gym = ANY (gp.other_gym_ids))
+                  AND gp.show_gym = true
+                  AND gp.is_minor = false)
+            )
+          )
+          AND (
+            r.author_id = v_uid
+            OR EXISTS (
+              SELECT 1 FROM public.community_profiles ap2
+              WHERE ap2.user_id = r.author_id AND ap2.status = 'active'
+                AND (ap2.visibility = 'public' OR EXISTS (
+                  SELECT 1 FROM public.community_follows f2
+                  WHERE f2.follower_id = v_uid AND f2.followee_id = r.author_id
+                    AND f2.state = 'accepted')))
+          )
+          AND (
+            r.author_id = v_uid
+            OR r.visibility = 'public'
+            OR (r.visibility = 'followers' AND EXISTS (
+              SELECT 1 FROM public.community_follows f
+              WHERE f.follower_id = v_uid AND f.followee_id = r.author_id
+                AND f.state = 'accepted'))
+            OR (r.visibility = 'groups' AND EXISTS (
+              SELECT 1 FROM public.community_post_groups pg
+              JOIN public.community_group_members gm ON gm.group_id = pg.group_id
+              WHERE pg.post_id = r.id AND gm.user_id = v_uid AND gm.state = 'member'))
+          ))
+        -- groups: author and caller are both 'member' of one group.
+        OR (v_scope = 'groups'
+          AND (
+            r.author_id = v_uid
+            OR EXISTS (
+              SELECT 1 FROM public.community_group_members mine
+              JOIN public.community_group_members theirs ON theirs.group_id = mine.group_id
+              WHERE mine.user_id = v_uid AND mine.state = 'member'
+                AND theirs.user_id = r.author_id AND theirs.state = 'member')
+          )
+          AND (
+            r.author_id = v_uid
+            OR EXISTS (
+              SELECT 1 FROM public.community_profiles ap2
+              WHERE ap2.user_id = r.author_id AND ap2.status = 'active'
+                AND (ap2.visibility = 'public' OR EXISTS (
+                  SELECT 1 FROM public.community_follows f2
+                  WHERE f2.follower_id = v_uid AND f2.followee_id = r.author_id
+                    AND f2.state = 'accepted')))
+          )
+          AND (
+            r.author_id = v_uid
+            OR r.visibility = 'public'
+            OR (r.visibility = 'followers' AND EXISTS (
+              SELECT 1 FROM public.community_follows f
+              WHERE f.follower_id = v_uid AND f.followee_id = r.author_id
+                AND f.state = 'accepted'))
+            OR (r.visibility = 'groups' AND EXISTS (
+              SELECT 1 FROM public.community_post_groups pg
+              JOIN public.community_group_members gm ON gm.group_id = pg.group_id
+              WHERE pg.post_id = r.id AND gm.user_id = v_uid AND gm.state = 'member'))
+          ))
+        -- everyone: community_discover_posts' predicate (migrate_160 2687).
+        OR (v_scope = 'everyone' AND r.author_id = v_uid) -- migrate_218 own posts
+        OR (v_scope = 'everyone'
+          AND r.visibility = 'public'
+          AND EXISTS (
+            SELECT 1 FROM public.community_profiles dp
+            WHERE dp.user_id = r.author_id
+              AND dp.status = 'active'
+              AND dp.visibility = 'public'
+              AND dp.is_minor = false)
+          )
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM public.community_mutes m
+        WHERE m.muter_id = v_uid AND m.muted_id = r.author_id)
+      AND NOT public._community_is_blocked(v_uid, r.author_id)
+      -- SD-11: a suspended profile is invisible everywhere.
+      AND EXISTS (
+        SELECT 1 FROM public.community_profiles ap
+        WHERE ap.user_id = r.author_id AND ap.status <> 'suspended')
+      AND (
+        CASE WHEN v_sort = 'respected'
+          THEN r.created_at >= now() - interval '14 days'
+               AND (v_ts IS NULL
+                    OR (r.reaction_count, r.created_at, r.id) < (v_n, v_ts, v_id))
+          ELSE (v_ts IS NULL OR (r.created_at, r.id) < (v_ts, v_id))
+        END)
+    ORDER BY (CASE WHEN v_sort = 'respected' THEN r.reaction_count ELSE 0 END) DESC,
+             r.created_at DESC, r.id DESC
+    LIMIT v_lim
+  )
+  SELECT
+    coalesce(jsonb_agg(jsonb_build_object(
+        'post',   public._community_post_json(page.rec),
+        'author', public._community_profile_card(page.author_id, v_uid),
+        'my_reaction', EXISTS (
+          SELECT 1 FROM public.community_reactions rr
+          WHERE rr.post_id = page.id AND rr.user_id = v_uid))
+      ORDER BY page.sort_n DESC, page.created_at DESC, page.id DESC), '[]'::jsonb),
+    (array_agg(page.created_at ORDER BY page.sort_n ASC, page.created_at ASC, page.id ASC))[1],
+    (array_agg(page.id         ORDER BY page.sort_n ASC, page.created_at ASC, page.id ASC))[1],
+    (array_agg(page.rc         ORDER BY page.sort_n ASC, page.created_at ASC, page.id ASC))[1]
+  INTO v_rows, v_lts, v_lid, v_ln
+  FROM page;
+
+  IF v_sort = 'respected' THEN
+    v_cursor := CASE
+      WHEN v_lts IS NULL OR v_lid IS NULL THEN NULL
+      ELSE v_ln::text || '|'
+           || to_char(v_lts AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.USOF')
+           || '|' || v_lid::text
+    END;
+  ELSE
+    v_cursor := public._community_cursor_of(v_lts, v_lid);
+  END IF;
+
+  RETURN jsonb_build_object(
+    'posts', coalesce(v_rows, '[]'::jsonb),
+    'cursor', v_cursor);
+END $$;
+REVOKE ALL ON FUNCTION public.community_feed(text, int, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.community_feed(text, int, text, text) TO authenticated;
+
+-- ─── Part 5: acceptance check (read-only) ──────────────────────────────────
 
 DO $$
 BEGIN

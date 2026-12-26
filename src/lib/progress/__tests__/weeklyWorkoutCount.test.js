@@ -90,3 +90,29 @@ describe('source guard: every reader of the weekly workout count feeds the produ
     expect(read('components/progress/ProgressHome.js')).not.toMatch(/trainingWeekFigures\(planWeek/);
   });
 });
+
+describe('planned workouts and extras are said apart (defect seen on c923a04af)', () => {
+  const { buildPlanWeekSummary } = require('../planWeek');
+  const now = new Date(2026, 8, 18, 12).getTime(); // Friday
+  const at = (day) => new Date(2026, 8, day, 9).getTime();
+  const position = {
+    activeWeekIndex: 2,
+    sessions: ['a', 'b', 'c'].map((r, i) => ({ routineId: r, state: S.COMPLETED, workoutId: `w${i}` })),
+    blockWorkouts: [
+      ...['a', 'b', 'c'].map((r, i) => ({ id: `w${i}`, routineId: r, startedAt: at(14 + i), weekIndex: 2 })),
+      { id: 'x', routineId: 'a', startedAt: at(17), weekIndex: 2 },
+    ],
+  };
+
+  test('3 of 3, plus 1 extra: the same on Today, Progress and the plan-week card', () => {
+    const c = weeklyWorkoutCount({ position, now });
+    expect(c).toMatchObject({ done: 3, of: 3, extra: 1, value: '3 of 3', label: 'Plus 1 extra' });
+    expect(trainingWeekFigures(c, null).workouts.label).toBe('Plus 1 extra');
+    expect(buildPlanWeekSummary({ position, now })).toMatchObject({ headlineNumber: '3 of 3', headlineWords: 'workouts', accountNote: 'Thursday\'s workout was an extra workout' });
+  });
+
+  test('no extra, no words', () => {
+    const c = weeklyWorkoutCount({ position: { ...position, blockWorkouts: position.blockWorkouts.slice(0, 3) }, now });
+    expect(c).toMatchObject({ extra: 0, label: 'Workouts' });
+  });
+});

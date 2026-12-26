@@ -26,6 +26,7 @@
 import { calculate1RM, isE1rmEligibleRow, isBallisticEvidenceRow, loadMultiplierFor } from './algorithms';
 import { countsAfterFloor } from './recordsResets';
 import { formatDate } from './displayFormat';
+import { wholeTotalKg } from './format';
 import { isToFailure } from './toFailure';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -138,7 +139,7 @@ function loggedOrder(rows) {
   return rows.slice().sort((a, b) => a.createdAt - b.createdAt || b.index - a.index);
 }
 
-function computeRecords(rows, todayWeight, now, loadMultiplier = 1) {
+function computeRecords(rows, todayWeight, now, loadMultiplier = 1, units = 'kg') {
   const valid = rows.filter((r) => r.valid);
   if (valid.length === 0) {
     return { heaviest: null, mostRepsAtWeight: null, bestEstimatedMax: null, bestSessionVolume: null };
@@ -183,7 +184,7 @@ function computeRecords(rows, todayWeight, now, loadMultiplier = 1) {
     }
   }
   const bestSessionVolume = v
-    ? { value: Math.round(v.volume), dateLabel: formatDateLabel(v.latest, now), at: v.latest }
+    ? { value: wholeTotalKg(v.volume, units), dateLabel: formatDateLabel(v.latest, now), at: v.latest }
     : null;
 
   return { heaviest, mostRepsAtWeight, bestEstimatedMax, bestSessionVolume };
@@ -384,7 +385,6 @@ function sessionE1rm(rows) {
 export function buildExerciseHistory({
   sets, todayWeight, now, units = 'kg', kind = 'weight_reps', floorMs = 0, loadSemantics = 'total', fallbackToLastWeight = false,
 } = {}) {
-  void units; // kept for the signature; the numbers are unit-free
   const nowMs = Number.isFinite(now) ? now : Date.now();
   const floor = Number.isFinite(floorMs) && floorMs > 0 ? floorMs : 0;
   const weightKind = kind !== 'reps_only' && kind !== 'duration' && kind !== 'distance';
@@ -430,7 +430,7 @@ export function buildExerciseHistory({
       workoutId: ordered[0]?.workoutId ?? null,
       startedAt: g.latest,
       dateLabel: formatDateLabel(g.latest, nowMs),
-      volume: weightKind && !assisted ? Math.round(sessionVolume(ordered, loadMultiplierFor(loadSemantics))) : null,
+      volume: weightKind && !assisted ? wholeTotalKg(sessionVolume(ordered, loadMultiplierFor(loadSemantics)), units) : null,
       workingSetCount: ordered.filter((s) => s.valid).length,
       bestEstimatedMax: weightKind && !assisted ? sessionE1rm(ordered) : null,
       notes,
@@ -500,8 +500,8 @@ export function buildExerciseHistory({
     };
   }
 
-  const lifetime = computeRecords(recordRows, atWeight, nowMs, loadMultiplierFor(loadSemantics));
-  const threeMonths = computeRecords(recent, atWeight, nowMs, loadMultiplierFor(loadSemantics));
+  const lifetime = computeRecords(recordRows, atWeight, nowMs, loadMultiplierFor(loadSemantics), units);
+  const threeMonths = computeRecords(recent, atWeight, nowMs, loadMultiplierFor(loadSemantics), units);
 
   // Best reps at each distinct weight, heaviest first: the last 90 days
   // (`repsAtWeight`, as before) and everything since the floor (the Records tab

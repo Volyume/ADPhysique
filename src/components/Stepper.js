@@ -63,6 +63,8 @@ export default function Stepper({
   onValuePress,
   valuePressLabel,
   centre = null,
+  // The builder's typed sets and reps: a narrow row gives the value (or its field) its own width.
+  centreStyle,
   holdToRepeat = false,
   // LOC-882 D5 (R262): the approved water control draws its two buttons outlined on the page's paper, not grey-filled.
   outlined = false,
@@ -163,13 +165,13 @@ export default function Stepper({
         />
       </PressableCard>
       {centre ? (
-        <View style={styles.centreSlot}>{centre}</View>
+        <View style={[styles.centreSlot, centreStyle]}>{centre}</View>
       ) : onValuePress ? (
         <PressableCard
           onPress={onValuePress}
           accessibilityRole="button"
           accessibilityLabel={valuePressLabel}
-          style={styles.valuePress}
+          style={[styles.valuePress, centreStyle]}
         >
           {valueText}
         </PressableCard>

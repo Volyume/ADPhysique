@@ -484,6 +484,10 @@ export function deriveWeightTrend({
     && Number.isFinite(adaptiveBurn?.adjustedTDEE) && adaptiveBurn.adjustedTDEE > 0;
 
   const planLine = planVerdictLine({ twoWeek, weeklyChange, trendKg: ewmaNow, plannedRate: plan });
+  // The one verdict every surface prints (the coach's while fresh, else the plan's), and whose it is: only the
+  // plan's is read over the same two weeks as the direction, so only it may stand beside one.
+  const verdictLine = coachLine ?? planLine;
+  const verdictFrom = coachLine ? 'coach' : (planLine ? 'plan' : null);
 
   // States 2: enough for a line, not yet for a verdict or an estimate.
   if (state === 2) {
@@ -494,8 +498,11 @@ export function deriveWeightTrend({
       hasSparkline: true,
       showRate: false,
       dot: 'neutral',
+      // No coach verdict at this rung, as before: only the plan's line speaks while the trend takes shape.
       insight: planLine ?? 'Your trend is still taking shape. It becomes clearer with each weigh-in.',
       planLine,
+      verdictLine: planLine,
+      verdictFrom: planLine ? 'plan' : null,
       twoWeek,
       maintenance: hasMaintenance
         ? { kcal: adaptiveBurn.adjustedTDEE, label: confidenceLabel(confidence, weeks, intakeDaysLogged, adaptiveBurn?.source), weeks }
@@ -546,6 +553,8 @@ export function deriveWeightTrend({
       : ((planLine ? !/planned rate|as planned/.test(planLine) : diverging) ? 'watch' : 'onTrack'),
     insight,
     planLine,
+    verdictLine,
+    verdictFrom,
     pillarFigure: true,
     maintenance: hasMaintenance
       ? { kcal: adaptiveBurn.adjustedTDEE, label: confidenceLabel(confidence, weeks, intakeDaysLogged, adaptiveBurn?.source), weeks }

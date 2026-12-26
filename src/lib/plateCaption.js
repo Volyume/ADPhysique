@@ -13,12 +13,12 @@
  * number at or below the bar) there is no caption rather than a wrong one.
  */
 import { weightFigure } from './format';
+import { PLATES_KG, PLATES_LB, loadableAround, platePair } from './loadable';
 
 // The multiplication sign with its spaces, kept as one constant (a count of plates, not a load by reps).
 const TIMES = ' \u00d7 ';
 
-export const PLATES_KG = [25, 20, 15, 10, 5, 2.5, 1.25];
-export const PLATES_LB = [45, 35, 25, 10, 5, 2.5];
+export { PLATES_KG, PLATES_LB };
 
 /**
  * @param {number|string} total  the weight in the person's gym unit
@@ -65,21 +65,23 @@ export function nearestLoad(total, bar, unit = 'kg', { atMost = false } = {}) {
   const t = Number(total);
   const b = Number(bar);
   if (total == null || total === '' || !Number.isFinite(t) || !Number.isFinite(b) || b <= 0 || t <= b) return null;
-  const lb = unit === 'lbs';
-  // The smallest step the bar can take is a pair of the lightest plate; every multiple of it can be made.
-  const step = 2 * (lb ? PLATES_LB : PLATES_KG).slice(-1)[0];
-  const under = b + Math.floor((t - b) / step + 1e-9) * step;
-  const over = under + step;
+  // The same answer the coach's own targets are rounded by (loadable.js).
+  const { under, over } = loadableAround({ kind: 'bar', step: platePair(unit), bar: b }, t);
   return { load: atMost || t - under <= over - t ? under : over, under, over };
 }
 
 /**
  * Where to scroll so a caption cut by the bottom edge of the list reads whole, or null when nothing is cut: it is all on
- * show, or all below the edge (cleanly absent).
+ * show, or all below the edge (cleanly absent). `whole`: the row of chips at the top of the list, which the move must not
+ * cut in half either: it goes just past them, or, where one is open and being read, nothing moves.
  */
-export function captionRevealY({ top, height, offset, viewport }) {
+const CHIPS_CLOSED_MAX = 96; // two rows of closed chips; taller means one is open
+export function captionRevealY({ top, height, offset, viewport, whole = null }) {
   if (!(viewport > 0) || !(height > 0)) return null;
   const edge = offset + viewport;
   if (top >= edge || top + height <= edge) return null;
-  return offset + (top + height - edge);
+  const y = offset + (top + height - edge);
+  const chipsEnd = whole ? whole.top + whole.height : 0;
+  if (!whole || y <= whole.top || y >= chipsEnd) return y;
+  return whole.height <= CHIPS_CLOSED_MAX && chipsEnd < top ? chipsEnd : null;
 }

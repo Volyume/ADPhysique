@@ -307,3 +307,58 @@ describe('planVerdictLine: no coach verdict, the coach\'s own sentences', () => 
     expect(deriveWeightTrend({ ...base, calm: true }).planLine).toBeUndefined();
   });
 });
+
+describe('one sentence on Progress and Body metrics (defect seen on c923a04af)', () => {
+  const { deriveWeightTrend } = require('../weightTrend');
+  const { weightVerdictLines } = require('../bodyMetricsDisplay');
+  const { bodyweightSection } = require('../progress/progressHome');
+  const now = Date.UTC(2026, 8, 17, 12);
+  const series = (perDay) => Array.from({ length: 30 }, (_, i) => ({ ewma: 80 + i * perDay, date: now - (29 - i) * 86400000 }));
+  const vmFor = (perDay, plannedRate, extra = {}) => deriveWeightTrend({ ewmaData: series(perDay), weeklyChange: perDay * 7, plannedRate, nowMs: now, ...extra });
+  // Body metrics prints the plan (or coach) verdict and then the direction weightVerdictLines allows.
+  const bodySentences = (vm) => {
+    const said = weightVerdictLines(vm, vm.twoWeek, 'kg');
+    return [said.verdict, said.direction].filter(Boolean).join(' ');
+  };
+
+  test.each([
+    ['holding steady on a cut', 0, -0.4, 'Moving slower than planned.'],
+    ['steady, inside the band of a small cut', -0.02, -0.25, 'Moving at the planned rate.'],
+    ['steady on maintenance', 0, 0, 'Holding steady, as planned.'],
+  ])('%s: the verdict alone, the same on both', (_n, perDay, planned, line) => {
+    const vm = vmFor(perDay, planned);
+    expect(bodyweightSection(vm, 'kg').line).toBe(line);
+    expect(bodySentences(vm)).toBe(line);
+  });
+
+  test('a moving trend carries the same direction sentence after the verdict on both', () => {
+    const vm = vmFor(-0.02 / 2 - 0.04, -0.35);
+    const line = bodyweightSection(vm, 'kg').line;
+    expect(line).toBe(bodySentences(vm));
+    expect(line).toMatch(/^Moving at the planned rate\. Down .+ over the last 2 weeks, about .+ a week\.$/);
+  });
+
+  test("the coach's verdict stands alone on both, never beside a two-week direction", () => {
+    const vm = vmFor(0, -0.4, { coachVerdict: { onTarget: false, direction: 1, goalPhase: 'mild_cut', at: now } });
+    expect(bodyweightSection(vm, 'kg').line).toBe('Moving slower than planned.');
+    expect(bodySentences(vm)).toBe('Moving slower than planned.');
+  });
+
+  test('no plan read (numbers hidden, under 18): no verdict', () => {
+    expect(vmFor(0, null).verdictLine).toBeNull();
+    expect(vmFor(0, -0.4, { calm: true }).verdictLine).toBeUndefined();
+    expect(vmFor(0, -0.4, { edFlagOpen: true }).verdictLine).toBeUndefined();
+  });
+});
+
+describe('the taking-shape weeks (7 to 13 weigh-ins)', () => {
+  const { deriveWeightTrend } = require('../weightTrend');
+  const now = Date.UTC(2026, 8, 17, 12);
+  const ewmaData = Array.from({ length: 10 }, (_, i) => ({ ewma: 80, date: now - (9 - i) * 86400000 }));
+  test('no coach verdict is shown that early, on either screen', () => {
+    const vm = deriveWeightTrend({ ewmaData, plannedRate: -0.4, nowMs: now, coachVerdict: { onTarget: false, direction: 1, goalPhase: 'mild_cut', at: now } });
+    expect(vm.state).toBe(2);
+    expect(vm.insight).toBe('Your trend is still taking shape. It becomes clearer with each weigh-in.');
+    expect(vm.verdictLine).toBeNull();
+  });
+});

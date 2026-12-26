@@ -77,7 +77,7 @@ import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { COACH_OFFERED_APPLY_KEY_FOR, readOfferedApplyKeys } from '../lib/home/unseenCoachChange';
 import { readTrainingAsDrawn } from '../lib/coachOutput/readTrainingAsDrawn';
 import {
-  buildCoachHomeCopy, trainingVerdict, decisionVerdictLine, decisionNumbersLine, decisionAsDrawn, carriedCalorieChange, checkinDueLine, limitationsLine,
+  buildCoachHomeCopy, trainingVerdict, decisionVerdictLine, decisionNumbersLine, pastReviewLine, decisionAsDrawn, carriedCalorieChange, checkinDueLine, limitationsLine,
   COMMUNITY_TARGET, PROFILE_ROW_LABEL, PROFILE_ROW_SUB,
   YOUR_WEEK_ROW_SUB, TARGETS_ROW_SUB, GOAL_LOCK_ROW_SUB, WELLBEING_ROW_SUB,
   CHECKIN_DONE_LINE,
@@ -419,7 +419,8 @@ export default function YouScreen({ navigation }) {
   // Under 18 or a low BMI a calorie cut from an earlier review no longer stands (the target went back up), so neither line states it.
   const cutUndone = (decision) => !!deficitHeld
     && (carriedCalorieChange(decision) || Number(decision?.adjustments?.calories?.change)) < 0;
-  const decisionLine = cutUndone(latestDecision) ? null : decisionNumbersLine(drawn(latestDecision), { suppressed, energyUnit });
+  const numbersLine = cutUndone(latestDecision) ? null : decisionNumbersLine(drawn(latestDecision), { suppressed, energyUnit });
+  const decisionLine = thisWeekDecision ? numbersLine : pastReviewLine(numbersLine, latestDecision);
 
   // The one panel row under the status: this week's decision once it exists (and whether the plan
   // changed), else the weekly check-in with its real status or due day. Neutral under calm mode and

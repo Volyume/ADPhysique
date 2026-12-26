@@ -23,6 +23,10 @@ import { styleKeyFromTags, styleLabelFor } from '../lib/exercise/stylePools';
 import { seedRoutinesIfNeeded } from '../lib/seedRoutines';
 import { planHeadingName, planEquipmentLabel } from '../lib/planDisplay';
 import { planUnfitReason } from '../lib/planSchedule';
+import {
+  NO_FILTERS, LEVEL_OPTIONS, EQUIPMENT_FILTER_OPTIONS, dayOptions, matchesPlanFilters, filterToDrop, planSuitsParts,
+} from '../lib/planLibraryFilters';
+import ChipRow from '../components/ChipRow';
 import { getPlanDays, planEquipmentAllows, scorePlanRecommendation } from '../lib/onboarding/freeStarter';
 import { SkeletonCard } from '../components/Skeleton';
 import SearchBar from '../components/SearchBar';
@@ -328,6 +332,9 @@ export default function PlanLibraryScreen({ navigation, route }) {
   // LOC-1117 (ruling a, b): the collection and the division are each one plain row that opens a picker.
   const [collectionSheet, setCollectionSheet] = useState(false);
   const [divisionSheet, setDivisionSheet] = useState(false);
+  // Days, level and equipment narrow whatever the collection or search shows; `filterSheet` is the one being chosen.
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [filterSheet, setFilterSheet] = useState(null);
   // The frame's "Your plans": the active plan, then the plans used before.
   const [yourPlansRaw, setYourPlans] = useState({ active: null, previous: [] });
   // A plan archived from its page leaves this list at once (its Undo window is still open) and returns on Undo.
@@ -466,7 +473,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
   // Filter logic
   const queryLower = query.toLowerCase().trim();
 
-  const filteredPlans = plans.filter(p => {
+  const shownPlans = plans.filter(p => {
     if (queryLower) {
       return [p.name, p.description, p.tags].filter(Boolean).join(' ').toLowerCase().includes(queryLower);
     }
@@ -481,6 +488,19 @@ export default function PlanLibraryScreen({ navigation, route }) {
     }
     return matchesCollection(p, activeCollection);
   });
+
+  const filteredPlans = shownPlans.filter(p => matchesPlanFilters(p, filters));
+  const drop = filteredPlans.length === 0 ? filterToDrop(shownPlans, filters) : null;
+  const filtering = Object.values(filters).some((v) => v != null);
+  const dropHint = drop
+    ? `Remove the ${drop.name} filter to see ${drop.count} ${drop.count === 1 ? 'plan' : 'plans'}.`
+    : filtering && filteredPlans.length === 0 ? 'No plans match these filters together.' : null;
+  const filterChips = [
+    { key: 'days', label: 'Days', options: dayOptions(plans) },
+    { key: 'level', label: 'Level', options: LEVEL_OPTIONS },
+    { key: 'equipment', label: 'Equipment', options: EQUIPMENT_FILTER_OPTIONS },
+  ];
+  const openFilter = filterChips.find((f) => f.key === filterSheet) ?? null;
 
   // The computed collection only exists while there is a state to compute
   // against; everyone else sees the browse exactly as before.
@@ -553,6 +573,20 @@ export default function PlanLibraryScreen({ navigation, route }) {
           />
         ) : null}
         </NavGroup>
+        <ChipRow
+          multi
+          accessibilityLabel="Plan filters"
+          options={filterChips.map((f) => {
+            const chosen = f.options.find((o) => o.key === filters[f.key]);
+            return {
+              value: f.key,
+              label: chosen ? chosen.label : f.label,
+              accessibilityLabel: `${f.label} filter: ${chosen ? chosen.label : 'any'}. Opens the choices`,
+            };
+          })}
+          value={Object.keys(filters).filter((k) => filters[k] != null)}
+          onChange={setFilterSheet}
+        />
       </View>
 
       <View style={[styles.listBand, live.listBand]}>
@@ -621,11 +655,14 @@ export default function PlanLibraryScreen({ navigation, route }) {
               <EmptyState
                 icon="library-outline"
                 title="No plans found"
-                text={queryLower
+                text={queryLower && !dropHint
                   ? 'Try a different search term.'
-                  : activeCollection === 'division' && selectedDivision
+                  : dropHint ?? (activeCollection === 'division' && selectedDivision
                     ? 'No plans for this division yet.'
-                    : 'No plans match this filter yet.'}
+                    : 'No plans match this filter yet.')}
+                actionLabel={drop ? `Remove ${drop.name} filter` : filtering ? 'Remove all filters' : undefined}
+                onAction={drop ? () => setFilters((f) => ({ ...f, [drop.key]: null }))
+                  : filtering ? () => setFilters(NO_FILTERS) : undefined}
               />
             </View>
           )
@@ -703,9 +740,8 @@ export default function PlanLibraryScreen({ navigation, route }) {
                       const parts = [
                         fit?.fullyCompatible === true ? 'Fits your limitations' : null,
                         fit && !fit.fullyCompatible ? `${fit.conflicts.length + fit.unknowns.length} to swap` : null,
-                        days != null ? (narrowRow ? `${days} days` : `${days} days a week`) : null,
-                        sessionMinutes != null ? `${sessionMinutes} min` : null,
-                        plan.difficulty != null ? (DIFFICULTY_LABELS[plan.difficulty] ?? 'Intermediate') : null,
+                        // Who it suits, from the plan's own level, days, length and kit.
+                        ...planSuitsParts(plan, { minutes: sessionMinutes, short: narrowRow }),
                         // The kind is one unbreakable phrase, so a wrap never leaves "For" at the line's end and "women" alone under it.
                         kind && !kindRepeats ? kind.replace(/ /g, '\u00a0') : null,
                       ].filter(Boolean);
@@ -734,6 +770,18 @@ export default function PlanLibraryScreen({ navigation, route }) {
           if (key !== 'division') setSelectedDivision(null);
           listRef.current?.scrollToOffset({ offset: 0, animated: false });
           setCollectionSheet(false);
+        }}
+      />
+      <ChoiceSheet
+        visible={openFilter != null}
+        onClose={() => setFilterSheet(null)}
+        title={openFilter?.label ?? 'Filter'}
+        options={openFilter ? [{ key: 'any', label: 'Any' }, ...openFilter.options] : []}
+        selectedKey={openFilter ? filters[openFilter.key] ?? 'any' : null}
+        onSelect={(key) => {
+          setFilters((f) => ({ ...f, [filterSheet]: key === 'any' ? null : key }));
+          listRef.current?.scrollToOffset({ offset: 0, animated: false });
+          setFilterSheet(null);
         }}
       />
       <ChoiceSheet

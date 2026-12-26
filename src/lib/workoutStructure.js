@@ -20,10 +20,19 @@
  * flag every session that has a warm-up.
  */
 import { hasShortMark, shortCap } from './shortOnTime';
+import { addedSetCount } from './addedLift';
 
 /** Rep range used for an exercise added to a routine, as the routine screen does. */
 const FALLBACK_REPS_MIN = 6;
 const FALLBACK_REPS_MAX = 12;
+
+/** The rep range of an exercise with no plan row: its own. The logger works in it and a saved routine is given it, so the two agree. */
+export function addedRepRange(exercise) {
+  return {
+    repsMin: exercise?.defaultRepMin || exercise?.default_rep_min || FALLBACK_REPS_MIN,
+    repsMax: exercise?.defaultRepMax || exercise?.default_rep_max || FALLBACK_REPS_MAX,
+  };
+}
 
 /**
  * The routine's own structure, from getRoutineExercisesWithDetails rows.
@@ -120,7 +129,7 @@ function ownCountAfter(own, delta, servedCount) {
  * Add set or Remove set put the routine's own count back (ownCountAfter).
  * Logging fewer sets than planned is not a change. A lift shortened for time keeps the routine's own count whatever was
  * added, removed or logged on it, and sets logged before "Full workout" (`_shortDone`) never raise it. An exercise added in the workout takes the working sets logged on it,
- * or the default target when none were.
+ * or the count the logger showed (last workout's, else the default) when none were.
  *
  * @param {object} input
  * @param {Array<{exercise: {id: *}, routineExercise?: ?{id?: *}, _capabilityTemp?: ?{fromId: *}, _userAdded?: boolean}>} input.slots workout order
@@ -151,7 +160,7 @@ export function finishedStructure({
     const delta = shortened ? 0 : Number(adjustments[exerciseId]) || 0;
     let sets;
     if (own) sets = ownCountAfter(own.sets, delta, servedSets[rowId]);
-    else sets = logged > 0 ? logged : Math.max(1, defaultSets + delta);
+    else sets = logged > 0 ? logged : Math.max(1, (addedSetCount(slot) ?? defaultSets) + delta);
     if (own && !shortened && logged > sets && !(logged <= slot._shortDone)) sets = logged;
     const entry = { rowId: own ? rowId : null, exerciseId, sets };
     if (layout && layout[exerciseId]) {
@@ -345,13 +354,11 @@ export function buildRoutineUpdate(original, finished, { exerciseDefaults = {} }
   const origIds = new Set(original.map((o) => o.rowId));
   finished.forEach((f, i) => {
     if (f.rowId != null && origIds.has(f.rowId)) return;
-    const d = exerciseDefaults[f.exerciseId] ?? {};
     const add = {
       op: 'add',
       exerciseId: f.exerciseId,
       sets: f.sets,
-      repsMin: d.defaultRepMin || FALLBACK_REPS_MIN,
-      repsMax: d.defaultRepMax || FALLBACK_REPS_MAX,
+      ...addedRepRange(exerciseDefaults[f.exerciseId]),
       key: i,
     };
     // A restore re-adds a row from its saved copy, prescription and all.
@@ -392,10 +399,9 @@ export function buildNewRoutine(originalRows, finished, { name, exerciseDefaults
   const entries = finished.map((f) => {
     const re = f.rowId != null ? byRow.get(f.rowId) : null;
     if (!re) {
-      const d = exerciseDefaults[f.exerciseId] ?? {};
       return {
         exerciseId: f.exerciseId, sets: f.sets,
-        repsMin: d.defaultRepMin || FALLBACK_REPS_MIN, repsMax: d.defaultRepMax || FALLBACK_REPS_MAX,
+        ...addedRepRange(exerciseDefaults[f.exerciseId]),
         notes: null, startingWeight: null, restSeconds: null, supersetGroupId: null, groupKind: null, roundRestSeconds: null,
       };
     }

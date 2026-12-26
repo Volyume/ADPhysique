@@ -21,6 +21,7 @@ import { gymUnitFor } from './gymLoad';
 import { withholdsWeightFigures } from './safetyState';
 import { leftOutByWorkout, SHORT_ON_TIME, trimmedByChoice } from './shortOnTime';
 import { countProgressSets } from './workoutHelpers';
+import { barKgFor } from './warmupRamp';
 
 const DAY_MS = 86400000;
 const SESSIONS_READ = 6; // the logger reads six, so recovery weeks cannot use up the three it learns from
@@ -282,6 +283,8 @@ export async function loadFeedbackWorkout({
   const { loadAuthoredContext, loadAuthoredProgression } = require('./library/authoredCoachIO');
   const { isAuthoredFacts } = require('./library/authored');
   const { RE_ENTRY_GAP_DAYS } = require('./reEntryCheck');
+  // The bar in Settings, as the logger reads it.
+  const { barWeight } = require('../store/useAppStore').default.getState();
   /* eslint-enable global-require */
 
   const [workout, allRows, lookup, allWorkouts, hold] = await Promise.all([
@@ -433,6 +436,7 @@ export async function loadFeedbackWorkout({
           loadSemantics: ex.loadSemantics ?? null,
           units: 'kg', // what is stored, whatever the person reads in, as the logger passes it (ActiveWorkoutScreen)
           loadUnits: gymUnitFor(units),
+          barKg: barKgFor(barWeight, 'kg'),
         },
         prescription: {
           repsMin: asked?.targetRepsMin ?? row.repsMin,

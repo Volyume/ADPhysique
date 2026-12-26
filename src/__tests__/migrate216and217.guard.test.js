@@ -150,7 +150,9 @@ describe('217: who may see, add and remove a photo', () => {
       .replace(/\n\s+'avatar_photo', +public\._community_avatar_photo\(\w+, \w+\), -- migrate_217/, '')
       .replace(/,\n\s+'remove_photo'\) THEN -- migrate_217/, ') THEN')
       .replace(/\n {2}-- migrate_217: a report[\s\S]*?SET avatar_photo = NULL WHERE user_id = v_r\.target_owner_id;/, '')
-      .replace(/\n\s+'target_photo', \(SELECT[\s\S]*?-- migrate_217/, '');
+      .replace(/\n\s+'target_photo', \(SELECT[\s\S]*?-- migrate_217/, '')
+      .replace(/\n\s+'avatar_photo_review', [^\n]*-- migrate_217[^\n]*/, '')
+      .replace(/\n {2}-- migrate_217 review:[\s\S]*?-- migrate_217 review end\n/, '');
     expect(plain).toBe(body(migration(from), name));
     expect(now).toContain('migrate_217');
   });
@@ -172,6 +174,64 @@ describe('217: who may see, add and remove a photo', () => {
 
   test('public pages never carry a photo', () => {
     expect(read('supabase/functions/community-public/index.ts')).not.toMatch(/avatar_photo|community-avatars/);
+  });
+});
+
+// Lead's ruling 2026-12-25: a reported profile photo is hidden from everyone but
+// moderators on the FIRST report, until a moderator keeps or removes it. Posts
+// and comments keep the three-reporter rule.
+describe('217: one report hides a profile photo', () => {
+  test('community_report is 209 with only the hold added, for a profile report', () => {
+    const now = body(M217, 'community_report');
+    const hold = /\n {2}-- migrate_217 review:[\s\S]*?-- migrate_217 review end\n/;
+    expect(now.replace(hold, '')).toBe(body(migration(209), 'community_report'));
+    expect(now.match(hold)[0]).toMatch(/IF _target_kind = 'profile' THEN\s+UPDATE public\.community_profiles SET avatar_photo_review = true\s+WHERE user_id = v_owner AND avatar_photo IS NOT NULL;/);
+  });
+
+  test('while held the one rule gives it to nobody, and only its owner is told', () => {
+    expect(body(M217, '_community_avatar_photo')).toContain('AND NOT p.avatar_photo_review');
+    expect(body(M217, '_community_profile_card')).toContain("'avatar_photo_review', _viewer = _uid AND p.avatar_photo_review");
+    // The moderator's queue reads the file itself, so they can decide.
+    expect(body(M217, 'community_moderation_queue')).toContain("'target_photo', (SELECT op.avatar_photo");
+  });
+
+  test('only a moderator releases it: removing it, or deciding the last open report on the profile', () => {
+    const moderate = body(M217, 'community_moderate');
+    expect(moderate).toMatch(/IF _action = 'remove_photo'\s+OR \(v_r\.target_kind = 'profile' AND NOT EXISTS \([\s\S]*?o\.status = 'open'\)\) THEN\s+UPDATE public\.community_profiles SET avatar_photo_review = false/);
+    expect(code(M217).match(/avatar_photo_review = false/g)).toHaveLength(1);
+    expect(body(M217, 'community_set_avatar_photo')).not.toContain('avatar_photo_review');
+  });
+});
+
+describe('217: the phone follows the hold at once', () => {
+  test('the reporter drops the face and the cached feed on sending the report', () => {
+    expect(read('src/screens/CommunityProfileScreen.js'))
+      .toMatch(/targetKind="profile"[\s\S]{0,200}?onReported=\{\(\) => \{[\s\S]*?patchCard\(\{ \.\.\.card, avatar_photo: null \}\);\s+clearCachedHub\(currentUserId\(\)\);/);
+  });
+
+  test('the owner can still remove a held photo, and is told why it is hidden', () => {
+    const field = read('src/components/community/ProfilePhotoField.js');
+    expect(field).toContain('{photo || underReview ? (');
+    expect(field).toContain('Your photo was reported and is hidden while a moderator reviews it.');
+    expect(read('src/screens/CommunityEditProfileScreen.js')).toContain('underReview={!!profile.avatar_photo_review}');
+  });
+});
+
+describe('216: your own posts are in the Everyone feed, and nobody else gains anything', () => {
+  test('discover is 160 and the feed is 190, each with only the marked lines added', () => {
+    const disc = addedLines(body(migration(160), 'community_discover_posts'), body(M216, 'community_discover_posts'));
+    expect(disc.missing).toEqual([]);
+    expect(disc.added).toEqual([
+      "AND ((r.author_id = v_uid AND p.status <> 'suspended') OR (true -- migrate_218 own posts",
+      ')) -- migrate_218',
+    ]);
+    const feed = M216.slice(M216.indexOf('\nCREATE OR REPLACE FUNCTION public.community_feed('));
+    const from = migration(190).slice(migration(190).indexOf('\nCREATE OR REPLACE FUNCTION public.community_feed('));
+    const upTo = (sql) => sql.slice(0, sql.indexOf('END $$;'));
+    expect(addedLines(upTo(from), upTo(feed))).toEqual({
+      added: ["OR (v_scope = 'everyone' AND r.author_id = v_uid) -- migrate_218 own posts"],
+      missing: [],
+    });
   });
 });
 

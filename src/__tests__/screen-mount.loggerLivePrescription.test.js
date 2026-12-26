@@ -152,6 +152,42 @@ describe('Campaign 20 Phase 2: live set prescription resolver wired into ActiveW
     }
   });
 
+  test.each([[18, '103', '100.5'], [20, '102.5', '100']])('(a4) the bar in Settings (%s kg) decides what can be loaded', async (barWeight, step, hold) => {
+    const database = require('../lib/database');
+    const orig = { ...database };
+    const bar = useAppStore.getState().barWeight;
+    database.getCurrentMesocycleWeek = async () => null;
+    for (const [reps, expected] of [[12, step], [9, hold]]) {
+      const at = Date.now() - 3 * 86400000;
+      database.getLastNWorkoutSets = async () => [[1, 2, 3].map((n) => ({
+        id: `b${n}`, exerciseId: 'exBar', workoutId: 'histBar', setNumber: n, setType: 'straight', actualReps: reps, weight: 100.5, createdAt: at, targetRepsMin: 8, targetRepsMax: 12,
+      }))];
+      database.getWorkoutById = async (id) => ({ id, startedAt: at, sessionDifficulty: 2 });
+      database.getAllCompletedSetsForExercise = async () => [];
+      let tree = null;
+      try {
+        useAppStore.setState({ ...baseState(mkEntry({ exerciseId: 'exBar', repsMin: 8, repsMax: 12 })), barWeight });
+        ({ tree } = await mountScreen(require('../screens/ActiveWorkoutScreen').default));
+        expect(weightInput(tree).props.value).toBe(expected);
+      } finally {
+        unmountTree(tree);
+      }
+    }
+    // 20 kg at the top of the range: the next weight is more than a tenth heavier, so the box asks for two more reps.
+    const [was] = await database.getLastNWorkoutSets();
+    database.getLastNWorkoutSets = async () => [was.map((s) => ({ ...s, weight: barWeight, actualReps: 12 }))];
+    let light = null;
+    try {
+      useAppStore.setState(baseState(mkEntry({ exerciseId: 'exBar', repsMin: 8, repsMax: 12 })));
+      light = (await mountScreen(require('../screens/ActiveWorkoutScreen').default)).tree;
+      expect([weightInput(light).props.value, repsInput(light).props.value]).toEqual([String(barWeight), '14']);
+    } finally {
+      unmountTree(light);
+    }
+    Object.assign(database, orig);
+    useAppStore.setState({ barWeight: bar });
+  });
+
   // D220 addendum 21: on the next row the bar's last action is Log and logs
   // the set; on a logged row's edit it stays Done.
   test('(c1) tick-all renders once the next row holds loggable numbers and more than one set remains (audit C1)', async () => {

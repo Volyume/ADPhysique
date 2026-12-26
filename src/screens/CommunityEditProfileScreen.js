@@ -403,6 +403,7 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
                 {canHavePhoto(me) ? (
                   <ProfilePhotoField
                     photo={profile.avatar_photo}
+                    underReview={!!profile.avatar_photo_review}
                     presetKey={preset}
                     displayName={displayName || 'Athlete'}
                     onChanged={() => refresh(true)}

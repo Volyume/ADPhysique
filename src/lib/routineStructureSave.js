@@ -134,7 +134,10 @@ async function applyStructureOps({ ops, userId, routineId, programmeId, exercise
           .catch((e) => logError('routineStructureSave.structureAdd', e, { routineId }));
       }
       // A new row takes the plan's default count first, as the plan screen's add does; the count the lifter did is then set as a typed count.
-      if (!re && op.sets !== DEFAULT_SETS) await setSets(created.id, op.sets, `${nm(op.exerciseId)}: sets to ${op.sets}`);
+      // The plan's engine shares a week's sets among the rows whose count nobody typed, so a row it has no ladder for is
+      // recorded at any count: three sets done and saved were otherwise served as two.
+      const onLadder = !!gate.structure && !!asStructure;
+      if (!re && (op.sets !== DEFAULT_SETS || (programmeId && !onLadder))) await setSets(created.id, op.sets, `${nm(op.exerciseId)}: sets to ${op.sets}`);
     } else if (op.op === 'order') {
       // An order written around a change that was left out would not match the rows: it waits with it.
       if (skipped > 0) { leftOut(label); return; }

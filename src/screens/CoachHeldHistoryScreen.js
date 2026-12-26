@@ -198,6 +198,7 @@ export default function CoachHeldHistoryScreen({ navigation }) {
             w.adjustments?.steps?.change ||
             w.deloadSuggested ||
             w.appliedAdjustments?.calories ||
+            w.appliedAdjustments?.dietBreakReturn ||
             w.appliedAdjustments?.dietBreak;
           return hasHeld || hasChanged;
         });

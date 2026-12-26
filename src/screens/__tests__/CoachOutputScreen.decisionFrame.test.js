@@ -660,3 +660,94 @@ test('Hide numbers: the decision, its week and its reason draw no body-weight or
   expect(saved.true).not.toMatch(/a hidden amount|is hidden/); // the stored words are never rewritten
   expect(saved.true.replace(/\d{13}/g, 'T')).toBe(saved.false.replace(/\d{13}/g, 'T'));
 });
+
+// A diet break with a length (25 Dec 2026): once it has finished the review asks, and nothing moves until "yes".
+describe('the finished diet break', () => {
+  const targets = (kcal) => ({ targetKcal: kcal, proteinG: 170, carbsG: 300, fatG: 80 });
+  const BREAK_AT = Date.now() - 10 * DAY_MS;
+  const BROKE = { weekStart: THIS_WEEK - 14 * DAY_MS, appliedAdjustments: { dietBreak: { appliedAt: BREAK_AT, newKcal: 2700, weeks: 1, raiseKcal: 300 } } };
+  let live;
+  let history;
+  async function open({ autonomy, readFails = false } = {}) {
+    await arrange();
+    const profile = useAppStore.getState().userProfile;
+    useAppStore.setState({ userProfile: { ...profile, trainingPhase: 'mild_cut', goalPhase: 'mild_cut', ...(autonomy ? { coachAutonomy: autonomy } : {}) } });
+    live = targets(2700);
+    history = [BROKE];
+    patch(database, 'getNutritionTargets', async () => live);
+    patch(database, 'getCoachOutputHistory', async () => { if (readFails) throw new Error('read'); return history; });
+    patch(database, 'applyCoachCalorieAdjustmentAtomically', jest.fn(async () => {}));
+    return mount();
+  }
+  const button = (tree, title) => tree.root.findAll((n) => n.props?.title === title && typeof n.props.onPress === 'function')[0];
+  const drawn = (tree) => JSON.stringify(tree.toJSON());
+  const tap = async (tree, title) => {
+    await TestRenderer.act(async () => { button(tree, title).props.onPress(); });
+    await settle();
+  };
+
+  test('asks, shows the old figure, the new one and the size, and writes nothing until answered', async () => {
+    const { tree } = await open();
+    expect(drawn(tree)).toContain('Your break has finished. Go back to your plan?');
+    const figures = tree.root.findAll((n) => n.props?.testID === 'diet-break-return-figures')[0];
+    expect(JSON.stringify(figures.props.children)).toMatch(/2,?700.*2,?400.*-300/);
+    expect(database.applyCoachCalorieAdjustmentAtomically).not.toHaveBeenCalled();
+  });
+
+  test('"Go back to my plan" takes the break calories off and records which break it answered', async () => {
+    const { tree } = await open();
+    await tap(tree, 'Go back to my plan');
+    const [{ targets: written, coachOutput }] = database.applyCoachCalorieAdjustmentAtomically.mock.calls.at(-1);
+    expect(written.targetKcal).toBe(2400);
+    expect(coachOutput.appliedAdjustments.dietBreakReturn).toMatchObject({ newKcal: 2400, breakAt: BREAK_AT });
+  });
+
+  test.each([
+    ['answered already on another week or phone', () => { history = [BROKE, { appliedAdjustments: { dietBreakReturn: { appliedAt: Date.now(), breakAt: BREAK_AT } } }]; }],
+    ['the target changed by hand', () => { live = targets(2550); }],
+    ['the target raised by hand', () => { live = targets(2900); }],
+  ])('a second or stale "yes" does nothing: %s', async (_name, change) => {
+    const { tree } = await open();
+    change();
+    await tap(tree, 'Go back to my plan');
+    expect(database.applyCoachCalorieAdjustmentAtomically).not.toHaveBeenCalled();
+    expect(drawn(tree)).toContain('This break is already finished, so nothing has changed.');
+  });
+
+  test('if the target moved by an accepted increase, the new figures are shown and a second tap is needed', async () => {
+    const { tree } = await open();
+    history = [BROKE, { appliedAdjustments: { calories: { appliedAt: Date.now(), newKcal: 2825 } } }];
+    live = targets(2825);
+    await tap(tree, 'Go back to my plan');
+    expect(database.applyCoachCalorieAdjustmentAtomically).not.toHaveBeenCalled();
+    await tap(tree, 'Go back to my plan');
+    expect(database.applyCoachCalorieAdjustmentAtomically.mock.calls.at(-1)[0].targets.targetKcal).toBe(2525);
+  });
+
+  test('"Stay at this target" records the answer and writes no target', async () => {
+    const { tree } = await open();
+    await tap(tree, 'Stay at this target');
+    expect(database.applyCoachCalorieAdjustmentAtomically).not.toHaveBeenCalled();
+    expect(database.saveCoachOutput.mock.calls.at(-1)[1].declinedAdjustments.dietBreakReturn.breakAt).toBe(BREAK_AT);
+  });
+
+  test('Manual mode can end the break, and changes no target', async () => {
+    const { tree } = await open({ autonomy: 'manual' });
+    expect(button(tree, 'Go back to my plan')).toBeUndefined();
+    await tap(tree, 'End the break');
+    expect(database.saveCoachOutput.mock.calls.at(-1)[1].declinedAdjustments.dietBreakReturn).toMatchObject({ breakAt: BREAK_AT, ended: true });
+    expect(database.applyCoachCalorieAdjustmentAtomically).not.toHaveBeenCalled();
+  });
+
+  test('a history that cannot be read holds cuts and asks nothing', async () => {
+    await open({ readFails: true });
+    const saved = database.saveCoachOutput.mock.calls.at(-1)[1];
+    expect(saved.adjustments?.calories?.change ?? 0).toBeGreaterThanOrEqual(0);
+    expect(saved.heldDecisions.some((d) => d.code === 'diet_break_unread')).toBe(true);
+    expect(saved.dietBreakReturn).toBeUndefined();
+  });
+
+  test('a past week never offers live buttons', () => {
+    expect(SOURCE).toContain('output?.dietBreakReturn && weekStart === localWeekStartMs() &&');
+  });
+});

@@ -430,13 +430,31 @@ describe('Feed: a member', () => {
     }
   });
 
-  // Quiet when empty (founder ruling 22 Dec 2026).
-  test('the feed a member did not ask for draws no empty state at all', async () => {
+  // Lead's ruling 25 Dec 2026 (a blank Feed read as a fault): an empty feed says
+  // what lands in it, still never how many are here.
+  test('an empty feed the member did not ask for says what shows here, with a way to find people', async () => {
     asMember();
     const view = await render();
     expect(view.text).toContain('Write a post');
-    expect(view.text).not.toContain('Find people');
-    expect(view.text).not.toMatch(/feed is empty|No posts yet|Nobody|Follow a few people|show here/);
+    expect(view.text).toContain('Posts from people you follow show here.');
+    await press(view, 'Find people');
+    expect(view.navigation.navigate).toHaveBeenCalledWith('CommunityFindPeople');
+    expect(view.text).not.toMatch(/feed is empty|No posts yet|Nobody|Follow a few people/);
+  });
+
+  test('a failed load over an empty cached feed says it failed, with retry', async () => {
+    asMember();
+    loadHub.mockResolvedValue(emptyHub({ fromCache: true, error: 'unavailable' }));
+    const view = await render();
+    expect(view.text).toContain('Could not load Community');
+    expect(view.text).toContain('Try again');
+    expect(view.text).not.toContain('Showing what you last saw');
+  });
+
+  test('the owner of a reported photo is told it is under review', async () => {
+    asMember({ profile: { ...ME_WITH_PROFILE.profile, avatar_photo_review: true } });
+    const view = await render();
+    expect(view.text).toContain('Your profile photo was reported. It is hidden while a moderator reviews it');
   });
 
   test('a scope the member taps gets one calm line about them, and its action', async () => {
