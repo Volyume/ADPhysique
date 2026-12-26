@@ -18,17 +18,15 @@
  * runs them once and a write that leaves the set alone runs them not at all.
  */
 
+import { compareDiaryOrder } from './diaryOrder';
+
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 // The database's own row order (food/db.js getFoodEntriesForDay): meal, then
-// eaten_at (rows without one last), then logged_at.
+// the order the foods were added or left in (diaryOrder.js).
 function compareDiaryRows(a, b) {
   if (a.meal_slot !== b.meal_slot) return String(a.meal_slot) < String(b.meal_slot) ? -1 : 1;
-  const aNull = a.eaten_at == null;
-  const bNull = b.eaten_at == null;
-  if (aNull !== bNull) return aNull ? 1 : -1;
-  if (!aNull && a.eaten_at !== b.eaten_at) return a.eaten_at - b.eaten_at;
-  return num(a.logged_at) - num(b.logged_at);
+  return compareDiaryOrder(a, b);
 }
 
 /**
@@ -49,6 +47,7 @@ export function entryRowFromPayload({ id, userId, payload, food, now }) {
     fat_g: payload.fatG,
     fibre_g: payload.fibreG ?? null,
     logged_at: now,
+    sort_index: now,
     is_planned: payload.isPlanned ? 1 : 0,
     weight_state: payload.weightState ?? 'as_weighed',
     eaten_at: payload.isPlanned ? null : now,
@@ -82,6 +81,14 @@ export function patchEntry(entries, id, patch, dayInView) {
   const next = { ...current, ...patch };
   if (dayInView && next.entry_date !== dayInView) return removeEntry(entries, id);
   return insertEntry(entries, next);
+}
+
+/** Rows with the new places of orderChanges, in the database's order. Nothing else about a row changes. */
+export function reorderEntries(entries, changes) {
+  const place = new Map((changes ?? []).map((c) => [c.id, c.sortIndex]));
+  return (entries ?? [])
+    .map((e) => (place.has(e.id) ? { ...e, sort_index: place.get(e.id) } : e))
+    .sort(compareDiaryRows);
 }
 
 /**

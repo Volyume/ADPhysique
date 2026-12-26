@@ -17,6 +17,11 @@ function read(rel) {
   return fs.readFileSync(path.resolve(__dirname, '../..', rel), 'utf8');
 }
 
+// RE-ANCHORED (route; founder review 26 Dec 2026: Nutrition targets is in the Diary stack too, so the Nutrition tab stays lit): the screens of that
+// stack open it in place; every other tab still has to go through ProfileTab.
+const DIARY_STACK_ROUTES = ['NutritionTargets'];
+const DIARY_STACK_SCREENS = ['src/screens/DiaryScreen.js', 'src/screens/MealPlanScreen.js'];
+
 // Routes registered ONLY in ProfileStack (see RootNavigator ProfileStack) that
 // other tabs are known to want to link to. A bare navigate to any of these
 // from a non-Profile screen is the silent-no-op bug.
@@ -40,6 +45,7 @@ describe('cross-stack navigation guard (F4 / NAV-1/2/3)', () => {
   test.each(NON_PROFILE_SCREENS)('%s has no bare navigate() to a ProfileStack-only route', (file) => {
     const src = read(file);
     for (const route of PROFILE_ONLY_ROUTES) {
+      if (DIARY_STACK_SCREENS.includes(file) && DIARY_STACK_ROUTES.includes(route)) continue;
       // Bare form: navigation.navigate('Route'  — silently dropped in prod.
       // Allowed form: getParent()?.navigate('ProfileTab', { screen: 'Route' }).
       const bare = new RegExp(`navigation\\.navigate\\(\\s*['"]${route}['"]`);
@@ -52,10 +58,34 @@ describe('cross-stack navigation guard (F4 / NAV-1/2/3)', () => {
     // initial: false); these sites must route through it.
     expect(read('src/screens/HomeScreen.js'))
       .toMatch(/navigateCrossTab\(navigation,\s*'ProfileTab',\s*'CoachOutput'/);
+    // RE-ANCHORED (route, 26 Dec 2026): the meal builder's own stack registers it now (pinned below).
     expect(read('src/screens/MealPlanScreen.js'))
-      .toMatch(/navigateCrossTab\(navigation,\s*'ProfileTab',\s*'NutritionTargets'/);
+      .toMatch(/navigation\.navigate\('NutritionTargets', \{ source: 'meal_plan_no_target' \}\)/);
     expect(read('src/screens/DiaryScreen.js'))
       .toMatch(/navigateCrossTab\(navigation,\s*'ProfileTab',\s*'SettingsPrivacy'/);
+  });
+
+  // founder review 26 Dec 2026: Nutrition targets is in the Diary stack too, so the Nutrition tab stays lit.
+  test('Nutrition targets opens in place from every Nutrition screen, and nothing it opens is a dead tap there', () => {
+    const nav = expandSharedScreens(read('src/navigation/RootNavigator.js'));
+    const stackOf = (name) => {
+      const start = nav.indexOf(`function ${name}(`);
+      return nav.slice(start, nav.indexOf('</Stack.Navigator>', start));
+    };
+    for (const stack of ['DiaryStack', 'ProfileStack']) {
+      expect(stackOf(stack)).toMatch(/<Stack\.Screen name="NutritionTargets" component=\{NutritionTargetsScreen\}/);
+      expect(stackOf(stack)).toMatch(/<Stack\.Screen name="NutritionEducation"/);
+    }
+    for (const file of ['DiaryScreen', 'MealPlanScreen', 'FoodInsightsScreen', 'FoodSearchScreen']) {
+      const src = read(`src/screens/${file}.js`);
+      expect(src).toMatch(/navigation\.navigate\('NutritionTargets'/);
+      expect(src).not.toMatch(/'ProfileTab', 'NutritionTargets'/);
+    }
+    // Coaching setup stays Coach's own screen: in place from Coach's copy, across tabs from Nutrition's.
+    const targets = read('src/screens/NutritionTargetsScreen.js');
+    expect(targets).toMatch(/navigateInStackOrCrossTab\(navigation, 'ProfileTab', 'CoachingSetup'\)/);
+    const bare = [...targets.matchAll(/navigation\.navigate\('(\w+)'/g)].map((m) => m[1]);
+    expect(bare).toEqual(['NutritionEducation']);
   });
 
   // D95 (AUDIT-ROUTES §6 rows 1-4, 6): five live, visible controls were inert
@@ -93,12 +123,6 @@ describe('cross-stack navigation guard (F4 / NAV-1/2/3)', () => {
       .toHaveLength(2);
     expect(reflection).not.toMatch(/navigation\.navigate\(\s*['"]MesocycleBuilder['"]/);
     expect(reflection).not.toMatch(/navigateCrossTab\(navigation,\s*'PlansTab',\s*'MesocycleBuilder'\)/);
-
-    // Row 6: ProUpgrade is registered in all five tab stacks, SubscriptionPolicy
-    // in ProfileStack only, so the policy link died in four of five entries.
-    const paywall = read('src/screens/ProUpgradeScreen.js');
-    expect(paywall).toMatch(/navigateCrossTab\(navigation,\s*'ProfileTab',\s*'SubscriptionPolicy'\)/);
-    expect(paywall).not.toMatch(/navigation\.navigate\(\s*['"]SubscriptionPolicy['"]/);
   });
 
   // Review A F1/F2 (AUDIT-ROUTES §6 rows 7-9): WorkoutSummary is registered
@@ -151,14 +175,10 @@ describe('cross-stack navigation guard (F4 / NAV-1/2/3)', () => {
       .toMatch(/if\s*\(openWeightSignal\)\s*setEditing\(true\)/);
   });
 
-  test('ProUpgrade is a dormant billing surface: no tab stack registers it (fully-free product)', () => {
+  test('ProUpgrade is a removed billing screen: no tab stack registers it (fully-free product)', () => {
     // Founder decision: Volyume is fully free, no Free/Pro split, no trial,
-    // no paywall. ProGate.js (withProGuard / withReadOnlyProGuard) is no
-    // longer used anywhere in RootNavigator, so nothing navigates to
-    // ProUpgrade any more, and the route itself is unregistered in every
-    // stack -- it stays a dormant screen on disk
-    // (src/screens/ProUpgradeScreen.js), re-registered only by a deliberate
-    // future monetisation decision.
+    // no paywall. The upgrade screen and its guard module were
+    // deleted on the founder's instruction, 26 Dec 2026.
     const nav = expandSharedScreens(read('src/navigation/RootNavigator.js'));
     // D231 (batch 4): ProgressStack no longer exists.
     for (const stack of ['DiaryStack', 'HomeStack', 'PlansStack', 'ProfileStack']) {

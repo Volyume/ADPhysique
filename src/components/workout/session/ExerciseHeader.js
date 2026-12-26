@@ -57,6 +57,7 @@
  */
 import { StyleSheet, View } from 'react-native';
 import Type from '../../Type';
+import AmberDot from '../../AmberDot';
 import Icon from '../../Icon';
 import Press from '../../Press';
 import ClampedName from '../../ClampedName';
@@ -86,15 +87,31 @@ const EMPTY_LINE = '\u00A0';
 
 // The Guide cell shows the exercise's own still in place of the "i", so the picture is on screen with no surface of its
 // own; an exercise with no still (a custom one) keeps the glyph. The cell is the same size either way.
-function GuideFace({ exercise }) {
+function GuideFace({ exercise, marked, testID, surface }) {
   const t = useTheme();
   const still = useThumbUrl(exercise, t.resolvedTheme === 'light' ? 'light' : 'dark');
-  return still
-    ? <ExerciseThumb exercise={exercise} style={styles.guideStill} />
-    : <Icon name={TOOLBAR_CELLS[0].icon} role="row" />;
+  return (
+    <View>
+      {still
+        ? <ExerciseThumb exercise={exercise} style={styles.guideStill} />
+        : <Icon name={TOOLBAR_CELLS[0].icon} role="row" />}
+      {marked ? <GuideMark testID={testID} surface={surface} onStill={!!still} /> : null}
+    </View>
+  );
 }
 
-function ToolCell({ cell, onPress, marked, markColor, exercise }) {
+// The not-opened-yet mark (D246; founder verdict 26 Dec 2026: a dot, not an outline): the app's one amber dot
+// (AmberDot, also SetRow's PB mark) on the face's top-right corner, ringed in the panel's colour so it reads on the still.
+// It is laid over the face, so nothing moves when it goes.
+function GuideMark({ testID, surface, onStill }) {
+  return (
+    <View testID={testID} pointerEvents="none" style={[styles.markRing, onStill ? styles.markOnStill : null, { backgroundColor: surface }]}>
+      <AmberDot />
+    </View>
+  );
+}
+
+function ToolCell({ cell, onPress, marked, surface, exercise }) {
   return (
     <Press
       testID={cell.testID}
@@ -104,9 +121,10 @@ function ToolCell({ cell, onPress, marked, markColor, exercise }) {
       disabled={!onPress}
       style={styles.tool}
     >
-      {exercise ? <GuideFace exercise={exercise} /> : <Icon name={cell.icon} role="row" />}
+      {cell.key === 'guide'
+        ? <GuideFace exercise={exercise} marked={marked} testID={`${cell.testID}-marker`} surface={surface} />
+        : <Icon name={cell.icon} role="row" />}
       <Type role="detailSmall" numberOfLines={1} style={styles.toolLabel}>{cell.title}</Type>
-      {marked ? <View testID={`${cell.testID}-marker`} pointerEvents="none" style={[styles.toolMarker, { borderColor: markColor }]} /> : null}
     </Press>
   );
 }
@@ -179,7 +197,7 @@ export default function ExerciseHeader({
         {rows.map((row, i) => (
           <View key={row[0].key} style={[styles.toolRow, i > 0 ? styles.toolRowNext : null]}>
             {row.map((cell) => (
-              <ToolCell key={cell.key} cell={cell} onPress={handlers[cell.prop]} marked={guideUnopened && cell.key === 'guide'} markColor={t.colors.marker} exercise={cell.key === 'guide' ? guideExercise : null} />
+              <ToolCell key={cell.key} cell={cell} onPress={handlers[cell.prop]} marked={guideUnopened && cell.key === 'guide'} surface={t.colors.surface} exercise={cell.key === 'guide' ? guideExercise : null} />
             ))}
           </View>
         ))}
@@ -245,9 +263,10 @@ const styles = StyleSheet.create({
   // A little larger than the glyph it stands for; the margin gives that back, so its label lines up with the others.
   guideStill: { width: 30, height: 30, marginVertical: -pv.space.xs },
   toolLabel: { textAlign: 'center' },
-  // Drawn over the cell's own bounds, so nothing moves.
-  // sweep-allow container-border: the founder's 1 dp not-opened-yet outline on the Guide cell (D246)
-  toolMarker: { ...StyleSheet.absoluteFillObject, borderWidth: 1, borderRadius: pv.round.secondary },
+  // 8 dp of amber inside a 2 dp ring, centred just inside the face's top-right corner.
+  markRing: { position: 'absolute', top: -pv.space.xs, right: -pv.space.xs, width: 12, height: 12, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  // The still is drawn 4 dp above its box (guideStill's margin), so its corner is that much higher.
+  markOnStill: { top: -(pv.space.xs * 2) },
   // Owner review on the phone, 19 Dec 2026 ("Alignment of best and last session is wrong"): two EXACTLY equal halves,
   // the divider on the panel's centre line on every exercise, and each cell three lines (label, value, detail), so the
   // labels, the values and the details share three lines and the panel agrees with the equal toolbar above it.

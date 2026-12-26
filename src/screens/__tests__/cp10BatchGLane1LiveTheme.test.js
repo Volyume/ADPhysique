@@ -7,22 +7,22 @@
  *
  * Not exhaustive over all 16 screens (mounting every billing/ED-safety
  * surface with its full native-module and IAP mock surface would dwarf this
- * file for no extra signal); this mounts five representative screens in
- * their synchronous state -- CascadeGateScreen, SubscriptionScreen,
- * NutritionEducationScreen, CoachHeldHistoryScreen and
- * CoachingRemindersScreen -- and asserts the root chrome's flattened
+ * file for no extra signal); this mounts three representative screens in
+ * their synchronous state -- NutritionEducationScreen, CoachHeldHistoryScreen and
+ * CoachingRemindersScreen (the billing screens
+ * once mounted here were deleted on the founder's instruction, 26 Dec 2026) -- and asserts the root chrome's flattened
  * backgroundColor tracks an accessibility.theme flip through the REAL
  * store, with the tree never unmounted between reads (the restart-free
  * contract). The remaining converted screens (FreeStarterScreen,
  * ProGoalSetupScreen, ProOnboardingScreen, ProSetupCompleteScreen,
- * ProUpgradeScreen, Article9ConsentScreen, NotificationSettingsScreen,
+ * Article9ConsentScreen, NotificationSettingsScreen,
  * SettingsDietaryScreen, BodyMetricsScreen, ProgressPhotosScreen) are
  * source-guarded: every converted screen must import useTheme, call it,
  * and define a matching buildLiveStyles(t) (or, for SettingsDietaryScreen,
  * be confirmed as a no-op wrapper around the already-live SettingsPage).
  * C3 (D71), 2026-07-11: PaywallScreen was dropped from this list when the
  * orphaned screen was deleted; its live-theme wiring intent is retired with
- * the file, ProUpgradeScreen (which absorbed its excerpt card) stays guarded.
+ * the file.
  *
  * Mock surface: the same subset of src/__tests__/screen-mount.test.js's
  * established mocks the five mounted screens' import graphs need, plus the
@@ -132,14 +132,6 @@ jest.mock('../../components/Toast', () => {
 // colour-only contract, so it is stubbed to a bare node, matching the
 // existing CoachHeldHistoryScreen.failClosed.test.js precedent.
 jest.mock('../../components/EngineLog', () => () => null);
-
-// CascadeGateScreen / SubscriptionScreen: usePlayPrices resolves the store
-// price hook; PLAY-002 (no hardcoded fallback) means null is the correct
-// "not loaded yet" stub, same as cp10BatchGLane2LiveTheme.test.js's
-// WelcomeScreen mock.
-jest.mock('../../lib/payments/usePlayPrices', () => ({
-  usePlayPrices: () => () => null,
-}));
 
 // The native IAP bridge itself (never invoked by a mount, only by a button
 // press this test never fires) is stubbed so importing it can't reach the
@@ -256,24 +248,11 @@ async function expectSafeAreaFlips(Screen, props = {}) {
 }
 
 const { preloadModuleGraph } = require('../../__tests__/mountGuards');
-preloadModuleGraph(require.resolve('../CascadeGateScreen'));
-preloadModuleGraph(require.resolve('../SubscriptionScreen'));
 preloadModuleGraph(require.resolve('../NutritionEducationScreen'));
 preloadModuleGraph(require.resolve('../CoachHeldHistoryScreen'));
 preloadModuleGraph(require.resolve('../NotificationSettingsScreen')); // RE-POINTED (LOC-1095 combine): LOC-1027 retired CoachingRemindersScreen; this suite mounts NotificationSettingsScreen
 
 describe('CP-10 batch G lane 1: flag on, one light palette, a theme choice does not change the chrome (same instance, no remount)', () => {
-  test('CascadeGateScreen: safe-area background stays the one light palette when the theme choice flips on the same instance', async () => {
-    const Screen = require('../CascadeGateScreen').default;
-    await expectSafeAreaFlips(Screen, {
-      route: { params: { variant: 'day14' }, name: 'CascadeGate' },
-    });
-  });
-
-  test('SubscriptionScreen: safe-area background stays the one light palette when the theme choice flips on the same instance', async () => {
-    const Screen = require('../SubscriptionScreen').default;
-    await expectSafeAreaFlips(Screen);
-  });
 
   test('NutritionEducationScreen: safe-area background stays the one light palette when the theme choice flips on the same instance', async () => {
     const Screen = require('../NutritionEducationScreen').default;
@@ -307,7 +286,6 @@ describe('CP-10 batch G lane 1: remaining screens carry the live-theme wiring', 
     'ProGoalSetupScreen.js',
     'ProOnboardingScreen.js',
     'ProSetupCompleteScreen.js',
-    'ProUpgradeScreen.js',
     'Article9ConsentScreen.js',
     'BodyMetricsScreen.js',
     'ProgressPhotosScreen.js',

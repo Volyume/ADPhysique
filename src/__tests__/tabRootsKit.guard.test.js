@@ -49,7 +49,6 @@ const FILES = [
   'components/food/NutritionSummary.js',
   'components/food/PlannedMealsLine.js',
   'components/food/FeatureRow.js',
-  'components/food/DayToolsSheet.js',
   'components/TodayStrip.js',
   'components/HintCaption.js',
   'components/HomeCommunityTodayRow.js',

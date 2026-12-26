@@ -9,7 +9,9 @@ are paying. Every change affects them. Work accordingly.
 > `docs/TASKBOARD.md` (D37 staleness + D38 elevation rules in the board
 > header; historical log in `_HANDOVER-ARCHIVE.md`). Never build from any
 > pre-campaign audit blueprint without D37 triage; the flat timeline diary
-> was REVERTED on the founder's device verdict — never re-propose it.
+> (food in time order with a meal tag on each row) was REVERTED on the founder's device verdict.
+> Founder ruling 26 December 2026: the diary is ONE list in the order the food was added, reorderable,
+> with no meal shown anywhere; grouping by numbered meal is an option, off by default. Never order the diary by time.
 > Cloud migrations are CLAUDE-RUN, gated on the founder's exact phrase
 > "run against production" per batch (`supabase/README`); from 2026-12-22 the
 > founder's standing "you can run migrations as needed" also covers a
@@ -154,8 +156,9 @@ change.
 **Tier.** Volyume is a FULLY FREE product (founder decision 2026-09-03,
 D137). `src/lib/proGate.js` exports `FULL_ACCESS_FOR_ALL = true`; the store
 clamps every tier write to full access; no route is guarded. The billing
-surfaces (ProUpgrade, CascadeGate, Subscription, SubscriptionPolicy,
-ProGate, `src/lib/payments/*`) stay on disk DORMANT and unregistered
+screens and gates (ProUpgrade, CascadeGate, Subscription,
+SubscriptionPolicy, ProGate) were deleted on the founder's instruction on
+26 December 2026 and the app has no paid tier; `src/lib/payments/*` remains
 behind the payments barrel (`src/lib/payments/index.js` refuses while the
 flag is on). Re-arming monetisation is a deliberate two-step: flip the flag
 AND re-register the surfaces.

@@ -124,24 +124,7 @@ describe('ActiveWorkout bottom bar vs the hidden tab band', () => {
       expect(read(rel)).toMatch(/<BottomSheet/);
       expect(read(rel)).not.toMatch(/insets\.bottom/);
     }
-    const foodSearch = read('screens/FoodSearchScreen.js');
-    expect(foodSearch).toMatch(/<BottomSheet[\s\S]*visible=\{showPlate\}/);
-    // The plate sheet itself takes its inset handling from shared BottomSheet
-    // chrome (asserted above), never manual math in this file. Batch 1
-    // lane-03 (design-usability sweep, 2026-07-09) legitimately added
-    // useSafeAreaInsets back to this file for a DIFFERENT element: the
-    // sticky plateBar footer, which (like ActiveWorkoutScreen's bottomBar
-    // above) sits on a screen outside the tab navigator with nothing else to
-    // absorb the bottom inset. It follows the same
-    // Math.max(spacing.*, insets.bottom + spacing.*) contract pinned above.
-    // CP-10 batch E (2026-07-10): FoodSearchScreen now reads a live theme
-    // (src/hooks/useTheme.js); styles.plateBar gained a live.plateBar
-    // override ahead of the inline paddingBottom object, matching the
-    // ActiveWorkoutScreen/WorkoutSummaryScreen precedent above. The pinned
-    // contract itself is unchanged -- widened only to allow the insertion.
-    // RE-POINTED (LOC-865 piece 8): the plate bar's colours now come from the theme tokens inline (the local `live.plateBar`
-    // style block went with the move to the approved parts); the rule is unchanged: the footer pads by the system inset.
-    expect(foodSearch).toMatch(/styles\.plateBar,\s*\{[^}]*paddingBottom:\s*Math\.max\(spacing\.md,\s*insets\.bottom\s*\+\s*spacing\.sm\)/);
-    expect(read('components/ProGate.js')).toMatch(/<BottomSheet/);
+    // The food search's plate sheet and its sticky bar went when "+" began to log at once (founder ruling 26 Dec 2026).
+    expect(read('screens/FoodSearchScreen.js')).not.toMatch(/plateBar|showPlate/);
   });
 });

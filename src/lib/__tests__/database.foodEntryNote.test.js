@@ -75,7 +75,7 @@ const noteColumns = (raw) => raw.prepare('PRAGMA table_info(food_entries)').all(
 
 // The smallest window (counted back from the head) whose run adds the column.
 async function probeWindow() {
-  for (let k = 1; k <= 8; k += 1) {
+  for (let k = 1; k <= 9; k += 1) {
     const raw = preMigrationDb();
     raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - k}`);
     try {
@@ -84,7 +84,7 @@ async function probeWindow() {
     } catch (_) { continue; }
     if (noteColumns(raw).length === 1) return k;
   }
-  throw new Error('no window of 8 steps adds food_entries.note');
+  throw new Error('no window of 9 steps adds food_entries.note');
 }
 
 describe('the local migration', () => {
@@ -100,7 +100,7 @@ describe('the local migration', () => {
     expect(cols[0].notnull).toBe(0);
     expect(cols[0].dflt_value).toBeNull();
     expect(raw.prepare('SELECT * FROM food_entries WHERE id = ?').get('old-1'))
-      .toEqual({ id: 'old-1', user_id: 'u', entry_date: '2026-10-01', kcal: 250, note: null });
+      .toEqual({ id: 'old-1', user_id: 'u', entry_date: '2026-10-01', kcal: 250, note: null, sort_index: null });
     expect(raw.prepare('PRAGMA user_version').get().user_version).toBe(CURRENT_SCHEMA_VERSION);
   });
 

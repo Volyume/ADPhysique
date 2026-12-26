@@ -10,6 +10,8 @@
  * "Add to <meal>" for either unit, the undo toast stays, the servings unit is
  * unchanged. Mocking follows MyRecipesScreen.undoToast.test.js.
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+jest.mock('../../lib/food/diaryGrouping', () => ({ ...jest.requireActual('../../lib/food/diaryGrouping'), isDiaryGrouped: () => true }));
 import { create, act } from 'react-test-renderer';
 
 const mockToastShow = jest.fn();
@@ -159,7 +161,7 @@ describe('the recipe sheet\'s second unit', () => {
     await press(byLabel(tree, 'Add to Breakfast'));
     expect(applyRecipeToDiary).toHaveBeenCalledTimes(1);
     expect(applyRecipeToDiary).toHaveBeenCalledWith('u1', 'r1', { ...PARAMS, grams: 375 });
-    expect(mockToastShow).toHaveBeenCalledWith('Chilli added to Breakfast.', expect.objectContaining({
+    expect(mockToastShow).toHaveBeenCalledWith('Chilli, 375 g added to Breakfast.', expect.objectContaining({
       variant: 'undo',
       action: expect.objectContaining({ label: 'Undo' }),
     }));

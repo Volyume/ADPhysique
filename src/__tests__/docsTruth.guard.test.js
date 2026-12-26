@@ -130,9 +130,8 @@ describe('retired code does not come back (F-010, F-011, F-042, F-358, F-396)', 
     'src/screens/SubscriptionScreen.js',
     'src/screens/SubscriptionPolicyScreen.js',
     'src/screens/CascadeGateScreen.js',
-  ])('%s stays on disk, says it is dormant, and is not registered', (file) => {
-    const src = read(...file.split('/'));
-    expect(src).toMatch(/DORMANT SINCE D137/);
+  ])('%s is deleted on the founder\'s instruction, 26 Dec 2026, and is not registered', (file) => {
+    expect(fs.existsSync(path.join(ROOT, ...file.split('/')))).toBe(false);
     const screen = path.basename(file, '.js');
     expect(read('src', 'navigation', 'RootNavigator.js')).not.toMatch(new RegExp(`lazyScreen\\(\\(\\) => require\\('\\.\\./screens/${screen}'\\)`));
   });

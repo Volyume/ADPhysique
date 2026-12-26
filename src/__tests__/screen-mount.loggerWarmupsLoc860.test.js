@@ -123,14 +123,16 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
     };
   }
 
-  async function withMountedLogger(exerciseId, run, { sets = [], history = true, exercise: exerciseOver = {} } = {}) {
+  async function withMountedLogger(exerciseId, run, { sets = [], history = true, exercise: exerciseOver = {}, others = [] } = {}) {
     const database = require('../lib/database');
     const orig = { ...database };
     mockHistory(database, history ? exerciseId : '__no_history__');
     const calls = recordWrites(database);
     let tree = null;
     try {
-      useAppStore.setState(baseState(mkEntry(exerciseId, sets, exerciseOver)));
+      const state = baseState(mkEntry(exerciseId, sets, exerciseOver));
+      state.workoutExercises.push(...others);
+      useAppStore.setState(state);
       const Screen = require('../screens/ActiveWorkoutScreen').default;
       const result = await mountScreen(Screen);
       tree = result.tree;
@@ -444,5 +446,42 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
       expect([calls[0].weight, calls[0].actualReps, calls[0].entryTyped]).toEqual([62.5, 7, 1]);
       unmountTree(again);
     }, { history: false });
+  });
+
+  // Founder, 26 Dec 2026: "smart warm up should go when it's no longer a time for warm ups on an exercise if someone's logged
+  // a set then it is no longer relevant". The card stands only while no set of THAT exercise, warm-up or working, is ticked.
+  const card = (tree) => tree.root.findAll((n) => n.props && typeof n.props.onPress === 'function' && /^Smart warm-up before /.test(String(n.props.accessibilityLabel)))[0];
+
+  test('Smart warm-up card: there before any set, gone once one is ticked, back when it is marked not done', async () => {
+    await withMountedLogger('exG1', async ({ tree, calls }) => {
+      expect(card(tree)).toBeTruthy();
+      await tapLog(tree);
+      expect(calls.map((c) => c.setType)).toEqual(['straight']);
+      expect(card(tree)).toBeUndefined();
+      await actFlush(() => pressable(tree, 'volyume-set-check-0').props.onPress());
+      await actFlush(() => pressableByLabel(tree, (l) => /^Mark as not done/.test(l)).props.onPress());
+      expect(card(tree)).toBeTruthy();
+    });
+  });
+
+  test('Smart warm-up card: a fully ticked ramp with no working set keeps it away', async () => {
+    await withMountedLogger('exG2', async ({ tree, calls }) => {
+      await actFlush(() => card(tree).props.onPress());
+      // Lined up: the card gives way to the rows.
+      expect(card(tree)).toBeUndefined();
+      await logRampInOrder(tree, calls);
+      expect(card(tree)).toBeUndefined();
+    });
+  });
+
+  test('Smart warm-up card: each exercise is judged by its own sets', async () => {
+    const done = { id: 'g3', exerciseId: 'exG3', workoutId: 'w-w860', setNumber: 1, setType: 'straight', weight: 80, actualReps: 10 };
+    const second = mkEntry('exG4');
+    second.exercise = { ...second.exercise, name: 'Seated Row', primaryMuscle: 'back' };
+    await withMountedLogger('exG3', async ({ tree }) => {
+      expect(card(tree)).toBeUndefined();
+      await actFlush(() => useAppStore.setState({ currentExerciseIndex: 1 }));
+      expect(card(tree).props.accessibilityLabel).toBe('Smart warm-up before Seated Row');
+    }, { sets: [done], others: [second] });
   });
 });

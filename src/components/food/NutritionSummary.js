@@ -37,7 +37,7 @@
  * open ED flag beyond the `withheld` form above. The energy unit setting (kcal or kJ)
  * is honoured as `MacroRings` honours it.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Icon from '../Icon';
 import Text from '../Text';
@@ -51,10 +51,13 @@ import { redesignTokens } from '../../styles/theme';
 import { energyUnitLabel, formatEnergy, spokenEnergy, toEnergy } from '../../lib/format';
 import { formatCount, formatGrams, joinSep } from '../../lib/displayFormat';
 import { TRACKER_LABEL, trackerOfRef } from '../../lib/food/trackerSync/sources';
+import useDiaryGrouping from '../../hooks/useDiaryGrouping';
 import useHideNumbers from '../../hooks/useHideNumbers';
 import { HIDE_NUMBERS_COPY } from '../../lib/hideNumbers';
 
 const pv = redesignTokens;
+// A press whose finger travelled further sideways than this (dp) is a swipe.
+const TAP_TRAVEL = 10;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
 function Label({ role = 'detail', muted, style, children, ...rest }) {
@@ -118,6 +121,13 @@ export function fibreFigures(eatenG, targetG) {
   };
 }
 
+/** The tracker whose food came as calories only, by name; `notSent` when nothing else that day has any macros. */
+export function macrosNotSent(rollup) {
+  const from = TRACKER_LABEL[trackerOfRef(rollup?.calories_only_ref)];
+  const grams = [rollup?.protein_g, rollup?.carbs_g, rollup?.fat_g].map((v) => Math.round(v ?? 0));
+  return { from, notSent: !!from && grams.every((g) => !g) };
+}
+
 /**
  * Protein eaten per kilo of bodyweight, the way `MacroRings` derives it: the
  * bodyweight is back-calculated from the target's own g/kg ratio. Null when
@@ -154,6 +164,18 @@ export const WITHHELD_SUMMARY_LINE = 'The day\'s numbers are set aside for now. 
 // withheld panel (figures withheld: it returns above) and never in the totals-only panel (no targets, so nothing is left).
 export default function NutritionSummary({ rollup, targets, planned, dayTypeLabel, onOpenBreakdown, onTargetPress, footer = null, lastRow = null, withheld = false }) {
   const [open, setOpen] = useState(false);
+  // A sideways swipe over the summary changes the day (or, at a day with no neighbour, does nothing): it is never a tap
+  // on the card under the finger.
+  const downX = useRef(null);
+  const tapOnly = (onTap) => ({
+    onPressIn: (e) => { downX.current = e?.nativeEvent?.pageX ?? null; },
+    onPress: (e) => {
+      const upX = e?.nativeEvent?.pageX;
+      if (downX.current != null && upX != null && Math.abs(upX - downX.current) > TAP_TRAVEL) return;
+      onTap?.();
+    },
+  });
+  const { grouped } = useDiaryGrouping();
   const stacked = useStackAtLargeText();
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
 
@@ -200,8 +222,7 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
   const loggedAnything = kcal > 0 || eaten.protein > 0 || eaten.carbs > 0 || eaten.fat > 0;
   // Tracker food that came as calories only. With no macros at all the stored 0 g is unknown: no figure is
   // drawn or said for it. With macros from other food too, those are shown and one line says what is missing.
-  const noMacrosFrom = TRACKER_LABEL[trackerOfRef(rollup?.calories_only_ref)];
-  const notSent = !!noMacrosFrom && !eaten.protein && !eaten.carbs && !eaten.fat;
+  const { from: noMacrosFrom, notSent } = macrosNotSent(rollup);
   let notSentLine = null;
   if (notSent) notSentLine = `Protein, carbs and fat not sent by ${noMacrosFrom}`;
   else if (noMacrosFrom) notSentLine = `Plus food from ${noMacrosFrom} with no macros`;
@@ -271,9 +292,9 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
         <Pressable
           accessibilityRole={onOpenBreakdown && loggedAnything ? 'button' : 'text'}
           accessibilityLabel={totalsSpeak}
-          accessibilityHint={onOpenBreakdown && loggedAnything ? 'Shows the day by meal' : undefined}
+          accessibilityHint={onOpenBreakdown && loggedAnything ? (grouped ? 'Shows the day by meal' : "Shows the day's breakdown") : undefined}
           disabled={!(onOpenBreakdown && loggedAnything)}
-          onPress={onOpenBreakdown}
+          {...tapOnly(onOpenBreakdown)}
           style={styles.compactPress}
         >
           <View style={styles.fullTop} importantForAccessibility="no-hide-descendants">
@@ -331,7 +352,7 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
         ) : null}
         <View style={styles.fullActions}>
           {onOpenBreakdown && loggedAnything ? (
-            <Button title="By meal" variant="secondary" size="sm" fullWidth={false} onPress={onOpenBreakdown} accessibilityLabel="Show the day's breakdown by meal" />
+            <Button title={grouped ? 'By meal' : 'Breakdown'} variant="secondary" size="sm" fullWidth={false} onPress={onOpenBreakdown} accessibilityLabel={`Show the day's breakdown${grouped ? ' by meal' : ''}`} />
           ) : null}
           {targetAction}
           {loggedAnything ? (
@@ -352,7 +373,7 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
         accessibilityHint="Opens the full summary"
         accessibilityState={{ expanded: false }}
         accessibilityLiveRegion="polite"
-        onPress={() => setOpen(true)}
+        {...tapOnly(() => setOpen(true))}
         style={styles.compactPress}
       >
         {dayTypeLabel ? <Label muted style={styles.dayType} testID="summary-day-type">{dayTypeLabel}</Label> : null}

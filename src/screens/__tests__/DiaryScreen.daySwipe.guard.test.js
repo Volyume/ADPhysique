@@ -70,6 +70,26 @@ describe('DiaryScreen day-swipe gesture wiring', () => {
     expect(SRC).toMatch(/<GestureDetector gesture=\{daySwipe\}>/);
   });
 
+  // Founder, 26 Dec 2026 (on an iPhone the swipe to delete did not work): the day swipe must never cover the meals. A
+  // recogniser only sees touches on its own view, so the meals sitting outside both detectors is what gives a row its
+  // sideways drag.
+  test('the meals sit outside both day-swipe detectors, and nothing wraps the whole page', () => {
+    const count = (s, re) => (s.match(re) || []).length;
+    const opens = count(SRC, /<GestureDetector gesture=/g);
+    expect(opens).toBe(2);
+    expect(count(SRC, /<\/GestureDetector>/g)).toBe(2);
+    const above = SRC.slice(SRC.indexOf('<GestureDetector gesture={daySwipe}>'), SRC.indexOf('</GestureDetector>'));
+    const below = SRC.slice(SRC.indexOf('<GestureDetector gesture={daySwipeBelow}>'), SRC.lastIndexOf('</GestureDetector>'));
+    for (const part of [above, below]) {
+      expect(part.length).toBeGreaterThan(500);
+      expect(part).not.toMatch(/<MealSection|<SyncedTrackerBlock|<ScrollView/);
+      expect(part).toMatch(/^<GestureDetector gesture=\{\w+\}>\s*<View collapsable=\{false\}/);
+    }
+    const meals = SRC.indexOf('<MealSection');
+    expect(meals).toBeGreaterThan(SRC.indexOf('</GestureDetector>'));
+    expect(meals).toBeLessThan(SRC.indexOf('<GestureDetector gesture={daySwipeBelow}>'));
+  });
+
   test('the chevrons themselves still call gotoYesterday / gotoTomorrow directly on press', () => {
     // RE-POINTED (LOC-865 piece 8): `Press` names the control with `label`.
     expect(SRC).toMatch(/label="Previous day" onPress=\{gotoYesterday\}/);

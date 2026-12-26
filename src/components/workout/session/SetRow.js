@@ -11,12 +11,12 @@
  * of them depends on hue (F-188, F-189, F-422):
  *   logged       the whole row filled (F-202), a filled ink box with a white
  *                tick, values in ink
- *   next         the set you are on: the row sits on the surface tint inside an
- *                amber outline, its check is a box with a heavy amber outline
- *                and a muted tick
+ *   next         the set you are on: the row sits on the surface tint, its
+ *                check is a box with a heavy amber outline and a muted tick
+ *                (founder ruling 24 Dec 2026: the tick box alone marks the
+ *                current set)
  *   pending      an empty box with the quiet outline (3:1 on white), not
- *                pressable, and fields with only a faint outline: nothing in
- *                the row looks ready to type into
+ *                pressable
  * A value the coach prescribed and the person has not touched (a rep range
  * such as "12-15", or a ghost number) is drawn in the muted ink; only a value
  * the person entered, or a logged one, is in ink. A prescribed range is never a
@@ -77,6 +77,7 @@ import { Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions } 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import TextInput from '../../TextInput';
 import Type from '../../Type';
+import AmberDot from '../../AmberDot';
 import Icon from '../../Icon';
 import Press from '../../Press';
 import { redesignTokens } from '../../../styles/theme';
@@ -325,14 +326,14 @@ function RecordCell({ name, onPress, beats, earnedAt, ahead = false }) {
   const face = telling ? (
     <View style={styles.pbBeats} testID="volyume-record-beats">
       <View style={styles.pbCell}>
-        <View style={styles.pbDot} />
+        <AmberDot />
         <Type role="detail" numberOfLines={1}>PB, was</Type>
       </View>
       <Type role="detail" numberOfLines={1}>{beats}</Type>
     </View>
   ) : (
     <>
-      <View style={styles.pbDot} />
+      <AmberDot />
       <Type role="detail" numberOfLines={1}>PB</Type>
       {onPress ? <Icon name="chevron" role="inline" /> : null}
     </>
@@ -359,7 +360,7 @@ function RecordCell({ name, onPress, beats, earnedAt, ahead = false }) {
 // When a newly opened field checks that its keyboard really came up (Android).
 const KEYBOARD_RETRY_MS = [150, 400, 700];
 
-function WellCell({ field, word, text, spoken, isEditingThis, prescribed, input, onPressWell, testID, name, unitWord, unlikely, quiet }) {
+function WellCell({ field, word, text, spoken, isEditingThis, prescribed, input, onPressWell, testID, name, unitWord, unlikely }) {
   const t = useTheme();
   const onPress = onPressWell ? () => onPressWell(field) : undefined;
   // Focus through the input's own focus method, not autoFocus: on the new
@@ -390,7 +391,7 @@ function WellCell({ field, word, text, spoken, isEditingThis, prescribed, input,
   // on one line, never by growing it. The focused box keeps its outer size (the heavier border takes 1 dp of padding back).
   // A number far outside what the person has done on this lift: the box's own outline in the warning colour, at the focused
   // box's weight, so it is said by weight as well as by colour and nothing moves.
-  const box = [styles.field, quiet ? styles.fieldQuiet : null, isEditingThis || unlikely ? styles.fieldFocused : null, unlikely ? { borderColor: t.colors.warning } : null];
+  const box = [styles.field, isEditingThis || unlikely ? styles.fieldFocused : null, unlikely ? { borderColor: t.colors.warning } : null];
   const unlikelyWords = unlikely ? ', much more than usual' : '';
   if (input) {
     // The well itself is the field: a plain View, not a button, so the field is
@@ -549,7 +550,6 @@ export default function SetRow({
             const value = w[spec.field];
             return (
               <Well
-                quiet={wellState === 'pending'}
                 key={spec.field}
                 field={spec.field}
                 word={spec.word === 'weight' ? weightWord : spec.word}
@@ -597,7 +597,7 @@ export default function SetRow({
           visual={44}
           label={`${name}, personal best, open records`}
         >
-          <View style={styles.pbDot} />
+          <AmberDot />
           <Type role="detail">Personal best</Type>
           {/* The row opens Records, so it says so: the chevron every tappable row uses (LOC-1100, owner: a clear
               distinction between interactive and non-interactive). The plain row below has none. */}
@@ -605,11 +605,10 @@ export default function SetRow({
         </Press>
       ) : stacked && (record || ahead) ? (
         <View style={styles.pbRow} testID={ahead ? 'volyume-record-ahead' : 'volyume-record-flag'} accessible accessibilityLabel={ahead ? `${name} would be a personal best` : `${name} is a personal best`}>
-          <View style={styles.pbDot} />
+          <AmberDot />
           <Type role="detail">Personal best</Type>
         </View>
       ) : null}
-      {check === 'next' ? <View pointerEvents="none" style={[styles.liveOutline, styles[`live_${blockEdge || 'single'}`]]} testID="volyume-live-outline" /> : null}
     </>
   );
 
@@ -700,15 +699,6 @@ const styles = StyleSheet.create({
     borderRadius: pv.round.secondary,
     backgroundColor: pv.color.paper,
   },
-  // A set still to come: no lit field, so only the live set reads as the one to type into. The box keeps its size.
-  fieldQuiet: { borderColor: pv.color.outlineQuiet, backgroundColor: 'transparent' },
-  // The live set's outline, over the whole row and out of its layout, so nothing moves when it goes to the next set.
-  // sweep-allow container-border: the one lit row of the logger, the tick box's own accent (3:1 in both themes)
-  liveOutline: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderWidth: 2, borderColor: pv.color.amberGraphic },
-  live_single: { borderRadius: pv.round.secondary },
-  live_first: { borderTopLeftRadius: pv.round.secondary, borderTopRightRadius: pv.round.secondary },
-  live_middle: {},
-  live_last: { borderBottomLeftRadius: pv.round.secondary, borderBottomRightRadius: pv.round.secondary },
   // The field being typed into: a heavier ink outline (the keypad is up for it).
   fieldFocused: {
     paddingHorizontal: pv.space.sm - 1,
@@ -742,7 +732,6 @@ const styles = StyleSheet.create({
   // On the row's inner edge, as the "Last" line above it is, so the two lines under a row start at one x.
   pbRow: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, paddingBottom: pv.space.sm },
   pbPress: { minHeight: 44 },
-  pbDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: pv.color.amber },
   pbBeats: { justifyContent: 'center' },
   pbCell: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: pv.space.xs },
 });

@@ -38,7 +38,7 @@ test('every diary Undo that restores an entry reports a failure', () => {
   const src = read('screens/DiaryScreen.js');
   const swipe = src.slice(0, src.indexOf('D138 contract: no optimistic removal')).slice(-1500);
   expect(swipe).toMatch(/restoreFoodEntry/);
-  expect(swipe).toMatch(/That entry was not brought back\. Try again in a moment\./);
+  expect(swipe).toMatch(/That food was not brought back\. Try again in a moment\./);
 });
 
 test('food search never drops the raw or cooked choice made in the sheet', () => {

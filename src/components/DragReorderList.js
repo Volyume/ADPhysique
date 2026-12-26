@@ -92,6 +92,18 @@
  * (proximity^2, ramps in faster the closer the finger sits to the very
  * edge) to plain linear, matching AnimatedRow.js's own reduce-motion
  * branch elsewhere in the app.
+ *
+ * WHOLE-ROW MODE (`wholeRow`, founder ruling 26 Dec 2026: the food diary). The
+ * hold is on the row itself, not on a handle: hold and move reorders in one
+ * gesture, hold and let go calls `onHold(item)` (the diary starts selecting).
+ * What tells them apart is whether the finger travelled past HOLD_SLOP, either
+ * way, before it was lifted; a sideways travel is neither. The Pan fails by
+ * itself when the finger moves before the hold is up, so a scroll and a row's
+ * swipe are never mistaken for it. Rows glide only while one is being dragged,
+ * so a swiped row is always where it is touched. `showHandles={false}` leaves
+ * the handles out; `edges` says how much of the page's top and bottom is
+ * covered (a pinned line, a docked bar) and how far from there the page starts
+ * to move, and lets it move faster. All opt-in: without them nothing changes.
  */
 
 import { useMemo, useRef, useState, Fragment } from 'react';
@@ -115,6 +127,8 @@ const LONG_PRESS_MS = 350;
 // (px/frame, ~60fps) when the finger sits right at the very edge.
 const EDGE_ZONE = 80;
 const MAX_SCROLL_SPEED = 14;
+// Whole-row mode: the travel (dp) that makes a hold a drag.
+const HOLD_SLOP = 8;
 
 function clamp(n, lo, hi) {
   return Math.min(hi, Math.max(lo, n));
@@ -191,6 +205,11 @@ export default function DragReorderList({
   // exactly as before D35.
   scrollRef,
   scrollOffset,
+  // Whole-row mode (see the file header).
+  wholeRow = false,
+  onHold,
+  showHandles = true,
+  edges = null, // { top, bottom, zone, speed }
 }) {
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
   const t = useTheme();
@@ -264,6 +283,11 @@ export default function DragReorderList({
   const isDraggingSV = useSharedValue(false);
   const viewportRef = useRef({ top: 0, height: 0 });
   const autoScrollFrameRef = useRef(null);
+  const autoScrollAtRef = useRef(null); // where the page has been sent, with `edges`
+  const travelledSV = useSharedValue(false); // whole-row mode: this hold has become a drag
+  // Read when the gesture ends, which can be several renders after its gesture object was built.
+  const latest = useRef({});
+  latest.current = { items, onReorder, onHold, edges };
 
   function stopAutoScroll() {
     if (autoScrollFrameRef.current != null) {
@@ -287,29 +311,39 @@ export default function DragReorderList({
       return;
     }
     const touchY = touchAbsoluteYSV.value;
-    const { top, height } = viewportRef.current;
+    const { top: viewTop, height: viewHeight } = viewportRef.current;
+    const covered = latest.current.edges;
+    const zone = covered?.zone ?? EDGE_ZONE;
+    const top = viewTop + (covered?.top ?? 0);
+    const height = viewHeight - (covered?.top ?? 0) - (covered?.bottom ?? 0);
     const distFromTop = touchY - top;
     const distFromBottom = (top + height) - touchY;
     let direction = 0;
     let proximity = 0;
-    if (distFromTop < EDGE_ZONE) {
+    if (wholeRow && !(viewHeight > 0 && travelledSV.value)) {
+      // The page has not been measured yet, or the hold is not a drag yet.
+    } else if (distFromTop < zone) {
       direction = -1;
-      proximity = clamp((EDGE_ZONE - distFromTop) / EDGE_ZONE, 0, 1);
-    } else if (distFromBottom < EDGE_ZONE) {
+      proximity = clamp((zone - distFromTop) / zone, 0, 1);
+    } else if (distFromBottom < zone) {
       direction = 1;
-      proximity = clamp((EDGE_ZONE - distFromBottom) / EDGE_ZONE, 0, 1);
+      proximity = clamp((zone - distFromBottom) / zone, 0, 1);
     }
     if (direction !== 0) {
       // Reduce Motion: still functional, but the eased curve (proximity^2)
       // flattens to plain linear -- see the file header.
       const eased = reduceMotion ? proximity : proximity * proximity;
-      const speed = direction * MAX_SCROLL_SPEED * eased;
-      const current = scrollOffset.value;
-      const maxOffset = Math.max(0, (scrollRef.contentHeight || 0) - height);
+      const speed = direction * (covered?.speed ?? MAX_SCROLL_SPEED) * eased;
+      // The page reports where it is a frame or two late, so adding to that report moved it at about half the speed asked for.
+      const current = (covered ? autoScrollAtRef.current : null) ?? scrollOffset.value;
+      const maxOffset = Math.max(0, (scrollRef.contentHeight || 0) - viewHeight);
       const next = clamp(current + speed, 0, maxOffset);
       if (next !== current) {
         scrollRef.current.scrollTo({ y: next, animated: false });
       }
+      autoScrollAtRef.current = next;
+    } else {
+      autoScrollAtRef.current = null;
     }
     autoScrollFrameRef.current = requestAnimationFrame(autoScrollTick);
   }
@@ -338,6 +372,7 @@ export default function DragReorderList({
         viewportRef.current = { top: y, height };
       });
       stopAutoScroll();
+      autoScrollAtRef.current = null;
       autoScrollFrameRef.current = requestAnimationFrame(autoScrollTick);
     }
   }
@@ -357,13 +392,20 @@ export default function DragReorderList({
     });
   }
 
-  function handleDrop() {
+  // `held`: whole-row mode, let go where it was picked up.
+  function handleDrop(key, held) {
     draggingKeyRef.current = null;
     setDraggingKeyState(null);
-    haptics.selection();
+    if (!held) haptics.selection(); // the pickup already ticked for a hold
     stopAutoScroll();
+    if (held) {
+      setLiveOrder(null);
+      const item = latest.current.items.find((it) => keyExtractor(it) === key);
+      if (item) latest.current.onHold?.(item);
+      return;
+    }
     setLiveOrder((current) => {
-      if (current && !sameKeys(current, items, keyExtractor)) onReorder?.(current);
+      if (current && !sameKeys(current, latest.current.items, keyExtractor)) latest.current.onReorder?.(current);
       return null; // hand control back to `items` -- the parent now owns the new order
     });
   }
@@ -431,6 +473,7 @@ export default function DragReorderList({
           // instant via isDraggingSV, so its baseline must already be set.
           isDraggingSV.value = true;
           fingerTranslationYSV.value = 0;
+          travelledSV.value = false;
           if (scrollOffset) dragStartScrollOffset.value = scrollOffset.value;
           runOnJS(handlePickUp)(key);
         })
@@ -445,15 +488,19 @@ export default function DragReorderList({
           // the scrollOffset reaction can redo this fold without new
           // finger movement; the slot scan itself lives in the shared
           // scanSlots worklet above.
+          if (wholeRow && !travelledSV.value) {
+            if (Math.abs(e.translationY) <= HOLD_SLOP && Math.abs(e.translationX) <= HOLD_SLOP) return;
+            travelledSV.value = true;
+          }
           touchAbsoluteYSV.value = e.absoluteY;
           fingerTranslationYSV.value = e.translationY;
           const scrollDelta = scrollOffset ? (scrollOffset.value - dragStartScrollOffset.value) : 0;
           dragTranslateY.value = e.translationY + scrollDelta;
           scanSlots();
         })
-        .onEnd(() => {
+        .onEnd((_e, success) => {
           'worklet';
-          runOnJS(handleDrop)();
+          runOnJS(handleDrop)(key, wholeRow && !travelledSV.value && success !== false);
         })
         .onFinalize(() => {
           'worklet';
@@ -464,7 +511,7 @@ export default function DragReorderList({
     }
     return map;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [itemBlocks, disabled]);
+  }, [itemBlocks, disabled, wholeRow]);
 
   return (
     <View style={[styles.container, style]} testID={testID}>
@@ -477,7 +524,7 @@ export default function DragReorderList({
           <Fragment key={key}>
             {isDragging && <View style={[{ height: floatHeight }, blockGapStyle]} />}
             <Animated.View
-              layout={reduceMotion ? undefined : LinearTransition.duration(motion.state)}
+              layout={reduceMotion || (wholeRow && draggingKey == null) ? undefined : LinearTransition.duration(motion.state)}
               onLayout={(e) => recordLayout(key, e.nativeEvent.layout)}
               style={[
                 styles.blockWrap,
@@ -493,27 +540,29 @@ export default function DragReorderList({
               {block.items.map((item, i) => {
                 const index = order.indexOf(item);
                 const isLastInBlock = i === block.items.length - 1;
-                return (
+                const handle = !disabled && showHandles ? (
+                  <View
+                    style={styles.handle}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    accessibilityLabel={handleAccessibilityLabel ? handleAccessibilityLabel(item) : 'Drag to reorder'}
+                  >
+                    <Ionicons name="reorder-three" size={iconSize.lg} style={live.handleIcon} />
+                  </View>
+                ) : null;
+                const row = (
                   <View
                     key={keyExtractor(item)}
+                    collapsable={wholeRow ? false : undefined}
                     style={[styles.row, rowStyle, !isLastInBlock && styles.rowInBlockGap]}
                   >
                     <View style={styles.rowContent}>{renderRow({ item, index })}</View>
-                    {!disabled && (
-                      <GestureDetector gesture={gestures[key]}>
-                        <View
-                          style={styles.handle}
-                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                          accessibilityElementsHidden
-                          importantForAccessibility="no-hide-descendants"
-                          accessibilityLabel={handleAccessibilityLabel ? handleAccessibilityLabel(item) : 'Drag to reorder'}
-                        >
-                          <Ionicons name="reorder-three" size={iconSize.lg} style={live.handleIcon} />
-                        </View>
-                      </GestureDetector>
-                    )}
+                    {handle && !wholeRow ? <GestureDetector gesture={gestures[key]}>{handle}</GestureDetector> : handle}
                   </View>
                 );
+                // One gesture is attached to one view, so in whole-row mode the handle is only a picture of what the row does.
+                return wholeRow ? <GestureDetector key={keyExtractor(item)} gesture={gestures[key]}>{row}</GestureDetector> : row;
               })}
             </Animated.View>
           </Fragment>

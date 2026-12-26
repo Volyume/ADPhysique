@@ -22,6 +22,8 @@
  *    panel, no ring, no "to go"); a failed flag read fails closed;
  *  - the legacy path is untouched: MacroRings, no summary.
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+jest.mock('../../lib/food/diaryGrouping', () => ({ ...jest.requireActual('../../lib/food/diaryGrouping'), isDiaryGrouped: () => true }));
 import { create, act } from 'react-test-renderer';
 
 jest.mock('react-native-svg', () => {
@@ -416,7 +418,8 @@ describe('food synced from a tracker has its own block on the Meals card', () =>
     const text = textOf(tree);
     expect(text.indexOf('Cronometer')).toBeGreaterThan(-1);
     expect(text.indexOf('Cronometer')).toBeLessThan(text.indexOf('Meal 1'));
-    expect(text).toContain('133 g protein · 254 g carbs · 27 g fat');
+    // RE-ANCHORED (founder ruling, 26 Dec 2026): one macro line, as a meal's.
+    expect(text).toContain('P 133 g · C 254 g · F 27 g');
     expect(text).toContain('Synced from Apple Health');
     expect(text).not.toContain('From Cronometer');
     expect(text).not.toMatch(/(^|\| )Meal( \||$)/);
@@ -428,7 +431,7 @@ describe('food synced from a tracker has its own block on the Meals card', () =>
     store.getState.mockResolvedValue(null);
     const text = textOf(await mountDiary());
     // With no store name and no time there is no third line at all.
-    expect(text).toContain('133 g protein');
+    expect(text).toContain('P 133 g');
     expect(text).not.toMatch(/Synced|Apple Health|Health Connect/);
   });
 
@@ -461,7 +464,7 @@ describe('food synced from a tracker has its own block on the Meals card', () =>
     const all = `${textOf(tree)} | ${labels(tree)}`;
     expect(all).toContain('Cronometer');
     expect(all).toContain('synced from Apple Health');
-    expect(all).not.toMatch(/1,781|133 g|254|kilocalorie/);
+    expect(all).not.toMatch(/1,781|133\sg|254|[PCF]\s\d|kilocalorie|calorie/);
     await AsyncStorage.removeItem(WELLBEING_KEY);
   });
 });

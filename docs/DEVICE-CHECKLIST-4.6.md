@@ -555,3 +555,11 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 474. Welcome screen. Expect: a Light / Dark switch top right; one tap changes the look after a short restart and returns to Welcome.
 475. Settings. Expect: Appearance is the first row; one tap changes the look and returns to Settings. Search "dark" finds it.
 476. Open a library meal from food search. Expect: calories and macros in a card, ingredients in a ruled panel, Portions as one row, "Save recipe" and "Close" equal under "Add to Meal 1".
+477. Nutrition, add three foods with "+" in Add food. Expect: each logs at once with an Undo toast; the diary is one "Food" list in the order added, name, amount and calories per row, no meal names.
+478. Nutrition, hold a food and drag it. Expect: it moves and stays there after leaving and returning. Swipe a food left. Expect: Delete, then an Undo toast that restores it.
+479. Nutrition targets. Expect: "Group diary by meal" is off; turning it on splits the day into numbered meals.
+480. Logger, any exercise. Expect: the current set is marked by an amber tick box only, no outline around the row.
+481. Logger, an exercise whose guide has not been opened. Expect: a small amber dot on the Guide picture, gone after opening it.
+482. Logger, add a lift last done at 90 lb with gym weights in kilos. Expect: 40 in the weight box, Last shows 40.82, no weight offered that cannot be loaded.
+483. Nutrition, tap a logged food. Expect: a boxed amount with its unit between minus and plus; one card with the energy large and Protein, Carbs, Fat, Fibre in a row beneath, as the recipe sheet; Select and Delete as ruled rows above Cancel and Save changes.
+484. Nutrition, day shown as one list, tap Show more on the day card. Expect: no Breakdown button. Turn on grouping by meal: By meal appears and opens the meal split.

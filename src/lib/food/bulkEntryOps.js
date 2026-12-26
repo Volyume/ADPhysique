@@ -16,8 +16,10 @@
  * sends the whole row and changes only what the caller overrides.
  */
 import {
-  logFoodEntries, updateFoodEntries, deleteFoodEntries, restoreFoodEntries, isLoggableFoodEntry,
+  logFoodEntries, updateFoodEntry, updateFoodEntries, deleteFoodEntries, restoreFoodEntries, isLoggableFoodEntry, getFoodEntriesByIds,
 } from './db';
+import { cleanFoodNote } from './entryNote';
+import { inDiaryOrder } from './diaryOrder';
 import { parseLocalDay } from '../dayKey';
 import { isSyncRef, syncedRowName, trackerOfRef } from './trackerSync/sources';
 
@@ -35,6 +37,41 @@ export function entryToPatch(entry, overrides = {}) {
     weightState: entry.weight_state,
     ...overrides,
   };
+}
+
+// Is the stored row still what `patch` (the shape updateFoodEntry takes) left it as? Its place is not part of it, so
+// a reorder never costs an Undo.
+function isStill(row, patch) {
+  const same = (stored, wrote) => wrote === undefined || (stored ?? null) === (wrote ?? null);
+  // The cloud keeps a figure to its own number of decimals, and a pull may bring the row back so.
+  const close = (stored, wrote) => same(stored, wrote) || (stored != null && wrote != null && Math.abs(stored - wrote) < 0.06);
+  return !!row && row.deleted_at == null
+    && same(row.entry_date, patch.entryDate) && same(row.meal_slot, patch.mealSlot) && same(row.food_ref, patch.foodRef)
+    && close(row.quantity_g, patch.quantityG) && close(row.kcal, patch.kcal) && close(row.protein_g, patch.proteinG)
+    && close(row.carbs_g, patch.carbsG) && close(row.fat_g, patch.fatG) && close(row.fibre_g, patch.fibreG)
+    && same(row.weight_state, patch.weightState ?? undefined) && same(row.eaten_at, patch.eatenAt)
+    && same(row.note, patch.note === undefined ? undefined : cleanFoodNote(patch.note) || null);
+}
+
+/**
+ * Undo one edit: `before` is the entry as it was, `wrote` the patch the edit stored. The entry goes back only while it is
+ * still as that edit left it, so an older toast can never overwrite a newer change. Returns whether it went back.
+ */
+export async function undoEntryEdit(userId, before, wrote) {
+  const [now] = await getFoodEntriesByIds(userId, [before.id]);
+  if (!isStill(now, wrote)) return false;
+  return (await updateFoodEntry(before.id, userId, entryToPatch(before, { eatenAt: before.eaten_at ?? null, note: before.note ?? '' }))) !== false;
+}
+
+/**
+ * Undo a copy: `copied` is copyEntriesToDate's own, `[{ id, patch }]`. A copied food the person has changed since is
+ * theirs, so it stays. Returns how many stayed.
+ */
+export async function undoCopy(userId, copied) {
+  const now = new Map((await getFoodEntriesByIds(userId, copied.map((c) => c.id))).map((r) => [r.id, r]));
+  const untouched = copied.filter((c) => isStill(now.get(c.id), c.patch)).map((c) => c.id);
+  if (untouched.length > 0) await deleteFoodEntries(userId, untouched);
+  return copied.filter((c) => now.get(c.id)?.deleted_at === null && !untouched.includes(c.id)).length;
 }
 
 export async function deleteEntries(userId, entries) {
@@ -87,6 +124,53 @@ export function withoutFollowedRows(entries, followed) {
 }
 
 /**
+ * What a copy of this row is stored as: its food_ref and its note. A copy of a
+ * tracker's meal is the person's own quick add (no tracker follows it), and an
+ * unnamed one takes the tracker's name, never "Meal".
+ */
+function copiedAs(entry) {
+  return {
+    foodRef: isSyncRef(entry.food_ref) ? 'quick:adhoc' : entry.food_ref,
+    note: syncedRowName(entry) ?? entry.note,
+  };
+}
+
+/**
+ * What makes two rows of one meal the same food, for every copy's "already
+ * logged" check. A real food is its food_ref. A quick add has no food behind it
+ * and they all share one ref, so it is its name with its stored energy and
+ * amount, compared exactly. Read off the row the copy would write, so a row
+ * and its own copy always match.
+ */
+export function copyKeyOf(entry, { withAmount = false } = {}) {
+  const { foodRef, note } = copiedAs(entry);
+  if (typeof foodRef !== 'string' || !foodRef.startsWith('quick:')) {
+    return withAmount ? JSON.stringify([foodRef, entry.quantity_g]) : String(foodRef);
+  }
+  return JSON.stringify([foodRef, cleanFoodNote(note) || null, entry.kcal, entry.quantity_g]);
+}
+
+/**
+ * The foods a day already holds, as `<meal>|<copyKeyOf>`, for a copy INTO that
+ * day. The followed tracker's rows are in no meal, so they never stand in for a
+ * food of the person's own. `slotOf` says which meal a stored meal_slot is
+ * drawn in.
+ */
+export function loggedCopyKeys(entries, { followed = null, slotOf = (slot) => slot } = {}) {
+  return new Set(withoutFollowedRows(entries, followed).map((e) => `${slotOf(e.meal_slot)}|${copyKeyOf(e)}`));
+}
+
+/**
+ * Whether a day already holds a food, for a whole-day copy into it. Grouped by meal it is the same food in the same meal.
+ * With the day as one list no meal is shown, so the meal is not compared: it is the same food in the same amount.
+ */
+export function copyChecker(entries, { grouped, followed = null, slotOf = (slot) => slot }) {
+  const keyOf = (e) => (grouped ? `${slotOf(e.meal_slot)}|${copyKeyOf(e)}` : copyKeyOf(e, { withAmount: true }));
+  const have = new Set(withoutFollowedRows(entries, followed).filter((e) => !e.is_planned).map(keyOf));
+  return (e) => have.has(keyOf(e));
+}
+
+/**
  * Replay a set of entries onto another date.
  *
  * D138 (per-meal "Copy from yesterday"): an optional `mealSlot` filter copies
@@ -101,15 +185,15 @@ export function withoutFollowedRows(entries, followed) {
  *    scaffolding, not food eaten ("planned is not eaten"), so they are
  *    filtered here in the lib, not left to each screen; a copy can never
  *    write a planned row, and can never turn one into an actual.
- *  - Each copied row keeps its time of day (eatenAtOnDate), so a copied meal
- *    reads in the order it was eaten. A source row with no eaten_at gets the
+ *  - Each copied row keeps its time of day (eatenAtOnDate), and the
+ *    copy reads in the order of the day it came from. A source row with no eaten_at gets the
  *    write's own "now".
  *  - weight_state and quantity_g carry over; food_ref is unchanged, except
  *    that a copy of a tracker-synced meal is written as a quick add.
  *
  * D230 R10: the copy is ONE logFoodEntries call, atomic: every row it writes
  * is validated as a single write is, and either all of them are copied or
- * none are. The ids come back in source order.
+ * none are. The ids come back in the day's order.
  *
  * A source row that could never be logged (a legacy row from an older build:
  * grams outside 1 to 5000, a macro out of bounds) is LEFT OUT before the
@@ -118,21 +202,20 @@ export function withoutFollowedRows(entries, followed) {
  * uncopyable, and the batch itself stays all-or-nothing. A planned row is not
  * "skipped": it was never a candidate (see above) and is not counted.
  *
- * @returns {Promise<{ ids: string[], skipped: number }>} the new entry ids
- *   (empty when nothing qualified) and how many eaten source rows were left
- *   out for failing validation
+ * @returns {Promise<{ ids: string[], skipped: number, copied: { id: string, patch: object }[] }>} the new entry ids
+ *   (empty when nothing qualified), how many eaten source rows were left out
+ *   for failing validation, and what each new entry was written as (undoCopy)
  */
 export async function copyEntriesToDate(userId, entries, entryDate, { mealSlot = null } = {}) {
-  const rows = (entries ?? []).filter((e) => !e.is_planned && (!mealSlot || e.meal_slot === mealSlot));
+  // In the day's own order: the copy is stamped row by row, so it reads the same way.
+  const rows = inDiaryOrder((entries ?? []).filter((e) => !e.is_planned && (!mealSlot || e.meal_slot === mealSlot)));
   const payloads = rows.map((e) => {
     const eatenAt = eatenAtOnDate(e.eaten_at, entryDate);
-    // A copied tracker group with no name takes the tracker's, never "Meal".
-    const note = syncedRowName(e) ?? e.note;
+    const { foodRef, note } = copiedAs(e);
     return {
       entryDate,
       mealSlot: e.meal_slot,
-      // A copy of a synced meal is the person's own row: no tracker follows it.
-      foodRef: isSyncRef(e.food_ref) ? 'quick:adhoc' : e.food_ref,
+      foodRef,
       quantityG: e.quantity_g,
       kcal: e.kcal,
       proteinG: e.protein_g,
@@ -149,6 +232,7 @@ export async function copyEntriesToDate(userId, entries, entryDate, { mealSlot =
   // source row: it is exactly what logFoodEntries will validate.
   const loggable = payloads.filter((p) => isLoggableFoodEntry(p));
   const skipped = payloads.length - loggable.length;
-  if (loggable.length === 0) return { ids: [], skipped };
-  return { ids: await logFoodEntries(userId, loggable), skipped };
+  if (loggable.length === 0) return { ids: [], skipped, copied: [] };
+  const ids = await logFoodEntries(userId, loggable);
+  return { ids, skipped, copied: ids.map((id, i) => ({ id, patch: loggable[i] })) };
 }

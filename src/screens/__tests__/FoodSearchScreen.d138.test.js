@@ -11,6 +11,8 @@
  * captured outright so renderItem can be called directly, with no real
  * virtualised render required.
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+jest.mock('../../lib/food/diaryGrouping', () => ({ ...jest.requireActual('../../lib/food/diaryGrouping'), isDiaryGrouped: () => true }));
 import { create, act } from 'react-test-renderer';
 
 jest.mock('../../store/useAppStore', () => ({ __esModule: true, default: jest.fn() }));
@@ -76,6 +78,7 @@ jest.mock('../../lib/food/db', () => ({
   applySavedMealToDiary: jest.fn(),
   upsertSlotRecent: jest.fn(() => Promise.resolve()),
   getSlotRecents: (...a) => mockGetSlotRecents(...a),
+  getLastLoggedQuantities: jest.fn(async () => new Map()),
   getSlotRecentQuantities: jest.fn(() => Promise.resolve(new Map())),
   resolveSlotRecentRefs: (...a) => mockResolveSlotRecentRefs(...a),
 }));
@@ -223,47 +226,6 @@ describe('F-269: the search box is focused on open whatever recents hold; choosi
   test('choosing a food dismisses the keyboard before the amount sheet opens (source pin)', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'FoodSearchScreen.js'), 'utf8');
     expect(src).toMatch(/function openPicker\(food\) \{\s*Keyboard\.dismiss\(\);\s*setPicker\(\{ food \}\);/);
-  });
-});
-
-describe('D138 item 2: the plate bar names the fastest path plainly', () => {
-  test('reads "N to log", keeping the tap-to-review affordance', async () => {
-    const nav = makeNav();
-    let tree;
-    await act(async () => { tree = create(<FoodSearchScreen navigation={nav} route={{ params: { mealSlot: 'snack', entryDate: '2026-09-01', initialTab: 'custom' } }} />); });
-    await flush();
-
-    // Drive a plate item through the real addToPlate path via the captured
-    // FlashList renderItem, same technique FoodSearchScreen.savedMealRelog
-    // uses -- avoids re-mocking FoodRow, which would hide the row's onAdd.
-    const listData = capturedListProps.data;
-    const row = capturedListProps.renderItem({ item: { type: 'row', key: 'custom-custom:cf-1', food: {
-      food_ref: 'custom:cf-1', id: 'cf-1', name: 'My chilli', source: 'custom',
-      kcal_100g: 120, protein_100g: 8, carbs_100g: 10, fat_100g: 4,
-    } } });
-    expect(listData).toBeTruthy();
-    await act(async () => { row.props.onAdd(); });
-
-    const joinedTexts = tree.root.findAll((n) => Array.isArray(n.children)
-      && n.children.every((c) => typeof c === 'string'))
-      .map((n) => n.children.join(''));
-    expect(joinedTexts).toContain('1 to log');
-    expect(joinedTexts.some((t) => t.includes('tap to review'))).toBe(true);
-    expect(joinedTexts).not.toContain('1 selected');
-  });
-});
-
-describe('a picked plate is not dropped without asking', () => {
-  test('leaving is free with an empty plate and asks with a food on it', async () => {
-    const listeners = {};
-    const nav = { ...makeNav(), addListener: jest.fn((e, cb) => { listeners[e] = cb; return () => {}; }) };
-    await act(async () => { create(<FoodSearchScreen navigation={nav} route={{ params: { mealSlot: 'snack', entryDate: '2026-09-01', initialTab: 'custom' } }} />); });
-    await flush();
-    const leave = () => { const e = { preventDefault: jest.fn(), data: { action: { type: 'GO_BACK' } } }; listeners.beforeRemove?.(e); return e.preventDefault; };
-    expect(leave()).not.toHaveBeenCalled();
-    const row = capturedListProps.renderItem({ item: { type: 'row', key: 'k', food: { food_ref: 'custom:cf-1', id: 'cf-1', name: 'My chilli', source: 'custom', kcal_100g: 120 } } });
-    await act(async () => { row.props.onAdd(); });
-    expect(leave()).toHaveBeenCalled();
   });
 });
 

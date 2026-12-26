@@ -59,3 +59,16 @@ describe('a bare text action', () => {
     expect(padX(button({ variant: 'primary', fullWidth: false }))).toBeGreaterThan(0);
   });
 });
+
+// 26 Dec 2026: the saved meal's "Save" was page ink on an ink fill, in both looks.
+test('a filled button keeps the ink made for its fill, whatever textStyle says; an unfilled one may be recoloured', () => {
+  const inkOf = (variant) => {
+    let tree;
+    act(() => { tree = create(<Button title="Save" variant={variant} onPress={() => {}} textStyle={{ color: 'hotpink' }} />); });
+    const text = tree.root.findAll((n) => n.type === 'Text' && [].concat(n.props.children).includes('Save'))[0];
+    return require('react-native').StyleSheet.flatten(text.props.style).color;
+  };
+  expect(inkOf('primary')).not.toBe('hotpink');
+  expect(inkOf('destructive')).not.toBe('hotpink');
+  expect(inkOf('secondary')).toBe('hotpink');
+});

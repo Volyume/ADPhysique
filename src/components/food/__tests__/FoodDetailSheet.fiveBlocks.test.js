@@ -25,9 +25,16 @@
  *   ED safety: nothing in the sheet reads a safety state, so it is the same
  *   sheet under an open flag (source-level, the house idiom for a negative).
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+let mockGrouped = true; // null: the real stored choice
+jest.mock('../../../lib/food/diaryGrouping', () => {
+  const actual = jest.requireActual('../../../lib/food/diaryGrouping');
+  return { ...actual, isDiaryGrouped: () => mockGrouped ?? actual.isDiaryGrouped() };
+});
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 let mockState;
 const mockToastShow = jest.fn();
@@ -48,7 +55,6 @@ jest.mock('../../../lib/food/waterfall', () => ({
 }));
 
 import FoodDetailSheet, { entryDateLine } from '../FoodDetailSheet';
-import { setMealLabelOverrides } from '../../../lib/food/mealSlots';
 import { isoDate, shiftDate } from '../../../lib/food/diaryDates';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -160,7 +166,6 @@ const MORE_CONTENT = ['Checked 3 days ago', 'Sugars', 'Salt', 'Vitamins and mine
 beforeEach(() => {
   jest.clearAllMocks();
   mockState = baseState();
-  setMealLabelOverrides({});
 });
 
 describe('(a) five blocks at open, the rest on demand', () => {
@@ -198,7 +203,7 @@ describe('(a) five blocks at open, the rest on demand', () => {
     const amount = blockText(hostByTestID(tree, 'food-sheet-amount'));
     expect(amount).toContain('Amount');
     // (blockText turns the chip's no-break space into a plain one.)
-    expect(amount).toContain('bagel (90 g)');
+    expect(amount).toContain('Bagel (90 g)');
     expect(amount).toContain('Grams');
     // The lead's ruling on lane 2B's note 1: the typed field IS the
     // Stepper's centre (the house Stepper's `centre` slot), so the number
@@ -211,7 +216,8 @@ describe('(a) five blocks at open, the rest on demand', () => {
     expect(amount).toContain('= 90 g');
 
     expect(blockText(hostByTestID(tree, 'food-sheet-summary')))
-      .toBe('225 kcal · 9 g protein · 45 g carbs · 1.8 g fat · 2.7 g fibre');
+      // RE-POINTED (26 Dec 2026): the figures are the app's figures card (energy large, a cell per macro), as the Nutrition card and the recipe sheet.
+      .toBe('225|kcal|Protein|9 g|Carbs|45 g|Fat|1.8 g|Fibre|2.7 g');
 
     const meal = blockText(hostByTestID(tree, 'food-sheet-meal'));
     expect(meal).toContain('Meal 1');
@@ -270,10 +276,12 @@ describe('(b) the primary names the meal', () => {
     expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ mealSlot: 'meal_3', quantityG: 90 }));
   });
 
-  test('uses the person\'s own meal name through mealSlotLabel', () => {
-    setMealLabelOverrides({ meal_2: 'Lunch at work' });
+  // RE-ANCHORED (founder ruling 26 Dec 2026: meal renaming removed): a name saved before then is ignored.
+  test('uses the standard meal name, whatever name was saved', async () => {
+    await AsyncStorage.setItem('@volyume_meal_labels', JSON.stringify({ meal_2: 'Lunch at work' }));
     const { tree } = render({ initialMealSlot: 'meal_2' });
-    expect(allText(tree)).toContain('Add to Lunch at work');
+    expect(allText(tree)).toContain('Add to Meal 2');
+    expect(allText(tree)).not.toContain('Lunch at work');
   });
 
   test('edit mode reads "Save changes" and keeps "Eaten at" under the meal chips and the Remove action', () => {
@@ -283,8 +291,44 @@ describe('(b) the primary names the meal', () => {
     expect(text).not.toContain('Add to Meal 1');
     const meal = blockText(hostByTestID(tree, 'food-sheet-meal'));
     expect(meal.indexOf('Eaten at')).toBeGreaterThan(meal.indexOf('Meal 1'));
-    // RE-POINTED (kit pass on the tab roots): the sheet's bin icon is now a compact "Delete" button, so its spoken name is "Delete entry" (was "Remove entry").
-    expect(byLabel(tree, 'Delete entry')).toBeTruthy();
+    // RE-POINTED (kit pass on the tab roots): the sheet's bin icon is now a compact "Delete" button, so its spoken name is "Delete food" (was "Remove entry").
+    expect(byLabel(tree, 'Delete food')).toBeTruthy();
+  });
+});
+
+// founder ruling 26 Dec 2026, diary rebuild.
+describe('the amount field and the edit actions', () => {
+  test('a tap into the amount selects the whole number', () => {
+    jest.useFakeTimers();
+    try {
+      const setSelection = jest.fn();
+      let tree;
+      act(() => {
+        tree = create(
+          <FoodDetailSheet visible food={bagel()} initialMealSlot="meal_1" onSave={jest.fn()} onClose={jest.fn()} />,
+          { createNodeMock: () => ({ setSelection }) },
+        );
+      });
+      typeAmount(tree, 'Amount in servings', '100');
+      const field = tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Amount in servings' && typeof n.props.onFocus === 'function')[0];
+      expect(field.props.selectTextOnFocus).toBe(true);
+      act(() => { field.props.onFocus({ nativeEvent: {} }); });
+      act(() => { jest.runOnlyPendingTimers(); });
+      expect(setSelection).toHaveBeenCalledWith(0, 3);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('Select and Delete end the scrolled content, so the pinned footer holds only Cancel and Save', () => {
+    const { tree } = render({ mode: 'edit', initialQuantityG: 90, onDelete: jest.fn(), onSelectEntries: jest.fn() });
+    const body = tree.root.find((n) => n.type === 'BottomSheetScrollView');
+    const inBody = (id) => body.findAll((n) => typeof n.type === 'string' && n.props.testID === id).length;
+    expect(inBody('food-sheet-tools')).toBe(1);
+    expect(inBody('food-sheet-actions')).toBe(0);
+    const actions = blockText(hostByTestID(tree, 'food-sheet-actions'));
+    expect(actions).not.toContain('Delete');
+    expect(actions).not.toContain('Select');
   });
 });
 
@@ -385,18 +429,17 @@ describe('(g) the one line of what this amount is', () => {
   test('its words and its spoken label', () => {
     const { tree } = render();
     const summary = hostByTestID(tree, 'food-sheet-summary');
-    expect(blockText(summary)).toBe('225 kcal · 9 g protein · 45 g carbs · 1.8 g fat · 2.7 g fibre');
+    expect(blockText(summary)).toBe('225|kcal|Protein|9 g|Carbs|45 g|Fat|1.8 g|Fibre|2.7 g');
     expect(summary.props.accessibilityLabel)
       .toBe('225 calories, 9 grams protein, 45 grams carbs, 1.8 grams fat, 2.7 grams fibre');
     expect(summary.props.accessible).toBe(true);
   });
 
-  test('wraps between parts, never inside one', () => {
+  // RE-POINTED (26 Dec 2026): one cell per figure, so nothing wraps inside a figure and none is orphaned on a second line.
+  test('one cell per figure, each a label and its figure', () => {
     const { tree } = render();
     const summary = hostByTestID(tree, 'food-sheet-summary');
-    const raw = summary.findAll((n) => typeof n.type === 'string' && typeof n.props.children === 'string')[0].props.children;
-    expect(raw).toContain('9\u00A0g\u00A0protein');
-    expect(raw.split(' · ')).toHaveLength(5);
+    expect(blockText(summary).split('|')).toHaveLength(10);
   });
 
   test('fibre only when the food carries it and the Display toggle is on', () => {
@@ -414,7 +457,7 @@ describe('(g) the one line of what this amount is', () => {
     const { tree } = render();
     const summary = hostByTestID(tree, 'food-sheet-summary');
     expect(summary.props.accessibilityLabel).toMatch(/^941 kilojoules, 9 grams protein/);
-    expect(allText(tree)).toContain('941 kJ · 9 g protein');
+    expect(allText(tree)).toContain('941|kJ|Protein|9 g');
   });
 });
 
@@ -447,5 +490,31 @@ describe('ED safety: the sheet reads no safety state', () => {
   const SRC = fs.readFileSync(path.join(__dirname, '..', 'FoodDetailSheet.js'), 'utf8');
   test('no flag, calm-mode or safety-state read anywhere in the sheet', () => {
     expect(SRC).not.toMatch(/useSafetyState|edPatternDetector|getOpenEdPatternFlag|edFlag|isCalm|calmMode|wellbeing/);
+  });
+});
+
+// Founder ruling 26 Dec 2026: flat diary by default, grouping optional.
+describe('the sheet and the diary\'s grouping', () => {
+  afterEach(() => { mockGrouped = true; });
+
+  test('not grouped: no meal is shown, the button is "Add", and the meal it was given is what it saves', async () => {
+    mockGrouped = false;
+    const { tree, props } = render({ initialMealSlot: 'meal_3' });
+    expect(JSON.stringify(tree.toJSON())).not.toMatch(/Meal/);
+    await press(tree, 'Add');
+    expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ mealSlot: 'meal_3' }));
+  });
+
+  test('not grouped, an edit keeps "Save changes" and shows no meal', () => {
+    mockGrouped = false;
+    const { tree } = render({ mode: 'edit', initialQuantityG: 90 });
+    expect(allText(tree)).toContain('Save changes');
+    expect(JSON.stringify(tree.toJSON())).not.toMatch(/Meal/);
+  });
+
+  test('grouped: the meal choice and "Add to Meal 3"', () => {
+    const { tree } = render({ initialMealSlot: 'meal_3' });
+    expect(allText(tree)).toContain('Add to Meal 3');
+    expect(tree.root.findAll((n) => n.props.accessibilityLabel === 'Meal: Meal 3').length).toBeGreaterThan(0);
   });
 });

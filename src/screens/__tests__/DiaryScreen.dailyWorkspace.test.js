@@ -47,6 +47,12 @@
  * (ref -> food row, missing refs absent from the Map), which is the contract
  * DiaryScreen consumes.
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+let mockGrouped = true; // null: the real stored choice
+jest.mock('../../lib/food/diaryGrouping', () => {
+  const actual = jest.requireActual('../../lib/food/diaryGrouping');
+  return { ...actual, isDiaryGrouped: () => mockGrouped ?? actual.isDiaryGrouped() };
+});
 import { create, act } from 'react-test-renderer';
 
 jest.mock('expo-haptics', () => ({
@@ -90,15 +96,28 @@ const mockDeleteFoodEntry = jest.fn(() => Promise.resolve(true));
 // D230 R10: every copy path writes through the ONE batched call and its Undo
 // removes the new rows through the ONE batched delete.
 const mockLogFoodEntries = jest.fn(async (userId, entries) => entries.map((_, i) => `copy-${i + 1}`));
+// What an Undo reads back: the rows as the last write left them, unless a test says they changed since.
+const mockChangedSince = new Map();
+const mockGetFoodEntriesByIds = jest.fn(async (userId, ids) => ids.map((id, i) => {
+  if (mockChangedSince.has(id)) return mockChangedSince.get(id);
+  const p = mockLogFoodEntries.mock.calls.at(-1)?.[1][i];
+  return p && {
+    id, deleted_at: null, entry_date: p.entryDate, meal_slot: p.mealSlot, food_ref: p.foodRef, quantity_g: p.quantityG, kcal: p.kcal,
+    protein_g: p.proteinG, carbs_g: p.carbsG, fat_g: p.fatG, fibre_g: p.fibreG, weight_state: p.weightState, eaten_at: p.eatenAt, note: p.note || null,
+  };
+}).filter(Boolean));
 const mockDeleteFoodEntries = jest.fn(() => Promise.resolve(1));
+const mockRestoreFoodEntries = jest.fn(() => Promise.resolve(1));
 // The copy pre-screens its source rows with the write's own validator; a row of 6000 g stands in for a legacy row that can never be logged.
 const mockIsLoggableFoodEntry = jest.fn((payload) => payload.quantityG <= 5000);
 
 jest.mock('../../lib/food/db', () => ({
   getFoodEntriesForDay: (...a) => mockGetFoodEntriesForDay(...a),
+  getFoodEntriesByIds: (...a) => mockGetFoodEntriesByIds(...a),
   getRecentLoggedDays: jest.fn(() => Promise.resolve([])),
   deleteFoodEntry: (...a) => mockDeleteFoodEntry(...a),
   restoreFoodEntry: jest.fn(() => Promise.resolve()),
+  restoreFoodEntries: (...a) => mockRestoreFoodEntries(...a),
   updateFoodEntry: jest.fn(() => Promise.resolve()),
   getRollupForDay: jest.fn(() => Promise.resolve(null)),
   applyCuratedMealToDiary: jest.fn(() => Promise.resolve()),
@@ -187,11 +206,16 @@ function makeNav() {
   };
 }
 
+// Every mounted diary is taken down after its test: one left up re-renders on each later store change, and the file slows past the budget.
+const mockMounted = [];
+afterEach(async () => { const trees = mockMounted.splice(0); await act(async () => { trees.forEach((t) => t.unmount()); }); });
+
 async function mountDiary(nav = makeNav()) {
   let tree;
   await act(async () => {
     tree = create(<DiaryScreen navigation={nav} route={{ params: {} }} />);
   });
+  mockMounted.push(tree);
   await act(async () => {
     for (let i = 0; i < 15; i++) await Promise.resolve();
     await new Promise(r => setImmediate(r));
@@ -310,9 +334,10 @@ describe('D138 item 2: per-meal copy from yesterday', () => {
       entry({ id: 'y3', meal_slot: 'meal_2' }),
     ]);
     const tree = await mountDiary();
-    const chip = byLabel(tree, "Yesterday's Meal 1, copy 2 entries into Meal 1");
+    const chip = byLabel(tree, "Yesterday's Meal 1, copy 2 foods into Meal 1");
     expect(chip).toHaveLength(1);
-    expect(textOf(tree)).toContain("Yesterday's Meal 1");
+    // RE-ANCHORED (founder ruling, 26 Dec 2026): the line reads as the action it is; its spoken label is unchanged.
+    expect(textOf(tree)).toContain("Copy yesterday's Meal 1");
 
     await act(async () => { await chip[0].props.onPress(); });
     // One batched write of the two meal_1 rows; meal_2's row is left alone.
@@ -333,7 +358,7 @@ describe('D138 item 2: per-meal copy from yesterday', () => {
       entry({ id: 'y2', meal_slot: 'meal_1', is_planned: 0 }),
     ]);
     const tree = await mountDiary();
-    const chip = byLabel(tree, "Yesterday's Meal 1, copy 1 entry into Meal 1");
+    const chip = byLabel(tree, "Yesterday's Meal 1, copy 1 food into Meal 1");
     expect(chip).toHaveLength(1);
     await act(async () => { await chip[0].props.onPress(); });
     // Only the eaten row is written; the planned row never reaches the write.
@@ -347,10 +372,10 @@ describe('D138 item 2: per-meal copy from yesterday', () => {
     mockLogFoodEntries.mockResolvedValueOnce(['copy-1', 'copy-2']);
     const tree = await mountDiary();
     await act(async () => {
-      await byLabel(tree, "Yesterday's Meal 1, copy 2 entries into Meal 1")[0].props.onPress();
+      await byLabel(tree, "Yesterday's Meal 1, copy 2 foods into Meal 1")[0].props.onPress();
     });
     const [message, options] = mockToastShow.mock.calls.at(-1);
-    expect(message).toBe('Meal 1 copied from yesterday, 2 entries.');
+    expect(message).toBe('Meal 1 copied from yesterday, 2 foods.');
     expect(options.variant).toBe('undo');
     await act(async () => { await options.action.onPress(); });
     // Every copied row, in one call (not one delete per row).
@@ -371,13 +396,13 @@ describe('D138 item 2: per-meal copy from yesterday', () => {
     mockLogFoodEntries.mockResolvedValueOnce(['copy-1', 'copy-2']);
     const tree = await mountDiary();
     await act(async () => {
-      await byLabel(tree, "Yesterday's Meal 1, copy 3 entries into Meal 1")[0].props.onPress();
+      await byLabel(tree, "Yesterday's Meal 1, copy 3 foods into Meal 1")[0].props.onPress();
     });
     const [, payloads] = mockLogFoodEntries.mock.calls[0];
     expect(payloads).toHaveLength(2);
     expect(payloads.some((p) => p.foodRef === 'global:legacy')).toBe(false);
     const [message, options] = mockToastShow.mock.calls.at(-1);
-    expect(message).toBe('Meal 1 copied from yesterday, 2 entries. 1 could not be copied.');
+    expect(message).toBe('Meal 1 copied from yesterday, 2 foods. 1 could not be copied.');
     expect(options.variant).toBe('undo');
     await act(async () => { await options.action.onPress(); });
     expect(mockDeleteFoodEntries).toHaveBeenCalledTimes(1);
@@ -393,20 +418,20 @@ describe('D138 item 2: per-meal copy from yesterday', () => {
     mockLogFoodEntries.mockResolvedValueOnce(['copy-1']);
     const tree = await mountDiary();
     await act(async () => {
-      await byLabel(tree, "Yesterday's Meal 1, copy 3 entries into Meal 1")[0].props.onPress();
+      await byLabel(tree, "Yesterday's Meal 1, copy 3 foods into Meal 1")[0].props.onPress();
     });
-    expect(mockToastShow.mock.calls.at(-1)[0]).toBe('Meal 1 copied from yesterday, 1 entry. 2 could not be copied.');
+    expect(mockToastShow.mock.calls.at(-1)[0]).toBe('Meal 1 copied from yesterday, 1 food. 2 could not be copied.');
   });
 
-  test('every row unloggable: "Those entries could not be copied." as an error, no Undo, no "try again", nothing written', async () => {
+  test('every row unloggable: "Those foods could not be copied." as an error, no Undo, no "try again", nothing written', async () => {
     withYesterday([entry({ id: 'y1', quantity_g: 6000 }), entry({ id: 'y2', quantity_g: 6000 })]);
     const tree = await mountDiary();
     await act(async () => {
-      await byLabel(tree, "Yesterday's Meal 1, copy 2 entries into Meal 1")[0].props.onPress();
+      await byLabel(tree, "Yesterday's Meal 1, copy 2 foods into Meal 1")[0].props.onPress();
     });
     expect(mockLogFoodEntries).not.toHaveBeenCalled();
     const [message, options] = mockToastShow.mock.calls.at(-1);
-    expect(message).toBe('Those entries could not be copied.');
+    expect(message).toBe('Those foods could not be copied.');
     expect(message).not.toMatch(/try again/i);
     expect(options).toEqual({ variant: 'error' });
   });
@@ -414,31 +439,38 @@ describe('D138 item 2: per-meal copy from yesterday', () => {
   test('a meal yesterday left empty offers nothing for that meal', async () => {
     withYesterday([entry({ meal_slot: 'meal_2' })]);
     const tree = await mountDiary();
-    expect(byLabel(tree, "Yesterday's Meal 1, copy 1 entry into Meal 1")).toHaveLength(0);
-    expect(byLabel(tree, "Yesterday's Meal 2, copy 1 entry into Meal 2")).toHaveLength(1);
+    expect(byLabel(tree, "Yesterday's Meal 1, copy 1 food into Meal 1")).toHaveLength(0);
+    expect(byLabel(tree, "Yesterday's Meal 2, copy 1 food into Meal 2")).toHaveLength(1);
   });
 });
 
-// D230 R9/R10: "To today" while today is in view used to duplicate the
-// selection in silence. It goes through the batched copy and ends in the toast
+// D230 R9/R10: "To today" goes through the batched copy and ends in the toast
 // with an Undo that removes every row it wrote; a planned row is never copied.
+// CHANGED BEHAVIOUR (founder ruling 26 Dec 2026, diary rebuild): the action is not offered while today is in view,
+// so these cases select on yesterday.
 describe('D230 R9/R10: "To today" is a batched copy with a toast and an Undo', () => {
-  const todayRow = (over = {}) => entry({ id: 't1', entry_date: TODAY, ...over });
+  const pastRow = (over = {}) => entry({ id: 't1', ...over });
+  const openPastDay = async (rows) => {
+    dayWith({ yesterday: rows });
+    const tree = await mountDiary();
+    await act(async () => { byLabel(tree, 'Previous day')[0].props.onPress(); });
+    await act(async () => { for (let i = 0; i < 3; i++) await new Promise((r) => setImmediate(r)); });
+    return tree;
+  };
 
   // A long press on a row enters selection with that row selected (the same
   // mechanism the real gesture drives).
   async function selectRow(tree, id) {
-    const rows = tree.root.findAll((n) => typeof n.props?.onLongPress === 'function' && n.props?.accessibilityRole === 'button'
-      && !String(n.props?.accessibilityLabel).endsWith('Jump to a date')); // the date's hold opens Day tools (LOC-1198)
+    // The hold is a gesture on the whole row (it also picks the row up to move it); a screen reader has the same action.
+    const rows = tree.root.findAll((n) => n.props?.accessibilityActions?.some((a) => a.name === 'select') && typeof n.props.onAccessibilityAction === 'function');
     expect(rows.length).toBeGreaterThan(0);
-    await act(async () => { rows[0].props.onLongPress(); });
+    await act(async () => { rows[0].props.onAccessibilityAction({ nativeEvent: { actionName: 'select' } }); });
     return id;
   }
 
-  test('viewing today: one batched write, then the toast with an Undo removing the new row', async () => {
-    dayWith({ today: [todayRow()] });
+  test('from a past day: one batched write, then the toast with an Undo removing the new row', async () => {
     mockLogFoodEntries.mockResolvedValueOnce(['copy-9']);
-    const tree = await mountDiary();
+    const tree = await openPastDay([pastRow()]);
     await selectRow(tree, 't1');
     await act(async () => { await byLabel(tree, 'Copy to today')[0].props.onPress(); });
 
@@ -449,17 +481,16 @@ describe('D230 R9/R10: "To today" is a batched copy with a toast and an Undo', (
     expect(payloads).toHaveLength(1);
     expect(payloads[0]).toEqual(expect.objectContaining({ entryDate: TODAY, mealSlot: 'meal_1', foodRef: 'global:oats', quantityG: 60 }));
 
-    // The silence is gone: a toast, with an Undo, on the very day in view.
+    // A toast, with an Undo.
     const [message, options] = mockToastShow.mock.calls.at(-1);
-    expect(message).toBe('1 entry added to today.');
+    expect(message).toBe('1 food copied to today.');
     expect(options.variant).toBe('undo');
     await act(async () => { await options.action.onPress(); });
     expect(mockDeleteFoodEntries).toHaveBeenCalledWith('u1', ['copy-9']);
   });
 
   test('a planned row in the selection is never copied: nothing is written, and the toast says so', async () => {
-    dayWith({ today: [todayRow({ is_planned: 1 })] });
-    const tree = await mountDiary();
+    const tree = await openPastDay([pastRow({ is_planned: 1 })]);
     await selectRow(tree, 't1');
     await act(async () => { await byLabel(tree, 'Copy to today')[0].props.onPress(); });
 
@@ -470,15 +501,14 @@ describe('D230 R9/R10: "To today" is a batched copy with a toast and an Undo', (
     expect(options.variant).toBe('info');
   });
 
-  test('one unloggable row in the selection: "N entries added to today. 1 could not be copied." with Undo over the written ids only', async () => {
-    dayWith({ today: [todayRow(), todayRow({ id: 't2', food_ref: 'global:legacy', quantity_g: 6000 })] });
+  test('one unloggable row in the selection: "N foods copied to today. 1 could not be copied." with Undo over the written ids only', async () => {
     mockLogFoodEntries.mockResolvedValueOnce(['copy-5']);
-    const tree = await mountDiary();
+    const tree = await openPastDay([pastRow(), pastRow({ id: 't2', food_ref: 'global:legacy', quantity_g: 6000 })]);
     await selectRow(tree, 't1');
     // Select the other row too: in selection mode a tap toggles a row. It is
     // found fresh (the tree re-rendered when selection began).
     const unselected = tree.root.findAll((n) => typeof n.props?.onPress === 'function'
-      && /Not selected\. Tap to toggle\./.test(String(n.props?.accessibilityLabel ?? '')), { deep: false });
+      && /^(?!All of ).*Not selected\. Tap to toggle\./.test(String(n.props?.accessibilityLabel ?? '')), { deep: false });
     expect(unselected).toHaveLength(1);
     await act(async () => { unselected[0].props.onPress(); });
     await act(async () => { await byLabel(tree, 'Copy to today')[0].props.onPress(); });
@@ -486,33 +516,237 @@ describe('D230 R9/R10: "To today" is a batched copy with a toast and an Undo', (
     expect(payloads).toHaveLength(1);
     expect(payloads[0].quantityG).toBe(60);
     const [message, options] = mockToastShow.mock.calls.at(-1);
-    expect(message).toBe('1 entry added to today. 1 could not be copied.');
+    expect(message).toBe('1 food copied to today. 1 could not be copied.');
     expect(options.variant).toBe('undo');
     await act(async () => { await options.action.onPress(); });
     expect(mockDeleteFoodEntries).toHaveBeenCalledWith('u1', ['copy-5']);
   });
 
-  test('every selected row unloggable: "Those entries could not be copied." as an error, no Undo, nothing written', async () => {
-    dayWith({ today: [todayRow({ quantity_g: 6000 })] });
-    const tree = await mountDiary();
+  test('every selected row unloggable: "Those foods could not be copied." as an error, no Undo, nothing written', async () => {
+    const tree = await openPastDay([pastRow({ quantity_g: 6000 })]);
     await selectRow(tree, 't1');
     await act(async () => { await byLabel(tree, 'Copy to today')[0].props.onPress(); });
     expect(mockLogFoodEntries).not.toHaveBeenCalled();
     const [message, options] = mockToastShow.mock.calls.at(-1);
-    expect(message).toBe('Those entries could not be copied.');
+    expect(message).toBe('Those foods could not be copied.');
     expect(options).toEqual({ variant: 'error' });
   });
 
   test('a failed copy is reported in a full sentence and writes nothing else', async () => {
-    dayWith({ today: [todayRow()] });
     mockLogFoodEntries.mockRejectedValueOnce(new Error('disk'));
-    const tree = await mountDiary();
+    const tree = await openPastDay([pastRow()]);
     await selectRow(tree, 't1');
     await act(async () => { await byLabel(tree, 'Copy to today')[0].props.onPress(); });
     expect(mockToastShow).toHaveBeenLastCalledWith(
-      'Those entries were not copied. Try again in a moment.',
+      'Those foods were not copied. Try again in a moment.',
       { variant: 'error' },
     );
+  });
+
+  test('not offered while today is in view', async () => {
+    dayWith({ today: [pastRow({ entry_date: TODAY })] });
+    const tree = await mountDiary();
+    await selectRow(tree, 't1');
+    expect(byLabel(tree, 'Cancel selection').length).toBeGreaterThan(0);
+    expect(byLabel(tree, 'Copy to today')).toHaveLength(0);
+  });
+});
+
+// Founder, 26 Dec 2026: "There is also no way to delete a meal. I want the same swipe functions we have for deleting sets".
+describe('deleting a whole meal', () => {
+  const day = [
+    entry({ id: 't1', entry_date: TODAY }), entry({ id: 't2', entry_date: TODAY, food_ref: 'global:rice' }),
+    entry({ id: 't3', entry_date: TODAY, meal_slot: 'meal_2' }),
+    entry({ id: 's1', entry_date: TODAY, food_ref: 'quick:sync:cronometer', quantity_g: 0, note: 'Meal' }),
+  ];
+  const mealName = (tree, name) => tree.root.findAll((n) => typeof n.type === 'string' && n.props?.accessibilityRole === 'header'
+    && collectText({ children: n.children.filter((c) => typeof c === 'string') }).join('') === name)[0];
+  const deleteMeal1 = async (tree) => {
+    const action = mealName(tree, 'Meal 1').props;
+    expect(action.accessibilityActions).toEqual([{ name: 'deleteMeal', label: 'Delete all foods in Meal 1' }]);
+    await act(async () => { await action.onAccessibilityAction({ nativeEvent: { actionName: 'deleteMeal' } }); });
+    await act(async () => { await new Promise((r) => setImmediate(r)); });
+  };
+
+  test('every food of that meal goes in one write, no other meal and no tracker food; one Undo restores them all', async () => {
+    dayWith({ today: day });
+    const tree = await mountDiary();
+    await deleteMeal1(tree);
+    expect(mockDeleteFoodEntries).toHaveBeenCalledTimes(1);
+    expect(mockDeleteFoodEntries).toHaveBeenCalledWith('u1', ['t1', 't2']);
+    expect(mockDeleteFoodEntry).not.toHaveBeenCalled();
+    const [message, options] = mockToastShow.mock.calls.at(-1);
+    expect(message).toBe('2 foods deleted from Meal 1.');
+    expect(options.variant).toBe('undo');
+    await act(async () => { await options.action.onPress(); });
+    expect(mockRestoreFoodEntries).toHaveBeenCalledTimes(1);
+    expect(mockRestoreFoodEntries).toHaveBeenCalledWith('u1', ['t1', 't2']);
+  });
+
+  test('a failed delete says so and offers no Undo', async () => {
+    dayWith({ today: day });
+    mockDeleteFoodEntries.mockRejectedValueOnce(new Error('disk'));
+    const tree = await mountDiary();
+    await deleteMeal1(tree);
+    expect(mockToastShow).toHaveBeenLastCalledWith('That meal was not deleted. Try again in a moment.', { variant: 'error' });
+  });
+
+  test('an empty meal the person added can be taken away again, the last one only; a standing meal cannot', async () => {
+    const tree = await mountDiary();
+    expect(mealName(tree, 'Meal 4').props.accessibilityActions).toBeUndefined();
+    await act(async () => { byLabel(tree, 'Add another meal')[0].props.onPress(); });
+    await act(async () => { byLabel(tree, 'Add another meal')[0].props.onPress(); });
+    expect(mealName(tree, 'Meal 5').props.accessibilityActions).toBeUndefined();
+    const last = mealName(tree, 'Meal 6').props;
+    expect(last.accessibilityActions).toEqual([{ name: 'removeMeal', label: 'Remove Meal 6' }]);
+    await act(async () => { last.onAccessibilityAction({ nativeEvent: { actionName: 'removeMeal' } }); });
+    expect(mealName(tree, 'Meal 6')).toBeUndefined();
+    expect(mealName(tree, 'Meal 5')).toBeDefined();
+    expect(mockDeleteFoodEntries).not.toHaveBeenCalled();
+  });
+
+  test('"Add another meal" always shows one more, even when food is logged past the standing number', async () => {
+    dayWith({ today: [entry({ id: 't6', entry_date: TODAY, meal_slot: 'meal_6' })] });
+    const tree = await mountDiary();
+    expect(mealName(tree, 'Meal 7')).toBeUndefined();
+    await act(async () => { byLabel(tree, 'Add another meal')[0].props.onPress(); });
+    expect(mealName(tree, 'Meal 7')).toBeDefined();
+  });
+});
+
+// Review of 26 Dec 2026: the toast outlives the day it was shown on. Its Undo used to reload the day the deed was done
+// on, so the page showed that day's foods under another day's date.
+describe('Undo after a change of day refreshes the day in view, never the day the deed was done on', () => {
+  const quick = (id, note, over = {}) => entry({ id, food_ref: 'quick:adhoc', quantity_g: 0, note, ...over });
+  const settle = () => act(async () => { for (let i = 0; i < 3; i++) await new Promise((r) => setImmediate(r)); });
+  const previousDay = async (tree) => {
+    await act(async () => { byLabel(tree, 'Previous day')[0].props.onPress(); });
+    await settle();
+  };
+  const nextDay = async (tree) => {
+    await act(async () => { byLabel(tree, 'Next day')[0].props.onPress(); });
+    await settle();
+  };
+  // A small diary that really loses and regains its rows, so what the page shows after Undo is what a reload read.
+  const liveDays = () => {
+    const rows = [quick('t1', 'Todays toast', { entry_date: TODAY }), quick('t2', 'Todays soup', { entry_date: TODAY }), quick('y1', 'Yesterdays curry')];
+    const gone = new Set();
+    mockGetFoodEntriesForDay.mockImplementation((_u, date) => Promise.resolve(rows.filter((r) => r.entry_date === date && !gone.has(r.id))));
+    const { restoreFoodEntry } = require('../../lib/food/db');
+    mockDeleteFoodEntry.mockImplementationOnce(async (id) => { gone.add(id); return true; });
+    mockDeleteFoodEntries.mockImplementationOnce(async (_u, ids) => { ids.forEach((id) => gone.add(id)); });
+    restoreFoodEntry.mockImplementationOnce(async (id) => { gone.delete(id); });
+    mockRestoreFoodEntries.mockImplementationOnce(async (_u, ids) => { ids.forEach((id) => gone.delete(id)); });
+    return gone;
+  };
+  // The one-off database stand-ins above never outlive their test.
+  afterEach(() => {
+    const { restoreFoodEntry } = require('../../lib/food/db');
+    mockDeleteFoodEntry.mockReset().mockResolvedValue(true);
+    mockDeleteFoodEntries.mockReset().mockResolvedValue(undefined);
+    restoreFoodEntry.mockReset().mockResolvedValue(undefined);
+    mockRestoreFoodEntries.mockReset().mockResolvedValue(undefined);
+  });
+  const undoOnPreviousDay = async (tree) => {
+    const undo = mockToastShow.mock.calls.at(-1)[1].action;
+    expect(undo.label).toBe('Undo');
+    await previousDay(tree);
+    expect(textOf(tree)).toContain('Yesterdays curry');
+    await act(async () => { await undo.onPress(); });
+    await settle();
+    expect(textOf(tree)).toContain('Yesterdays curry');
+    expect(textOf(tree)).not.toContain('Todays toast');
+  };
+
+  test('delete meal, previous day, Undo: yesterday stays on the page, and today has its foods back', async () => {
+    const gone = liveDays();
+    const tree = await mountDiary();
+    const name = tree.root.findAll((n) => typeof n.type === 'string' && n.props?.accessibilityActions?.[0]?.name === 'deleteMeal')[0];
+    await act(async () => { await name.props.onAccessibilityAction({ nativeEvent: { actionName: 'deleteMeal' } }); });
+    await settle();
+    expect([...gone].sort()).toEqual(['t1', 't2']);
+    await undoOnPreviousDay(tree);
+    expect(gone.size).toBe(0);
+    await nextDay(tree);
+    expect(textOf(tree)).toContain('Todays toast');
+    expect(textOf(tree)).toContain('Todays soup');
+  });
+
+  test('delete one food, previous day, Undo: yesterday stays on the page, and today has the food back', async () => {
+    const gone = liveDays();
+    const tree = await mountDiary();
+    const row = tree.root.findAll((n) => typeof n.type === 'string' && n.props?.accessibilityActions?.[0]?.name === 'delete'
+      && String(n.props.accessibilityLabel).includes('Todays toast'))[0];
+    await act(async () => { await row.props.onAccessibilityAction({ nativeEvent: { actionName: 'delete' } }); });
+    await settle();
+    expect([...gone]).toEqual(['t1']);
+    expect(textOf(tree)).not.toContain('Todays toast');
+    await undoOnPreviousDay(tree);
+    expect(gone.size).toBe(0);
+    await nextDay(tree);
+    expect(textOf(tree)).toContain('Todays toast');
+  });
+});
+
+describe('"Copy to today" on a past day', () => {
+  const LABEL = 'Copy everything you ate on this day into today';
+  const openYesterday = async () => {
+    const tree = await mountDiary();
+    expect(byLabel(tree, LABEL)).toHaveLength(0); // never on today
+    await act(async () => { byLabel(tree, 'Previous day')[0].props.onPress(); });
+    await act(async () => { for (let i = 0; i < 3; i++) await new Promise((r) => setImmediate(r)); });
+    return tree;
+  };
+
+  test("that day's own foods land in today's same meals, a food already there is left out, and Undo removes them", async () => {
+    dayWith({
+      // The same food in the same amount; with the day as one list the hidden meal does not come into it.
+      today: [entry({ id: 't1', entry_date: TODAY, quantity_g: 80 })],
+      yesterday: [entry({ id: 'y1', quantity_g: 80 }), entry({ id: 'y2', food_ref: 'global:rice', meal_slot: 'meal_2' })],
+    });
+    const tree = await openYesterday();
+    await act(async () => { await byLabel(tree, LABEL)[0].props.onPress(); });
+    expect(mockLogFoodEntries).toHaveBeenCalledTimes(1);
+    const [, payloads] = mockLogFoodEntries.mock.calls[0];
+    expect(payloads.map((p) => [p.foodRef, p.mealSlot, p.entryDate])).toEqual([['global:rice', 'meal_2', TODAY]]);
+    const [message, options] = mockToastShow.mock.calls.at(-1);
+    expect(message).toBe('Copied 1 food to today. 1 was already logged.');
+    await act(async () => { await options.action.onPress(); });
+    expect(mockDeleteFoodEntries).toHaveBeenCalledWith('u1', ['copy-1']);
+  });
+
+  test('a second copy adds nothing', async () => {
+    dayWith({ today: [entry({ id: 't1', entry_date: TODAY })], yesterday: [entry({ id: 'y1' })] });
+    const tree = await openYesterday();
+    await act(async () => { await byLabel(tree, LABEL)[0].props.onPress(); });
+    expect(mockLogFoodEntries).not.toHaveBeenCalled();
+    expect(mockToastShow.mock.calls.at(-1)[0]).toBe('Everything from this day is already in today.');
+  });
+
+  test("a followed tracker's food is never copied: it syncs on its own", async () => {
+    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+    const { ownerKey } = require('../../lib/sync/trackerPrefs');
+    await AsyncStorage.setItem(ownerKey('u1'), JSON.stringify({ device: 'phone', tracker: 'cronometer' }));
+    dayWith({ yesterday: [entry({ id: 'y1' }), entry({ id: 's1', food_ref: 'quick:sync:cronometer', quantity_g: 0, note: 'Meal' })] });
+    const tree = await openYesterday();
+    await act(async () => { await byLabel(tree, LABEL)[0].props.onPress(); });
+    expect(mockLogFoodEntries).toHaveBeenCalledTimes(1);
+    expect(mockLogFoodEntries.mock.calls[0][1].map((p) => p.foodRef)).toEqual(['global:oats']);
+    await AsyncStorage.removeItem(ownerKey('u1'));
+  });
+
+  test('when today cannot be read nothing is copied, so nothing can be doubled', async () => {
+    dayWith({ today: [entry({ id: 't1', entry_date: TODAY })], yesterday: [entry({ id: 'y1' })] });
+    const tree = await openYesterday();
+    mockGetFoodEntriesForDay.mockImplementation((_u, date) => (date === TODAY ? Promise.reject(new Error('disk')) : Promise.resolve([entry({ id: 'y1' })])));
+    await act(async () => { await byLabel(tree, LABEL)[0].props.onPress(); });
+    expect(mockLogFoodEntries).not.toHaveBeenCalled();
+    expect(mockToastShow).toHaveBeenLastCalledWith('That day was not copied. Try again in a moment.', { variant: 'error' });
+  });
+
+  test('a past day with no eaten food does not offer it', async () => {
+    dayWith({ yesterday: [entry({ id: 'y1', is_planned: 1 })] });
+    expect(byLabel(await openYesterday(), LABEL)).toHaveLength(0);
   });
 });
 
@@ -580,9 +814,9 @@ describe('D138 item 4: no targets', () => {
     const cta = byLabel(tree, 'Set nutrition targets');
     expect(cta.length).toBeGreaterThan(0);
     act(() => { cta[0].props.onPress(); });
-    expect(mockParentNavigate).toHaveBeenCalledWith('ProfileTab', expect.objectContaining({
-      screen: 'NutritionTargets',
-    }));
+    // RE-ANCHORED (route; founder review 26 Dec 2026: Nutrition targets is in the Diary stack too, so the Nutrition tab stays lit).
+    expect(nav.navigate).toHaveBeenCalledWith('NutritionTargets');
+    expect(mockParentNavigate).not.toHaveBeenCalled();
   });
 
   test('with targets present the prompt is absent', async () => {
@@ -702,4 +936,20 @@ test('Hide numbers: the diary draws no calories, macros or remaining figures; th
     },
     keeps: ['Your numbers are hidden.', 'Porridge oats, 60 g. Tap to edit.'],
   });
+});
+
+// Founder ruling 26 Dec 2026: flat diary by default, grouping optional.
+test('Hide numbers: the flat list draws none either; the food and its grams stay', async () => {
+  const { expectNumbersHidden } = require('../../__tests__/helpers/hiddenNumbers');
+  mockGrouped = false;
+  try {
+    dayWith({ today: startedDay });
+    await expectNumbersHidden({
+      mount: async (hideNumbers) => {
+        useAppStore.setState({ userProfile: { ...useAppStore.getState().userProfile, hideNumbers } });
+        return mountDiary();
+      },
+      keeps: ['Your numbers are hidden.', 'Porridge oats, 60 g. Tap to edit.'],
+    });
+  } finally { mockGrouped = true; }
 });

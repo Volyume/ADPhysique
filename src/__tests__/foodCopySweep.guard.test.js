@@ -38,6 +38,7 @@ import { parse } from '@babel/parser';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const FILES = [
+  'src/lib/food/diaryGrouping.js',
   'src/components/food/SourceChip.js',
   'src/components/food/QuickAddSheet.js',
   'src/screens/AddCustomFoodScreen.js',
@@ -205,11 +206,13 @@ const OTHER_SENTENCES = {
   // sheet's button. The saved meal's sheet now lists the foods and its button
   // reads "Add to <meal>" (the sheet's own file below); the screen keeps the
   // load sentence, the add toast and the new save toast.
-  'src/screens/MyMealsScreen.js': ['Your saved meals did not load', ' added to ${..}.', ' saved.'],
-  'src/components/food/SavedMealDetailSheet.js': ['Add to ${..}', 'Edit this meal'],
+  // RE-ANCHORED (founder ruling 26 Dec 2026: flat diary by default, grouping optional): the add's words live in one helper.
+  'src/lib/food/diaryGrouping.js': ['Add to ${..}', 'Add', '${..} added${..}.', ' to ${..}'],
+  'src/screens/MyMealsScreen.js': ['Your saved meals did not load', ' saved.'],
+  'src/components/food/SavedMealDetailSheet.js': ['Edit this meal'],
   'src/components/food/SavedMealEditSheet.js': ['Edit this meal', 'Add a food', 'Save'],
   'src/components/food/RecipeDetailSheet.js': ['The ingredient list did not load. The totals above are still correct.'],
-  'src/screens/MyRecipesScreen.js': ['Your recipes did not load', ' added to ${..}.', 'Add to ${..}', 'Servings', 'Grams'],
+  'src/screens/MyRecipesScreen.js': ['Your recipes did not load', 'Servings', 'Grams'],
   'src/screens/RecipeBuilderScreen.js': ['This recipe did not load', 'Each ingredient is matched to a food with a rough amount.'],
   'src/screens/MealPlanScreen.js': ['Could not load the meal builder', ' will not be suggested again.'],
   // RE-ANCHORED (LOC-870, F-044): the row title is "Salt", matching "Fibre" and

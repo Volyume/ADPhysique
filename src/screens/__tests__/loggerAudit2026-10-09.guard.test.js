@@ -144,7 +144,7 @@ describe('the second logger audit stays fixed', () => {
     // D228 item 9: the Last cell's tap and "Use last session" share one writer;
     // the no-weight rule moved with it, unchanged.
     // LOC-1197: the writer is the shared lastSessionEntry; the rule itself is unchanged.
-    expect(SRC).toContain('const next = { ...cs, ...lastSessionEntry(lc, lastNoWeight, cs.reps) };');
+    expect(SRC).toContain('const next = { ...cs, ...lastEntryFor(lc, lastNoWeight, cs.reps) };');
     expect(WARMUP_SRC).toContain("weight: noWeight ? '' : String(lc.set.weight ?? 0)");
     expect(SRC).toContain('applyLastSetToEntry(nextLast);');
   });

@@ -72,7 +72,6 @@ describe('CARDIO: logging is not part of Volyume (founder ruling, D92-1/D95)', (
   test('no cardio toggle, entry point or Pro promise survives', () => {
     expect(stripComments(read('screens/SettingsCoachingScreen.js'))).not.toMatch(/[Cc]ardio logging/);
     expect(stripComments(read('screens/YouScreen.js'))).not.toMatch(/Log cardio/);
-    expect(stripComments(read('components/ProGate.js'))).not.toMatch(/[Cc]ardio/);
     expect(stripComments(read('screens/SettingsFaqScreen.js'))).not.toMatch(/cardio logging/i);
   });
 

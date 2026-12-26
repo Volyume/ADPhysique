@@ -41,6 +41,8 @@
  * shim) are taken from DiaryScreen.bankingAvailable.test.js and
  * DiaryScreen.dailyWorkspace.test.js in this directory.
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+jest.mock('../../lib/food/diaryGrouping', () => ({ ...jest.requireActual('../../lib/food/diaryGrouping'), isDiaryGrouped: () => true }));
 import '../../__tests__/helpers/lightAppearance';
 import { create, act } from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -89,6 +91,16 @@ const mockGetSlotRecents = jest.fn(() => Promise.resolve([]));
 const mockLogFoodEntry = jest.fn(() => Promise.resolve('entry-new'));
 // D230 R10: the copy paths write through the ONE batched call; it returns the new ids in order.
 const mockLogFoodEntries = jest.fn(async (userId, entries) => entries.map((_, i) => `copied-${i + 1}`));
+// What an Undo reads back: the rows as the last write left them, unless a test says they changed since.
+const mockChangedSince = new Map();
+const mockGetFoodEntriesByIds = jest.fn(async (userId, ids) => ids.map((id, i) => {
+  if (mockChangedSince.has(id)) return mockChangedSince.get(id);
+  const p = mockLogFoodEntries.mock.calls.at(-1)?.[1][i];
+  return p && {
+    id, deleted_at: null, entry_date: p.entryDate, meal_slot: p.mealSlot, food_ref: p.foodRef, quantity_g: p.quantityG, kcal: p.kcal,
+    protein_g: p.proteinG, carbs_g: p.carbsG, fat_g: p.fatG, fibre_g: p.fibreG, weight_state: p.weightState, eaten_at: p.eatenAt, note: p.note || null,
+  };
+}).filter(Boolean));
 const mockDeleteFoodEntries = jest.fn(() => Promise.resolve(2));
 // The copy pre-screens its source rows with the write's own validator; a row of 6000 g stands in for a legacy row that can never be logged.
 const mockIsLoggableFoodEntry = jest.fn((payload) => payload.quantityG <= 5000);
@@ -98,6 +110,7 @@ const mockGetRecentLoggedDays = jest.fn(() => Promise.resolve([]));
 
 jest.mock('../../lib/food/db', () => ({
   getFoodEntriesForDay: (...a) => mockGetFoodEntriesForDay(...a),
+  getFoodEntriesByIds: (...a) => mockGetFoodEntriesByIds(...a),
   getRecentLoggedDays: (...a) => mockGetRecentLoggedDays(...a),
   deleteFoodEntry: jest.fn(() => Promise.resolve(true)),
   restoreFoodEntry: jest.fn(() => Promise.resolve()),
@@ -145,7 +158,6 @@ jest.mock('../../lib/database', () => ({
 
 import DiaryScreen from '../DiaryScreen';
 import MacroRings from '../../components/food/MacroRings';
-import Chip from '../../components/Chip';
 import PressableCard from '../../components/PressableCard';
 import useAppStore from '../../store/useAppStore';
 import { isoDate, shiftDate } from '../../lib/food/diaryDates';
@@ -154,7 +166,6 @@ import { resolveTheme } from '../../styles/theme';
 // Flag on (LOC-852): the redesign's one amber is the `marker` token; `primary` is the ink.
 const colors = resolveTheme({ appearance: 'light' }).colors;
 import { touchTarget } from '../../styles/layout';
-import { setMealLabelOverrides } from '../../lib/food/mealSlots';
 
 const TODAY = isoDate(new Date());
 const YESTERDAY = shiftDate(TODAY, -1);
@@ -204,13 +215,11 @@ async function mountDiary(nav = makeNav()) {
   return tree;
 }
 
-// D231: "Copy yesterday" is the first row of Day tools -> Copy from another
-// day. Opens the tools, opens the picker (which lists `days`, newest first)
-// and taps "Yesterday"; no confirm sits between the tap and the copy.
+// RE-ANCHORED (founder ruling, 26 Dec 2026): the hold on the date opens the picker itself (Day tools is
+// gone). It lists `days`, newest first; this opens it and taps "Yesterday"; no confirm sits between the tap and the copy.
 async function copyYesterdayViaPicker(tree, days) {
   mockGetRecentLoggedDays.mockResolvedValue(days);
-  await act(async () => { dayToolsPress(tree)[0].props.onLongPress(); });
-  await act(async () => { await byLabelStart(tree, 'Copy from another day. ')[0].props.onPress(); });
+  await act(async () => { await dateHold(tree)[0].props.onLongPress(); });
   await flush();
   await act(async () => { await byLabelStart(tree, 'Yesterday. ')[0].props.onPress(); });
   await flush();
@@ -221,8 +230,8 @@ const byLabel = (tree, label) => tree.root.findAll(
   (n) => n.props?.accessibilityLabel === label && typeof n.props?.onPress === 'function',
   { deep: false },
 );
-// LOC-1198 (R138): the Day tools row is gone from the Diary; the same sheet opens from a hold on the date.
-const dayToolsPress = (tree) => tree.root.findAll(
+// The date: a hold on it opens Copy from another day.
+const dateHold = (tree) => tree.root.findAll(
   (n) => typeof n.props?.accessibilityLabel === 'string' && n.props.accessibilityLabel.endsWith('Jump to a date')
     && typeof n.props?.onLongPress === 'function',
   { deep: false },
@@ -294,7 +303,6 @@ function primaryMarks(root, primary) {
 beforeEach(async () => {
   jest.clearAllMocks();
   await AsyncStorage.clear();
-  setMealLabelOverrides({});
   mockGetFoodEntriesForDay.mockImplementation(() => Promise.resolve([]));
   mockGetSlotRecents.mockImplementation(() => Promise.resolve([]));
   mockGetNutritionTargets.mockResolvedValue(targets);
@@ -456,42 +464,17 @@ describe('D230 R16: headings', () => {
     ['Meal 1', 'Meal 2', 'Meal 3', 'Meal 4'].forEach((meal) => expect(h).toContain(meal));
   });
 
-  test('the Day tools, Meals and Copy from another day sheet titles are headers', async () => {
-    const nav = makeNav();
-    const tree = await mountDiary(nav);
-    expect(headers(tree)).not.toContain('Day tools');
-
-    await act(async () => { dayToolsPress(tree)[0].props.onLongPress(); });
-    expect(headers(tree)).toContain('Day tools');
-
-    // Meals (R11) opens its own sheet, titled as a header.
-    await act(async () => { byLabelStart(tree, 'Meals. ')[0].props.onPress(); });
-    await flush();
-    expect(headers(tree)).toContain('Meals');
-    expect(headers(tree)).toContain('Meal names');
-
-    // Copy from another day, via Day tools again.
-    await act(async () => { dayToolsPress(tree)[0].props.onLongPress(); });
-    await act(async () => { await byLabelStart(tree, 'Copy from another day. ')[0].props.onPress(); });
+  // RE-ANCHORED (founder ruling, 26 Dec 2026): the Day tools and Meals sheets are gone with their titles.
+  test('the Copy from another day sheet title is a header', async () => {
+    const tree = await mountDiary();
+    await act(async () => { await dateHold(tree)[0].props.onLongPress(); });
     await flush();
     expect(headers(tree)).toContain('Copy from another day');
+    expect(headers(tree)).not.toContain('Day tools');
   });
 });
 
-describe('D230 R11 and R19: Day tools rows', () => {
-  // RE-POINTED (D231, batch 3): "Nutrition targets" left Day tools. The same
-  // cross-tab door is the calorie card's target (DiaryScreen.batch3Nutrition
-  // .test.js), so the sheet no longer offers it.
-  test('"Nutrition targets" is no longer a Day tools row', async () => {
-    const nav = makeNav();
-    const tree = await mountDiary(nav);
-    await act(async () => { dayToolsPress(tree)[0].props.onLongPress(); });
-    expect(byLabelStart(tree, 'Nutrition targets. ')).toHaveLength(0);
-    expect(byLabelStart(tree, 'Trends. ')).toHaveLength(0);
-    expect(byLabelStart(tree, 'Meals. ')).toHaveLength(1);
-    expect(byLabelStart(tree, 'Copy from another day. ')).toHaveLength(1);
-  });
-
+describe('D230 R11: the words of the add-a-meal control', () => {
   test('"Add meal" reads "Add another meal"', async () => {
     const tree = await mountDiary();
     expect(textOf(tree)).toContain('Add another meal');
@@ -528,22 +511,23 @@ describe('D230 R2: one amber on a populated Diary, the scan button', () => {
   });
 });
 
-describe('D230 R4 and R16: the chips are the house Chip at 48 dp', () => {
+// RE-ANCHORED (founder ruling, 26 Dec 2026): the usual foods and yesterday's meal are quiet full-width lines, not boxed chips.
+describe('D230 R16: the one-tap lines are at least the kit\'s touch height', () => {
   // The suggestion chip (peri-workout slots only) is pinned at the
   // component in MealSection.houseParts.test.js.
-  test('the usual and "Yesterday\'s <meal>" chips reach a 48 dp minimum height', async () => {
+  test('the usual and "Copy yesterday\'s <meal>" lines reach the minimum height', async () => {
     dayWith({ today: [], yesterday: [entry({ id: 'y1', entry_date: YESTERDAY, meal_slot: 'meal_2' })] });
     mockGetSlotRecents.mockImplementation((userId, slotKey) => Promise.resolve(
       slotKey === 'meal_1' ? [{ food_ref: 'global:oats', last_quantity_g: 60, log_count: 9 }] : [],
     ));
     const tree = await mountDiary();
-    const chips = tree.root.findAllByType(Chip);
-    // Oats on Meal 1, "Yesterday's Meal 2" on Meal 2.
-    expect(chips.length).toBeGreaterThanOrEqual(2);
-    expect(chips.map((c) => c.props.label)).toEqual(expect.arrayContaining(['Porridge oats · 60 g', "Yesterday's Meal 2"]));
-    chips.forEach((c) => {
-      const pressable = c.findByType(PressableCard);
-      expect(flattenStyle(pressable.props.style).minHeight).toBeGreaterThanOrEqual(touchTarget.minimum);
+    const text = textOf(tree).replace(/\u00a0/g, ' ');
+    expect(text).toContain('Porridge oats · 60 g');
+    expect(text).toContain("Copy yesterday's Meal 2");
+    const lines = tree.root.findAllByType(PressableCard).filter((c) => ['Log Porridge oats, 60 grams', "Yesterday's Meal 2, copy 1 food into Meal 2"].includes(c.props.accessibilityLabel));
+    expect(lines).toHaveLength(2);
+    lines.forEach((c) => {
+      expect(flattenStyle(c.props.style).minHeight).toBeGreaterThanOrEqual(touchTarget.minimum);
       expect(c.props.accessibilityRole).toBe('button');
     });
     expect(touchTarget.minimum).toBe(48);

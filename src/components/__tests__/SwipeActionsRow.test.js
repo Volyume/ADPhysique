@@ -161,3 +161,11 @@ describe('SwipeActionsRow', () => {
     expect(Haptics.impactAsync).not.toHaveBeenCalled();
   });
 });
+
+test('keepContent holds the row\'s own content still while the panel slides in, so the name stays readable', () => {
+  const tree = render(<SwipeActionsRow keepContent actions={[{ key: 'delete', label: 'Delete food', destructive: true, onPress: () => {} }]}><Text>row</Text></SwipeActionsRow>);
+  const interpolate = jest.fn(() => 'held');
+  act(() => { create(swipeables(tree)[0].props.renderRightActions({}, { interpolate, addListener: () => 1, removeListener: () => {} })); });
+  expect(interpolate).toHaveBeenCalledWith({ inputRange: [-80, 0], outputRange: [80, 0], extrapolate: 'clamp' });
+  expect(tree.root.findAll((n) => JSON.stringify(n.props?.style ?? null)?.includes('"translateX":"held"')).length).toBeGreaterThan(0);
+});

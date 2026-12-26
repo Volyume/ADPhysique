@@ -121,7 +121,6 @@ jest.mock('../../lib/database', () => ({
 import DiaryScreen from '../DiaryScreen';
 import useAppStore from '../../store/useAppStore';
 import { isoDate, shiftDate } from '../../lib/food/diaryDates';
-import { setMealLabelOverrides } from '../../lib/food/mealSlots';
 
 const TODAY = isoDate(new Date());
 const YESTERDAY = shiftDate(TODAY, -1);
@@ -167,7 +166,6 @@ async function mountDiary(nav = makeNav()) {
 beforeEach(async () => {
   jest.clearAllMocks();
   await AsyncStorage.clear();
-  setMealLabelOverrides({});
   mockGetFoodEntriesForDay.mockImplementation(() => Promise.resolve([]));
   mockGetSlotRecents.mockImplementation(() => Promise.resolve([]));
   mockGetNutritionTargets.mockResolvedValue(targets);
@@ -297,13 +295,13 @@ describe('N7 (round 2): a day that is not today at 2.0x', () => {
   // "Day tools" link) at every text size, so the pager row keeps its three parts only.
   // RE-POINTED (design audit 2026-12-19, #14): "Day tools" is the Meals heading's link once the meals are on the page,
   // so the row under the pager carries the Today jump alone; the pager row still keeps its three parts only.
-  test('at normal text the Today jump sits on the row under the pager, and Day tools is the Meals heading link', async () => {
+  // RE-ANCHORED (founder ruling, 26 Dec 2026): there is no Day tools link any more.
+  test('at normal text the Today jump sits on the row under the pager, and nothing else does', async () => {
     const tree = await mountYesterdayAt(1.0);
     const host = hostByLabelStart(tree, 'Jump to today');
     const prev = hostByLabelStart(tree, 'Previous day');
     const hostParent = (n) => chain(n).slice(1).find((x) => typeof x.type === 'string');
     expect(hostParent(host)).not.toBe(hostParent(prev));
-    const tools = hostByLabelStart(tree, 'Day tools');
-    expect(hostParent(tools)).not.toBe(hostParent(host));
+    expect(tree.root.findAll((n) => String(n.props?.accessibilityLabel ?? '').startsWith('Day tools'))).toHaveLength(0);
   });
 });

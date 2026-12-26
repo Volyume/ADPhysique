@@ -12,15 +12,13 @@ describe('share copy polish', () => {
     const analytics = readProgressRows();
     const bodyMetrics = read('BodyMetricsScreen.js');
     const yearOfLifts = read('YearOfLiftsScreen.js');
-    const subscriptionPolicy = read('SubscriptionPolicyScreen.js');
     const workoutSummary = read('WorkoutSummaryScreen.js');
-    const combined = `${analytics}\n${bodyMetrics}\n${yearOfLifts}\n${subscriptionPolicy}\n${workoutSummary}`;
+    const combined = `${analytics}\n${bodyMetrics}\n${yearOfLifts}\n${workoutSummary}`;
 
     expect(combined).toContain('Create share image');
     // RE-POINTED (LOC-868): the summary's footer action reads "Share workout" (the approved frame),
     // with the same spoken label; it always opens the normal share screen.
     expect(workoutSummary).toContain('accessibilityLabel="Share workout"');
-    expect(combined).toContain('shareable review of your training year');
     expect(combined).toContain('accessibilityLabel="Previous slide"');
     expect(combined).toContain('accessibilityLabel="Next slide"');
     expect(combined).not.toContain('accessibilityLabel="Make a card"');
@@ -88,9 +86,8 @@ describe('share copy polish', () => {
     expect(analytics).not.toMatch(/seeAll:\s*\{/);
   });
 
-  test('entry and purchase trust links use contained neutral chrome', () => {
+  test('entry and credits trust links use contained neutral chrome', () => {
     const welcome = read('WelcomeScreen.js');
-    const upgrade = read('ProUpgradeScreen.js');
     const credits = read('CreditsScreen.js');
 
     // Founder spec 2026-09-04 (D145): Welcome's sign-in is a TEXT action, not a
@@ -101,22 +98,6 @@ describe('share copy polish', () => {
     expect(welcome).toMatch(/<Button\s+variant="tertiary"[\s\S]{0,200}Already have an account\? Sign in/);
     expect(welcome).not.toMatch(/signInLink|TouchableOpacity/);
     expect(welcome).not.toContain("textDecorationLine: 'underline'");
-
-    expect(upgrade).toContain('title="Skip for now"');
-    expect(upgrade).toContain('variant="outline"');
-    // Founder ruling 2026-08-06 (design audit addendum 2): the restore and
-    // policy links became the shared <Button variant="outline"> - which IS
-    // the contained neutral chrome this test pins. Same rule, enforced
-    // through the variant choice instead of byte-pinned local pill styles.
-    expect(upgrade).toMatch(/variant="outline"[\s\S]{0,300}accessibilityLabel="Restore purchases"/);
-    // Re-anchored under C7: the button still uses the contained neutral
-    // outline chrome, but its accessibility label now names what it
-    // actually opens (a feature-downgrade explainer). "Subscription
-    // terms" moved to the real Terms of use link added beside it.
-    expect(upgrade).toMatch(/variant="outline"[\s\S]{0,300}accessibilityLabel="What stays if you switch back to Free later"/);
-    expect(upgrade).toMatch(/accessibilityLabel="Terms of use"/);
-    expect(upgrade).not.toContain('secondaryLinkText');
-    expect(upgrade).not.toContain("textDecorationLine: 'underline'");
 
     // RE-PINNED 19 Dec 2026 (design round 2, R1): the three source links on Credits are each the last row of their card as a
     // NavRow (neutral, a 48 dp row of its own), no longer outlined TouchableOpacity buttons inside it. Same rule: three
@@ -130,11 +111,5 @@ describe('share copy polish', () => {
     expect(credits).not.toMatch(/link: \{[\s\S]*color: colors\.primary/);
     expect(credits).not.toContain("textDecorationLine: 'underline'");
 
-    // C3 (D71), 2026-07-11: the PaywallScreen legal-row assertions were retired
-    // with the screen (orphaned duplicate upgrade surface, deleted). Their
-    // intent -- legal/trust links render through contained neutral chrome, not
-    // underlined text -- remains pinned for the live surfaces above (Welcome,
-    // ProUpgrade, Credits). ProUpgrade's own restore/policy chrome is contained
-    // (styles.restoreLink / styles.policyLink), not underlined.
   });
 });

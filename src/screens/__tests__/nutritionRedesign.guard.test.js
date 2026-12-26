@@ -92,7 +92,7 @@ describe('items 24 and 25: one offline design, one meal naming, one modal', () =
     // Re-pinned 2026-12-20: usability round one (N-002): the name is the header control's label, not words in the title.
     expect(SEARCH).toMatch(/<Type role="label" tone="ink">\{slotName\(mealSlot\)\}<\/Type>/);
     expect(SEARCH).toMatch(/`Adding to \$\{slotName\(mealSlot\)\}\. Change meal`/);
-    expect(SEARCH).toMatch(/const slotName = useCallback\(\(key\) => mealSlotLabel\(foldedMealSlot\(key, prefMeals\)\)/);
+    expect(SEARCH).toMatch(/const slotName = useCallback\(\(key\) => mealName\(foldedMealSlot\(key, prefMeals\)\)/);
     expect(SEARCH).not.toMatch(/Add to Meal \d/);
     expect(SEARCH).not.toMatch(/Add to Lunch/);
   });

@@ -102,7 +102,8 @@ describe('FoodDetailSheet with fixedMacros (item 3)', () => {
 
   test('a four-figure energy is grouped as the synced block on the diary groups it', () => {
     const { tree } = renderSheet({ food: standIn('Cronometer'), initialQuantityG: 0, fixedMacros: { ...fixed, kcal: 1781 } });
-    expect(textOf(tree)).toContain('1,781\u00a0kcal');
+    // RE-POINTED (26 Dec 2026): the figures card draws the grouped energy and its unit as two pieces.
+    expect(textOf(tree)).toContain('"1,781"');
   });
 
   test('a note edit saves with quantityG undefined and no amount warning', async () => {

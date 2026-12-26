@@ -16,6 +16,8 @@
  * element and read ListHeaderComponent straight off the captured props,
  * exactly the pattern MyMealsScreen.test.js uses.
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+jest.mock('../../lib/food/diaryGrouping', () => ({ ...jest.requireActual('../../lib/food/diaryGrouping'), isDiaryGrouped: () => true }));
 import { create, act } from 'react-test-renderer';
 
 // Telemetry is not under test here; its own storage use must not count as
@@ -108,6 +110,7 @@ jest.mock('../../lib/food/db', () => ({
     food_ref: r, name: 'Chicken breast', kcal_100g: 165,
     protein_100g: 31, carbs_100g: 0, fat_100g: 3.6,
   }])))),
+  getLastLoggedQuantities: jest.fn(async () => new Map()),
   getSlotRecentQuantities: jest.fn(() => Promise.resolve(new Map())),
 }));
 jest.mock('../../lib/database', () => ({ getNutritionTargets: jest.fn(() => Promise.resolve(null)) }));
@@ -168,7 +171,8 @@ describe('FoodSearchScreen repeat-row confirmation', () => {
     await flush();
 
     // LOC-882 D4: the meals-per-day preference is read on every open (the meal name folds like the diary's); no hint key is.
-    expect(mockGetItem.mock.calls.map((c) => c[0])).toEqual(['@volyume_meals_per_day']);
+    // RE-ANCHORED (founder ruling 26 Dec 2026: flat diary by default, grouping optional): the grouping choice is read too.
+    expect(mockGetItem.mock.calls.map((c) => c[0])).toEqual(['@volyume_meals_per_day', '@volyume_diary_group_meals']);
     expect(capturedListProps).toBeTruthy();
     expect(capturedListProps.ListHeaderComponent).toBeUndefined();
   });

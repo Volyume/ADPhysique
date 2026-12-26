@@ -6,6 +6,12 @@
  * Driven against the real screen with its data boundary mocked.
  */
 import { create, act } from 'react-test-renderer';
+// The meals control shows only with the diary grouped by meal (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+let mockGrouped = true;
+jest.mock('../../lib/food/diaryGrouping', () => {
+  const actual = jest.requireActual('../../lib/food/diaryGrouping');
+  return { ...actual, isDiaryGrouped: () => mockGrouped };
+});
 jest.mock('../../store/useAppStore', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }) => children,
@@ -264,4 +270,18 @@ test('Hide numbers: the goals lose their percentages, and Recalculate writes the
     expect(off.saved).toHaveLength(1);
     expect(on.saved).toEqual(off.saved);
   } finally { store.userProfile = before; getNutritionTargets.mockResolvedValue(row); }
+});
+
+// Founder ruling 26 Dec 2026: the diary is one list unless it is grouped, so nothing here is said per meal until then.
+test('the "Per meal" figures and wording are there only while the diary is grouped by meal; the switch always is', async () => {
+  try {
+    mockGrouped = false;
+    const flat = text(await mount());
+    expect(flat).toContain('Group diary by meal');
+    expect(flat).not.toMatch(/per meal|per-meal|meals per day/i);
+  } finally { mockGrouped = true; }
+  const grouped = text(await mount());
+  expect(grouped).toContain('Per meal');
+  expect(grouped).toContain('protein per meal');
+  expect(grouped).toContain('Diary meals per day');
 });

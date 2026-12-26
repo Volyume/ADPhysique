@@ -161,7 +161,7 @@ describe('WORK 2: repeat logging and serving confirmation contracts', () => {
 
   test('serving memory is keyed by exact food_ref at the live picker', () => {
     expect(screen).toMatch(/getSlotRecentQuantities\(userId, mealSlot\)/);
-    expect(screen).toMatch(/slotPortions\.get\(picker\.food\.food_ref\)/);
+    expect(screen).toMatch(/usualGramsOf\(picker\?\.food\)/);
   });
 
   test('Recent, Frequent, Favourite, Custom and Recipe rows open a confirmation sheet, never auto-log', () => {
@@ -180,7 +180,7 @@ describe('WORK 2: repeat logging and serving confirmation contracts', () => {
     expect(meals).toMatch(/setOpened\(meal\)/);
     expect(meals).toMatch(/<SavedMealDetailSheet[\s\S]*visible=\{!!opened\}[\s\S]*onConfirm=\{confirmLog\}/);
     const sheet = source('src/components/food/SavedMealDetailSheet.js');
-    expect(sheet).toMatch(/title=\{`Add to \$\{mealLabel\}`\}[\s\S]*onPress=\{\(\) => onConfirm\?\.\(drafts\)\}/);
+    expect(sheet).toMatch(/title=\{addTitle\(mealLabel\)\}[\s\S]*onPress=\{\(\) => onConfirm\?\.\(drafts\)\}/);
   });
 
   test('diary usuals log the DISCLOSED remembered portion in one tap, with undo; hold still opens the picker (D138)', () => {

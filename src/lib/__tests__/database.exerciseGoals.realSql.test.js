@@ -1,3 +1,5 @@
+// 2026-12-26 (diary order): food_entries.sort_index was appended (a nullable column), so every offset from the head
+// below moved by one again (the same mechanical +1 re-anchor).
 /**
  * Lift targets restore (Sentry VOLYUME-3R, 2026-12-21).
  *
@@ -222,9 +224,10 @@ test('an upgraded database gains the two columns, keeps its rows and stamps them
     target_weight REAL NOT NULL, target_date INTEGER, created_at INTEGER NOT NULL,
     achieved_at INTEGER, UNIQUE(user_id, exercise_id))`);
   raw.exec('CREATE TABLE user_body_profile (id TEXT PRIMARY KEY)'); // the scoff_score_at step ALTERs this table
+  raw.exec('CREATE TABLE food_entries (id TEXT PRIMARY KEY)'); // the sort_index step ALTERs this table
   raw.exec("INSERT INTO exercise_goals VALUES ('g', 'u', 'e', 100, NULL, 5, 6)");
   raw.exec("INSERT INTO exercise_goals VALUES ('h', 'u', 'f', 80, NULL, 7, NULL)");
-  raw.exec(`PRAGMA user_version = ${dbm.CURRENT_SCHEMA_VERSION - 2}`);
+  raw.exec(`PRAGMA user_version = ${dbm.CURRENT_SCHEMA_VERSION - 3}`);
   await dbm.runMigrations({
     execAsync: async (sql) => raw.exec(sql),
     getAllAsync: async (sql, params = []) => raw.prepare(sql).all(...params),

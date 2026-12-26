@@ -46,7 +46,6 @@ const INTERNAL_LITERALS = {
   'screens/ProOnboardingScreen.js': ["'2-3'", "'4-5'"], // stored training-frequency bucket in daysToFreqBucket
   'lib/food/ocrParser.js': ['`\\\\b${keyword}\\\\b([^0-9\\\\n\\\\r]{0,30})(\\\\d{1,4}(?:\\\\.\\\\d{1,2})?)\\\\s*(kcal|kj|g|mg)?`'], // a regular expression source, not text
   'components/ScreenHeader.js': ['"m15 6-6 6 6 6"'], // the back chevron's SVG path data (main, after LOC-872 was built), not text
-  'components/CancelReasonSheet.js': ["'2-3 months'"], // dormant billing cancel survey: unregistered, never drawn; billing files are not edited for copy (CLAUDE.md billing rule)
 };
 // Exact match on the whole literal; never `includes`.
 const isInternal = (rel, literal) => Boolean(INTERNAL_FILES[rel]) || (INTERNAL_LITERALS[rel] || []).includes(literal);

@@ -119,8 +119,8 @@ const schemaOf = (raw) => raw.prepare("SELECT type, name, sql FROM sqlite_master
 const version = (raw) => raw.prepare('PRAGMA user_version').get().user_version;
 
 describe('S3 schema contract', () => {
-  test('head adds three local migrations (tracker sync tables, lift-target sync columns, scoff_score_at) beyond 4.2.0', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(SCHEMA_4_2_0 + 3);
+  test('head adds four local migrations (tracker sync tables, lift-target sync columns, scoff_score_at, food_entries.sort_index) beyond 4.2.0', () => {
+    expect(CURRENT_SCHEMA_VERSION).toBe(SCHEMA_4_2_0 + 4);
   });
 });
 

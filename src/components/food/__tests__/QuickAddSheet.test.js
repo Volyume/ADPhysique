@@ -1,3 +1,9 @@
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+let mockGrouped = true; // null: the real stored choice
+jest.mock('../../../lib/food/diaryGrouping', () => {
+  const actual = jest.requireActual('../../../lib/food/diaryGrouping');
+  return { ...actual, isDiaryGrouped: () => mockGrouped ?? actual.isDiaryGrouped() };
+});
 import { create, act } from 'react-test-renderer';
 
 const mockToastShow = jest.fn();
@@ -108,4 +114,16 @@ describe('QuickAddSheet failure sentence, heading and labels (D230)', () => {
     const headings = tree.root.findAll((n) => n.props?.accessibilityRole === 'header');
     expect(headings.map((n) => n.props.children)).toContain('Quick add');
   });
+});
+
+// Founder ruling 26 Dec 2026: flat diary by default, grouping optional.
+test('with the diary not grouped, the quick add names no meal and still saves the one it was given', async () => {
+  mockGrouped = false;
+  try {
+    const { tree, props } = render({ initialMealSlot: 'meal_3' });
+    expect(JSON.stringify(tree.toJSON())).not.toMatch(/Meal/);
+    setInput(tree, 'Energy in kcal', '300');
+    await press(tree, 'Add');
+    expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ kcal: 300, mealSlot: 'meal_3' }));
+  } finally { mockGrouped = true; }
 });

@@ -23,6 +23,8 @@
  * useAppStore, navigation/focus, AppAlert, and FlashList (captured so the
  * test can invoke a row's renderItem directly, exactly as a real tap would).
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+jest.mock('../../lib/food/diaryGrouping', () => ({ ...jest.requireActual('../../lib/food/diaryGrouping'), isDiaryGrouped: () => true }));
 import { create, act } from 'react-test-renderer';
 import fs from 'fs';
 import path from 'path';
@@ -227,7 +229,7 @@ describe('MyMealsScreen saved-meal sheet', () => {
     expect(text).toContain('200 g');
     expect(text).toContain('150 g');
     expect(text).toContain('330 kcal');
-    expect(text).toContain('Total: 525 kcal, 66.5 g protein, 42 g carbs, 7.5 g fat.');
+    expect(text).toContain('Total: 525 kcal, 67 g protein, 42 g carbs, 8 g fat.');
   });
 
   test('changed grams scale the macros and the foods are written as shown, in ONE call', async () => {
@@ -628,7 +630,7 @@ describe('B16: the empty saved-meals state offers to create one', () => {
     expect(empty.props.actionLabel).toBe('Create a saved meal');
     // RE-PINNED (lead review 2026-12-19): the bare "Back to diary" text is gone; the close cross does it.
     expect(empty.props.secondaryLabel).toBeUndefined();
-    expect(empty.props.text).toContain('Save as meal');
+    expect(empty.props.text).toContain('press and hold a food in your diary, choose the others, then tap “Save meal”');
   });
 
   test('the primary action opens the create sheet, empty, and writes nothing', async () => {

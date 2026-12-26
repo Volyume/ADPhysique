@@ -2,50 +2,37 @@ import { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Type from '../Type';
 import { redesignTokens } from '../../styles/theme';
+import useTheme from '../../hooks/useTheme';
 import useStackAtLargeText from '../../hooks/useStackAtLargeText';
-import Chip from '../Chip';
 import Button from '../Button';
+import Card from '../Card';
 import Press from '../Press';
 import Icon from '../Icon';
+import SwipeActionsRow from '../SwipeActionsRow';
 import { formatEnergy, formatNumber, energyUnitLabel, spokenEnergy } from '../../lib/format';
 import { getMealAdditionsForEntries, filterAdditionsForProfile, ADDITIONS_INTRO } from '../../lib/food/mealAdditions';
 import { foldedRowLabel } from '../../lib/food/mealSlots';
 import useAppStore from '../../store/useAppStore';
 import * as haptics from '../../lib/haptics';
-import { SwipeableEntryRow } from './EntryRow';
-import AnimatedRow from '../AnimatedRow';
-import { touchTarget } from '../../styles/layout';
-import { plural } from '../../lib/displayFormat';
+import FoodRows from './FoodRows';
+import { MealRule, SelectionBox, mealInset } from './EntryRow';
+import { formatGrams, plural } from '../../lib/displayFormat';
 import useHideNumbers from '../../hooks/useHideNumbers';
 
 const pv = redesignTokens;
 
-// One meal as a compact row of the approved Diary (LOC-865 piece 8, F-265;
-// `src/preview/b/nutrition/Diary.js` at tag loc742-samples): the meal name over
-// one detail line ("Includes Breakfast . 511 kcal . 25 g protein", the calories
-// AND protein subtotal a training user defends), "+ Add food" as a quiet text
-// action on the same row, the foods beneath as one-line rows, and ONE hairline
-// between meals. There is no grey card per meal and no full-width Add food
-// pill (the owner's build 11 screenshots, 06 and 07); an empty meal is its
-// name and its action on a single row.
+// One meal, one card (founder, 26 Dec 2026: "alignments all shit, it's just data dumped in a box"). Every line in it shares
+// one left and one right edge (`mealInset`): the name with the meal's energy on the right, one line of macros under the
+// name, then a two-line row per food with its energy in the same right-hand column, then "Add food" and "Save as meal".
+// An empty meal is one slim row, its name and "Add", then a hairline and yesterday's meal and the usual foods as quiet
+// lines. A meal with food has none of those lines: it ends with "Add food" (founder ruling 26 Dec 2026, diary rebuild).
 //
-// D138 (diary as a daily workspace): an empty slot's chip row is now a
-// one-tap repeat surface. Each usual chip states the portion it will log
-// ("Porridge oats · 60 g") and logs it on tap (hold to change the portion);
-// where yesterday had food in this same slot, a "Yesterday's <meal>" chip
-// leads the row and copies that meal across. Both write paths are the
-// diary's own (logFoodEntry + an undo toast), never a silent shortcut.
+// Swiping a food, or the name of a meal that has food, reveals Delete (SwipeActionsRow, the row the logger's sets use).
+// Nothing around a swipe row animates its layout: a row that is itself being moved loses the finger.
 //
-// D230 (food level-up, rulings R1-R4, R15, R16): the card is the house
-// `Card`; the chips are the house `Chip` (role "button", an action, at the
-// 48 dp touch target, the glyph in the chip's own ink); "Add food" is the
-// house `Button`; the meal name is a heading; the subtotal reads
-// "420 kcal · 32 g protein". R1: the chips render on an empty DAY too, not
-// only once the day has an entry, so the first food of the day is one tap.
-// R3: the two standing lines that explained the chips are gone; the chip's
-// label states what it logs and its accessibility hint says how to change
-// the portion first.
-// D138 (one-tap usual): a usual chip now LOGS on tap, so it must disclose the
+// D138 / D230: each usual line states the portion it will log ("Porridge oats · 60 g") and logs it on tap (hold to
+// change the portion). Every write is the diary's own, with its Undo toast.
+// D138 (one-tap usual): a usual line LOGS on tap, so it must disclose the
 // portion it will write before the tap, not after. `pluralise` keeps a
 // household serving readable ("2 slices", "1 slice"); a label that already
 // ends in an s is left alone.
@@ -59,7 +46,7 @@ function pluralise(label, n) {
  * The portion a one-tap log of this usual would write, as the user reads it.
  * Household serving ("2 slices") when the food carries a named serving AND the
  * remembered grams divide cleanly to a half serving; otherwise grams. Returns
- * null when there is no remembered portion at all (the chip then falls back to
+ * null when there is no remembered portion at all (the line then falls back to
  * the edit path rather than guessing a weight).
  */
 export function usualPortion(food) {
@@ -121,19 +108,22 @@ export function plannedLine(plannedCount, foodCount) {
 
 export default function MealSection({
   slot, entries, onAdd, onEdit, onDelete,
-  // The first meal of the day draws no hairline above it (the page's own spacing does that).
-  first = false,
   usuals = null, onLogUsual, onEditUsual,
-  // D138: on an EMPTY slot where yesterday had food in the SAME slot, the
-  // first chip in the usuals row copies that meal across. Shape:
+  // D138: where yesterday had food in the SAME slot, the first quiet line
+  // copies that meal across. Shape:
   // { label: "Yesterday's Breakfast", count: 3 }; null when there is nothing
   // to copy.
   yesterdayCopy = null, onCopyYesterday,
   mealSuggestion = null, onLogMealSuggestion,
   selectionMode = false, selectedIds, onLongPressEntry, onToggleSelect,
-  // Usability round one (F2-6): opens this meal's menu ("Save as a meal", "Select foods"). Drawn only for a meal with
-  // 2 or more eaten foods, and never in selection mode.
-  onOpenMenu,
+  // While selecting, the meal's name takes all of its foods in, or out again.
+  onToggleSelectMeal, onReorder, scrollRef, scrollOffset, scrollEdges,
+  // Saves this meal's foods as a saved meal. Drawn only for a meal with 2 or more eaten foods, never in selection mode.
+  onSaveAsMeal,
+  // Deletes every food in this meal at once (the parent gives the one Undo that brings them all back).
+  onDeleteMeal,
+  // Takes away this empty meal. The parent passes it only for a meal the person added to the day themselves.
+  onRemoveMeal,
   readOnly = false,
   // Food audit item 1 ("mark planned meal eaten", one tap): confirms just
   // THIS slot's planned rows via mealPlanService's real intake write path
@@ -148,8 +138,9 @@ export default function MealSection({
   figuresWithheld = false,
 }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
-  // One look for every meal: the name and "Add food" share a line, and only at large text does the button drop under the name.
+  // Only at large text does the energy drop under the meal's name.
   const stackHeader = useStackAtLargeText();
+  const t = useTheme();
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
   const hasEntries = entries.length > 0;
   // Food Diary audit 2026-10-16, item 3 (data wrong): planned is not eaten.
@@ -159,31 +150,21 @@ export default function MealSection({
   const eatenEntries = entries.filter((e) => !e.is_planned);
   const slotKcal = Math.round(eatenEntries.reduce((a, e) => a + (e.kcal ?? 0), 0));
   const slotProtein = Math.round(eatenEntries.reduce((a, e) => a + (e.protein_g ?? 0), 0));
+  const slotCarbs = Math.round(eatenEntries.reduce((a, e) => a + (e.carbs_g ?? 0), 0));
+  const slotFat = Math.round(eatenEntries.reduce((a, e) => a + (e.fat_g ?? 0), 0));
   // Planned-but-unconfirmed rows in THIS meal (is_planned=1, staged by the
   // meal plan). MacroRings already shows the day-wide planned/eaten split
   // (the faded arc); this is the per-meal signal that drives the one-tap
   // confirm button below, no colour or score attached to it.
   const plannedCount = entries.reduce((n, e) => n + (e.is_planned ? 1 : 0), 0);
   const showMarkEaten = plannedCount > 0 && !selectionMode && typeof onConfirmPlanned === 'function';
-  // GAP #5: one-tap "usuals". Only on an empty slot (a slot with food doesn't
-  // need the prompt) and never in selection mode (the card is a target then).
-  // E10 read-only lapse views: never in read-only either, logging a usual is
-  // a write.
-  // Usability round one (F2-2, N-005, 2026-12-20): a STARTED meal keeps up to 2 usual chips (the second item of a
-  // usual breakfast is still one tap), and never one for a food already in that meal today (planned or eaten); an
-  // empty meal keeps up to 3 as before.
-  const inMeal = new Set(entries.map((e) => e.food_ref));
-  const usualsShown = !Array.isArray(usuals) ? []
-    : hasEntries ? usuals.filter((f) => !inMeal.has(f.food_ref)).slice(0, 2) : usuals.slice(0, 3);
-  const showUsuals = !selectionMode && !readOnly && usualsShown.length > 0;
-  // D138: the copy-yesterday chip lives in the same row and under the same
-  // conditions (empty slot, writable, not a selection target), so the row can
-  // appear for it alone on a slot with no recents yet.
-  // LOC-1024 (F-279): the chip is no longer tied to an empty meal. The Diary passes `yesterdayCopy` only while
-  // yesterday's same meal has a food today's does not, so it stays on a meal that has some of those foods and
-  // goes when none are left to copy.
-  const showYesterdayCopy = !selectionMode && !readOnly
-    && !!yesterdayCopy && typeof onCopyYesterday === 'function';
+  // GAP #5: one-tap "usuals" and D138's copy-yesterday line. Founder ruling 26 Dec 2026, diary rebuild: both show ONLY in
+  // a meal with no food (this replaces F2-2 / N-005 and LOC-1024, which kept them on a started meal). Never in selection
+  // mode (the card is a target then), and never in read-only (E10: logging is a write).
+  const offersShown = !hasEntries && !selectionMode && !readOnly;
+  const usualsShown = Array.isArray(usuals) ? usuals.slice(0, 3) : [];
+  const showUsuals = offersShown && usualsShown.length > 0;
+  const showYesterdayCopy = offersShown && !!yesterdayCopy && typeof onCopyYesterday === 'function';
   const showUsualsRow = showUsuals || showYesterdayCopy;
   // Founder must-fix #6 phase 2: a genuine curated-meal suggestion for an
   // empty pre/post-workout slot (mealSuggestion is only ever populated for
@@ -191,7 +172,7 @@ export default function MealSection({
   // both exist, so a user's own established habit is offered before a
   // generic library pick; the suggestion only shows once usuals have
   // nothing to offer.
-  const showMealSuggestion = !hasEntries && !selectionMode && !readOnly && !showUsualsRow && !!mealSuggestion;
+  const showMealSuggestion = offersShown && !showUsualsRow && !!mealSuggestion;
   const showActionHub = !selectionMode && !readOnly;
   // Season to taste (founder 2026-07-01): once a curated / meal-plan meal is on
   // the day, carry its free additions into the diary too. Only shows when the
@@ -217,149 +198,114 @@ export default function MealSection({
       : null;
     return filteredSeasonAdds && filteredSeasonAdds.length ? filteredSeasonAdds : null;
   }, [selectionMode, entries, excludeTags]);
-  // Item 22 (view only): rows stored under an old meal name (Breakfast,
-  // Lunch, Dinner) are drawn in this numbered card. Own rows come first, then
-  // each old-named group in a stable order; the old names are named once, as
-  // a sub-line under the card title. The stored meal_slot never changes.
-  const { rows, oldNames } = useMemo(() => {
-    const tagged = entries.map((entry, i) => ({
-      entry, i, oldName: foldedRowLabel(entry.meal_slot, slot.key, slot.label),
-    }));
-    tagged.sort((a, b) => (a.oldName ? 1 : 0) - (b.oldName ? 1 : 0)
-      || (a.oldName && b.oldName && a.oldName !== b.oldName
-        ? String(a.entry.meal_slot).localeCompare(String(b.entry.meal_slot)) : 0)
-      || a.i - b.i);
-    const names = [];
-    for (const r of tagged) if (r.oldName && !names.includes(r.oldName)) names.push(r.oldName);
-    return { rows: tagged.map((r) => r.entry), oldNames: names };
-  }, [entries, slot.key, slot.label]);
-  const subtotalText = eatenEntries.length > 0 && !figuresWithheld && !hidden
-    // Design audit 2026-12-19 (#19): "g protein" is held together, so at 360 the line never leaves "protein" alone.
-    ? `${formatEnergy(slotKcal, energyUnit)} ${energyUnitLabel(energyUnit)} \u00b7 ${formatNumber(slotProtein)} g\u00a0protein`
-    : null;
-  // Design audit r8 V-051: the totals lead and "Includes ..." trails, on one line that truncates the tail, so the header never wraps.
-  const detailLine = [subtotalText, oldNames.length ? `Includes ${oldNames.join(' and ')}` : null].filter(Boolean).join(' \u00b7 ');
+  // Item 22 (view only): a row stored under an old meal name (Breakfast, Lunch, Dinner) is drawn in this numbered card, in
+  // its place in the meal's order; the old names are said once, under the card title. The stored meal_slot never changes.
+  const oldNames = useMemo(() => [...new Set(
+    entries.map((entry) => foldedRowLabel(entry.meal_slot, slot.key, slot.label)).filter(Boolean),
+  )], [entries, slot.key, slot.label]);
+  // Every total here is withheld on the same rule: the wider safety chain, or numbers hidden.
+  const showTotals = eatenEntries.length > 0 && !figuresWithheld && !hidden;
+  const canSwipe = !selectionMode && !readOnly;
+  const canDeleteMeal = hasEntries && typeof onDeleteMeal === 'function';
+  const canRemoveMeal = !hasEntries && typeof onRemoveMeal === 'function';
+  const swipeActions = canDeleteMeal
+    ? [{ key: 'deleteMeal', label: `Delete all foods in ${slot.label}`, shortLabel: 'Delete', icon: 'trash-outline', destructive: true, onPress: onDeleteMeal }]
+    : canRemoveMeal
+      ? [{ key: 'removeMeal', label: `Remove ${slot.label}`, shortLabel: 'Delete', icon: 'trash-outline', destructive: true, onPress: onRemoveMeal }]
+      : [];
+  const inset = mealInset();
+  const selectsMeal = selectionMode && hasEntries && typeof onToggleSelectMeal === 'function';
+  const mealSelected = selectsMeal && entries.every((e) => selectedIds?.has(e.id));
+  const Header = selectsMeal ? Press : View;
+  const headerPress = selectsMeal ? {
+    label: `All of ${slot.label}, ${entries.length} ${plural(entries.length, 'food')}. ${mealSelected ? 'Selected' : 'Not selected'}. Tap to toggle.`,
+    onPress: () => { haptics.selection(); onToggleSelectMeal(entries); },
+    testID: `meal-select-${slot.key}`,
+  } : null;
+  const quietLine = ({ key, icon, text, ...press }) => (
+    <Press key={key} style={[styles.quietLine, inset]} {...press}>
+      <Icon name={icon} role="inline" color={pv.color.muted} />
+      <Type role="body" tone="muted" numberOfLines={2} style={styles.quietText}>{text}</Type>
+    </Press>
+  );
   return (
-    <View style={[styles.meal, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: pv.color.lineInPanel }]}>
-      <View style={[styles.header, !stackHeader && styles.headerOneLine]}>
-        {/* D230 R16: the meal name is a heading, so the screen-reader
-            heading rotor walks the Diary meal by meal. */}
-        <View style={styles.titleBlock}>
-          <Type role="label" accessibilityRole="header">{slot.label}</Type>
-          {detailLine ? (
-            // Design round 4 (2026-12-20, Z-014): the totals are one line and "Includes ..." is its own line under them
-            // (it was the tail of the same line, cut to "Includes..." at 360). Read as one sentence.
-            <View
-              accessible
-              style={styles.detailBlock}
-              accessibilityLabel={`${oldNames.length ? `Includes ${oldNames.join(' and ')}. ` : ''}${subtotalText ? `${spokenEnergy(slotKcal, energyUnit)}, ${formatNumber(slotProtein)} ${plural(slotProtein, 'gram')} of protein` : ''}`.trim()}
-            >
-              {subtotalText ? <Type role="detail" tone="muted" numberOfLines={1} style={styles.detail}>{subtotalText}</Type> : null}
-              {oldNames.length ? <Type role="detail" tone="muted" style={styles.detail}>{`Includes ${oldNames.join(' and ')}`}</Type> : null}
+    <Card padding="none" style={styles.card}>
+      <SwipeActionsRow actions={swipeActions} enabled={canSwipe} haptic={false} keepContent rowBackground={t.colors.surface}>
+        {(swipe) => (
+          <Header style={[styles.header, inset, stackHeader && styles.headerWrap]} {...headerPress}>
+            {selectsMeal ? <SelectionBox selected={mealSelected} /> : null}
+            <View style={styles.titleBlock}>
+              <View style={[styles.titleLine, stackHeader && styles.titleLineStacked]}>
+                {/* D230 R16: the meal name is a heading, so the screen-reader heading rotor walks the Diary meal by
+                    meal. It also carries the swipe's action, for a person who cannot swipe. */}
+                <Type
+                  role="value"
+                  accessibilityRole="header"
+                  style={styles.title}
+                  accessibilityActions={canSwipe && swipeActions.length ? swipe.accessibilityActions : undefined}
+                  onAccessibilityAction={canSwipe && swipeActions.length ? swipe.onAccessibilityAction : undefined}
+                >
+                  {slot.label}
+                </Type>
+                {showTotals ? (
+                  <Type
+                    role="value"
+                    style={styles.figure}
+                    accessibilityLabel={`${spokenEnergy(slotKcal, energyUnit)}, ${formatNumber(slotProtein)} ${plural(slotProtein, 'gram')} of protein`}
+                  >
+                    {`${formatEnergy(slotKcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}
+                  </Type>
+                ) : null}
+              </View>
+              {showTotals ? (
+                <Type
+                  role="detail"
+                  tone="muted"
+                  style={styles.macros}
+                  // The protein is said with the energy, so this line says the other two.
+                  accessibilityLabel={`${formatNumber(slotCarbs)} ${plural(slotCarbs, 'gram')} of carbs, ${formatNumber(slotFat)} ${plural(slotFat, 'gram')} of fat`}
+                >
+                  {`P\u00a0${formatGrams(formatNumber(slotProtein))} \u00b7 C\u00a0${formatGrams(formatNumber(slotCarbs))} \u00b7 F\u00a0${formatGrams(formatNumber(slotFat))}`}
+                </Type>
+              ) : null}
+              {oldNames.length ? <Type role="detail" tone="muted" style={styles.macros}>{`Includes ${oldNames.join(' and ')}`}</Type> : null}
             </View>
-          ) : null}
-        </View>
-        {/* E10 read-only lapse views: no add affordances on a view-only diary.
-            "Add food" is a quiet text action beside the meal name (F-265), and
-            is TAP #1 of the pinned three-tap log
-            (DiaryScreen.foodLogTapCount.guard.test.js). */}
-        {showActionHub ? (
-          <View style={styles.headerActions}>
-            {typeof onOpenMenu === 'function' && eatenEntries.length >= 2 ? (
-              <Press
-                onPress={() => { haptics.selection(); onOpenMenu(); }}
-                visual={24}
-                label={`More actions for ${slot.label}`}
-                testID={`meal-menu-${slot.key}`}
-              >
-                <Icon name="ellipsis-horizontal" role="control" color={pv.color.muted} />
-              </Press>
+            {/* E10 read-only lapse views: no add affordances on a view-only diary. "Add" is TAP #1 of the pinned
+                three-tap log (DiaryScreen.foodLogTapCount.guard.test.js); a meal with food has it on its last line. */}
+            {showActionHub && !hasEntries ? (
+              <Button
+                variant="tertiary"
+                size="sm"
+                fullWidth={false}
+                title="Add"
+                icon="add"
+                onPress={() => { haptics.selection(); onAdd?.(); }}
+                accessibilityLabel={`Add food to ${slot.label}`}
+                style={styles.addFood}
+              />
             ) : null}
-          <Button
-            variant="tertiary"
-            size="sm"
-            fullWidth={false}
-            title="Add"
-            icon="add"
-            onPress={() => { haptics.selection(); onAdd?.(); }}
-            accessibilityLabel={`Add food to ${slot.label}`}
-            style={styles.addFood}
-          />
-          </View>
-        ) : null}
-      </View>
-      {showMealSuggestion ? (
-        <View style={styles.usuals}>
-          <Chip
-            label={mealSuggestion.name ?? 'Meal'}
-            icon="add"
-            onPress={() => onLogMealSuggestion?.(mealSuggestion)}
-            accessibilityRole="button"
-            accessibilityLabel={`Add ${mealSuggestion.name ?? 'meal'} to ${slot.label}`}
-            numberOfLines={1}
-            style={styles.usualChip}
-            labelStyle={styles.usualChipText}
-          />
-        </View>
-      ) : null}
-      {showUsualsRow ? (
-        <View style={styles.usuals}>
-          {showYesterdayCopy ? (
-            <Chip
-              label={yesterdayCopy.label}
-              icon="copy-outline"
-              onPress={() => onCopyYesterday?.()}
-              accessibilityRole="button"
-              accessibilityLabel={
-                `${yesterdayCopy.label}, copy ${yesterdayCopy.count} `
-                + `${plural(yesterdayCopy.count, 'entry', 'entries')} into ${slot.label}`
-              }
-              numberOfLines={1}
-              style={styles.usualChip}
-              labelStyle={styles.usualChipText}
-            />
-          ) : null}
-          {showUsuals ? usualsShown.map((food) => (
-            // D138: one tap LOGS the remembered portion (the label states it);
-            // a hold opens the search/detail path to change the portion first.
-            <Chip
-              key={food.food_ref}
-              label={usualChipLabel(food)}
-              icon="add"
-              onPress={() => onLogUsual?.(food)}
-              onLongPress={() => onEditUsual?.(food)}
-              accessibilityRole="button"
-              accessibilityLabel={usualChipAccessibilityLabel(food, slot.label)}
-              accessibilityHint="Hold to change the portion first"
-              numberOfLines={1}
-              style={styles.usualChip}
-              labelStyle={styles.usualChipText}
-            />
-          )) : null}
-        </View>
-      ) : null}
-      {/* D2: rows animate in/out and siblings glide into freed space, so a
-          delete or add is no longer a jump-cut. Keys are entry ids (stable),
-          which AnimatedRow requires. A tap on a row opens its sheet, so the
-          old decorative chevron lane (L05-D1/D6) is gone: the approved row is
-          one line and the whole row is the control. */}
-      {rows.map((e) => (
-        <AnimatedRow key={e.id}>
-          <SwipeableEntryRow
-            entry={e}
-            onEdit={() => onEdit(e)}
-            onDelete={onDelete}
-            selectionMode={selectionMode}
-            selected={!!selectedIds?.has(e.id)}
-            onLongPress={() => onLongPressEntry?.(e)}
-            onToggleSelect={() => onToggleSelect?.(e)}
-            readOnly={readOnly}
-            figuresWithheld={figuresWithheld}
-          />
-        </AnimatedRow>
-      ))}
+          </Header>
+        )}
+      </SwipeActionsRow>
+      <FoodRows
+        rows={entries}
+        ruleAbove
+        onEdit={onEdit}
+        onDelete={onDelete}
+        selectionMode={selectionMode}
+        selectedIds={selectedIds}
+        onLongPressEntry={onLongPressEntry}
+        onToggleSelect={onToggleSelect}
+        onReorder={onReorder}
+        scrollRef={scrollRef}
+        scrollOffset={scrollOffset}
+        scrollEdges={scrollEdges}
+        readOnly={readOnly}
+        figuresWithheld={figuresWithheld}
+      />
+      {(hasEntries && (seasonAdds || showMarkEaten || showActionHub)) || showUsualsRow || showMealSuggestion ? <MealRule /> : null}
       {seasonAdds ? (
-        <Type role="detail" tone="muted" style={styles.season}>
+        <Type role="detail" tone="muted" style={[styles.season, inset]}>
           {/* Founder 2026-07-09: the label reads as a pick-any invitation
               (ADDITIONS_INTRO, src/lib/food/mealAdditions.js), not a checklist. */}
           {`${ADDITIONS_INTRO} ${seasonAdds.map((a) => a.name).join(', ')}.`}
@@ -369,7 +315,7 @@ export default function MealSection({
           (is_planned=1); one tap here confirms THIS meal eaten. Staging only,
           never automatic: nothing here runs without this explicit tap. */}
       {showMarkEaten ? (
-        <View style={styles.plannedRow}>
+        <View style={[styles.plannedRow, inset]}>
           <Type role="detail" tone="muted" style={styles.plannedText}>{plannedLine(plannedCount, entries.length)}</Type>
           {/* D230 R15: one wording, the same as the day's banner. */}
           <Button
@@ -383,37 +329,83 @@ export default function MealSection({
           />
         </View>
       ) : null}
-    </View>
+      {showMealSuggestion ? quietLine({
+        icon: 'add',
+        text: mealSuggestion.name ?? 'Meal',
+        onPress: () => onLogMealSuggestion?.(mealSuggestion),
+        label: `Add ${mealSuggestion.name ?? 'meal'} to ${slot.label}`,
+      }) : null}
+      {showYesterdayCopy ? quietLine({
+        icon: 'copy-outline',
+        // "Yesterday's Meal 3" reads as the action it is.
+        text: `Copy ${yesterdayCopy.label.charAt(0).toLowerCase()}${yesterdayCopy.label.slice(1)}`,
+        onPress: () => onCopyYesterday?.(),
+        label: `${yesterdayCopy.label}, copy ${yesterdayCopy.count} ${plural(yesterdayCopy.count, 'food')} into ${slot.label}`,
+      }) : null}
+      {/* D138: one tap LOGS the remembered portion (the line states it); a hold opens the search/detail path to change
+          the portion first. */}
+      {showUsuals ? usualsShown.map((food) => quietLine({
+        key: food.food_ref,
+        icon: 'add',
+        text: usualChipLabel(food),
+        onPress: () => onLogUsual?.(food),
+        onLongPress: () => onEditUsual?.(food),
+        label: usualChipAccessibilityLabel(food, slot.label),
+        accessibilityHint: 'Hold to change the portion first',
+      })) : null}
+      {showActionHub && hasEntries ? (
+        <View style={[styles.footer, inset]}>
+          <Button
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            title="Add food"
+            icon="add"
+            onPress={() => { haptics.selection(); onAdd?.(); }}
+            accessibilityLabel={`Add food to ${slot.label}`}
+          />
+          {typeof onSaveAsMeal === 'function' && eatenEntries.length >= 2 ? (
+            <Button
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              title="Save as meal"
+              onPress={() => { haptics.selection(); onSaveAsMeal(); }}
+              accessibilityLabel={`Save ${slot.label} as a meal`}
+              testID={`meal-save-${slot.key}`}
+            />
+          ) : null}
+        </View>
+      ) : null}
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  meal: { paddingVertical: pv.space.xs },
-  // Food Diary audit 2026-10-16, item 13: at the largest text size the name
-  // and the action wrap instead of running into each other.
-  header: {
-    flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center',
-    columnGap: pv.space.md, minHeight: pv.hit.min,
-  },
-  headerOneLine: { flexWrap: 'nowrap' },
-  titleBlock: { flexShrink: 1, minWidth: 0, paddingVertical: pv.space.sm },
-  // Tabular figures for the meal's kcal and protein totals (D230 4.3, pinned by numerals.p107.guard.test.js).
-  detailBlock: { marginTop: pv.space.xs / 2 },
-  detail: { fontVariant: ['tabular-nums'] },
-  // Design audit 2026-12-19 (#18): "+ Add" ends on the visible edge of the food rows' chevrons (the chevron glyph's
-  // stroke stops 9/24 of its box short of the box's right side), not 6 px past it.
-  headerActions: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, columnGap: pv.space.md },
-  addFood: { flexShrink: 0, minHeight: pv.hit.min, marginRight: Math.round((pv.iconRole.inline * 9) / 24) },
-  // One-tap "usuals" chips: a quiet wrap of the foods most logged into this
-  // slot, between the header and the foods. Each is the house Chip at the
-  // platform touch target (D230 R4, R16).
-  usuals: { flexDirection: 'row', flexWrap: 'wrap', gap: pv.space.sm, paddingBottom: pv.space.sm },
-  usualChip: { minHeight: touchTarget.minimum, maxWidth: '100%' },
-  // Layout only: a long food name ellipsises inside the chip rather than pushing it past the page.
-  usualChipText: { flexShrink: 1 },
-  season: { paddingVertical: pv.space.sm },
+  // The card clips its rows, so a swiped row and its Delete stay inside the rounded corners.
+  card: { overflow: 'hidden' },
+  // At least the row height a Delete needs to be drawn whole.
+  header: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.md, minHeight: pv.hit.min + pv.space.xs },
+  // Food Diary audit 2026-10-16, item 13: at the largest text size the name and the action wrap.
+  headerWrap: { flexWrap: 'wrap' },
+  titleBlock: { flex: 1, minWidth: 0, paddingVertical: pv.space.md },
+  titleLine: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', columnGap: pv.space.md },
+  titleLineStacked: { flexDirection: 'column', alignItems: 'flex-start' },
+  title: { flexShrink: 1 },
+  // Tabular figures for the meal's energy and macros (D230 4.3, pinned by numerals.p107.guard.test.js).
+  figure: { flexShrink: 0, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  macros: { marginTop: pv.space.xxs, fontVariant: ['tabular-nums'] },
+  // The kit button hugs its label at the top of its row (`alignSelf: flex-start`); stretched, it is the whole height of
+  // the header and its label sits level with the meal's name.
+  addFood: { flexShrink: 0, alignSelf: 'stretch' },
+  // One tap, one line: yesterday's meal, a usual food, a suggestion. A full-width row, not a boxed chip, one row high like
+  // the "Add food" line (a long name may wrap to a second line, so the portion is never cut off).
+  quietLine: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.sm, minHeight: pv.hit.min, paddingVertical: pv.space.xs },
+  quietText: { flex: 1 },
+  season: { paddingVertical: pv.space.md },
   // Per-meal "mark eaten" (food audit item 1): a quiet caption and one text action, no colour judgement.
-  plannedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: pv.space.sm },
+  plannedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: pv.space.sm, minHeight: pv.hit.min, paddingVertical: pv.space.sm },
   plannedText: { flex: 1 },
   markEaten: { flexShrink: 0 },
+  footer: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.md, minHeight: pv.hit.min },
 });

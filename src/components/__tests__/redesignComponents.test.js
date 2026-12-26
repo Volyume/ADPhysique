@@ -257,6 +257,25 @@ describe('SegmentedControl: a visible selected state (item 49)', () => {
     for (const n of textNodes(r)) expect(n.props.maxFontSizeMultiplier).toBe(fontScaleCaps.chrome); // re-pinned 2026-12-20 (round 4, Q-007), was numeral 1.15
   });
 
+  // founder verdict 26 Dec 2026: the unseen guide is marked by a dot, not an outline
+  test('tabs: a marked segment draws one amber dot and no outline; the others and an unmarked row draw neither', () => {
+    const tabs = [{ label: 'Guide', value: 'guide' }, { label: 'History', value: 'history' }];
+    const draw = (options) => render(<SegmentedControl options={options} value="history" onChange={() => {}} variant="tabs" />);
+    const marked = draw([{ ...tabs[0], marked: true }, tabs[1]]);
+    const plain = draw(tabs);
+    const marks = hosts(marked, (n) => n.props.testID === 'segment-marker');
+    expect(marks).toHaveLength(1);
+    const dots = marks[0].findAll((n) => typeof n.type === 'string' && flat(n).backgroundColor === dt.color.amber);
+    expect(dots).toHaveLength(1);
+    expect(flat(dots[0])).toMatchObject({ width: 8, height: 8 });
+    expect(flat(marks[0]).position).toBe('absolute');
+    expect(hosts(plain, (n) => n.props.testID === 'segment-marker')).toHaveLength(0);
+    for (const tree of [marked, plain]) {
+      expect(hosts(tree, (n) => [dt.color.amber, dt.color.amberGraphic].includes(flat(n).borderColor))).toHaveLength(0);
+      expect(hosts(tree, (n) => n.props.testID === 'segment-underline')).toHaveLength(1);
+    }
+  });
+
   test.each(['chips', 'tabs'])('%s: choosing a segment reports its value; it is not a progress bar', (variant) => {
     const onChange = jest.fn();
     const r = render(<SegmentedControl options={OPTIONS} value={4} onChange={onChange} variant={variant} />);

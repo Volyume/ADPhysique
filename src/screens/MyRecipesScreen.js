@@ -70,13 +70,14 @@ import {
 } from '../lib/food/curatedMealActions';
 import { doNotSuggestRefs } from '../lib/food/mealPlanService';
 import { splitRecipeNotes } from '../lib/food/recipeMethod';
-import { formatGrams } from '../lib/displayFormat';
+import { formatGrams, plural } from '../lib/displayFormat';
 import { resolveFoodRef } from '../lib/food/sources/localCache';
 import useAppStore from '../store/useAppStore';
 import { confirmItemsBeforeLogging, allergenTagsOf } from '../lib/food/allergenGuard';
 import { useShallow } from 'zustand/react/shallow';
 import { logError } from '../lib/errorLog';
-import { mealSlotLabel } from '../lib/food/mealSlots';
+import useDiaryGrouping from '../hooks/useDiaryGrouping';
+import { addTitle, addedMessage } from '../lib/food/diaryGrouping';
 import { closeAfterAdding } from '../navigation/closeAfterAdding';
 import { isValidEntryGrams, MAX_ENTRY_GRAMS } from '../lib/food/servingEntry';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
@@ -97,6 +98,7 @@ export default function MyRecipesScreen({ navigation, route }) {
   const userProfile = useAppStore((s) => s.userProfile);
   const userId = user?.id;
   const toast = useToast();
+  const { mealName } = useDiaryGrouping(); // null while the diary is one list
   // Live theme (src/hooks/useTheme.js) for the page colour, and the page's own side
   // padding (the shared token: 24, or 16 at 360 wide and under).
   const t = useTheme();
@@ -300,7 +302,8 @@ export default function MyRecipesScreen({ navigation, route }) {
       if (id) {
         // The house undo toast (R12). The toast provider is app-level, so it
         // survives the goBack below; Undo deletes the one row this log wrote.
-        toast.show(`${recipe.name ?? 'Recipe'} added to ${mealSlotLabel(mealSlot)}.`, {
+        toast.show(addedMessage(recipe.name ?? 'Recipe', mealName(mealSlot),
+          unit === 'grams' ? `${Math.round(gramsNum)} g` : `${servings} ${plural(servings, 'serving')}`), {
           variant: 'undo',
           action: { label: 'Undo', onPress: () => undoRecipeLog(id) },
         });
@@ -395,7 +398,7 @@ export default function MyRecipesScreen({ navigation, route }) {
       const ids = await logCuratedMealEntries(userId, meal.id, { mealSlot, entryDate, factor });
       if (!ids.length) throw new Error('meal has nothing to log');
       setIdea(null);
-      toast.show(`${meal.name} added to ${mealSlotLabel(mealSlot)}.`, {
+      toast.show(addedMessage(meal.name, mealName(mealSlot)), {
         variant: 'undo',
         action: { label: 'Undo', onPress: () => undoIdeaLog(ids) },
       });
@@ -728,7 +731,7 @@ export default function MyRecipesScreen({ navigation, route }) {
           </>
         )}
         <Button
-          title={`Add to ${mealSlotLabel(mealSlot)}`}
+          title={addTitle(mealName(mealSlot))}
           onPress={confirmLog}
           loading={!!loggingId}
           disabled={!canLog}
@@ -752,7 +755,7 @@ export default function MyRecipesScreen({ navigation, route }) {
         logging={ideaLogging}
         saving={ideaSaving}
         energyUnit={energyUnit}
-        mealLabel={mealSlotLabel(mealSlot)}
+        mealLabel={mealName(mealSlot)}
         onLog={logIdea}
         onSave={saveIdea}
         onClose={() => setIdea(null)}

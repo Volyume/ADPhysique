@@ -11,6 +11,7 @@ import { energyUnitLabel, formatEnergy } from '../../lib/format';
 import { scaleMacros } from '../../lib/food/macros';
 import { describePortion } from '../../lib/food/foodLine';
 import { plural } from '../../lib/displayFormat';
+import { toMeal } from '../../lib/food/diaryGrouping';
 import useHideNumbers from '../../hooks/useHideNumbers';
 import { shown } from '../../lib/hideNumbers';
 
@@ -24,7 +25,7 @@ import { shown } from '../../lib/hideNumbers';
  *
  * Props:
  *   visible     show / hide
- *   mealName    the meal being logged to, for the button ("Breakfast")
+ *   mealName    the meal being logged to, for the button ("Breakfast"); null while the diary is one list
  *   items       [{ key, part, food|null, grams, basis }]
  *   energyUnit  'kcal' | 'kj' display unit
  *   adding      true while the write runs (the button waits)
@@ -42,7 +43,7 @@ export default function FoodLineReviewSheet({
   const hidden = useHideNumbers();
   const matched = items.filter((it) => it.food);
   const skipped = items.length - matched.length;
-  const addLabel = `Add ${matched.length} ${plural(matched.length, 'food')} to ${mealName}`;
+  const addLabel = `Add ${matched.length} ${plural(matched.length, 'food')}${toMeal(mealName)}`;
 
   return (
     <BottomSheet visible={visible} onClose={onClose} scroll accessibilityLabel="Check these before adding">

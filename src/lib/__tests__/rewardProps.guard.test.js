@@ -32,7 +32,7 @@ const FROZEN = {
   gold: ['components/Card.js', 'components/PRCelebration.js', 'components/Sparkline.js', 'components/VolyumeChart.js'],
   celebrationEmber: ['components/PRCelebration.js'],
   celebrationViolet: ['components/PRCelebration.js'],
-  glow: ['screens/ProUpgradeScreen.js'],
+  glow: [], // its one reader, the upgrade screen, was deleted on the founder's instruction, 26 Dec 2026
 };
 const READ = {
   gold: /\.gold\b/,

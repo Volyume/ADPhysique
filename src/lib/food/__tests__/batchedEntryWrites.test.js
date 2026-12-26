@@ -368,6 +368,30 @@ describe('logFoodEntries: the same validation as a single write, row for row (FO
   });
 });
 
+// Review of 26 Dec 2026: what a copy stored must read back as the same food as its source, or a second press doubles it.
+describe('copyKeyOf: a row and its own stored copy are the same food', () => {
+  test('quick adds, an imported row and a tracker no longer followed: the second pass finds nothing left to copy', async () => {
+    const u = freshUser();
+    const quick = (over) => row({ entryDate: D_MAR, mealSlot: 'meal_1', foodRef: 'quick:adhoc', quantityG: 0, ...over });
+    await food.logFoodEntries(u, [
+      quick({ note: 'Coffee', kcal: 40.5 }), quick({ note: 'Coffee', kcal: 90 }), quick({ kcal: 40.5 }),
+      quick({ note: 'Old lunch', kcal: 512.25, foodRef: 'quick:import' }),
+      quick({ note: 'Meal', kcal: 500, foodRef: 'quick:sync:mfp' }), quick({ note: 'Lasagne', kcal: 620, foodRef: 'quick:sync:mfp' }),
+      row({ entryDate: D_MAR, mealSlot: 'meal_1', foodRef: 'global:oats' }),
+    ]);
+    const source = await food.getFoodEntriesForDay(u, D_MAR);
+    expect(new Set(source.map(bulk.copyKeyOf)).size).toBe(7);
+    const missing = async () => {
+      const have = bulk.loggedCopyKeys(await food.getFoodEntriesForDay(u, D_APR));
+      return source.filter((e) => !have.has(`${e.meal_slot}|${bulk.copyKeyOf(e)}`));
+    };
+    expect(await missing()).toHaveLength(7);
+    await bulk.copyEntriesToDate(u, await missing(), D_APR);
+    expect((await food.getFoodEntriesForDay(u, D_APR)).filter((e) => e.food_ref.startsWith('quick:sync:'))).toEqual([]);
+    expect(await missing()).toEqual([]);
+  });
+});
+
 describe('copy: a plan is never copied (R9)', () => {
   test('a day holding a planned row copies the eaten rows only; no planned row, and no actual made from it', async () => {
     const u = freshUser();
@@ -401,7 +425,7 @@ describe('copy: a plan is never copied (R9)', () => {
     mockState.transactions = 0;
     mockScheduleSync.mockClear();
     const result = await bulk.copyEntriesToDate(u, await food.getFoodEntriesForDay(u, D_MAR), D_APR);
-    expect(result).toEqual({ ids: [], skipped: 0 });
+    expect(result).toEqual({ ids: [], skipped: 0, copied: [] });
     expect(mockState.transactions).toBe(0);
     expect(mockScheduleSync).not.toHaveBeenCalled();
     expect(entriesOf(u, D_APR)).toHaveLength(0);
@@ -575,7 +599,7 @@ describe('copy: a source row that can never be logged is left out, never blockin
     mockState.statements.length = 0;
     mockScheduleSync.mockClear();
     const result = await bulk.copyEntriesToDate(u, await food.getFoodEntriesForDay(u, D_MAR), D_APR);
-    expect(result).toEqual({ ids: [], skipped: 3 });
+    expect(result).toEqual({ ids: [], skipped: 3, copied: [] });
     expect(mockState.transactions).toBe(0);
     expect(countStatements(/INSERT INTO food_entries/)).toBe(0);
     expect(mockScheduleSync).not.toHaveBeenCalled();
@@ -609,31 +633,23 @@ describe('copy: a source row that can never be logged is left out, never blockin
   });
 });
 
-describe('the day reads in the order it was eaten (R9)', () => {
-  test('within a meal: eaten_at ascending, untimed rows last, then write order', async () => {
+// RE-POINTED (founder ruling 26 Dec 2026: "Time is irrelevant", the order is the one added or left in; it was eaten order, R9).
+describe('the day reads in the order its foods were added', () => {
+  test('within a meal: added order, whatever time each was eaten', async () => {
     const u = freshUser();
     const at = (h, m) => new Date(2026, 3, 2, h, m).getTime();
-    // Written deliberately out of eaten order.
     await food.logFoodEntries(u, [
-      row({ mealSlot: 'meal_1', foodRef: 'global:late', eatenAt: at(9, 40) }),
-      row({ mealSlot: 'meal_1', foodRef: 'global:untimed-first' }),
-      row({ mealSlot: 'meal_1', foodRef: 'global:early', eatenAt: at(7, 55) }),
-      row({ mealSlot: 'meal_1', foodRef: 'global:untimed-second' }),
-      row({ mealSlot: 'meal_1', foodRef: 'global:tie-a', eatenAt: at(8, 30) }),
-      row({ mealSlot: 'meal_1', foodRef: 'global:tie-b', eatenAt: at(8, 30) }),
       row({ mealSlot: 'meal_2', foodRef: 'global:lunch', eatenAt: at(12, 0) }),
+      row({ mealSlot: 'meal_1', foodRef: 'global:late', eatenAt: at(9, 40) }),
+      row({ mealSlot: 'meal_1', foodRef: 'global:untimed' }),
+      row({ mealSlot: 'meal_1', foodRef: 'global:early', eatenAt: at(7, 55) }),
     ]);
-    raw.prepare("UPDATE food_entries SET eaten_at = NULL WHERE user_id = ? AND food_ref LIKE 'global:untimed-%'").run(u);
-
+    raw.prepare("UPDATE food_entries SET eaten_at = NULL WHERE user_id = ? AND food_ref = 'global:untimed'").run(u);
     const day = await food.getFoodEntriesForDay(u, D_APR);
-    expect(day.map((r) => r.food_ref)).toEqual([
-      'global:early', 'global:tie-a', 'global:tie-b', 'global:late',
-      'global:untimed-first', 'global:untimed-second',
-      'global:lunch',
-    ]);
+    expect(day.map((r) => r.food_ref)).toEqual(['global:late', 'global:untimed', 'global:early', 'global:lunch']);
   });
 
-  test('a copied meal reads in the order it was eaten, whatever order it was written in', async () => {
+  test('a copied meal keeps the order of the day it came from, and each food its time', async () => {
     const u = freshUser();
     const at = (h, m) => new Date(2026, 2, 10, h, m).getTime();
     await food.logFoodEntries(u, [
@@ -642,12 +658,11 @@ describe('the day reads in the order it was eaten (R9)', () => {
       row({ entryDate: D_MAR, mealSlot: 'meal_2', foodRef: 'global:starter', eatenAt: at(12, 50) }),
     ]);
     const source = await food.getFoodEntriesForDay(u, D_MAR);
-    expect(source.map((r) => r.food_ref)).toEqual(['global:starter', 'global:main', 'global:dessert']);
-    await bulk.copyEntriesToDate(u, source, D_APR);
+    await bulk.copyEntriesToDate(u, [...source].reverse(), D_APR);
     const copied = await food.getFoodEntriesForDay(u, D_APR);
-    expect(copied.map((r) => r.food_ref)).toEqual(['global:starter', 'global:main', 'global:dessert']);
+    expect(copied.map((r) => r.food_ref)).toEqual(['global:dessert', 'global:main', 'global:starter']);
     expect(copied.map((r) => [new Date(r.eaten_at).getHours(), new Date(r.eaten_at).getMinutes()]))
-      .toEqual([[12, 50], [13, 5], [13, 40]]);
+      .toEqual([[13, 40], [13, 5], [12, 50]]);
   });
 });
 
@@ -677,14 +692,14 @@ describe('logFoodEntries options for a write that is not a meal logged now (the 
     expect(allEntries(u)[0].eaten_at).toBeGreaterThanOrEqual(before);
   });
 
-  test('an untimed row reads after the timed rows of its meal, shows in no clock window, and copies like any untimed row', async () => {
+  test('an untimed row keeps the place it was added in, shows in no clock window, and copies like any untimed row', async () => {
     const u = freshUser();
     await food.logFoodEntries(u, [
       row({ mealSlot: 'meal_1', foodRef: 'global:untimed', eatenAt: null }),
       row({ mealSlot: 'meal_1', foodRef: 'global:timed', eatenAt: at(9, 0) }),
     ], { keepUntimed: true });
     const day = await food.getFoodEntriesForDay(u, D_APR);
-    expect(day.map((r) => r.food_ref)).toEqual(['global:timed', 'global:untimed']);
+    expect(day.map((r) => r.food_ref)).toEqual(['global:untimed', 'global:timed']);
     const window = await food.getEntriesForClockWindow(u, { fromDate: D_APR, toDate: D_APR });
     expect(window.map((r) => r.food_ref)).toEqual(['global:timed']);
     // A copy follows the existing convention for a source with no time
@@ -692,8 +707,8 @@ describe('logFoodEntries options for a write that is not a meal logged now (the 
     const before = Date.now();
     await bulk.copyEntriesToDate(u, day, D_APR2);
     const copied = await food.getFoodEntriesForDay(u, D_APR2);
-    expect(copied.map((r) => r.food_ref)).toEqual(['global:timed', 'global:untimed']);
-    expect(copied[1].eaten_at).toBeGreaterThanOrEqual(before);
+    expect(copied.map((r) => r.food_ref)).toEqual(['global:untimed', 'global:timed']);
+    expect(copied[0].eaten_at).toBeGreaterThanOrEqual(before);
   });
 
   test('telemetry: false sends no per-row food_logged and no first_food_logged; the write and its housekeeping are unchanged', async () => {

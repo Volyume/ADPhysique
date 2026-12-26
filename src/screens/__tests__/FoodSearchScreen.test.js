@@ -11,6 +11,8 @@
  * (captured so the test can call their onSave directly, exactly as a real
  * "Add to diary" / "Save" tap would).
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+jest.mock('../../lib/food/diaryGrouping', () => ({ ...jest.requireActual('../../lib/food/diaryGrouping'), isDiaryGrouped: () => true }));
 const fs = require('fs');
 const path = require('path');
 
@@ -97,6 +99,7 @@ jest.mock('../../lib/food/db', () => ({
   applySavedMealToDiary: jest.fn(),
   upsertSlotRecent: jest.fn(() => Promise.resolve()),
   getSlotRecents: jest.fn(() => Promise.resolve([])),
+  getLastLoggedQuantities: jest.fn(() => Promise.resolve(new Map())),
   resolveSlotRecentRef: jest.fn(() => Promise.resolve(null)),
 }));
 jest.mock('../../lib/database', () => ({ getNutritionTargets: jest.fn(() => Promise.resolve(null)) }));
@@ -174,24 +177,7 @@ function treeHasText(tree, value) {
   )).length > 0;
 }
 
-describe('FoodSearchScreen selected plate sheet accessibility', () => {
-  test('uses shared BottomSheet chrome with a labelled header', () => {
-    expect(SCREEN_SOURCE).toMatch(/import BottomSheet from '\.\.\/components\/BottomSheet';/);
-    expect(SCREEN_SOURCE).toMatch(/<BottomSheet[\s\S]*visible=\{showPlate\}[\s\S]*accessibilityLabel="Selected foods"/);
-    expect(SCREEN_SOURCE).toMatch(/accessibilityRole="header"[\s\S]*Selected foods \(\{plate\.length\}\)/);
-    expect(SCREEN_SOURCE).not.toMatch(/<Modal visible=\{showPlate\}/);
-    // The blanket "no useSafeAreaInsets anywhere in this file" ban dates from
-    // when the plate sheet was a raw Modal doing its own manual inset maths;
-    // that anti-pattern is what the two guards above and below rule out. The
-    // design-usability sweep (batch 1, lane-03) legitimately reintroduced
-    // useSafeAreaInsets for a DIFFERENT, unrelated purpose: this screen is a
-    // root-stack modal outside the tab navigator, so it must pad its own
-    // sticky plateBar footer for the bottom system inset. The plate SHEET
-    // itself still takes its chrome entirely from shared BottomSheet, which
-    // is what this test actually pins.
-    expect(SCREEN_SOURCE).not.toMatch(/plateModalBackdrop/);
-  });
-
+describe('FoodSearchScreen: the header and the doors', () => {
   test('keeps extra food actions in the Custom tab, not as a header icon pile', () => {
     expect(SCREEN_SOURCE).toMatch(/key: 'cta-scan-barcode'/);
     // RE-POINTED (LOC-865, F-270): Quick add calories left the "More" tab for its own door under
@@ -206,15 +192,12 @@ describe('FoodSearchScreen selected plate sheet accessibility', () => {
     expect(SCREEN_SOURCE).not.toMatch(/styles\.headerActions/);
   });
 
-  test('keeps the plate log button slot-neutral on screen', () => {
+  test('the header says what the screen is for; no staged plate is left', () => {
     // Batch 1 lane-03 moved the top header onto the shared ModalHeader
     // component (was a bespoke <View style={styles.header}> with its own
     // styles.headerTitle Text).
     // REVERSED BY RULING (D230 R5, food level-up 2026-10-16): the header now
-    // says where the add is logging, "Add to <meal name>" through
-    // mealSlotLabel, so a renamed meal shows its own name. The plate bar's
-    // visible button stays slot-neutral ("Log N"); its accessibility label
-    // names the meal, as before.
+    // says where the add is logging.
     // Fresh-eyes review 2026-10-16: in pick mode nothing is logged from here,
     // so the header reads "Choose a food" there and names the meal otherwise.
     // Re-pinned 2026-12-20: usability round one (N-002): the meal is no longer words in the title; it is the header's
@@ -223,13 +206,9 @@ describe('FoodSearchScreen selected plate sheet accessibility', () => {
     expect(SCREEN_SOURCE).toMatch(/testID="food-search-meal-control"/);
     expect(SCREEN_SOURCE).not.toMatch(/headerSubtitle/);
     expect(SCREEN_SOURCE).not.toMatch(/>to \{slotName\(mealSlot\)\}/);
-    // RE-POINTED (LOC-865): the plate's buttons are the shared Button with no local button or
-    // text styles (the sweep forbids them), so the old textStyle pin is replaced by the pin that
-    // the button is the shared Button carrying the meal-naming accessibility label.
-    expect(SCREEN_SOURCE).toMatch(/title="Log selected"[\s\S]{0,220}accessibilityLabel=\{`Log \$\{plate\.length\} to \$\{slotName\(mealSlot\)\}`\}/);
+    // CHANGED BEHAVIOUR (founder ruling 26 Dec 2026): "+" logs at once, so there is no plate bar, plate sheet or "Log selected".
+    expect(SCREEN_SOURCE).not.toMatch(/styles\.plate|showPlate|Log selected/);
     expect(SCREEN_SOURCE).not.toMatch(/textStyle=/);
-    expect(SCREEN_SOURCE).toMatch(/accessibilityLabel=\{`Log \$\{plate\.length\} to \$\{slotName\(mealSlot\)\}`\}/);
-    expect(SCREEN_SOURCE).not.toMatch(/<Text style=\{styles\.plateLogText\}>Log \{plate\.length\} to \{mealSlotLabel\(mealSlot\)\}<\/Text>/);
   });
 
   test('does not duplicate the custom-food CTA while already on the custom tab', () => {
@@ -238,10 +217,10 @@ describe('FoodSearchScreen selected plate sheet accessibility', () => {
     expect(SCREEN_SOURCE).toMatch(/activeTab !== 'custom' && query\.trim\(\)\.length >= 2 && results\.length > 0/);
   });
 
-  test('the no-target suggested state can open Nutrition Targets across tabs', () => {
-    expect(SCREEN_SOURCE).toMatch(/import \{ navigateCrossTab \} from '\.\.\/navigation\/navigateCrossTab';/);
+  // RE-ANCHORED (route; founder review 26 Dec 2026: Nutrition targets is in the Diary stack too, so the Nutrition tab stays lit).
+  test('the no-target suggested state can open Nutrition Targets', () => {
     expect(SCREEN_SOURCE).toMatch(/Set your targets first and Volyume can suggest meals that fit them\./);
-    expect(SCREEN_SOURCE).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'NutritionTargets', \{ returnToTab: 'DiaryTab' \}\)/);
+    expect(SCREEN_SOURCE).toMatch(/onAction=\{\(\) => navigation\.navigate\('NutritionTargets'\)\}/);
     // Batch 2 EmptyState adoption (2026-07-09): this block was a hand-rolled
     // emptyWrap/emptyActionText pair, now the shared EmptyState primitive.
     // old -> new: accessibilityLabel="Set nutrition targets" on a raw
@@ -309,7 +288,7 @@ describe('FoodSearchScreen confirmLog (A2)', () => {
       quantityG: 150,
     }));
     // Re-pinned 2026-10-16: the sheet add names the meal, as the plate does.
-    expect(mockToastShow).toHaveBeenCalledWith('Chicken breast added to Snacks.', expect.objectContaining({
+    expect(mockToastShow).toHaveBeenCalledWith('Chicken breast, 150 g added to Snacks.', expect.objectContaining({
       variant: 'undo',
       action: expect.objectContaining({ label: 'Undo', onPress: expect.any(Function) }),
     }));

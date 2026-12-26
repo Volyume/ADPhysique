@@ -78,9 +78,11 @@ describe('applyFoodEntryFromCloud', () => {
     expect(params[15]).toBeNull(); // deleted_at
     expect(params[16]).toBe(params[14]); // created_at
     expect(params[17]).toBe(params[14]); // updated_at
-    // The column list and the parameter list agree in length (18).
-    expect(params).toHaveLength(18);
-    expect(writes[0].sql).toMatch(/weight_state, eaten_at, note, logged_at,\s+deleted_at, created_at, updated_at/);
+    // The column list and the parameter list agree in length (19): the last is the food's place in
+    // its day, which this cloud row does not carry (founder ruling 26 Dec 2026).
+    expect(params).toHaveLength(19);
+    expect(params[18]).toBeNull();
+    expect(writes[0].sql).toMatch(/weight_state, eaten_at, note, logged_at,\s+deleted_at, created_at, updated_at, sort_index/);
   });
 
   test('soft-delete tombstone surfaces as a non-null deleted_at', async () => {

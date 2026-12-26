@@ -250,14 +250,15 @@ function _insertDiaryRow(d, userId, id, entry, prepared, loggedAt, now) {
     `INSERT INTO food_entries (
       id, user_id, entry_date, meal_slot, food_ref, quantity_g,
       kcal, protein_g, carbs_g, fat_g, fibre_g, logged_at,
-      is_planned, weight_state, eaten_at, note, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      is_planned, weight_state, eaten_at, note, created_at, updated_at, sort_index
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id, userId, entry.entryDate, entry.mealSlot, entry.foodRef,
       entry.quantityG, entry.kcal, entry.proteinG,
       entry.carbsG, entry.fatG,
       entry.fibreG ?? null, loggedAt,
       prepared.isPlanned, prepared.weightState, prepared.eatenAt, prepared.note, now, now,
+      loggedAt, // its place in the day: last (diaryOrder.js)
     ]
   );
 }
@@ -814,18 +815,58 @@ export function restoreFoodEntries(userId, ids) {
   return _setEntriesDeleted(userId, ids, false);
 }
 
-// D230 R9: a meal reads in the order it was eaten. Within a meal: the time
-// eaten first (a row with no eaten_at, such as a bulk-confirmed plan row, is
-// last), then the order it was written. (eaten_at IS NULL) is the portable
-// "NULLS LAST".
+// A meal reads in the order its foods were added, or the order the person left
+// them in (founder ruling 26 Dec 2026, which replaces D230 R9's eaten order;
+// diaryOrder.js has the same rule for rows on screen). Rows synced together
+// share one logged_at, so among those with no saved place the eaten time, then
+// the created time, then the id decide. A saved place is never moved by a time.
 export async function getFoodEntriesForDay(userId, entryDate) {
   const d = await db();
   return d.getAllAsync(
     `SELECT * FROM food_entries
      WHERE user_id = ? AND entry_date = ? AND deleted_at IS NULL
-     ORDER BY meal_slot, (eaten_at IS NULL), eaten_at, logged_at`,
+     ORDER BY meal_slot, COALESCE(sort_index, logged_at), (sort_index IS NULL),
+       CASE WHEN sort_index IS NULL THEN (eaten_at IS NULL) END,
+       CASE WHEN sort_index IS NULL THEN eaten_at END,
+       CASE WHEN sort_index IS NULL THEN created_at END,
+       id`,
     [userId, entryDate]
   );
+}
+
+/** The entries with these ids as they are now, deleted ones included, so an Undo can see whether a row has changed since. */
+export async function getFoodEntriesByIds(userId, ids) {
+  const list = (ids ?? []).filter((id) => typeof id === 'string' && id);
+  if (!userId || list.length === 0) return [];
+  const d = await db();
+  const rows = [];
+  for (const id of list) {
+    // eslint-disable-next-line no-await-in-loop
+    const row = await d.getFirstAsync('SELECT * FROM food_entries WHERE id = ? AND user_id = ?', [id, userId]);
+    if (row) rows.push(row);
+  }
+  return rows;
+}
+
+/**
+ * Keep the order the person gave a day's foods. `changes` is diaryOrder.js orderChanges(). Only the place moves: no
+ * figure, no total, no meal and no time, so there is no rollup to rebuild. updated_at moves so the order syncs. All or none.
+ */
+export async function setFoodEntryOrder(userId, changes) {
+  const list = (changes ?? []).filter((c) => typeof c?.id === 'string' && c.id && Number.isSafeInteger(c.sortIndex));
+  if (!userId || list.length === 0) return;
+  const d = await db();
+  const now = Date.now();
+  await runInTransaction(d, async () => {
+    for (const { id, sortIndex } of list) {
+      // eslint-disable-next-line no-await-in-loop
+      await d.runAsync(
+        'UPDATE food_entries SET sort_index = ?, updated_at = ? WHERE id = ? AND user_id = ?',
+        [sortIndex, now, id, userId],
+      );
+    }
+  });
+  _scheduleSync();
 }
 
 /**
@@ -912,7 +953,8 @@ export async function confirmPlannedDay(userId, entryDate, mealSlot = null) {
   // server applies as a plain UPDATE, and it would never reach the cloud
   // (Wave 4 review, lead ruling 2026-10-16).
   const params = [now, eatenAt, now, now, userId, entryDate];
-  let sql = `UPDATE food_entries SET is_planned = 0, logged_at = ?, eaten_at = ?, created_at = ?, updated_at = ?
+  // logged_at moves, so a row without a saved place takes the place it had: eating a food never moves it in the list.
+  let sql = `UPDATE food_entries SET is_planned = 0, sort_index = COALESCE(sort_index, logged_at), logged_at = ?, eaten_at = ?, created_at = ?, updated_at = ?
      WHERE user_id = ? AND entry_date = ? AND is_planned = 1 AND deleted_at IS NULL`;
   if (mealSlot) { sql += ' AND meal_slot = ?'; params.push(mealSlot); }
   const res = await d.runAsync(sql, params);
@@ -948,8 +990,8 @@ export async function confirmPlannedEntry(userId, entryId) {
   );
   if (!existing) return 0;
   const res = await d.runAsync(
-    // created_at too, for the reason given in confirmPlannedDay.
-    `UPDATE food_entries SET is_planned = 0, logged_at = ?, eaten_at = ?, created_at = ?, updated_at = ?
+    // created_at too, and the place kept, for the reasons given in confirmPlannedDay.
+    `UPDATE food_entries SET is_planned = 0, sort_index = COALESCE(sort_index, logged_at), logged_at = ?, eaten_at = ?, created_at = ?, updated_at = ?
      WHERE id = ? AND user_id = ? AND is_planned = 1 AND deleted_at IS NULL`,
     [now, now, now, now, entryId, userId]
   );
@@ -961,6 +1003,49 @@ export async function confirmPlannedEntry(userId, entryId) {
   }
   _scheduleSync();
   return res?.changes ?? 0;
+}
+
+/**
+ * Undo confirmPlannedEntry: the food is planned again, in the same place. The confirmed row may already be in the cloud,
+ * and planned rows never are, so turning the flag back would let the next pull return it as eaten. The confirmed row is
+ * therefore deleted (the delete syncs) and the plan is written as a new, local row. Returns its id, or null when the
+ * entry has gone or was planned already.
+ */
+export async function unconfirmPlannedEntry(userId, entryId) {
+  const d = await db();
+  const now = Date.now();
+  const id = uid();
+  const row = await _inTx(d, async () => {
+    const r = await d.getFirstAsync(
+      'SELECT * FROM food_entries WHERE id = ? AND user_id = ? AND is_planned = 0 AND deleted_at IS NULL',
+      [entryId, userId],
+    );
+    if (!r) return null;
+    await d.runAsync(
+      'UPDATE food_entries SET deleted_at = ?, updated_at = ? WHERE id = ? AND user_id = ?',
+      [now, now, entryId, userId],
+    );
+    await d.runAsync(
+      `INSERT INTO food_entries (
+        id, user_id, entry_date, meal_slot, food_ref, quantity_g,
+        kcal, protein_g, carbs_g, fat_g, fibre_g, logged_at,
+        is_planned, weight_state, eaten_at, note, created_at, updated_at, sort_index
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, NULL, ?, ?, ?, ?)`,
+      [
+        id, userId, r.entry_date, r.meal_slot, r.food_ref, r.quantity_g,
+        r.kcal, r.protein_g, r.carbs_g, r.fat_g, r.fibre_g ?? null, r.logged_at,
+        r.weight_state, r.note ?? null, now, now, r.sort_index ?? r.logged_at,
+      ],
+    );
+    await recomputeRollup(userId, r.entry_date);
+    await _rebuildSlotRecentFromActuals(d, userId, r.meal_slot, r.food_ref);
+    return r;
+  });
+  if (!row) return null;
+  notifyDiaryChanges(userId, [row.entry_date]);
+  _recheckPlannedMealNudge(userId); // audit item 6
+  _scheduleSync();
+  return id;
 }
 
 /**
@@ -1265,6 +1350,40 @@ export async function getSlotRecentQuantities(userId, mealSlot) {
   return new Map((rows || [])
     .filter((r) => r?.food_ref && Number.isFinite(Number(r.last_quantity_g)))
     .map((r) => [r.food_ref, Number(r.last_quantity_g)]));
+}
+
+/**
+ * How much of each food the person logged last time, at any meal: a Map of food_ref -> grams on the food's own basis.
+ * Read from their own live entries, never a planned row, a quick add (a tracker's row is one) or a saved meal. The latest day
+ * wins, then the latest write in it, so food history imported today is not taken for the last thing eaten.
+ *
+ * A recipe is read from the per-meal memory instead: an edit that changes what a gram of the recipe is rescales that
+ * memory (rescaleRecipeRecents) and leaves the entries, which are history, as they were.
+ */
+export async function getLastLoggedQuantities(userId) {
+  if (!userId) return new Map();
+  const d = await db();
+  const rows = await d.getAllAsync(
+    `SELECT food_ref, quantity_g, weight_state,
+            MAX(entry_date || printf('%020d', logged_at)) AS latest
+     FROM food_entries
+     WHERE user_id = ? AND deleted_at IS NULL AND is_planned = 0 AND quantity_g > 0
+       AND food_ref NOT LIKE 'quick:%' AND food_ref NOT LIKE 'meal:%'
+       AND food_ref NOT LIKE 'recipe:%'
+     GROUP BY food_ref`,
+    [userId],
+  );
+  const recipes = await d.getAllAsync(
+    `SELECT food_ref, last_quantity_g, MAX(last_logged_at) AS latest
+     FROM food_slot_recents
+     WHERE user_id = ? AND food_ref LIKE 'recipe:%' AND last_quantity_g > 0
+     GROUP BY food_ref`,
+    [userId],
+  );
+  const out = new Map();
+  for (const r of rows || []) out.set(r.food_ref, nativeGramsForRef(r.food_ref, Number(r.quantity_g), r.weight_state));
+  for (const r of recipes || []) out.set(r.food_ref, Number(r.last_quantity_g));
+  return out;
 }
 
 // ─── custom_foods ────────────────────────────────────────────────────────
@@ -3178,7 +3297,14 @@ async function _localUpdatedMs(d, table, id, userId) {
 // changes, the day the row lands on AND the day it left when this device held
 // it on another one (a cross-device move), so the caller rebuilds both. The
 // return value stays the landing day, for the callers that read only that.
-export async function applyFoodEntryFromCloud(userId, row, affectedDays = null) {
+//
+// `pushedUpTo` (the push watermark, foodDomain): a row DELETED on this device
+// after it has a delete the cloud has not been told about yet, and that delete
+// stands. The cloud stamps updated_at with the moment a push ARRIVES, so a copy
+// undone while its own push was in flight (or on a phone whose clock is behind)
+// came back newer than its delete: the delete was overwritten, and the undone
+// food returned (walk of 26 Dec 2026). The delete goes up on the next push.
+export async function applyFoodEntryFromCloud(userId, row, affectedDays = null, { pushedUpTo = null } = {}) {
   const quick = typeof row?.food_ref === 'string' && row.food_ref.startsWith('quick:');
   const times = _cloudTimes(row ?? {});
   if (!isBoundedString(userId, 300) || !isBoundedString(row?.id, 300)
@@ -3225,9 +3351,11 @@ export async function applyFoodEntryFromCloud(userId, row, affectedDays = null) 
   // The row as this device holds it now (null when it is new here): its note
   // may have to stand, and its day is the one the move leaves.
   const local = await d.getFirstAsync(
-    'SELECT note, entry_date FROM food_entries WHERE id = ? AND user_id = ?',
+    'SELECT note, entry_date, sort_index, logged_at, deleted_at FROM food_entries WHERE id = ? AND user_id = ?',
     [row.id, userId],
   );
+  // The watermark is kept 1 ms under the newest row pushed (foodDomain D-M1).
+  if (local?.deleted_at != null && deletedAt == null && Number.isFinite(pushedUpTo) && localMs > pushedUpTo + 1) return null;
   // D230 R20: the cloud note is read ONLY while this build pushes notes
   // (FOOD_ENTRY_NOTE_PUSH). Once migrate_194 is applied, food_sync_pull's
   // to_jsonb(t) carries `note` on every row, NULL for every row this build
@@ -3244,17 +3372,22 @@ export async function applyFoodEntryFromCloud(userId, row, affectedDays = null) 
   } else {
     note = local?.note ?? null;
   }
+  // The food's place in its day. A cloud without the column (before migrate_219), or a row an older build wrote, says
+  // nothing about it, so the place this phone holds stands; logged_at below becomes the cloud's moment of first push,
+  // which would lose the order of foods pushed together.
+  const cloudPlace = row.sort_index == null ? NaN : Number(row.sort_index);
+  const sortIndex = Number.isSafeInteger(cloudPlace) ? cloudPlace : (local?.sort_index ?? local?.logged_at ?? null);
   await d.runAsync(
     `INSERT OR REPLACE INTO food_entries (
       id, user_id, entry_date, meal_slot, food_ref, quantity_g,
       kcal, protein_g, carbs_g, fat_g, fibre_g, weight_state, eaten_at, note, logged_at,
-      deleted_at, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      deleted_at, created_at, updated_at, sort_index
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       row.id, userId, entryDate, row.meal_slot, row.food_ref,
       row.quantity_g, row.kcal, row.protein_g, row.carbs_g, row.fat_g,
       row.fibre_g ?? null, _normaliseWeightState(row.weight_state), eatenAt, note, loggedAt,
-      deletedAt, createdAt, updatedAt,
+      deletedAt, createdAt, updatedAt, sortIndex,
     ]
   );
   if (affectedDays && typeof affectedDays.add === 'function') {

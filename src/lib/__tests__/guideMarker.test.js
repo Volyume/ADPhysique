@@ -1,5 +1,6 @@
 /**
- * The amber outline on Guide (owner, 24 Dec 2026: "The guide button should light up amber first time looked at per
+ * The not-opened-yet mark on Guide (founder verdict 26 Dec 2026: the unseen guide is marked by a dot, not an outline;
+ * owner, 24 Dec 2026: "The guide button should light up amber first time looked at per
  * exercise. It doesn't"): every exercise whose Guide was never opened is marked, whatever the phone's video list says.
  */
 jest.mock('@react-native-async-storage/async-storage', () => {

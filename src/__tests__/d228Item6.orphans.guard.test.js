@@ -94,13 +94,14 @@ describe('MealNames: deleted, with the meal-slot label layer left intact', () =>
     expect(stripComments(SETTINGS)).not.toMatch(/MealNames|Meal names/);
   });
 
-  test('lib/food/mealSlots.js still exports the label layer the food surfaces read', () => {
+  // RE-ANCHORED (founder ruling 26 Dec 2026: meal renaming removed): the standard name is the one name, so the rename layer and its boot loader are gone too.
+  test('lib/food/mealSlots.js still exports the one naming function the food surfaces read, and no rename layer', () => {
     const slots = read('lib/food/mealSlots.js');
-    for (const name of ['mealSlotLabel', 'getMealLabelOverrides', 'loadMealLabelOverrides', 'setMealLabel', 'defaultMealSlotLabel']) {
-      expect(slots).toMatch(new RegExp(`export (async )?function ${name}\\b`));
-    }
-    // The boot loader still runs, so any name saved before the row was removed still applies.
-    expect(fs.readFileSync(path.resolve(SRC, '..', 'App.js'), 'utf8')).toContain('loadMealLabelOverrides');
+    expect(slots).toMatch(/export function mealSlotLabel\b/);
+    expect(slots).not.toMatch(/setMealLabel|MealLabelOverrides/);
+    expect(fs.readFileSync(path.resolve(SRC, '..', 'App.js'), 'utf8')).not.toContain('MealLabelOverrides');
+    // The names saved before then, and their sync, are left alone.
+    expect(read('lib/sync.js')).toContain('/^@volyume_meal_labels$/');
   });
 });
 

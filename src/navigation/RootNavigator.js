@@ -218,15 +218,9 @@ const CommunityConversationScreen = lazyScreen(() => require('../screens/Communi
 const CommunityGroupChatScreen = lazyScreen(() => require('../screens/CommunityGroupChatScreen').default);
 const CommunityFollowersScreen = lazyScreen(() => require('../screens/CommunityFollowersScreen').default);
 const CommunityConnectionsScreen = lazyScreen(() => require('../screens/CommunityConnectionsScreen').default);
-// Dormant billing surfaces (founder decision: Volyume is fully free, no
-// Free/Pro split, no trial, no paywall). SubscriptionScreen, CascadeGateScreen,
-// ProUpgradeScreen and SubscriptionPolicyScreen remain on disk at
-// src/screens/{Subscription,CascadeGate,ProUpgrade,SubscriptionPolicy}Screen.js
-// but are no longer required/registered anywhere in this navigator, so they
-// are not lazyScreen-wrapped here either -- an unused lazyScreen const would
-// only be dead weight. Re-wire them (lazyScreen const + Stack.Screen
-// registration in the relevant stack(s)) only on a deliberate future
-// monetisation decision, never incidentally.
+// Billing screens (Volyume is fully free: no Free/Pro split, no trial, no
+// paywall). The subscription, subscription policy, trial gate and upgrade
+// screens were deleted on the founder's instruction, 26 Dec 2026.
 import { withScreenBoundaries } from '../components/ScreenBoundary';
 import VolyumeTabBar from '../components/VolyumeTabBar';
 // CP-7 (design-usability audit 2026-07-09, coverage-06-competitive-hps.md):
@@ -296,11 +290,8 @@ function _reconcilePaidEntitlement(userId = null) {
 
 // Formerly Pro-only screens. Founder decision (fully-free product, no
 // Free/Pro split, no trial, no paywall): every screen below was previously
-// wrapped in withProGuard / withReadOnlyProGuard from ../components/ProGate.
-// ProGate.js stays on disk as a DORMANT module (its exports are unused by
-// this file now) in case a future deliberate monetisation decision brings
-// tiered access back; until then these are plain, ungated registrations
-// like every other screen in this file.
+// wrapped in a tier guard. The guard module was deleted on the founder's instruction, 26 Dec 2026;
+// these are plain, ungated registrations like every other screen in this file.
 const WeeklyCheckInScreen = lazyScreen(() => require('../screens/WeeklyCheckInScreen').default);
 const NutritionTargetsScreen = lazyScreen(() => require('../screens/NutritionTargetsScreen').default);
 const BodyMetricsScreen      = lazyScreen(() => require('../screens/BodyMetricsScreen').default);
@@ -462,6 +453,8 @@ const SHARED_SCREENS = {
   Recovery: { component: RecoveryScreen, options: { headerShown: false } },
   YearOfLifts: { component: YearOfLiftsScreen, options: { headerShown: false } },
   RecapStory: { component: YearOfLiftsScreen, options: { headerShown: false } },
+  // Nutrition's own copy (founder review, 26 Dec 2026), so opening it from the Nutrition tab keeps that tab lit; Coach keeps its own.
+  NutritionTargets: { component: NutritionTargetsScreen, options: { headerShown: false } },
   NutritionEducation: { component: NutritionEducationScreen, options: { headerShown: false } },
   Methodology: { component: MethodologyScreen, options: { headerShown: false } },
   NotificationSettings: { component: NotificationSettingsScreen, options: { headerShown: false } },
@@ -540,9 +533,9 @@ function DiaryStack({ navigation }) {
         component={RecipeBuilderScreen}
         options={{ headerShown: false, presentation: 'modal' }}
       />
-      {/* ProUpgrade is a dormant billing surface (fully-free product) and is
-          no longer registered here -- see the dormant-screens comment near
-          the lazyScreen declarations above. */}
+      {sharedScreen('NutritionTargets')}
+      {sharedScreen('NutritionEducation')}
+      {/* The upgrade screen was deleted on the founder's instruction, 26 Dec 2026. */}
     </Stack.Navigator>
   );
 }
@@ -569,12 +562,12 @@ function HomeStack({ navigation }) {
       {/* D229: the clip camera. No swipe-back: a slip of the thumb must not end a recording. */}
       {sharedScreen('ClipCamera')}
       {sharedScreen('CoachReview')}
-      {/* ProUpgrade and FreeStarter are removed: ProUpgrade is a dormant
-          billing surface (fully-free product, no Free/Pro split); FreeStarter
+      {/* ProUpgrade and FreeStarter are removed: the upgrade screen was
+          deleted on the founder's instruction, 26 Dec 2026; FreeStarter
           and the free-tier no-plan card that linked to it were deleted with
           the free onboarding path (src/screens/FreeStarterScreen.js,
           src/lib/onboarding/freeStarter.js's screen consumer removed --
-          see RootNavigator's dormant-screens comment above). */}
+          see the billing-screens comment above). */}
       {/* ActiveWorkout's "Swap and note a temporary change" navigates here.
           It wraps its call in try/catch, which never caught anything: an
           unregistered route is dropped silently rather than thrown, so the
@@ -739,7 +732,7 @@ function PlansStack({ navigation }) {
           sibling tab's route is dropped in silence). */}
       {sharedScreen('CommunityCompose')}
       {sharedScreen('CommunityPost')}
-      {/* ProUpgrade and FreeStarter removed -- see the dormant-screens
+      {/* ProUpgrade and FreeStarter removed -- see the billing-screens
           comment near the lazyScreen declarations above. */}
     </Stack.Navigator>
   );
@@ -851,7 +844,7 @@ function ProfileStack({ navigation }) {
       <Stack.Screen name="SettingsPrivacy" component={SettingsPrivacyScreen} options={{ headerShown: false }} />
       <Stack.Screen name="SettingsAbout" component={SettingsAboutScreen} options={{ headerShown: false }} />
       <Stack.Screen name="SettingsFaq" component={SettingsFaqScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="NutritionTargets" component={NutritionTargetsScreen} options={{ headerShown: false }} />
+      {sharedScreen('NutritionTargets')}
       {sharedScreen('NutritionEducation')}
       {sharedScreen('BodyMetrics')}
       {sharedScreen('ProgressPhotos')}
@@ -899,12 +892,8 @@ function ProfileStack({ navigation }) {
       <Stack.Screen name="WellbeingCheck" component={WellbeingCheckScreen} options={{ headerShown: false }} />
       {sharedScreen('PrivacyPolicy')}
       <Stack.Screen name="DebugLog" component={DebugLogScreen} options={{ headerShown: false }} />
-      {/* SubscriptionPolicy, Subscription, CascadeGate and ProUpgrade are
-          dormant billing surfaces (founder decision: fully-free product, no
-          Free/Pro split, no trial, no paywall) and are no longer registered
-          here -- see the dormant-screens comment near the lazyScreen
-          declarations above. Re-register only on a deliberate future
-          monetisation decision. */}
+      {/* The subscription policy, subscription, trial gate and upgrade screens
+          were deleted on the founder's instruction, 26 Dec 2026. */}
       <Stack.Screen name="Credits" component={CreditsScreen} options={{ headerShown: false }} />
     </Stack.Navigator>
   );

@@ -392,7 +392,12 @@ describe('D219 learner data path: the logger records whether an entry was typed 
       await actFlush();
       expect(useAppStore.getState().currentExerciseIndex).toBe(1);
       const row = tree.root.findAll((n) => n.props?.testID === 'volyume-next-set-row')[0];
-      expect(row.findAll((n) => n.props?.testID === 'volyume-live-outline').length).toBeGreaterThan(0);
+      // founder ruling 24 Dec 2026: the tick box alone marks the current set
+      const { StyleSheet } = require('react-native');
+      const { redesignTokens } = require('../styles/theme');
+      const litBox = row.findAll((n) => typeof n.type === 'string'
+        && StyleSheet.flatten(n.props.style)?.borderColor === redesignTokens.color.amberGraphic);
+      expect(litBox.length).toBeGreaterThan(0);
       expect(textInput(tree, 'volyume-weight-input')).toBeUndefined();
     }, { entries: pair });
   });

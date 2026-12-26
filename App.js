@@ -31,7 +31,6 @@ import * as TaskManager from 'expo-task-manager';
 import * as BackgroundFetch from 'expo-background-fetch';
 import { ensureNotifChannels } from './src/lib/notifications/channels';
 import { installGlobalHandlers, logError, logWarn } from './src/lib/errorLog';
-import { loadMealLabelOverrides } from './src/lib/food/mealSlots';
 import { captureFirstTouch, warmFirstTouch } from './src/lib/attribution';
 import { readInstallReferrerOnce } from './src/lib/challenges/pending';
 
@@ -270,8 +269,7 @@ function notifyAuthLinkFailed() {
 // open. The same targets the existing `linking` config resolves for the
 // volyume://workout/start and volyume://diary deep links — kept in lock-step
 // here so a shortcut lands exactly where the equivalent deep link would.
-// 'diary' is Pro-gated by withProGuard on the Diary screen; we just navigate
-// and let that guard render the upgrade prompt for free users (no special case).
+// Both screens are open to everyone, so we just navigate.
 const QUICK_ACTION_ROUTES = {
   workout: { tab: 'HomeTab', screen: 'BuildWorkout' },
   diary: { tab: 'DiaryTab', screen: 'Diary' },
@@ -614,11 +612,6 @@ export default function App() {
     // Consent belongs to the signed-in account, so it loads once someone is in.
     if (!privacyLoaded && privacyUserId) loadPrivacyPrefs();
   }, [privacyLoaded, privacyUserId, loadPrivacyPrefs]);
-
-  // Hydrate any custom meal-slot names (gap #1) into the module cache that
-  // mealSlotLabel reads, before the diary renders its meal headers. Device-local
-  // + cosmetic; empty by default so existing users see the standard labels.
-  useEffect(() => { loadMealLabelOverrides(); }, []);
 
   // Gym challenge (SPEC section 2 step 4): on the first Android launch only,
   // read the Play install referrer once and keep a challenge=<code> value as
@@ -1170,8 +1163,6 @@ export default function App() {
   const { FeedbackProvider } = require('./src/components/FeedbackSheet');
   // eslint-disable-next-line global-require
   const { AppAlertHost } = require('./src/components/AppAlert');
-  // eslint-disable-next-line global-require
-  const { PostLapseSheetHost } = require('./src/components/PostLapseSheet');
 
   return (
     <ErrorBoundary>
@@ -1209,7 +1200,6 @@ export default function App() {
                 <RootNavigator />
                 <CrashRecoveryToast priorCrash={priorCrash} />
                 <AppAlertHost />
-                <PostLapseSheetHost />
                 <CoachWordsNotice />
               </FeedbackProvider>
               </BottomSheetModalProvider>

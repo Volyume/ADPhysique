@@ -11,6 +11,7 @@ import { useShallow } from 'zustand/react/shallow';
 import * as haptics from '../lib/haptics';
 import { REDESIGN_ENABLED } from '../lib/redesign';
 import { searchSettings, openSettingsEntry } from '../lib/settingsSearchIndex';
+import useDiaryGrouping from '../hooks/useDiaryGrouping';
 import { designRole } from '../styles/designRole';
 import { spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
@@ -45,7 +46,8 @@ export default function SettingsScreen({ navigation }) {
   const live = useSettingsStyles();
   const t = useTheme();
   const [query, setQuery] = useState('');
-  const results = searchSettings(query);
+  const { grouped } = useDiaryGrouping();
+  const results = searchSettings(query, { grouped });
   const searching = query.trim().length > 0;
   const noResults = designRole('detail', t.colors.textMuted);
 

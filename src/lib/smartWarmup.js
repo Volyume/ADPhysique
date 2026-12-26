@@ -152,7 +152,7 @@ export function smartWarmup({ kind = 'weight_reps', workingKg, reps = null, exer
   const plate = lb ? 5 : 2.5;
 
   if (semantics === 'assisted') {
-    return { rows: [{ weight: toStored(working + (lb ? HELP_STEP_LB : HELP_STEP_KG)), reps: 6 }], reason: null };
+    return { rows: [{ weight: toStored(nearest(working + (lb ? HELP_STEP_LB : HELP_STEP_KG), plate)), reps: 6 }], reason: null };
   }
   if (semantics === 'added_bodyweight' || bodyweight) {
     // Bodyweight alone first where the logger takes a zero, then half the added weight when that is worth a set.

@@ -22,6 +22,8 @@
  * ED safety: none of these surfaces reads a safety state; nothing here
  * changes a colour, a gate or a figure the ring shows.
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+jest.mock('../../../lib/food/diaryGrouping', () => ({ ...jest.requireActual('../../../lib/food/diaryGrouping'), isDiaryGrouped: () => true }));
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
@@ -54,7 +56,7 @@ import FoodDetailSheet from '../FoodDetailSheet';
 import QuickAddSheet from '../QuickAddSheet';
 import { mealSlotChoices } from '../useMealSlotChoices';
 import { refetchStaleFood } from '../../../lib/food/waterfall';
-import { setMealLabelOverrides, buildMealSlots } from '../../../lib/food/mealSlots';
+import { buildMealSlots } from '../../../lib/food/mealSlots';
 import { isoDate } from '../../../lib/food/diaryDates';
 
 const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
@@ -76,7 +78,6 @@ const flush = () => act(async () => { for (let i = 0; i < 10; i++) await Promise
 beforeEach(async () => {
   jest.clearAllMocks();
   await AsyncStorage.clear();
-  setMealLabelOverrides({});
   mockState = {
     user: { id: 'u1' },
     userProfile: {},
@@ -100,7 +101,8 @@ describe('item 3: planned rows are not in the meal subtotal', () => {
     ];
     const tree = mount(<MealSection slot={slot} entries={entries} onAdd={() => {}} onEdit={() => {}} onConfirmPlanned={() => {}} />);
     const text = allText(tree);
-    expect(text).toContain('520 kcal · 16 g protein');
+    // RE-ANCHORED (founder ruling, 26 Dec 2026): the energy and the macros are two lines now; both count eaten rows only.
+    expect(text).toContain('520 kcalP 16 g · C 47 g · F 5 g');
     expect(text).not.toContain('677 kcal');
     // The breakdown sheet's figure for the same meal.
     const sheet = mount(<MacroBreakdownSheet visible entries={entries} onClose={() => {}} />);
@@ -109,7 +111,7 @@ describe('item 3: planned rows are not in the meal subtotal', () => {
 
   test('a meal holding only planned food shows no subtotal', () => {
     const tree = mount(<MealSection slot={slot} entries={[row({ is_planned: 1 })]} onAdd={() => {}} onEdit={() => {}} />);
-    expect(allText(tree)).not.toMatch(/kcal · \d+ g protein/);
+    expect(allText(tree)).not.toMatch(/P \d+ g · C|kcal · \d+ g protein/);
   });
 
   test('the planned line counts foods', () => {
@@ -128,7 +130,10 @@ describe('item 3: planned rows are not in the meal subtotal', () => {
 
   test('the header wraps at large text (name and subtotal can share or split the line)', () => {
     const src = read('MealSection.js');
-    expect(src).toMatch(/header: \{\s*flexDirection: 'row', flexWrap: 'wrap'/);
+    // RE-ANCHORED (founder ruling, 26 Dec 2026): the header has its own large-text form.
+    expect(src).toMatch(/stackHeader && styles\.headerWrap/);
+    expect(src).toMatch(/headerWrap: \{ flexWrap: 'wrap' \}/);
+    expect(src).toMatch(/titleLineStacked: \{ flexDirection: 'column'/);
   });
 });
 
@@ -150,7 +155,9 @@ describe('items 11, 12 and 13: the diary row', () => {
 
   test('a big figure is grouped', () => {
     const tree = mount(<EntryRow entry={row({ kcal: 1250 })} onEdit={() => {}} />);
-    expect(allText(tree)).toContain('1,250 kcal');
+    // RE-ANCHORED (founder ruling 26 Dec 2026, diary rebuild): the row's figure is the number alone.
+    expect(allText(tree)).toContain('1,250');
+    expect(allText(tree)).not.toContain('1,250 kcal');
   });
 
   test('a planned row carries a quiet "Planned" label and says it', () => {
@@ -252,11 +259,11 @@ describe('items 6, 7 and 13: the edit sheet', () => {
     const onDelete = jest.fn(() => Promise.reject(new Error('disk')));
     const spy = jest.spyOn(require('../../AppAlert'), 'appAlert').mockImplementation(() => {});
     const tree = sheet({ onClose, onDelete });
-    await act(async () => { pressables(tree, (l) => l === 'Delete entry')[0].props.onPress(); });
+    await act(async () => { pressables(tree, (l) => l === 'Delete food')[0].props.onPress(); });
     expect(spy).not.toHaveBeenCalled();
     expect(onDelete).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();
-    expect(mockToastShow).toHaveBeenCalledWith('That entry was not removed. Try again in a moment.', { variant: 'error' });
+    expect(mockToastShow).toHaveBeenCalledWith('That food was not removed. Try again in a moment.', { variant: 'error' });
     spy.mockRestore();
   });
 
@@ -265,19 +272,20 @@ describe('items 6, 7 and 13: the edit sheet', () => {
     const onDelete = jest.fn(async () => {});
     const spy = jest.spyOn(require('../../AppAlert'), 'appAlert').mockImplementation(() => {});
     const tree = sheet({ onClose, onDelete });
-    await act(async () => { pressables(tree, (l) => l === 'Delete entry')[0].props.onPress(); });
+    await act(async () => { pressables(tree, (l) => l === 'Delete food')[0].props.onPress(); });
     expect(spy).not.toHaveBeenCalled();
     expect(onDelete).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
     spy.mockRestore();
   });
 
-  test('7: the chips are the meals the caller shows (six meals, one named)', () => {
-    setMealLabelOverrides({ meal_3: 'Afternoon protein shake' }); // 23 characters
+  // RE-ANCHORED (founder ruling 26 Dec 2026: meal renaming removed): a name saved before then is ignored.
+  test('7: the chips are the meals the caller shows (six meals, a saved name ignored)', async () => {
+    await AsyncStorage.setItem('@volyume_meal_labels', JSON.stringify({ meal_3: 'Afternoon protein shake' }));
     const slots = buildMealSlots([], 6);
     const tree = sheet({ mealSlots: slots });
     expect(mealChips(tree)).toEqual([
-      'Meal: Meal 1', 'Meal: Meal 2', 'Meal: Afternoon protein shake', 'Meal: Meal 4', 'Meal: Meal 5', 'Meal: Meal 6',
+      'Meal: Meal 1', 'Meal: Meal 2', 'Meal: Meal 3', 'Meal: Meal 4', 'Meal: Meal 5', 'Meal: Meal 6',
     ]);
   });
 

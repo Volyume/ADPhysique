@@ -158,7 +158,7 @@ describe('every log path goes through the guard (source guard)', () => {
     expect(fn(d, 'const doCopySelectedToToday = useCallback')).toMatch(/confirmItemsBeforeLogging/);
     // Re-pinned 2026-12-20: usability round two (F2-1). The whole-day copy now leaves out foods already logged, so the
     // rows checked and the rows copied are the same de-duplicated list (`fresh`); the check still comes first.
-    expect(d).toMatch(/confirmItemsBeforeLogging\(userId, fresh, mealPlanExcludeTags\)\)\) return;\s*\n\s*const \{ ids, skipped \} = await copyEntriesToDate\(userId, fresh/);
+    expect(d).toMatch(/confirmItemsBeforeLogging\(userId, fresh, mealPlanExcludeTags\)\)\) return;\s*\n\s*const \{ ids, skipped, copied \} = await copyEntriesToDate\(userId, fresh/);
   });
 
   test('My meals and My recipes ask before the write', () => {
@@ -176,7 +176,8 @@ describe('every log path goes through the guard (source guard)', () => {
     // RE-POINTED (recipe ideas): a suggested meal and a recipe idea ask through one shared step.
     expect(fn(f, 'async function logCuratedMeal(')).toMatch(/confirmCuratedMeal/);
     expect(fn(read('lib/food/curatedMealActions.js'), 'function confirmCuratedMeal(')).toMatch(/confirmItemsBeforeLogging/);
-    expect(fn(f, 'async function logSuggestedFood(')).toMatch(/confirmFoodBeforeLogging/);
+    // Every "+", a suggested food's too, is this one write.
+    expect(fn(f, 'async function quickLogFood(')).toMatch(/confirmAllergen\(food\)/);
     expect(fn(f, 'async function addLineReview(')).toMatch(/confirmFoodBeforeLogging/);
     // The scan lands on this screen's detail sheet, whose save is confirmLog above; it never writes itself.
     expect(read('screens/ScanBarcodeScreen.js')).toMatch(/navigation\.replace\('FoodSearch', \{\s*mealSlot, entryDate, scannedFood: food/);
@@ -262,9 +263,9 @@ describe('recipes and planned meals (review findings 2 and 3)', () => {
 });
 
 describe('planned confirm claims the tap (double tap shows one ask)', () => {
-  test('both DiaryScreen planned confirms take and release one shared claim', () => {
+  test('all three DiaryScreen planned confirms (the day, a meal, one food) take and release one shared claim', () => {
     const d = fs.readFileSync(path.join(__dirname, '../../../screens/DiaryScreen.js'), 'utf8');
-    expect(d.match(/confirmingPlannedRef\.current = true/g)).toHaveLength(2);
-    expect(d.match(/confirmingPlannedRef\.current = false/g)).toHaveLength(2);
+    expect(d.match(/confirmingPlannedRef\.current = true/g)).toHaveLength(3);
+    expect(d.match(/confirmingPlannedRef\.current = false/g)).toHaveLength(3);
   });
 });

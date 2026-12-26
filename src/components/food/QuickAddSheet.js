@@ -13,11 +13,12 @@ import Button from '../Button';
 import Chip from '../Chip';
 import TextField from '../TextField';
 import { useToast } from '../Toast';
+import useDiaryGrouping from '../../hooks/useDiaryGrouping';
+import { addTitle } from '../../lib/food/diaryGrouping';
 import useMealSlotChoices from './useMealSlotChoices';
 import { fromEnergy, toEnergy, energyUnitLabel } from '../../lib/format';
 import { parseDecimalInput } from '../../lib/parseDecimalInput';
 import { logError } from '../../lib/errorLog';
-import { mealSlotLabel } from '../../lib/food/mealSlots';
 import { touchTarget } from '../../styles/layout';
 import { FOOD_NOTE_MAX_LENGTH } from '../../lib/food/entryNote';
 
@@ -71,6 +72,7 @@ export default function QuickAddSheet({ visible, initialMealSlot = 'snack', onSa
   // M4: the save has landed; the sheet closes on the Button's onSettled so
   // the checkmark beat is seen before the sheet goes.
   const [saved, setSaved] = useState(false);
+  const { grouped, mealName } = useDiaryGrouping();
   const mealChoices = useMealSlotChoices({ visible, current: mealSlot, slots: mealSlots, periWorkoutSlots });
 
   // Reset the form each time the sheet opens.
@@ -175,21 +177,25 @@ export default function QuickAddSheet({ visible, initialMealSlot = 'snack', onSa
             testID="quick-add-note"
           />
 
-          <SectionLabel style={styles.fieldLabel}>Meal</SectionLabel>
-          <View style={styles.mealRow} accessibilityRole="radiogroup" accessibilityLabel="Meal">
-            {mealChoices.map(s => (
-              <Chip
-                key={s.key}
-                label={s.label}
-                selected={mealSlot === s.key}
-                onPress={() => { haptics.selection(); setMealSlot(s.key); }}
-                accessibilityRole="radio"
-                accessibilityLabel={s.label}
-                style={styles.mealChip}
-                labelStyle={styles.mealChipLabel}
-              />
-            ))}
-          </View>
+          {grouped ? (
+            <>
+              <SectionLabel style={styles.fieldLabel}>Meal</SectionLabel>
+              <View style={styles.mealRow} accessibilityRole="radiogroup" accessibilityLabel="Meal">
+                {mealChoices.map(s => (
+                  <Chip
+                    key={s.key}
+                    label={s.label}
+                    selected={mealSlot === s.key}
+                    onPress={() => { haptics.selection(); setMealSlot(s.key); }}
+                    accessibilityRole="radio"
+                    accessibilityLabel={s.label}
+                    style={styles.mealChip}
+                    labelStyle={styles.mealChipLabel}
+                  />
+                ))}
+              </View>
+            </>
+          ) : null}
 
           <View style={styles.actions}>
             <Button
@@ -200,7 +206,7 @@ export default function QuickAddSheet({ visible, initialMealSlot = 'snack', onSa
               style={styles.action}
             />
             <Button
-              title={`Add to ${mealSlotLabel(mealSlot)}`}
+              title={addTitle(mealName(mealSlot))}
               onPress={handleSave}
               state={saved ? 'success' : submitting ? 'loading' : 'idle'}
               onSettled={handleClose}
@@ -221,7 +227,8 @@ const styles = StyleSheet.create({
   // text is too large for three across (food Diary audit 2026-10-16, item 13).
   macroRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   macroField: { flexGrow: 1, flexBasis: 96 },
-  macroInput: { textAlign: 'center' },
+  // Left, as the energy field above and every short number field in the app.
+  macroInput: { textAlign: 'left' },
   // Food Diary audit 2026-10-16, item 7: the meal chips wrap (six meals, a
   // 24-character name or the largest text size never clip a chip).
   mealRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },

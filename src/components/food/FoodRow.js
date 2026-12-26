@@ -7,6 +7,7 @@ import { touchTarget } from '../../styles/layout';
 import useTheme from '../../hooks/useTheme';
 import { energyUnitLabel, formatEnergy, spokenEnergy } from '../../lib/format';
 import { resolveServingG, scaleMacros } from '../../lib/food/macros';
+import { labelStatesAmount } from '../../lib/food/servingEntry';
 import useAppStore from '../../store/useAppStore';
 import { plural } from '../../lib/displayFormat';
 import useHideNumbers from '../../hooks/useHideNumbers';
@@ -47,9 +48,6 @@ function isSavedMealRow(food) {
     || (typeof food?.food_ref === 'string' && food.food_ref.startsWith('meal:'));
 }
 
-// A serving label that already states its own amount ("30 g", "1 slice
-// (36g)", "250ml", the free text Open Food Facts carries) is shown as it is.
-const AMOUNT_IN_LABEL = /\d\s*(g|ml|kg|l)\b/i;
 // A label that is only a unit (a custom drink's "ml") names the unit of the
 // serving figure itself.
 const UNIT_ONLY_LABEL = /^(g|ml)$/i;
@@ -58,7 +56,7 @@ const COUNTED_LABEL = /^[\d½¼¾]/;
 
 /**
  * D230 R6: the portion a search row shows, which is exactly the portion its
- * "+" adds to the foods to log. Both read resolveServingG (the remembered
+ * "+" logs. Both read resolveServingG (the remembered
  * portion for this meal, else one named serving, else 100 g), so the figure
  * on the row and the amount the tap writes can never disagree.
  *
@@ -85,7 +83,7 @@ export function rowPortion(food) {
       const unit = label.toLowerCase();
       return { grams, text: `${sg} ${unit}`, spoken: `${sg} ${unit === 'ml' ? 'millilitres' : 'grams'}` };
     }
-    if (AMOUNT_IN_LABEL.test(label)) return { grams, text: label, spoken: label };
+    if (labelStatesAmount(label)) return { grams, text: label, spoken: label };
     const counted = COUNTED_LABEL.test(label) ? label : `1 ${label}`;
     return { grams, text: `${counted} (${sg} g)`, spoken: `${counted}, ${sg} grams` };
   }
@@ -118,9 +116,6 @@ export default function FoodRow({
   onLongPress,
   onAdd,
   addAccessibilityLabel,
-  // 'plate' (default): "+" adds to the foods to log. 'log': "+" logs the row's portion straight
-  // away (the Recent / Favourites / Often one-tap re-log), so the hint says so.
-  addMode = 'plate',
   longPressHint,
   // D138: a plain edit affordance for a custom food (the Custom tab only).
   // A trailing pencil, matching the house pattern of a small icon button
@@ -217,7 +212,7 @@ export default function FoodRow({
         <Press
           label={addAccessibilityLabel || `Add ${food.name}`}
           onPress={onAdd}
-          accessibilityHint={addMode === 'log' ? `Adds ${portion.spoken} now. You can undo it.` : `Adds ${portion.spoken} to the foods to log.`}
+          accessibilityHint={`Adds ${portion.spoken} now. You can undo it.`}
           style={styles.glyph}
         >
           <Icon name="plus" role="control" color={t.colors.textPrimary} />

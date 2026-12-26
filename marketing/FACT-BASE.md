@@ -1,4 +1,6 @@
-﻿# VOLYUME Marketing Fact-Base (single source of truth)
+﻿STALE (26 December 2026): Volyume is completely free; every statement below about Pro, tiers, trials or prices is out of date and must not be used.
+
+# VOLYUME Marketing Fact-Base (single source of truth)
 
 Consolidated from three verified source parts (`marketing/parts/1-training.md`,
 `marketing/parts/2-nutrition.md`, `marketing/parts/3-positioning.md`). Every line

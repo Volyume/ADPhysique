@@ -18,6 +18,8 @@
  *   - a food entry (a real food behind it) still scales from its amount.
  * Harness copied from DiaryScreen.foodLevelUp.test.js in this directory.
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+jest.mock('../../lib/food/diaryGrouping', () => ({ ...jest.requireActual('../../lib/food/diaryGrouping'), isDiaryGrouped: () => true }));
 import { create, act } from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -123,7 +125,6 @@ jest.mock('../../lib/database', () => ({
 import DiaryScreen from '../DiaryScreen';
 import useAppStore from '../../store/useAppStore';
 import { isoDate } from '../../lib/food/diaryDates';
-import { setMealLabelOverrides } from '../../lib/food/mealSlots';
 
 const TODAY = isoDate(new Date());
 
@@ -224,7 +225,6 @@ const byTestId = (tree, id) => tree.root.findAll((n) => n.props?.testID === id);
 beforeEach(async () => {
   jest.clearAllMocks();
   await AsyncStorage.clear();
-  setMealLabelOverrides({});
   mockGetSlotRecents.mockImplementation(() => Promise.resolve([]));
   mockGetNutritionTargets.mockResolvedValue(targets);
   mockGetOpenEdPatternFlag.mockResolvedValue(false);

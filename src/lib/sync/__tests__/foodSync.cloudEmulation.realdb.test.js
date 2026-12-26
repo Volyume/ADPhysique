@@ -438,3 +438,74 @@ describe('item 11: a failed one-time day repair is tried again at most once a da
     expect(sb.rpc).toHaveBeenCalledTimes(1);
   });
 });
+
+// Walk of 26 Dec 2026: "Add the rest of yesterday", Undo, a food deleted on yesterday, and the copy was on today again.
+describe('an undone copy stays undone', () => {
+  const { copyEntriesToDate, undoCopy } = require('../../food/bulkEntryOps');
+  const YESTERDAY = localDayKey(new Date(clock).setDate(new Date(clock).getDate() - 1));
+  const today = (u) => food.getFoodEntriesForDay(u, TODAY);
+  const setUp = async (u) => {
+    clock += 1000; await food.logFoodEntry(u, { ...entry(100), entryDate: YESTERDAY });
+    const [source] = await food.getFoodEntriesForDay(u, YESTERDAY);
+    clock += 1000;
+    return { source, copy: () => copyEntriesToDate(u, [source], TODAY) };
+  };
+  const pushAndPull = async (cloud, u) => { clock += 2500; await cycle(cloud, u); };
+
+  test('the Undo pressed while the copy was still on its way to the cloud', async () => {
+    const cloud = makeCloud('196'); const u = 'undo-in-flight';
+    const { source, copy } = await setUp(u);
+    await pushAndPull(cloud, u);
+    const { copied } = await copy();
+    // The push has read its rows and is waiting on the network when Undo is pressed; the server stamps it after that.
+    const slow = { ...cloud, rpc: async (fn, args) => {
+      if (fn === 'food_sync_push' && args.changes.food_entries) { clock += 300; await undoCopy(u, copied); clock += 300; }
+      return cloud.rpc(fn, args);
+    } };
+    await pushAndPull(slow, u);
+    expect(await today(u)).toEqual([]);
+    clock += 1000; await food.deleteFoodEntry(source.id, u);
+    await pushAndPull(cloud, u); await pushAndPull(cloud, u);
+    expect(await today(u)).toEqual([]);
+    expect(rollupKcal(raw, u)).toBe(0);
+    expect(cloud.entries.get(copied[0].id).deleted_at).not.toBeNull(); // and the other phones hear of it
+  });
+
+  test('the Undo on a phone whose clock is behind the server\'s', async () => {
+    const cloud = makeCloud('196'); const u = 'undo-clock-behind';
+    nowSpy.mockImplementation(() => clock - 60000);
+    const { copy } = await setUp(u);
+    const { copied } = await copy();
+    // Pushed, the reply not yet pulled, then undone: the cloud's stamp is a minute ahead of the delete.
+    beginRun(); await foodPushFor('food_entries')(cloud, { userId: u, localUserId: u });
+    clock += 1000; await undoCopy(u, copied);
+    await foodPullFor('food_entries')(cloud, { userId: u });
+    expect(await today(u)).toEqual([]);
+    await pushAndPull(cloud, u);
+    expect(await today(u)).toEqual([]);
+    expect(cloud.entries.get(copied[0].id).deleted_at).not.toBeNull();
+  });
+
+  test('a food deleted here, sent, and brought back on another phone still returns', async () => {
+    const cloud = makeCloud('196'); const u = 'undo-elsewhere';
+    clock += 1000; const id = await food.logFoodEntry(u, entry(400));
+    await pushAndPull(cloud, u);
+    clock += 1000; await food.deleteFoodEntry(id, u);
+    await pushAndPull(cloud, u);
+    clock += 5000;
+    const back = new Date(clock).toISOString();
+    cloud.entries.set(id, { ...cloud.entries.get(id), deleted_at: null, updated_at: back });
+    clock += 1000; beginRun(); await foodPullFor('food_entries')(cloud, { userId: u });
+    expect(await today(u)).toHaveLength(1);
+  });
+
+  test('a copied food changed since stays; the untouched ones go', async () => {
+    const u = 'undo-kept';
+    clock += 1000;
+    await food.logFoodEntries(u, [{ ...entry(100), entryDate: YESTERDAY }, { ...entry(200), entryDate: YESTERDAY, foodRef: 'custom:def' }]);
+    const { copied } = await copyEntriesToDate(u, await food.getFoodEntriesForDay(u, YESTERDAY), TODAY);
+    clock += 1000; await food.updateFoodEntry(copied[0].id, u, { ...copied[0].patch, quantityG: 300, kcal: 150 });
+    clock += 1000; expect(await undoCopy(u, copied)).toBe(1);
+    expect((await today(u)).map((r) => r.id)).toEqual([copied[0].id]);
+  });
+});

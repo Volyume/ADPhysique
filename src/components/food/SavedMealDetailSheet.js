@@ -8,8 +8,10 @@ import Button from '../Button';
 import SectionLabel from '../SectionLabel';
 import Stepper from '../Stepper';
 import SavedMealItemRow, { RemovedNotice, useDraftList } from './SavedMealItemRow';
-import { energyUnitLabel, formatEnergy } from '../../lib/format';
+import { energyUnitLabel, formatEnergy, formatNumber } from '../../lib/format';
+import { formatGrams } from '../../lib/displayFormat';
 import { clampItemGrams, draftsFromItems, draftTotals, scaleDrafts } from '../../lib/food/savedMealItems';
+import { addTitle } from '../../lib/food/diaryGrouping';
 import useHideNumbers from '../../hooks/useHideNumbers';
 
 const PORTIONS_MIN = 0.5;
@@ -45,7 +47,7 @@ const fmtPortions = (p) => (Number.isInteger(p) ? String(p) : p.toFixed(1));
  *   meal       { id, name, items: [{ foodRef, name, quantityG, kcal, proteinG, carbsG, fatG, fibreG }] } | null
  *   names      Map<foodRef, { name }> | null  resolved names
  *   energyUnit 'kcal' | 'kj'
- *   mealLabel  the meal the foods go to, e.g. "Breakfast" (the button reads "Add to Breakfast")
+ *   mealLabel  the meal the foods go to, e.g. "Breakfast" (the button reads "Add to Breakfast"); null while the diary is one list ("Add")
  *   busy       true while the write is in flight
  *   onClose    () => void
  *   onConfirm  (drafts) => void  the foods as shown
@@ -107,7 +109,7 @@ export default function SavedMealDetailSheet({
                 </Text>
               ) : hidden ? null : (
                 <Text style={[styles.total, live.total]}>
-                  {`Total: ${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}, ${totals.protein} g protein, ${totals.carbs} g carbs, ${totals.fat} g fat.`}
+                  {`Total: ${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}, ${formatGrams(formatNumber(Math.round(totals.protein)))} protein, ${formatGrams(formatNumber(Math.round(totals.carbs)))} carbs, ${formatGrams(formatNumber(Math.round(totals.fat)))} fat.`}
                 </Text>
               )}
             </View>
@@ -134,7 +136,7 @@ export default function SavedMealDetailSheet({
           ) : null}
 
           <Button
-            title={`Add to ${mealLabel}`}
+            title={addTitle(mealLabel)}
             onPress={() => onConfirm?.(drafts)}
             disabled={drafts.length === 0}
             disabledReason={drafts.length > 0 || busy ? undefined

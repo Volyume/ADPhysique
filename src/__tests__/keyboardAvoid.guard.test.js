@@ -38,7 +38,6 @@ function takesNativeAvoidingView(source) {
 // screen moves to KeyboardAvoid; never add one.
 const NOT_MOVED_YET = Object.freeze({
   'components/ProgressPhotoViewer.js': 'inside a Modal, which is its own window on Android; to be seen before it changes',
-  'screens/ProUpgradeScreen.js': 'not reachable while the product is free (D137)',
 });
 
 describe('typed-in screens keep their fields above the keyboard', () => {
@@ -107,12 +106,13 @@ describe('a post keeps its comment box above the keyboard', () => {
   });
 });
 
-// Seen on an Android emulator, 2026-12-23: "+" on a search result answered in the plate bar, behind the keyboard.
-describe('food search keeps its plate bar above the keyboard', () => {
-  test('the list and the plate bar both sit inside KeyboardAvoid', () => {
+// Seen on an Android emulator, 2026-12-23: "+" on a search result answered behind the keyboard. The answer is a toast now
+// (founder ruling 26 Dec 2026: "+" logs at once, the plate is gone).
+describe('food search answers above the keyboard', () => {
+  test('the list and the toast slot both sit inside KeyboardAvoid', () => {
     const screen = fs.readFileSync(path.join(SRC, 'screens', 'FoodSearchScreen.js'), 'utf8');
     const open = screen.indexOf('<KeyboardAvoid style={{ flex: 1 }}>');
-    const bar = screen.indexOf('styles.plateBar,');
+    const bar = screen.indexOf('<ToastSlot inline');
     const close = screen.indexOf('</KeyboardAvoid>');
     expect(open).toBeGreaterThan(-1);
     expect(bar).toBeGreaterThan(open);

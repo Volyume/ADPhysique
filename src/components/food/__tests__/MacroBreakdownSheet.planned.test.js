@@ -18,6 +18,8 @@
  * Kept apart from MacroBreakdownSheet.test.js because that suite stubs the
  * store to render nothing; these tests mount the sheet.
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+jest.mock('../../../lib/food/diaryGrouping', () => ({ ...jest.requireActual('../../../lib/food/diaryGrouping'), isDiaryGrouped: () => true }));
 jest.mock('../../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn() }));
 
 import { create, act } from 'react-test-renderer';

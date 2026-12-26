@@ -36,7 +36,6 @@ import Page, { Divider, usePageSide } from '../components/Page';
 import Press from '../components/Press';
 import { AttentionLine, SkeletonPage } from '../components/States';
 import { useToast } from '../components/Toast';
-import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { appAlert } from '../components/AppAlert';
 import * as haptics from '../lib/haptics';
 import useAppStore from '../store/useAppStore';
@@ -315,7 +314,7 @@ function MealPreferencesControls({
           this screen too. */}
       <PrefRow
         label="Meal plan meals per day"
-        help="Choose how many meals Volyume should build before snacks or pre-workout extras. This is separate from your diary's meal count, which you set in Nutrition Targets."
+        help="Choose how many meals Volyume should build before snacks or pre-workout extras. This is separate from your diary's meal count, which you set in Nutrition targets."
         options={[3, 4, 5, 6].map((n) => ({ value: n, label: String(n) }))}
         value={prefs.mealsPerDay}
         onSelect={(v) => onSetPref({ mealPlanMealsPerDay: v })}
@@ -590,14 +589,8 @@ export default function MealPlanScreen({ navigation, route }) {
         // Don't dead-end: explain why, then take them straight to the screen
         // that fixes it rather than leaving them to find it.
         toast.show('Set your nutrition targets first, then your plan builds from them.', { variant: 'info' });
-        // F4 (audit NAV-2): NutritionTargets lives in ProfileStack; a bare
-        // navigate from DiaryStack is a silent no-op, so the toast promised a
-        // redirect that never happened.
-        navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets', {
-          source: 'meal_plan_no_target',
-          returnToTab: 'DiaryTab',
-          returnToScreen: 'MealPlan',
-        });
+        // Registered in this stack, so Back returns to this screen.
+        navigation.navigate('NutritionTargets', { source: 'meal_plan_no_target' });
         return;
       }
       // Campaign 1 review finding 7: the D14 refusal must not fall through

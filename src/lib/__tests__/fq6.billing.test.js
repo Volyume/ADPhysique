@@ -122,7 +122,7 @@ describe('FQ-6.1: the trial-grant retry', () => {
 
 describe('FQ-6.4: truthful subscription management', () => {
   test('no surface forges a local Free tier any more', () => {
-    for (const f of ['screens/SettingsAccountScreen.js', 'screens/SubscriptionPolicyScreen.js']) {
+    for (const f of ['screens/SettingsAccountScreen.js']) {
       let src;
       try { src = stripComments(read(f)); } catch (_) { continue; } // screen may be gone
       expect(src).not.toMatch(/setTier\('free'/);

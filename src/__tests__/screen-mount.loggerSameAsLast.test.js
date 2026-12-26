@@ -61,10 +61,12 @@ describe('Same as last leaves the open well showing what it will save', () => {
     database.getCurrentMesocycleWeek = async () => null;
   }
 
-  async function withLogger(exerciseId, exerciseType, run) {
+  async function withLogger(exerciseId, exerciseType, run, over = {}) {
     const database = require('../lib/database');
     const orig = { ...database };
     mockHistory(database, exerciseId, exerciseType);
+    if (over.lastSets) database.getLastNWorkoutSets = async () => [over.lastSets];
+    if (over.authored) require('../lib/library/authoredCoachIO').loadAuthoredProgression = async () => over.authored;
     const calls = [];
     database.createWorkoutSet = jest.fn(async (data) => {
       calls.push(data);
@@ -77,10 +79,11 @@ describe('Same as last leaves the open well showing what it will save', () => {
         session: { user: { id: 'u-sal' } },
         tier: 'pro',
         firstRunComplete: true,
-        userProfile: { firstName: 'S', goal: 'lean_gain', units: 'metric' },
+        userProfile: { firstName: 'S', goal: 'lean_gain', units: 'metric', gymUnits: over.gymUnits ?? 'kg' },
+        gymUnits: over.gymUnits ?? 'kg',
         activeWorkout: { id: 'w-sal', userId: 'u-sal', routineId: 'r-sal', startedAt: Date.now(), isCompleted: false },
         workoutStartTime: Date.now(),
-        workoutExercises: [entry(exerciseId, exerciseType)],
+        workoutExercises: [over.entry ?? entry(exerciseId, exerciseType)],
         currentExerciseIndex: 0,
         restTimerActive: false,
         accessibility: { reduceMotion: true },
@@ -93,6 +96,7 @@ describe('Same as last leaves the open well showing what it will save', () => {
     } finally {
       unmountTree(tree);
       Object.assign(database, orig);
+      if (over.authored) require('../lib/library/authoredCoachIO').loadAuthoredProgression = async () => null;
     }
   }
 
@@ -149,6 +153,73 @@ describe('Same as last leaves the open well showing what it will save', () => {
       await logOnce(tree, calls);
       expect(calls[0].weight).toBe(80);
       expect(calls[0].actualReps).toBe(10);
+    });
+  });
+
+  // Founder, 26 Dec 2026: "What's this number nonsense 40.823 ... why are we even close to calculating and offering weights
+  // that are not possible". 90 lb is stored as 40.823 kg; the box and the warm-up offer what a bar can hold, and Last
+  // still says what was lifted.
+  describe('the app never offers a weight the bar cannot make', () => {
+    const bench = (id) => ({ id, name: 'Barbell Bench Press', equipment: 'Barbell', equipmentCategory: 'barbell', primaryMuscle: 'chest', exerciseType: 'weight_reps', exerciseCategory: 'compound', compoundIsolation: 'compound', defaultRepMin: 4, defaultRepMax: 8 });
+    const added = (id) => ({ exercise: bench(id), routineExercise: null, _userAdded: true, sets: [] });
+    const planned = (id) => ({ exercise: bench(id), routineExercise: { id: `re-${id}`, recommendedSets: 3, recommendedRepsMin: 4, recommendedRepsMax: 8 }, sets: [] });
+    const lastSets = (id, weight, reps = 8) => [{ id: 'h1', exerciseId: id, workoutId: 'histW1', setNumber: 1, setType: 'straight', actualReps: reps, weight, createdAt: Date.now() - 3 * 86400000, targetRepsMin: 4, targetRepsMax: 8 }];
+    const well = (tree, f) => String(tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === `volyume-well-${f}`)[0].props.accessibilityValue.text).split(/[ ,]/)[0];
+    const words = (tree) => tree.root.findAll((n) => n.type === 'Text').map((n) => n.props.children).flat(9).filter((x) => typeof x === 'string' || typeof x === 'number').join(' ').replace(/\u00a0/g, ' ');
+    const has = (tree, id) => tree.root.findAll((n) => n.props && n.props.testID === id).length > 0;
+
+    test('an added lift done at 90 lb opens at 40 kg, says Last 40.82, and saves 40', async () => {
+      const id = 'exLoad1';
+      const history = lastSets(id, 40.823);
+      await withLogger(id, 'weight_reps', async ({ tree, calls }) => {
+        expect(well(tree, 'weight')).toBe('40');
+        expect(well(tree, 'reps')).toBe('8');
+        expect(words(tree)).toContain('40.82');
+        expect(words(tree)).not.toContain('40.823');
+        expect(words(tree)).toMatch(/20, 32\.5 kg, then 40 kg/);
+        expect(has(tree, 'volyume-plate-use')).toBe(false);
+        await actFlush(() => pressable(tree, 'volyume-last-cell').props.onPress());
+        expect(well(tree, 'weight')).toBe('40');
+        await logOnce(tree, calls);
+        expect(calls[0].weight).toBe(40);
+        expect(history[0].weight).toBe(40.823);
+      }, { entry: added(id), lastSets: history });
+    });
+
+    // The same history on a planned exercise shows the engine's own next step: topped at an easy rating, so the weight goes up.
+    test('a planned lift shows the coach\'s step, on the plates', async () => {
+      const id = 'exLoad2';
+      await withLogger(id, 'weight_reps', async ({ tree }) => {
+        expect([well(tree, 'weight'), well(tree, 'reps')]).toEqual(['42.5', '4']);
+        expect(has(tree, 'volyume-plate-use')).toBe(false);
+      }, { entry: planned(id), lastSets: lastSets(id, 40.823) });
+    });
+
+    test('an authored plan keeps its 5 kg step and lands on the plates', async () => {
+      const id = 'exLoad3';
+      await withLogger(id, 'weight_reps', async ({ tree }) => {
+        expect(well(tree, 'weight')).toBe('45');
+        expect(has(tree, 'volyume-plate-use')).toBe(false);
+      }, { entry: planned(id), lastSets: lastSets(id, 40.823), authored: { phase: 'growth', kind: 'compound', repsFirst: false } });
+    });
+
+    test('in pounds a 40 kg set (88.2 lb) opens at 90 lb', async () => {
+      const id = 'exLoad4';
+      await withLogger(id, 'weight_reps', async ({ tree }) => {
+        expect(well(tree, 'weight')).toBe('90');
+        expect(words(tree)).toContain('88.2');
+        expect(has(tree, 'volyume-plate-use')).toBe(false);
+      }, { entry: added(id), lastSets: lastSets(id, 40), gymUnits: 'lbs' });
+    });
+
+    test('a weight typed by hand is left alone and still offered the nearest one', async () => {
+      const id = 'exLoad5';
+      await withLogger(id, 'weight_reps', async ({ tree }) => {
+        await actFlush(() => pressable(tree, 'volyume-well-weight').props.onPress());
+        await actFlush(() => textInput(tree, 'volyume-weight-input').props.onChangeText('41'));
+        expect(textInput(tree, 'volyume-weight-input').props.value).toBe('41');
+        expect(has(tree, 'volyume-plate-use')).toBe(true);
+      }, { entry: added(id), lastSets: lastSets(id, 40.823) });
     });
   });
 

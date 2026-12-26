@@ -51,6 +51,18 @@ describe('NutritionTargetsScreen "Diary meals per day" label (finding #4 fix)', 
     expect(chipRowIdx - labelIdx).toBeLessThan(1200);
   });
 
+  // 26 Dec 2026: with nothing chosen this row drew the recommended 6 as if it were set, while the diary showed 4.
+  test('the row shows the number the diary shows: the stored one, else the diary\'s own default, never the recommendation', () => {
+    expect(ntsSource).toMatch(/const diaryMeals = mealsPerDay \?\? DEFAULT_MEALS_PER_DAY;/);
+    expect(ntsSource).toMatch(/value=\{diaryMeals\}/);
+    expect(ntsSource).toMatch(/import \{ DEFAULT_MEALS_PER_DAY \} from '\.\.\/lib\/food\/mealSlots'/);
+    const diary = fs.readFileSync(path.join(__dirname, '..', 'DiaryScreen.js'), 'utf8');
+    expect(diary).toMatch(/useState\(DEFAULT_MEALS_PER_DAY\)/);
+    // The protein figure keeps its sum: still over the recommendation until a number is chosen, and it says so.
+    expect(ntsSource).toMatch(/const effectiveMeals = mealsPerDay \?\? recommended;/);
+    expect(ntsSource).toMatch(/over the recommended \$\{effectiveMeals\} meals/);
+  });
+
   test('does not re-use MealPlanScreen\'s "Meal plan meals per day" label string', () => {
     // MealPlanScreen.js renders label="Meal plan meals per day" (Campaign 24
     // Wave B fix, a different key, a different consequence, disambiguated on

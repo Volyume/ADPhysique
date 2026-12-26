@@ -3207,6 +3207,25 @@ const SCHEMA_MIGRATIONS = [
   [
     'ALTER TABLE user_body_profile ADD COLUMN scoff_score_at INTEGER',
   ],
+  // Purpose:    A diary food keeps the place the person gives it (founder
+  //             ruling 26 Dec 2026: "You should be able to reorder!! Time is
+  //             irrelevant"). food_entries gains a nullable `sort_index`, on
+  //             the scale of the moment a food was added, so a new food goes
+  //             last. NULL (every row before this) reads as logged_at
+  //             (food/diaryOrder.js has the rule). It is never the time eaten.
+  //   Applied locally: yes, on every device that reaches this migration index;
+  //             ADD COLUMN only, no default and no backfill.
+  //   Applied remotely: the cloud counterpart is
+  //             supabase/migrate_219_food_entry_order.sql. The app works
+  //             before it is live: food_sync_push ignores a key it does not
+  //             know, and a pulled row without the column keeps the order
+  //             this phone holds.
+  //   Safe to re-run: yes. The benign-duplicate-column skip
+  //             (isProvenBenignMigrationError) covers a second run.
+  //   Rollback: leave the column in place and ignore it.
+  [
+    'ALTER TABLE food_entries ADD COLUMN sort_index INTEGER',
+  ],
 ];
 
 // Tests and diagnostics may compare a database's durable marker with the

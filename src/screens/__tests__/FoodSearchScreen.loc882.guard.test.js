@@ -37,8 +37,9 @@ describe('Add food sheet matches the approved frame (D3, R143)', () => {
 describe('the sheet names the meal as the diary does (D4, R241)', () => {
   test('every meal name in the screen goes through the folded label', () => {
     expect(search).toMatch(/foldedMealSlot/);
-    expect(search).toMatch(/const slotName = useCallback\(\(key\) => mealSlotLabel\(foldedMealSlot\(key, prefMeals\)\)/);
-    const uses = search.split('\n').filter((l) => /mealSlotLabel\(/.test(l) && !/^import/.test(l));
+    expect(search).toMatch(/const slotName = useCallback\(\(key\) => mealName\(foldedMealSlot\(key, prefMeals\)\)/);
+    // RE-ANCHORED (founder ruling 26 Dec 2026: flat diary by default, grouping optional): the label comes through the grouping hook.
+    const uses = search.split('\n').filter((l) => /mealSlotLabel\(|\bmealName\(/.test(l) && !/^import/.test(l));
     expect(uses).toHaveLength(1); // only slotName itself
   });
 

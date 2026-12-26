@@ -114,7 +114,7 @@ describe('DiaryScreen food-logging tap count (§15 item 10)', () => {
       // meal it adds to ("Add to Breakfast", through mealSlotLabel) instead
       // of "Add to diary". Still the one press that logs; TAP_BUDGET is
       // unchanged at 3.
-      expect(FOOD_DETAIL_SHEET_SRC).toMatch(/`Add to \$\{mealSlotLabel\(mealSlot\)\}`/);
+      expect(FOOD_DETAIL_SHEET_SRC).toMatch(/addTitle\(mealName\(mealSlot\)\)/);
       expect(FOOD_DETAIL_SHEET_SRC).toMatch(/onPress=\{handleSave\}/);
       expect(FOOD_DETAIL_SHEET_SRC).toMatch(/Button/);
     });

@@ -345,9 +345,6 @@ describe('4. Every jump into a tab names a route that tab registers', () => {
   walk(path.join(SRC, 'screens'));
   walk(path.join(SRC, 'components'));
   walk(path.join(SRC, 'hooks'));
-  // The dormant billing surface (unregistered while FULL_ACCESS_FOR_ALL is on,
-  // docs/rules/billing.md) names SubscriptionPolicy, which is unregistered too.
-  const DORMANT = ['screens/ProUpgradeScreen.js'];
   // Rendered only with the flag on, so its jump into the Progress tab is checked for the flag-on shell only.
   const FLAG_ON_ONLY = ['components/home/TodayRedesign.js'];
 
@@ -361,7 +358,6 @@ describe('4. Every jump into a tab names a route that tab registers', () => {
     const regs = stackRegsIn(map);
     const bad = [];
     for (const site of sites) {
-      if (DORMANT.includes(site.file)) continue;
       if (!redesign && FLAG_ON_ONLY.includes(site.file)) continue;
       // The jump as navigateCrossTab resolves it for this shell (D232).
       const { tab, screen } = resolveTabTarget({ tab: site.tab, screen: site.screen }, redesign);

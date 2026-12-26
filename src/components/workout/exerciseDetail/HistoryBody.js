@@ -161,6 +161,7 @@ export default function HistoryBody({
   focus = null,
   focusSource = null,
   onUseSet = null,
+  loadableWeight = null, // the weight "Use" puts in the box: one the kit can be set to
   useSetNumber = null,
   onScrollToY = null,
   prDates = null,
@@ -245,6 +246,7 @@ export default function HistoryBody({
   const lastFocus = focus && focus.sessionIndex === 0 ? focus : null;
   const useTarget = focus && focus.setIndex != null && onUseSet && (focusSource === 'last' || focusSource === 'record')
     ? focus.session.sets[focus.setIndex] : null;
+  const useWeight = useTarget && loadableWeight ? loadableWeight(useTarget.weight) : useTarget?.weight;
   const workingCount = last.workingSetCount;
   const rangeLabel = (CHART_RANGES.find((r) => r.key === rangeKey) || CHART_RANGES[0]).label;
   const showChart = chart?.enough && chartData.length >= 2;
@@ -275,9 +277,9 @@ export default function HistoryBody({
               variant="secondary"
               size="md"
               fullWidth
-              title={`Use ${setText(useTarget.weight, useTarget.reps, units)}${useSetNumber ? ` for set ${useSetNumber}` : ''}`}
-              accessibilityLabel={`Use ${weightText(useTarget.weight, units)} for ${useTarget.reps} reps${useSetNumber ? ` in set ${useSetNumber}` : ''}`}
-              onPress={() => onUseSet({ weight: useTarget.weight, reps: useTarget.reps })}
+              title={`Use ${setText(useWeight, useTarget.reps, units)}${useSetNumber ? ` for set ${useSetNumber}` : ''}`}
+              accessibilityLabel={`Use ${weightText(useWeight, units)} for ${useTarget.reps} reps${useSetNumber ? ` in set ${useSetNumber}` : ''}`}
+              onPress={() => onUseSet({ weight: useWeight, reps: useTarget.reps })}
               testID="volyume-history-use-set"
             />
           </View>

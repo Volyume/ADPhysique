@@ -22,7 +22,6 @@ import { todayLocalKey } from '../lib/dayKey';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import useReturnToTab from '../hooks/useReturnToTab';
-import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 import useRaisedSafety from '../hooks/useRaisedSafety';
 import {
   View, StyleSheet, Keyboard,
@@ -35,14 +34,12 @@ import { NavRow, NavGroup } from '../components/NavRow';
 import Chip from '../components/Chip';
 import ChoiceSheet from '../components/ChoiceSheet';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
-import DismissButton from '../components/DismissButton';
 import { usePageSide } from '../components/Page';
 import { FlashList } from '@shopify/flash-list';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 // The list inside the sheet is gesture-handler's: react-native's own lost every
 // drag to the sheet's pan gesture and could not be scrolled (2026-12-24).
-import { ScrollView as SheetScrollView } from 'react-native-gesture-handler';
 import { useFocusEffect } from '@react-navigation/native';
 import { spacing, redesignTokens, withAlpha } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
@@ -55,7 +52,7 @@ import {
   logFoodEntry, logFoodEntries, deleteFoodEntry, deleteFoodEntries, getFavourites,
   getDislikes, cycleFoodPreference, getAllCustomFoods, getFoodFrequents, getLocalFoodFrequents,
   getRollupForDay, getLoggedMealSlotsForDay, applyRecipeToDiary,
-  upsertSlotRecent, getSlotRecents, getSlotRecentQuantities, resolveSlotRecentRefs,
+  upsertSlotRecent, getSlotRecents, getSlotRecentQuantities, getLastLoggedQuantities, resolveSlotRecentRefs,
   getEntriesForClockWindow,
 } from '../lib/food/db';
 import { rankAroundThisTime } from '../lib/food/aroundThisTime';
@@ -105,12 +102,13 @@ import { confirmFoodBeforeLogging, confirmItemsBeforeLogging } from '../lib/food
 import FoodLineReviewSheet from '../components/food/FoodLineReviewSheet';
 import QuickAddSheet from '../components/food/QuickAddSheet';
 import CuratedMealSheet from '../components/food/CuratedMealSheet';
-import BottomSheet from '../components/BottomSheet';
 import FoodRow from '../components/food/FoodRow';
 import SwipeActionsRow, { swipeAccessibilityProps } from '../components/SwipeActionsRow';
 import SearchBar from '../components/SearchBar';
-import { navigateCrossTab } from '../navigation/navigateCrossTab';
-import { mealSlotLabel, foldedMealSlot, buildMealSlots, inferMealSlotForHour, DEFAULT_MEALS_PER_DAY } from '../lib/food/mealSlots';
+import useDiaryGrouping from '../hooks/useDiaryGrouping';
+import { addedMessage, toMeal } from '../lib/food/diaryGrouping';
+import { amountWords } from '../lib/food/recipeWeight';
+import { foldedMealSlot, buildMealSlots, inferMealSlotForHour, DEFAULT_MEALS_PER_DAY } from '../lib/food/mealSlots';
 import { mealSlotChoices } from '../components/food/useMealSlotChoices';
 import { scaleMacros, resolveServingG } from '../lib/food/macros';
 import { nativeGramsForRef, scaleMacrosAsWeighed } from '../lib/food/cookYield';
@@ -152,6 +150,9 @@ const RECENT_LIST_CAP = 30;
 export { LOOKUP_DISCLOSURE };
 // LOC-1024 (F-260): the typed search now hides foods whose name matches an allergen the person set, and says so.
 
+// The one-tap adds share one toast (quickLogFood).
+const ADDED_TOAST = 'food-added';
+
 export default function FoodSearchScreen({ navigation, route }) {
   const { user, userProfile, energyUnit } = useAppStore(useShallow((s) => ({
     user: s.user,
@@ -160,7 +161,7 @@ export default function FoodSearchScreen({ navigation, route }) {
   })));
   const userId = user?.id;
   // Energy DISPLAY unit (kcal | kj): display-only, applied at the render sites
-  // below. plateKcal and every macros.kcal stay kcal for the maths/log writes.
+  // below. Every macros.kcal stays kcal for the maths/log writes.
   const toast = useToast();
   const t = useTheme();
   // F1-3: the three doors stack one to a line from the kit's earlier switch (1.15), because "Saved meals" wraps inside a third of the row from about 1.2x.
@@ -168,9 +169,6 @@ export default function FoodSearchScreen({ navigation, route }) {
   const doorsStacked = useStackAtLargeText('pointScale');
   // The page's side padding, from the token (24, or 16 at 360 wide and under).
   const side = usePageSide();
-  // This screen is a root-stack modal outside the tab navigator (RootNavigator.js),
-  // so nothing else absorbs the bottom system inset for the sticky plateBar footer.
-  const insets = useSafeAreaInsets();
   const entryDate = route?.params?.entryDate ?? todayLocalKey();
   // F3: a route that names no meal used to file the food under the old 'snack'
   // key, which draws a separate Snacks card. It now defaults to the numbered
@@ -204,7 +202,9 @@ export default function FoodSearchScreen({ navigation, route }) {
   // LOC-882 D4 (R241): the name of a meal is the one the diary draws. The diary shows a Breakfast, Lunch or Dinner
   // entry under the numbered card it folds into (foldedMealSlot), so a route that names the old key still reads
   // "Meal 2", not "Lunch", here. The stored slot key is unchanged.
-  const slotName = useCallback((key) => mealSlotLabel(foldedMealSlot(key, prefMeals)), [prefMeals]);
+  // Null while the diary is one list: no meal is named or asked for on this screen then (diaryGrouping.js words it).
+  const { grouped, mealName } = useDiaryGrouping();
+  const slotName = useCallback((key) => mealName(foldedMealSlot(key, prefMeals)), [mealName, prefMeals]);
 
   // F1-1 (usability round one): a caller that wants the keyboard says so with `focusSearch: true`, or by handing in a
   // typed `initialQuery`. Either keeps the search box focused on open whatever the lists hold.
@@ -227,17 +227,7 @@ export default function FoodSearchScreen({ navigation, route }) {
   // LOC-1024 (F-260): a typed search hides foods whose name matches an allergen the person set; this shows them.
   const [showAllergenMatches, setShowAllergenMatches] = useState(false);
   const quickSavedRef = useRef(false);
-  // Multi-add plate: tap a row's + to drop a default serving here, then
-  // log the whole plate in one pass. Disabled in recipe pick mode (which
-  // returns a single ingredient). Mirrors MacroFactor's fastest workflow.
-  const [plate, setPlate] = useState([]);
-  const loggingPlateRef = useRef(false); // CALC-3: prevents double-tap double-log
-  const [showPlate, setShowPlate] = useState(false);
-  // Foods picked but not yet logged are not dropped by the cross, back or a swipe without asking.
-  const { allowLeave } = useUnsavedChangesGuard(navigation, plate.length > 0, {
-    title: 'Discard these foods?',
-    message: 'The foods you picked have not been added to your diary.',
-  });
+  const loggingRef = useRef(false); // CALC-3: a double-tap never logs twice
   const isRecipePick = route?.params?.pickMode === 'recipe';
   const [results, setResults] = useState([]);
   const [recents, setRecents] = useState([]);
@@ -267,6 +257,14 @@ export default function FoodSearchScreen({ navigation, route }) {
   useReturnToTab(navigation, route);
   // food_ref -> last portion used in THIS slot (Campaign 17B job 2).
   const [slotPortions, setSlotPortions] = useState(() => new Map());
+  // food_ref -> the amount in the person's most recent entry of it, at any meal (founder brief 26 Dec 2026: a food opens
+  // at the amount used last time). It leads; the per-meal memory above only fills in where there is no entry to read.
+  const [lastAmounts, setLastAmounts] = useState(() => new Map());
+  const usualGramsOf = useCallback((food) => {
+    const last = lastAmounts.get(food?.food_ref);
+    if (last > 0) return last;
+    return food?.last_quantity_g > 0 ? food.last_quantity_g : slotPortions.get(food?.food_ref);
+  }, [lastAmounts, slotPortions]);
   // D230 R7: the foods eaten around this clock time on other days, resolved,
   // each carrying the portion last eaten (last_quantity_g) so its "+" and its
   // sheet both start from that portion. Empty unless adding to today.
@@ -426,6 +424,9 @@ export default function FoodSearchScreen({ navigation, route }) {
       getSlotRecentQuantities(userId, mealSlot)
         .then((m) => setSlotPortions(m))
         .catch((e) => { logError('FoodSearchScreen.loadSlotPortions', e, { mealSlot }); });
+      getLastLoggedQuantities(userId)
+        .then((m) => setLastAmounts(m))
+        .catch((e) => { logError('FoodSearchScreen.loadLastAmounts', e); }); // the per-meal memory still answers
 
       setFavouriteRefs(new Set(favRows.map((f) => f.food_ref)));
       // D138 latency ruling: one batched resolve instead of one round-trip
@@ -567,9 +568,9 @@ export default function FoodSearchScreen({ navigation, route }) {
   // ranks the curated meals, the user's own recipes and saved meals AND their
   // own foods together, each meal at the size that fits. Lazy: only runs when
   // the Suggested tab is open.
-  const loadSuggested = useCallback(async () => {
+  const loadSuggested = useCallback(async ({ quiet = false } = {}) => {
     if (!userId) return;
-    setSuggestLoading(true);
+    if (!quiet) setSuggestLoading(true);
     try {
       const [storedTargetsRow, rollup, loggedSlots, mealsPerRaw, left, ownMeals] = await Promise.all([
         getNutritionTargets(userId),
@@ -680,9 +681,6 @@ export default function FoodSearchScreen({ navigation, route }) {
   const needsTargetsRef = useRef(false);
   needsTargetsRef.current = activeTab === 'suggested' && suggestMeta?.hasTargets === false;
   useFocusEffect(useCallback(() => { if (needsTargetsRef.current) loadSuggested(); }, [loadSuggested]));
-  // Close the plate review once the last item is removed.
-  useEffect(() => { if (showPlate && plate.length === 0) setShowPlate(false); }, [showPlate, plate.length]);
-
   // Debounced waterfall search. The search box searches the food database
   // from any browse tab (250ms debounce), Suggested included (NU-9: it was
   // the one tab that hid the box). With no query each tab shows its own list.
@@ -768,50 +766,37 @@ export default function FoodSearchScreen({ navigation, route }) {
     setPicker({ food });
   }
 
-  // Add one serving of a food to the plate (no sheet). Tapping the row still
-  // opens the detail sheet for a custom quantity. Food audit F-2: prefer the
-  // user's LAST logged portion for this slot+food when the row carries one (the
-  // "Add again" recents list does), so one-tap re-add uses the remembered
-  // portion, matching the prefill the detail sheet already shows, instead of a
-  // generic serving. Falls back to the default serving, then 100 g.
   // LOC-1024 / LOC-1207 (F-260): a food that matches an allergen the person set (a recipe by its
-  // ingredients) is confirmed before it is logged or added, through the one shared guard.
+  // ingredients) is confirmed before it is logged, through the one shared guard.
   const confirmAllergen = (food) => confirmFoodBeforeLogging(userId, food, allergenTags);
 
-  async function addToPlate(food) {
-    if (!(await confirmAllergen(food))) return;
-    const servingG = resolveServingG(food);
-    const macros = scaleMacros(food, servingG); // { kcal, proteinG, carbsG, fatG, fibreG }
-    const item = {
-      key: `${food.food_ref}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      food,
-      quantityG: servingG,
-      ...macros,
-    };
-    setPlate((p) => [...p, item]);
+  // One tap logs a food (the owner's 2026-12-19 standard, for every row since 26 Dec 2026): the "+" of any row, on any
+  // tab or in a typed search, logs it NOW at the amount the row states (the amount used last time, else the food's own
+  // serving, else 100 g), into the meal and day this screen was opened for, with the house Undo toast, and the screen
+  // STAYS OPEN so several can be added in a row. The row body opens the amount sheet. The allergen guard runs FIRST, as it
+  // does for the sheet. The toast says the food and its amount, never energy or macros (calm mode shows the same words),
+  // and the tap makes no haptic: it writes the diary (diary-marking exception).
+
+  // "Rice, 200 g": the food just added and its amount, in the words its diary row will use. Never energy or macros.
+  const amountOf = (food, quantityG) => amountWords(food, quantityG, scaleMacros(food, quantityG).kcal);
+
+  // The Fits today list is sized from what is left, so it is worked out again after a food goes in or comes out.
+  const refreshFits = () => { if (activeTab === 'suggested') loadSuggested({ quiet: true }); };
+
+  // Every single-food toast's Undo. A failure is said, never silent.
+  async function undoAdd(entryId) {
+    try {
+      await deleteFoodEntry(entryId, userId);
+      refreshFits();
+    } catch (e) {
+      logError('FoodSearchScreen.undoAdd', e);
+      toast.show('That food was not removed. You can remove it from the diary.', { variant: 'error', duration: 5000 });
+    }
   }
 
-  // One-tap re-log (the owner's 2026-12-19 standard: a repeat is ONE tap). On the
-  // Recent, Favourites and Often tabs (no typed search, nothing already on the
-  // plate) the row's "+" logs that food NOW at the amount the row states (the
-  // last-used portion for this meal, else one serving), into the meal and day
-  // this screen was opened for, with the house undo toast, and the screen STAYS
-  // OPEN so several can be added in a row. Everywhere else (a typed search, the
-  // Suggested and More tabs, a plate already started) "+" still adds to the plate
-  // for a deliberate multi-pick, and "Log N" writes it. The row body still opens
-  // the amount sheet. The allergen guard runs FIRST, exactly as for the plate and
-  // the sheet, so a food that shows a warning is still confirmed before it is
-  // written. The toast carries no figures (calm mode shows the same words), and
-  // the tap makes no haptic: it writes the diary (diary-marking exception).
-  const isOneTapLog = () => !isRecipePick
-    && (activeTab === 'recents' || activeTab === 'favourites' || activeTab === 'frequents')
-    && query.trim().length < 2
-    && plate.length === 0
-    && !(lineParked && lineParked.length > 0);
-
   async function quickLogFood(food) {
-    if (!userId || loggingPlateRef.current) return; // in-flight guard: a double-tap never logs twice
-    loggingPlateRef.current = true;
+    if (!userId || loggingRef.current) return; // in-flight guard: a double-tap never logs twice
+    loggingRef.current = true;
     try {
       if (!(await confirmAllergen(food))) return;
       const quantityG = resolveServingG(food);
@@ -833,56 +818,37 @@ export default function FoodSearchScreen({ navigation, route }) {
         foodRef: food.food_ref,
         quantityG,
       })).catch((e) => { logError('FoodSearchScreen.quickLogFood.slotRecent', e, { mealSlot }); }); // derived memory only; never fail the log
-      toast.show(`${food.name ?? 'Food'} added to ${slotName(mealSlot)}.`, {
+      // Toasts wait their turn, so with several foods added quickly the answer to each tap came up to 8 seconds late. The
+      // newest replaces the one before it: the food just added is the one to undo here, and any other is a swipe in the diary.
+      toast.hide?.(ADDED_TOAST);
+      toast.show(addedMessage(food.name ?? 'Food', slotName(mealSlot), amountOf(food, quantityG)), {
         variant: 'undo',
-        action: { label: 'Undo', onPress: async () => { await deleteFoodEntry(entryId, userId); } },
+        key: ADDED_TOAST,
+        action: { label: 'Undo', onPress: () => undoAdd(entryId) },
       });
+      refreshFits();
     } catch (e) {
       logError('FoodSearchScreen.quickLogFood', e, { mealSlot });
       toast.show('That food was not added. Try again in a moment.', { variant: 'error', duration: 5000 });
     } finally {
-      loggingPlateRef.current = false;
+      loggingRef.current = false;
     }
   }
 
-  function removeFromPlate(key) {
-    setPlate((p) => p.filter((it) => it.key !== key));
-  }
-
-  const plateKcal = useMemo(() => plate.reduce((s, it) => s + (it.kcal || 0), 0), [plate]);
-
-  // Log every plate item to the meal, then return to the diary.
-  // D230 R6: the plate closes with the house undo toast ("3 foods added to
-  // Breakfast.", one food: "Oats added to Breakfast."), and its Undo removes
-  // every row this log wrote: the ids come back from the one write.
-  // D230 R10: the whole plate is ONE logFoodEntries call (one transaction, one
-  // rollup, one sync schedule, each row validated as a single write is), so it
-  // is all or nothing. A failure leaves the diary and the plate exactly as
-  // they were, which is why the old "2 of 3 foods were added" sentence is gone:
-  // that half-state can no longer happen.
-  async function logPlate() {
-    const plateSize = plate.length;
-    const written = await writeItems(plate, () => { setPlate([]); setShowPlate(false); });
-    // Growth telemetry: several foods logged in one go (the plate flow).
-    if (written && plateSize >= 2) {
-      try { trackNow('food_plate_logged', { items: toBucket('count', plateSize) }); } catch (_) { /* telemetry never blocks logging */ }
-    }
-  }
-
-  // The one write behind the plate AND the typed-line review (D230 R13): the
-  // same single logFoodEntries call, the same slot-recent memory, the same
-  // toast with its Undo, the same failure copy. `items` carry
+  // The one write behind the typed-line review (D230 R13), and behind any add made while rows from a typed line are kept
+  // aside: a single logFoodEntries call, the slot-recent memory, one
+  // toast with its Undo, one failure copy. `items` carry
   // { food, quantityG, kcal, proteinG, carbsG, fatG, fibreG }; `onWritten`
   // clears whatever the rows came from, after a successful write only.
   async function writeItems(items, onWritten, { rethrow = false, scanNext = null } = {}) {
     if (!items.length) return false;
-    // CALC-3: in-flight guard so a double-tap can't log the whole plate twice
+    // CALC-3: in-flight guard so a double-tap can't log them all twice
     // (each write mints fresh ids, so duplicates can't be deduped).
-    if (loggingPlateRef.current) return false;
-    loggingPlateRef.current = true;
+    if (loggingRef.current) return false;
+    loggingRef.current = true;
     const total = items.length;
     // An item may carry its own meal, day, basis and note (a food added from
-    // the sheet chose them there); the plate's own items use this screen's.
+    // the sheet chose them there); the others use this screen's.
     const slotOf = (it) => it.mealSlot ?? mealSlot;
     const slots = [...new Set(items.map(slotOf))];
     try {
@@ -907,27 +873,27 @@ export default function FoodSearchScreen({ navigation, route }) {
           foodRef: it.food.food_ref,
           quantityG: it.quantityG,
           weightState: it.weightState,
-        }).catch((e) => { logError('FoodSearchScreen.logPlate.slotRecent', e, { mealSlot }); }); // derived memory only; never fail the log
+        }).catch((e) => { logError('FoodSearchScreen.writeItems.slotRecent', e, { mealSlot }); }); // derived memory only; never fail the log
       }
-      const where = slots.length === 1 ? ` to ${slotName(slots[0])}` : '';
-      const message = total === 1
-        ? `${items[0].food?.name ?? 'Food'} added${where}.`
-        : `${total} foods added${where}.`;
+      const message = addedMessage(
+        total === 1 ? (items[0].food?.name ?? 'Food') : `${total} foods`,
+        slots.length === 1 ? slotName(slots[0]) : null,
+        total === 1 ? amountWords(items[0].food, items[0].quantityG, items[0].kcal) : null,
+      );
       // The toast provider is app-level, so it survives the goBack below.
       toast.show(message, {
         variant: 'undo',
-        action: { label: 'Undo', onPress: () => undoPlate(writtenIds) },
+        action: { label: 'Undo', onPress: () => undoFoods(writtenIds) },
         ...(scanNext ? { secondaryAction: scanNext } : null),
       });
       onWritten?.();
-      allowLeave();
       navigation.goBack();
       return true;
     } catch (e) {
-      // FF-007: a failed plate write must be reported, never silent. Nothing
-      // was written (one transaction), so the plate stays up for a retry
+      // FF-007: a failed write must be reported, never silent. Nothing
+      // was written (one transaction), so the rows stay up for a retry
       // that cannot double-log.
-      logError('FoodSearchScreen.logPlate', e, { mealSlot, total });
+      logError('FoodSearchScreen.writeItems', e, { mealSlot, total });
       // A caller whose own sheet reports the failure (and stays open to retry)
       // asks for the cause back instead of a second toast.
       if (rethrow) throw e;
@@ -939,30 +905,26 @@ export default function FoodSearchScreen({ navigation, route }) {
       );
       return false;
     } finally {
-      loggingPlateRef.current = false;
+      loggingRef.current = false;
     }
   }
 
-  // Everything already waiting to be logged: the plate and the rows parked
-  // from a typed line. Any single-food add below writes these WITH the new
-  // food, in one write with one Undo, because the screen closes afterwards
-  // and nothing on the plate may be lost on the way out (food audit
-  // 2026-10-16, item 5).
+  // The rows kept aside from a typed line. A single-food add that closes the screen writes these WITH the new food, in one
+  // write with one Undo, so none of them is lost on the way out (food audit 2026-10-16, item 5).
   function pendingItems() {
-    const parked = (lineParked || []).filter((r) => r.food).map((r) => ({
+    return (lineParked || []).filter((r) => r.food).map((r) => ({
       food: r.food, quantityG: r.grams, ...scaleMacros(r.food, r.grams),
     }));
-    return [...plate, ...parked];
   }
-  function clearPending() { setPlate([]); setShowPlate(false); setLineParked(null); }
+  function clearPending() { setLineParked(null); }
 
-  // The plate toast's Undo: every row the log wrote, removed in one
+  // Several foods' Undo: every row the log wrote, removed in one
   // transaction (D230 R10), under the one toast.
-  async function undoPlate(ids) {
+  async function undoFoods(ids) {
     try {
       await deleteFoodEntries(userId, ids);
     } catch (e) {
-      logError('FoodSearchScreen.undoPlate', e, { count: ids.length });
+      logError('FoodSearchScreen.undoFoods', e, { count: ids.length });
       // One transaction: either every row went or none did.
       toast.show('Those foods were not removed. You can remove them from the diary.', { variant: 'error', duration: 5000 });
     }
@@ -999,9 +961,9 @@ export default function FoodSearchScreen({ navigation, route }) {
     try {
       const matches = await matchFoodLineParts(lineParts, searchForLinePart);
       setLineReview(matches.map(({ part, food }, i) => {
-        // The person's own amount for this food at this meal comes first, then
+        // The person's own last amount for this food comes first, then
         // the food's serving, then the generic guess (portionFor).
-        const personalG = food ? (food.last_quantity_g > 0 ? food.last_quantity_g : slotPortions.get(food.food_ref)) : undefined;
+        const personalG = food ? usualGramsOf(food) : undefined;
         const portion = food ? portionFor(part, food, { personalG }) : null;
         return {
           key: `line-${i}-${part.name}`,
@@ -1022,7 +984,7 @@ export default function FoodSearchScreen({ navigation, route }) {
   // The rows kept aside while a "No match" part is searched for by hand
   // (fresh-eyes review 2026-10-16: the person should not have to retype the
   // line). A button under the box brings them back; the food found by hand
-  // goes on the plate and is written with them.
+  // is logged by its own "+", or with them from its sheet.
   const [lineParked, setLineParked] = useState(null);
   function onLineRowPress(item) {
     if (item.food) { setLineEdit(item); return; }
@@ -1063,17 +1025,16 @@ export default function FoodSearchScreen({ navigation, route }) {
     try {
       // LOC-1207 (F-260): typed lines are foods too; any whose name matches an allergen is confirmed first.
       if (!(await confirmFoodBeforeLogging(userId, rows.map((r) => r.food), allergenTags))) return;
-      // Foods already on the plate go in the same write (fresh-eyes review
-      // 2026-10-16: the screen closes after the add, so the plate must never
-      // be dropped on the way out).
-      await writeItems([
-        ...plate,
-        ...rows.map((r) => ({
-          food: r.food,
-          quantityG: r.grams,
-          ...scaleMacros(r.food, r.grams),
-        })),
-      ], () => { setLineReview(null); setLineParked(null); setQuery(''); setPlate([]); setShowPlate(false); });
+      const plateSize = rows.length;
+      const written = await writeItems(rows.map((r) => ({
+        food: r.food,
+        quantityG: r.grams,
+        ...scaleMacros(r.food, r.grams),
+      })), () => { setLineReview(null); setLineParked(null); setQuery(''); });
+      // Growth telemetry: several foods logged in one go.
+      if (written && plateSize >= 2) {
+        try { trackNow('food_plate_logged', { items: toBucket('count', plateSize) }); } catch (_) { /* telemetry never blocks logging */ }
+      }
     } finally {
       setLineAdding(false);
     }
@@ -1110,9 +1071,9 @@ export default function FoodSearchScreen({ navigation, route }) {
     // A2 (first-week trust): every log gets the same success + Undo feedback,
     // matching DiaryScreen's onLogUsual. The toast provider is app-level, so
     // it survives the goBack the caller triggers on sheet close.
-    toast.show(note && String(note).trim() ? `${String(note).trim()} added to ${slotName(slot)}.` : `Added to ${slotName(slot)}.`, {
+    toast.show(note && String(note).trim() ? addedMessage(String(note).trim(), slotName(slot)) : `Added${toMeal(slotName(slot))}.`, {
       variant: 'undo',
-      action: { label: 'Undo', onPress: async () => { await deleteFoodEntry(entryId, userId); } },
+      action: { label: 'Undo', onPress: () => undoAdd(entryId) },
     });
   }
 
@@ -1125,8 +1086,8 @@ export default function FoodSearchScreen({ navigation, route }) {
     const routedFood = scannedFood ?? preselectedFood;
     // A scan started from this screen's More tab comes back by replacing the
     // scanner with a NEW add screen, leaving two on the stack. When an earlier
-    // add screen exists, hand the food to it and drop this one, so the plate
-    // and the search are still there.
+    // add screen exists, hand the food to it and drop this one, so the
+    // search is still there.
     if (routedFood && !picker) {
       try {
         const routes = navigation.getState?.()?.routes ?? [];
@@ -1146,7 +1107,18 @@ export default function FoodSearchScreen({ navigation, route }) {
     }
     if (routedFood && !picker) {
       Keyboard.dismiss();
-      setPicker({ food: routedFood, fromScan: !!scannedFood });
+      const open = (lastG) => setPicker({
+        food: lastG > 0 ? { ...routedFood, last_quantity_g: lastG } : routedFood, fromScan: !!scannedFood,
+      });
+      // The sheet takes its amount as it opens, and a scan opens this screen and the sheet together, before the browse
+      // lists have loaded: the last amount is read first (a failed read opens it at the food's own serving).
+      if (routedFood.last_quantity_g > 0) open(undefined);
+      else if (lastAmounts.size > 0) open(lastAmounts.get(routedFood.food_ref));
+      else {
+        getLastLoggedQuantities(userId)
+          .then((m) => open(m.get(routedFood.food_ref)))
+          .catch((e) => { logError('FoodSearchScreen.routedLastAmount', e); open(undefined); });
+      }
       navigation.setParams({ scannedFood: undefined, preselectedFood: undefined });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1216,9 +1188,9 @@ export default function FoodSearchScreen({ navigation, route }) {
     // this path (the sheet's "Add to diary") showed nothing at all. Exact
     // pattern from DiaryScreen.onLogUsual; the toast survives the goBack
     // below because the Toast provider is mounted at the app root.
-    toast.show(`${food.name ?? 'Food'} added to ${slotName(chosenSlot)}.`, {
+    toast.show(addedMessage(food.name ?? 'Food', slotName(chosenSlot), amountOf(food, quantityG)), {
       variant: 'undo',
-      action: { label: 'Undo', onPress: async () => { await deleteFoodEntry(entryId, userId); } },
+      action: { label: 'Undo', onPress: () => undoAdd(entryId) },
       ...(scanNext ? { secondaryAction: scanNext } : null),
     });
     navigation.goBack();
@@ -1226,7 +1198,7 @@ export default function FoodSearchScreen({ navigation, route }) {
 
   // The house Undo toast for a meal logged from this list, under its own name.
   function mealToast(name, onUndo) {
-    toast.show(`${name ?? 'Meal'} added to ${slotName(mealSlot)}.`, {
+    toast.show(addedMessage(name ?? 'Meal', slotName(mealSlot)), {
       variant: 'undo',
       action: { label: 'Undo', onPress: onUndo },
     });
@@ -1271,7 +1243,7 @@ export default function FoodSearchScreen({ navigation, route }) {
         entryDate, mealSlot, foodRef: food.food_ref, ...row,
       })));
       setMealSheet(null);
-      mealToast(s.name, () => undoPlate(ids));
+      mealToast(s.name, () => undoFoods(ids));
       navigation.goBack();
     } catch (e) {
       // FF-007: surface the failure instead of only resetting the spinner.
@@ -1340,11 +1312,11 @@ export default function FoodSearchScreen({ navigation, route }) {
       if (isRecipe) {
         const entryId = await applyRecipeToDiary(userId, s.id, { mealSlot, entryDate, servings: factor });
         if (!entryId) throw new Error('recipe has nothing to log');
-        undo = async () => { await deleteFoodEntry(entryId, userId); };
+        undo = () => undoAdd(entryId);
       } else {
         const ids = await logFoodEntries(userId, entries);
         await remember();
-        undo = () => undoPlate(ids);
+        undo = () => undoFoods(ids);
       }
       setMealSheet(null);
       mealToast(s.name, undo);
@@ -1356,60 +1328,11 @@ export default function FoodSearchScreen({ navigation, route }) {
     }
   }
 
-  // Log a single suggested food at the quantity the ranker chose to fill the
-  // gap (e.g. "Add 150g chicken breast"). Re-scales from the original per-100g
-  // candidate so the logged macros match the diary's own scaling exactly, then
-  // closes back to the diary. Same write + slot-recent path as a normal add.
-  async function logSuggestedFood(s) {
-    if (!userId || !s?.foodRef || loggingMealId) return;
-    const cand = suggestFoodCandidates.find((c) => c.foodRef === s.foodRef);
-    if (!cand) return;
-    setLoggingMealId(s.foodRef);
-    try {
-      // LOC-1207 (F-260): a suggested food is confirmed like a searched one.
-      if (!(await confirmFoodBeforeLogging(userId, { food_ref: s.foodRef, name: cand.name }, allergenTags))) {
-        setLoggingMealId(null);
-        return;
-      }
-      const per100 = {
-        kcal_100g: cand.kcal100,
-        protein_100g: cand.protein100,
-        carbs_100g: cand.carbs100,
-        fat_100g: cand.fat100,
-        fibre_100g: cand.fibre100,
-      };
-      audit('food.suggestFood', { source: cand.source ?? 'unknown', mealSlot, quantityG: s.quantityG });
-      const pending = pendingItems();
-      if (pending.length > 0) {
-        await writeItems([...pending, {
-          food: { food_ref: s.foodRef, name: cand.name },
-          quantityG: s.quantityG, ...scaleMacros(per100, s.quantityG),
-        }], clearPending);
-        setLoggingMealId(null);
-        return;
-      }
-      const entryId = await logFoodEntry(userId, buildFoodEntryPayload({
-        entryDate,
-        mealSlot,
-        foodRef: s.foodRef,
-        quantityG: s.quantityG,
-        food: per100,
-      }));
-      await upsertSlotRecent(userId, buildSlotRecentPayload({
-        mealSlot,
-        foodRef: s.foodRef,
-        quantityG: s.quantityG,
-      })).catch((err) => { logError('FoodSearchScreen.logSuggestedFood.slotRecent', err, { mealSlot }); }); // derived memory only; never fail the log
-      toast.show(`${cand.name ?? 'Food'} added to ${slotName(mealSlot)}.`, {
-        variant: 'undo',
-        action: { label: 'Undo', onPress: async () => { await deleteFoodEntry(entryId, userId); } },
-      });
-      navigation.goBack();
-    } catch (e) {
-      logError('FoodSearchScreen.logSuggestedFood', e, { foodRef: s.foodRef });
-      toast.show('That food was not added. Try again in a moment.', { variant: 'error', duration: 4000 });
-      setLoggingMealId(null);
-    }
+  // A suggested food as the row the rest of the screen reads, at the amount the ranker chose to fill the gap ("150 g
+  // chicken breast"): its "+" logs exactly what the row shows, and its sheet opens there.
+  function suggestedFoodRow(s) {
+    const own = [...favouriteRows, ...frequentRows, ...recents, ...customRows].find((f) => f?.food_ref === s.foodRef);
+    return own ? { ...withCuratedServing(own), last_quantity_g: s.quantityG } : null;
   }
 
   async function onLongPress(food) {
@@ -1445,7 +1368,7 @@ export default function FoodSearchScreen({ navigation, route }) {
   // Database "no match" fallback replaces the screen so Back lands on
   // the Diary, not an empty search. The Custom tab CTA pushes instead,
   // so the user can return to the picker.
-  // With foods waiting (the plate, parked typed-line rows) the screen is
+  // With rows of a typed line kept aside the screen is
   // pushed instead and the waiting foods travel with it, so "Save and add"
   // writes them with the new food in one write and a close keeps them here.
   function customFoodParams() {
@@ -1545,11 +1468,12 @@ export default function FoodSearchScreen({ navigation, route }) {
     // F1-2: under this meal's recents, a quiet group of foods from the other meals not already shown above
     // (not repeated from this meal's list, nor from "Around this time"). Browse only: a typed search lists results.
     if (otherRows.length > 0) {
-      out.push({ type: 'heading', key: 'recents-other-heading', label: OTHER_MEALS_HEADING });
+      // The diary as one list has one Recent list: the same foods follow on with no heading between them.
+      if (grouped) out.push({ type: 'heading', key: 'recents-other-heading', label: OTHER_MEALS_HEADING });
       for (const f of otherRows) out.push({ type: 'row', key: `recents-other-${f.food_ref}`, food: f });
     }
     return out;
-  }, [activeTab, tabRows, isRecipePick, query, allergenTags, packVersion, showAllergenMatches, otherRows]);
+  }, [activeTab, tabRows, isRecipePick, query, allergenTags, packVersion, showAllergenMatches, otherRows, grouped]);
 
   // LOC-865 (F-270): Quick add calories has its own door on the add screen's top area (below the
   // search box, always visible, and by name); its sheet is unchanged.
@@ -1623,14 +1547,14 @@ export default function FoodSearchScreen({ navigation, route }) {
   }
 
   // One food row, the same grammar wherever it appears (a tab's list, the
-  // search results, "Around this time"): a tap opens the sheet, the "+" adds
-  // the shown portion to the foods to log, a hold cycles the preference.
+  // search results, "Around this time"): a tap opens the sheet, the "+" logs
+  // the shown portion, a hold cycles the preference.
   function renderFoodRow(rawFood, key) {
     // The row, its "+" and the sheet it opens start from ONE amount: the
-    // person's usual amount at this meal when there is one (the same source
-    // the sheet reads), else the food's own serving (food audit 2026-10-16,
-    // item 15). FoodRow and addToPlate read last_quantity_g first.
-    const usualG = rawFood?.last_quantity_g > 0 ? 0 : slotPortions.get(rawFood?.food_ref);
+    // amount the person used last time when there is one (the same source the
+    // sheet reads), else the food's own serving (food audit 2026-10-16,
+    // item 15). FoodRow and quickLogFood read last_quantity_g first.
+    const usualG = usualGramsOf(rawFood);
     let food = usualG > 0
       ? { ...withCuratedServing(rawFood), last_quantity_g: usualG }
       : withCuratedServing(rawFood);
@@ -1664,8 +1588,7 @@ export default function FoodSearchScreen({ navigation, route }) {
     const editCustomFood = isEditableCustomFood
       ? () => navigation.navigate('AddCustomFood', { mealSlot, entryDate, editFoodId: food.id })
       : undefined;
-    const oneTapLog = isOneTapLog();
-    const addFood = isRecipePick ? undefined : () => (oneTapLog ? quickLogFood(food) : addToPlate(food));
+    const addFood = isRecipePick ? undefined : () => quickLogFood(food);
     // Swipe left: Add (the row's "+") and, on the Custom tab, Edit (its pencil). The same handlers, a faster route.
     // A "don't suggest" row has no "+", so no Add here either.
     const swipeActions = [
@@ -1681,8 +1604,7 @@ export default function FoodSearchScreen({ navigation, route }) {
             onPress={() => openPicker(food)}
             onLongPress={() => onLongPress(food)}
             onAdd={addFood}
-            addAccessibilityLabel={oneTapLog ? `Add ${food.name} to ${slotName(mealSlot)}` : undefined}
-            addMode={oneTapLog ? 'log' : 'plate'}
+            addAccessibilityLabel={`Add ${food.name}${toMeal(slotName(mealSlot))}`}
             onEdit={editCustomFood}
             swipeA11y={swipeAccessibilityProps(swipeActions)}
           />
@@ -1850,7 +1772,7 @@ export default function FoodSearchScreen({ navigation, route }) {
             icon="restaurant-outline"
             text="Set your targets first and Volyume can suggest meals that fit them."
             actionLabel="Set nutrition targets"
-            onAction={() => navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets', { returnToTab: 'DiaryTab' })}
+            onAction={() => navigation.navigate('NutritionTargets')}
             actionAccessibilityLabel="Set nutrition targets"
           />
         </View>
@@ -1863,7 +1785,7 @@ export default function FoodSearchScreen({ navigation, route }) {
         <View style={{ paddingHorizontal: side }}>
           <EmptyState
             icon="restaurant-outline"
-            text={builder ? 'No suggestions ready for this meal. Try search, or create meals from your targets.' : 'No suggestions ready for this meal. Try search.'}
+            text={`${grouped ? 'No suggestions ready for this meal' : 'No suggestions ready'}. Try search${builder ? ', or create meals from your targets' : ''}.`}
             actionLabel={builder ? 'Open meal builder' : undefined}
             onAction={builder ? () => navigation.navigate('MealPlan', { entryDate }) : undefined}
           />
@@ -1904,47 +1826,71 @@ export default function FoodSearchScreen({ navigation, route }) {
               role="detail"
               tone="muted"
               style={styles.suggestHint}
-              accessibilityLabel={`Sized for this meal: around ${Math.round(suggestMeta.perMeal.protein)} grams of protein, ${spokenEnergy(suggestMeta.perMeal.kcal, energyUnit)}.`}
+              accessibilityLabel={`${grouped ? 'Sized for this meal: around' : 'Each sized to around'} ${Math.round(suggestMeta.perMeal.protein)} grams of protein, ${spokenEnergy(suggestMeta.perMeal.kcal, energyUnit)}.`}
             >
-              Sized for this meal: around {Math.round(suggestMeta.perMeal.protein)} g protein, {formatEnergy(suggestMeta.perMeal.kcal, energyUnit)} {energyUnitLabel(energyUnit)}.
+              {grouped ? 'Sized for this meal: around' : 'Each sized to around'} {Math.round(suggestMeta.perMeal.protein)} g protein, {formatEnergy(suggestMeta.perMeal.kcal, energyUnit)} {energyUnitLabel(energyUnit)}.
             </Type>
             ) : null}
           </View>
         ) : undefined}
         renderItem={({ item }) => {
           const isFood = item.kind === 'food';
-          const busyKey = isFood ? item.foodRef : item.id;
           // Whose it is, and its size when that is not one portion, in words before the figures.
           const words = isFood ? [] : [
             OWN_KIND_LABEL[item.kind],
             item.factor && item.factor !== 1 ? portionWords(item.factor, item.kind === 'recipe' ? 'serving' : 'portion') : null,
           ].filter(Boolean);
+          const figures = shown(hideNumbers, [spokenEnergy(item.macros.kcal, energyUnit), `${item.macros.protein} grams of protein`], []);
+          const text = (
+            <>
+              <Type role="label">
+                {isFood ? `${item.name} · ${formatWithUnit(formatNumber(item.quantityG), 'g')}` : item.name}
+              </Type>
+              {hideNumbers ? (words.length ? <Type role="detail" tone="muted" style={styles.suggestMacros}>{words.join(' · ')}</Type> : null) : (
+              <Type role="detail" tone="muted" style={styles.suggestMacros}>
+                {words.map((w) => `${w} · `).join('')}{formatEnergy(item.macros.kcal, energyUnit)} {energyUnitLabel(energyUnit)} · {item.macros.protein} g protein · {item.macros.carbs} g carbs · {item.macros.fat} g fat
+              </Type>
+              )}
+            </>
+          );
+          if (isFood) {
+            // As every food row: the body opens the amount sheet, the "+" logs the amount shown.
+            const food = suggestedFoodRow(item);
+            if (!food) return null;
+            return (
+              <View style={[styles.suggestCard, { backgroundColor: t.colors.surface }]}>
+                <Press
+                  label={[`${item.name}, ${item.quantityG} grams`, ...figures].join(', ')}
+                  accessibilityHint="Opens the amount."
+                  style={styles.suggestBody}
+                  onPress={() => openPicker(food)}
+                >
+                  {text}
+                </Press>
+                <Press
+                  label={`Add ${item.quantityG} grams ${item.name}`}
+                  accessibilityHint="Adds it now. You can undo it."
+                  style={styles.suggestAdd}
+                  onPress={() => quickLogFood(food)}
+                >
+                  <Icon name="plus" role="control" color={t.colors.textPrimary} />
+                </Press>
+              </View>
+            );
+          }
           return (
             // A suggestion is a borderless grey panel (no box edge, no amber bar).
             <Press
               // The row's own energy and protein, as shown; never the day's remaining figures.
-              label={[
-                isFood ? `Add ${item.quantityG} grams ${item.name}` : `Open ${item.name}`,
-                ...words.map((w) => w.toLowerCase()),
-                ...shown(hideNumbers, [spokenEnergy(item.macros.kcal, energyUnit), `${item.macros.protein} grams of protein`], []),
-              ].join(', ')}
+              label={[`Open ${item.name}`, ...words.map((w) => w.toLowerCase()), ...figures].join(', ')}
               style={[styles.suggestCard, { backgroundColor: t.colors.surface }]}
-              onPress={() => (isFood ? logSuggestedFood(item) : setMealSheet(item))}
+              onPress={() => setMealSheet(item)}
               disabled={!!loggingMealId}
             >
-              <View style={styles.suggestText}>
-                <Type role="label">
-                  {isFood ? `${item.name} · ${formatWithUnit(formatNumber(item.quantityG), 'g')}` : item.name}
-                </Type>
-                {hideNumbers ? (words.length ? <Type role="detail" tone="muted" style={styles.suggestMacros}>{words.join(' · ')}</Type> : null) : (
-                <Type role="detail" tone="muted" style={styles.suggestMacros}>
-                  {words.map((w) => `${w} · `).join('')}{formatEnergy(item.macros.kcal, energyUnit)} {energyUnitLabel(energyUnit)} · {item.macros.protein} g protein · {item.macros.carbs} g carbs · {item.macros.fat} g fat
-                </Type>
-                )}
-              </View>
-              {loggingMealId === busyKey
+              <View style={styles.suggestText}>{text}</View>
+              {loggingMealId === item.id
                 ? <ActivityIndicator size="small" color={t.colors.textPrimary} />
-                : <Icon name={isFood ? 'plus' : 'chevron'} role={isFood ? 'control' : 'inline'} color={t.colors.textPrimary} />}
+                : <Icon name="chevron" role="inline" color={t.colors.textPrimary} />}
             </Press>
           );
         }}
@@ -1967,18 +1913,18 @@ export default function FoodSearchScreen({ navigation, route }) {
       <SectionLabel heading style={styles.sectionLabel}>Around this time</SectionLabel>
       {aroundRows.map((food) => renderFoodRow(food, `around-${food.food_ref}`))}
       {recents.length > 0 ? (
-        <SectionLabel heading style={styles.sectionLabel}>{`Recent at ${slotName(mealSlot)}`}</SectionLabel>
+        <SectionLabel heading style={styles.sectionLabel}>{grouped ? `Recent at ${slotName(mealSlot)}` : 'Recent'}</SectionLabel>
       ) : null}
     </View>
   ) : undefined;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      {/* The app draws edge to edge, so the window does not shrink for the keyboard: without this the plate bar
-          ("1 to log") sat behind it and "+" gave no visible answer while searching. */}
+      {/* The app draws edge to edge, so the window does not shrink for the keyboard: without this the toast
+          that answers "+" sat behind it while searching. */}
       <KeyboardAvoid style={{ flex: 1 }}>
       {/* D230 R5: the header says where this add is logging, by the meal's
-          own name (mealSlotLabel, so a renamed meal shows its name). */}
+          own name (slotName), while the diary is grouped by meal. */}
       {/* In pick mode (a recipe's or a saved meal's "Add a food") nothing is
           logged from here: the header says so (fresh-eyes review 2026-10-16). */}
       <ModalHeader title={isRecipePick ? 'Choose a food' : 'Add food'} onClose={() => navigation.goBack()} titleAlign="left" />
@@ -1986,7 +1932,7 @@ export default function FoodSearchScreen({ navigation, route }) {
       {/* F1-2 (usability round one, N-002): the meal this add logs to, by the person's own name for it, as the header's
           one control. A tap opens the meal chooser; picking a meal reloads every list for it. Not in recipe pick mode,
           where nothing is logged from here. */}
-      {!isRecipePick ? (
+      {!isRecipePick && grouped ? (
         <View style={[styles.mealRow, { paddingHorizontal: side }]}>
           <Press
             label={`Adding to ${slotName(mealSlot)}. Change meal`}
@@ -2032,7 +1978,7 @@ export default function FoodSearchScreen({ navigation, route }) {
             accessibilityLabel={tab.label}
             accessibilityState={{ selected: activeTab === tab.key }}
           >
-            <Type role={activeTab === tab.key ? 'labelStrong' : 'label'} tone={activeTab === tab.key ? 'ink' : 'muted'}>{tab.label}</Type>
+            <Type role={activeTab === tab.key ? 'action' : 'eyebrow'} tone={activeTab === tab.key ? 'ink' : 'muted'}>{tab.label}</Type>
             <View style={[styles.tabUnderline, activeTab === tab.key && { backgroundColor: t.colors.textPrimary }]} />
           </Press>
         ))}
@@ -2128,7 +2074,7 @@ export default function FoodSearchScreen({ navigation, route }) {
         // Dragging the results puts the keyboard away (owner report 22 Dec 2026: a search keyboard never left the screen).
         keyboardDismissMode="on-drag"
         data={listData}
-        extraData={slotPortions}
+        extraData={usualGramsOf}
         keyExtractor={(i) => i.key}
         renderItem={renderItem}
         keyboardShouldPersistTaps="handled"
@@ -2155,82 +2101,14 @@ export default function FoodSearchScreen({ navigation, route }) {
       </>
       )}
 
-      {/* LOC-1016 (L1): a toast sits in the flow directly above the plate bar (and above the bottom edge when there
-          is none), never on the bar's Log button. */}
+      {/* LOC-1016 (L1): a toast sits in the flow above the bottom edge, so it never lies over a row. */}
       <ToastSlot inline navigation={navigation} />
 
-      {!isRecipePick && plate.length > 0 ? (
-        <View style={[styles.plateBar, { borderTopColor: t.colors.borderSubtle, backgroundColor: t.colors.background, paddingHorizontal: side, paddingBottom: Math.max(spacing.md, insets.bottom + spacing.sm) }]}>
-          <Press
-            label={`Review selected foods, about ${spokenEnergy(plateKcal, energyUnit)}`}
-            {...(hideNumbers ? { label: 'Review selected foods' } : null)}
-            style={styles.plateInfo}
-            onPress={() => { haptics.selection(); setShowPlate(true); }}
-          >
-            <Type role="labelStrong">{plate.length} to log</Type>
-            <Type role="detail" tone="muted" style={styles.plateKcalLine}>{hideNumbers ? 'Tap to review' : <>About {formatEnergy(plateKcal, energyUnit)} {energyUnitLabel(energyUnit)} · tap to review</>}</Type>
-          </Press>
-          <Button
-            title={`Log ${plate.length}`}
-            onPress={logPlate}
-            variant="primary"
-            fullWidth={false}
-            accessibilityLabel={`Log ${plate.length} ${plural(plate.length, 'food')} to ${slotName(mealSlot)}`}
-          />
-        </View>
-      ) : null}
       </KeyboardAvoid>
-
-      <BottomSheet
-        visible={showPlate}
-        onClose={() => setShowPlate(false)}
-        accessibilityLabel="Selected foods"
-        sheetStyle={styles.plateModalSheet}
-      >
-        <View style={styles.plateModalHeader}>
-          <Type role="sheetTitle" style={styles.plateModalTitle} accessibilityRole="header">Selected foods ({plate.length})</Type>
-          <DismissButton box label="Close" onPress={() => setShowPlate(false)} />
-        </View>
-        <SheetScrollView style={styles.plateList}>
-          {plate.map((it) => (
-            <View key={it.key} style={[styles.plateItem, { borderBottomColor: t.colors.borderSubtle }]}>
-              <View style={styles.plateItemText}>
-                <Type role="label" numberOfLines={2}>{it.food.name}</Type>
-                <Type
-                  role="detail"
-                  tone="muted"
-                  style={styles.plateItemMeta}
-                  accessibilityLabel={`${formatNumber(Math.round(it.quantityG))} grams, ${spokenEnergy(it.kcal, energyUnit)}`}
-                  {...(hideNumbers ? { accessibilityLabel: `${formatNumber(Math.round(it.quantityG))} grams` } : null)}
-                >{formatNumber(Math.round(it.quantityG))} g{hideNumbers ? null : <> · {formatEnergy(it.kcal, energyUnit)} {energyUnitLabel(energyUnit)}</>}</Type>
-              </View>
-              <DismissButton box label={`Remove ${it.food.name}`} onPress={() => removeFromPlate(it.key)} />
-            </View>
-          ))}
-        </SheetScrollView>
-        <View style={styles.plateModalActions}>
-          <Button
-            title="Clear"
-            onPress={() => { setPlate([]); setShowPlate(false); }}
-            variant="secondary"
-            fullWidth={false}
-            accessibilityLabel="Clear selected foods"
-          />
-          {/* sweep-allow competing-primary: the review sheet is its own surface over the page; the bar's "Log N" button is under its scrim and is the same action */}
-          <Button
-            title="Log selected"
-            onPress={logPlate}
-            variant="primary"
-            fullWidth={false}
-            style={styles.plateLogWide}
-            accessibilityLabel={`Log ${plate.length} to ${slotName(mealSlot)}`}
-          />
-        </View>
-      </BottomSheet>
 
       {/* F1-2: the meal chooser (the kit's ChoiceSheet over the person's own meals, as the add sheets list them). */}
       <ChoiceSheet
-        visible={showMealChooser}
+        visible={grouped && showMealChooser}
         onClose={() => setShowMealChooser(false)}
         title="Add to which meal?"
         options={mealSlotChoices({ current: foldedMealSlot(mealSlot, prefMeals), mealsPerDay: prefMeals })}
@@ -2248,11 +2126,10 @@ export default function FoodSearchScreen({ navigation, route }) {
         saveTitle={isRecipePick ? 'Use this food' : null}
         food={picker?.food}
         // Campaign 17B job 2: the row's own remembered portion when it has
-        // one (the Add-again rows carry it), otherwise the portion this exact
-        // food was last logged at in THIS slot. Keyed on food_ref, so a
-        // portion is never carried across a merely similar food.
-        initialQuantityG={picker?.food?.last_quantity_g
-          ?? (picker?.food?.food_ref ? slotPortions.get(picker.food.food_ref) : undefined)}
+        // one (the list rows carry it), otherwise the amount this exact food
+        // was last logged at. Keyed on food_ref, so a portion is never
+        // carried across a merely similar food.
+        initialQuantityG={picker?.food?.last_quantity_g ?? usualGramsOf(picker?.food)}
         initialMealSlot={foldedMealSlot(mealSlot, prefMeals)}
         initialEntryDate={entryDate}
         onSave={confirmLog}
@@ -2337,12 +2214,9 @@ const styles = StyleSheet.create({
     flexGrow: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    // Design round 3 (2026-12-20, X-019): 16 dp between the tabs (it was 24), so the five share one row at 412 and, at 360, the strip
-    // scrolls with "My foods" part visible (never cut exactly at a tab boundary). All five stay reachable.
-    columnGap: spacing.md,
-    // Usability round one (2026-12-20, N-003): "Most eaten" and "Fits today" are longer than "Often" and "Suggested", so the
-    // five no longer share one row at 412 and the strip scrolls there too. The gap is 12 (was 16) so that at 360 "My foods" shows
-    // about a third of itself at the edge, never cut exactly at a tab boundary (X-019); all five stay reachable by scrolling.
+    // Walk of 26 Dec 2026: "My foods" was cut at the right edge at 412. At 14 and 8 dp apart the five labels fit that
+    // width whole; at 360, or a larger text size, the strip still scrolls and shows part of the last tab.
+    columnGap: spacing.sm,
   },
   // Every tab is at least the 48 dp touch target by its own height, the label centred and
   // the rule on the bottom edge.
@@ -2410,29 +2284,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
 
-  plateBar: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    paddingVertical: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  plateInfo: { flex: 1, minHeight: touchTarget.minimum, justifyContent: 'center' },
-  plateKcalLine: { marginTop: spacing.xxs },
-  plateModalSheet: {
-    paddingTop: spacing.lg,
-  },
-  plateModalHeader: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    marginBottom: spacing.md,
-  },
-  plateModalTitle: { flex: 1 },
-  plateList: { maxHeight: 360 },
-  plateItem: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  plateItemText: { flex: 1 },
-  plateItemMeta: { marginTop: spacing.xxs },
-  plateModalActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.lg },
-  plateLogWide: { flex: 1 },
+  suggestBody: { flex: 1, minWidth: 0, minHeight: touchTarget.minimum, justifyContent: 'center' },
+  suggestAdd: { width: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center', marginRight: -spacing.md },
 });

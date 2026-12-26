@@ -10,8 +10,9 @@
  */
 import {
   entryRowFromPayload, insertEntry, removeEntry, patchEntry,
-  rollupFromEntries, emptySlotKey, emptySlotKeysFromKey,
+  rollupFromEntries, reorderEntries, emptySlotKey, emptySlotKeysFromKey,
 } from '../diaryInPlace';
+import { orderChanges } from '../diaryOrder';
 
 const row = (over = {}) => ({
   id: 'a', user_id: 'u1', entry_date: '2026-10-16', meal_slot: 'meal_1', food_ref: 'global:x',
@@ -47,14 +48,27 @@ describe('row edits', () => {
     expect(r).toMatchObject({ id: 'n1', meal_slot: 'meal_2', quantity_g: 60, kcal: 227, protein_g: 7.8, is_planned: 0, eaten_at: 50, _name: 'Porridge oats' });
   });
 
-  test('insertEntry keeps the database order: meal, then eaten time (none last), then logged time', () => {
+  // RE-POINTED (founder ruling 26 Dec 2026: "Time is irrelevant", the order is the one added or left in).
+  test('insertEntry keeps the database order: meal, then the place in the day, else when it was logged; never when it was eaten', () => {
     const base = [
-      row({ id: 'a', meal_slot: 'meal_1', eaten_at: 10 }),
-      row({ id: 'b', meal_slot: 'meal_1', eaten_at: null, logged_at: 5 }),
+      row({ id: 'a', meal_slot: 'meal_1', eaten_at: 90, logged_at: 5 }),
+      row({ id: 'b', meal_slot: 'meal_1', eaten_at: 1, logged_at: 2, sort_index: 7 }),
       row({ id: 'c', meal_slot: 'meal_2', eaten_at: 3 }),
     ];
-    const out = insertEntry(base, row({ id: 'n', meal_slot: 'meal_1', eaten_at: 20 }));
-    expect(out.map((e) => e.id)).toEqual(['a', 'n', 'b', 'c']);
+    const out = insertEntry(base, row({ id: 'n', meal_slot: 'meal_1', eaten_at: 0, logged_at: 9 }));
+    expect(out.map((e) => e.id)).toEqual(['a', 'b', 'n', 'c']);
+  });
+
+  test('a reorder hands the same places out in the new order, and touches nothing else', () => {
+    const base = [
+      row({ id: 'a', logged_at: 5, eaten_at: 1 }), row({ id: 'b', logged_at: 5 }), row({ id: 'c', logged_at: 8 }),
+    ];
+    const changes = orderChanges([base[2], base[0], base[1]]);
+    const out = reorderEntries(base, changes);
+    expect(out.map((e) => e.id)).toEqual(['c', 'a', 'b']);
+    const plain = (rows) => rows.map(({ sort_index, ...rest }) => rest).sort((x, y) => (x.id < y.id ? -1 : 1)); // eslint-disable-line no-unused-vars
+    expect(plain(out)).toEqual(plain(base));
+    expect(orderChanges(out)).toEqual([]); // already in that order: nothing to write
   });
 
   test('removeEntry and patchEntry; a patch to another day takes the row out of the view', () => {

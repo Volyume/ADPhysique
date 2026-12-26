@@ -27,6 +27,8 @@
  */
 jest.mock('../db', () => ({
   logFoodEntries: jest.fn((userId, entries) => Promise.resolve(entries.map((_, i) => `new-${i + 1}`))),
+  updateFoodEntry: jest.fn(() => Promise.resolve('2026-05-28')),
+  getFoodEntriesByIds: jest.fn(() => Promise.resolve([])),
   updateFoodEntries: jest.fn(() => Promise.resolve(1)),
   deleteFoodEntries: jest.fn(() => Promise.resolve(1)),
   restoreFoodEntries: jest.fn(() => Promise.resolve(1)),
@@ -36,10 +38,10 @@ jest.mock('../db', () => ({
 }));
 
 import {
-  logFoodEntries, updateFoodEntries, deleteFoodEntries, restoreFoodEntries, isLoggableFoodEntry,
+  logFoodEntries, updateFoodEntry, getFoodEntriesByIds, updateFoodEntries, deleteFoodEntries, restoreFoodEntries, isLoggableFoodEntry,
 } from '../db';
 import {
-  entryToPatch, deleteEntries, restoreEntries, moveEntriesToSlot, copyEntriesToDate, eatenAtOnDate, withoutFollowedRows,
+  entryToPatch, deleteEntries, restoreEntries, moveEntriesToSlot, copyEntriesToDate, eatenAtOnDate, withoutFollowedRows, copyChecker, undoCopy, undoEntryEdit,
 } from '../bulkEntryOps';
 
 const entry = (over = {}) => ({
@@ -136,7 +138,7 @@ describe('moveEntriesToSlot', () => {
 describe('copyEntriesToDate', () => {
   test('logs a fresh entry on the target date keeping the original slot', async () => {
     const result = await copyEntriesToDate('u1', [entry({ meal_slot: 'breakfast' })], '2026-06-01');
-    expect(result).toEqual({ ids: ['new-1'], skipped: 0 });
+    expect(result).toEqual({ ids: ['new-1'], skipped: 0, copied: [{ id: 'new-1', patch: logFoodEntries.mock.calls[0][1][0] }] });
     expect(logFoodEntries).toHaveBeenCalledTimes(1);
     const [userId, payloads] = logFoodEntries.mock.calls[0];
     expect(userId).toBe('u1');
@@ -201,7 +203,7 @@ describe('copyEntriesToDate', () => {
     test('a day holding only a plan writes nothing at all and returns no ids', async () => {
       const result = await copyEntriesToDate('u1', [entry({ is_planned: 1 }), entry({ id: 'b', is_planned: 1 })], '2026-06-01');
       // A plan was never a candidate: nothing is written and nothing is "skipped".
-      expect(result).toEqual({ ids: [], skipped: 0 });
+      expect(result).toEqual({ ids: [], skipped: 0, copied: [] });
       expect(logFoodEntries).not.toHaveBeenCalled();
       expect(isLoggableFoodEntry).not.toHaveBeenCalled();
     });
@@ -223,7 +225,7 @@ describe('copyEntriesToDate', () => {
         entry({ id: 'b', food_ref: 'global:bad', quantity_g: 6000 }),
         entry({ id: 'c', food_ref: 'global:c' }),
       ], '2026-06-01');
-      expect(result).toEqual({ ids: ['copy-1', 'copy-2'], skipped: 1 });
+      expect(result).toEqual({ ids: ['copy-1', 'copy-2'], skipped: 1, copied: logFoodEntries.mock.calls[0][1].map((patch, i) => ({ id: `copy-${i + 1}`, patch })) });
       expect(logFoodEntries).toHaveBeenCalledTimes(1);
       expect(logFoodEntries.mock.calls[0][1].map((p) => p.foodRef)).toEqual(['global:a', 'global:c']);
     });
@@ -232,7 +234,7 @@ describe('copyEntriesToDate', () => {
       const result = await copyEntriesToDate('u1', [
         entry({ id: 'a', quantity_g: 6000 }), entry({ id: 'b', quantity_g: 6000 }),
       ], '2026-06-01');
-      expect(result).toEqual({ ids: [], skipped: 2 });
+      expect(result).toEqual({ ids: [], skipped: 2, copied: [] });
       expect(logFoodEntries).not.toHaveBeenCalled();
     });
 
@@ -325,5 +327,56 @@ describe('withoutFollowedRows', () => {
 
   test('with no tracker followed every row is copied', () => {
     expect(ids(withoutFollowedRows(rows, null))).toEqual(['own', 'c', 'm']);
+  });
+});
+
+describe('an Undo never overwrites a newer change', () => {
+  const before = entry({ quantity_g: 100, eaten_at: 5, note: null });
+  const patchTo = (g) => entryToPatch(before, { quantityG: g, kcal: g * 2 });
+  const stored = (patch, over) => ({ ...before, deleted_at: null, quantity_g: patch.quantityG, kcal: patch.kcal, ...over });
+
+  test('100 g to 200 g to 300 g: the first Undo leaves 300 g alone, the second gives 200 g back', async () => {
+    const [to200, to300] = [patchTo(200), patchTo(300)];
+    getFoodEntriesByIds.mockResolvedValue([stored(to300)]);
+    expect(await undoEntryEdit('u1', before, to200)).toBe(false);
+    expect(updateFoodEntry).not.toHaveBeenCalled();
+    expect(await undoEntryEdit('u1', stored(to200), to300)).toBe(true);
+    expect(updateFoodEntry).toHaveBeenCalledWith('e1', 'u1', expect.objectContaining({ quantityG: 200, kcal: 400 }));
+  });
+
+  test('a food deleted since is not brought back by an edit\'s Undo; a new place in the list does not stop it', async () => {
+    getFoodEntriesByIds.mockResolvedValue([stored(patchTo(200), { deleted_at: 9 })]);
+    expect(await undoEntryEdit('u1', before, patchTo(200))).toBe(false);
+    getFoodEntriesByIds.mockResolvedValue([stored(patchTo(200), { sort_index: 77 })]);
+    expect(await undoEntryEdit('u1', before, patchTo(200))).toBe(true);
+  });
+
+  test('a copy\'s Undo removes only the copies left as they were written, and counts the rest', async () => {
+    const copied = [{ id: 'a', patch: patchTo(100) }, { id: 'b', patch: patchTo(100) }, { id: 'c', patch: patchTo(100) }];
+    getFoodEntriesByIds.mockResolvedValue([
+      stored(patchTo(100), { id: 'a' }), stored(patchTo(150), { id: 'b' }), stored(patchTo(100), { id: 'c', deleted_at: 3 }),
+    ]);
+    expect(await undoCopy('u1', copied)).toBe(1);
+    expect(deleteFoodEntries).toHaveBeenCalledWith('u1', ['a']);
+  });
+});
+
+describe('copyChecker: what a day already holds', () => {
+  const here = [entry({ meal_slot: 'meal_4' }), entry({ id: 'p', food_ref: 'global:plan', is_planned: 1 }),
+    entry({ id: 'q', food_ref: 'quick:adhoc', note: 'Lunch', kcal: 500, quantity_g: 0 })];
+  const morning = (over) => entry({ meal_slot: 'meal_1', ...over });
+
+  test('with the day as one list the hidden meal never counts: the food and its amount do', () => {
+    const has = copyChecker(here, { grouped: false });
+    expect(has(morning())).toBe(true);
+    expect(has(morning({ quantity_g: 90 }))).toBe(false);
+    expect(has(morning({ food_ref: 'global:plan' }))).toBe(false); // planned is not eaten
+    expect(has(morning({ food_ref: 'quick:adhoc', note: 'Lunch', kcal: 500, quantity_g: 0 }))).toBe(true);
+    expect(has(morning({ food_ref: 'quick:adhoc', note: 'Lunch', kcal: 510, quantity_g: 0 }))).toBe(false);
+  });
+  test('grouped, it is the same food in the same meal', () => {
+    const has = copyChecker(here, { grouped: true });
+    expect(has(morning())).toBe(false);
+    expect(has(entry({ meal_slot: 'meal_4', quantity_g: 90 }))).toBe(true);
   });
 });

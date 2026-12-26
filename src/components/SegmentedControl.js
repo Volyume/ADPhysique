@@ -1,6 +1,7 @@
 import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import Press from './Press';
+import AmberDot from './AmberDot';
 import { colors, radius, spacing, type, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { designRole } from '../styles/designRole';
@@ -12,7 +13,8 @@ import ChipRow from './ChipRow';
 // read as one product. Options are { label, value }; value is matched against
 // the current `value` prop. An option may carry its own `accessibilityLabel` ("3 training days per week",
 // "Show front photos"), so a bare figure or a short word is spoken with its meaning. A tab option may carry
-// `marked: true` for a thin amber outline (D246: a new demonstration behind it).
+// `marked: true` for the amber dot just after its word (D246: its Guide not yet opened; founder verdict
+// 26 Dec 2026: a dot, not an outline). Only the underline marks the selected tab.
 //
 // `equalWidth` (default true) splits the track into equal segments, which
 // reads cleanly for short, even labels. Set it false when one label is much
@@ -58,6 +60,7 @@ export default function SegmentedControl({ options, value, onChange, accessibili
         {options.map((opt) => {
           const active = opt.value === value;
           const r = designRole(active ? 'switchLabelActive' : 'switchLabel', active ? t.colors.textPrimary : t.colors.textMuted);
+          const word = <Text maxFontSizeMultiplier={r.maxFontSizeMultiplier} style={[r.style, styles.designText]}>{opt.label}</Text>;
           return (
             <Press
               key={String(opt.value)}
@@ -67,8 +70,14 @@ export default function SegmentedControl({ options, value, onChange, accessibili
               accessibilityRole="radio"
               accessibilityState={{ checked: active }}
             >
-              <Text maxFontSizeMultiplier={r.maxFontSizeMultiplier} style={[r.style, styles.designText]}>{opt.label}</Text>
-              {opt.marked ? <View testID="segment-marker" pointerEvents="none" style={[styles.designMarker, { borderColor: t.colors.marker }]} /> : null}
+              {opt.marked ? (
+                // The dot hangs off the word's right edge, out of the layout, so the word never moves. Centred on the
+                // line box, which is the middle of the capitals in the app's face.
+                <View>
+                  {word}
+                  <View testID="segment-marker" pointerEvents="none" style={styles.designMarker}><AmberDot /></View>
+                </View>
+              ) : word}
               {active ? <View testID="segment-underline" style={[styles.designUnderline, { backgroundColor: t.colors.marker }]} /> : null}
             </Press>
           );
@@ -126,7 +135,7 @@ const styles = StyleSheet.create({
   designSegment: { flex: 1, minHeight: redesignTokens.hit.min, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
   designSegmentFit: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minHeight: redesignTokens.hit.min, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
   designText: { textAlign: 'center' },
-  designMarker: { ...StyleSheet.absoluteFillObject, borderWidth: 1 },
+  designMarker: { position: 'absolute', top: 0, bottom: 0, left: '100%', marginLeft: spacing.xs, justifyContent: 'center' },
   designUnderline: { position: 'absolute', bottom: 0, height: 3, width: '60%', borderTopLeftRadius: 2, borderTopRightRadius: 2 },
   segmentActive: { backgroundColor: colors.primaryFill },
   segmentText: { ...type.label, color: colors.textMuted },

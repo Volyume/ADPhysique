@@ -42,6 +42,8 @@
  *
  * Harness conventions are those of DiaryScreen.foodLevelUp.test.js.
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+jest.mock('../../lib/food/diaryGrouping', () => ({ ...jest.requireActual('../../lib/food/diaryGrouping'), isDiaryGrouped: () => true }));
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
@@ -159,7 +161,6 @@ import NutritionSummary from '../../components/food/NutritionSummary';
 import useAppStore from '../../store/useAppStore';
 import { isoDate, shiftDate } from '../../lib/food/diaryDates';
 import { touchTarget } from '../../styles/layout';
-import { setMealLabelOverrides } from '../../lib/food/mealSlots';
 import { WELLBEING_KEY } from '../../lib/wellbeing';
 import { MEAL_REMINDER_OFFER_DISMISSED_KEY_FOR } from '../../lib/food/mealReminderOffer';
 
@@ -229,8 +230,8 @@ const byLabel = (tree, label) => tree.root.findAll(
   (n) => n.props?.accessibilityLabel === label && typeof n.props?.onPress === 'function',
   { deep: false },
 );
-// LOC-1198 (R138): the Day tools row is gone from the Diary; the same sheet opens from a hold on the date.
-const dayToolsPress = (tree) => tree.root.findAll(
+// The date: a hold on it opens Copy from another day.
+const dateHold = (tree) => tree.root.findAll(
   (n) => typeof n.props?.accessibilityLabel === 'string' && n.props.accessibilityLabel.endsWith('Jump to a date')
     && typeof n.props?.onLongPress === 'function',
   { deep: false },
@@ -257,7 +258,6 @@ function flattenStyle(style) {
   return typeof style === 'object' ? style : {};
 }
 
-const OPEN_TARGETS = { screen: 'NutritionTargets', initial: false };
 
 beforeEach(async () => {
   jest.clearAllMocks();
@@ -265,7 +265,6 @@ beforeEach(async () => {
   // Usability round one (F2-8): the one-time dietary question sits at the top of the tab until answered; every suite
   // below tests the page without it, and its own describe clears this marker.
   await AsyncStorage.setItem('@volyume_dietary_asked_u1', 'later');
-  setMealLabelOverrides({});
   mockGetFoodEntriesForDay.mockImplementation(() => Promise.resolve([]));
   mockGetNutritionTargets.mockResolvedValue(targets);
   mockGetOpenEdPatternFlag.mockResolvedValue(false);
@@ -305,7 +304,7 @@ describe('the calorie card: its target is a button of its own', () => {
   // RE-WRITTEN (LOC-865 piece 8, the approved Diary frame and the owner's brief: the empty summary carries no extra
   // "Nutrition targets" action): the summary panel is only the ring, the figure and the bars, and "Nutrition
   // targets" is a hairline row after the tools. What the old test protected still holds: it opens Nutrition targets
-  // by the same cross-tab route, with coaching set up, and it is a control of its own, separate from the by-meal button.
+  // in this tab, with coaching set up, and it is a control of its own, separate from the by-meal button.
   test('the summary carries no target action; "Nutrition targets" is a row after the tools, separate from the card\'s By meal breakdown', async () => {
     dayWith({ [TODAY]: [entry()] });
     const tree = await mountDiary();
@@ -318,7 +317,9 @@ describe('the calorie card: its target is a button of its own', () => {
     expect(matches).toHaveLength(1);
     const target = matches[0];
     await act(async () => { target.props.onPress(); });
-    expect(mockParentNavigate).toHaveBeenCalledWith('ProfileTab', expect.objectContaining(OPEN_TARGETS));
+    // RE-ANCHORED (route; founder review 26 Dec 2026): opened in the Nutrition tab's own stack, so that tab stays lit.
+    expect(mockNavigate).toHaveBeenCalledWith('NutritionTargets');
+    expect(mockParentNavigate).not.toHaveBeenCalled();
     // It did not open the by-meal sheet: its header is not on screen (the "By meal"
     // button of the full panel is the only "By meal" there is).
     expect(textOf(tree).split('By meal')).toHaveLength(2);
@@ -329,7 +330,7 @@ describe('the calorie card: its target is a button of its own', () => {
     expect(byMeal[0]).not.toBe(target);
     await act(async () => { byMeal[0].props.onPress(); });
     expect(textOf(tree).split('By meal')).toHaveLength(3);
-    expect(mockParentNavigate).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
   });
 
   // LOC-865 piece 8, acceptance: "remaining kcal, protein, carbs and fat shown as numbers on a realistically
@@ -359,11 +360,12 @@ describe('the calorie card: its target is a button of its own', () => {
     expect(text).toContain(`${Math.round(T.proteinG - 128)} g to go`);
     expect(text).toContain(`${Math.round(T.carbsG - 186)} g to go`);
     expect(text).toContain(`${Math.round(T.fatG - 46)} g to go`);
-    // The meals are rows, not cards: "Add food" is the quiet text action once per meal, and a food is one line.
+    // RE-ANCHORED (founder ruling, 26 Dec 2026): each meal is a card, "Add food" once in it; a food is two lines, its energy alone
+    // on the right; the meal's energy is alone too, with one line of macros under its name.
+    // RE-ANCHORED (founder ruling 26 Dec 2026, diary rebuild): a food's figure is the number alone.
     expect(byLabel(tree, 'Add food to Meal 1')).toHaveLength(1);
     expect(byLabel(tree, 'Add food to Meal 3')).toHaveLength(1);
-    expect(text).toContain('70 g · 265 kcal');
-    expect(text).toContain('511 kcal · 25 g protein');
+    expect(text.split('\n')).toEqual(expect.arrayContaining(['265', '70 g', '511 kcal', 'P 25 g · C 71 g · F 16 g']));
   });
 
   test('the empty day shows no target action in the summary either (the owner\'s build 11 screenshot)', async () => {
@@ -600,7 +602,7 @@ describe('Copy yesterday (F-279)', () => {
     expect(texts.indexOf('Copy yesterday')).toBeLessThan(texts.indexOf('Meals'));
     // Source pin: it goes to the saved meals list for the viewed day and the likely meal.
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'DiaryScreen.js'), 'utf8');
-    expect(src).toMatch(/navigate\('MyMeals', \{ mealSlot: likelyMealSlot, entryDate: selectedDate \}\)/);
+    expect(src).toMatch(/navigate\('MyMeals', \{ mealSlot: doorSlot\(likelyMealSlot\), entryDate: selectedDate \}\)/);
   });
 
   test('FAULT FIXED: two quick taps on Copy yesterday write the day once, and a later tap works again', async () => {
@@ -649,8 +651,9 @@ describe('Copy yesterday (F-279)', () => {
 
   test('"To today" is not offered on a day holding only the followed tracker\'s food', async () => {
     await follow('cronometer');
-    dayWith({ [TODAY]: [yEntry('t2', 'meal_1', 'quick:sync:cronometer')] });
-    const tree = await mountDiary();
+    // RE-ANCHORED (founder ruling 26 Dec 2026, diary rebuild): "To today" is offered only away from today, so this is read on yesterday.
+    dayWith({ [YDAY]: [yEntry('t2', 'meal_1', 'quick:sync:cronometer')] });
+    const tree = await mountDiary({ date: YDAY });
     const rows = tree.root.findAll((n) => typeof n.props?.onLongPress === 'function');
     for (const n of rows) {
       if (byLabel(tree, 'Cancel selection').length) break;
@@ -663,8 +666,9 @@ describe('Copy yesterday (F-279)', () => {
 
   test('"Copy to today" leaves a followed tracker\'s rows out too', async () => {
     await follow('cronometer');
-    dayWith({ [TODAY]: [yEntry('t1', 'meal_1', 'global:rice'), yEntry('t2', 'meal_1', 'quick:sync:cronometer')] });
-    const tree = await mountDiary();
+    // RE-ANCHORED (founder ruling 26 Dec 2026, diary rebuild): "To today" is offered only away from today.
+    dayWith({ [YDAY]: [yEntry('t1', 'meal_1', 'global:rice'), yEntry('t2', 'meal_1', 'quick:sync:cronometer')] });
+    const tree = await mountDiary({ date: YDAY });
     const rows = tree.root.findAll((n) => typeof n.props?.onLongPress === 'function' && n.props?.accessibilityRole === 'button'
       && !String(n.props?.accessibilityLabel).endsWith('Jump to a date'));
     await act(async () => { rows[0].props.onLongPress(); });
@@ -682,7 +686,7 @@ describe('Copy yesterday (F-279)', () => {
     dayWith({ [TODAY]: [], [YDAY]: [yEntry('y1', 'meal_1', 'quick:sync:cronometer'), yEntry('y2', 'meal_1', 'global:rice')] });
     const chip = byLabelStart(await mountDiary(), "Yesterday's");
     expect(chip).toHaveLength(1);
-    expect(chip[0].props.accessibilityLabel).toContain('copy 1 entry');
+    expect(chip[0].props.accessibilityLabel).toContain('copy 1 food');
   });
 
   test('F2-1: on a started day, "Add the rest of yesterday" writes only the foods not already in the same meal and says what it skipped', async () => {
@@ -717,20 +721,93 @@ describe('Copy yesterday (F-279)', () => {
     expect(logFoodEntries).not.toHaveBeenCalled();
   });
 
-  test('the per-meal chip stays while yesterday\'s meal has a food today\'s does not, and copies only those foods', async () => {
+  // CHANGED BEHAVIOUR (founder ruling 26 Dec 2026, diary rebuild): a meal with food carries no suggestion line (replaces LOC-1024, F-279);
+  // the day's own door still copies what is missing (F2-1 above).
+  test('a meal with food offers no per-meal "Yesterday\'s" line', async () => {
     dayWith({
       [TODAY]: [entry({ id: 't1', meal_slot: 'meal_1', food_ref: 'global:oats' })],
       [YDAY]: [yEntry('y1', 'meal_1', 'global:oats'), yEntry('y2', 'meal_1', 'global:rice')],
     });
     const tree = await mountDiary();
-    const chip = byLabelStart(tree, "Yesterday's");
-    expect(chip).toHaveLength(1);
-    expect(chip[0].props.accessibilityLabel).toContain('copy 1 entry');
-    await act(async () => { chip[0].props.onPress(); });
-    await flush();
-    const written = logFoodEntries.mock.calls[0][1];
-    expect(written).toHaveLength(1);
-    expect(written[0].foodRef ?? written[0].food_ref).toBe('global:rice');
+    expect(byLabelStart(tree, "Yesterday's")).toHaveLength(0);
+    expect(byLabel(tree, 'Add the foods you ate yesterday that are not in this day yet')).toHaveLength(1);
+  });
+
+  // Review of 26 Dec 2026: every quick add has the one ref `quick:adhoc`, so one already in the meal hid all the others.
+  describe('quick adds are told apart by what they are', () => {
+    const quick = (id, note, kcal, over = {}) => entry({ id, food_ref: 'quick:adhoc', quantity_g: 0, note, kcal, ...over });
+    const written = () => logFoodEntries.mock.calls.flatMap((c) => c[1].map((w) => [w.mealSlot, w.foodRef, w.note ?? null, w.kcal]));
+    const REST = 'Add the foods you ate yesterday that are not in this day yet';
+    const days = () => ({
+      [TODAY]: [quick('t1', 'Coffee', 40)],
+      [YDAY]: [
+        quick('y1', 'Coffee', 40, { entry_date: YDAY }), // the same one: not twice
+        quick('y2', 'Coffee', 90, { entry_date: YDAY }), // another energy
+        quick('y3', 'Flapjack', 40, { entry_date: YDAY }), // another name
+        quick('y4', null, 40, { entry_date: YDAY }), // no name
+      ],
+    });
+    const MISSING = [['meal_1', 'quick:adhoc', 'Coffee', 90], ['meal_1', 'quick:adhoc', 'Flapjack', 40], ['meal_1', 'quick:adhoc', null, 40]];
+
+    test('"Add the rest of yesterday" copies the different ones and leaves the identical one out', async () => {
+      dayWith(days());
+      const tree = await mountDiary();
+      await act(async () => { byLabel(tree, REST)[0].props.onPress(); });
+      await flush();
+      expect(written()).toEqual(MISSING);
+      expect(mockToastShow.mock.calls.at(-1)[0]).toBe('Copied 3 foods. 1 was already logged.');
+    });
+
+    // CHANGED BEHAVIOUR (founder ruling 26 Dec 2026, diary rebuild): the meal has food today, so it has no line of its own.
+    test('a meal with food has no "yesterday\'s" line', async () => {
+      dayWith(days());
+      const tree = await mountDiary();
+      expect(byLabelStart(tree, "Yesterday's")).toHaveLength(0);
+    });
+
+    test('"Copy to today" on a past day does the same', async () => {
+      dayWith(days());
+      const tree = await mountDiary({ date: YDAY });
+      await act(async () => { byLabel(tree, 'Copy everything you ate on this day into today')[0].props.onPress(); });
+      await flush();
+      expect(written()).toEqual(MISSING);
+    });
+
+    test('with only identical quick adds there is no door and no line', async () => {
+      dayWith({ [TODAY]: [quick('t1', 'Coffee', 40)], [YDAY]: [quick('y1', 'Coffee', 40, { entry_date: YDAY })] });
+      const tree = await mountDiary();
+      expect(byLabel(tree, REST)).toHaveLength(0);
+      expect(byLabelStart(tree, "Yesterday's")).toHaveLength(0);
+    });
+
+    test('a followed tracker\'s row today never stands in for a quick add of the person\'s own', async () => {
+      await follow('cronometer');
+      dayWith({
+        [TODAY]: [quick('t1', 'Coffee', 40, { food_ref: 'quick:sync:cronometer' })],
+        [YDAY]: [quick('y1', 'Coffee', 40, { entry_date: YDAY }), quick('y2', 'Soup', 200, { entry_date: YDAY, food_ref: 'quick:sync:cronometer' })],
+      });
+      const tree = await mountDiary();
+      await act(async () => { byLabel(tree, REST)[0].props.onPress(); });
+      await flush();
+      expect(written()).toEqual([['meal_1', 'quick:adhoc', 'Coffee', 40]]);
+    });
+
+    test('food of a tracker no longer followed is copied once: a second press doubles nothing', async () => {
+      // What the first press wrote is what the day holds at the second.
+      const y = [quick('y1', 'Meal', 500, { entry_date: YDAY, food_ref: 'quick:sync:mfp' }), quick('y2', 'Lasagne', 620, { entry_date: YDAY, food_ref: 'quick:sync:mfp' }), quick('y3', 'Coffee', 40, { entry_date: YDAY })];
+      dayWith({ [TODAY]: [], [YDAY]: y });
+      const tree = await mountDiary({ date: YDAY });
+      const press = async () => {
+        await act(async () => { byLabel(tree, 'Copy everything you ate on this day into today')[0].props.onPress(); });
+        await flush();
+      };
+      await press();
+      expect(written()).toEqual([['meal_1', 'quick:adhoc', 'MyFitnessPal', 500], ['meal_1', 'quick:adhoc', 'Lasagne', 620], ['meal_1', 'quick:adhoc', 'Coffee', 40]]);
+      dayWith({ [YDAY]: y, [TODAY]: written().map(([slot, ref, note, kcal], i) => quick(`c${i}`, note, kcal, { meal_slot: slot, food_ref: ref })) });
+      await press();
+      expect(logFoodEntries).toHaveBeenCalledTimes(1);
+      expect(mockToastShow.mock.calls.at(-1)[0]).toBe('Everything from this day is already in today.');
+    });
   });
 
   test('the chip is gone once today\'s meal already holds every food of yesterday\'s', async () => {
@@ -742,30 +819,26 @@ describe('Copy yesterday (F-279)', () => {
   });
 });
 
-describe('Day tools holds only Copy from another day and Meals', () => {
-  test('opened from the day pager: two rows, no Trends, no Nutrition targets', async () => {
+// RE-ANCHORED (founder ruling, 26 Dec 2026: "Day tools looks pointless"): the tools sheet is gone; the hold on the date opens the list itself.
+describe('Copy from another day opens from a hold on the date', () => {
+  test('no Day tools anywhere; Trends keeps its one door', async () => {
     const tree = await mountDiary();
-    await act(async () => { dayToolsPress(tree)[0].props.onLongPress(); });
-    expect(byLabelStart(tree, 'Copy from another day. ')).toHaveLength(1);
-    expect(byLabelStart(tree, 'Meals. ')).toHaveLength(1);
-    expect(byLabelStart(tree, 'Trends. ')).toHaveLength(0);
-    expect(byLabelStart(tree, 'Nutrition targets. ')).toHaveLength(0);
-    // The header's Trends door is still there, once.
+    expect(textOf(tree)).not.toContain('Day tools');
+    expect(byLabelStart(tree, 'Meals. ')).toHaveLength(0);
     expect(byLabel(tree, 'Open nutrition trends and export')).toHaveLength(1);
   });
 
-  test('Copy from another day lists yesterday first', async () => {
+  test('it lists yesterday first', async () => {
     mockGetRecentLoggedDays.mockResolvedValue([
       { entry_date: shiftDate(TODAY, -1), count: 2, kcal: 600 },
       { entry_date: shiftDate(TODAY, -4), count: 5, kcal: 1500 },
     ]);
     const tree = await mountDiary();
-    await act(async () => { dayToolsPress(tree)[0].props.onLongPress(); });
-    await act(async () => { await byLabelStart(tree, 'Copy from another day. ')[0].props.onPress(); });
+    await act(async () => { await dateHold(tree)[0].props.onLongPress(); });
     await flush();
     const text = textOf(tree);
     expect(text.indexOf('Yesterday')).toBeGreaterThan(-1);
-    expect(text.indexOf('2 entries · 600 kcal')).toBeLessThan(text.indexOf('5 entries · 1,500 kcal'));
+    expect(text.indexOf('2 foods · 600 kcal')).toBeLessThan(text.indexOf('5 foods · 1,500 kcal'));
     expect(byLabelStart(tree, 'Yesterday. ')).toHaveLength(1);
   });
 });
@@ -848,15 +921,14 @@ describe('source wiring (what the mounted tests above cannot see)', () => {
   const SRC = fs.readFileSync(path.join(__dirname, '..', 'DiaryScreen.js'), 'utf8');
   const PLAN_SRC = fs.readFileSync(path.join(__dirname, '..', 'MealPlanScreen.js'), 'utf8');
 
-  test('the target is wired only with coaching set up and targets present, through the cross-tab door Day tools used', () => {
+  test('the target is wired only with coaching set up and targets present, and opens in this tab', () => {
     // RE-POINTED (LOC-1119): the summary carries no target link; the Nutrition targets row is shown only with coaching set up.
     expect(SRC).not.toMatch(/onTargetPress=/);
     // RE-POINTED (design audit 2026-12-19, #16): the row sits in the Plan panel, which is drawn only once the day has loaded.
     expect(SRC).toMatch(/\{coachingSetUp \? <FeatureRow icon="list" title="Nutrition targets" onPress=\{openNutritionTargets\} \/> : null\}/);
     expect(SRC).toMatch(/\{loaded && !selectionMode \? \(\s*<View style=\{styles\.section\}>\s*<SectionHeader title="Plan" \/>/);
-    expect(SRC).toMatch(
-      /const openNutritionTargets = useCallback\(\(\) => \{\s*haptics\.selection\(\);\s*navigateCrossTab\(navigation, 'ProfileTab', 'NutritionTargets', \{ returnToTab: 'DiaryTab' \}\);\s*\}, \[navigation\]\);/,
-    );
+    // RE-ANCHORED (route; founder review 26 Dec 2026: Nutrition targets is in the Diary stack too, so the Nutrition tab stays lit).
+    expect(SRC).toMatch(/const openNutritionTargets = useCallback\(\(\) => \{\s*haptics\.selection\(\);\s*navigation\.navigate\('NutritionTargets'\);\s*\}, \[navigation\]\);/);
   });
 
   test('the chip is MacroRings\' footer, with its own condition and destination', () => {
@@ -991,52 +1063,23 @@ describe('the summary card\'s last row: Find foods that fit what is left (F2-5)'
   });
 });
 
-// Usability round one (F2-6, N-010, N-014, 2026-12-20): saving a meal and selecting several foods are visible.
-describe('Select foods and Save as a meal are reachable without a hold (F2-6)', () => {
+// RE-ANCHORED (founder ruling, 26 Dec 2026): the meal's "..." menu is gone. "Save as meal" is on the meal's last line, and selecting
+// several foods is the hold on a row it always was.
+describe('Save as meal is on the meal itself', () => {
   const two = [entry({ id: 'a', meal_slot: 'meal_1' }), entry({ id: 'b', meal_slot: 'meal_1', food_ref: 'global:rice' })];
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const pressByLabel = async (tree, label) => {
-    const hit = tree.root.findAll((n) => n.props?.accessibilityLabel === label && typeof n.props?.onPress === 'function')[0];
-    await act(async () => { hit.props.onPress(); });
-    return hit;
-  };
 
-  test('Day tools gains "Select foods" when the day has foods; it enters selection mode and stays open until a food is picked', async () => {
-    dayWith({ [TODAY]: two });
-    const tree = await mountDiary();
-    await act(async () => { dayToolsPress(tree)[0].props.onLongPress(); });
-    expect(textOf(tree)).toContain('Select foods');
-    await pressByLabel(tree, 'Select foods. Move, copy, save as a meal or delete several at once.');
-    await flush();
-    expect(textOf(tree)).toContain('Tap foods to select them');
-    expect(byLabel(tree, 'Cancel selection').length).toBeGreaterThan(0);
-  });
-
-  test('an empty day has no "Select foods" row (nothing to select)', async () => {
-    const tree = await mountDiary();
-    await act(async () => { dayToolsPress(tree)[0].props.onLongPress(); });
-    expect(textOf(tree)).not.toContain('Select foods');
-  });
-
-  test('a meal with 2 or more foods has a "..." menu with exactly "Save as a meal" and "Select foods"; a meal with one food has none', async () => {
+  test('only a meal of 2 or more foods offers it, and no meal has a "..." menu', async () => {
     dayWith({ [TODAY]: [...two, entry({ id: 'c', meal_slot: 'meal_2', food_ref: 'global:eggs' })] });
     const tree = await mountDiary();
-    const menus = tree.root.findAll((n) => typeof n.props?.testID === 'string' && n.props.testID.startsWith('meal-menu-') && typeof n.props?.onPress === 'function');
-    expect([...new Set(menus.map((n) => n.props.testID))]).toEqual(['meal-menu-meal_1']);
-    await pressByLabel(tree, 'More actions for Meal 1');
-    await flush();
-    const text = textOf(tree);
-    expect(text).toContain('Save as a meal');
-    expect(text).toContain('Select foods');
+    expect(byLabel(tree, 'Save Meal 1 as a meal')).toHaveLength(1);
+    expect(byLabel(tree, 'Save Meal 2 as a meal')).toHaveLength(0);
+    expect(byLabelStart(tree, 'More actions for')).toHaveLength(0);
   });
 
-  test('"Save as a meal" from the meal menu opens the save sheet for that meal\'s foods', async () => {
+  test("it opens the save sheet for that meal's foods", async () => {
     dayWith({ [TODAY]: two });
     const tree = await mountDiary();
-    await pressByLabel(tree, 'More actions for Meal 1');
-    await flush();
-    const item = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Save as a meal' && typeof n.props?.onPress === 'function')[0];
-    await act(async () => { item.props.onPress(); await sleep(450); });
+    await act(async () => { byLabel(tree, 'Save Meal 1 as a meal')[0].props.onPress(); });
     await flush();
     const sheet = tree.root.findAll((n) => n.props?.count === 2 && n.props?.visible === true && typeof n.props?.onSave === 'function');
     expect(sheet.length).toBeGreaterThan(0);

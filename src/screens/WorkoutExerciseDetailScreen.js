@@ -442,6 +442,7 @@ export default function WorkoutExerciseDetailScreen() {
         focusSource={focus?.source ?? null}
         onUseSet={inWorkout && ctx.applySet ? applySet : null}
         useSetNumber={inWorkout ? ctx.setNumber : null}
+        loadableWeight={inWorkout ? ctx.loadableWeight : null}
         onScrollToY={scrollToY}
         prDates={prDates}
         takeaway={takeaway}

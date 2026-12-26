@@ -30,15 +30,14 @@
  * 03-ASSESSMENT-AND-PLAN.md sections 3 and 4.1):
  *  - R1: the workspace is the same on every day. The EmptyDiary card is
  *    retired; an empty day shows the meal cards with their one-tap usual
- *    chips, "Yesterday's <meal>" and the hour's suggestion, exactly as a
+ *    foods, "Copy yesterday's <meal>" and the hour's suggestion, exactly as a
  *    started day does. "Copy yesterday" is a FeatureRow door on an empty day
  *    whose yesterday has food; "Meal builder" is a door on every day.
  *  - R2: one amber on the Diary, the scan button. The header's Trends glyph,
  *    the doors' tiles, the water glyph and the saved-food glyphs are ink.
  *  - R4: the sheets this screen used to define inline (move, save as meal,
- *    Day tools, copy from another day) and WaterRow are named components in
+ *    copy from another day) and WaterRow are named components in
  *    src/components/food/; the offer cards sit on the house Card.
- *  - R11/R19: Day tools gains "Meals" (MealsSheet) and "Nutrition targets".
  *  - R14: water moves by an atomic delta (food/db.js adjustWaterMl).
  *  - R16: the scan button says it opens the camera; the targets-changed
  *    chip is a full touch target.
@@ -50,13 +49,17 @@
  * Clear") in place of the bottom banner and the two one-time hint captions;
  * the meals; Add another meal; Water; the tools (Meal builder, Higher-calorie
  * day); and one offer at a time (the meal-reminder offer, else the barcode-
- * fixes offer). "Copy yesterday" is not a row any more: Day tools' "Copy from
- * another day" lists yesterday first. Day tools keeps only that and "Meals";
- * Trends has the header door and Nutrition targets the card's target.
+ * fixes offer).
+ *
+ * Founder, 26 Dec 2026 ("alignments all shit", "Day tools looks pointless",
+ * "there is also no way to delete a meal"): each meal is its own card; Day
+ * tools and the Meals sheet are gone; a past day offers "Copy to today"; a
+ * swipe on a food or on a meal's name deletes it, with Undo; and the day swipe
+ * is attached above and below the meals, never over them.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { appAlert } from '../components/AppAlert';
-import { AppState, View, StyleSheet, ScrollView, RefreshControl, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, AppState, View, StyleSheet, ScrollView, RefreshControl, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector, Directions } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
@@ -65,7 +68,6 @@ import * as haptics from '../lib/haptics';
 import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import { colors, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
-import AnimatedEntrance from '../components/AnimatedEntrance';
 import PromptCard from '../components/PromptCard';
 import OwnTargetsSheet from '../components/food/OwnTargetsSheet';
 import {
@@ -74,13 +76,13 @@ import {
 import { enforceDeficitHold } from '../lib/energyChoiceEnforce';
 import {
   getFoodEntriesForDay, getRecentLoggedDays, deleteFoodEntry, restoreFoodEntry, updateFoodEntry, getRollupForDay,
-  applyCuratedMealToDiary,
-  adjustWaterMl, getWater, createSavedMeal, confirmPlannedDay, clearPlannedDay,
+  logCuratedMealEntries,
+  adjustWaterMl, getWater, createSavedMeal, deleteSavedMeal, confirmPlannedDay, confirmPlannedEntry, unconfirmPlannedEntry, clearPlannedDay,
   getSlotRecents, logFoodEntry, upsertSlotRecent, deleteFoodEntries, updateFoodEntries,
   // The food lane's change feed (food Diary audit 2026-10-16, item 4): every
   // diary write emits { userId, dates }. Guarded at the call site, so a
   // build or a test without it simply does not subscribe.
-  subscribeDiaryChanges,
+  setFoodEntryOrder, subscribeDiaryChanges,
 } from '../lib/food/db';
 // D138 one-tap usual: the SAME payload builders FoodSearchScreen's confirmLog
 // uses, so a chip-logged entry and a sheet-logged entry are byte-identical.
@@ -88,7 +90,7 @@ import { buildFoodEntryPayload, buildSlotRecentPayload } from '../lib/food/loggi
 import { isoDate, shiftDate, weekDatesMon, weekdayShort, friendlyDate, shortDateLabel } from '../lib/food/diaryDates';
 import useLocalDayChange from '../hooks/useLocalDayChange';
 import {
-  entryRowFromPayload, insertEntry, removeEntry, patchEntry, rollupFromEntries,
+  entryRowFromPayload, insertEntry, removeEntry, patchEntry, reorderEntries, rollupFromEntries,
   emptySlotKey, emptySlotKeysFromKey,
 } from '../lib/food/diaryInPlace';
 import { createRaceGuard } from '../lib/food/loadRaceGuard';
@@ -117,11 +119,18 @@ import { logError } from '../lib/errorLog';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import NutritionSummary from '../components/food/NutritionSummary';
+import PinnedDaySummary from '../components/food/PinnedDaySummary';
+import { amountWords } from '../lib/food/recipeWeight';
 import { bankingAvailableFor } from '../lib/food/remainingToday';
-import MacroBreakdownSheet from '../components/food/MacroBreakdownSheet';
+import MacroBreakdownSheet, { mealBreakdown } from '../components/food/MacroBreakdownSheet';
 import FoodDetailSheet from '../components/food/FoodDetailSheet';
 import EmptyState from '../components/EmptyState';
 import { SkeletonRow } from '../components/Skeleton';
+import FlatFoodCard, { FlatFoodUnit } from '../components/food/FlatFoodCard';
+import useDiaryGrouping from '../hooks/useDiaryGrouping';
+import { flatMealSlot, refreshDiaryGrouping } from '../lib/food/diaryGrouping';
+import { inDiaryOrder, orderChanges } from '../lib/food/diaryOrder';
+import { useDragAutoScrollBridge } from '../components/DragReorderList';
 import MealSection, { usualPortionText } from '../components/food/MealSection';
 import { friendlyFoodName } from '../components/food/EntryRow';
 import ScreenHeader from '../components/ScreenHeader';
@@ -129,29 +138,26 @@ import { tabRootContentStyle } from '../components/Page';
 import Button from '../components/Button';
 import Type from '../components/Type';
 import Press from '../components/Press';
-import SectionHeader, { SectionLink } from '../components/SectionHeader';
+import SectionHeader from '../components/SectionHeader';
 import Icon, { textIconScale } from '../components/Icon';
-import { NavGroup, NavRow } from '../components/NavRow';
+import { NavRow } from '../components/NavRow';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import useReloadOnPull from '../hooks/useReloadOnPull';
 import FeatureRow from '../components/food/FeatureRow';
 import WaterRow from '../components/food/WaterRow';
 import DiaryMoveSheet from '../components/food/DiaryMoveSheet';
 import SaveAsMealSheet from '../components/food/SaveAsMealSheet';
-import DayToolsSheet from '../components/food/DayToolsSheet';
-import PeekMenu from '../components/PeekMenu';
 import ChoiceSheet from '../components/ChoiceSheet';
 import PlannedMealsLine from '../components/food/PlannedMealsLine';
 import CopyFromDaySheet from '../components/food/CopyFromDaySheet';
-import MealsSheet from '../components/food/MealsSheet';
 import { useToast } from '../components/Toast';
 import { ToastSlot } from '../components/toastSlot';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
 import { confirmFoodBeforeLogging, confirmItemsBeforeLogging, confirmPlannedBeforeEating } from '../lib/food/allergenGuard';
-import { deleteEntries, restoreEntries, moveEntriesToSlot, copyEntriesToDate, entryToPatch, withoutFollowedRows } from '../lib/food/bulkEntryOps';
+import { deleteEntries, restoreEntries, moveEntriesToSlot, copyChecker, copyEntriesToDate, copyKeyOf, entryToPatch, loggedCopyKeys, undoCopy, undoEntryEdit, withoutFollowedRows } from '../lib/food/bulkEntryOps';
 import { shouldShowOffConsentCard, dismissOffConsentCard } from '../lib/food/writeback';
-import { buildMealSlots, foldedMealSlot, highestLoggedMeal, inferMealSlotForHour, mealSlotLabel, loadMealLabelOverrides, DEFAULT_MEALS_PER_DAY } from '../lib/food/mealSlots';
+import { buildMealSlots, foldedMealSlot, highestLoggedMeal, inferMealSlotForHour, mealSlotLabel, DEFAULT_MEALS_PER_DAY } from '../lib/food/mealSlots';
 import { scaleMacrosAsWeighed } from '../lib/food/cookYield';
 import { deriveDiaryDayViewModel } from '../lib/food/diaryViewModel';
 import { isSyncRef, trackerOfRef, trackerBlocks, TRACKER_LABEL } from '../lib/food/trackerSync/sources';
@@ -255,7 +261,6 @@ export function editFoodFromEntry(entry, currentFood) {
   };
 }
 
-const DAY_TOOLS_SPOKEN = 'Day tools. Copy from another day, and meals.';
 
 export default function DiaryScreen({ navigation, route }) {
   const insets = useSafeAreaInsets();
@@ -561,6 +566,13 @@ export default function DiaryScreen({ navigation, route }) {
     }
   }, [userId, selectedDate, sex, scoffScore]);
 
+  // The refresh after a write. A toast's Undo, or a write still finishing, can outlive the day it began on: the `load`
+  // it closed over reads THAT day and, being the newest call, would win the race guard and paint it under the date now
+  // in view. This always runs the latest render's load, so whatever is refreshed is the day the person is looking at.
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const loadInView = useCallback(() => loadRef.current(), []);
+
   // D230 R17, "load once, update in place". After a SINGLE-entry write (a usual
   // chip, a swipe delete and its Undo, the edit sheet's save) the rows and the
   // day's rollup on screen are updated from the write's own result, then ONE
@@ -582,8 +594,8 @@ export default function DiaryScreen({ navigation, route }) {
     setRollup((prev) => rollupFromEntries(next, { userId, entryDate: day, base: prev }));
   }, [userId]);
   const reconcileInBackground = useCallback(() => {
-    load().catch(() => {}); // best-effort reconcile; load() reports its own failure
-  }, [load]);
+    loadInView().catch(() => {}); // best-effort reconcile; load() reports its own failure
+  }, [loadInView]);
 
   // Food Diary audit 2026-10-16, item 4: a write made elsewhere (the add
   // screen's Undo pressed after it closed, an import, a sync pull) changes a
@@ -649,7 +661,7 @@ export default function DiaryScreen({ navigation, route }) {
       // LOC-1207 (F-260): planned food becomes logged food here, so the allergen check applies.
       if (!(await confirmPlannedBeforeEating(userId, selectedDate, mealPlanExcludeTags))) return;
       const n = await confirmPlannedDay(userId, selectedDate);
-      await load();
+      await loadInView();
       if (n > 0) trackPlannedConfirmed('day', n);
       toast.show(n > 0 ? `${mealsConfirmed} planned ${plural(mealsConfirmed, 'meal')} marked as eaten.` : 'Nothing to confirm.', { variant: n > 0 ? 'success' : 'info' });
     } catch (e) {
@@ -658,7 +670,7 @@ export default function DiaryScreen({ navigation, route }) {
     } finally {
       confirmingPlannedRef.current = false;
     }
-  }, [userId, selectedDate, plannedCount, load, toast, mealPlanExcludeTags]);
+  }, [userId, selectedDate, plannedCount, loadInView, toast, mealPlanExcludeTags]);
 
   // Food audit item 1 ("mark planned meal eaten", one tap): confirm just ONE
   // meal's planned rows, not the whole day, so staging a plan into the diary
@@ -672,7 +684,7 @@ export default function DiaryScreen({ navigation, route }) {
     try {
       if (!(await confirmPlannedBeforeEating(userId, selectedDate, mealPlanExcludeTags, { mealSlot: slotKey }))) return;
       const n = await confirmPlannedDay(userId, selectedDate, slotKey);
-      await load();
+      await loadInView();
       if (n > 0) {
         trackPlannedConfirmed('meal', n);
         toast.show('Marked as eaten.', { variant: 'success' });
@@ -683,19 +695,71 @@ export default function DiaryScreen({ navigation, route }) {
     } finally {
       confirmingPlannedRef.current = false;
     }
-  }, [userId, selectedDate, load, toast, mealPlanExcludeTags]);
+  }, [userId, selectedDate, loadInView, toast, mealPlanExcludeTags]);
+
+  // One planned food, eaten: the flat list has no meal to mark, so each planned row carries the button. The food keeps its
+  // place, and Undo plans it again.
+  const handleConfirmPlannedFood = useCallback(async (entry) => {
+    if (!userId || !entry?.id || confirmingPlannedRef.current) return;
+    confirmingPlannedRef.current = true;
+    try {
+      // LOC-1207 (F-260): planned food becomes logged food here, so the allergen check applies.
+      if (!(await confirmItemsBeforeLogging(userId, [entry], mealPlanExcludeTags))) return;
+      const done = await confirmPlannedEntry(userId, entry.id);
+      await loadInView();
+      if (!done) return;
+      trackPlannedConfirmed('meal', 1);
+      const key = entryToastKey(entry.id);
+      toast.hide?.(key);
+      toast.show(`${friendlyFoodName(entry)} marked as eaten.`, {
+        variant: 'undo',
+        key,
+        action: {
+          label: 'Undo',
+          onPress: async () => {
+            try {
+              await unconfirmPlannedEntry(userId, entry.id);
+            } catch (e) {
+              logError('DiaryScreen.undoConfirmPlannedFood', e, { userId });
+              toast.show('That food is still marked as eaten. Try again in a moment.', { variant: 'error' });
+              return;
+            }
+            await loadInView();
+          },
+        },
+      });
+    } catch (e) {
+      logError('DiaryScreen.confirmPlannedFood', e, { userId });
+      toast.show('That food was not marked as eaten. Try again in a moment.', { variant: 'error' });
+    } finally {
+      confirmingPlannedRef.current = false;
+    }
+  }, [userId, loadInView, toast, mealPlanExcludeTags]);
+
+  // A copy's one Undo, whichever copy it was. A copied food changed since is the person's own by then, so it stays.
+  const undoCopied = useCallback(async (copied) => {
+    try {
+      const kept = await undoCopy(userId, copied);
+      if (kept > 0) toast.show(`${kept} ${plural(kept, 'food')} you changed ${kept === 1 ? 'was' : 'were'} kept.`, { variant: 'info' });
+    } catch (e) {
+      logError('DiaryScreen.undoCopy', e, { userId, count: copied.length });
+      toast.show('The copied foods were not removed. Try again in a moment.', { variant: 'error' });
+      return;
+    }
+    await loadInView();
+  }, [userId, loadInView, toast]);
 
   const handleClearPlanned = useCallback(async () => {
     if (!userId) return;
     try {
       await clearPlannedDay(userId, selectedDate);
-      await load();
+      await loadInView();
       toast.show('Planned meals cleared.', { variant: 'info' });
     } catch (e) {
       logError('DiaryScreen.clearPlanned', e, { userId });
       toast.show('Your planned meals were not cleared. Try again in a moment.', { variant: 'error' });
     }
-  }, [userId, selectedDate, load, toast]);
+  }, [userId, selectedDate, loadInView, toast]);
 
   // Calorie banking (CB-1) availability: disabled when the target was
   // floored/compressed or an ED-pattern flag is open. (The carb-cycle and
@@ -747,20 +811,20 @@ export default function DiaryScreen({ navigation, route }) {
       await saveNutritionTargets(userId, ownTargetsToRow({ kcal, proteinG, gdprConsented: live.healthConsent === true }));
       await enforceDeficitHold(userId); // under 18 or a low BMI: a typed deficit goes up before the day is read again
       setOwnSheetOpen(false);
-      await load();
+      await loadInView();
       toast.show('Targets saved.', { variant: 'success' });
     } catch (e) {
       logError('DiaryScreen.saveOwnTargets', e, { userId });
       toast.show('Your targets were not saved. Try again in a moment.', { variant: 'error' });
     }
-  }, [userId, figuresWithheld, coachingSetUp, floorKcal, load, toast]);
+  }, [userId, figuresWithheld, coachingSetUp, floorKcal, loadInView, toast]);
   const removeOwn = useCallback(async () => {
     if (!userId || !isOwnTargetsRow(targets)) return;
     const previous = targets;
     try {
       await saveNutritionTargets(userId, clearedOwnTargetsRow(previous));
       setOwnSheetOpen(false);
-      await load();
+      await loadInView();
       toast.show('Targets removed.', {
         variant: 'undo',
         action: {
@@ -773,7 +837,7 @@ export default function DiaryScreen({ navigation, route }) {
               }));
               await enforceDeficitHold(userId);
             } catch (e) { logError('DiaryScreen.undoRemoveOwnTargets', e, { userId }); }
-            load();
+            loadInView();
           },
         },
       });
@@ -781,7 +845,7 @@ export default function DiaryScreen({ navigation, route }) {
       logError('DiaryScreen.removeOwnTargets', e, { userId });
       toast.show('Your targets were not removed. Try again in a moment.', { variant: 'error' });
     }
-  }, [userId, targets, load, toast]);
+  }, [userId, targets, loadInView, toast]);
 
   // Audit item 6 (coach receipt chip, size S): a quiet "Targets updated" link
   // shown ONLY when the COACH itself changed the calorie target recently, so
@@ -856,7 +920,7 @@ export default function DiaryScreen({ navigation, route }) {
     // the receipt below are for the new plan, which is today onwards.
     await setCalorieBank(withEarlierDaysKept(bank, calorieBank, todayKey));
     setBankSheetVisible(false);
-    await load();
+    await loadInView();
     // Campaign 17B job 6: lead with the plain fact, in ACTUAL values, before
     // the per-day detail. "You have moved 300 calories to Saturday. Your
     // weekly total has not changed."
@@ -896,7 +960,7 @@ export default function DiaryScreen({ navigation, route }) {
     } else {
       toast.show(setLine, { variant: 'success' });
     }
-  }, [setCalorieBank, toast, userId, floorKcal, load, calorieBank, todayKey]);
+  }, [setCalorieBank, toast, userId, floorKcal, loadInView, calorieBank, todayKey]);
 
   const clearBank = useCallback(async () => {
         // Restore the original (un-banked) planned food before clearing the bank.
@@ -912,11 +976,11 @@ export default function DiaryScreen({ navigation, route }) {
     }
     await setCalorieBank(null);
     setBankSheetVisible(false);
-    await load();
+    await loadInView();
     toast.show(forTraining
       ? 'Training days cleared. Every day is back to the same target.'
       : 'Higher-calorie day cleared.', { variant: 'info' });
-  }, [setCalorieBank, toast, userId, calorieBank, load]);
+  }, [setCalorieBank, toast, userId, calorieBank, loadInView]);
 
   // Founder ruling 2026-10-16 (food audit): when the daily target changes so
   // that a planned bank would put any of its days below the safe floor, the
@@ -941,7 +1005,7 @@ export default function DiaryScreen({ navigation, route }) {
       try {
         await restoreUnbankedPlannedFood(userId, { perDayDeltaKcal: calorieBank.perDayDeltaKcal });
         await setCalorieBank(null);
-        await load();
+        await loadInView();
         // Under an open ED flag the bank was already hidden: it is cleared
         // quietly, with no calorie message (review finding 4).
         if (deficitHold.known && !edFlagOpen) {
@@ -957,7 +1021,7 @@ export default function DiaryScreen({ navigation, route }) {
         logError('DiaryScreen.cancelBankBelowFloor', e, { userId });
       }
     })();
-  }, [coachingSetUp, calorieBank, userId, targets?.targetKcal, floorKcal, setCalorieBank, load, toast, edFlagOpen, deficitHold.known]);
+  }, [coachingSetUp, calorieBank, userId, targets?.targetKcal, floorKcal, setCalorieBank, loadInView, toast, edFlagOpen, deficitHold.known]);
 
   // BUG-1: this used to also fire from a plain `useEffect(() => { load(); },
   // [load])` alongside the useFocusEffect below. useFocusEffect already
@@ -971,7 +1035,6 @@ export default function DiaryScreen({ navigation, route }) {
   const [pulledTick, setPulledTick] = useState(0);
   useReloadOnPull(() => {
     setPulledTick((n) => n + 1);
-    loadMealLabelOverrides().then(() => setMealLabelsVersion((v) => v + 1)).catch(() => {}); // names keep their defaults
     load().catch(() => {}); // load() reports its own failure
   });
 
@@ -994,15 +1057,10 @@ export default function DiaryScreen({ navigation, route }) {
   // for the session; the ladder is never shorter than the highest numbered
   // meal already logged that day.
   const [prefMeals, setPrefMeals] = useState(DEFAULT_MEALS_PER_DAY);
+  // Founder ruling 26 Dec 2026: the day is one flat list by default; meal cards only once "Group diary by meal" is on.
+  const { grouped } = useDiaryGrouping();
   const [addedMeals, setAddedMeals] = useState(0);
   useEffect(() => { setAddedMeals(0); }, [selectedDate]);
-  // D230 R11: the Meals sheet (Day tools -> Meals) sets the same pref and
-  // names each meal through mealSlots.setMealLabel. A label lives in
-  // mealSlots' module cache, so a bump here re-derives the meal cards'
-  // labels the moment a name is saved.
-  const [mealsSheetOpen, setMealsSheetOpen] = useState(false);
-  const [mealLabelsVersion, setMealLabelsVersion] = useState(0);
-  const onMealLabelsChanged = useCallback(() => setMealLabelsVersion((v) => v + 1), []);
 
   // COMP-022 one-time OFF-consent card: offered after a first completed
   // barcode-heal chain, never mid-task. Re-checked on focus so flipping consent
@@ -1156,6 +1214,7 @@ export default function DiaryScreen({ navigation, route }) {
       const n = parseInt(v, 10);
       if (active && Number.isFinite(n) && n >= 1) setPrefMeals(n);
     }).catch(() => {}); // a missing preference keeps the default
+    refreshDiaryGrouping();
     return () => { active = false; };
     // pulledTick re-reads what a cloud pull brought.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1228,21 +1287,20 @@ export default function DiaryScreen({ navigation, route }) {
     () => ownEntries.map((e) => ({ meal_slot: foldedMealSlot(e.meal_slot, mealsPerDay) })),
     [ownEntries, mealsPerDay],
   );
+  // The person's own food for the day, in the order added or left in (diaryOrder.js): the one list, and each meal's.
+  const flatEntries = useMemo(() => inDiaryOrder(ownEntries), [ownEntries]);
   // Bucket every entry by its (folded) slot, whatever the slot key (numbered,
   // legacy or peri-workout), so nothing logged is ever dropped.
   const entriesBySlot = useMemo(() => {
     const out = {};
-    for (const e of ownEntries) {
+    for (const e of flatEntries) {
       (out[foldedMealSlot(e.meal_slot, mealsPerDay)] ??= []).push(e);
     }
     return out;
-  }, [ownEntries, mealsPerDay]);
+  }, [flatEntries, mealsPerDay]);
   const mealSlots = useMemo(
     () => buildMealSlots(slotRows, mealsPerDay, periWorkoutSlots),
-    // mealLabelsVersion is not read by the builder: it is the signal that a
-    // meal name changed in mealSlots' own label cache (D230 R11).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [slotRows, mealsPerDay, periWorkoutSlots, mealLabelsVersion],
+    [slotRows, mealsPerDay, periWorkoutSlots],
   );
   const likelyMealSlot = useMemo(() => {
     const keys = mealSlots.map((m) => m.key);
@@ -1260,6 +1318,10 @@ export default function DiaryScreen({ navigation, route }) {
     return order.find((k) => !eatenIn(k)) ?? likelyMealSlot ?? keys[0] ?? null;
   }, [mealSlots, entriesBySlot, likelyMealSlot]);
   const visibleSlots = mealSlots;
+  // Where the day's doors (Log food, Scan, Saved meals, Find foods) log to. With no meal on show it is worked out as the
+  // door is pressed, so a tab left open since breakfast does not file dinner under Meal 1.
+  const doorSlot = (groupedSlot) => (grouped ? groupedSlot
+    : flatMealSlot({ mealsPerDay: prefMeals, isToday: selectedDate === isoDate(new Date()) }));
   // D230 R17: which meals are empty, as a stable string. The two per-meal
   // query effects below key on it, not on the ladder: a write that fills a
   // meal changes it once, a write that does not leaves it alone.
@@ -1279,7 +1341,7 @@ export default function DiaryScreen({ navigation, route }) {
   // log (recents shift) or a date change, and never on every render.
   const [slotUsuals, setSlotUsuals] = useState({});
   useEffect(() => {
-    if (!userId) { setSlotUsuals({}); return; }
+    if (!userId || !grouped) { setSlotUsuals({}); return; }
     let active = true;
     (async () => {
       // Usability round one (F2-2, N-005): a started meal keeps up to 2 usual chips too, so every shown meal is read
@@ -1327,7 +1389,7 @@ export default function DiaryScreen({ navigation, route }) {
     return () => { active = false; };
     // shownSlotKeys: an old meal that gets its own card (its food loads after
     // the first paint) stops lending its recents to a numbered meal.
-  }, [userId, selectedDate, emptyKey, mealsPerDay, shownSlotKeys]);
+  }, [userId, grouped, selectedDate, emptyKey, mealsPerDay, shownSlotKeys]);
 
   // Hold a usual chip (or tap one with no remembered portion): the food is
   // only a preselection, and the shared detail sheet still confirms grams,
@@ -1393,7 +1455,13 @@ export default function DiaryScreen({ navigation, route }) {
         action: {
           label: 'Undo',
           onPress: async () => {
-            try { await deleteFoodEntry(entryId, userId); } catch (_) { /* already gone */ }
+            try {
+              await deleteFoodEntry(entryId, userId);
+            } catch (e) {
+              logError('DiaryScreen.undoLogUsual', e, { userId });
+              toast.show('That food was not removed. Try again in a moment.', { variant: 'error' });
+              return;
+            }
             applyInPlace(payload.entryDate, (rows) => removeEntry(rows, entryId));
             reconcileInBackground();
           },
@@ -1431,14 +1499,14 @@ export default function DiaryScreen({ navigation, route }) {
   // never doubles a food already there), and goes once nothing is left to copy.
   const yesterdayLeftToCopy = useMemo(() => {
     const out = {};
+    const have = loggedCopyKeys(viewEntries, { followed, slotOf: (slot) => foldedMealSlot(slot, mealsPerDay) });
     for (const [key, rows] of Object.entries(yesterdaySlotEntries)) {
-      const have = new Set((entriesBySlot[key] ?? []).map((e) => e.food_ref));
       // A tracker's food is never offered as part of a meal.
-      const left = rows.filter((e) => !have.has(e.food_ref) && !isSyncRef(e.food_ref));
+      const left = rows.filter((e) => !have.has(`${key}|${copyKeyOf(e)}`) && !isSyncRef(e.food_ref));
       if (left.length > 0) out[key] = left;
     }
     return out;
-  }, [yesterdaySlotEntries, entriesBySlot]);
+  }, [yesterdaySlotEntries, viewEntries, followed, mealsPerDay]);
 
   // Copy ONE of yesterday's meals into the same meal today. Same batched
   // primitive as every other copy path (copyEntriesToDate -> logFoodEntries,
@@ -1456,31 +1524,28 @@ export default function DiaryScreen({ navigation, route }) {
       // out, trying again will not help, so the sentence says so.
       // Each row lands in the meal it is offered under (an old meal name's
       // row in the numbered meal it maps to, item 10).
-      const { ids, skipped } = await copyEntriesToDate(
+      const { ids, skipped, copied } = await copyEntriesToDate(
         userId, rows.map((e) => ({ ...e, meal_slot: slotKey })), selectedDate, { mealSlot: slotKey },
       );
-      await load();
+      await loadInView();
       if (ids.length === 0) {
-        if (skipped > 0) toast.show('Those entries could not be copied.', { variant: 'error' });
+        if (skipped > 0) toast.show('Those foods could not be copied.', { variant: 'error' });
         return;
       }
       trackEntriesMoved('copy', ids.length);
       const left = skipped > 0 ? ` ${skipped} could not be copied.` : '';
-      toast.show(`${slotLabel} copied from yesterday, ${ids.length} ${plural(ids.length, 'entry', 'entries')}.${left}`, {
+      toast.show(`${slotLabel} copied from yesterday, ${ids.length} ${plural(ids.length, 'food')}.${left}`, {
         variant: 'undo',
         action: {
           label: 'Undo',
-          onPress: async () => {
-            try { await deleteFoodEntries(userId, ids); } catch (_) { /* already gone */ }
-            await load();
-          },
+          onPress: () => undoCopied(copied),
         },
       });
     } catch (e) {
       logError('DiaryScreen.copyYesterdaySlot', e, { userId, slotKey });
       toast.show("That meal was not copied. Try again in a moment.", { variant: 'error' });
     }
-  }, [userId, selectedDate, yesterdayLeftToCopy, load, toast, mealPlanExcludeTags]);
+  }, [userId, selectedDate, yesterdayLeftToCopy, loadInView, undoCopied, toast, mealPlanExcludeTags]);
 
   // Founder must-fix #6 phase 2: a genuine meal suggestion for an empty
   // pre/post-workout slot, not just a visible-but-empty card. Reuses the
@@ -1497,7 +1562,7 @@ export default function DiaryScreen({ navigation, route }) {
   // suggestion.
   const [slotMealSuggestion, setSlotMealSuggestion] = useState({});
   useEffect(() => {
-    if (!userId) { setSlotMealSuggestion({}); return; }
+    if (!userId || !grouped) { setSlotMealSuggestion({}); return; }
     const periSlots = emptySlotKeysFromKey(emptyKey)
       .filter((k) => k === 'preworkout' || k === 'postworkout')
       .map((key) => ({ key }));
@@ -1561,7 +1626,7 @@ export default function DiaryScreen({ navigation, route }) {
 
   // One-tap log of the pre/post-workout meal suggestion: fans the curated
   // meal's foods into the diary at this slot/date via the same write path
-  // FoodSearchScreen's "Add to diary" uses (applyCuratedMealToDiary), then
+  // FoodSearchScreen's "Add to diary" uses (logCuratedMealEntries), then
   // refreshes so the day's rollup/macro rings reflect it immediately. No
   // silent retry, no partial fallback: a failure surfaces a calm toast and
   // the slot stays empty for the user to try again or pick manually.
@@ -1575,17 +1640,32 @@ export default function DiaryScreen({ navigation, route }) {
       const meal = CURATED_MEALS.find((m) => m.id === suggestion.id);
       const items = meal ? mealItems(meal) : [];
       if (!(await confirmItemsBeforeLogging(userId, items, mealPlanExcludeTags, { groupName: suggestion.name }))) return;
-      const logged = await applyCuratedMealToDiary(userId, suggestion.id, { mealSlot: slotKey, entryDate: selectedDate });
-      if (!logged) { toast.show('That meal was not added. Try again in a moment.', { variant: 'error' }); return; }
-      await load();
-      toast.show(`${suggestion.name ?? 'Meal'} added.`, { variant: 'success' });
+      const ids = await logCuratedMealEntries(userId, suggestion.id, { mealSlot: slotKey, entryDate: selectedDate });
+      if (!ids.length) { toast.show('That meal was not added. Try again in a moment.', { variant: 'error' }); return; }
+      await loadInView();
+      toast.show(`${suggestion.name ?? 'Meal'} added.`, {
+        variant: 'undo',
+        action: {
+          label: 'Undo',
+          onPress: async () => {
+            try {
+              await deleteFoodEntries(userId, ids);
+            } catch (e) {
+              logError('DiaryScreen.undoMealSuggestion', e, { count: ids.length });
+              toast.show('That meal was not removed. Try again in a moment.', { variant: 'error' });
+              return;
+            }
+            await loadInView();
+          },
+        },
+      });
     } catch (e) {
       logError('DiaryScreen.logMealSuggestion', e, { userId, mealId: suggestion?.id, slotKey });
       toast.show('That meal was not added. Try again in a moment.', { variant: 'error' });
     } finally {
       loggingMealSuggestionRef.current = false;
     }
-  }, [userId, selectedDate, load, toast, mealPlanExcludeTags]);
+  }, [userId, selectedDate, loadInView, toast, mealPlanExcludeTags]);
 
   // Haptics completion pass (2026-07-10): the haptic lives INSIDE the
   // handler (not wrapped at the JSX callsite) so the swipe gesture, which
@@ -1627,13 +1707,21 @@ export default function DiaryScreen({ navigation, route }) {
   const dayNavRef = useRef({ next: gotoTomorrow, prev: gotoYesterday });
   dayNavRef.current.next = gotoTomorrow;
   dayNavRef.current.prev = gotoYesterday;
-  const daySwipe = useMemo(() => {
+  //
+  // Founder, 26 Dec 2026: a swipe that starts on a food or a meal belongs to that row. The day swipe used to wrap the
+  // whole page, so on iOS its fling and a row's pan both received the same finger and the fling often won. It is now
+  // attached to two parts of the page only, what is above the meals and what is below them. A recogniser sees only the
+  // touches that land on its own view or inside it (UIKit, and the gesture library on Android), and the meals are in
+  // neither part, so over a row the row's own pan is the only sideways gesture there is. One gesture can be attached
+  // to one view, hence one each from the same builder.
+  const [daySwipe, daySwipeBelow] = useMemo(() => {
     const next = () => dayNavRef.current.next();
     const prev = () => dayNavRef.current.prev();
-    return Gesture.Race(
+    const build = () => Gesture.Race(
       Gesture.Fling().direction(Directions.LEFT).onEnd(() => { runOnJS(next)(); }),
       Gesture.Fling().direction(Directions.RIGHT).onEnd(() => { runOnJS(prev)(); }),
     );
+    return [build(), build()];
   }, []);
 
   function addFood(slot) {
@@ -1652,7 +1740,6 @@ export default function DiaryScreen({ navigation, route }) {
   // Multi-select (GAP row 26) + per-meal breakdown sheet (GAP row 27).
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
-  const mealMenuRef = useRef(null);
   const [movePickerVisible, setMovePickerVisible] = useState(false);
   const [saveMealItems, setSaveMealItems] = useState(null); // captured items | null
   const [saveMealName, setSaveMealName] = useState('');
@@ -1666,31 +1753,36 @@ export default function DiaryScreen({ navigation, route }) {
   }, [figuresWithheld]);
   // F-6: jump from the macro breakdown sheet to a meal card. We capture each
   // meal section's y in the scroll content and scrollTo it.
-  const scrollRef = useRef(null);
+  // The bridge also lets a food being dragged scroll the page at its edges.
+  const { scrollRef, scrollOffset, onScroll: onDragScroll, onContentSizeChange } = useDragAutoScrollBridge();
   useScrollToTop(scrollRef);
+  // Once the day's panel is off the top, one line of it stays (PinnedDaySummary). Its end in the page is the panel's own
+  // within the page's first block, plus where that block starts.
+  const pinnedRef = useRef(null);
+  const panelTop = useRef(0);
+  const panelEnd = useRef(null);
+  const placePinned = () => { if (panelEnd.current != null) pinnedRef.current?.setEnd(panelTop.current + panelEnd.current); };
+  // Each card's y is within the Meals section, whose own y is within the page.
   const mealLayoutY = useRef({});
+  const mealsSectionY = useRef(0);
   const jumpToMeal = useCallback((slotKey) => {
     setBreakdownVisible(false);
     const y = mealLayoutY.current[slotKey];
-    if (Number.isFinite(y)) scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true });
-  }, []);
+    if (Number.isFinite(y)) scrollRef.current?.scrollTo({ y: Math.max(0, mealsSectionY.current + y - 8), animated: true });
+  }, [scrollRef]);
   const [copyDays, setCopyDays] = useState(null); // recent logged days | null (picker hidden)
-  const [diaryToolsOpen, setDiaryToolsOpen] = useState(false);
 
   // Leaving the day, or deselecting the last row, drops selection mode
-  // so the toolbar never lingers empty.
+  // so the toolbar never lingers empty. "Select none" keeps it: the next tap picks another food.
+  const clearedAll = useRef(false);
   useEffect(() => {
-    setSelectionArmed(false);
     setSelectionMode(false);
     setSelectedIds(new Set());
   }, [selectedDate]);
-  // F2-6: "Select foods" (Day tools, a meal's menu) enters selection mode with nothing picked yet; `selectionArmed`
-  // keeps it open until the first food is tapped. A hold on a row still enters with that row picked, as before.
-  const [selectionArmed, setSelectionArmed] = useState(false);
   useEffect(() => {
-    if (selectionArmed) { if (selectedIds.size > 0) setSelectionArmed(false); return; }
-    if (selectionMode && selectedIds.size === 0) setSelectionMode(false);
-  }, [selectionMode, selectedIds, selectionArmed]);
+    if (selectedIds.size > 0) clearedAll.current = false;
+    else if (selectionMode && !clearedAll.current) setSelectionMode(false);
+  }, [selectionMode, selectedIds]);
 
   // Wave A C7: entering selection mode only ever happens via the long-press
   // this hint is teaching, so it's the discovery signal, watched here rather
@@ -1704,11 +1796,6 @@ export default function DiaryScreen({ navigation, route }) {
     setSelectionMode(true);
     setSelectedIds(new Set([entry.id]));
   }, []);
-  const enterSelectionEmpty = useCallback(() => {
-    setSelectionArmed(true);
-    setSelectionMode(true);
-    setSelectedIds(new Set());
-  }, []);
 
   const toggleSelect = useCallback((entry) => {
     setSelectedIds((prev) => {
@@ -1719,8 +1806,45 @@ export default function DiaryScreen({ navigation, route }) {
     });
   }, []);
 
+  // A meal's name while selecting (grouped diary): the whole meal in, or out if it is all in already.
+  const toggleSelectMeal = useCallback((rows) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      const all = rows.every((e) => next.has(e.id));
+      rows.forEach((e) => { if (all) next.delete(e.id); else next.add(e.id); });
+      return next;
+    });
+  }, []);
+
+  // Every food of the person's own on the day; a followed tracker's food is not theirs to act on here.
+  const allSelected = ownEntries.length > 0 && ownEntries.every((e) => selectedIds.has(e.id));
+  const toggleSelectAll = () => {
+    clearedAll.current = allSelected;
+    setSelectedIds(new Set(allSelected ? [] : ownEntries.map((e) => e.id)));
+  };
+
+  // A new order for one card's foods. On screen at once; only their places are written, never a figure or a time.
+  const reorderFoods = useCallback(async (rows, moved = null) => {
+    const changes = orderChanges(rows);
+    if (changes.length === 0) return;
+    // A load already reading holds the old order: it is dropped here, and the day is read again once the places are written.
+    loadGuardRef.current.next();
+    applyInPlace(selectedDate, (list) => reorderEntries(list, changes));
+    if (moved) {
+      try {
+        AccessibilityInfo.announceForAccessibility(`${friendlyFoodName(moved)} moved to ${rows.indexOf(moved) + 1} of ${rows.length}.`);
+      } catch (_) { /* best-effort: the row has moved either way */ }
+    }
+    try {
+      await setFoodEntryOrder(userId, changes);
+    } catch (e) {
+      logError('DiaryScreen.reorder', e, { count: changes.length });
+      toast.show('The new order was not saved. Try again in a moment.', { variant: 'error' });
+    }
+    reconcileInBackground();
+  }, [applyInPlace, selectedDate, userId, toast, reconcileInBackground]);
+
   const exitSelection = useCallback(() => {
-    setSelectionArmed(false);
     setSelectionMode(false);
     setSelectedIds(new Set());
   }, []);
@@ -1738,6 +1862,9 @@ export default function DiaryScreen({ navigation, route }) {
   // used to reject in silence. Each now logs its cause (a count, never a food
   // or an amount) and says so in a calm full sentence; the selection stays
   // so the person can try again.
+  // A newer change to a food withdraws the Undo of the change before it: pressed later, it would have put back figures the
+  // person has since replaced.
+  const dropEntryUndos = useCallback((rows) => { rows.forEach((e) => toast.hide?.(entryToastKey(e.id))); }, [toast]);
   const doDeleteSelected = useCallback(async () => {
     const sel = selectedEntries();
     if (sel.length === 0) return;
@@ -1747,7 +1874,7 @@ export default function DiaryScreen({ navigation, route }) {
       await deleteEntries(userId, sel);
     } catch (e) {
       logError('DiaryScreen.deleteSelected', e, { count: n });
-      toast.show(n === 1 ? 'That entry was not deleted. Try again in a moment.' : 'Those entries were not deleted. Try again in a moment.', { variant: 'error' });
+      toast.show(n === 1 ? 'That food was not deleted. Try again in a moment.' : 'Those foods were not deleted. Try again in a moment.', { variant: 'error' });
       return;
     }
     // Haptics completion pass (2026-07-10): data-first, mirrors the
@@ -1755,8 +1882,9 @@ export default function DiaryScreen({ navigation, route }) {
     // bulk delete has actually landed.
     haptics.commit();
     exitSelection();
-    await load();
-    toast.show(`${n} ${plural(n, 'entry', 'entries')} deleted.`, {
+    dropEntryUndos(sel);
+    await loadInView();
+    toast.show(`${n} ${plural(n, 'food')} deleted.`, {
       variant: 'undo',
       action: {
         label: 'Undo',
@@ -1765,14 +1893,51 @@ export default function DiaryScreen({ navigation, route }) {
             await restoreEntries(userId, sel);
           } catch (e) {
             logError('DiaryScreen.undoDeleteSelected', e, { count: n });
-            toast.show(n === 1 ? 'That entry was not brought back. Try again in a moment.' : 'Those entries were not brought back. Try again in a moment.', { variant: 'error' });
+            toast.show(n === 1 ? 'That food was not brought back. Try again in a moment.' : 'Those foods were not brought back. Try again in a moment.', { variant: 'error' });
             return;
           }
-          await load();
+          await loadInView();
         },
       },
     });
-  }, [selectedEntries, userId, exitSelection, load, toast]);
+  }, [selectedEntries, userId, exitSelection, loadInView, toast, dropEntryUndos]);
+
+  // Delete a whole meal in one go (founder, 26 Dec 2026): a swipe on the meal's name. Every food of the person's own
+  // in that meal, in one transaction, with one Undo that brings them all back. A followed tracker's food has its own
+  // card and is never in a meal, so it is not touched.
+  const deleteMeal = useCallback(async (slot) => {
+    const rows = entriesBySlot[slot.key] ?? [];
+    if (rows.length === 0) return;
+    const n = rows.length;
+    audit('food.delete', { mealSlot: slot.key, count: n });
+    try {
+      await deleteEntries(userId, rows);
+    } catch (e) {
+      logError('DiaryScreen.deleteMeal', e, { count: n });
+      toast.show('That meal was not deleted. Try again in a moment.', { variant: 'error' });
+      return;
+    }
+    haptics.commit();
+    dropEntryUndos(rows);
+    await loadInView();
+    toast.show(`${n} ${plural(n, 'food')} deleted from ${slot.label}.`, {
+      variant: 'undo',
+      action: {
+        label: 'Undo',
+        onPress: async () => {
+          haptics.selection();
+          try {
+            await restoreEntries(userId, rows);
+          } catch (e) {
+            logError('DiaryScreen.undoDeleteMeal', e, { count: n });
+            toast.show('That meal was not brought back. Try again in a moment.', { variant: 'error' });
+            return;
+          }
+          await loadInView();
+        },
+      },
+    });
+  }, [entriesBySlot, userId, loadInView, toast, dropEntryUndos]);
 
   // "To today" (D230 R9/R10): the batched copy, one transaction. It used to
   // duplicate in silence while today was in view; now every day shows the
@@ -1796,33 +1961,30 @@ export default function DiaryScreen({ navigation, route }) {
         return;
       }
       if (!(await confirmItemsBeforeLogging(userId, source, mealPlanExcludeTags))) return;
-      const { ids, skipped } = await copyEntriesToDate(userId, source, today);
+      const { ids, skipped, copied } = await copyEntriesToDate(userId, source, today);
       exitSelection();
-      if (selectedDate === today) await load();
+      if (selectedDate === today) await loadInView();
       if (ids.length === 0) {
         // Every eaten row was unloggable (retrying will not help), or the
         // selection held only planned meals (never copied).
-        if (skipped > 0) toast.show('Those entries could not be copied.', { variant: 'error' });
+        if (skipped > 0) toast.show('Those foods could not be copied.', { variant: 'error' });
         else toast.show('Nothing was added. Planned meals are not copied.', { variant: 'info' });
         return;
       }
       trackEntriesMoved('copy', ids.length);
       const left = skipped > 0 ? ` ${skipped} could not be copied.` : '';
-      toast.show(`${ids.length} ${plural(ids.length, 'entry', 'entries')} added to today.${left}`, {
+      toast.show(`${ids.length} ${plural(ids.length, 'food')} copied to today.${left}`, {
         variant: 'undo',
         action: {
           label: 'Undo',
-          onPress: async () => {
-            try { await deleteFoodEntries(userId, ids); } catch (e) { logError('DiaryScreen.undoCopyToToday', e, { userId, count: ids.length }); }
-            await load();
-          },
+          onPress: () => undoCopied(copied),
         },
       });
     } catch (e) {
       logError('DiaryScreen.copyToToday', e, { userId, count: sel.length });
-      toast.show('Those entries were not copied. Try again in a moment.', { variant: 'error' });
+      toast.show('Those foods were not copied. Try again in a moment.', { variant: 'error' });
     }
-  }, [selectedEntries, userId, selectedDate, exitSelection, load, toast, mealPlanExcludeTags]);
+  }, [selectedEntries, userId, selectedDate, exitSelection, loadInView, undoCopied, toast, mealPlanExcludeTags]);
 
   // Food Diary audit 2026-10-16, item 6: a move says what it did, with an
   // Undo that puts each row back in the meal it came from (one batched
@@ -1838,11 +2000,11 @@ export default function DiaryScreen({ navigation, route }) {
       await moveEntriesToSlot(userId, sel, slot);
     } catch (e) {
       logError('DiaryScreen.moveSelected', e, { count: sel.length, mealSlot: slot });
-      toast.show(sel.length === 1 ? 'That entry was not moved. Try again in a moment.' : 'Those entries were not moved. Try again in a moment.', { variant: 'error' });
+      toast.show(sel.length === 1 ? 'That food was not moved. Try again in a moment.' : 'Those foods were not moved. Try again in a moment.', { variant: 'error' });
       return;
     }
     exitSelection();
-    await load();
+    await loadInView();
     if (moved.length === 0) return;
     const n = moved.length;
     trackEntriesMoved('move', n);
@@ -1855,20 +2017,22 @@ export default function DiaryScreen({ navigation, route }) {
             // Only the meal goes back: an edit made after the move stays
             // (review finding 6). The rest of the patch is the row as it is
             // now, read fresh.
-            const now = new Map((await getFoodEntriesForDay(userId, selectedDate).catch(() => [])).map((r) => [r.id, r]));
-            await updateFoodEntries(userId, moved.map((e) => ({
-              id: e.id, patch: entryToPatch(now.get(e.id) ?? e, { mealSlot: e.meal_slot }),
+            const now = new Map((await getFoodEntriesForDay(userId, selectedDate)).map((r) => [r.id, r]));
+            // A food moved again, moved to another day or deleted since is left where it now is.
+            const still = moved.filter((e) => now.get(e.id)?.meal_slot === slot);
+            if (still.length > 0) await updateFoodEntries(userId, still.map((e) => ({
+              id: e.id, patch: entryToPatch(now.get(e.id), { mealSlot: e.meal_slot }),
             })));
           } catch (e) {
             logError('DiaryScreen.undoMoveSelected', e, { count: n });
-            toast.show(n === 1 ? 'That entry was not moved back. Try again in a moment.' : 'Those entries were not moved back. Try again in a moment.', { variant: 'error' });
+            toast.show(n === 1 ? 'That food was not moved back. Try again in a moment.' : 'Those foods were not moved back. Try again in a moment.', { variant: 'error' });
             return;
           }
-          await load();
+          await loadInView();
         },
       },
     });
-  }, [selectedEntries, userId, selectedDate, exitSelection, load, toast]);
+  }, [selectedEntries, userId, selectedDate, exitSelection, loadInView, toast]);
 
   // "Save as meal": snapshot the selected entries into a reusable saved
   // meal. Capture the items now (before the name prompt) so exiting
@@ -1890,7 +2054,7 @@ export default function DiaryScreen({ navigation, route }) {
     setSaveMealItems(mealItemsOf(sel));
     setSaveMealName('');
   }, [selectedEntries]);
-  // F2-6 (N-010): "Save as a meal" from a meal's own menu: that meal's foods, through the same sheet and writer.
+  // F2-6 (N-010): "Save as meal" on a meal's last line: that meal's foods, through the same sheet and writer.
   const openSaveMealForSlot = useCallback((slotKey) => {
     const sel = (entriesBySlot[slotKey] ?? []).filter((e) => !e.is_planned);
     if (sel.length < 2) return;
@@ -1908,11 +2072,24 @@ export default function DiaryScreen({ navigation, route }) {
     savingMealRef.current = true;
     setSavingMeal(true);
     try {
-      await createSavedMeal(userId, { name, items });
+      const mealId = await createSavedMeal(userId, { name, items });
       audit('food.saveMeal', { count: items.length });
       setSaveMealItems(null);
       exitSelection();
-      toast.show(`"${name}" is in Saved meals.`, { variant: 'success' });
+      toast.show(`"${name}" is in Saved meals.`, {
+        variant: 'undo',
+        action: {
+          label: 'Undo',
+          onPress: async () => {
+            try {
+              await deleteSavedMeal(userId, mealId);
+            } catch (e) {
+              logError('DiaryScreen.undoSaveMeal', e, { userId });
+              toast.show('That meal was not removed. You can delete it in Saved meals.', { variant: 'error' });
+            }
+          },
+        },
+      });
     } catch (e) {
       logError('DiaryScreen.saveMeal', e, { userId, count: items.length });
       toast.show('That meal was not saved. Try again in a moment.', { variant: 'error' });
@@ -1967,7 +2144,7 @@ export default function DiaryScreen({ navigation, route }) {
       // Founder ruling 2026-10-19: macros of the grams as weighed in the
       // entry's weight state (cookYield.js).
       : scaleMacrosAsWeighed(food, quantityG, weightState ?? entry.weight_state); // { kcal, proteinG, carbsG, fatG, fibreG }
-    const written = await updateFoodEntry(entry.id, userId, {
+    const patch = {
       entryDate,
       mealSlot,
       foodRef: entry.food_ref,
@@ -1984,7 +2161,8 @@ export default function DiaryScreen({ navigation, route }) {
       ...(eatenAt !== undefined ? { eatenAt } : null),
       // D230 R20: the note ('' clears it; undefined leaves it).
       ...(note !== undefined ? { note } : null),
-    });
+    };
+    const written = await updateFoodEntry(entry.id, userId, patch);
     // D230 R17: update the row and the ring in place (a row moved to another
     // day leaves this one), then reconcile once in the background.
     // updateFoodEntry returns false for a row that no longer exists.
@@ -2004,6 +2182,38 @@ export default function DiaryScreen({ navigation, route }) {
       }, selectedDate));
     }
     reconcileInBackground();
+    sayEdited(entry, food, written, patch, keep ? null : { quantityG, kcal: scaled.kcal });
+  }
+
+  // What a save from the edit sheet did, with an Undo that writes the entry back exactly as it was. The amount only, never
+  // energy or macros, so the words are the same while figures are withheld.
+  function sayEdited(entry, food, written, patch, amount) {
+    dropEntryUndos([entry]);
+    if (written === false) {
+      toast.show('That food is no longer in your diary, so nothing was changed.', { variant: 'info' });
+      return;
+    }
+    const words = amount ? amountWords(food, amount.quantityG, amount.kcal) : null;
+    const name = friendlyFoodName(entry);
+    toast.show(words ? `${name} changed to ${words}.` : `${name} changed.`, {
+      variant: 'undo',
+      key: entryToastKey(entry.id),
+      action: {
+        label: 'Undo',
+        onPress: async () => {
+          try {
+            if (!(await undoEntryEdit(userId, entry, patch))) {
+              toast.show(`${name} has changed since, so it was left as it is.`, { variant: 'info' });
+            }
+          } catch (e) {
+            logError('DiaryScreen.undoEdit', e, { mealSlot: entry.meal_slot ?? 'unknown' });
+            toast.show('That change was not undone. Try again in a moment.', { variant: 'error' });
+            return;
+          }
+          await loadInView();
+        },
+      },
+    });
   }
 
   // Item 6 (food Diary audit 2026-10-16): a failed Remove is logged here and
@@ -2018,6 +2228,7 @@ export default function DiaryScreen({ navigation, route }) {
       logError('DiaryScreen.deleteFromEditSheet', e, { mealSlot: removed.meal_slot ?? 'unknown' });
       throw e;
     }
+    dropEntryUndos([removed]);
     applyInPlace(selectedDate, (rows) => removeEntry(rows, removed.id));
     reconcileInBackground();
     toast.show(`${friendlyFoodName(removed)} deleted.`, {
@@ -2029,7 +2240,7 @@ export default function DiaryScreen({ navigation, route }) {
             await restoreFoodEntry(removed.id, userId);
           } catch (e) {
             logError('DiaryScreen.undoDeleteFromEditSheet', e, { mealSlot: removed.meal_slot ?? 'unknown' });
-            toast.show('That entry was not brought back. Try again in a moment.', { variant: 'error' });
+            toast.show('That food was not brought back. Try again in a moment.', { variant: 'error' });
             return;
           }
           applyInPlace(selectedDate, (rows) => insertEntry(rows, removed));
@@ -2081,6 +2292,7 @@ export default function DiaryScreen({ navigation, route }) {
       // selection tick. Fires AFTER the delete succeeds so a thrown delete
       // never gives a felt commit with nothing deleted (hostile review).
       haptics.commit();
+      dropEntryUndos([entry]);
       // D230 R17: the row leaves the list and the ring moves now; one
       // background load() reconciles.
       applyInPlace(selectedDate, (rows) => removeEntry(rows, entry.id));
@@ -2095,7 +2307,7 @@ export default function DiaryScreen({ navigation, route }) {
               await restoreFoodEntry(entry.id, userId);
             } catch (e) {
               logError('DiaryScreen.undoSwipeDelete', e, { mealSlot: entry.meal_slot ?? 'unknown' });
-              toast.show('That entry was not brought back. Try again in a moment.', { variant: 'error' });
+              toast.show('That food was not brought back. Try again in a moment.', { variant: 'error' });
               return;
             }
             applyInPlace(selectedDate, (rows) => insertEntry(rows, entry));
@@ -2110,134 +2322,172 @@ export default function DiaryScreen({ navigation, route }) {
       // the list and the swipe panel just needs to close.
       logError('DiaryScreen.deleteFoodEntry', e, { entryId: entry?.id, mealSlot: entry?.mealSlot ?? 'unknown' });
       closeSwipe?.();
-      toast.show('That entry was not deleted. Try again in a moment.', { variant: 'error' });
+      toast.show('That food was not deleted. Try again in a moment.', { variant: 'error' });
     }
-  }, [userId, selectedDate, applyInPlace, reconcileInBackground, toast]);
+  }, [userId, selectedDate, applyInPlace, reconcileInBackground, toast, dropEntryUndos]);
 
-  // Shared copy core: replay a source day's entries into the day in view.
-  // D230 R9/R10: one batched, all-or-nothing write (copyEntriesToDate ->
-  // logFoodEntries) of every row that CAN be logged. A source row that never
-  // can be (a legacy row failing validation) is left out before the batch and
-  // reported ("Copied 3 entries. 1 could not be copied."), so one rogue row
-  // never blocks the day and the write itself has no half-state. The lib
-  // leaves planned meals out and keeps each row's time of day. The toast's
-  // Undo removes exactly the rows this copy wrote. Used by the "copy a previous
-  // day" picker (food audit F-3), which since D231 also covers copying yesterday.
-  // In-flight guard (release audit 2026-12, P2): a second call while one is running (a double tap on
-  // the Copy yesterday chip, or the chip then a sheet row) would write the day twice, because the
-  // button stays up until load() refreshes. It is held from the first read until the reload after the
-  // write has finished, whichever route called it, and is always released.
+  // Every whole-day copy is one batched, all-or-nothing write (copyEntriesToDate -> logFoodEntries, D230 R9/R10) of the
+  // rows that CAN be logged; a legacy row that never can be is left out and counted. Planned meals are not copied, each
+  // row keeps its time of day, and the toast's Undo removes exactly the rows written.
+  // In-flight guard (release audit 2026-12, P2): a second call while one is running (a double tap, or a button then a
+  // sheet row) would write the day twice, because the button stays up until load() refreshes. It is held from the first
+  // read until the reload after the write has finished, whichever door called it, and is always released.
   const copyingRef = useRef(false);
+
+  // Copying a day, in two steps shared by its two doors: a hold on the date and "Copy yesterday" copy INTO the day in
+  // view; "Copy to today", on a past day, copies that day into today. This step reads both days and leaves out what must
+  // not be copied; null when there is nothing to do, and the person has been told why.
+  const prepareDayCopy = useCallback(async (sourceDate, targetDate) => {
+    const srcEntries = await getFoodEntriesForDay(userId, sourceDate).catch(() => []);
+    if (!srcEntries || srcEntries.length === 0) {
+      toast.show('Nothing logged that day to copy.', { variant: 'info' });
+      return null;
+    }
+    // Usability round one (F2-1, N-004, 2026-12-20): the whole-day copy never doubles a food. A food already
+    // eaten in the same meal on the day it goes to (copyChecker; with the day as one list, the same food in the same amount) is left out and counted.
+    // The rows on screen stand in for a failed read only when they are that day's rows; otherwise the copy fails
+    // rather than risk doubling a food.
+    const inView = targetDate === selectedDate;
+    let here = null;
+    try {
+      here = await getFoodEntriesForDay(userId, targetDate);
+    } catch (e) {
+      logError('DiaryScreen.prepareDayCopy.target', e, { userId, inView });
+      if (!inView) throw e;
+    }
+    here = here ?? (inView ? viewEntries : []);
+    // A followed tracker's food arrives by itself, so it is never copied.
+    const followed = [...srcEntries, ...here].some((e) => isSyncRef(e.food_ref))
+      // eslint-disable-next-line global-require
+      ? await require('../lib/food/trackerSync/shared').followedTracker(userId)
+      : null;
+    const isHere = copyChecker(here, { grouped, followed, slotOf: (slot) => foldedMealSlot(slot, mealsPerDay) });
+    const isDuplicate = (e) => !e.is_planned && isHere(e);
+    const source = withoutFollowedRows(srcEntries, followed);
+    const trackerOnly = source.length < srcEntries.length
+      ? `Food from ${TRACKER_LABEL[followed]} syncs on its own.` : null;
+    const fresh = source.filter((e) => !isDuplicate(e));
+    const already = source.filter((e) => !e.is_planned).length - fresh.filter((e) => !e.is_planned).length;
+    if (fresh.filter((e) => !e.is_planned).length === 0 && trackerOnly) {
+      toast.show(trackerOnly, { variant: 'info' });
+      return null;
+    }
+    if (fresh.filter((e) => !e.is_planned).length === 0 && already > 0) {
+      toast.show(inView ? 'Everything from that day is already logged.' : 'Everything from this day is already in today.', { variant: 'info' });
+      return null;
+    }
+    return { fresh, already };
+  }, [userId, selectedDate, toast, viewEntries, mealsPerDay, grouped]);
+
+  // What the person is told once a day has been copied, with one Undo for all of it.
+  const finishDayCopy = useCallback(async ({ ids, skipped, copied, already, where = '' }) => {
+    await loadInView();
+    if (ids.length === 0) {
+      if (skipped > 0) {
+        // Every eaten row on that day is one that can never be logged, so
+        // "try again" would be a dead end; say plainly that it cannot.
+        toast.show('That day could not be copied.', { variant: 'error' });
+      } else {
+        // The day held only planned meals, which are never copied.
+        toast.show('Nothing logged that day to copy.', { variant: 'info' });
+      }
+      return;
+    }
+    // D88: one word for one thing. The rows of the diary are "foods" in every sentence.
+    trackEntriesMoved('copy', ids.length);
+    const left = (skipped > 0 ? ` ${skipped} could not be copied.` : '')
+      + (already > 0 ? ` ${already} ${already === 1 ? 'was' : 'were'} already logged.` : '');
+    toast.show(`Copied ${ids.length} ${plural(ids.length, 'food', 'foods')}${where}.${left}`, {
+      variant: 'undo',
+      action: {
+        label: 'Undo',
+        onPress: () => undoCopied(copied),
+      },
+    });
+  }, [loadInView, undoCopied, toast]);
+
+  // Copy an earlier day into the day in view.
   const copyFromDate = useCallback(async (sourceDate) => {
     if (!userId || !sourceDate) return;
     if (copyingRef.current) return;
     copyingRef.current = true;
     try {
-      const srcEntries = await getFoodEntriesForDay(userId, sourceDate).catch(() => []);
-      if (!srcEntries || srcEntries.length === 0) {
-        toast.show('Nothing logged that day to copy.', { variant: 'info' });
-        return;
-      }
-      try {
-        // Usability round one (F2-1, N-004, 2026-12-20): the whole-day copy never doubles a food. A food already
-        // eaten in the same meal on the day in view (the per-meal chip's food_ref rule) is left out and counted.
-        const here = (await getFoodEntriesForDay(userId, selectedDate).catch(() => null)) ?? viewEntries;
-        const haveHere = new Set((here ?? []).filter((e) => !e.is_planned)
-          .map((e) => `${foldedMealSlot(e.meal_slot, mealsPerDay)}|${e.food_ref}`));
-        const isDuplicate = (e) => !e.is_planned && haveHere.has(`${foldedMealSlot(e.meal_slot, mealsPerDay)}|${e.food_ref}`);
-        // A followed tracker's food arrives by itself, so it is never copied.
-        const followed = srcEntries.some((e) => isSyncRef(e.food_ref))
-          // eslint-disable-next-line global-require
-          ? await require('../lib/food/trackerSync/shared').followedTracker(userId)
-          : null;
-        const source = withoutFollowedRows(srcEntries, followed);
-        const trackerOnly = source.length < srcEntries.length
-          ? `Food from ${TRACKER_LABEL[followed]} syncs on its own.` : null;
-        const fresh = source.filter((e) => !isDuplicate(e));
-        const already = source.filter((e) => !e.is_planned).length - fresh.filter((e) => !e.is_planned).length;
-        if (fresh.filter((e) => !e.is_planned).length === 0 && trackerOnly) {
-          toast.show(trackerOnly, { variant: 'info' });
-          return;
-        }
-        if (fresh.filter((e) => !e.is_planned).length === 0 && already > 0) {
-          toast.show('Everything from that day is already logged.', { variant: 'info' });
-          return;
-        }
-        if (!(await confirmItemsBeforeLogging(userId, fresh, mealPlanExcludeTags))) return;
-        const { ids, skipped } = await copyEntriesToDate(userId, fresh, selectedDate);
-        await load();
-        if (ids.length === 0) {
-          if (skipped > 0) {
-            // Every eaten row on that day is one that can never be logged, so
-            // "try again" would be a dead end; say plainly that it cannot.
-            toast.show('That day could not be copied.', { variant: 'error' });
-          } else {
-            // The day held only planned meals, which are never copied.
-            toast.show('Nothing logged that day to copy.', { variant: 'info' });
-          }
-          return;
-        }
-        // D88: one word for one thing. These rows are "entries" when deleted and
-        // added, so they are entries here too.
-        trackEntriesMoved('copy', ids.length);
-        const left = (skipped > 0 ? ` ${skipped} could not be copied.` : '')
-          + (already > 0 ? ` ${already} ${already === 1 ? 'was' : 'were'} already logged.` : '');
-        toast.show(`Copied ${ids.length} ${plural(ids.length, 'food', 'foods')}.${left}`, {
-          variant: 'undo',
-          action: {
-            label: 'Undo',
-            onPress: async () => {
-              try { await deleteFoodEntries(userId, ids); } catch (e) { logError('DiaryScreen.undoCopyFromDate', e, { userId, count: ids.length }); }
-              await load();
-            },
-          },
-        });
-      } catch (e) {
-        logError('DiaryScreen.copyFromDate', e, { userId, sourceDate });
-        toast.show('That day was not copied. Try again in a moment.', { variant: 'error' });
-      }
+      const prepared = await prepareDayCopy(sourceDate, selectedDate);
+      if (!prepared) return;
+      const { fresh, already } = prepared;
+      if (!(await confirmItemsBeforeLogging(userId, fresh, mealPlanExcludeTags))) return;
+      const { ids, skipped, copied } = await copyEntriesToDate(userId, fresh, selectedDate);
+      await finishDayCopy({ ids, skipped, copied, already });
+    } catch (e) {
+      logError('DiaryScreen.copyFromDate', e, { userId, sourceDate });
+      toast.show('That day was not copied. Try again in a moment.', { variant: 'error' });
     } finally {
       copyingRef.current = false;
     }
-  }, [userId, selectedDate, load, toast, mealPlanExcludeTags, viewEntries, mealsPerDay]);
+  }, [userId, selectedDate, prepareDayCopy, finishDayCopy, toast, mealPlanExcludeTags]);
+
+  // "Copy to today", on a past day (founder, 26 Dec 2026): that day's own foods into today's same meals.
+  const copyDayToToday = useCallback(async () => {
+    if (!userId || copyingRef.current) return;
+    copyingRef.current = true;
+    try {
+      const today = isoDate(new Date());
+      const prepared = await prepareDayCopy(selectedDate, today);
+      if (!prepared) return;
+      const { fresh, already } = prepared;
+      if (!(await confirmItemsBeforeLogging(userId, fresh, mealPlanExcludeTags))) return;
+      const { ids, skipped, copied } = await copyEntriesToDate(userId, fresh, today);
+      await finishDayCopy({ ids, skipped, copied, already, where: ' to today' });
+    } catch (e) {
+      logError('DiaryScreen.copyDayToToday', e, { userId, sourceDate: selectedDate });
+      toast.show('That day was not copied. Try again in a moment.', { variant: 'error' });
+    } finally {
+      copyingRef.current = false;
+    }
+  }, [userId, selectedDate, prepareDayCopy, finishDayCopy, toast, mealPlanExcludeTags]);
 
   // "Copy a previous day" picker (food audit F-3): open a list of recent days
   // with food logged, before the day in view, newest first (so the day before
-  // the one in view leads when it has food); tapping one copies it in. Since
-  // D231 this is the one way to copy a day (Day tools -> Copy from another day).
+  // the one in view leads when it has food); tapping one copies it in. Opened by holding the date (and by the date's
+  // screen-reader action); the visible doors are "Copy yesterday" on today and "Copy to today" on a past day.
   const openCopyPicker = useCallback(async () => {
     if (!userId) return;
+    haptics.selection();
+    // Closed first, so a hold always opens the sheet: were it still counted as open, new days alone would not bring it up.
+    setCopyDays(null);
     const days = await getRecentLoggedDays(userId, selectedDate, 14).catch(() => []);
     setCopyDays(days || []);
   }, [userId, selectedDate]);
 
-  const openDiaryActions = useCallback(() => {
-    setDiaryToolsOpen(true);
-  }, []);
-  // D231 (batch 3): the calorie card's target opens Nutrition targets, the
-  // same cross-tab door Day tools used and the no-targets state still uses.
+  // Nutrition targets, in this tab's own stack (as the no-targets state opens
+  // it), so the Nutrition tab stays lit and Back returns here.
   const openNutritionTargets = useCallback(() => {
     haptics.selection();
-    navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets', { returnToTab: 'DiaryTab' });
+    navigation.navigate('NutritionTargets');
   }, [navigation]);
 
   const todayIso = isoDate(new Date());
   const isViewingToday = selectedDate === todayIso;
-  // The chips under "Log food" (owner standard 2026-12-19). Copy yesterday keeps the rule the old
-  // empty-day button had (yesterday has eaten food, not a future day, not while selecting) and now also
-  // shows on today when it already has entries; on any other day it shows only while the day is empty.
-  // F2-1: on a started day the door stays only while yesterday holds a food (by meal and food_ref) the day lacks.
-  const haveToday = new Set(viewEntries.filter((e) => !e.is_planned).map((e) => `${foldedMealSlot(e.meal_slot, mealsPerDay)}|${e.food_ref}`));
-  const yesterdayHasMissing = withoutFollowedRows(yesterdayEntries, followed).some((e) => !e.is_planned
-    && !haveToday.has(`${foldedMealSlot(e.meal_slot, mealsPerDay)}|${e.food_ref}`));
-  const showCopyYesterday = !selectionMode && !isFutureDay
-    && Object.keys(yesterdaySlotEntries).length > 0 && yesterdayHasMissing
-    && (isViewingToday || entries.length === 0);
+  // "Copy yesterday" (owner standard 2026-12-19, extended 26 Dec 2026): offered while the day before holds an eaten food
+  // this day lacks (copyChecker), on any empty day, past or to come, and on today once it is started.
+  const isInDay = copyChecker(viewEntries, { grouped, followed, slotOf: (slot) => foldedMealSlot(slot, mealsPerDay) });
+  const canCopyYesterday = !selectionMode && Object.keys(yesterdaySlotEntries).length > 0
+    && withoutFollowedRows(yesterdayEntries, followed).some((e) => !e.is_planned && !isInDay(e));
+  // On any day with nothing in it the one list offers the copy inside its own empty card, under "Nothing logged yet.".
+  const emptyCardCopies = !grouped && entries.length === 0;
+  const showCopyYesterday = canCopyYesterday && !emptyCardCopies && (isViewingToday || entries.length === 0);
+  const copyYesterdayLabel = isViewingToday
+    ? 'Copy everything you ate yesterday into this day' : 'Copy everything you ate the day before into this day';
   const dayHasEaten = viewEntries.some((e) => !e.is_planned);
+  // On a past day with food of the person's own, the same line offers that day's foods for today.
+  const showCopyToToday = !selectionMode && selectedDate < todayIso
+    && withoutFollowedRows(ownEntries, followed).some((e) => !e.is_planned);
   // "To today" is not offered where all it would act on is a followed tracker's food.
   const canCopySelection = viewEntries
     .filter((e) => !selectedIds.size || selectedIds.has(e.id))
     .some((e) => !e._synced);
+  // What covers the page while a food is dragged: the pinned figures above, the selection bar below. The page moves briskly.
+  const scrollEdges = { top: redesignTokens.hit.min, bottom: selectionMode ? 140 : 0, zone: 110, speed: 22 };
   const showDayChips = loaded && !selectionMode;
   const stackActions = useStackAtLargeText();
   const dateHeading = isViewingToday ? 'Today' : friendlyDate(selectedDate);
@@ -2246,6 +2496,9 @@ export default function DiaryScreen({ navigation, route }) {
   // repeated; Today, Yesterday and Tomorrow keep the date beneath them.
   const dateSubCopy = selectedDateDetail === dateHeading ? null : selectedDateDetail;
   const bottomInset = Math.max(0, Number(insets?.bottom) || 0);
+  // Nothing is selected yet, so no action has anything to act on: each looks it and says it.
+  const selAction = selectedIds.size > 0 ? { style: styles.selAction }
+    : { style: [styles.selAction, styles.selActionOff], disabled: true, accessibilityState: { disabled: true } };
   const selectionBarStyle = useMemo(
     () => [styles.selectionBar, { backgroundColor: t.colors.surface, borderTopColor: t.colors.borderSubtle, paddingHorizontal: t.screenPadding, paddingBottom: redesignTokens.space.xl + bottomInset }],
     [bottomInset, t],
@@ -2273,9 +2526,6 @@ export default function DiaryScreen({ navigation, route }) {
   // glyph is dropped (the date is still the jump-to-date control) and the "Today" jump sits on its own line under
   // the row; with both inline, "Yesterday," / "Tomorrow," did not fit the room left and broke mid-word.
   const pagerLarge = pagerFontScale > 1.3;
-  // The Meals section (and so its "Day tools" link) is on the page once the day has loaded, unless it failed with nothing cached.
-  const mealsShown = loaded && !(loadError && viewEntries.length === 0);
-  const openDayTools = () => { haptics.selection(); openDiaryActions(); };
   const jumpToToday = (
     <Button
       variant="secondary"
@@ -2289,20 +2539,22 @@ export default function DiaryScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
-      {/* C5: GestureDetector wraps the day content so a horizontal swipe
-          changes day the same way the chevrons do (Directions.LEFT = next,
-          Directions.RIGHT = previous). The chevrons and every touchable
-          inside are untouched, Fling only wins the gesture race on a fast
-          horizontal flick, so ordinary taps/scrolls pass straight through. */}
-      <GestureDetector gesture={daySwipe}>
+      <View style={styles.scroll}>
       <ScrollView
         ref={scrollRef}
         style={styles.scroll}
+        onScroll={(e) => { onDragScroll(e); pinnedRef.current?.setScroll(e?.nativeEvent?.contentOffset?.y ?? 0); }}
+        onContentSizeChange={onContentSizeChange}
+        scrollEventThrottle={16}
         contentContainerStyle={[styles.scrollContent, { paddingHorizontal: t.screenPadding }, tabRootContentStyle(t)]}
         // D230 R2: the pull-to-refresh spinner is ink; the scan button is
         // the Diary's one amber.
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.colors.textSecondary} />}
       >
+        {/* C5: a sideways flick here or below the meals changes day, as the arrows do; never over the meals, where a
+            sideways drag is a row's own (see `daySwipe`). */}
+        <GestureDetector gesture={daySwipe}>
+        <View collapsable={false} onLayout={(e) => { panelTop.current = e.nativeEvent.layout.y; placePinned(); }}>
         {/* LOC-865 piece 8: the approved Diary header is the title alone. "Trends"
             (a labelled header action since the founder's 2026-09-22/23 order) is
             a row near the foot of the page with "Nutrition targets", as in the
@@ -2344,7 +2596,7 @@ export default function DiaryScreen({ navigation, route }) {
             ScreenHeader so the Nutrition tab now matches Today, Train,
             Progress and You at the top, with day navigation as a
             secondary row rather than the whole header bar. */}
-        {/* N7 (LOC-1074, approved frame): "‹ date ›" and the day tools are one row at every text size. The date takes
+        {/* N7 (LOC-1074, approved frame): "‹ date ›" is one row at every text size. The date takes
             the room the 48 dp targets leave and wraps inside it (between the arrows) when it must; the arrows never
             drop to a second row. */}
         <View style={styles.dayPagerCard}>
@@ -2356,10 +2608,10 @@ export default function DiaryScreen({ navigation, route }) {
           <Press
             label={`${dateSubCopy ? `${dateHeading}, ${dateSubCopy}` : dateHeading}. Jump to a date`}
             onPress={openDatePicker}
-            onLongPress={openDiaryActions}
-            accessibilityHint="Hold for day tools: copy from another day, and meals."
-            accessibilityActions={[{ name: 'diaryTools', label: 'Day tools' }]}
-            onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'diaryTools') openDiaryActions(); }}
+            onLongPress={openCopyPicker}
+            accessibilityHint="Hold to copy food from another day."
+            accessibilityActions={[{ name: 'copyDay', label: 'Copy from another day' }]}
+            onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'copyDay') openCopyPicker(); }}
             style={styles.dateRow}
           >
             {pagerLarge ? null : <Icon name="calendar" role="inline" scale={textIconScale(pagerFontScale)} color={t.colors.textMuted} />}
@@ -2369,26 +2621,13 @@ export default function DiaryScreen({ navigation, route }) {
             <Icon name="chevron" role="control" color={t.colors.textMuted} />
           </Press>
         </View>
-        {/* Operability review (fault 1): copy a day and saved meals were reachable only by holding the date. The link
-            carries the sheet's own title ("Day tools"); the hold stays as the shortcut. "Today" jumps back from another day. */}
-        {/* Design audit 2026-12-19 (#14): "Day tools" was an orphan link alone on its own row between the pager and
-            the summary. It is the Meals heading's link now (the sheet copies a day and sets the meals); this row is
-            drawn only to carry the "Today" jump, or the link itself while the Meals section is not on the page. */}
-        {!isViewingToday || !mealsShown ? (
-          <View style={styles.jumpTodayRow}>
-            {!isViewingToday ? jumpToToday : <View />}
-            {!mealsShown ? (
-              <SectionLink
-                label="Day tools"
-                accessibilityLabel={DAY_TOOLS_SPOKEN}
-                onPress={openDayTools}
-                testID="diary-day-tools-link"
-              />
-            ) : null}
-          </View>
-        ) : null}
+        {/* "Today" jumps back from another day. */}
+        {!isViewingToday ? <View style={styles.jumpTodayRow}>{jumpToToday}</View> : null}
 
-        <View style={styles.macroRingsWrap}>
+        <View
+          style={styles.macroRingsWrap}
+          onLayout={(e) => { const { y, height } = e.nativeEvent.layout; panelEnd.current = y + height; placePinned(); }}
+        >
           {/* The day's summary is the one approved panel in every state (LOC-1119, D2): the target form when
               coaching is set up and targets exist, the totals form (eaten, nothing remaining) otherwise. The
               legacy rings card is gone from the Diary. Nothing is painted before the day has loaded, so the
@@ -2403,7 +2642,10 @@ export default function DiaryScreen({ navigation, route }) {
               targets={surfaceTargets}
               planned={plannedTotals}
               dayTypeLabel={coachingSetUp ? dayTypeChip : null}
-              onOpenBreakdown={viewEntries.length ? () => setBreakdownVisible(true) : undefined}
+              // As one list the day has no meals to split by, so the breakdown is offered only when it has more to say than
+              // the card: meals when grouped, or what a tracker sent.
+              onOpenBreakdown={(grouped ? viewEntries.length > 0 : mealBreakdown(viewEntries).rows.some((r) => r.key.startsWith('sync:')))
+                ? () => setBreakdownVisible(true) : undefined}
               footer={summaryFooter}
               // F2-5: the card's last row, only when targets are set and the figures are shown (the panel itself
               // also draws nothing here in its withheld and totals-only forms).
@@ -2412,7 +2654,7 @@ export default function DiaryScreen({ navigation, route }) {
                   inPanel
                   label="Find foods that fit what is left"
                   accessibilityLabel="Find foods that fit what is left of today"
-                  onPress={() => navigation.navigate('FoodSearch', { mealSlot: fitMealSlot, entryDate: selectedDate, initialTab: 'suggested' })}
+                  onPress={() => navigation.navigate('FoodSearch', { mealSlot: doorSlot(fitMealSlot), entryDate: selectedDate, initialTab: 'suggested' })}
                 />
               ) : null}
               withheld={figuresWithheld}
@@ -2435,7 +2677,7 @@ export default function DiaryScreen({ navigation, route }) {
                 icon="restaurant-outline"
                 text="Set your targets first and Volyume can suggest meals that fit them."
                 actionLabel="Set nutrition targets"
-                onAction={() => navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets', { returnToTab: 'DiaryTab' })}
+                onAction={() => navigation.navigate('NutritionTargets')}
                 actionAccessibilityLabel="Set nutrition targets"
               />
             </View>
@@ -2471,14 +2713,14 @@ export default function DiaryScreen({ navigation, route }) {
           <Button
             title="Log food"
             icon="add"
-            onPress={() => { lightTap(); addFood(likelyMealSlot); }}
+            onPress={() => { lightTap(); addFood(doorSlot(likelyMealSlot)); }}
             accessibilityLabel="Log food"
             style={styles.actionRow}
           />
           {showDayChips ? (
             // One row of equal-width secondary doors under the one primary: Scan and Saved meals, and, when it applies,
-            // Copy yesterday on its own full-width line beneath (three across wrap their labels). They call the SAME handlers the sheet rows call (copyFromDate, the Meals sheet); Day
-            // tools keeps its rows. "Copy yesterday" is offered when yesterday has food, on today or on an empty
+            // "Copy yesterday" (or, on a past day with food, "Copy to today") on its own full-width line beneath (three
+            // across wrap their labels). "Copy yesterday" is offered when yesterday has food, on today or on an empty
             // day (never a future day); copying has its Undo toast and the in-flight guard in copyFromDate.
             // At large text each takes its own line, full width.
             <View style={styles.dayChips}>
@@ -2490,7 +2732,7 @@ export default function DiaryScreen({ navigation, route }) {
                   size="sm"
                   onPress={() => {
                     haptics.selection();
-                    navigation.navigate('ScanBarcode', { entryDate: selectedDate, mealSlot: likelyMealSlot });
+                    navigation.navigate('ScanBarcode', { entryDate: selectedDate, mealSlot: doorSlot(likelyMealSlot) });
                   }}
                   accessibilityLabel="Scan barcode"
                   // D230 R16: say what the tap does before it opens the camera.
@@ -2503,7 +2745,7 @@ export default function DiaryScreen({ navigation, route }) {
                   icon="restaurant-outline"
                   variant="secondary"
                   size="sm"
-                  onPress={() => { lightTap(); navigation.navigate('MyMeals', { mealSlot: likelyMealSlot, entryDate: selectedDate }); }}
+                  onPress={() => { lightTap(); navigation.navigate('MyMeals', { mealSlot: doorSlot(likelyMealSlot), entryDate: selectedDate }); }}
                   accessibilityLabel="Saved meals: log a meal you have saved into this day"
                   testID="diary-saved-meals"
                 />
@@ -2519,8 +2761,21 @@ export default function DiaryScreen({ navigation, route }) {
                     onPress={() => copyFromDate(shiftDate(selectedDate, -1))}
                     accessibilityLabel={dayHasEaten
                       ? "Add the foods you ate yesterday that are not in this day yet"
-                      : "Copy everything you ate yesterday into this day"}
+                      : copyYesterdayLabel}
                     testID="diary-copy-yesterday"
+                  />
+                </View>
+              ) : null}
+              {showCopyToToday ? (
+                <View style={styles.actionCellStacked}>
+                  <Button
+                    title="Copy to today"
+                    icon="copy-outline"
+                    variant="secondary"
+                    size="sm"
+                    onPress={copyDayToToday}
+                    accessibilityLabel="Copy everything you ate on this day into today"
+                    testID="diary-copy-to-today"
                   />
                 </View>
               ) : null}
@@ -2528,6 +2783,9 @@ export default function DiaryScreen({ navigation, route }) {
           ) : null}
           </>
         ) : null}
+
+        </View>
+        </GestureDetector>
 
         {!loaded ? (
           <View style={{ gap: redesignTokens.space.sm }}>
@@ -2553,11 +2811,10 @@ export default function DiaryScreen({ navigation, route }) {
         ) : (
           // D230 R1: the workspace is the same on every day. An empty day
           // renders these same meal cards, each in its empty state with its
-          // one-tap usual chips, "Yesterday's <meal>" and the hour's
+          // one-tap usual foods, "Copy yesterday's <meal>" and the hour's
           // suggestion (MealSection), so the first food of the day is one
           // tap. The EmptyDiary card that used to replace them is retired;
-          // its "Meal builder" is a door in the tools list below, and
-          // copying yesterday is Day tools -> Copy from another day (D231).
+          // its "Meal builder" is a door in the tools list below.
           <>
             {/* D231 (batch 3): ONE planned-meals line at the top of the meals
                 ("3 planned meals . Mark all eaten . Clear"). It replaces the
@@ -2572,19 +2829,18 @@ export default function DiaryScreen({ navigation, route }) {
                 A hold-to-select caption was removed 2026-07-13 (founder
                 order) and is not re-added: the gesture still works and its
                 once-ever key is still written on first use. */}
-            <View style={styles.section}>
-            <SectionHeader title="Meals" linkLabel="Day tools" linkAccessibilityLabel={DAY_TOOLS_SPOKEN} onLinkPress={openDayTools} />
-            <NavGroup>
-            {syncedBlocks.map((block, i) => (
+            <View style={styles.section} onLayout={(e) => { mealsSectionY.current = e.nativeEvent.layout.y; }}>
+            {/* The unit of the figures below, so no row repeats it; nothing to name on a day with no food of their own. */}
+            {grouped ? <SectionHeader title="Meals" /> : (
+              <SectionHeader title="Food" meta={flatEntries.length > 0 ? <FlatFoodUnit figuresWithheld={figuresWithheld} /> : null} />
+            )}
+            {syncedBlocks.map((block) => (
               <View
                 key={block.tracker}
                 onLayout={(e) => { mealLayoutY.current[`sync:${block.tracker}`] = e.nativeEvent.layout.y; }}
               >
                 <SyncedTrackerBlock
                   block={block}
-                  first={i === 0}
-                  // The planned line draws no rule of its own, so the last block closes itself off from it.
-                  ruledBelow={i === syncedBlocks.length - 1 && plannedCount > 0 && !selectionMode}
                   syncedAt={isViewingToday ? syncReadAt : null}
                   // Links are kept only on the phone that made them, so a row without one came from another phone.
                   thisPhoneSyncs={thisPhoneSyncs && block.entries.every((e) => e._macrosKnown !== undefined)}
@@ -2608,77 +2864,101 @@ export default function DiaryScreen({ navigation, route }) {
                 />
               </View>
             ) : null}
-            {visibleSlots.map((slot, i) => (
+            {/* The flat list. A day whose only food came from a tracker has that tracker's card, so the empty line
+                is not said under it. */}
+            {!grouped && (flatEntries.length > 0 || syncedBlocks.length === 0) ? (
+              <FlatFoodCard
+                entries={flatEntries}
+                copyYesterday={emptyCardCopies && canCopyYesterday
+                  ? { onPress: () => copyFromDate(shiftDate(selectedDate, -1)), accessibilityLabel: copyYesterdayLabel } : null}
+                // Nothing can have been eaten yet on a day to come.
+                onMarkEaten={isFutureDay ? undefined : handleConfirmPlannedFood}
+                onEdit={openEditSheet}
+                onDelete={requestDelete}
+                selectionMode={selectionMode}
+                selectedIds={selectedIds}
+                onLongPressEntry={enterSelection}
+                onToggleSelect={toggleSelect}
+                onReorder={reorderFoods}
+                scrollRef={scrollRef}
+                scrollOffset={scrollOffset}
+                scrollEdges={scrollEdges}
+                figuresWithheld={figuresWithheld}
+              />
+            ) : null}
+            {grouped ? visibleSlots.map((slot) => (
               <View
                 key={slot.key}
                 onLayout={(e) => { mealLayoutY.current[slot.key] = e.nativeEvent.layout.y; }}
               >
-                <AnimatedEntrance index={i}>
-                  <MealSection
-                    slot={slot}
-                    first={i === 0 && !(plannedCount > 0 && !selectionMode) && syncedBlocks.length === 0}
-                    entries={entriesBySlot[slot.key] ?? []}
-                    usuals={slotUsuals[slot.key] ?? null}
-                    onLogUsual={(food) => onLogUsual(food, slot.key)}
-                    onEditUsual={(food) => onEditUsual(food, slot.key)}
-                    /* D138 item 2: only on an empty meal, and only when
-                       yesterday actually had food in this same meal. */
-                    yesterdayCopy={
-                      !(yesterdayLeftToCopy[slot.key]?.length)
-                        ? null
-                        : { label: `Yesterday's ${slot.label}`, count: yesterdayLeftToCopy[slot.key].length }
-                    }
-                    onCopyYesterday={() => copyYesterdaySlot(slot.key, slot.label)}
-                    mealSuggestion={(entriesBySlot[slot.key]?.length) ? null : (slotMealSuggestion[slot.key] ?? null)}
-                    onLogMealSuggestion={(suggestion) => onLogMealSuggestion(suggestion, slot.key)}
-                    onAdd={() => addFood(slot.key)}
-                    onEdit={openEditSheet}
-                    onDelete={requestDelete}
-                    selectionMode={selectionMode}
-                    selectedIds={selectedIds}
-                    onLongPressEntry={enterSelection}
-                    onToggleSelect={toggleSelect}
-                    // F2-6 (N-010, N-014): the meal's "..." menu, drawn by MealSection only for a meal of 2 or more eaten foods.
-                    onOpenMenu={() => mealMenuRef.current?.open({
-                      title: slot.label,
-                      items: [
-                        { icon: 'bookmark-outline', label: 'Save as a meal', onPress: () => openSaveMealForSlot(slot.key) },
-                        { icon: 'checkmark-circle-outline', label: 'Select foods', onPress: () => enterSelectionEmpty() },
-                      ],
-                    })}
-                    // readOnly is a MealSection prop outside this screen's
-                    // lane; Volyume is fully free, so it is always false.
-                    readOnly={false}
-                    figuresWithheld={figuresWithheld}
-                    // One-tap "mark eaten" per meal (food audit item 1). Only
-                    // offered when the day has happened; MealSection itself
-                    // decides whether THIS slot has any planned rows to
-                    // confirm.
-                    onConfirmPlanned={!isFutureDay ? () => handleConfirmPlannedSlot(slot.key) : undefined}
-                  />
-                </AnimatedEntrance>
+                <MealSection
+                  slot={slot}
+                  entries={entriesBySlot[slot.key] ?? []}
+                  usuals={slotUsuals[slot.key] ?? null}
+                  onLogUsual={(food) => onLogUsual(food, slot.key)}
+                  onEditUsual={(food) => onEditUsual(food, slot.key)}
+                  /* D138 item 2: only on an empty meal, and only when
+                     yesterday actually had food in this same meal. */
+                  yesterdayCopy={
+                    !(yesterdayLeftToCopy[slot.key]?.length)
+                      ? null
+                      : { label: `Yesterday's ${slot.label}`, count: yesterdayLeftToCopy[slot.key].length }
+                  }
+                  onCopyYesterday={() => copyYesterdaySlot(slot.key, slot.label)}
+                  mealSuggestion={(entriesBySlot[slot.key]?.length) ? null : (slotMealSuggestion[slot.key] ?? null)}
+                  onLogMealSuggestion={(suggestion) => onLogMealSuggestion(suggestion, slot.key)}
+                  onAdd={() => addFood(slot.key)}
+                  onEdit={openEditSheet}
+                  onDelete={requestDelete}
+                  selectionMode={selectionMode}
+                  selectedIds={selectedIds}
+                  onLongPressEntry={enterSelection}
+                  onToggleSelect={toggleSelect}
+                  onToggleSelectMeal={toggleSelectMeal}
+                  onReorder={reorderFoods}
+                  scrollRef={scrollRef}
+                  scrollOffset={scrollOffset}
+                  scrollEdges={scrollEdges}
+                  onSaveAsMeal={() => openSaveMealForSlot(slot.key)}
+                  onDeleteMeal={() => deleteMeal(slot)}
+                  // "Add another meal" adds an empty meal to the day in view only, never to the standing count, so the
+                  // same swipe on the last of those takes one away.
+                  onRemoveMeal={addedMeals > 0 && prefMeals + addedMeals === mealsPerDay && slot.key === `meal_${mealsPerDay}`
+                    ? () => setAddedMeals((n) => Math.max(0, n - 1)) : undefined}
+                  // readOnly is a MealSection prop outside this screen's
+                  // lane; Volyume is fully free, so it is always false.
+                  readOnly={false}
+                  figuresWithheld={figuresWithheld}
+                  // One-tap "mark eaten" per meal (food audit item 1). Only
+                  // offered when the day has happened; MealSection itself
+                  // decides whether THIS slot has any planned rows to
+                  // confirm.
+                  onConfirmPlanned={!isFutureDay ? () => handleConfirmPlannedSlot(slot.key) : undefined}
+                />
               </View>
-            ))}
-            {/* D230 R11: "Add another meal" keeps its words (it no longer shares a label with MyMeals'
-                "Add meal", log a saved meal). It is the LAST row of the meals panel, a quiet full-width
-                action. It extends today's ladder by one; Day tools -> Meals sets the standing number. */}
-            {!selectionMode ? (
+            )) : null}
+            {/* D230 R11: "Add another meal" keeps its words (it no longer shares a label with MyMeals' "Add meal", log
+                a saved meal). It adds one meal to the day in view, always the next one on the page; the standing number
+                is set in Nutrition targets. */}
+            {grouped && !selectionMode ? (
               <View style={styles.addMealRow}>
                 <Button
                   variant="tertiary"
                   size="sm"
+                  fullWidth={false}
                   icon="add"
                   title="Add another meal"
-                  onPress={() => { lightTap(); setAddedMeals((n) => n + 1); }}
+                  onPress={() => { lightTap(); setAddedMeals(mealsPerDay + 1 - prefMeals); }}
                   accessibilityLabel="Add another meal"
                 />
               </View>
             ) : null}
-            </NavGroup>
             </View>
           </>
         )}
 
+        <GestureDetector gesture={daySwipeBelow}>
+        <View collapsable={false}>
         <View style={styles.section}>
         <SectionHeader title="Water" />
         <WaterRow
@@ -2707,9 +2987,7 @@ export default function DiaryScreen({ navigation, route }) {
             door; "Training days" keeps the EXACT banking gate
             (bankingAvailable: targets present, not floored, no open ED flag)
             so the ED-safety carve-out reads and tests the same.
-            D231 (batch 3): the tools sit BELOW Water, and "Copy yesterday" is
-            not a row any more (Day tools -> Copy from another day lists
-            yesterday first). */}
+            D231 (batch 3): the tools sit BELOW Water. */}
         {loaded && !selectionMode ? (
           <View style={styles.section}>
           <SectionHeader title="Plan" />
@@ -2834,8 +3112,21 @@ export default function DiaryScreen({ navigation, route }) {
             testID="diary-tracker-prompt"
           />
         ) : null}
+        </View>
+        </GestureDetector>
       </ScrollView>
-      </GestureDetector>
+      <PinnedDaySummary
+        ref={pinnedRef}
+        rollup={rollup}
+        targets={surfaceTargets}
+        withheld={figuresWithheld}
+        // Shown on the panel's own condition, so never over a day that did not load.
+        ready={loaded && !(loadError && viewEntries.length === 0)}
+        onPress={() => { haptics.selection(); scrollRef.current?.scrollTo({ y: 0, animated: true }); }}
+      />
+      </View>
+      {/* The toast takes its own height out of the page instead of lying over it, so it never covers the food just added. */}
+      {selectionMode ? null : <ToastSlot inline navigation={navigation} />}
 
       <OwnTargetsSheet
         visible={ownSheetOpen && ownDoor}
@@ -2918,27 +3209,41 @@ export default function DiaryScreen({ navigation, route }) {
               <Icon name="close" role="control" />
             </Press>
             <Type role="labelStrong">{selectedIds.size === 0 ? 'Tap foods to select them' : `${selectedIds.size} selected`}</Type>
+            {ownEntries.length > 0 ? (
+              <Button
+                variant="tertiary"
+                size="sm"
+                fullWidth={false}
+                title={allSelected ? 'Select none' : 'Select all'}
+                onPress={() => { haptics.selection(); toggleSelectAll(); }}
+                style={styles.selAll}
+                testID="diary-select-all"
+              />
+            ) : null}
           </View>
           <View style={styles.selActions}>
-            <Press onPress={() => { haptics.selection(); setMovePickerVisible(true); }} style={styles.selAction} label="Move to another meal">
-              <Icon name="swap-vertical" role="row" />
-              <Type role="detail">Move</Type>
-            </Press>
+            {/* One list has no meals to move between. */}
+            {grouped ? (
+              <Press onPress={() => { haptics.selection(); setMovePickerVisible(true); }} {...selAction} label="Move to another meal">
+                <Icon name="swap-vertical" role="row" />
+                <Type role="detail">Move</Type>
+              </Press>
+            ) : null}
             {/* Haptics completion pass (2026-07-10): copying to today is a
                 bulk food-log write (diary-marking), excluded per the
                 campaign's ED-pattern-detection rule -- left without an
                 added haptic. */}
-            {canCopySelection ? (
-              <Press onPress={doCopySelectedToToday} style={styles.selAction} label="Copy to today">
+            {canCopySelection && !isViewingToday ? (
+              <Press onPress={doCopySelectedToToday} {...selAction} label="Copy to today">
                 <Icon name="copy-outline" role="row" />
                 <Type role="detail">To today</Type>
               </Press>
             ) : null}
-            <Press onPress={() => { haptics.selection(); openSaveMeal(); }} style={styles.selAction} label="Save selected as a meal">
+            <Press onPress={() => { haptics.selection(); openSaveMeal(); }} {...selAction} label="Save selected as a meal">
               <Icon name="bookmark-outline" role="row" />
               <Type role="detail">Save meal</Type>
             </Press>
-            <Press onPress={doDeleteSelected} style={styles.selAction} label="Delete selected">
+            <Press onPress={doDeleteSelected} {...selAction} label="Delete selected">
               <Icon name="trash-outline" role="row" color={t.colors.error} />
               <Type role="detail">Delete</Type>
             </Press>
@@ -2950,7 +3255,7 @@ export default function DiaryScreen({ navigation, route }) {
       {/* D230 R4 (4.7): the four sheets this screen used to define inline
           are named components now, same behaviour and same state here. */}
       <DiaryMoveSheet
-        visible={movePickerVisible}
+        visible={grouped && movePickerVisible}
         onClose={() => setMovePickerVisible(false)}
         mealSlots={mealSlots}
         onMove={doMoveSelected}
@@ -2966,17 +3271,6 @@ export default function DiaryScreen({ navigation, route }) {
         onSave={submitSaveMeal}
       />
 
-      {/* D231 (batch 3): Day tools keeps only Copy from another day and
-          Meals. Trends has the header door; Nutrition targets is the calorie
-          card's target (and the no-targets state's button). */}
-      <DayToolsSheet
-        visible={diaryToolsOpen}
-        onClose={() => setDiaryToolsOpen(false)}
-        onCopyFromDay={() => { setDiaryToolsOpen(false); openCopyPicker(); }}
-        onMeals={() => { setDiaryToolsOpen(false); setMealsSheetOpen(true); }}
-        onSelectFoods={viewEntries.length > 0 ? () => { setDiaryToolsOpen(false); enterSelectionEmpty(); } : undefined}
-      />
-      <PeekMenu ref={mealMenuRef} />
       <ChoiceSheet
         visible={waterPickerOpen}
         onClose={() => setWaterPickerOpen(false)}
@@ -2984,15 +3278,6 @@ export default function DiaryScreen({ navigation, route }) {
         options={[2000, 2500, 3000, 3500, 4000].map((n) => ({ key: String(n), label: `${(n / 1000).toFixed(1)} L` }))}
         selectedKey={String(waterTargetMl)}
         onSelect={pickWaterTarget}
-      />
-
-      <MealsSheet
-        visible={mealsSheetOpen}
-        onClose={() => setMealsSheetOpen(false)}
-        mealsPerDay={prefMeals}
-        onChangeMealsPerDay={setPrefMeals}
-        slots={mealSlots}
-        onLabelsChanged={onMealLabelsChanged}
       />
 
       {/* Haptics completion pass (2026-07-10): copying a day's foods is a
@@ -3048,12 +3333,14 @@ const DIARY_WATER_HINT_KEY = '@volyume_seen_diary_water_hint';
 function trackDiary(event, payload) {
   try { trackNow(event, payload); } catch (_) { /* telemetry never blocks the diary */ }
 }
+// One toast at a time speaks for a food (dropEntryUndos).
+const entryToastKey = (id) => `diary-food:${id}`;
 const trackPlannedConfirmed = (scope, n) => trackDiary('planned_meal_confirmed', { scope, items: toBucket('count', n) });
 const trackEntriesMoved = (action, n) => trackDiary('diary_entries_moved', { action, items: toBucket('count', n) });
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  // The approved date row (item 21): chevron, calendar, "Today, Tue 24 Nov", chevron, and the day tools glyph, all
+  // The approved date row (item 21): chevron, calendar, "Today, Tue 24 Nov", chevron, all
   // plain (no boxes), each a 48 dp target.
   // The pager row is 48 tall and its first glyph (the chevron) sits 2 dp nearer the title than a heading's text, so
   // it takes 2 dp on top: the title-to-content gap is then the same as the other four tabs.
@@ -3081,6 +3368,9 @@ const styles = StyleSheet.create({
     gap: redesignTokens.space.md,
   },
   selTopRow: { flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.sm },
+  // A Button sits at the top of its row unless told otherwise; this one shares a line with the count.
+  selAll: { marginLeft: 'auto', alignSelf: 'center' },
+  selActionOff: { opacity: 0.5 },
   selActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   scroll: { flex: 1 },
   // Bottom padding clears the 56pt scan FAB (bottom: redesignTokens.space.sm) plus a gap,
@@ -3106,8 +3396,8 @@ const styles = StyleSheet.create({
     marginTop: redesignTokens.space.sectionGap,
     marginBottom: redesignTokens.space.lg,
   },
-  // D230 R11: layout only; the house outline Button owns its look.
-  addMealRow: { minHeight: touchTarget.minimum, justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel },
+  // Under the last card, on the same left edge as the text inside the cards.
+  addMealRow: { minHeight: touchTarget.minimum, justifyContent: 'center', paddingHorizontal: redesignTokens.space.lg },
   actionRow: { marginBottom: redesignTokens.space.sm },
   dayChips: { flexDirection: 'row', flexWrap: 'wrap', gap: redesignTokens.space.sm },
   // Equal-width cells: they share the row and wrap whole (never mid-button); at large text each is a full line.

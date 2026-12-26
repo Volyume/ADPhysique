@@ -6,6 +6,8 @@
 const FIGURE = new RegExp([
   '\\d[\\d,.]*\\s?(?:kcal|kJ|kilocalories|kilojoules|calories|[PCF])(?![A-Za-z])',
   '\\d[\\d,.]*\\s?g(?:rams)?(?: of)? (?:protein|carbs|fat)\\b',
+  // A meal's macro line, "P 51 g · C 86 g · F 9 g" (26 Dec 2026).
+  '\\b[PCF]\\s\\d[\\d,.]*\\s?g\\b',
   '(?:[Pp]rotein|[Cc]arbs|[Ff]at),? \\d[\\d,.]*\\s?g',
   '\\d[\\d,.]*\\s?(?:kg|st|lbs?|stone|pounds|kilograms)(?![A-Za-z])',
 ].join('|'), 'g');

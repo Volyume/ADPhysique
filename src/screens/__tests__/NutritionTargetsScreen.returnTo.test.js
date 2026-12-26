@@ -19,6 +19,12 @@
  * invoked, so this exercises the actual handler rather than its shape.
  */
 import { create, act } from 'react-test-renderer';
+// The meals control shows only with the diary grouped by meal (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+let mockGrouped = true;
+jest.mock('../../lib/food/diaryGrouping', () => {
+  const actual = jest.requireActual('../../lib/food/diaryGrouping');
+  return { ...actual, isDiaryGrouped: () => mockGrouped ?? actual.isDiaryGrouped() };
+});
 
 jest.mock('../../store/useAppStore', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => ({
@@ -169,5 +175,97 @@ describe('NutritionTargets on a failed read (D255 rule 5)', () => {
     expect(text).toContain('Could not load your nutrition targets');
     expect(text).not.toContain('Calculate your personalised');
     getNutritionTargets.mockResolvedValue(null);
+  });
+});
+
+// Review of 26 Dec 2026: "Diary meals per day" has its one control here, so it is on this page for everyone. These are the
+// behaviour tests the removed Meals sheet carried (its count half).
+describe('"Diary meals per day" with no targets', () => {
+  const AsyncStorage = require('@react-native-async-storage/async-storage');
+  const KEY = '@volyume_meals_per_day';
+  const chips = (tree) => tree.root.findAll((n) => /^\d+ meals per day/.test(String(n.props?.accessibilityLabel ?? ''))
+    && typeof n.props?.onPress === 'function', { deep: false });
+  const selected = (tree) => chips(tree).filter((n) => tree.root.findAll((h) => typeof h.type === 'string'
+    && h.props?.accessibilityLabel === n.props.accessibilityLabel
+    && (h.props.accessibilityState?.selected || h.props.accessibilityState?.checked)).length > 0).map((n) => n.props.accessibilityLabel);
+  const open = async (userProfile, stored = null) => {
+    useAppStore.mockImplementation((sel) => { const s = { ...store, userProfile }; return typeof sel === 'function' ? sel(s) : s; });
+    AsyncStorage.getItem.mockImplementation(async (k) => (k === KEY ? stored : null));
+    const mounted = await mount({});
+    await act(async () => { await new Promise((r) => setImmediate(r)); });
+    return mounted;
+  };
+  afterEach(() => { AsyncStorage.getItem.mockImplementation(() => Promise.resolve(null)); });
+  const NOT_SET_UP = { coachingDeferred: true };
+
+  test.each([['coaching not set up', NOT_SET_UP], ['set up, nothing calculated yet', {}]])('%s: the control and what it does', async (_n, profile) => {
+    const { tree } = await open(profile);
+    const text = JSON.stringify(tree.toJSON());
+    expect(text).toContain('Sets how many meals your diary shows.');
+    expect(text).not.toContain('protein target above');
+    // The bounds: 3 to 8, and the diary's own default shown when nothing was chosen.
+    expect(chips(tree).map((n) => n.props.accessibilityLabel)).toEqual([3, 4, 5, 6, 7, 8].map((n) => `${n} meals per day`));
+    expect(selected(tree)).toEqual(['4 meals per day']);
+    await act(async () => { tree.unmount(); });
+  });
+
+  test('a choice is saved under the key the diary reads, and shown', async () => {
+    const { tree } = await open(NOT_SET_UP);
+    act(() => { chips(tree)[5].props.onPress(); });
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith(KEY, '8');
+    expect(selected(tree)).toEqual(['8 meals per day']);
+    await act(async () => { tree.unmount(); });
+  });
+
+  test('a saved count is shown; one outside 3 to 8 is not taken', async () => {
+    const saved = await open(NOT_SET_UP, '6');
+    expect(selected(saved.tree)).toEqual(['6 meals per day']);
+    for (const bad of ['2', '9', 'x']) {
+      // eslint-disable-next-line no-await-in-loop
+      const { tree } = await open(NOT_SET_UP, bad);
+      expect(selected(tree)).toEqual(['4 meals per day']);
+    }
+    expect(AsyncStorage.setItem).not.toHaveBeenCalledWith(KEY, expect.anything());
+  });
+
+  test("set-up opens across tabs from Nutrition's copy of the page, and in place from Coach's", async () => {
+    const { tree, nav, parent } = await open(NOT_SET_UP);
+    const press = () => act(() => {
+      tree.root.findAll((n) => n.props?.accessibilityLabel === 'Set up coaching' && typeof n.props?.onPress === 'function')[0].props.onPress();
+    });
+    nav.getState = () => ({ routeNames: ['Diary', 'NutritionTargets'] });
+    press();
+    expect(parent.navigate).toHaveBeenCalledWith('ProfileTab', { screen: 'CoachingSetup', initial: false });
+    expect(nav.navigate).not.toHaveBeenCalled();
+    nav.getState = () => ({ routeNames: ['You', 'NutritionTargets', 'CoachingSetup'] });
+    press();
+    expect(nav.navigate).toHaveBeenCalledWith('CoachingSetup');
+    await act(async () => { tree.unmount(); });
+  });
+});
+
+// Founder ruling 26 Dec 2026: flat diary by default, grouping optional.
+describe('"Group diary by meal"', () => {
+  const AsyncStorage = require('@react-native-async-storage/async-storage');
+  afterEach(() => { mockGrouped = true; });
+  const sw = (tree) => tree.root.findAll((n) => n.props?.accessibilityLabel === 'Group diary by meal' && typeof n.props?.onValueChange === 'function')[0];
+  const chips = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && /^\d+ meals per day/.test(String(n.props?.accessibilityLabel ?? '')));
+
+  test('is off for a person who has set a meal count, hides that control, and turning it on stores the choice and shows it', async () => {
+    mockGrouped = null; // the real stored choice
+    AsyncStorage.getItem.mockImplementation((k) => Promise.resolve(k === '@volyume_meals_per_day' ? '6' : null));
+    const { tree } = await mount({});
+    expect(sw(tree).props.value).toBe(false);
+    expect(JSON.stringify(tree.toJSON())).toContain('Off: one list for the day. On: the day is split into numbered meals.');
+    expect(chips(tree)).toHaveLength(0);
+    await act(async () => { sw(tree).props.onValueChange(true); });
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith('@volyume_diary_group_meals', '1');
+    expect(sw(tree).props.value).toBe(true);
+    expect(chips(tree).length).toBeGreaterThan(0);
+    await act(async () => { sw(tree).props.onValueChange(false); });
+    expect(AsyncStorage.setItem).toHaveBeenLastCalledWith('@volyume_diary_group_meals', '0');
+    expect(chips(tree)).toHaveLength(0);
+    AsyncStorage.getItem.mockImplementation(() => Promise.resolve(null));
+    await act(async () => { tree.unmount(); });
   });
 });

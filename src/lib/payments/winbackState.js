@@ -12,7 +12,6 @@
  * closes when the user returns to Pro (fresh slate). It tracks:
  *   - lapseAt        the churn timestamp the win-back timing anchors on
  *   - reasonCaptured whether a cancel reason was already captured this episode
- *                    (so Moment 2 doesn't ask again)
  *   - winbackLaid    whether the single win-back notification has been laid
  *
  * Two hard rules enforced here (blueprint §4c "Single-shot rule"):
@@ -152,25 +151,6 @@ export async function openEpisode(lapseAt = Date.now()) {
   } catch (_) {
     return { episode: null, opened: false };
   }
-}
-
-/**
- * Whether the one-time post-lapse sheet should still be shown: an episode is
- * open and its sheet hasn't been shown yet.
- */
-export async function shouldShowPostLapseSheet() {
-  const ep = await getEpisode();
-  return !!ep && !ep.lapseSheetShown;
-}
-
-export async function markLapseSheetShown() {
-  try {
-    const ep = await getEpisode();
-    if (!ep || ep.lapseSheetShown) return;
-    ep.lapseSheetShown = true;
-    _stamp(_keyFor(EPISODE_KEY));
-    await AsyncStorage.setItem(_keyFor(EPISODE_KEY), JSON.stringify(ep));
-  } catch (_) { /* tolerate */ }
 }
 
 export async function markReasonCaptured() {

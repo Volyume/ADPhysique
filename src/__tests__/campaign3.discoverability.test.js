@@ -102,7 +102,7 @@ describe('GESTURES: no important action is gesture-only', () => {
   });
 
   test('the saved-meals empty state names its gesture', () => {
-    expect(read('screens/MyMealsScreen.js')).toMatch(/choose \u201cSelect entries\u201d, or press and hold/);
+    expect(read('screens/MyMealsScreen.js')).toMatch(/press and hold a food in your diary, choose the others, then tap \u201cSave meal\u201d/);
   });
 });
 

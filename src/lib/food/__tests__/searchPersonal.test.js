@@ -204,7 +204,7 @@ describe('the live screen actually uses all of this', () => {
   });
 
   test('the remembered portion is preselected from the exact food_ref', () => {
-    expect(SCREEN).toMatch(/slotPortions\.get\(picker\.food\.food_ref\)/);
+    expect(SCREEN).toMatch(/usualGramsOf\(picker\?\.food\)/);
     expect(SCREEN).toMatch(/getSlotRecentQuantities\(userId, mealSlot\)/);
   });
 

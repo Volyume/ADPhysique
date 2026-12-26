@@ -33,6 +33,10 @@ import ChipRow from '../components/ChipRow';
 import SectionHeader from '../components/SectionHeader';
 import ConsentCheckboxRow from '../components/ConsentCheckboxRow';
 import TextField from '../components/TextField';
+import Switch from '../components/Switch';
+import { SettingRow } from '../components/SettingsPrimitives';
+import useDiaryGrouping from '../hooks/useDiaryGrouping';
+import { refreshDiaryGrouping, setDiaryGrouped } from '../lib/food/diaryGrouping';
 import { useToast } from '../components/Toast';
 import { calculateNutritionTargets, PROTEIN_APPROACHES, surplusPercentFor } from '../lib/nutritionEngine';
 import { normaliseMaintenanceInputs, resolveEffectiveMaintenanceForUser } from '../lib/effectiveMaintenanceService';
@@ -48,9 +52,10 @@ import {
 } from '../lib/food/mealPlanService';
 import { buildContinuityReceipt } from '../lib/food/planExplain';
 import { hydrateLoadedTargetsWithAuthority, getRecommendedMeals } from '../lib/nutritionTargetsView';
+import { DEFAULT_MEALS_PER_DAY } from '../lib/food/mealSlots';
 import { isValidBodyWeightKg, isValidBodyFatPercent } from '../lib/bodyMetricValidate';
 import useAppStore from '../store/useAppStore';
-import { navigateCrossTab } from '../navigation/navigateCrossTab';
+import { navigateCrossTab, navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
 import { useShallow } from 'zustand/react/shallow';
 import * as haptics from '../lib/haptics';
 import { isCalm, WELLBEING_KEY } from '../lib/wellbeing';
@@ -311,12 +316,10 @@ export default function NutritionTargetsScreen({ navigation, route }) {
   // enforces the required fields. The card replaces the form, after all hooks.
   const coachingSetUp = useCoachingSetUp();
   // A6 (certification 2026-09-05): a screen that sent the person here can ask
-  // to get them back. MealPlanScreen.js:430-434 has always passed
-  // returnToTab/returnToScreen when a missing target blocked plan generation
-  // ("Set your nutrition targets first, then your plan builds from them"),
-  // and nothing read them: navigateCrossTab pops the destination stack to its
-  // root, so Back from here landed on the Coach tab root, not the meal plan
-  // they were in the middle of building.
+  // to get them back: Today passes returnToTab, because navigateCrossTab pops
+  // the destination stack to its root, so Back from here would land on the
+  // Coach tab root. The Nutrition tab's screens pass nothing: this screen is in
+  // their own stack too (26 Dec 2026), so Back returns to them by itself.
   //
   // Honoured on EVERY way out of this screen (header chevron, Android
   // hardware back, iOS swipe-back) through one beforeRemove listener rather
@@ -471,12 +474,21 @@ export default function NutritionTargetsScreen({ navigation, route }) {
   // returns). We pick the smallest meal count where per-meal protein stays at or
   // below the ceiling, so bodybuilders on high daily targets automatically split
   // across more meals rather than overshooting the per-meal ceiling.
-  const [mealsPerDay,     setMealsPerDay]     = useState(null);  // null = use recommended
+  const [mealsPerDay,     setMealsPerDay]     = useState(null);  // null = never chosen (the diary shows its default)
   useEffect(() => {
-    AsyncStorage.getItem('@volyume_meals_per_day')
-      .then(v => { const n = parseInt(v, 10); if (n >= 3 && n <= 8) setMealsPerDay(n); })
-      .catch(() => {});
-  }, []);
+    const read = () => {
+      refreshDiaryGrouping();
+      AsyncStorage.getItem('@volyume_meals_per_day')
+        .then(v => { const n = parseInt(v, 10); if (n >= 3 && n <= 8) setMealsPerDay(n); })
+        .catch(() => {});
+    };
+    read();
+    // Coach and Nutrition each have a copy of this page: one left open shows what the other saved.
+    const unsub = typeof navigation?.addListener === 'function' ? navigation.addListener('focus', read) : null;
+    return () => { if (typeof unsub === 'function') unsub(); };
+  }, [navigation]);
+  // Founder ruling 26 Dec 2026: the diary is one list by default, and split into meals only when this is on.
+  const { grouped } = useDiaryGrouping();
   function changeMealsPerDay(n) {
     setMealsPerDay(n);
     AsyncStorage.setItem('@volyume_meals_per_day', String(n)).catch(() => {});
@@ -1038,6 +1050,57 @@ export default function NutritionTargetsScreen({ navigation, route }) {
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
+  // The number the diary really shows: the chips are the diary's own setting, so with nothing chosen they show its
+  // default, never the recommendation (which read as 6 here and 4 on the diary).
+  const diaryMeals = mealsPerDay ?? DEFAULT_MEALS_PER_DAY;
+  // The one control for the diary's meal count, on every state of this page (founder review, 26 Dec 2026).
+  // Campaign 3 discoverability audit, finding #4 (docs/discoverability-audit-2026-08-10/SETTINGS-INVENTORY.md
+  // section 4 #4): MealPlanScreen's meal-count row used to share an identical label while writing a different key.
+  // Every reader of @volyume_meals_per_day: DiaryScreen.js sizes the diary's meal ladder by it and FoodSearchScreen.js
+  // splits what is left today across the Suggested tab. MealPlanScreen's own key only sizes the auto-generated plan.
+  const mealsPerDayControl = (caption, recommended = null) => (
+    <>
+      <Type role="label" style={styles.perMealLabel}>Diary meals per day</Type>
+      <Type role="detail" tone="muted">{caption}</Type>
+      <ChipRow
+        options={[3, 4, 5, 6, 7, 8].map(n => ({
+          value: n,
+          label: String(n),
+          accessibilityLabel: `${n} meals per day${recommended === n ? ', recommended' : ''}`,
+        }))}
+        value={diaryMeals}
+        onChange={(n) => { haptics.selection(); changeMealsPerDay(n); }}
+        columns={3}
+        accessibilityLabel="Diary meals per day"
+      />
+    </>
+  );
+  // The switch over that control, on every state of this page that shows it. The count sizes meals the diary does not
+  // show while this is off, so the control goes with it.
+  const groupDiaryRow = (
+    <SettingRow
+      label="Group diary by meal"
+      sub="Off: one list for the day. On: the day is split into numbered meals."
+      showArrow={false}
+      rightElement={(
+        <Switch
+          value={grouped}
+          onValueChange={(on) => { haptics.selection(); setDiaryGrouped(on); }}
+          accessibilityLabel="Group diary by meal"
+        />
+      )}
+    />
+  );
+  // With no targets there is no protein to split, so the control stands alone with what it does.
+  const mealsPerDayCard = (
+    <Card padding="none" style={styles.mealsCard}>
+      {groupDiaryRow}
+      {grouped ? (
+        <View style={styles.mealsCardPart}>{mealsPerDayControl('Sets how many meals your diary shows.')}</View>
+      ) : null}
+    </Card>
+  );
+
   const calcDisabledReason = 'Fill in sex, age, height and weight, and tick the consent box, to calculate.';
 
   if (!coachingSetUp) {
@@ -1046,9 +1109,11 @@ export default function NutritionTargetsScreen({ navigation, route }) {
         <PageSideContext.Provider value={pageSide}>
           <BackHeader title="Nutrition targets" />
         </PageSideContext.Provider>
-        <View style={{ paddingHorizontal: pageSide }}>
-          <CoachingSetupCard surface="targets" onPress={() => navigation.navigate('CoachingSetup')} />
-        </View>
+        <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: pageSide }]}>
+          {/* Coaching setup is Coach's own screen, so from Nutrition's copy of this page it opens there. */}
+          <CoachingSetupCard surface="targets" onPress={() => navigateInStackOrCrossTab(navigation, 'ProfileTab', 'CoachingSetup')} />
+          {mealsPerDayCard}
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -1096,6 +1161,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
             actionLabel="Try again"
             onAction={() => setSavedReadAttempt((n) => n + 1)}
           />
+          {mealsPerDayCard}
         </View>
       </SafeAreaView>
     );
@@ -1616,6 +1682,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 const weightKg = formWeightKg ?? derivedWeightKg;
                 const recommended = getRecommendedMeals(results.proteinG, weightKg);
                 const effectiveMeals = mealsPerDay ?? recommended;
+                // The protein figure is still split over the recommendation until a number is chosen.
                 const perMeal = Math.round(results.proteinG / effectiveMeals);
                 const perMealPerKg = weightKg ? perMeal / weightKg : null;
 
@@ -1632,48 +1699,34 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 return (
                   <View>
                     <View style={styles.perMealHeader}>
-                      <SectionHeader title="Per meal" style={styles.resultHead} />
-                      <Press
+                      {/* The diary as one list has no meals, so nothing on this page is said per meal: only the switch is left. */}
+                      <SectionHeader title={grouped ? 'Per meal' : 'Diary'} style={styles.resultHead} />
+                      {grouped ? <Press
                         label="About splitting protein across the day"
                         onPress={() => { haptics.selection(); setExplainer(EXPLAINERS.perMeal); }}
                         visual={16}
                       >
                         <Icon name="information-circle-outline" role="inline" color={t.colors.textMuted} />
-                      </Press>
+                      </Press> : null}
                     </View>
-                    <Card padding="lg" style={styles.perMealCard}>
-                      {hideNumbers ? null : <Type role="stat">{gramText(`${perMeal}g`, !!t.redesign)}</Type>}
-                      {hideNumbers ? null : <Type role="detail" tone="muted">protein per meal</Type>}
-
-                      {/* Campaign 3 discoverability audit, finding #4 (docs/
-                          discoverability-audit-2026-08-10/SETTINGS-INVENTORY.md
-                          §4 #4): this control and MealPlanScreen's meal-count
-                          row used to share an identical label while writing
-                          different keys with different effects. Traced every
-                          reader of @volyume_meals_per_day: it is not display-
-                          only here. DiaryScreen.js reads it to size the diary's
-                          numbered meal-slot ladder and FoodSearchScreen.js reads
-                          it to split what is left today across the Suggested
-                          tab. MealPlanScreen's own key only sizes the separate
-                          auto-generated plan and is untouched. The label and
-                          sub below name the true, wider consequence. */}
-                      <Type role="label" style={styles.perMealLabel}>Diary meals per day</Type>
-                      <Type role="detail" tone="muted">Sets how many meal slots your diary shows and how suggestions split what is left today. Also splits the protein target above.</Type>
-                      <ChipRow
-                        options={[3, 4, 5, 6, 7, 8].map(n => ({
-                          value: n,
-                          label: String(n),
-                          accessibilityLabel: `${n} meals per day${recommended === n ? ', recommended' : ''}`,
-                        }))}
-                        value={effectiveMeals}
-                        onChange={(n) => { haptics.selection(); changeMealsPerDay(n); }}
-                        columns={3}
-                        accessibilityLabel="Diary meals per day"
-                      />
+                    <Card padding="none" style={styles.mealsCard}>
+                      {hideNumbers || !grouped ? null : (
+                        <View style={styles.mealsCardPart}>
+                          <Type role="stat">{gramText(`${perMeal}g`, !!t.redesign)}</Type>
+                          <Type role="detail" tone="muted">{effectiveMeals === diaryMeals ? 'protein per meal' : `protein per meal, over the recommended ${effectiveMeals} meals`}</Type>
+                        </View>
+                      )}
+                      {groupDiaryRow}
+                      {grouped ? (
+                      <View style={styles.mealsCardPart}>
+                      {mealsPerDayControl(
+                        'Sets how many meal slots your diary shows and how suggestions split what is left today. Also splits the protein target above.',
+                        recommended,
+                      )}
 
                       <Type role="detail" tone="muted">{`Recommended: ${recommended} meals per day for this protein target`}</Type>
 
-                      {mealsPerDay !== null && mealsPerDay !== recommended && (
+                      {diaryMeals !== recommended && (
                         <TextAction
                           label="Use recommended"
                           icon="checkmark-circle-outline"
@@ -1685,6 +1738,8 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                       {windowHint && (
                         <AttentionLine>{coverFigures(hideNumbers, gramText(windowHint, !!t.redesign))}</AttentionLine>
                       )}
+                      </View>
+                      ) : null}
                     </Card>
                   </View>
                 );
@@ -1974,6 +2029,8 @@ export default function NutritionTargetsScreen({ navigation, route }) {
             </View>
           ) : null}
 
+          {results?.proteinG > 0 ? null : mealsPerDayCard}
+
           <View style={styles.endSpace} />
         </ScrollView>
       </KeyboardAvoid>
@@ -2075,7 +2132,9 @@ const styles = StyleSheet.create({
   energyChoiceEnds: { flexDirection: 'row', justifyContent: 'space-between' },
   heroFloorRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   perMealHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  perMealCard: { gap: spacing.sm },
+  // The switch is a full-width row with the kit's own inset, so the card is unpadded and its other parts carry theirs.
+  mealsCard: { overflow: 'hidden' },
+  mealsCardPart: { padding: spacing.lg, gap: spacing.sm },
   perMealLabel: { marginTop: spacing.sm },
   howPhaseBlock: { gap: spacing.xs },
   whyCard: { gap: spacing.md },

@@ -14,7 +14,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { plateCaption, plateGap, nearestLoad } from '../plateCaption';
+import { plateCaption, plateGap, nearestLoad, loadableKg, loadablePrescription } from '../plateCaption';
 import { normaliseBarWeightKg, warmupRamp } from '../warmupRamp';
 
 const read = (rel) => fs.readFileSync(path.resolve(__dirname, '../../', rel), 'utf8');
@@ -152,5 +152,42 @@ describe('store, Settings and logger wiring', () => {
     expect(SCREEN).toMatch(/caption=\{platesLine\}/);
     expect(SCREEN).toMatch(/captionTestID="volyume-plate-caption"/);
     expect(SCREEN).not.toMatch(/calculatePlates|showPlates|Plate calculator/);
+  });
+});
+
+// Founder, 26 Dec 2026: the app never prefills, suggests or targets a weight the person cannot load.
+describe('loadableKg', () => {
+  const bar = { equipment: 'barbell', barKg: 20 };
+  test('a bar: the nearest plate weight, the lower on a tie, untouched when it can be made', () => {
+    expect([40.823, 41.25, 42, 42.5, 20].map((w) => loadableKg(w, bar))).toEqual([40, 40, 42.5, 42.5, 20]);
+    expect(loadableKg(44, { ...bar, atMost: true })).toBe(42.5);
+    expect(loadableKg(41, { ...bar, above: 40 })).toBe(42.5);
+    expect(['', null, 0].map((w) => loadableKg(w, bar))).toEqual(['', null, 0]);
+  });
+  test('dumbbells and kettlebells take their rack', () => {
+    expect(loadableKg(22.68, { equipment: 'Dumbbell' })).toBe(22.5);
+    expect(loadableKg(15.876, { equipment: 'kettlebell' })).toBe(16);
+  });
+  test('kit with no known step keeps what was lifted, and rounds only a sum from the other unit', () => {
+    for (const equipment of ['machine', 'cable', 'body weight', 'band', null]) {
+      expect([21, 52, 11.25, 40.823].map((w) => loadableKg(w, { equipment }))).toEqual([21, 52, 11.25, 41]);
+    }
+    expect(loadableKg(40.823, { equipment: 'machine', assisted: true })).toBe(41);
+  });
+  test('pounds', () => {
+    const lb = (kg, o) => Math.round((loadableKg(kg, { unit: 'lbs', barKg: 20.412, ...o }) / 0.45359237) * 10) / 10;
+    expect(lb(40, { equipment: 'barbell' })).toBe(90);
+    expect(lb(100, { equipment: 'barbell' })).toBe(220);
+    expect(lb(30, { equipment: 'dumbbell' })).toBe(65);
+    expect(lb(16, { equipment: 'kettlebell' })).toBe(35);
+    expect(loadableKg(40.823, { unit: 'lbs', barKg: 20.412, equipment: 'barbell' })).toBe(40.823);
+  });
+  test('the coach\'s answer: rounded for the box; a step up stays one, a recovery target never rises, a choice stands', () => {
+    const at = (rx, today) => loadablePrescription(rx, bar, today).weight;
+    expect(at({ weight: 45.823, provenance: 'LOAD_ADVANCE_RANGE_TOPPED', reference: { weight: 40.823 } })).toBe(45);
+    expect(at({ weight: 41, provenance: 'LOAD_ADVANCE_RANGE_TOPPED', reference: { weight: 40 } })).toBe(42.5);
+    expect(at({ weight: 44, provenance: 'SENIOR_RECOVERY_HOLD' })).toBe(42.5);
+    expect(at({ weight: 41, provenance: 'USER_CHOICE_RESPECTED' })).toBe(41);
+    expect(at({ weight: 41, provenance: 'MATCH_LOAD_ADD_REP' }, [{ weight: 41 }])).toBe(41);
   });
 });

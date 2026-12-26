@@ -21,10 +21,11 @@ describe('R138 Diary composition', () => {
     expect(DIARY).not.toMatch(/<NavRow[^>]*label="Day tools"/);
     expect(DIARY).not.toMatch(/Open diary tools/);
   });
-  test('the tools sheet opens from a hold on the date and a screen-reader action', () => {
-    expect(DIARY).toMatch(/onLongPress=\{openDiaryActions\}/);
-    expect(DIARY).toMatch(/accessibilityActions=\{\[\{ name: 'diaryTools'/);
-    expect(DIARY).toMatch(/<DayToolsSheet\s+visible=\{diaryToolsOpen\}/);
+  // RE-ANCHORED (founder ruling, 26 Dec 2026: "Day tools looks pointless"): the hold and its screen-reader action open the copy list.
+  test('the copy list opens from a hold on the date and a screen-reader action', () => {
+    expect(DIARY).toMatch(/onLongPress=\{openCopyPicker\}/);
+    expect(DIARY).toMatch(/accessibilityActions=\{\[\{ name: 'copyDay', label: 'Copy from another day' \}\]\}/);
+    expect(DIARY).not.toMatch(/DayToolsSheet/);
   });
 });
 

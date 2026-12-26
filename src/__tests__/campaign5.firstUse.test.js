@@ -1048,58 +1048,15 @@ describe('FREE: the tier is told the truth about itself (C5-P7-*, C5-P8-*, D96)'
     // The feature is REJECTED and gone (D14/D57). It was being sold on the
     // very screen the paywall nominates as its honest answer.
     for (const f of [
-      'screens/SubscriptionPolicyScreen.js',
-      'screens/ProUpgradeScreen.js',
       'screens/WelcomeScreen.js',
-      'components/TierComparisonStrip.js',
     ]) {
       expect(stripComments(read(f))).not.toMatch(/[Pp]late calculator/);
     }
   });
 
-  test('the account and cloud backup are never sold as a Pro feature (C5-P7-03 / C5-P8-05)', () => {
-    const policy = read('screens/SubscriptionPolicyScreen.js');
-    // An account is mandatory for everyone and the sync layer reads no tier.
-    expect(policy).not.toContain('An account so your data is backed up and follows you across phones.');
-    expect(policy).not.toContain('your training data stays on your phone.');
-    expect(policy).toMatch(/backed up to your account whatever tier you are on/);
-    // The paywall's unreachable no-account branch carried the same framing.
-    expect(read('screens/ProUpgradeScreen.js')).not.toContain('Pro needs a free account');
-  });
-
-  test('the downgrade promises name only what the guards actually keep readable (C5-P7-04)', () => {
-    const policy = read('screens/SubscriptionPolicyScreen.js');
+  test('the account screen makes no downgrade promise the app does not keep (C5-P7-04)', () => {
     const account = read('screens/SettingsAccountScreen.js');
-    // WeeklyCheckIn and NutritionTargets are hard withProGuard locks, not
-    // read-only ones, so neither may be promised as "stays viewable". This
-    // copy-level contract on the DORMANT downgrade-policy screen is
-    // unchanged and still checked (SubscriptionPolicyScreen.js stays on
-    // disk unregistered, D137, in case a future monetisation decision
-    // revives it, and its copy must not have drifted wrong in the meantime).
-    expect(policy).not.toContain("Past check-ins stay viewable");
-    expect(policy).not.toContain('Nutrition targets last set on Pro stay visible');
     expect(account).not.toMatch(/Past coach decisions, check-ins, training blocks and PRs remain readable/);
-    // The three screens the founder's 2026-07-02 read-only decision covers.
-    expect(policy).toMatch(/Body measurements, progress photos and your food diary stay viewable/);
-    // The RootNavigator cross-check against a live withProGuard lock is
-    // dropped (D137): there is no guard of any kind on WeeklyCheckIn or
-    // NutritionTargets any more (see proScreenGating.guard.test.js) -- the
-    // "what the guards actually keep readable" question this test title
-    // asks has no live answer to check while the dormant screen's copy is
-    // never shown to a real user.
-  });
-
-  test('one canonical "what stays free" list, and the shorter surfaces point at it (C5-P7-09)', () => {
-    const policy = read('screens/SubscriptionPolicyScreen.js');
-    // Every item on the shorter lists appears on the canonical one.
-    for (const claim of ['plans you can pick from', 'Create your own', 'Personal records', 'Training blocks']) {
-      expect(policy).toContain(claim);
-    }
-    // The paywall FAQ no longer drops the plan library and blocks, and it
-    // names where the full answer lives.
-    const paywall = read('screens/ProUpgradeScreen.js');
-    expect(paywall).toMatch(/the plan library[\s\S]{0,80}training blocks/);
-    expect(paywall).toContain('What stays if you switch back to Free later');
   });
 
   // FOUNDER DECISION (fully free, no tier split): the "You're on Free" tier
@@ -1121,14 +1078,6 @@ describe('FREE: the tier is told the truth about itself (C5-P7-*, C5-P8-*, D96)'
     // decision · See why" once the decision exists.
     // RE-POINTED (LOC-866, F-069): the label is "This week's decision" and its line says whether the plan changed.
     expect(coach).toContain("const THIS_WEEK_DECISION_TITLE = \"This week's decision\";");
-  });
-
-  test('the free column carries the tier word, never a hardcoded currency (C5-P8-01)', () => {
-    const strip = stripComments(read('components/TierComparisonStrip.js'));
-    expect(strip).not.toMatch(/£0/);
-    expect(strip).not.toMatch(/[£$€]\d/);
-    // The Pro column still reads the active store's localised price.
-    expect(strip).toContain("priceFor('pro', pricingWindow)");
   });
 
   test('the differential copy never credits an engine the free reader does not have (FB-13 / C5-P7-06)', () => {
@@ -1183,13 +1132,6 @@ describe('FREE: the tier is told the truth about itself (C5-P7-*, C5-P8-*, D96)'
     expect(nav).not.toMatch(/withProGuard\(WellbeingCheckScreen/);
   });
 
-  test('no dead Pro route: every free-reachable lock still lands on a working gate', () => {
-    const gate = read('components/ProGate.js');
-    // A "Not now" that always lands somewhere, an upgrade path and a restore.
-    expect(gate).toContain('HomeTab');
-    expect(gate).toMatch(/ProUpgrade/);
-    expect(gate).toMatch(/[Rr]estore/);
-  });
 });
 
 describe('FREE: zero-history Home claims no history it does not have (C5-P7-05 / C5-P1-08, D96)', () => {
@@ -1250,8 +1192,6 @@ describe('PRO: setup hands over live features only, and no removed one (D96)', (
       'screens/HomeScreen.js',
       'screens/PlansScreen.js',
       'screens/WelcomeScreen.js',
-      'screens/SubscriptionPolicyScreen.js',
-      'components/TierComparisonStrip.js',
     ]) {
       expect(stripComments(read(f))).not.toMatch(/[Cc]ardio/);
     }
@@ -1499,7 +1439,7 @@ describe('LOGGER: the first session states its effort target and its own words (
     // setType:'straight', evidenceClass:null}, so an ordinary exercise's
     // first-ever set takes exactly the same FIRST_TIME_BAND path as before.
     expect(src).toContain(
-      'const seedPrescription = resolveSetPrescription(localPacket, { index: seedPos, evidenceClass: currentEvidenceClass });',
+      'const seedPrescription = targetFor(localPacket, { index: seedPos, evidenceClass: currentEvidenceClass }, allLoggedForExercise);',
     );
     expect(src).not.toContain('const lastActual = getBestAnchorSet(prev, currentWorkingCount)');
     // livePrescription.js's own FIRST_TIME_BAND branch is the ground truth

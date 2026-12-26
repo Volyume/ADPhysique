@@ -165,3 +165,23 @@ describe('decimal comma: the parsed amount resolves to the same grams', () => {
     expect(isValidEntryGrams(resolveGrams(parseDecimalInput('200,0'), servingUnit))).toBe(false);
   });
 });
+
+// Founder ruling 26 Dec 2026: "serving (100 g)" is not a serving anyone weighs, so the sheet starts on grams.
+describe('a food whose only serving is the generic 100 g one', () => {
+  const generic = { serving_g: 100, serving_label: 'serving' };
+  test('adds at 100 on grams, and an entry reopens at its own grams', () => {
+    expect(initialServingState(generic, 'add')).toEqual(expect.objectContaining({ unitKey: 'g', amount: '100' }));
+    expect(initialServingState(generic, 'edit', 200)).toEqual(expect.objectContaining({ unitKey: 'g', amount: '200' }));
+  });
+  test('a real serving behaves as before, even at 100 g', () => {
+    expect(initialServingState({ serving_g: 60, serving_label: 'egg' }, 'add')).toEqual(expect.objectContaining({ unitKey: 'serving', amount: '1' }));
+    expect(initialServingState({ serving_g: 60, serving_label: 'egg' }, 'edit', 120)).toEqual(expect.objectContaining({ unitKey: 'serving', amount: '2' }));
+    expect(initialServingState({ serving_g: 100, serving_label: 'pack' }, 'add')).toEqual(expect.objectContaining({ unitKey: 'serving', amount: '1' }));
+  });
+});
+
+test('a serving label that states its own weight is not given it twice', () => {
+  const { labelStatesAmount } = require('../servingEntry');
+  for (const l of ['1 banana (153 g)', '1 cup (240ml)', '30g']) expect(labelStatesAmount(l)).toBe(true);
+  for (const l of ['1 slice', 'egg', null]) expect(labelStatesAmount(l)).toBe(false);
+});

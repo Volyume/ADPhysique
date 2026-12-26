@@ -63,3 +63,14 @@ describe('the full summary\'s text actions', () => {
     }
   });
 });
+
+test('a press that travels sideways is a day swipe, so it never opens the card; a still press does', () => {
+  let r;
+  act(() => { r = create(<NutritionSummary targets={TARGETS} rollup={LOGGED} onOpenBreakdown={() => {}} onTargetPress={() => {}} />); });
+  const card = () => r.root.findAll((n) => n.props.accessibilityHint === 'Opens the full summary' && typeof n.props.onPress === 'function')[0];
+  const at = (pageX) => ({ nativeEvent: { pageX } });
+  act(() => { card().props.onPressIn(at(300)); card().props.onPress(at(120)); });
+  expect(card()).toBeTruthy();
+  act(() => { card().props.onPressIn(at(300)); card().props.onPress(at(303)); });
+  expect(card()).toBeUndefined();
+});

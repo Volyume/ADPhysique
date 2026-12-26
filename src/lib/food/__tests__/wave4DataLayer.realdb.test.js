@@ -494,6 +494,22 @@ describe('lead ruling: a planned meal confirmed after a push is sent as new', ()
     expect(_foodRowBuckets({ ...row, created_at: Number(row.created_at), updated_at: Number(row.updated_at) }, WATERMARK)).toEqual(['created']);
   });
 
+  test('unconfirmPlannedEntry: planned again in the same place and out of the total; the eaten row is a tombstone for the cloud', async () => {
+    const u = freshUser();
+    const id = await planOne(u);
+    const place = food.getFoodEntriesForDay;
+    const before = (await place(u, TODAY))[0];
+    await food.confirmPlannedEntry(u, id);
+    expect(rollup(u, TODAY).kcal_total).toBe(240);
+    const again = await food.unconfirmPlannedEntry(u, id);
+    const rows = await place(u, TODAY);
+    expect(rows.map((r) => [r.id, r.is_planned, r.kcal, r.quantity_g])).toEqual([[again, 1, 240, 300]]);
+    expect(rows[0].sort_index ?? rows[0].logged_at).toBe(before.sort_index ?? before.logged_at);
+    expect(rollup(u, TODAY)?.kcal_total ?? 0).toBe(0);
+    expect(entryRow(u, id).deleted_at).toBe(NOW);
+    expect(await food.unconfirmPlannedEntry(u, id)).toBeNull(); // a second Undo does nothing
+  });
+
   test('confirmPlannedDay: the same, for a whole meal', async () => {
     const u = freshUser();
     const id = await planOne(u);
@@ -501,5 +517,115 @@ describe('lead ruling: a planned meal confirmed after a push is sent as new', ()
     const row = entryRow(u, id);
     expect(Number(row.created_at)).toBe(NOW);
     expect(_foodRowBuckets({ ...row, created_at: Number(row.created_at), updated_at: Number(row.updated_at) }, WATERMARK)).toEqual(['created']);
+  });
+});
+
+// Founder ruling 26 Dec 2026: the add sheet opens at the amount used last time.
+describe('getLastLoggedQuantities: the amount of the last entry of each food', () => {
+  test('the latest live, eaten entry decides, whichever meal it was in; planned, deleted, quick and other people\'s do not', async () => {
+    const u = freshUser();
+    const add = (who, over) => food.logFoodEntry(who, {
+      entryDate: TODAY, mealSlot: 'meal_1', foodRef: 'off:oats', quantityG: 50, kcal: 190, proteinG: 6, carbsG: 30, fatG: 3, ...over,
+    });
+    await add(u, { entryDate: YESTERDAY, quantityG: 40 });
+    await add(u, { mealSlot: 'meal_3', quantityG: 85 });
+    await add(u, { entryDate: YESTERDAY, quantityG: 55 }); // logged later, for an earlier day
+    const gone = await add(u, { quantityG: 999 });
+    raw.prepare('UPDATE food_entries SET deleted_at = 1 WHERE id = ?').run(gone);
+    const planned = await add(u, { quantityG: 777 });
+    raw.prepare('UPDATE food_entries SET is_planned = 1 WHERE id = ?').run(planned);
+    await add(u, { foodRef: 'quick:x', quantityG: 0 });
+    await add(freshUser(), { quantityG: 333 });
+    expect([...(await food.getLastLoggedQuantities(u))]).toEqual([['off:oats', 85]]);
+  });
+});
+
+// Founder ruling 26 Dec 2026: "You should be able to reorder!! Time is irrelevant".
+describe('the order of a day\'s food', () => {
+  const { orderChanges } = require('../diaryOrder');
+  const { _foodEntryToCloud } = require('../../sync/tables/foodDomain');
+  const at = (h) => new Date(2026, 9, 16, h).getTime();
+  const item = (ref, over) => ({
+    entryDate: TODAY, mealSlot: 'meal_1', foodRef: `off:${ref}`, quantityG: 50, kcal: 190, proteinG: 6, carbsG: 30, fatG: 3, ...over,
+  });
+  const names = async (u) => (await food.getFoodEntriesForDay(u, TODAY)).map((r) => r.food_ref.slice(4));
+  const put = async (u, order) => {
+    const rows = await food.getFoodEntriesForDay(u, TODAY);
+    await food.setFoodEntryOrder(u, orderChanges(order.map((n) => rows.find((r) => r.food_ref === `off:${n}`))));
+  };
+  // All three added at once, latest eaten first.
+  const threeFoods = async (u) => food.logFoodEntries(u, [item('rice', { eatenAt: at(20) }), item('eggs', { eatenAt: at(7) }), item('beef')]);
+
+  test('is the order they were added, never the time eaten', async () => {
+    const u = freshUser();
+    await threeFoods(u);
+    expect(await names(u)).toEqual(['rice', 'eggs', 'beef']);
+  });
+
+  test('a new order is there on the next read, and changes no figure, total, meal or time', async () => {
+    const u = freshUser();
+    await threeFoods(u);
+    const plain = async () => (await food.getFoodEntriesForDay(u, TODAY))
+      .map(({ sort_index, updated_at, ...rest }) => rest).sort((a, b) => (a.id < b.id ? -1 : 1)); // eslint-disable-line no-unused-vars
+    const before = await plain();
+    const total = rollup(u, TODAY);
+    nowSpy.mockReturnValue(NOW + 5000);
+    await put(u, ['beef', 'rice', 'eggs']);
+    expect(await names(u)).toEqual(['beef', 'rice', 'eggs']);
+    expect(await plain()).toEqual(before);
+    expect(rollup(u, TODAY)).toEqual(total);
+    expect(entryRow(u, before[0].id).updated_at).toBe(NOW + 5000); // so it syncs
+  });
+
+  test('rows pulled together with no saved place read as they did before places existed, and as inDiaryOrder sorts them', async () => {
+    const { inDiaryOrder } = require('../diaryOrder');
+    const u = freshUser();
+    await threeFoods(u); // rice 20:00, eggs 07:00, beef with no time of its own
+    raw.prepare('UPDATE food_entries SET sort_index = NULL, logged_at = ? WHERE user_id = ?').run(NOW, u);
+    raw.prepare("UPDATE food_entries SET eaten_at = NULL WHERE user_id = ? AND food_ref = 'off:beef'").run(u);
+    expect(await names(u)).toEqual(['eggs', 'rice', 'beef']);
+    const rows = await food.getFoodEntriesForDay(u, TODAY);
+    expect(inDiaryOrder([...rows].reverse()).map((r) => r.id)).toEqual(rows.map((r) => r.id));
+  });
+
+  test('a food added after a reorder goes last; a delete and its Undo keep the place', async () => {
+    const u = freshUser();
+    const [rice] = await threeFoods(u);
+    await put(u, ['beef', 'rice', 'eggs']);
+    nowSpy.mockReturnValue(NOW + 60000);
+    await food.logFoodEntry(u, item('oats', { eatenAt: at(1) }));
+    expect(await names(u)).toEqual(['beef', 'rice', 'eggs', 'oats']);
+    await food.deleteFoodEntries(u, [rice]);
+    await food.restoreFoodEntries(u, [rice]);
+    expect(await names(u)).toEqual(['beef', 'rice', 'eggs', 'oats']);
+  });
+
+  test('a cloud without the column loses nothing: a pulled row keeps this phone\'s place, and a new one is placed by when it was logged', async () => {
+    const u = freshUser();
+    await threeFoods(u);
+    await put(u, ['beef', 'rice', 'eggs']);
+    const pushMs = NOW + 3600000; // one push: every row comes back with the same moment
+    for (const r of await food.getFoodEntriesForDay(u, TODAY)) {
+      // eslint-disable-next-line no-await-in-loop
+      await food.applyFoodEntryFromCloud(u, { ...cloudEntry(u, r.id, { day: TODAY, pushMs }), food_ref: r.food_ref, quantity_g: 50 });
+    }
+    expect(await names(u)).toEqual(['beef', 'rice', 'eggs']);
+    await food.applyFoodEntryFromCloud(u, { ...cloudEntry(u, 'other-phone', { day: TODAY, pushMs }), food_ref: 'off:milk', quantity_g: 50 });
+    expect(await names(u)).toEqual(['beef', 'rice', 'eggs', 'milk']);
+  });
+
+  test('with the column, the order made on one phone is the order on the other', async () => {
+    const u = freshUser();
+    await threeFoods(u);
+    await put(u, ['beef', 'rice', 'eggs']);
+    const sent = (await food.getFoodEntriesForDay(u, TODAY)).map((r) => _foodEntryToCloud(r, u));
+    expect(sent.every((r) => Number.isSafeInteger(r.sort_index))).toBe(true);
+    expect('sort_index' in _foodEntryToCloud({ id: 'old' }, u)).toBe(false);
+    raw.prepare('DELETE FROM food_entries WHERE user_id = ?').run(u); // the other phone
+    for (const r of [...sent].reverse()) {
+      // eslint-disable-next-line no-await-in-loop
+      await food.applyFoodEntryFromCloud(u, { ...cloudEntry(u, r.id, { day: TODAY, pushMs: NOW }), food_ref: r.food_ref, quantity_g: 50, sort_index: r.sort_index });
+    }
+    expect(await names(u)).toEqual(['beef', 'rice', 'eggs']);
   });
 });

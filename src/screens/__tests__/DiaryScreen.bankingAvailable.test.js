@@ -31,6 +31,8 @@
  * focused mounted test in the existing style, not an extraction: no
  * production file is touched.
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+jest.mock('../../lib/food/diaryGrouping', () => ({ ...jest.requireActual('../../lib/food/diaryGrouping'), isDiaryGrouped: () => true }));
 import { create, act } from 'react-test-renderer';
 
 // expo-haptics can't construct its native EventEmitter in the bare test env

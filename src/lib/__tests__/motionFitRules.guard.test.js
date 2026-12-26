@@ -85,6 +85,9 @@ describe('fit rule 4: the JS-thread Animated API is a frozen allowlist', () => {
     'components/PRCelebration.js',
     'components/RestTimer.js',
     'components/Skeleton.js',
+    // The row's content is held in place against the gesture library's own swipe, whose drag is an RN Animated value on
+    // the native driver: only an Animated.View can follow it. No JS-thread animation is started here.
+    'components/SwipeActionsRow.js',
     'components/Toast.js',
     // RE-POINTED (exercise detail merge): the target's "You have hit your target" banner (its Animated user) moved here.
     'components/exercise/TargetSection.js',

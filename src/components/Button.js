@@ -289,10 +289,13 @@ export default function Button({
   // The redesign sets the label in its own role (button 16, action 14 for a
   // compact one) at the role's own text-size cap, and lets it wrap whole
   // instead of cutting a word; the legacy label keeps its size and chrome cap.
+  // A filled button's label keeps the ink made for that fill, whatever `textStyle` says: a caller's page ink on the fill
+  // was invisible in both looks (the saved meal's "Save", 26 Dec 2026). An unfilled button's label may still be recoloured.
+  const ownInk = v === VARIANTS.primary || v === VARIANTS.emphatic || v === VARIANTS.destructive ? { color: v.fg } : null;
   const labelRole = redesign ? designRole(size === 'sm' ? 'action' : 'button', v.fg) : null;
   const labelProps = redesign
-    ? { maxFontSizeMultiplier: labelScaleCap ? Math.min(labelScaleCap, labelRole.maxFontSizeMultiplier) : labelRole.maxFontSizeMultiplier, style: [labelRole.style, styles.redesignLabel, textStyle] }
-    : { maxFontSizeMultiplier: fontScaleCaps.reading, style: [styles.label, { color: v.fg, fontSize: s.font, lineHeight: Math.round(s.font * lineHeight.snug) }, textStyle] };
+    ? { maxFontSizeMultiplier: labelScaleCap ? Math.min(labelScaleCap, labelRole.maxFontSizeMultiplier) : labelRole.maxFontSizeMultiplier, style: [labelRole.style, styles.redesignLabel, textStyle, ownInk] }
+    : { maxFontSizeMultiplier: fontScaleCaps.reading, style: [styles.label, { color: v.fg, fontSize: s.font, lineHeight: Math.round(s.font * lineHeight.snug) }, textStyle, ownInk] };
 
   const content = phase === 'loading' ? (
     <ActivityIndicator color={v.fg} />

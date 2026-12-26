@@ -2089,6 +2089,7 @@ const SYNCED_PREF_PATTERNS = [
   // Nutrition/diary choices the user sets explicitly.
   /^@volyume_meal_labels$/,
   /^@volyume_meals_per_day$/,
+  /^@volyume_diary_group_meals$/,
   // The days tracker sync must never add to (dates only: history imports and
   // kept tracker meals). Needed after a sign-out or on a second phone.
   /^@volyume_food_import_days_/,

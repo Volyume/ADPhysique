@@ -3,20 +3,19 @@
  * level-up 2026-10-16.
  *
  * What this suite pins, and why each pin is written to fail:
- *  - R4: the meal card is the house Card; the usual, "Yesterday's <meal>"
- *    and suggestion chips are the house Chip, role "button" (each performs
- *    an action), at a 48 dp minimum height (the hand-rolled chips were about
- *    26 dp); "Add food" is the house Button in its ink variant with the
- *    search glyph.
- *  - R2: no chip glyph is amber.
+ *  - R4: the meal card is the house Card; the usual, "Copy yesterday's <meal>"
+ *    and suggestion lines are full-width, role "button" (each performs an
+ *    action), at a 48 dp minimum height; "Add food" is the house Button.
  *  - R16: the meal name is a header.
- *  - R15: the subtotal reads "420 kcal · 32 g protein" (not "420 kcal -
- *    32g P"), and the per-meal confirm reads "Mark as eaten", the banner's
+ *  - R2: no line glyph is amber.
+ *  - R15: the header reads "420 kcal" with the macros under the name, and the per-meal confirm reads "Mark as eaten", the banner's
  *    own words.
  *  - R3: the two standing lines ("Your usual foods are below..." and "A meal
- *    that fits what's left of your day...") are gone; the chip's hint still
+ *    that fits what's left of your day...") are gone; the line's hint still
  *    says how to change the portion first.
  */
+import fs from 'fs';
+import path from 'path';
 import { create } from 'react-test-renderer';
 
 jest.mock('react-native-gesture-handler/Swipeable', () => {
@@ -29,9 +28,10 @@ jest.mock('../../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn
 
 import MealSection from '../MealSection';
 import Card from '../../Card';
-import Chip from '../../Chip';
+import SwipeActionsRow from '../../SwipeActionsRow';
 import Button, { buttonDrawnHeight } from '../../Button';
 import PressableCard from '../../PressableCard';
+import Icon from '../../Icon';
 import { colors, fontSize } from '../../../styles/theme';
 import { touchTarget } from '../../../styles/layout';
 
@@ -52,6 +52,9 @@ function instanceText(inst) {
   return (inst.children ?? []).map(instanceText).join('');
 }
 
+const lineOf = (tree, label) => tree.root.findAllByType(PressableCard).filter((n) => (label instanceof RegExp
+  ? label.test(n.props.accessibilityLabel) : n.props.accessibilityLabel === label));
+
 function render(props = {}) {
   return create(
     <MealSection slot={SLOT} entries={[]} onAdd={() => {}} onEdit={() => {}} onDelete={() => {}} {...props} />,
@@ -59,40 +62,43 @@ function render(props = {}) {
 }
 
 describe('the card, the chips and the add button are house parts', () => {
-  // RE-WRITTEN (LOC-865 piece 8, F-265): a meal is a compact row of the approved Diary, not a grey card. The
-  // guard's rule (one meal is one house-built unit, nothing hand-rolled around it) now reads: no Card per meal.
-  test('the meal is a compact row, not a Card', () => {
-    const tree = render();
-    expect(tree.root.findAllByType(Card)).toHaveLength(0);
+  // RE-ANCHORED (founder ruling, 26 Dec 2026: "it's just data dumped in a box"): each meal is its own Card, and every line in it
+  // carries the one inset, so the left and right edges are shared.
+  test('the meal is one Card, and every line in it shares one inset', () => {
+    const tree = render({ entries: [{ id: 'a', _name: 'Oats', kcal: 300, protein_g: 20, carbs_g: 30, fat_g: 4, quantity_g: 80, food_ref: 'off:1', meal_slot: 'meal_1' }] });
+    expect(tree.root.findAllByType(Card)).toHaveLength(1);
+    expect(tree.root.findByType(Card).props.padding).toBe('none');
+    const padded = tree.root.findAll((n) => typeof n.type === 'string' && flattenStyle(n.props.style).paddingHorizontal > 0);
+    // The header, the food and the last line.
+    expect(padded.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(padded.map((n) => flattenStyle(n.props.style).paddingHorizontal)).size).toBe(1);
   });
 
-  test('every chip is the house Chip, role "button", at a 48 dp minimum, with an ink glyph', () => {
-    const empties = [
-      render({ usuals: [oats], onLogUsual: () => {}, onEditUsual: () => {} }),
-      render({ yesterdayCopy: { label: "Yesterday's Breakfast", count: 2 }, onCopyYesterday: () => {} }),
-      render({ mealSuggestion: { id: 'm1', name: 'Greek yoghurt bowl' }, onLogMealSuggestion: () => {} }),
-    ];
-    empties.forEach((tree) => {
-      const chips = tree.root.findAllByType(Chip);
-      expect(chips).toHaveLength(1);
-      const chip = chips[0];
-      expect(chip.props.accessibilityRole).toBe('button');
-      const pressable = chip.findByType(PressableCard);
-      expect(flattenStyle(pressable.props.style).minHeight).toBeGreaterThanOrEqual(touchTarget.minimum);
-      const glyph = chip.findAll((n) => n.type === 'Ionicons')[0];
+  test('every one-tap offer is a full-width line, role "button", at least the touch height', () => {
+    [
+      [render({ usuals: [oats], onLogUsual: () => {}, onEditUsual: () => {} }), 'Log Porridge oats, 60 grams'],
+      [render({ yesterdayCopy: { label: "Yesterday's Breakfast", count: 2 }, onCopyYesterday: () => {} }), "Yesterday's Breakfast, copy 2 foods into Breakfast"],
+      [render({ mealSuggestion: { id: 'm1', name: 'Greek yoghurt bowl' }, onLogMealSuggestion: () => {} }), 'Add Greek yoghurt bowl to Breakfast'],
+    ].forEach(([tree, label]) => {
+      const lines = lineOf(tree, label);
+      expect(lines).toHaveLength(1);
+      expect(lines[0].props.accessibilityRole).toBe('button');
+      const glyph = lines[0].findByType(Icon);
+      expect(glyph.props.color).toBeTruthy();
       expect(glyph.props.color).not.toBe(colors.primary);
+      expect(flattenStyle(lines[0].props.style).minHeight).toBeGreaterThanOrEqual(touchTarget.minimum);
     });
   });
 
-  test('the suggestion chip logs the suggestion, and the usual chip still holds to edit', () => {
+  test('the suggestion line logs the suggestion, and the usual line still holds to edit', () => {
     const onLogMealSuggestion = jest.fn();
     const suggestion = { id: 'm1', name: 'Greek yoghurt bowl' };
     const s = render({ mealSuggestion: suggestion, onLogMealSuggestion });
-    s.root.findByType(Chip).props.onPress();
+    lineOf(s, 'Add Greek yoghurt bowl to Breakfast')[0].props.onPress();
     expect(onLogMealSuggestion).toHaveBeenCalledWith(suggestion);
     const onEditUsual = jest.fn();
     const u = render({ usuals: [oats], onLogUsual: () => {}, onEditUsual });
-    u.root.findByType(Chip).props.onLongPress();
+    lineOf(u, 'Log Porridge oats, 60 grams')[0].props.onLongPress();
     expect(onEditUsual).toHaveBeenCalledWith(oats);
   });
 
@@ -133,11 +139,48 @@ describe('headings and copy', () => {
     expect(headers.map(instanceText)).toEqual(['Breakfast']);
   });
 
-  test('the subtotal reads "420 kcal · 32 g protein"', () => {
-    const tree = render({ entries });
-    const subtotal = tree.root.findAll((n) => typeof n.type === 'string' && /Text/.test(n.type)
-      && instanceText(n) === '420\u00a0kcal · 32\u00a0g\u00a0protein'); // figure, unit and word joined by U+00A0 (design audit 2026-12-19, #19)
-    expect(subtotal.length).toBeGreaterThan(0);
+  // RE-ANCHORED (founder ruling, 26 Dec 2026): the energy is alone on the right in the name's own role; the macros are one line under it.
+  test('the header reads "420 kcal" and "P 32 g · C 40 g · F 8 g"; withheld, neither is drawn or said', () => {
+    const drawn = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && /Text/.test(n.type)).map(instanceText).map((x) => x.replace(/\u00a0/g, ' '));
+    const said = (tree) => tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string').map((n) => n.props.accessibilityLabel).join(' | ');
+    const shown = render({ entries });
+    expect(drawn(shown)).toEqual(expect.arrayContaining(['420 kcal', 'P 32 g · C 40 g · F 8 g']));
+    expect(said(shown)).toContain('40 grams of carbs, 8 grams of fat');
+    const withheld = render({ entries, figuresWithheld: true });
+    expect(drawn(withheld).join(' | ')).not.toMatch(/kcal|[PCF] \d/);
+    expect(said(withheld)).not.toMatch(/calorie|carbs|protein|\bfat\b/);
+  });
+
+  // Founder, 26 Dec 2026: "There is also no way to delete a meal. I want the same swipe functions we have for deleting sets".
+  test('a meal with food can be deleted from its name: the swipe, and the same action for a screen reader', () => {
+    const onDeleteMeal = jest.fn();
+    const tree = render({ entries, onDeleteMeal });
+    const row = tree.root.findAllByType(SwipeActionsRow)[0];
+    expect(row.props.enabled).toBe(true);
+    expect(row.props.actions.map((a) => [a.label, a.shortLabel])).toEqual([['Delete all foods in Breakfast', 'Delete']]);
+    const name = tree.root.findAll((n) => typeof n.type === 'string' && n.props?.accessibilityRole === 'header')[0];
+    expect(name.props.accessibilityActions).toEqual([{ name: 'deleteMeal', label: 'Delete all foods in Breakfast' }]);
+    name.props.onAccessibilityAction({ nativeEvent: { actionName: 'deleteMeal' } });
+    expect(onDeleteMeal).toHaveBeenCalledTimes(1);
+    // Never on an empty meal, while selecting, or read-only.
+    expect(render({ onDeleteMeal }).root.findAllByType(SwipeActionsRow)[0].props.actions).toEqual([]);
+    for (const off of [{ selectionMode: true, selectedIds: new Set() }, { readOnly: true }]) {
+      const t = render({ entries, onDeleteMeal, ...off });
+      t.root.findAllByType(SwipeActionsRow).forEach((r) => expect(r.props.enabled).toBe(false));
+      expect(t.root.findAll((n) => typeof n.type === 'string' && n.props?.accessibilityRole === 'header')[0].props.accessibilityActions).toBeUndefined();
+    }
+  });
+
+  test('a food row swipes in the shared swipe row, at least the touch height, with nothing animating around it', () => {
+    const onDelete = jest.fn();
+    const tree = render({ entries, onDelete });
+    const row = tree.root.findAllByType(SwipeActionsRow)[1];
+    row.props.actions[0].onPress();
+    expect(onDelete.mock.calls[0][0].id).toBe('a');
+    const oatsRow = lineOf(tree, /^Oats/);
+    expect(flattenStyle(oatsRow[0].props.style).minHeight).toBeGreaterThanOrEqual(touchTarget.minimum);
+    const src = fs.readFileSync(path.join(__dirname, '..', 'MealSection.js'), 'utf8');
+    expect(src).not.toMatch(/AnimatedRow|LinearTransition|entering=/);
   });
 
   test('the per-meal confirm reads "Mark as eaten"', () => {
@@ -148,12 +191,12 @@ describe('headings and copy', () => {
     expect(txt).not.toContain('"Mark eaten"');
   });
 
-  test('no standing explanation sits over the chips (R3); the hint is on the chip', () => {
+  test('no standing explanation sits over the chips (R3); the hint is on the line', () => {
     const usual = render({ usuals: [oats], onLogUsual: () => {} });
     const suggestion = render({ mealSuggestion: { id: 'm1', name: 'Bowl' }, onLogMealSuggestion: () => {} });
     const both = JSON.stringify(usual.toJSON()) + JSON.stringify(suggestion.toJSON());
     expect(both).not.toContain('Your usual foods are below');
     expect(both).not.toContain("A meal that fits what's left of your day");
-    expect(usual.root.findByType(Chip).props.accessibilityHint).toBe('Hold to change the portion first');
+    expect(lineOf(usual, 'Log Porridge oats, 60 grams')[0].props.accessibilityHint).toBe('Hold to change the portion first');
   });
 });

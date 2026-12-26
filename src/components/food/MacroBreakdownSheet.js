@@ -10,6 +10,7 @@ import Button from '../Button';
 import { mealSlotLabel, slotOrder } from '../../lib/food/mealSlots';
 import { TRACKER_LABEL, trackerOfRef } from '../../lib/food/trackerSync/sources';
 import { plural } from '../../lib/displayFormat';
+import useDiaryGrouping from '../../hooks/useDiaryGrouping';
 import useHideNumbers from '../../hooks/useHideNumbers';
 import { HIDE_NUMBERS_COPY } from '../../lib/hideNumbers';
 
@@ -134,7 +135,10 @@ export default function MacroBreakdownSheet({ visible, entries, dateLabel, onClo
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
   const live = buildLiveStyles(t);
-  const { rows, total } = mealBreakdown(entries);
+  const { rows: allRows, total } = mealBreakdown(entries);
+  // The diary as one list has no meals to split by: what each tracker sent and the day's total stay.
+  const { grouped } = useDiaryGrouping();
+  const rows = grouped ? allRows : allRows.filter((r) => r.key.startsWith('sync:'));
   // The day's calories-only tracker, if it has one (the rollup's calories_only_ref).
   const noMacrosFrom = TRACKER_LABEL[trackerOfRef(noMacrosRef)] ?? null;
   const noMacros = (r) => !r.protein && !r.carbs && !r.fat;
@@ -143,9 +147,9 @@ export default function MacroBreakdownSheet({ visible, entries, dateLabel, onClo
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} scroll accessibilityLabel="Macro breakdown by meal">
+    <BottomSheet visible={visible} onClose={onClose} scroll accessibilityLabel={grouped ? 'Macro breakdown by meal' : 'Macro breakdown'}>
       <View style={styles.header}>
-        <Text accessibilityRole="header" style={[styles.title, live.title]}>By meal</Text>
+        <Text accessibilityRole="header" style={[styles.title, live.title]}>{grouped ? 'By meal' : 'Breakdown'}</Text>
         {dateLabel ? <Text style={[styles.subtitle, live.subtitle]}>{dateLabel}</Text> : null}
       </View>
 
@@ -155,7 +159,7 @@ export default function MacroBreakdownSheet({ visible, entries, dateLabel, onClo
         </Text>
       ) : null}
 
-      {rows.length === 0 ? (
+      {allRows.length === 0 ? (
         <Text style={[styles.empty, live.empty]}>Nothing logged yet. Your macro breakdown will appear here.</Text>
       ) : (
         <View>

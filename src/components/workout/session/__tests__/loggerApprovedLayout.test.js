@@ -29,6 +29,16 @@ jest.mock('../../../../hooks/useTheme', () => ({
   default: () => require('../../../../styles/theme').resolveTheme({ redesign: true, theme: 'dark' }),
 }));
 const mockState = { accessibility: { reduceMotion: true } };
+let mockGuideUnopened = false;
+let mockThumbUrl = null;
+jest.mock('../../../../lib/exerciseThumbs', () => ({
+  ...jest.requireActual('../../../../lib/exerciseThumbs'),
+  useThumbUrl: () => mockThumbUrl,
+}));
+jest.mock('../../../../lib/exerciseLoops', () => ({
+  ...jest.requireActual('../../../../lib/exerciseLoops'),
+  useGuideMarker: () => mockGuideUnopened,
+}));
 jest.mock('../../../../store/useAppStore', () => {
   const useAppStore = (selector) => selector(mockState);
   useAppStore.getState = () => mockState;
@@ -280,6 +290,49 @@ describe('ExerciseHeader: name, prescription, the four-cell toolbar, the two fig
       act(() => cell.props.onPress());
       expect(p[ORDER[i][2]]).toHaveBeenCalledTimes(1);
     });
+  });
+
+  // founder verdict 26 Dec 2026: the unseen guide is marked by a dot, not an outline
+  test('an unopened Guide shows one amber dot and no outline; opened, the cell is drawn like its neighbours', () => {
+    const { resolveTheme, redesignTokens } = require('../../../../styles/theme');
+    const t = resolveTheme({ redesign: true, theme: 'dark' });
+    const accents = [redesignTokens.color.amber, redesignTokens.color.amberGraphic, t.colors.marker, t.colors.primary];
+    const guideExercise = { id: 'c1', name: 'My machine', isCustom: 1 };
+    const draw = (unopened) => {
+      mockGuideUnopened = unopened;
+      try {
+        const tree = render(<ExerciseHeader {...base()} guideExercise={guideExercise} />);
+        const guide = byId(tree, 'volyume-tool-guide');
+        const under = [guide, ...guide.findAll((n) => typeof n.type === 'string')];
+        under.forEach((n) => expect(accents).not.toContain(flat(n.props.style).borderColor));
+        return { tree, guide };
+      } finally { mockGuideUnopened = false; }
+    };
+    const unseen = draw(true);
+    const seen = draw(false);
+    const mark = byId(unseen.tree, 'volyume-tool-guide-marker');
+    const dots = mark.findAll((n) => typeof n.type === 'string' && flat(n.props.style).backgroundColor === redesignTokens.color.amber);
+    expect(dots).toHaveLength(1);
+    expect(flat(dots[0].props.style)).toMatchObject({ width: 8, height: 8 });
+    expect(flat(mark.props.style)).toMatchObject({ position: 'absolute', width: 12, height: 12 });
+    expect(byId(seen.tree, 'volyume-tool-guide-marker')).toBeUndefined();
+    expect(flat(unseen.guide.props.style)).toEqual(flat(seen.guide.props.style));
+    expect(flat(seen.guide.props.style)).toEqual(flat(byId(seen.tree, 'volyume-tool-history').props.style));
+    expect(unseen.guide.props.accessibilityLabel).toBe('Guide for this exercise. Not opened yet');
+    expect(seen.guide.props.accessibilityLabel).toBe('Guide for this exercise');
+  });
+
+  test('the dot sits on the corner of whichever face is drawn: the still (4 dp higher) or the glyph', () => {
+    const top = (url) => {
+      mockGuideUnopened = true;
+      mockThumbUrl = url;
+      try {
+        const tree = render(<ExerciseHeader {...base()} guideExercise={{ id: 'a', name: 'Barbell Bench Press' }} />);
+        return flat(byId(tree, 'volyume-tool-guide-marker').props.style).top;
+      } finally { mockGuideUnopened = false; mockThumbUrl = null; }
+    };
+    expect(top('file:///still.png')).toBe(-8);
+    expect(top(null)).toBe(-4);
   });
 
   test('History and Records are always there, whatever the strip holds', () => {

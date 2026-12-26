@@ -143,3 +143,50 @@ describe('DragReorderList render contract', () => {
     expect(handles).toHaveLength(0);
   });
 });
+
+// Founder ruling 26 Dec 2026: reordering the diary is one gesture. The recogniser itself is only proven on a device; what
+// the list makes of its callbacks is run here.
+describe('whole-row mode: a hold that moves is a drag, a hold let go is a hold', () => {
+  const { Gesture } = require('react-native-gesture-handler');
+  const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const mountWith = (props) => {
+    const pans = [];
+    const spy = jest.spyOn(Gesture, 'Pan').mockImplementation(() => {
+      const on = {};
+      const pan = new Proxy(on, { get: (o, k) => (k in o && !/^on/.test(String(k)) ? o[k] : (arg) => { if (/^on/.test(String(k))) o[`run_${String(k)}`] = arg; return pan; }) });
+      pans.push(on);
+      return pan;
+    });
+    let tree;
+    act(() => {
+      tree = create(<DragReorderList items={items} keyExtractor={(i) => i.id} wholeRow renderRow={({ item }) => <Text>{item.id}</Text>} {...props} />);
+    });
+    spy.mockRestore();
+    act(() => {
+      tree.root.findAll((n) => typeof n.type === 'string' && typeof n.props.onLayout === 'function')
+        .forEach((n, i) => n.props.onLayout({ nativeEvent: { layout: { x: 0, y: i * 56, width: 300, height: 56 } } }));
+    });
+    return { tree, pans };
+  };
+  const drive = (pan, moves) => {
+    act(() => { pan.run_onStart({}); });
+    moves.forEach((y) => act(() => { pan.run_onUpdate({ translationX: 0, translationY: y, absoluteY: 300 + y }); }));
+    act(() => { pan.run_onEnd({}, true); pan.run_onFinalize({}, true); });
+  };
+
+  test('let go where it was held: onHold with that row, and no reorder', () => {
+    const onHold = jest.fn(); const onReorder = jest.fn();
+    const { pans } = mountWith({ onHold, onReorder });
+    drive(pans[2], [3, -4]);
+    expect(onHold).toHaveBeenCalledWith(items[2]);
+    expect(onReorder).not.toHaveBeenCalled();
+  });
+
+  test('moved up past both rows: a reorder to the top, and no hold', () => {
+    const onHold = jest.fn(); const onReorder = jest.fn();
+    const { pans } = mountWith({ onHold, onReorder });
+    drive(pans[2], [-60, -130]);
+    expect(onHold).not.toHaveBeenCalled();
+    expect(onReorder.mock.calls.map(([l]) => l.map((i) => i.id))).toEqual([['c', 'a', 'b']]);
+  });
+});

@@ -1,3 +1,5 @@
+// 2026-12-26 (diary order): food_entries.sort_index was appended (a nullable column), so every offset from the head
+// below moved by one again (the same mechanical +1 re-anchor).
 // 2026-12-22 (tracker sync): one migration (three new local tables, inert against these fixtures) was appended, so every
 // last-N window and user_version offset below moved by one again (the same mechanical +1 re-anchor).
 /**
@@ -92,12 +94,13 @@ function preMigrationDb() {
   raw.prepare('INSERT INTO user_body_profile (id, user_id, sex, updated_at) VALUES (?, ?, ?, ?)').run('bp-old', 'u-old', 'male', 111);
   // The lift targets step, two after this one, ALTERs and stamps this table.
   raw.exec('CREATE TABLE exercise_goals (id TEXT PRIMARY KEY, created_at INTEGER, achieved_at INTEGER)');
+  raw.exec('CREATE TABLE food_entries (id TEXT PRIMARY KEY)'); // the sort_index step ALTERs this table
   return raw;
 }
 
 // The records-resets step is followed by two later steps (the tracker sync
 // tables, then lift targets), so a database one step before it is three back.
-const BEFORE_RECORDS_RESETS = CURRENT_SCHEMA_VERSION - 4;
+const BEFORE_RECORDS_RESETS = CURRENT_SCHEMA_VERSION - 5;
 
 describe('the local migration', () => {
   test('a fresh install has user_body_profile.records_resets as a nullable TEXT column', async () => {

@@ -36,14 +36,13 @@ describe('one side margin', () => {
   });
 });
 
-describe('date pager and Day tools', () => {
-  // LOC-1198 (R138): the approved Diary frame has no Day tools row; the sheet opens from a hold on the date.
-  // RE-POINTED (kit pass on the tab roots, operability review fault 1): the hold on the date stays, and a visible "Day tools"
-  // link (the sheet's own title) now sits under the pager, so copy-a-day and saved meals are no longer hold-only.
-  test('the pager holds no tools glyph and the list holds no Day tools row; the date opens the tools on a hold and a visible link', () => {
+describe('date pager', () => {
+  // RE-ANCHORED (founder ruling, 26 Dec 2026: "Day tools looks pointless"): the Day tools link and sheet are gone. The hold on the
+  // date opens the one thing it still held that has no other door, copying from an earlier day.
+  test('the pager holds no tools glyph, nothing says Day tools, and the hold on the date opens Copy from another day', () => {
     expect(DIARY).not.toMatch(/dayTools\b/);
-    expect(DIARY).toMatch(/<SectionLink\s+label="Day tools"/);
-    expect(DIARY).toMatch(/onLongPress=\{openDiaryActions\}/);
+    expect(DIARY).not.toMatch(/"Day tools"|DayToolsSheet|MealsSheet/);
+    expect(DIARY).toMatch(/onLongPress=\{openCopyPicker\}/);
   });
   test('Trends, the first row of the list, draws no rule above it', () => {
     // RE-POINTED (design audit 2026-12-19, #16): Trends is a row inside the Plan panel, after Meal builder.

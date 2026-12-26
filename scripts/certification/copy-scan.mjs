@@ -92,13 +92,12 @@
  *   - Dormant billing (excluded from ALL main-scope counts; scanned
  *     separately in its own bucket so the lead can confirm unregistered):
  *     src/lib/payments/**, proGate.js (the flag module itself, not copy),
- *     plus the CLAUDE.md-named dormant screens/component (see
- *     DORMANT_FILES below) AND four components/modules NOT named in
- *     CLAUDE.md but traced (grep, importer-by-importer) to have no
- *     consumer other than those dormant surfaces: CancelReasonSheet.js,
- *     TierComparisonStrip.js, PostLapseSheet.js, food/TodaysPlateTeaser.js,
+ *     plus the dormant billing files still on disk (the billing screens
+ *     and components were deleted on the founder's instruction, 26 Dec 2026; see
+ *     DORMANT_FILES below) AND one module NOT named in CLAUDE.md but
+ *     traced (grep, importer-by-importer) to have no live consumer:
  *     src/lib/differentialPaywall.js -- see DORMANT_FILES for the full
- *     trace per file. (notifications/scheduler.js's cascade-gate copy is
+ *     trace. (notifications/scheduler.js's cascade-gate copy is
  *     SIMILARLY dead -- its only caller is the dormant payments/cascade.js
  *     -- but the file as a whole is very much live, so it stays in the
  *     main scan with the three findings individually annotated instead of
@@ -204,7 +203,7 @@ const SCOPE_FILES = [
   'nextBlockPreview.js', 'interBlock.js', 'workoutRecordLine.js', 'insightsEngine.js',
   'plateauSurfacing.js', 'tonnageMilestone.js', 'warmupRamp.js', 'restSuggest.js',
   'formTips.js', 'strengthStandards.js', 'algorithms.js',
-  'storeName.js', 'storeReview.js',
+  'storeReview.js',
   'trainingRecency.js', 'liftProgress.js', 'streakState.js', 'streak.js',
   'wellbeing.js', 'edPatternDetector.js', 'workoutHelpers.js', 'trialActivation.js',
   'sessionAdjustments.js', 'bodyMetricValidate.js', 'biometricLock.js',
@@ -214,27 +213,7 @@ const SCOPE_FILES = [
 // Dormant billing: scanned SEPARATELY (own bucket in the JSON/report),
 // excluded from the main category-3 counts per the brief.
 const DORMANT_FILES = [
-  // Named in CLAUDE.md directly.
-  'src/screens/ProUpgradeScreen.js',
-  'src/screens/CascadeGateScreen.js',
-  'src/screens/SubscriptionScreen.js',
-  'src/screens/SubscriptionPolicyScreen.js',
-  'src/screens/paywallExcerpts.js',
-  'src/components/ProGate.js',
-  // NOT named in CLAUDE.md, but traced (grep across all of src/ for each
-  // component name, importer-by-importer) to have NO consumer other than
-  // the dormant screens/component above -- so they are transitively
-  // dormant too and belong in the same bucket, not the main scan:
-  //   CancelReasonSheet, TierComparisonStrip -> only used by
-  //     SubscriptionScreen.js / ProUpgradeScreen.js (both dormant, above)
-  //   TodaysPlateTeaser -> only used by ProGate.js (dormant, above)
-  //   PostLapseSheet -> renders from shouldShowPostLapseSheet()
-  //     (src/lib/payments/winbackState.js, itself dormant) and has no
-  //     caller anywhere in src/screens or App.js
-  'src/components/CancelReasonSheet.js',
-  'src/components/TierComparisonStrip.js',
-  'src/components/PostLapseSheet.js',
-  'src/components/food/TodaysPlateTeaser.js',
+  // The billing screens, ProGate and their components were deleted on the founder's instruction, 26 Dec 2026.
   //   differentialPaywall.js -> its ONLY caller (weeklyCoach.js) reads
   //   `const differential_output = FULL_ACCESS_FOR_ALL ? { shown: false }
   //   : detectDifferentialTrigger(...)` -- FULL_ACCESS_FOR_ALL is the

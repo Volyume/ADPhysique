@@ -60,7 +60,9 @@ import SectionHeader from '../components/SectionHeader';
 import TextField from '../components/TextField';
 import { useToast } from '../components/Toast';
 import { insertCustomFood, updateCustomFood, getCustomFoodById, logFoodEntries, deleteFoodEntries } from '../lib/food/db';
-import { mealSlotLabel } from '../lib/food/mealSlots';
+import useDiaryGrouping from '../hooks/useDiaryGrouping';
+import { addedMessage, toMeal } from '../lib/food/diaryGrouping';
+import { amountWords } from '../lib/food/recipeWeight';
 import { queueContribution, getConsent, markScanChainCompleted } from '../lib/food/writeback';
 import { checkFoodSanity } from '../lib/food/sanityChecks';
 import { fieldNeedsCheck } from '../lib/food/ocrParser';
@@ -92,6 +94,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
   const { user } = useAppStore(useShallow((s) => ({ user: s.user })));
   const userId = user?.id;
   const toast = useToast();
+  const { mealName } = useDiaryGrouping(); // null while the diary is one list
   const t = useTheme();
   const side = usePageSide();
 
@@ -435,8 +438,8 @@ export default function AddCustomFoodScreen({ navigation, route }) {
       { entryDate, mealSlot, foodRef: `custom:${id}`, quantityG: qty, ...scaleMacros(f, qty) },
     ];
     const ids = await logFoodEntries(userId, rows);
-    const where = mealSlotLabel(mealSlot);
-    const text = rows.length === 1 ? `${f.name} added to ${where}.` : `${rows.length} foods added to ${where}.`;
+    const text = addedMessage(rows.length === 1 ? f.name : `${rows.length} foods`, mealName(mealSlot),
+      rows.length === 1 ? amountWords(f, qty) : null);
     return { text, ids };
   }
 
@@ -472,7 +475,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
     } catch (e) {
       logError('AddCustomFood.retryAdd', e);
       toast.show(
-        `${savedFood.food.name} is saved, but it was not added to ${mealSlotLabel(mealSlot)}. Try again in a moment.`,
+        `${savedFood.food.name} is saved, but it was not added${toMeal(mealName(mealSlot))}. Try again in a moment.`,
         { variant: 'error', duration: 6000 },
       );
     } finally {
@@ -672,7 +675,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
           logError('AddCustomFood.logAfterSave', e, { scanned: !!prefillBarcode });
           setSavedFood({ id: customId, food, qty });
           toast.show(
-            `${food.name} was saved, but it was not added to ${mealSlotLabel(mealSlot)}. You can add it from search.`,
+            `${food.name} was saved, but it was not added${toMeal(mealName(mealSlot))}. You can add it from search.`,
             { variant: 'error', duration: 6000 },
           );
           return;

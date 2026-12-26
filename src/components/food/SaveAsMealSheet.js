@@ -1,5 +1,5 @@
 /**
- * SaveAsMealSheet: "Save as meal" for the Diary's selected entries, moved
+ * SaveAsMealSheet: "Save as meal" for the Diary's selected foods, moved
  * out of DiaryScreen.js as a named component (D230 R4, 4.7) with the same
  * behaviour: the caller captured the items before this opened, the name is
  * typed here, Save is disabled until there is one. The title is a heading
@@ -15,10 +15,10 @@ import { colors, spacing, radius, type, fontSize } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { plural } from '../../lib/displayFormat';
 
-// "{n} entries saved together. Give the meal a name."
+// "{n} foods saved together. Give the meal a name."
 export function saveMealHint(count) {
   const n = Number(count) || 0;
-  return `${n} ${plural(n, 'entry', 'entries')} saved together. Give the meal a name.`;
+  return `${n} ${plural(n, 'food')} saved together. Give the meal a name.`;
 }
 
 export default function SaveAsMealSheet({
@@ -55,8 +55,6 @@ export default function SaveAsMealSheet({
           variant="secondary"
           size="sm"
           fullWidth={false}
-          style={styles.btn}
-          textStyle={[styles.btnText, live.btnText]}
           onPress={onClose}
           disabled={busy}
           accessibilityLabel="Cancel"
@@ -65,8 +63,6 @@ export default function SaveAsMealSheet({
           title="Save"
           size="sm"
           fullWidth={false}
-          style={styles.btn}
-          textStyle={[styles.btnTextPrimary, live.btnTextPrimary]}
           onPress={onSave}
           disabled={!canSave}
           disabledReason={!name.trim() && !busy ? 'Add a name to save' : undefined}
@@ -95,11 +91,8 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row', justifyContent: 'flex-end',
-    marginTop: spacing.md, gap: spacing.sm,
+    marginTop: spacing.md, marginHorizontal: spacing.sm, gap: spacing.sm,
   },
-  btn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.md },
-  btnText: { ...type.body, color: colors.textPrimary },
-  btnTextPrimary: { ...type.label, color: colors.textPrimary },
 });
 
 // The tree's frozen-plus-live pattern: colour- and type-bearing keys only.
@@ -107,7 +100,5 @@ function buildLiveStyles(t) {
   return {
     hint: { ...t.type.bodySm, color: t.colors.textMuted },
     input: { fontSize: t.fontSize.md },
-    btnText: { ...t.type.body, color: t.colors.textPrimary },
-    btnTextPrimary: { ...t.type.label, color: t.colors.textPrimary },
   };
 }

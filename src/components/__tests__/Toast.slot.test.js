@@ -259,9 +259,9 @@ describe('every screen with docked bottom controls puts a slot directly above th
     expect(src).toMatch(/<View style=\{styles\.camBottom\} pointerEvents="box-none">[\s\S]*?<ToastSlot inline navigation=\{navigation\} \/>[\s\S]*?<CameraActions[\s\S]*?accessibilityLabel: 'Enter barcode number'/); // 2026-12-19 re-pin: the two links are the shared CameraActions pair
   });
 
-  test('the food search: an inline slot sits directly above the plate bar', () => {
+  test('the food search: an inline slot follows the list, above the keyboard', () => {
     const src = strip(read('screens/FoodSearchScreen.js'));
-    expect(src).toMatch(/<ToastSlot inline navigation=\{navigation\} \/>\s*\{!isRecipePick && plate\.length > 0 \? \(\s*<View style=\{\[styles\.plateBar/);
+    expect(src).toMatch(/<ToastSlot inline navigation=\{navigation\} \/>\s*<\/KeyboardAvoid>/);
   });
 
   test('the Morning weight sheet: an inline slot sits directly above Save weight, so a toast from another screen never covers it', () => {
@@ -272,6 +272,10 @@ describe('every screen with docked bottom controls puts a slot directly above th
     const src = strip(read('screens/DiaryScreen.js'));
     expect(src).toMatch(/<View style=\{styles\.selectionDock\} pointerEvents="box-none">\s*<ToastSlot inline navigation=\{navigation\} \/>\s*<View style=\{selectionBarStyle\}>/);
     expect(read('screens/DiaryScreen.js')).toMatch(/selectionDock: \{ position: 'absolute', left: 0, right: 0, bottom: 0 \},\s*selectionBar: \{\s*paddingHorizontal/);
+  });
+
+  test('the diary, not selecting: the slot follows the scroll area, so the toast never lies over the food just added', () => {
+    expect(strip(read('screens/DiaryScreen.js'))).toMatch(/\{selectionMode \? null : <ToastSlot inline navigation=\{navigation\} \/>\}/);
   });
 
   test('the clip camera: an inline slot is the first child of the bottom column that holds the controls', () => {

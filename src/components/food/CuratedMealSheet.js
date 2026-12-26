@@ -20,6 +20,7 @@ import { portionWords, scaleCuratedItems } from '../../lib/food/mealSuggest';
 import { getMealAdditions, filterAdditionsForProfile, ADDITIONS_INTRO, ADDITIONS_FOOTNOTE } from '../../lib/food/mealAdditions';
 import useAppStore from '../../store/useAppStore';
 import { formatGrams } from '../../lib/displayFormat';
+import { addTitle, toMeal } from '../../lib/food/diaryGrouping';
 import useHideNumbers from '../../hooks/useHideNumbers';
 import { shown } from '../../lib/hideNumbers';
 
@@ -48,7 +49,7 @@ const S = redesignTokens.space;
  *   meal       the suggested meal: { id, name, macros: { kcal, protein, carbs, fat }, factor?, kind?, itemsAt? }
  *   logging    true while the meal is being written (disables the button)
  *   energyUnit 'kcal' | 'kj' display unit
- *   mealLabel  the meal it adds to, by the person's own name for it
+ *   mealLabel  the meal it adds to, by its standard name; null while the diary is one list ("Add")
  *   onLog      (factor) => void   add the meal to the diary at the portions chosen here (0.5 to 2)
  *   onSave     () => void   optional: keep it as one of the person's recipes
  *   saving     true while that recipe is being written
@@ -103,10 +104,10 @@ export default function CuratedMealSheet({
   const footer = meal ? (
     <View style={styles.footer}>
       <Button
-        title={`Add to ${mealLabel}`}
+        title={addTitle(mealLabel)}
         onPress={() => onLog?.(factor)}
         loading={logging}
-        accessibilityLabel={`Add ${meal.name} to ${mealLabel}`}
+        accessibilityLabel={`Add ${meal.name}${toMeal(mealLabel)}`}
       />
       {/* Two equal halves under the primary (26 Dec 2026): sized to their words and pushed right, they read as leftovers. */}
       <View style={styles.actions}>
@@ -209,7 +210,8 @@ export default function CuratedMealSheet({
                 <Icon name="leaf" role="inline" color={t.colors.primary} />
                 <SectionHeader title="Optional extras" style={styles.addTitle} />
               </View>
-              <Type role="detail" tone="muted">{ADDITIONS_INTRO}</Type>
+              {/* The heading already says "Optional extras", so the shared sentence is shown without its own opening words. */}
+              <Type role="detail" tone="muted">{ADDITIONS_INTRO.replace(/^Optional extras\.\s*/, '')}</Type>
               <NavGroup>
                 {additions.map((a, i) => (
                   <View key={a.name} style={[styles.addRow, i > 0 && rule]}>

@@ -40,9 +40,11 @@ describe('Eat meal-card polish', () => {
     expect((MEAL_SECTION.match(/title="Add"/g) || []).length).toBe(1);
     expect(MEAL_SECTION).toContain('accessibilityLabel={`Add food to ${slot.label}`}');
     expect(MEAL_SECTION).toContain('style={styles.addFood}');
-    // RE-PINNED (design audit 2026-12-19, #18): the add-food button keeps its no-shrink 48 dp box and now also sits in
-    // the chevron column of the rows above it (the inline glyph's own inset).
-    expect(MEAL_SECTION).toContain('addFood: { flexShrink: 0, minHeight: pv.hit.min, marginRight: Math.round((pv.iconRole.inline * 9) / 24) }');
+    // RE-ANCHORED (founder ruling, 26 Dec 2026): the rows have no chevron column, so "Add" ends on the card's own right edge; a meal
+    // with food has one "Add food" on its last line instead.
+    // RE-ANCHORED (founder ruling 26 Dec 2026, diary rebuild): "Add" fills the header's height, so its label sits level with the meal's name.
+    expect(MEAL_SECTION).toContain("addFood: { flexShrink: 0, alignSelf: 'stretch' }");
+    expect((MEAL_SECTION.match(/title="Add food"/g) || []).length).toBe(1);
     expect(MEAL_SECTION).not.toContain('style={styles.shortcutButton}');
     expect(MEAL_SECTION).not.toContain('accessibilityLabel={`Add saved meal to ${slot.label}`}');
     expect(MEAL_SECTION).not.toContain('accessibilityLabel={`Scan barcode for ${slot.label}`}');
@@ -58,8 +60,9 @@ describe('Eat meal-card polish', () => {
     // RE-POINTED under LOC-399 (P1-07): the hyphen join became the one middle-dot join (joinDot).
     expect(CURATED_MEAL_SHEET).toContain("joinDot('Adds to your diary'");
     // RE-POINTED (22 Dec 2026): the add is the sheet's one primary kit Button, named for the meal it adds to.
-    expect(CURATED_MEAL_SHEET).toContain('title={`Add to ${mealLabel}`}');
-    expect(CURATED_MEAL_SHEET).toContain('accessibilityLabel={`Add ${meal.name} to ${mealLabel}`}');
+    // RE-ANCHORED (founder ruling 26 Dec 2026: flat diary by default, grouping optional): through the one helper, "Add" when no meal is shown.
+    expect(CURATED_MEAL_SHEET).toContain('title={addTitle(mealLabel)}');
+    expect(CURATED_MEAL_SHEET).toContain('accessibilityLabel={`Add ${meal.name}${toMeal(mealLabel)}`}');
     expect(CURATED_MEAL_SHEET).not.toContain('Log meal</Text>');
     expect(CURATED_MEAL_SHEET).not.toContain('accessibilityLabel={`Log ${meal.name}`}');
   });

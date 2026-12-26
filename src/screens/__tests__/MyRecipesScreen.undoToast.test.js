@@ -20,6 +20,8 @@
  * Mocking follows MyRecipesScreen.loadState.test.js (same heavy-mount
  * boundaries), with a shared toast spy and deleteFoodEntry added to the db mock.
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+jest.mock('../../lib/food/diaryGrouping', () => ({ ...jest.requireActual('../../lib/food/diaryGrouping'), isDiaryGrouped: () => true }));
 import { create, act } from 'react-test-renderer';
 
 const mockToastShow = jest.fn();
@@ -141,7 +143,7 @@ describe('MyRecipesScreen recipe log toast (D230 R12)', () => {
 
     expect(applyRecipeToDiary).toHaveBeenCalledWith('u1', 'r1', { mealSlot: 'breakfast', entryDate: '2026-10-16', servings: 1 });
     expect(mockToastShow).toHaveBeenCalledTimes(1);
-    expect(mockToastShow).toHaveBeenCalledWith('Chilli added to Breakfast.', expect.objectContaining({
+    expect(mockToastShow).toHaveBeenCalledWith('Chilli, 1 serving added to Breakfast.', expect.objectContaining({
       variant: 'undo',
       action: expect.objectContaining({ label: 'Undo', onPress: expect.any(Function) }),
     }));

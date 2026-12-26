@@ -211,8 +211,9 @@ describe('searchSettings, the index behind the field', () => {
     ['calorie target', 'NutritionTargets'],
     ['protein target', 'NutritionTargets'],
     ['macros', 'NutritionTargets'],
-    ['meals per day', 'Diary'],
-    ['meal names', 'Diary'],
+    // RE-ANCHORED (founder ruling, 26 Dec 2026: Day tools and its Meals sheet are gone): the count's one control is on Nutrition targets,
+    // and there is no rename control to find.
+    ['meals per day', 'NutritionTargets'],
     ['dark mode', 'SettingsDisplay'],
     ['light mode', 'SettingsDisplay'],
     ['theme', 'SettingsDisplay'],
@@ -223,10 +224,19 @@ describe('searchSettings, the index behind the field', () => {
     expect(first(query)).toBe(route);
   });
 
+  test('"Diary meals per day" is offered only while the diary is grouped by meal', () => {
+    const ids = (grouped) => searchSettings('meals per day', { grouped }).map((e) => e.id);
+    expect(ids(false)).not.toContain('meals-per-day');
+    expect(ids(false)[0]).toBe('group-diary-by-meal');
+    expect(ids(true)[0]).toBe('meals-per-day');
+  });
+
   test('F3-6: pressing a result opens its page (Settings pages through the stack, the Diary through its tab)', () => {
     const { navigateCrossTab } = require('../../navigation/navigateCrossTab');
     for (const [query, label, route] of [
       ['calorie target', 'Nutrition targets', 'NutritionTargets'],
+      // Grouping is off here, so the count is not on the page: the switch that brings it is offered instead (founder ruling 26 Dec 2026).
+      ['meals per day', 'Group diary by meal', 'NutritionTargets'],
     ]) {
       const { tree, navigation } = mount();
       type(tree, query);
@@ -238,7 +248,7 @@ describe('searchSettings, the index behind the field', () => {
     const found = mount();
     type(found.tree, 'dark mode');
     expect(found.tree.root.findAll((n) => typeof n.type === 'string' && n.props?.accessibilityLabel === 'Dark appearance')).toHaveLength(1);
-    for (const [query, label] of [['meals per day', 'Meals per day and meal names'], ['water target', 'Water target']]) {
+    for (const [query, label] of [['water target', 'Water target']]) {
       const { tree, navigation } = mount();
       type(tree, query);
       const row = tree.root.find((n) => n.props?.accessibilityLabel === label && typeof n.props.onPress === 'function');
@@ -247,9 +257,10 @@ describe('searchSettings, the index behind the field', () => {
     }
   });
 
-  test('F3-6: the Diary really holds the two controls the entries point to, and the Diary is a tab', () => {
+  // RE-ANCHORED (founder ruling, 26 Dec 2026): the Meals sheet is gone; the entry points to the control that is left.
+  test('F3-6: each screen really holds the control its entry points to, and the Diary is a tab', () => {
     const diary = read('screens/DiaryScreen.js');
-    expect(diary).toMatch(/onMeals=\{\(\) => \{ setDiaryToolsOpen\(false\); setMealsSheetOpen\(true\)/);
+    expect(read('screens/NutritionTargetsScreen.js')).toMatch(/accessibilityLabel="Diary meals per day"/);
     expect(diary).toMatch(/onEditTarget=\{changeWaterTarget\}/);
     expect(read('navigation/shellTabs.js')).toMatch(/name: 'DiaryTab'/);
   });

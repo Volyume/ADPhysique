@@ -11,6 +11,8 @@
  *  - Item 17: a typed line of several foods shows its offer and no
  *    "No matches" block, with "Add custom food" still reachable.
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+jest.mock('../../lib/food/diaryGrouping', () => ({ ...jest.requireActual('../../lib/food/diaryGrouping'), isDiaryGrouped: () => true }));
 import { create, act } from 'react-test-renderer';
 
 const mockToastShow = jest.fn();
@@ -86,6 +88,7 @@ jest.mock('../../lib/food/db', () => ({
   applyCuratedMealToDiary: jest.fn(),
   upsertSlotRecent: jest.fn(() => Promise.resolve()),
   getSlotRecents: jest.fn(() => Promise.resolve([])),
+  getLastLoggedQuantities: jest.fn(async () => new Map()),
   getSlotRecentQuantities: jest.fn(() => Promise.resolve(new Map())),
   resolveSlotRecentRefs: jest.fn(() => Promise.resolve(new Map())),
   getEntriesForClockWindow: jest.fn(() => Promise.resolve([])),
@@ -108,7 +111,6 @@ jest.mock('../../lib/food/sources/localCache', () => ({
 
 import useAppStore from '../../store/useAppStore';
 import { todayLocalKey } from '../../lib/dayKey';
-import { setMealLabelOverrides } from '../../lib/food/mealSlots';
 import { searchFoods } from '../../lib/food/waterfall';
 import FoodSearchScreen from '../FoodSearchScreen';
 
@@ -161,7 +163,6 @@ function pressable(tree, label) {
 }
 
 
-const mockUndo = () => mockToastShow.mock.calls[mockToastShow.mock.calls.length - 1];
 
 afterEach(async () => {
   await act(async () => { while (mounted.length) mounted.pop().unmount(); });
@@ -170,59 +171,28 @@ afterEach(async () => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockDetailProps = null;
-  setMealLabelOverrides({});
   useAppStore.mockImplementation((selector) => selector(store));
   mockLogFoodEntries.mockResolvedValue(['id1', 'id2']);
   searchFoods.mockImplementation(async (userId, q) => (q === 'eggs' ? [EGG] : q === 'toast' ? [BREAD] : []));
 });
 
-async function plateOneEgg(tree) {
-  await type(tree, 'eggs');
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
-  await flush();
-  await act(async () => { mockRowProps.Egg.onAdd(); });
-  await flush();
-}
-
-describe('item 5: the plate is written with a single add', () => {
-  test('the sheet add writes the plate and the new food in one call with one Undo', async () => {
+// CHANGED BEHAVIOUR (founder ruling 26 Dec 2026): "+" writes at once, so nothing waits and nothing can be lost (item 5's plate is gone).
+describe('item 5: nothing waits to be logged', () => {
+  test('a "+" and then a sheet add are two writes of their own, and leaving asks nothing', async () => {
+    const { logFoodEntry } = require('../../lib/food/db');
     const { tree, nav } = await mount();
-    await plateOneEgg(tree);
+    await type(tree, 'eggs');
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
+    await flush();
+    await act(async () => { await mockRowProps.Egg.onAdd(); });
+    expect(logFoodEntry).toHaveBeenCalledTimes(1);
     await act(async () => { mockRowProps.Egg.onPress(); });
     await flush();
     await act(async () => { await mockDetailProps.onSave({ quantityG: 36, mealSlot: 'breakfast', entryDate: todayLocalKey() }); });
     await flush();
-    expect(mockLogFoodEntries).toHaveBeenCalledTimes(1);
-    const entries = mockLogFoodEntries.mock.calls[0][1];
-    expect(entries).toHaveLength(2);
-    expect(entries.map((e) => e.foodRef)).toEqual(['off:egg', 'off:egg']);
-    const [message, opts] = mockUndo();
-    expect(message).toBe('2 foods added to Meal 1.');
-    await opts.action.onPress();
-    expect(mockDeleteFoodEntries).toHaveBeenCalledWith('u1', ['id1', 'id2']);
-    expect(nav.goBack).toHaveBeenCalledTimes(1);
-  });
-
-  test('with an empty plate the sheet add keeps its single write and says which meal', async () => {
-    const { tree } = await mount();
-    await type(tree, 'eggs');
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
-    await flush();
-    await act(async () => { mockRowProps.Egg.onPress(); });
-    await flush();
-    expect(mockDetailProps).toBeTruthy();
+    expect(logFoodEntry).toHaveBeenCalledTimes(2);
     expect(mockLogFoodEntries).not.toHaveBeenCalled();
-  });
-
-  test('a failed combined write rethrows to the sheet and keeps the plate', async () => {
-    mockLogFoodEntries.mockRejectedValueOnce(new Error('disk'));
-    const { tree, nav } = await mount();
-    await plateOneEgg(tree);
-    await act(async () => { mockRowProps.Egg.onPress(); });
-    await flush();
-    await expect(mockDetailProps.onSave({ quantityG: 36, mealSlot: 'breakfast', entryDate: todayLocalKey() })).rejects.toThrow('disk');
-    expect(nav.goBack).not.toHaveBeenCalled();
-    expect(textsInOrder(tree)).toContain('1 to log');
+    expect(nav.goBack).toHaveBeenCalledTimes(1);
   });
 });
 

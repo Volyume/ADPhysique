@@ -399,7 +399,7 @@ function OpenedBottomSheet({
   // Backdrop tap: call onClose directly, synchronously, the same instant as
   // the old Pressable's onPress — never wait for the library's own close
   // animation to complete first (that would delay any consumer side effect,
-  // e.g. PostLapseSheet's one-time markLapseSheetShown, until after the
+  // e.g. a one-time sheet marking itself as shown, until after the
   // panel finishes sliding away).
   const handleBackdropPress = useCallback(() => {
     closeReportedRef.current = true;

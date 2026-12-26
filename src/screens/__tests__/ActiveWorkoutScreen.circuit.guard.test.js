@@ -83,7 +83,10 @@ describe('EL-11: circuit swap candidates keep the group compatible', () => {
 
 describe('EL-10: no automatic load-step suggestion for a circuit station or ballistic exercise', () => {
   test('every resolveSetPrescription call for the current exercise carries evidenceClass', () => {
-    const calls = SRC.match(/resolveSetPrescription\([^)]*\)/g) || [];
+    // targetFor is the one place the screen calls the resolver; it hands the position on untouched.
+    expect(SRC.match(/resolveSetPrescription\(/g)).toHaveLength(1);
+    expect(SRC).toContain('const rx = resolveSetPrescription(evidence, position);');
+    const calls = SRC.match(/targetFor\([^)]*\)/g) || [];
     // At least the four wired call sites - every one that decides what THIS
     // screen shows for the current exercise's next set carries evidenceClass.
     const withEvidenceClass = calls.filter((c) => c.includes('evidenceClass'));

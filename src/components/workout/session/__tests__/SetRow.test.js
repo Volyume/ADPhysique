@@ -175,28 +175,18 @@ describe('SetRow grid', () => {
     });
   });
 
-  // RE-PINNED (hands-on comparison, 25 Dec 2026: a set not reached yet looked as ready to type into as the live one): the
-  // pending row's fields keep the box's size and corner but take the quiet outline and no fill of their own.
-  test('pending: the fields are the same boxes in the quiet outline, unfilled', () => {
-    const tree = render({ check: 'pending', wells: { weight: 70, reps: 8, state: 'pending' } });
-    ['Set 2 weight', 'Set 2 reps'].forEach((label) => {
-      const box = flat(one(byLabel(tree, label)).props.style);
-      expect(box.borderWidth).toBe(1);
-      expect(box.borderColor).toBe(pv.color.outlineQuiet);
-      expect(box.backgroundColor).toBe('transparent');
-      expect(box.borderRadius).toBe(pv.round.secondary);
-      expect(box.minHeight).toBe(44);
+  // founder ruling 24 Dec 2026: the tick box alone marks the current set
+  test('no row or field carries the accent or an overlay, in any state', () => {
+    ['logged', 'pending', 'next'].forEach((check) => {
+      const tree = render({ check, wells: { weight: 70, reps: 8, state: check }, testIDs: { row: 'r' } });
+      expect(tree.root.findAll((n) => n.props.testID === 'volyume-live-outline')).toHaveLength(0);
+      const row = flat(one(byId(tree, 'r')).props.style);
+      expect(row.borderWidth).toBeUndefined();
+      expect(row.borderColor).toBeUndefined();
+      ['Set 2 weight', 'Set 2 reps'].forEach((label) => {
+        expect(flat(one(byLabel(tree, label)).props.style).borderColor).toBe(pv.color.outline);
+      });
     });
-  });
-
-  test('only the live set carries the amber outline round the whole row, laid over it so nothing moves', () => {
-    const outline = (check) => render({ check, wells: { weight: 70, reps: 8, state: check } }).root
-      .findAll((n) => typeof n.type === 'string' && n.props.testID === 'volyume-live-outline');
-    expect(outline('logged')).toHaveLength(0);
-    expect(outline('pending')).toHaveLength(0);
-    const [live] = outline('next');
-    expect(flat(live.props.style)).toMatchObject({ position: 'absolute', borderColor: pv.color.amberGraphic, borderWidth: 2 });
-    expect(live.props.pointerEvents).toBe('none');
   });
 
   test('numbers that would be a record carry the mark before the tick, in words that say "would"; a logged record is unchanged', () => {
@@ -208,7 +198,7 @@ describe('SetRow grid', () => {
     expect(done.root.findAll((n) => n.props.testID === 'volyume-record-flag').length).toBeGreaterThan(0);
   });
 
-  test.each([['logged'], ['next']])('%s: fields are outlined boxes (1 dp outline colour, secondary radius, paper, 44 dp)', (state) => {
+  test.each([['logged'], ['next'], ['pending']])('%s: fields are outlined boxes (1 dp outline colour, secondary radius, paper, 44 dp)', (state) => {
     const tree = render({ check: state, wells: { weight: 70, reps: 8, state } });
     ['Set 2 weight', 'Set 2 reps'].forEach((label) => {
       const box = flat(one(byLabel(tree, label)).props.style);
@@ -337,9 +327,12 @@ describe('SetRow set states (F-188, F-189)', () => {
     expect(boldTicksIn(one(byId(tree, 'c')))).toHaveLength(0);
   });
 
-  test('next: the row sits on the surface tint; pending has no fill', () => {
+  // founder ruling 24 Dec 2026: the tick box alone marks the current set
+  test('next: the row sits on the surface tint with no border; pending has no fill', () => {
     const next = flat(one(byId(withCheck({ check: 'next' }), 'r')).props.style);
     expect(next.backgroundColor).toBe(pv.color.surface);
+    expect(next.borderColor).toBeUndefined();
+    expect(next.borderWidth).toBeUndefined();
     const pending = flat(one(byId(withCheck({ check: 'pending', wells: { weight: 70, reps: 8, state: 'pending' } }), 'r')).props.style);
     expect(pending.backgroundColor).toBeUndefined();
   });

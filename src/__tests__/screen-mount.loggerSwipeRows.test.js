@@ -561,7 +561,8 @@ describe('round 2: layout and the rest card', () => {
     });
   });
 
-  test('a new demonstration marks the Guide cell: an outline and the label, never a fifth cell', async () => {
+  // founder verdict 26 Dec 2026: the unseen guide is marked by a dot, not an outline
+  test('a new demonstration marks the Guide cell: a dot and the label, never a fifth cell', async () => {
     mockNewLoop = true;
     try {
       await withScreen(baseState(0, 3), async (tree) => {

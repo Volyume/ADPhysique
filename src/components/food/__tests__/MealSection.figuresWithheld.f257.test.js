@@ -36,15 +36,28 @@ const labels = (r) => r.root.findAll((n) => typeof n.props.accessibilityLabel ==
 test('control: the subtotal and each food figure show', () => {
   const r = render({});
   expect(allText(r)).toMatch(/357 kcal/);
-  expect(allText(r)).toMatch(/227 kcal/);
+  expect(allText(r)).toMatch(/P 15 g · C 46 g · F 12 g/);
+  // RE-ANCHORED (founder ruling 26 Dec 2026, diary rebuild): a food's figure is the number alone.
+  expect(allText(r)).toMatch(/\| 227 \|/);
   expect(labels(r)).toMatch(/227 calories/);
+});
+
+test('"Hide numbers" on: the same, with nothing passed in', () => {
+  const useAppStore = require('../../../store/useAppStore').default;
+  const before = useAppStore.getState().userProfile;
+  act(() => { useAppStore.setState({ userProfile: { ...before, hideNumbers: true } }); });
+  const r = render({});
+  const text = `${allText(r)} | ${labels(r)}`;
+  expect(text).not.toMatch(/kcal|kJ|calorie|kilojoule|protein|carbs|\bfat\b|357|227|130|[PCF]\s\d/i);
+  expect(text).toMatch(/Porridge oats/);
+  act(() => { r.unmount(); useAppStore.setState({ userProfile: before }); });
 });
 
 test('withheld: no subtotal and no food figure, shown or spoken; amounts stay', () => {
   const r = render({ figuresWithheld: true });
   const text = `${allText(r)} | ${labels(r)}`;
   expect(text).not.toMatch(/kcal|kJ|calorie|kilojoule|protein|carbs|\bfat\b/i);
-  expect(text).not.toMatch(/357|227|130/);
+  expect(text).not.toMatch(/357|227|130|[PCF]\s\d/);
   expect(text).toMatch(/Porridge oats/);
   expect(text).toMatch(/60 g/);
   expect(text).toMatch(/200 g/);

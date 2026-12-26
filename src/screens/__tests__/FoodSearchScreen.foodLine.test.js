@@ -21,6 +21,8 @@
  *    call (the plate's own write), shows the plate's undo toast, whose Undo
  *    is ONE deleteFoodEntries call, and clears the box.
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+jest.mock('../../lib/food/diaryGrouping', () => ({ ...jest.requireActual('../../lib/food/diaryGrouping'), isDiaryGrouped: () => true }));
 import { create, act } from 'react-test-renderer';
 
 const mockToastShow = jest.fn();
@@ -96,6 +98,7 @@ jest.mock('../../lib/food/db', () => ({
   applyCuratedMealToDiary: jest.fn(),
   upsertSlotRecent: jest.fn(() => Promise.resolve()),
   getSlotRecents: jest.fn(() => Promise.resolve([])),
+  getLastLoggedQuantities: jest.fn(async () => new Map()),
   getSlotRecentQuantities: jest.fn(() => Promise.resolve(new Map())),
   resolveSlotRecentRefs: jest.fn(() => Promise.resolve(new Map())),
   getEntriesForClockWindow: jest.fn(() => Promise.resolve([])),
@@ -118,7 +121,6 @@ jest.mock('../../lib/food/sources/localCache', () => ({
 
 import useAppStore from '../../store/useAppStore';
 import { todayLocalKey } from '../../lib/dayKey';
-import { setMealLabelOverrides } from '../../lib/food/mealSlots';
 import { searchFoods } from '../../lib/food/waterfall';
 import FoodSearchScreen from '../FoodSearchScreen';
 
@@ -190,7 +192,6 @@ afterEach(async () => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockDetailProps = null;
-  setMealLabelOverrides({});
   useAppStore.mockImplementation((selector) => selector(store));
   mockLogFoodEntries.mockResolvedValue(['id1', 'id2']);
   searchFoods.mockImplementation(async (userId, q) => {
@@ -326,27 +327,6 @@ describe('the one button', () => {
 
     expect(nav.goBack).toHaveBeenCalled();
     expect(box(tree).props.value).toBe('');
-  });
-
-  test('foods already on the plate go in the same write as the line (the screen closes after, so the plate is never dropped)', async () => {
-    const { tree } = await mount();
-    // One food on the plate first, through a search result's own add control
-    // (the search is debounced, so wait it out on the real clock).
-    await type(tree, 'eggs');
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
-    await flush();
-    expect(typeof mockRowProps.Egg?.onAdd).toBe('function');
-    await act(async () => { mockRowProps.Egg.onAdd(); });
-    await flush();
-    // lead ruling 2026-12-23: one food is "Log 1 food", never "Log 1 foods".
-    expect(tree.root.findAll((n) => /^Log 1 food to /.test(n.props?.accessibilityLabel ?? '')).length).toBeGreaterThan(0);
-    await openReview(tree);
-    await press(tree, 'Add 2 foods to Meal 1');
-    expect(mockLogFoodEntries).toHaveBeenCalledTimes(1);
-    const entries = mockLogFoodEntries.mock.calls[0][1];
-    expect(entries.map((e) => e.foodRef)).toEqual(['off:egg', 'off:egg', 'off:bread']);
-    expect(entries[0].quantityG).toBe(50); // the plate's egg, at its serving
-    expect(entries[1].quantityG).toBe(100); // the line's "2 eggs"
   });
 
   test('a failed write keeps the review and says nothing was added', async () => {

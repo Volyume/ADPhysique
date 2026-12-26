@@ -26,6 +26,11 @@ export function isServingsOnly(food) {
   return food?.servings_only === true && Number(food?.serving_g) > 0;
 }
 
+// A serving label that already states its own amount ("30 g", "1 slice (36g)", "250ml", the free text Open Food Facts
+// carries) is shown as it is: adding the grams again read "1 banana (153 g) (153 g)".
+const AMOUNT_IN_LABEL = /\d\s*(g|ml|kg|l)\b/i;
+export const labelStatesAmount = (label) => AMOUNT_IN_LABEL.test(String(label ?? ''));
+
 export function buildServingUnits(food) {
   const servingG = Number(food?.serving_g) || 0;
   if (isServingsOnly(food)) {
@@ -64,6 +69,18 @@ export function buildServingUnits(food) {
 // grams back). Within 2% a 61 g entry opened as "2 x 30 g" and an untouched
 // save wrote 60 g over it; it now opens as 61 g.
 export const EDIT_EXACT_MATCH_G = 0.5;
+
+// The library's "serving (100 g)" is not a serving of anything: it is the row's own 100 g basis. Such a food opens on
+// grams, a new one at 100 and a logged one at its own grams, never "serving x 2" (founder brief 26 Dec 2026). The serving
+// stays on offer as a unit, and a food with a real one (an egg, a slice, a pack, a recipe's share) opens as it always did.
+const GENERIC_SERVING_LABEL = /^(1\s*)?serving$|^100\s*g$/i;
+export function isGenericServing(food) {
+  if (Number(food?.serving_g) !== 100 || isServingsOnly(food)) return false;
+  if (String(food?.food_ref ?? '').startsWith('recipe:') || food?.source === 'recipe') return false;
+  const label = String(food?.serving_label ?? '').trim();
+  return (label === '' || GENERIC_SERVING_LABEL.test(label)) && parsePortions(food?.portions_json).length === 0;
+}
+
 export function initialServingState(food, mode, initialQuantityG) {
   const servingG = Number(food?.serving_g) || 0;
   if (isServingsOnly(food)) {
@@ -75,6 +92,9 @@ export function initialServingState(food, mode, initialQuantityG) {
       return { unitKey: 'serving', amount: String(Math.round((initialQuantityG / servingG) * places) / places) };
     }
     return { unitKey: 'serving', amount: '1' };
+  }
+  if (isGenericServing(food)) {
+    return { unitKey: 'g', amount: String(initialQuantityG > 0 ? Math.round(initialQuantityG) : 100) };
   }
   if (initialQuantityG != null && initialQuantityG > 0) {
     // D230 R20: a half-multiple of ANY of the food's portions reopens in that

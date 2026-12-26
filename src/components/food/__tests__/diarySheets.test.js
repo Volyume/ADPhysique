@@ -1,18 +1,15 @@
 /**
  * The Diary's sheets as named components (D230 R4, 4.7; food level-up
- * 2026-10-16): DayToolsSheet, CopyFromDaySheet, DiaryMoveSheet and
+ * 2026-10-16): CopyFromDaySheet, DiaryMoveSheet and
  * SaveAsMealSheet, which DiaryScreen.js used to define inline.
  *
  * What this suite pins, and why each pin is written to fail:
  *  - R16: every sheet's title is a heading (accessibilityRole "header"). The
  *    inline sheets' titles were plain overline labels, so the screen-reader
  *    heading rotor had nothing to land on.
- *  - 4.1/R11: Day tools is house NavRows, each wired to its own handler, and
- *    the sheet carries no amber (R2). RE-POINTED (D231, app layout rework
- *    batch 3): it is TWO rows now, in this order: Copy from another day,
- *    Meals. Trends (the header door stays) and Nutrition targets (the
- *    calorie card's target) left it.
- *  - The copy sheet's rows read "3 entries · 1,850 kcal" (R15, one spaced
+ *  - RE-ANCHORED (founder ruling, 26 Dec 2026: "Day tools looks pointless"): the Day tools sheet is gone, and its
+ *    pins with it.
+ *  - The copy sheet's rows read "3 foods · 1,850 kcal" (R15, one spaced
  *    middle dot, never " - "), hand the picked day back, and tap WITHOUT a
  *    haptic: copying a day writes the diary, and diary-marking moments keep
  *    the recorded no-haptic exception.
@@ -30,13 +27,11 @@ jest.mock('../../../lib/haptics', () => ({
   press: jest.fn(),
 }));
 
-import DayToolsSheet from '../DayToolsSheet';
 import CopyFromDaySheet, { copyDayMeta } from '../CopyFromDaySheet';
 import DiaryMoveSheet from '../DiaryMoveSheet';
 import SaveAsMealSheet, { saveMealHint } from '../SaveAsMealSheet';
 import { NavRow } from '../../NavRow';
 import { isoDate, shiftDate } from '../../../lib/food/diaryDates';
-import { colors } from '../../../styles/theme';
 
 function render(element) {
   let tree;
@@ -59,47 +54,6 @@ const byLabel = (tree, label) => tree.root.findAll(
 
 beforeEach(() => { jest.clearAllMocks(); });
 
-describe('DayToolsSheet', () => {
-  test('its title is a heading and its rows are two house NavRows, in order: Copy from another day, Meals', () => {
-    const handlers = { onCopyFromDay: jest.fn(), onMeals: jest.fn() };
-    const tree = render(<DayToolsSheet visible onClose={() => {}} {...handlers} />);
-    expect(headers(tree)).toEqual(['Day tools']);
-    const rows = tree.root.findAllByType(NavRow);
-    expect(rows.map((r) => r.props.label)).toEqual(['Copy from another day', 'Meals']);
-    act(() => { rows[0].props.onPress(); });
-    act(() => { rows[1].props.onPress(); });
-    expect(handlers.onCopyFromDay).toHaveBeenCalledTimes(1);
-    expect(handlers.onMeals).toHaveBeenCalledTimes(1);
-  });
-
-  test('Trends and Nutrition targets are not offered, even when a caller still passes their handlers', () => {
-    const tree = render(
-      <DayToolsSheet visible onClose={() => {}} onTrends={jest.fn()} onNutritionTargets={jest.fn()} onCopyFromDay={jest.fn()} onMeals={jest.fn()} />,
-    );
-    const labels = tree.root.findAllByType(NavRow).map((r) => r.props.label);
-    expect(labels).not.toContain('Trends');
-    expect(labels).not.toContain('Nutrition targets');
-  });
-
-  test('the copy row says yesterday is one of the choices (it replaced the separate "Copy yesterday" row)', () => {
-    const tree = render(<DayToolsSheet visible onClose={() => {}} onCopyFromDay={() => {}} onMeals={() => {}} />);
-    const copyRow = tree.root.findAllByType(NavRow).find((r) => r.props.label === 'Copy from another day');
-    expect(copyRow.props.sub).toMatch(/yesterday/i);
-  });
-
-  test('carries no amber: the doors are ink (R2)', () => {
-    const tree = render(<DayToolsSheet visible onClose={() => {}} />);
-    const txt = JSON.stringify(tree.toJSON());
-    expect(txt).not.toContain(colors.primary);
-    expect(txt).not.toContain(colors.primaryBg);
-  });
-
-  test('renders nothing while closed', () => {
-    const tree = render(<DayToolsSheet visible={false} onClose={() => {}} />);
-    expect(headers(tree)).toEqual([]);
-  });
-});
-
 describe('CopyFromDaySheet', () => {
   const days = [
     { entry_date: '2026-10-15', count: 3, kcal: 1850.4 },
@@ -110,8 +64,8 @@ describe('CopyFromDaySheet', () => {
     const tree = render(<CopyFromDaySheet figuresWithheld={false} days={days} onClose={() => {}} onPick={() => {}} />);
     expect(headers(tree)).toEqual(['Copy from another day']);
     const rows = tree.root.findAllByType(NavRow);
-    expect(rows.map((r) => r.props.sub)).toEqual(['3 entries · 1,850 kcal', '1 entry · 420 kcal']);
-    expect(copyDayMeta({ count: 2, kcal: 1000 }, 'kj')).toBe('2 entries · 4,184 kJ');
+    expect(rows.map((r) => r.props.sub)).toEqual(['3 foods · 1,850 kcal', '1 food · 420 kcal']);
+    expect(copyDayMeta({ count: 2, kcal: 1000 }, 'kj')).toBe('2 foods · 4,184 kJ');
     expect(JSON.stringify(tree.toJSON())).not.toMatch(/ - \d/);
   });
 
@@ -130,7 +84,7 @@ describe('CopyFromDaySheet', () => {
     const rows = tree.root.findAllByType(NavRow);
     expect(rows).toHaveLength(3);
     expect(rows[0].props.label).toBe('Yesterday');
-    expect(rows.map((r) => r.props.sub)[0]).toBe('2 entries · 600 kcal');
+    expect(rows.map((r) => r.props.sub)[0]).toBe('2 foods · 600 kcal');
     expect(rows[1].props.label).not.toBe('Yesterday');
   });
 
@@ -139,7 +93,7 @@ describe('CopyFromDaySheet', () => {
     const tree = render(<CopyFromDaySheet figuresWithheld={false} days={days} onClose={() => {}} onPick={onPick} />);
     const rows = tree.root.findAllByType(NavRow);
     expect(rows.every((r) => r.props.haptic === false)).toBe(true);
-    const pressable = byLabel(tree, `${rows[0].props.label}. 3 entries · 1,850 kcal`);
+    const pressable = byLabel(tree, `${rows[0].props.label}. 3 foods · 1,850 kcal`);
     expect(pressable).toHaveLength(1);
     act(() => { pressable[0].props.onPress(); });
     expect(onPick).toHaveBeenCalledWith('2026-10-15');
@@ -172,9 +126,9 @@ describe('SaveAsMealSheet', () => {
     const tree = render(<SaveAsMealSheet visible count={2} name="" onChangeName={() => {}} onClose={() => {}} onSave={() => {}} />);
     expect(headers(tree)).toEqual(['Save as meal']);
     const txt = JSON.stringify(tree.toJSON());
-    expect(txt).toContain('2 entries saved together. Give the meal a name.');
+    expect(txt).toContain('2 foods saved together. Give the meal a name.');
     expect(txt).not.toContain('Name it.');
-    expect(saveMealHint(1)).toBe('1 entry saved together. Give the meal a name.');
+    expect(saveMealHint(1)).toBe('1 food saved together. Give the meal a name.');
   });
 
   test('Save is disabled until there is a name, and then saves', () => {

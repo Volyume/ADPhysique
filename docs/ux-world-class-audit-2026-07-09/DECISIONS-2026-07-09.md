@@ -13713,3 +13713,17 @@ What came of the coach's own calls.
 
 1. A check finished now is timed after the answer already held on this phone's row, as well as after the profile's answer and the row's last edit. Before, a tie let the older answer win, in either direction, including an older lower score over a new concerning one.
 2. No threshold, wording, merge rule, stored field or database trigger changed. The change only ever makes a new check later.
+
+## D330
+
+26 December 2026. Founder rulings of the day on the food diary and the workout logger.
+
+1. Food diary: one list in the order the food was added, reorderable by hold and drag, with no meal shown and no time required. Never ordered by time. Grouping by numbered meal is a switch in Nutrition targets, off by default. Each row shows name, amount and calories only; the unit sits once in the section header. Every "+" in Add food logs at once with an Undo toast. Swipe deletes with Undo. An empty day offers "Copy yesterday". The saved order is kept in a new local column; the server column is migration 219, not applied to production.
+2. Logger, live set: marked by the amber tick box only, as the founder approved on 24 December. The row outline added on 25 December is removed.
+3. Logger, Guide: an unopened guide is marked by a small amber dot, shared with the record mark, in place of an outline.
+4. Logger, weights: any weight the app prefills or suggests is snapped to a weight that can be loaded, ties down. Typed weights, restored drafts and logged history are left exact; history shows two decimals. The coaching engine's own targets are unchanged.
+5. The dormant paywall screens and components are deleted on the founder's instruction. Server functions, database and packages untouched.
+6. The food sheet is rebuilt on the app's own patterns, judged against the whole app and not on its own: the amount is a boxed field with its unit between minus and plus (as weigh-in), the figures are the one figures card the Nutrition day and the recipe sheet use, Select and Delete are ruled rows (as Leave workout). The time chip keeps the house chip rule. Quick add's number fields read from the left.
+7. With the day as one list the Breakdown sheet only repeated the card behind it, so its button shows only when the day is grouped by meal or holds what a tracker sent.
+
+Open, not changed: the coach counts a "full day" from three meal slots, which a one-sitting flat day may not meet (engine change, needs its own review); added lifts copy last time instead of following the engine's progression; library rep ranges differ from plan ranges for the same lift (founder to rule).

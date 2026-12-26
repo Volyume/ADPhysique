@@ -8,9 +8,8 @@
  * Precision Coaching, division plans, progress-photos/
  * body-metrics history) is now a plain, ungated registration like any other
  * screen in RootNavigator.js -- see that file's own "Formerly Pro-only
- * screens" comment. `ProGate.js` (the guard HOCs) stays on disk DORMANT and
- * unimported, in case a future deliberate monetisation decision brings
- * tiered access back.
+ * screens" comment. The guard module was
+ * deleted on the founder's instruction, 26 Dec 2026.
  *
  * This guard pins the NEW invariant: no route in that block is guarded, and
  * no live registration wires a `Gated*` / guard-wrapped component. If a

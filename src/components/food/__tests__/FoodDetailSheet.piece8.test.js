@@ -82,8 +82,8 @@ describe('F-272: unit chips for every food, typing stays first-class', () => {
 });
 
 describe('F-273: one delete model, the sheet asks no question', () => {
-  // RE-POINTED (kit pass on the tab roots): the sheet's bin icon is now a compact "Delete" button, so its spoken name is "Delete entry" (was "Remove entry").
-  const removeButton = (tree) => tree.root.findAll((n) => n.props?.accessibilityLabel === 'Delete entry' && typeof n.props.onPress === 'function')[0];
+  // RE-POINTED (kit pass on the tab roots): the sheet's bin icon is now a compact "Delete" button, so its spoken name is "Delete food" (was "Remove entry").
+  const removeButton = (tree) => tree.root.findAll((n) => n.props?.accessibilityLabel === 'Delete food' && typeof n.props.onPress === 'function')[0];
 
   test('Remove calls onDelete at once and never opens a confirmation dialog', async () => {
     const onDelete = jest.fn(async () => {});
@@ -102,7 +102,7 @@ describe('F-273: one delete model, the sheet asks no question', () => {
     await act(async () => { removeButton(tree).props.onPress(); });
     expect(mockAppAlert).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
-    expect(mockToastShow).toHaveBeenCalledWith('That entry was not removed. Try again in a moment.', { variant: 'error' });
+    expect(mockToastShow).toHaveBeenCalledWith('That food was not removed. Try again in a moment.', { variant: 'error' });
   });
 
   test('the diary caller supplies the same Undo toast the swipe shows (source pin on DiaryScreen)', () => {

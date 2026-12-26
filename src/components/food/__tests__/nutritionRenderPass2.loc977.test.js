@@ -7,7 +7,7 @@
  *  - N2  at large text a logged food keeps its whole name and the amount drops under it, by the one switch
  *        every paired row reads (`useStackAtLargeText`);
  *  - N3  paired buttons ("Log food" and "Scan") stack, full width, at large text, by the same switch;
- *  - N4  a logged food row is drawn at the approved height (about 30), the whole row width tappable (CEO ruling LOC-992: no hitSlop, which Swipeable clips);
+ *  - N4  a logged food row is at least the touch height (founder, 26 Dec 2026), the whole row width tappable, with no hitSlop;
  *  - the compact summary's chevron points right, as approved.
  */
 import fs from 'fs';
@@ -121,22 +121,20 @@ describe('N2 and N4: the logged food row', () => {
     const r = at(2, () => <EntryRow entry={entry} onEdit={() => {}} />);
     expect(flat(lineOf(r)).flexDirection).toBe('column');
     expect(name(r).props.numberOfLines).toBeUndefined();
-    const amount = hosts(r, (n) => n.type === 'Text' && /160 g/.test([].concat(n.props.children).join('').replace(/\u00a0/g, ' ')))[0];
+    // RE-ANCHORED (founder ruling, 26 Dec 2026): the figure beside the name is the energy; the amount is on the line under it.
+    // RE-ANCHORED (founder ruling 26 Dec 2026, diary rebuild): the figure is the number alone.
+    const amount = hosts(r, (n) => n.type === 'Text' && /^264$/.test([].concat(n.props.children).join('').replace(/\u00a0/g, ' ')))[0];
     expect(flat(amount).textAlign).toBe('left');
   });
 
-  test('N4: drawn at the approved height, the whole row width tappable, and no hitSlop that the device would clip', () => {
+  // RE-ANCHORED (founder ruling, 26 Dec 2026, overruling LOC-992's 30 dp row): a 30 dp row clipped its own Delete and was hard to catch
+  // with a finger, so the row is at least the kit's touch height.
+  test('N4: at least the touch height, the whole row width tappable, and no hitSlop that the device would clip', () => {
     const r = at(1, () => <EntryRow entry={entry} onEdit={() => {}} />);
     const row = hosts(r, (n) => n.props.accessibilityLabel && /Tap to edit/.test(n.props.accessibilityLabel) && typeof n.props.onPress === 'function')[0];
     const st = flat(row);
-    expect(st.minHeight).toBeUndefined();
-    const line = redesignTokens.text.body.lineHeight;
-    const drawn = line + (st.paddingTop ?? st.paddingVertical ?? 0) + (st.paddingBottom ?? st.paddingVertical ?? 0);
-    // The approved meal row is a body line and 8 dp of air: about 30 css px (the render check measured the old row at 48).
-    expect(drawn).toBeLessThanOrEqual(32);
-    expect(drawn).toBeGreaterThanOrEqual(28);
-    // CEO ruling (LOC-992): the approved 30 dp stands. The row's own press target is its whole width and drawn height;
-    // a hitSlop would be clipped by the Swipeable around it on Android and would only claim a 48 dp that is not there.
+    expect(st.minHeight).toBeGreaterThanOrEqual(redesignTokens.hit.min);
+    // The row's own press target is its whole width and drawn height; a hitSlop would be clipped by the swipe around it.
     expect(row.props.hitSlop).toBeUndefined();
     expect(st.width).toBeUndefined();
     expect(st.alignSelf).toBeUndefined();

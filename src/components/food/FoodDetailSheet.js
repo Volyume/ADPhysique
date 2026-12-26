@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import Type from '../Type';
 import Icon, { textIconScale } from '../Icon';
-import { spacing, radius } from '../../styles/theme';
+import { spacing, radius, type } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { toEnergy, formatEnergy, energyUnitLabel } from '../../lib/format';
 import useAppStore from '../../store/useAppStore';
@@ -15,6 +15,9 @@ import BottomSheet from '../BottomSheet';
 // idle → loading → success morph; the commit haptic is its success beat.
 import Button from '../Button';
 import ButtonPair from '../ButtonPair';
+import { NavRow, NavGroup } from '../NavRow';
+import DisplayFigure from '../DisplayFigure';
+import Card from '../Card';
 import ChipRow from '../ChipRow';
 import Chip from '../Chip';
 import CollapsibleSection from '../CollapsibleSection';
@@ -23,12 +26,14 @@ import Stepper from '../Stepper';
 import TextField from '../TextField';
 import { sourceLine } from './SourceChip';
 import { useToast } from '../Toast';
-import { mealSlotLabel } from '../../lib/food/mealSlots';
+import useDiaryGrouping from '../../hooks/useDiaryGrouping';
+import { addTitle } from '../../lib/food/diaryGrouping';
 import useMealSlotChoices from './useMealSlotChoices';
 import { FOOD_NOTE_MAX_LENGTH, displayFoodNote } from '../../lib/food/entryNote';
 import { scaleMacros, scaleSugarG, scaleSodiumMg, saltGFromSodiumMg } from '../../lib/food/macros';
 import {
   buildServingUnits, initialServingState, resolveGrams, isValidEntryGrams, MAX_ENTRY_GRAMS, isServingsOnly,
+  labelStatesAmount,
 } from '../../lib/food/servingEntry';
 import { parseDecimalInput } from '../../lib/parseDecimalInput';
 import { isNetworkSourced, formatLastVerified } from '../../lib/food/freshness';
@@ -71,7 +76,6 @@ export { entryDateLine };
 // together (no-break spaces inside a part), so at large text the line wraps
 // between parts, never inside "8 g protein".
 const NBSP = '\u00A0';
-const keepTogether = (part) => part.replace(/ /g, NBSP);
 const gramsWord = (n) => (n === 1 ? 'gram' : 'grams');
 
 // Wave 4 review, item 12: a portion is often named with its own count of one
@@ -157,6 +161,12 @@ export function portionNoun(label) {
  *                    safety chain (F-257, LOC-1214); the energy and macro line
  *                    and "More about this food" are not shown.
  */
+// A unit chip starts with a capital, as "Grams" beside it does.
+function capitalFirst(text) {
+  const str = String(text ?? '');
+  return str ? str.charAt(0).toUpperCase() + str.slice(1) : str;
+}
+
 export default function FoodDetailSheet({
   visible, food, mode = 'add',
   initialQuantityG, initialMealSlot = 'snack', initialEntryDate, initialWeightState, initialEatenAt = null, initialNote = null,
@@ -205,7 +215,7 @@ export default function FoodDetailSheet({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const units = useMemo(() => buildServingUnits(food), [food?.serving_g, food?.serving_label, food?.portions_json, food?.servings_only]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const initial = useMemo(() => initialServingState(food, mode, initialQuantityG), [mode, initialQuantityG, food?.serving_g, food?.portions_json, food?.servings_only]);
+  const initial = useMemo(() => initialServingState(food, mode, initialQuantityG), [mode, initialQuantityG, food?.serving_g, food?.serving_label, food?.portions_json, food?.servings_only]);
 
   const [unitKey, setUnitKey] = useState(initial.unitKey);
   const [amount, setAmount] = useState(initial.amount);
@@ -248,7 +258,18 @@ export default function FoodDetailSheet({
   // back to null if they realise they do not know it either.
   const [eatenAt, setEatenAt] = useState(mode === 'edit' ? (Number.isFinite(initialEatenAt) ? initialEatenAt : null) : null);
   const [showTimePicker, setShowTimePicker] = useState(false);
+  const { grouped, mealName } = useDiaryGrouping();
   const mealChoices = useMealSlotChoices({ visible, current: mealSlot, slots: mealSlots, periWorkoutSlots });
+
+  // A tap into the amount selects the number, so typing replaces it. `selectTextOnFocus` alone is not relied on: the
+  // tap that focuses the field can leave a caret instead, so the selection is set again just after focus.
+  const amountRef = useRef(null);
+  const selectTimer = useRef(null);
+  useEffect(() => () => clearTimeout(selectTimer.current), []);
+  const selectAmount = () => {
+    clearTimeout(selectTimer.current);
+    selectTimer.current = setTimeout(() => amountRef.current?.setSelection?.(0, String(amount).length), 0);
+  };
 
   const unit = units.find(u => u.key === unitKey) || units[units.length - 1];
   // Any unit but grams is a counted unit: the named serving or, D230 R20, one
@@ -391,7 +412,7 @@ export default function FoodDetailSheet({
     } catch (_e) {
       setSubmitting(false);
       // R15: what happened, then what to do, as a full sentence.
-      toast.show('That entry was not saved. Try again in a moment.', { variant: 'error' });
+      toast.show('That food was not saved. Try again in a moment.', { variant: 'error' });
     }
   }
 
@@ -405,7 +426,7 @@ export default function FoodDetailSheet({
     try {
       await onDelete?.();
     } catch (_e) {
-      toast.show('That entry was not removed. Try again in a moment.', { variant: 'error' });
+      toast.show('That food was not removed. Try again in a moment.', { variant: 'error' });
       return;
     }
     haptics.commit();
@@ -432,14 +453,6 @@ export default function FoodDetailSheet({
     ? (energyValue === 1 ? 'kilojoule' : 'kilojoules')
     : (energyValue === 1 ? 'calorie' : 'calories');
   const fibreShown = showFibre && macros.fibre != null;
-  const summaryLine = [
-    // Grouped as the synced block on the diary groups it ("1,781 kcal").
-    `${formatEnergy(macros.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`,
-    `${macros.protein} g protein`,
-    `${macros.carbs} g carbs`,
-    `${macros.fat} g fat`,
-    fibreShown ? `${macros.fibre} g fibre` : null,
-  ].filter(Boolean).map(keepTogether).join(' · ');
   const summarySpoken = [
     `${energyValue} ${energySpoken}`,
     `${macros.protein} ${gramsWord(macros.protein)} protein`,
@@ -481,47 +494,21 @@ export default function FoodDetailSheet({
     return allergenWarningLines(all);
   })();
   const sourceLabel = sourceText ? sourceText.split('. ')[0] : null;
+  // The sentence that explains the source sits under "More about this food"; the title carries the source's name only.
+  const sourceGloss = sourceText && sourceText.includes('. ') ? sourceText.slice(sourceText.indexOf('. ') + 2) : null;
+  // The figures for this amount, as the Nutrition card and the recipe sheet draw them: energy large, each macro in its own cell.
+  const figureCells = [
+    { label: 'Protein', value: `${macros.protein} g` },
+    { label: 'Carbs', value: `${macros.carbs} g` },
+    { label: 'Fat', value: `${macros.fat} g` },
+    fibreShown ? { label: 'Fibre', value: `${macros.fibre} g` } : null,
+  ].filter(Boolean);
 
   // (5) The actions, pinned under the scrolling body (large-text audit L-010): Cancel and Save stay on screen at any text size.
   const footerActions = (
     <>
           {/* (5) The actions. */}
           <View style={styles.actions} testID="food-sheet-actions">
-            {/* Phase 10 finding #2 (discoverability audit 2026-08-10): the
-                only other way into multi-select is an undisclosed long
-                press on the diary row. This gives a visible route from the
-                sheet a normal tap already opens, entering the SAME
-                selection mode with this entry pre-selected (DiaryScreen
-                wires onSelectEntries to enterSelection(editSheet.entry) --
-                no new state, no second selection mechanism). */}
-            {/* Operability review (fault 3): the select and bin icons had no words. Each is now the kit's compact
-                outlined button with its word; Delete keeps the error ink so the destructive one still reads as such. */}
-            {(mode === 'edit' && onSelectEntries) || (mode === 'edit' && onDelete) ? (
-              <View style={styles.tools} testID="food-sheet-tools">
-                {mode === 'edit' && onSelectEntries ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    fullWidth={false}
-                    title="Select"
-                    onPress={() => { haptics.selection(); onSelectEntries(); }}
-                    accessibilityLabel="Select entries"
-                    accessibilityHint="Choose this and other entries to move to a meal, copy to today or save as a meal"
-                  />
-                ) : null}
-                {mode === 'edit' && onDelete ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    fullWidth={false}
-                    title="Delete"
-                    textStyle={{ color: t.colors.error }}
-                    onPress={handleDelete}
-                    accessibilityLabel="Delete entry"
-                  />
-                ) : null}
-              </View>
-            ) : null}
             {/* Round 3 (N-002): Cancel and the save are the kit's equal pair: halves at normal text, stacked full width
                 (save on top) at large text, so the two are one height at every size. */}
             <ButtonPair
@@ -538,9 +525,9 @@ export default function FoodDetailSheet({
                 />
               )}
               secondary={(
-                /* D230 R5: the button names the meal it adds to, and follows the meal chips above. */
+                /* D230 R5: the button names the meal it adds to, and follows the meal chips above. Grouping off, it is "Add". */
                 <Button
-                  title={saveTitle ?? (mode === 'edit' ? 'Save changes' : `Add to ${mealSlotLabel(mealSlot)}`)}
+                  title={saveTitle ?? (mode === 'edit' ? 'Save changes' : addTitle(mealName(mealSlot)))}
                   onPress={handleSave}
                   state={saved ? 'success' : submitting ? 'loading' : 'idle'}
                   onSettled={handleClose}
@@ -564,7 +551,7 @@ export default function FoodDetailSheet({
             <Type role="sheetTitle" accessibilityRole="header" numberOfLines={2}>{food.name}</Type>
             {food.brand ? <Type role="detail" tone="muted" numberOfLines={1} style={styles.brand}>{food.brand}</Type> : null}
             {sourceText ? (
-              <Type role="detail" tone="muted" accessibilityLabel={`Source: ${sourceLabel}`}>{sourceText}</Type>
+              <Type role="detail" tone="muted" accessibilityLabel={`Source: ${sourceLabel}`}>{sourceLabel}</Type>
             ) : null}
             {allergenLines.length > 0 ? (
               // Usability round one (R1-3): one caution callout, not plain copy. The theme's own caution tokens (the warning tint as the fill, so the
@@ -604,7 +591,7 @@ export default function FoodDetailSheet({
               accessibilityLabel="Amount unit"
               options={units.map(u => ({
                 value: u.key,
-                label: u.key !== 'g' ? `${u.label} (${Math.round(u.grams)}${NBSP}g)` : 'Grams',
+                label: u.key === 'g' ? 'Grams' : capitalFirst(labelStatesAmount(u.label) ? u.label : `${u.label} (${Math.round(u.grams)}${NBSP}g)`),
                 accessibilityLabel: u.key !== 'g' ? `Per ${portionNoun(u.label)}` : 'Grams',
               }))}
               value={unitKey}
@@ -629,9 +616,12 @@ export default function FoodDetailSheet({
                 style={styles.amountStepper}
                 centre={(
                   <TextField
+                    ref={amountRef}
+                    onFocus={selectAmount}
                     size="sm"
                     containerStyle={styles.amountField}
-                    fieldStyle={styles.amountFieldBare}
+                    fieldStyle={styles.amountFieldBox}
+                    trailing={<Type role="detail" tone="muted" style={styles.unitInside}>{isServing ? (amountValue === 1 ? 'serving' : 'servings') : 'g'}</Type>}
                     inputStyle={styles.amountInput}
                     value={amount}
                     onChangeText={v => setAmount(v.replace(/[^0-9.,]/g, ''))}
@@ -661,7 +651,20 @@ export default function FoodDetailSheet({
             accessibilityLiveRegion="polite"
             accessibilityLabel={summarySpoken}
           >
-            <Type role="sub">{summaryLine}</Type>
+            <Card>
+              <View style={styles.energy}>
+                <DisplayFigure role="bigCompact">{formatEnergy(macros.kcal, energyUnit)}</DisplayFigure>
+                <Type role="label" tone="muted">{energyUnitLabel(energyUnit)}</Type>
+              </View>
+              <View style={styles.cells}>
+                {figureCells.map((f) => (
+                  <View key={f.label} style={styles.cell}>
+                    <Type role="detail" tone="muted">{f.label}</Type>
+                    <Type role="valueSmall">{f.value}</Type>
+                  </View>
+                ))}
+              </View>
+            </Card>
           </View>
           )}
 
@@ -675,6 +678,7 @@ export default function FoodDetailSheet({
               open={moreOpen}
               onToggle={() => { haptics.selection(); setMoreOpen((v) => !v); }}
             >
+              {sourceGloss ? <Type role="detail" tone="muted">{sourceGloss}</Type> : null}
               {lastVerified ? (
                 <Type role="detail" tone="muted">{lastVerified}</Type>
               ) : null}
@@ -731,15 +735,20 @@ export default function FoodDetailSheet({
           {saveTitle ? null : (
           <View style={styles.block} testID="food-sheet-meal">
             {dateLine ? <Type role="sub" tone="muted">{dateLine}</Type> : null}
-            <SectionLabel>Meal</SectionLabel>
-            <ChipRow
-              accessibilityLabel="Meal"
-              options={mealChoices.map(s => ({ value: s.key, label: s.label, accessibilityLabel: `Meal: ${s.label}` }))}
-              value={mealSlot}
-              onChange={(key) => { haptics.selection(); setMealSlot(key); }}
-              // Design audit r8 V-058: four meals are an even 2 x 2, never 3 + 1; five or more take three to a line.
-              columns={mealChoices.length === 4 ? 2 : mealChoices.length > 3 ? 3 : undefined}
-            />
+            {/* No meal is asked for while the diary is one list: the entry keeps the one it opened with. */}
+            {grouped ? (
+              <>
+                <SectionLabel>Meal</SectionLabel>
+                <ChipRow
+                  accessibilityLabel="Meal"
+                  options={mealChoices.map(s => ({ value: s.key, label: s.label, accessibilityLabel: `Meal: ${s.label}` }))}
+                  value={mealSlot}
+                  onChange={(key) => { haptics.selection(); setMealSlot(key); }}
+                  // Design audit r8 V-058: four meals are an even 2 x 2, never 3 + 1; five or more take three to a line.
+                  columns={mealChoices.length === 4 ? 2 : mealChoices.length > 3 ? 3 : undefined}
+                />
+              </>
+            ) : null}
             {/* D230 R20: the note. One line, optional, saved as NULL when blank.
                 Its label is the house SectionLabel, as Meal and Eaten at are
                 (food Diary audit 2026-10-16, item 13). */}
@@ -763,6 +772,7 @@ export default function FoodDetailSheet({
                 <SectionLabel style={styles.subLabel}>Eaten at</SectionLabel>
                 <View style={styles.eatenRow}>
                   <Chip
+                    style={styles.eatenButton}
                     label={eatenAt
                       ? new Date(eatenAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
                       : 'No time set'}
@@ -777,6 +787,7 @@ export default function FoodDetailSheet({
                       size="sm"
                       fullWidth={false}
                       title="Clear"
+                      style={styles.eatenButton}
                       onPress={() => { haptics.selection(); setEatenAt(null); }}
                       accessibilityLabel="Clear the eaten time"
                     />
@@ -786,6 +797,54 @@ export default function FoodDetailSheet({
             ) : null}
           </View>
           )}
+
+          {/* Select and Delete end the scrolled content, not the pinned footer (founder ruling 26 Dec 2026, diary rebuild):
+              pinned, they stood over "Eaten at". */}
+          {/* Phase 10 finding #2 (discoverability audit 2026-08-10): the
+              only other way into multi-select is an undisclosed long
+              press on the diary row. This gives a visible route from the
+              sheet a normal tap already opens, entering the SAME
+              selection mode with this entry pre-selected (DiaryScreen
+              wires onSelectEntries to enterSelection(editSheet.entry) --
+              no new state, no second selection mechanism). */}
+          {/* Operability review (fault 3): the select and bin icons had no words. Each is now the kit's compact
+              outlined button with its word; Delete keeps the error ink so the destructive one still reads as such. */}
+          {(mode === 'edit' && onSelectEntries) || (mode === 'edit' && onDelete) ? (
+            <View testID="food-sheet-tools">
+              {/* The sheet's other actions are ruled rows, as every sheet of options in the app lists them. */}
+              <NavGroup>
+                {mode === 'edit' && onSelectEntries ? (
+                  <NavRow
+                    first
+                    inPanel
+                    chevron={false}
+                    label="Select"
+                    // Today's entries are already on today, so copying is offered only for another day.
+                    // Moving to a meal is offered only while the diary has meals.
+                    sub={grouped ? (dateLine
+                      ? 'Choose this and other foods to move to a meal, copy to today or save as a meal'
+                      : 'Choose this and other foods to move to a meal or save as a meal') : (dateLine
+                      ? 'Choose this and other foods to copy to today or save as a meal'
+                      : 'Choose this and other foods to save as a meal')}
+                    onPress={() => { onSelectEntries(); }}
+                    accessibilityLabel="Select foods"
+                  />
+                ) : null}
+                {mode === 'edit' && onDelete ? (
+                  <NavRow
+                    first={!onSelectEntries}
+                    inPanel
+                    chevron={false}
+                    destructive
+                    label="Delete"
+                    sub="Remove this food from the day"
+                    onPress={handleDelete}
+                    accessibilityLabel="Delete food"
+                  />
+                ) : null}
+              </NavGroup>
+            </View>
+          ) : null}
 
     </BottomSheet>
     {mode === 'edit' ? (
@@ -820,16 +879,20 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     alignItems: 'center', justifyContent: 'center', minHeight: touchTarget.minimum,
   },
-  eatenRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' },
+  // The time and "Clear" are one height: both stretch to the row and neither is under the touch height.
+  eatenRow: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.xs, flexWrap: 'wrap' },
+  // sweep-allow local-button-style: layout only (equal height in this row), the look is the kit Chip and Button
+  eatenButton: { alignSelf: 'stretch', minHeight: touchTarget.minimum },
+  unitInside: { paddingRight: spacing.md },
   // The house Stepper with the typed field beside it. At the largest text
   // sizes the field wraps under the Stepper rather than squeezing it.
   amountRow: { alignItems: 'stretch' },
   // The Stepper spans the row; its centre slot holds the field.
   amountStepper: { alignSelf: 'stretch' },
   amountField: { flexGrow: 1 },
-  // The approved frame draws the amount as plain text between the buttons; it stays a typed field.
-  amountFieldBare: { backgroundColor: 'transparent', borderColor: 'transparent' },
-  amountInput: { textAlign: 'center' },
+  // The amount is a boxed field with its unit inside, between the buttons, as the weigh-in sheet draws its number.
+  amountFieldBox: { borderRadius: radius.md, minHeight: spacing.xxxl },
+  amountInput: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, ...type.bodyStrong, fontVariant: ['tabular-nums'] },
   // Food Diary audit 2026-10-16, item 7: the meal chips wrap, so six meals,
   // a 24-character meal name or the largest text size never clip a chip.
   mealRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
@@ -841,8 +904,13 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm,
   },
-  // Select and Delete sit on their own line above Cancel and Save, so the main pair keeps its room.
-  tools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, flexBasis: '100%' },
+  // Select and Delete sit on their own line at the foot of the content.
+  tools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  // The figures card, as the recipe sheet lays it out.
+  // The figures card, laid out as the recipe sheet's.
+  energy: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.xs },
+  cells: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.sm },
+  cell: { flex: 1, minWidth: 0 },
   // Design pass round 3 (2026-12-19): Cancel and the save share the row in equal halves, as every paired action does.
   cancel: { minHeight: touchTarget.minimum },
   pair: { flexBasis: '100%' },

@@ -134,13 +134,6 @@ jest.mock('../../components/Toast', () => {
   };
 });
 
-// WelcomeScreen resolves the monthly Pro price from Google Play at render
-// time; the price hook is billing infrastructure, not theming, so it is
-// stubbed to "not loaded yet" (the screen's own no-price rendering path).
-jest.mock('../../lib/payments/usePlayPrices', () => ({
-  usePlayPrices: () => () => null,
-}));
-
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { StyleSheet } from 'react-native';

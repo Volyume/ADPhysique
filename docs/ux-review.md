@@ -1498,3 +1498,33 @@ Found wrong, and changed (D327): the logger opening with empty weights; "40.823"
 How it was checked: an independent review of the logger and weight changes (first verdict: fix first, four findings, all fixed), lint, typecheck, import and token checks, and the related tests. The logger timings were measured on the emulator by the builder. Nothing in D327 has been seen by me on a device yet.
 
 Not seen in pass five: the finish dialog's recovery words, the diet break (needs eight weeks in deficit), true offline sync (the rig's backend is on the same machine). Still unexplained: the week card that stayed stale after an offline workout.
+
+### 3.24 The food diary against MyFitnessPal and Cronometer, 26 December 2026
+
+What this rests on. MyFitnessPal: a thirteen-step walk on the emulator (signed in with Google), with screenshots. Cronometer: ONE screenshot of the founder's own diary, and nothing else; the app could not be entered on the emulator (email and password only), so nothing is claimed about how Cronometer adds, edits, deletes or copies. Volyume: the same thirteen steps on the emulator, but split across the old layout and a rebuild in progress, so it is not a clean "before".
+
+An earlier statement in this session that both apps group the day by meal was wrong and was not checked. The rebuild that followed it (numbered meal cards for everyone) was briefed before this comparison was written. This section replaces that brief.
+
+| On the diary | MyFitnessPal (seen) | Cronometer (founder's screenshot) | Volyume before | Decision |
+| --- | --- | --- | --- | --- |
+| Grouping | Four everyday meals (Breakfast, Lunch, Dinner, Snacks). More only by typing names into blank slots in settings | None. One list for the day | Numbered Meal 1 to 4 for everyone, empty ones shown | One list by default. Grouping by meal is a switch, off by default |
+| Food row, left | Name; serving size under it | Name; serving size under it | Name; amount and calories joined on the right with tags | Name; serving size under it. Nothing else |
+| Food row, right | Calories, number only | Calories with unit | Amount, calories, chevron | Calories only, one right edge |
+| Extra facts on the row | A "verified" tick | A food or supplement icon | Planned, Raw or Cooked, brand, note | Moved into the sheet the row opens |
+| Row height and rules | Tall, no rules | Tall, ruled | About half the height, no rules | Tall, ruled |
+| Empty meals | One row each with "Log food" | Not applicable | A block each | Not shown when grouping is off |
+| Day totals | Calories ring, macros | Energy, protein, carbs, fat as bars with remaining | Calories remaining, three macro bars | Kept |
+| Delete a food | Long press, confirm, no undo | Not checked | Swipe (unreliable, clipped), or the edit sheet | Swipe at full row height, with Undo |
+| Copy pressed twice | Adds twice | Not checked | Added twice for quick adds and tracker food | Adds nothing the second time |
+| Day-level menu | None on the diary | "+" and "..." at the top; contents not checked | "Day tools" sheet | Removed |
+| Meal names | Settings, four taps deep | Not checked | A sheet on the diary | Removed |
+
+Tap counts, emulator, same jobs: 200 g of rice, Volyume 6 taps and typing, MyFitnessPal 9 and typing; delete a food, Volyume one swipe and one tap with Undo, MyFitnessPal two taps without; copy a meal to tomorrow, 2 against 3. Speed is not compared: the PC was heavily loaded and Volyume's online search ran through a local stand-in.
+
+Not done: any walk of Cronometer; the built result has not yet been seen on an emulator against the two screenshots.
+
+**Update, 26 December 2026, after the founder's rulings (D330).** The diary was rebuilt as one list in the order added, with no meals shown, hold-and-drag reorder, calories and amount only on each row, one-tap add with Undo, swipe delete with Undo and "Copy yesterday" on an empty day. Grouping by numbered meal is a switch, off by default. Seen on the emulator in Dark: the list with five foods, the Undo toast after "+", the Delete panel on swipe, and a food moved by hold and drag. Not seen in Light after the last pass. Left open: long formal food names (the data holds no shorter name), the look of the lifted row while dragging, and a hold on the date that does nothing.
+
+### 3.25 The workout logger, 26 December 2026
+
+Found: a thick amber outline around the live set row, added on 25 December from a misread comparison; an outline around the Guide tile; a prefilled weight of 40.823 kg (90 lb copied unrounded from last time). Changed: the live set is marked by the amber tick box only, as the founder approved; an unopened guide carries a small amber dot; prefilled and suggested weights are snapped to a loadable weight and history shows two decimals. Seen on the emulator in Dark: the tick box and the Guide dot. The weight change is tested but not seen on a device.

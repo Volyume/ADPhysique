@@ -15,7 +15,8 @@
  * FULL_ACCESS_FOR_ALL is on. It does not describe what a user sees.
  *
  * History: gating was all-or-nothing (founder decision 2026-05-29), enforced
- * by the ProGate component checking store.tier === 'pro'. PRO_BETA_ACTIVE
+ * by a ProGate component (since deleted on the founder's instruction, 26 Dec 2026)
+ * checking store.tier === 'pro'. PRO_BETA_ACTIVE
  * was the closed-test override that forced every signed-in user to 'pro'.
  *
  * History: a granular per-feature/per-route entitlement layer
@@ -44,8 +45,8 @@
 // unchanged.
 //
 // Reintroducing monetisation is a deliberate act, not an accident: flip
-// this constant to false AND re-register the dormant surfaces (the
-// paywall / upgrade / subscription screens, the cascade scheduling calls
+// this constant to false AND rebuild the paywall / upgrade / subscription
+// screens (deleted on the founder's instruction, 26 Dec 2026), the cascade scheduling calls
 // and the cascade pg_cron job paused by supabase/migrate_157). Nothing
 // below this line silently re-arms on its own.
 export const FULL_ACCESS_FOR_ALL = true;

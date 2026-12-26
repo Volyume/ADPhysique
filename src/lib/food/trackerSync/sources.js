@@ -52,6 +52,13 @@ export function syncedRowName(entry) {
   return tracker ? syncedGroupName(entry) ?? TRACKER_LABEL[tracker] : null;
 }
 
+// A tracker's food is not the person's to reorder, so it keeps the tracker's order: meal, then time eaten (none last).
+function byMealThenEaten(a, b) {
+  const slot = String(a.meal_slot ?? '').localeCompare(String(b.meal_slot ?? ''));
+  return slot || (a.eaten_at == null) - (b.eaten_at == null)
+    || (Number(a.eaten_at) || 0) - (Number(b.eaten_at) || 0) || (Number(a.logged_at) || 0) - (Number(b.logged_at) || 0);
+}
+
 /**
  * The day's synced rows as one block per tracker, in TRACKER_LABEL's order.
  * A figure the tracker did not send is stored as 0, so a zero counts as known
@@ -59,7 +66,7 @@ export function syncedRowName(entry) {
  */
 export function trackerBlocks(entries) {
   return Object.keys(TRACKER_LABEL).map((tracker) => {
-    const rows = (entries ?? []).filter((e) => !e.is_planned && trackerOfRef(e.food_ref) === tracker);
+    const rows = (entries ?? []).filter((e) => !e.is_planned && trackerOfRef(e.food_ref) === tracker).sort(byMealThenEaten);
     const totalOf = (column) => {
       const known = rows.filter((e) => e._macrosKnown === true || Number(e[column]) > 0);
       return known.length ? known.reduce((sum, e) => sum + (Number(e[column]) || 0), 0) : null;

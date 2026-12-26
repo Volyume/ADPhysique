@@ -1,48 +1,38 @@
+import fs from 'fs';
+import path from 'path';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   mealSlotLabel, slotOrder, buildMealSlots, highestLoggedMeal, pickerMealSlots,
   DEFAULT_MEALS_PER_DAY, inferMealSlotForHour,
   EATING_WINDOW_START_HOUR, EATING_WINDOW_END_HOUR,
-  defaultMealSlotLabel, setMealLabelOverrides, getMealLabelOverrides,
   foldedMealSlot, foldedRowLabel,
 } from '../mealSlots';
 
 const ent = (slot) => ({ meal_slot: slot });
 
-describe('custom meal-name overrides (gap #1)', () => {
-  afterEach(() => setMealLabelOverrides({})); // isolate: clear the module cache
-
-  test('a custom name wins over the default, and buildMealSlots/pickers pick it up', () => {
-    setMealLabelOverrides({ meal_1: 'Breakfast', preworkout: 'Intra' });
-    expect(mealSlotLabel('meal_1')).toBe('Breakfast');
-    expect(mealSlotLabel('preworkout')).toBe('Intra');
-    expect(mealSlotLabel('meal_2')).toBe('Meal 2'); // untouched key keeps the default
-    const slots = buildMealSlots([], 2);
-    expect(slots.find((s) => s.key === 'meal_1').label).toBe('Breakfast');
-    const picker = pickerMealSlots('meal_1', 2);
-    expect(picker.find((s) => s.key === 'meal_1').label).toBe('Breakfast');
-    // The override still applies when the peri-workout slot is opted in.
-    const slotsOn = buildMealSlots([], 2, true);
-    expect(slotsOn.find((s) => s.key === 'preworkout').label).toBe('Intra');
-  });
-
-  test('defaultMealSlotLabel ignores the override (for the rename UI)', () => {
-    setMealLabelOverrides({ meal_1: 'Breakfast' });
-    expect(defaultMealSlotLabel('meal_1')).toBe('Meal 1');
-  });
-
-  test('overrides are sanitised: blanks dropped, trimmed, length-capped, non-strings dropped', () => {
-    setMealLabelOverrides({ meal_1: '  ', meal_2: '  Lunch  ', meal_3: 'x'.repeat(40), meal_4: 5 });
-    const o = getMealLabelOverrides();
-    expect(o.meal_1).toBeUndefined();
-    expect(o.meal_2).toBe('Lunch');
-    expect(o.meal_3).toHaveLength(24);
-    expect(o.meal_4).toBeUndefined();
-  });
-
-  test('empty cache leaves every default unchanged (back-compat)', () => {
-    setMealLabelOverrides({});
+// RE-ANCHORED (founder ruling 26 Dec 2026: meal renaming removed). The custom-name layer these tests pinned is gone; one meal has one name everywhere.
+describe('saved custom meal names are ignored', () => {
+  test('a name saved before the ruling shows nowhere, and its stored data is left as it was', async () => {
+    const saved = JSON.stringify({ meal_1: 'Breakfast club', preworkout: 'Intra' });
+    await AsyncStorage.setItem('@volyume_meal_labels', saved);
     expect(mealSlotLabel('meal_1')).toBe('Meal 1');
-    expect(mealSlotLabel('breakfast')).toBe('Breakfast');
+    expect(mealSlotLabel('preworkout')).toBe('Pre-workout');
+    expect(buildMealSlots([], 2, true).map((s) => s.label)).toEqual(['Meal 1', 'Meal 2', 'Pre-workout', 'Post-workout']);
+    expect(pickerMealSlots('meal_1', 2).map((s) => s.label)).toEqual(['Meal 1', 'Meal 2']);
+    expect(await AsyncStorage.getItem('@volyume_meal_labels')).toBe(saved);
+  });
+
+  test('nothing in the app reads or writes the saved names but the preference sync', () => {
+    const readers = [];
+    const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).forEach((f) => {
+      const full = path.join(dir, f.name);
+      if (f.isDirectory()) { if (f.name !== '__tests__') walk(full); return; }
+      if (!f.name.endsWith('.js')) return;
+      const code = fs.readFileSync(full, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+      if (/volyume_meal_labels|MealLabelOverrides|setMealLabel\b/.test(code)) readers.push(path.basename(full));
+    });
+    walk(path.join(__dirname, '..', '..', '..'));
+    expect(readers).toEqual(['sync.js']);
   });
 });
 
@@ -211,8 +201,6 @@ describe('inferMealSlotForHour (barcode-FAB likely slot, dossier C8)', () => {
 // Item 22 (view only, 2026-10-20): old-named meals are drawn inside Meal 1 to
 // 3. Nothing is rewritten: these helpers only choose where a row is DRAWN.
 describe('foldedMealSlot / foldedRowLabel (item 22)', () => {
-  afterEach(() => setMealLabelOverrides({}));
-
   test('Breakfast, Lunch, Dinner fold into Meal 1, 2, 3 and never past the last meal', () => {
     expect(foldedMealSlot('breakfast', 4)).toBe('meal_1');
     expect(foldedMealSlot('lunch', 4)).toBe('meal_2');

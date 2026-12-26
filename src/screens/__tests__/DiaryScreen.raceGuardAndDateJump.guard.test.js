@@ -28,10 +28,6 @@
 import fs from 'fs';
 import path from 'path';
 
-const DAY_TOOLS_SRC = fs.readFileSync(
-  path.join(__dirname, '..', '..', 'components', 'food', 'DayToolsSheet.js'),
-  'utf8',
-);
 const SRC = fs.readFileSync(
   path.join(__dirname, '..', 'DiaryScreen.js'),
   'utf8',
@@ -160,40 +156,28 @@ describe('DiaryScreen empty-day add flow', () => {
     expect(SRC).toMatch(/title="Find foods that fit what is left"|label="Find foods that fit what is left"/);
     expect(SRC.slice(SRC.indexOf('function addFood(slot)'), SRC.indexOf('function addFood(slot)') + 400)).not.toMatch(/initialTab/);
     expect(SRC).not.toMatch(/likelyMealLabel/);
-    expect(SRC).toMatch(/navigation\.navigate\('ScanBarcode', \{ entryDate: selectedDate, mealSlot: likelyMealSlot \}\)/);
+    expect(SRC).toMatch(/navigation\.navigate\('ScanBarcode', \{ entryDate: selectedDate, mealSlot: doorSlot\(likelyMealSlot\) \}\)/);
   });
 });
 
 describe('DiaryScreen macro detail entry points', () => {
   test('the macro rings open breakdown details without a duplicate day-summary card', () => {
-    expect(SRC).toMatch(/<NutritionSummary[\s\S]*onOpenBreakdown=\{viewEntries\.length \? \(\) => setBreakdownVisible\(true\) : undefined\}/);
+    // RE-POINTED (26 Dec 2026): as one list the breakdown only repeated the card, so it opens when the day is grouped by
+    // meal or holds what a tracker sent; the door and the sheet are the same.
+    expect(SRC).toMatch(/<NutritionSummary[\s\S]*onOpenBreakdown=\{\(grouped \? viewEntries\.length > 0 : mealBreakdown\(viewEntries\)\.rows\.some\(\(r\) => r\.key\.startsWith\('sync:'\)\)\)\s*\? \(\) => setBreakdownVisible\(true\) : undefined\}/);
     expect(SRC).not.toMatch(/DiaryDaySummaryCard/);
     expect(SRC).not.toMatch(/Today at a glance/);
   });
 });
 
-describe('DiaryScreen diary tools', () => {
-  // RE-POINTED (D230 R4, 4.1 and 4.7, food level-up 2026-10-16): the Day
-  // tools sheet moved out of DiaryScreen.js into DayToolsSheet.js, its rows
-  // are the house NavRow (ink tiles) and its title is a heading. The truths
-  // are the same: copy and trends live in one clear tools sheet opened from
-  // the day pager, never a generic alert. The sheet's old intro line is now
-  // carried by each row's own sub line, and "Trends and export" reads
-  // "Trends", one name for the screen everywhere (D230 R15).
-  // RE-POINTED (D231, app layout rework batch 3): Day tools keeps only "Copy
-  // from another day" and "Meals". Trends (the header door stays) and
-  // Nutrition targets (the calorie card's target) leave it, so a screen has
-  // one door to a place. The sheet is still one clear tools sheet opened from
-  // the day pager, never a generic alert.
-  test('copy lives in a clear tools sheet, not a generic alert, and Trends is not repeated in it', () => {
-    expect(SRC).toMatch(/onLongPress=\{openDiaryActions\}/);
-    expect(SRC).toMatch(/<DayToolsSheet\s+visible=\{diaryToolsOpen\}/);
-    expect(DAY_TOOLS_SRC).toMatch(/accessibilityLabel="Diary tools"/);
-    expect(DAY_TOOLS_SRC).toMatch(/<SectionLabel heading style=\{styles\.title\}>Day tools<\/SectionLabel>/);
-    expect(DAY_TOOLS_SRC).toMatch(/<NavRow\s+icon="copy-outline"\s+label="Copy from another day"/);
-    expect(DAY_TOOLS_SRC).toMatch(/<NavRow\s+icon="restaurant-outline"\s+label="Meals"/);
-    expect(DAY_TOOLS_SRC).not.toMatch(/label="Trends"/);
-    expect(DAY_TOOLS_SRC).not.toMatch(/label="Nutrition targets"/);
+describe('DiaryScreen: copying a day', () => {
+  // RE-ANCHORED (founder ruling, 26 Dec 2026: "Day tools looks pointless"): the tools sheet is gone. Copying is offered where it is
+  // needed ("Copy yesterday" on today, "Copy to today" on a past day), and an older day from a hold on the date.
+  test('copy has its own doors, not a tools sheet and not a generic alert', () => {
+    expect(SRC).toMatch(/testID="diary-copy-yesterday"/);
+    expect(SRC).toMatch(/testID="diary-copy-to-today"/);
+    expect(SRC).toMatch(/onLongPress=\{openCopyPicker\}/);
+    expect(SRC).not.toMatch(/DayToolsSheet|MealsSheet/);
     expect(SRC).not.toMatch(/onTrends=|onNutritionTargets=/);
     expect(SRC).not.toMatch(/'Diary options'/);
   });

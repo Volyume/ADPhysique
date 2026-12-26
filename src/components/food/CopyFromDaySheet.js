@@ -8,7 +8,7 @@
  * Rows are the house NavRow (4.7) with the haptic switched OFF: tapping a
  * day WRITES the diary, and diary-marking moments keep the recorded
  * no-haptic exception (Haptics completion pass, 2026-07-10). Each row's sub
- * line reads "3 entries · 1850 kcal", one spaced middle dot (D230 R15).
+ * line reads "3 foods · 1850 kcal", one spaced middle dot (D230 R15).
  * The title is a heading (D230 R16).
  *
  * D231 (app layout rework, batch 3): this sheet is now the one way to copy a
@@ -18,6 +18,7 @@
  * so the day before the day in view leads whenever it has food, and reads
  * "Yesterday" when the day in view is today.
  */
+import { useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import Text from '../Text';
 import BottomSheet from '../BottomSheet';
@@ -30,23 +31,28 @@ import useTheme from '../../hooks/useTheme';
 import { plural } from '../../lib/displayFormat';
 import useHideNumbers from '../../hooks/useHideNumbers';
 
-// "3 entries · 1,850 kcal"; "3 entries" alone while the Diary withholds its
+// "3 foods · 1,850 kcal"; "3 foods" alone while the Diary withholds its
 // figures under the wider chain (F-257, LOC-1214): a day's total is the same
 // figure the withheld panel sets aside.
 export function copyDayMeta(day, energyUnit = 'kcal', figuresWithheld = false) {
   const count = Number(day?.count) || 0;
-  if (figuresWithheld) return `${count} ${plural(count, 'entry', 'entries')}`;
+  if (figuresWithheld) return `${count} ${plural(count, 'food')}`;
   const energy = formatEnergy(Math.round(day?.kcal ?? 0), energyUnit);
-  return `${count} ${plural(count, 'entry', 'entries')} · ${energy} ${energyUnitLabel(energyUnit)}`;
+  return `${count} ${plural(count, 'food')} · ${energy} ${energyUnitLabel(energyUnit)}`;
 }
 
-export default function CopyFromDaySheet({ days, onClose, onPick, energyUnit = 'kcal', figuresWithheld = true }) {
+export default function CopyFromDaySheet({ days: openDays, onClose, onPick, energyUnit = 'kcal', figuresWithheld = true }) {
   const t = useTheme();
   const hidden = useHideNumbers();
   const live = buildLiveStyles(t);
+  // The list stays drawn while the sheet slides away: emptied at once, the sheet changed height in the middle of closing,
+  // and a hold on the date soon after could go unanswered (walk of 26 Dec 2026).
+  const lastDays = useRef(null);
+  if (openDays) lastDays.current = openDays;
+  const days = openDays ?? lastDays.current;
   return (
     <BottomSheet
-      visible={days != null}
+      visible={openDays != null}
       onClose={onClose}
       scroll
       accessibilityLabel="Copy from another day"

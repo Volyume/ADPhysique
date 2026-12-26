@@ -9,7 +9,8 @@ import ButtonPair from '../ButtonPair';
 import SectionLabel from '../SectionLabel';
 import TextField from '../TextField';
 import SavedMealItemRow, { RemovedNotice, useDraftList } from './SavedMealItemRow';
-import { energyUnitLabel, formatEnergy } from '../../lib/format';
+import { energyUnitLabel, formatEnergy, formatNumber } from '../../lib/format';
+import { formatGrams } from '../../lib/displayFormat';
 import { draftToItem, draftTotals } from '../../lib/food/savedMealItems';
 import useHideNumbers from '../../hooks/useHideNumbers';
 
@@ -100,7 +101,7 @@ export default function SavedMealEditSheet({
           </Text>
         ) : null) : hidden ? null : (
           <Text style={[styles.total, live.total]}>
-            {`Total: ${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}, ${totals.protein} g protein, ${totals.carbs} g carbs, ${totals.fat} g fat.`}
+            {`Total: ${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}, ${formatGrams(formatNumber(Math.round(totals.protein)))} protein, ${formatGrams(formatNumber(Math.round(totals.carbs)))} carbs, ${formatGrams(formatNumber(Math.round(totals.fat)))} fat.`}
           </Text>
         )}
         <Button

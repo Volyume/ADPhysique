@@ -121,30 +121,18 @@ describe('one-tap usual', () => {
     expect(onLogUsual).not.toHaveBeenCalled();
   });
 
-  // Re-pinned 2026-12-20: usability round one (F2-2, N-005). Was "a slot with food logged offers no usual chips at
-  // all"; a started meal now keeps up to 2, and never one for a food already in the meal.
-  test('a started meal keeps up to 2 usual chips, never for a food already in that meal', () => {
+  // CHANGED BEHAVIOUR (founder ruling 26 Dec 2026, diary rebuild): suggestion lines show only in a meal with no food (replaces F2-2 / N-005, which
+  // kept up to 2 usual lines on a started meal).
+  test('a meal with food offers no usual lines at all', () => {
     const entry = {
       id: 'e1', meal_slot: 'meal_1', food_ref: 'global:oats', quantity_g: 60,
       kcal: 227, protein_g: 8, carbs_g: 36, fat_g: 5, _name: 'Porridge oats',
     };
     const eggs = { ...oats, food_ref: 'global:eggs', name: 'Eggs', last_quantity_g: 120, serving_g: null, serving_label: null };
-    const milk = { ...oats, food_ref: 'global:milk', name: 'Milk', last_quantity_g: 200 };
-    const bread = { ...oats, food_ref: 'global:bread', name: 'Bread', last_quantity_g: 80 };
-    const onLogUsual = jest.fn();
-    const tree = render({ entries: [entry], usuals: [oats, eggs, milk, bread], onLogUsual });
-    expect(chipsByLabel(tree, 'Log Porridge oats, 60 grams')).toHaveLength(0);
-    const shown = tree.root.findAll(
-      (n) => typeof n.props?.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith('Log ')
-        && typeof n.props.onPress === 'function' && n.type !== undefined && typeof n.type !== 'string',
-    );
-    const labels = [...new Set(shown.map((n) => n.props.accessibilityLabel))];
-    expect(labels).toHaveLength(2);
-    expect(labels[0]).toContain('Eggs');
-    expect(labels[1]).toContain('Milk');
-    const chip = chipsByLabel(tree, labels[0])[0];
-    chip.props.onPress();
-    expect(onLogUsual).toHaveBeenCalledWith(eggs);
+    const tree = render({ entries: [entry], usuals: [oats, eggs], onLogUsual: () => {} });
+    expect(tree.root.findAll(
+      (n) => typeof n.props?.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith('Log '),
+    )).toHaveLength(0);
   });
 
   test('an empty meal still shows up to 3', () => {
@@ -167,7 +155,7 @@ describe('one-tap usual', () => {
 
 describe("per-meal copy from yesterday", () => {
   const yesterdayCopy = { label: "Yesterday's Breakfast", count: 3 };
-  const COPY_LABEL = "Yesterday's Breakfast, copy 3 entries into Breakfast";
+  const COPY_LABEL = "Yesterday's Breakfast, copy 3 foods into Breakfast";
 
   test('the copy chip leads the row and calls back on tap', () => {
     const onCopyYesterday = jest.fn();
@@ -192,15 +180,14 @@ describe("per-meal copy from yesterday", () => {
       yesterdayCopy: { label: "Yesterday's Breakfast", count: 1 },
       onCopyYesterday: () => {},
     });
-    expect(chipsByLabel(tree, "Yesterday's Breakfast, copy 1 entry into Breakfast")).toHaveLength(1);
+    expect(chipsByLabel(tree, "Yesterday's Breakfast, copy 1 food into Breakfast")).toHaveLength(1);
   });
 
-  // RE-POINTED (LOC-1024, F-279): the chip is no longer tied to an empty meal. The Diary hands the section
-  // `yesterdayCopy` only while yesterday's meal has a food today's does not, so a meal that already has food
-  // still shows it when the Diary says so, and never in selection mode or read-only.
-  test('on a slot that already has food the chip shows when yesterdayCopy is passed; never in selection mode or read-only', () => {
+  // CHANGED BEHAVIOUR (founder ruling 26 Dec 2026, diary rebuild): the copy line shows only in a meal with no food (replaces LOC-1024, F-279).
+  test('the copy line is on an empty meal only; never on a meal with food, in selection mode or read-only', () => {
     const entry = { id: 'e1', meal_slot: 'meal_1', food_ref: 'global:oats', quantity_g: 60, kcal: 227 };
-    expect(chipsByLabel(render({ entries: [entry], yesterdayCopy, onCopyYesterday: () => {} }), COPY_LABEL)).toHaveLength(1);
+    expect(chipsByLabel(render({ yesterdayCopy, onCopyYesterday: () => {} }), COPY_LABEL)).toHaveLength(1);
+    expect(chipsByLabel(render({ entries: [entry], yesterdayCopy, onCopyYesterday: () => {} }), COPY_LABEL)).toHaveLength(0);
     expect(chipsByLabel(render({ entries: [entry], onCopyYesterday: () => {} }), COPY_LABEL)).toHaveLength(0);
     expect(chipsByLabel(render({ yesterdayCopy, onCopyYesterday: () => {}, selectionMode: true, selectedIds: new Set() }), COPY_LABEL)).toHaveLength(0);
     expect(chipsByLabel(render({ yesterdayCopy, onCopyYesterday: () => {}, readOnly: true }), COPY_LABEL)).toHaveLength(0);

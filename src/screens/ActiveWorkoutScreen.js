@@ -76,7 +76,7 @@ import { buildExerciseHistory } from '../lib/exerciseHistory';
 import { recordsFloor, setsSince } from '../lib/recordsResets';
 import { sessionRecordsFor } from '../lib/sessionRecords';
 import { loggedSetFields, editedSetFields } from '../lib/loggedSetFields';
-import { captionRevealY, plateCaption, plateGap, nearestLoad } from '../lib/plateCaption';
+import { captionRevealY, loadableKg, loadablePrescription, plateCaption, plateGap, nearestLoad } from '../lib/plateCaption';
 import { gymUnitFor, kgToLb, lbToKg, kgToBoxText, enteredInOtherUnit, entryTextToKg, kgToUnit, showLoad, showSet } from '../lib/gymLoad';
 import { advanceWarmupQueue, warmupAfterWorkingSet, lastSessionEntry, restoreWarmupQueue, loadWarmupRamp, startManualWarmup, barKgFor, rampResume } from '../lib/warmupRamp';
 import { smartWarmup, warmupShareText, warmupTarget, warmupReps, muscleAlreadyWorked, warmupStepsText, describeSmartWarmup } from '../lib/smartWarmup';
@@ -1496,6 +1496,28 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // precedence pipeline) - applyReadinessToTargets must never run again
   // over resolver-derived values, so displaySetTargets is retired outright,
   // not merely renamed.
+  // Every weight the app puts in a box or suggests is one this kit can be set to (loadableKg). A distance is metres, not a load.
+  function loadOptsFor(ex) {
+    return {
+      equipment: ex?.equipmentCategory ?? ex?.equipment_category ?? ex?.equipment ?? null,
+      barKg: barKgFor(barWeight, entryUnit),
+      unit: entryUnit,
+      assisted: (ex?.loadSemantics ?? ex?.load_semantics) === 'assisted',
+    };
+  }
+  function loadableFor(ex, kg) {
+    return (ex?.exerciseType || 'weight_reps') === 'weight_reps' ? loadableKg(kg, loadOptsFor(ex)) : kg;
+  }
+  // The coach's answer as the boxes show it; the engine's own decision is not touched.
+  function targetFor(evidence, position, today) {
+    const rx = resolveSetPrescription(evidence, position);
+    return loadablePrescription(rx, { ...loadOptsFor(exercise), atMost: !!evidence?.senior?.isDeload || evidence?.authored?.phase === 'reduction' }, today);
+  }
+  // Last workout's set as an entry.
+  function lastEntryFor(lc, noWeight, fallbackReps) {
+    const entry = lastSessionEntry(lc, noWeight, fallbackReps);
+    return noWeight ? entry : { ...entry, weight: String(loadableFor(exercise, entry.weight)) };
+  }
   const packet = useMemo(() => {
     if (!packetBase) return null;
     return assembleEvidencePacket({
@@ -1854,7 +1876,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // weight is what is saved; the reps stay the one number the dialog states.
       const pw = !followLast && setTableKind === 'weight_reps' ? prescriptions[n - 1]?.weight : null;
       plan.push(lc
-        ? { weight: setTableKind === 'reps_only' || setTableKind === 'duration' ? '' : String(lc.set.weight ?? 0), reps: String(lc.set.actualReps ?? lc.set.reps ?? '') }
+        ? { weight: setTableKind === 'reps_only' || setTableKind === 'duration' ? '' : String(loadableFor(exercise, lc.set.weight ?? 0)), reps: String(lc.set.actualReps ?? lc.set.reps ?? '') }
         : (pw != null && pw !== '' && parseDecimalInput(pw) > 0 ? { weight: pw, reps: entry.reps } : entry));
     }
     const phrase = (e) => {
@@ -2447,7 +2469,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const avoids = conflicts.length ? rulePhrase(conflicts[0]) : null;
     const suggestions = await Promise.all(ordered.map(async (c, i) => {
       const last = topSetOf((await getLastNWorkoutSets(c.exercise?.id, activeWorkout?.id ?? '', 1).catch(() => []))[0]);
-      const start = last ? null : swapCarryWeight({ loggedSets, entry: currentSet, from: exercise, to: c.exercise });
+      const start = last ? null : loadableFor(c.exercise, swapCarryWeight({ loggedSets, entry: currentSet, from: exercise, to: c.exercise }));
       let figure = null;
       if (last) figure = `Last: ${last.weight > 0 ? showSet(last.weight, last.reps, loadUnit) : `${last.reps} ${plural(last.reps, 'rep')}`}`;
       else if (start != null) figure = `Starts at ${showLoad(start, loadUnit)}`;
@@ -2517,7 +2539,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // LOC-860 (F-179): the sets already logged on the outgoing exercise are
     // kept. Lead's ruling, 24 Dec 2026: they stay under that exercise, which
     // closes, and the new one follows it (swapInList); nothing is appended.
-    const carryWeight = swapCarryWeight({ loggedSets, entry: currentSet, from: exercise, to: newExercise });
+    const carryWeight = loadableFor(newExercise, swapCarryWeight({ loggedSets, entry: currentSet, from: exercise, to: newExercise }));
     swapCarryRef.current = carryWeight != null && newExercise?.id && newExercise.id !== exercise?.id
       ? { exerciseId: newExercise.id, weight: carryWeight }
       : null;
@@ -3526,7 +3548,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // EL-10: a circuit station or ballistic exercise never receives an
       // automatic load-step suggestion (livePrescription's own TYPE GATE
       // reads this and falls back to history-only).
-      const seedPrescription = resolveSetPrescription(localPacket, { index: seedPos, evidenceClass: currentEvidenceClass });
+      const seedPrescription = targetFor(localPacket, { index: seedPos, evidenceClass: currentEvidenceClass }, allLoggedForExercise);
       presentedPrescriptionRef.current = { pos: seedPos, prescription: seedPrescription };
       // Founder Ruling 1 (B-plus): HIGH/MEDIUM confidence puts the
       // prescription in the REAL boxes as committed, ghost-styled values;
@@ -3598,7 +3620,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         if (again.follow) {
           setUseLastRunId(exercise.id);
           if (again.set) {
-            const lastEntry = lastSessionEntry({ set: again.set }, setTableKind === 'reps_only' || setTableKind === 'duration', seeded.reps);
+            const lastEntry = lastEntryFor({ set: again.set }, setTableKind === 'reps_only' || setTableKind === 'duration', seeded.reps);
             Object.assign(seeded, { weight: lastEntry.weight, reps: lastEntry.reps, isGhost: true });
           }
         }
@@ -4264,7 +4286,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           const nextPos = countProgressSets(newLoggedSets) + 1;
           // EL-10: see the seedPrescription comment above - no automatic
           // load step for a circuit station or ballistic exercise.
-          const nextPrescription = resolveSetPrescription(nextPacket, { index: nextPos, evidenceClass: currentEvidenceClass });
+          const nextPrescription = targetFor(nextPacket, { index: nextPos, evidenceClass: currentEvidenceClass }, newLoggedSets);
           presentedPrescriptionRef.current = { pos: nextPos, prescription: nextPrescription };
           audit('workout.prescription.presented', {
             exerciseId: exercise.id,
@@ -4303,17 +4325,17 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           const lc = lastCellFor(seedPosForCompletedSet);
           const added = addedSetCount(currentEntry) != null;
           const was = added ? lastCellFor(seedPosForCompletedSet - 1) : null;
-          if (added && was && Number(was.set.weight ?? 0) !== Number(setData.weight ?? 0)) {
+          if (added && was && ![was.set.weight, loadableFor(exercise, was.set.weight)].some((w) => Number(w ?? 0) === Number(setData.weight ?? 0))) {
             // A weight of their own on an added exercise: the sets after it go on from that, not from last workout.
             setUseLastRunId(null);
           } else if (lc && added) {
-            nextWorkingEntry = { ...lastSessionEntry(lc, setTableKind === 'reps_only' || setTableKind === 'duration', nextWorkingEntry?.reps ?? currentSet.reps), isGhost: true };
+            nextWorkingEntry = { ...lastEntryFor(lc, setTableKind === 'reps_only' || setTableKind === 'duration', nextWorkingEntry?.reps ?? currentSet.reps), isGhost: true };
             const again = nextWorkingEntry;
             setCurrentSet((cs) => ({ ...cs, ...again }));
             seededEntryRef.current = { weight: again.weight, reps: again.reps };
           } else if (lc) {
             applyLastSetToEntry(lc);
-            nextWorkingEntry = lastSessionEntry(lc, setTableKind === 'reps_only' || setTableKind === 'duration', nextWorkingEntry?.reps ?? currentSet.reps);
+            nextWorkingEntry = lastEntryFor(lc, setTableKind === 'reps_only' || setTableKind === 'duration', nextWorkingEntry?.reps ?? currentSet.reps);
           }
         }
         // R111: while a "Log remaining sets" run is mid-flight the entry stays
@@ -4525,7 +4547,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         // switch below owns the entry.
         if (warmupAdvance.queueSpent) setWarmupQueue(null);
         // EL-10: see the seedPrescription comment above.
-        const firstPrescription = packet ? resolveSetPrescription(packet, { index: 1, setType: 'straight', evidenceClass: currentEvidenceClass }) : null;
+        const firstPrescription = packet ? targetFor(packet, { index: 1, setType: 'straight', evidenceClass: currentEvidenceClass }, []) : null;
         if (firstPrescription) {
           presentedPrescriptionRef.current = { pos: 1, prescription: firstPrescription };
         }
@@ -6389,10 +6411,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     for (let pos = 1; pos <= count; pos++) {
       // EL-10: no automatic load-step suggestion for a circuit station or
       // ballistic exercise - every upcoming-set preview stays history-only.
-      list.push(resolveSetPrescription(packet, { index: pos, evidenceClass: currentEvidenceClass }));
+      list.push(targetFor(packet, { index: pos, evidenceClass: currentEvidenceClass }, loggedSets));
     }
     return list;
-  }, [packet, targetSets, workingLogged, currentEvidenceClass]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [packet, targetSets, workingLogged, currentEvidenceClass, entryUnit, barWeight]);
 
   // Campaign 20 Phase 2 Stage 15 (restore/replay verification): keep the
   // LIVE (not-yet-logged) box in step with a mid-session edit or delete of
@@ -7013,7 +7036,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   function applyLastSetToEntry(lc) {
     const lastNoWeight = setTableKind === 'reps_only' || setTableKind === 'duration';
     setCurrentSet((cs) => {
-      const next = { ...cs, ...lastSessionEntry(lc, lastNoWeight, cs.reps) };
+      const next = { ...cs, ...lastEntryFor(lc, lastNoWeight, cs.reps) };
       confirmedSuggestionRef.current = { key: confirmationKey(), weight: next.weight, reps: next.reps };
       return next;
     });
@@ -7111,7 +7134,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // A reps-only or timed set has no weight to use (D220 addendum 34).
     const noWeight = setTableKind === 'reps_only' || setTableKind === 'duration';
     setCurrentSet((cs) => {
-      const next = { ...cs, weight: noWeight ? '' : String(weight ?? 0), reps: reps ?? cs.reps, isGhost: false };
+      const next = { ...cs, weight: noWeight ? '' : String(loadableFor(exercise, weight ?? 0)), reps: reps ?? cs.reps, isGhost: false };
       confirmedSuggestionRef.current = { key: confirmationKey(), weight: next.weight, reps: next.reps };
       return next;
     });
@@ -7193,7 +7216,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // the table and lined up by its tap. The weight is the entry, else the coach's suggestion, else last workout's top set.
   const warmupIsAssisted = (exercise?.loadSemantics ?? exercise?.load_semantics) === 'assisted';
   const warmupGoal = setTableKind === 'weight_reps' && !isWarmupEntry
-    ? warmupTarget({ entryKg: warmupEntryWeight, suggestedKg: prescriptions[0]?.weight, lastSets: prevWorkingSets, assisted: warmupIsAssisted })
+    ? warmupTarget({ entryKg: warmupEntryWeight, suggestedKg: prescriptions[0]?.weight, lastSets: prevWorkingSets.map((s) => ({ ...s, weight: loadableFor(exercise, s.weight) })), assisted: warmupIsAssisted })
     : null;
   const warmupPlan = canAddWarmups && !isWarmupEntry
     ? smartWarmup({
@@ -7556,7 +7579,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       last: lc ? { text: lc.text, stale: lc.stale } : null,
       wells: {
         weight: waiting && !followNoWeight ? weightWellText(waiting.weight) : followLast
-          ? (followNoWeight ? '' : weightWellText(lc.set.weight ?? 0))
+          ? (followNoWeight ? '' : weightWellText(loadableFor(exercise, lc.set.weight ?? 0)))
           : ((setTableKind === 'weight_reps') ? weightWellText(pWeight) : ''),
         reps: followLast
           ? String(lc.set.actualReps ?? lc.set.reps ?? '')
@@ -7906,6 +7929,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       setTableKind,
       setNumber: workingLogged + 1,
       applySet: (set) => detailContextRef.current.handleUseHistorySet(set),
+      loadableWeight: (kg) => loadableFor(exercise, kg),
       revertSessionAdjustment: (id) => detailContextRef.current.revertSessionAdjustment?.(id),
       dismissReadinessTweak: () => detailContextRef.current.dismissReadinessTweak?.(),
     } : null);

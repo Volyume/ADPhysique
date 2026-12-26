@@ -21,7 +21,7 @@ if (Platform.OS === 'ios') {
 
 // The "Continue with Apple / Google" block plus the "or with email" divider.
 // Shared by the Welcome sign-in sheet (AuthSheet), the Pro onboarding account
-// step and the dormant ProUpgradeScreen so the auth surfaces stay byte-identical. Presentational only: the screens pass the
+// step so the auth surfaces stay byte-identical. Presentational only: the screens pass the
 // handlers and the disabled state; no auth logic lives here. Both providers show
 // on both platforms (App Store rule: any social sign-in needs Sign in with Apple).
 //

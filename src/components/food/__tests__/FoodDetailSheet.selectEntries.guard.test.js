@@ -28,23 +28,27 @@ describe('FoodDetailSheet: visible "Select entries" route (edit mode only)', () 
 
   test('pressing it calls onSelectEntries directly - no local selection state in the sheet', () => {
     expect(SRC).toMatch(
-      /onPress=\{\(\) => \{ haptics\.selection\(\); onSelectEntries\(\); \}\}/,
+      /onPress=\{\(\) => \{ onSelectEntries\(\); \}\}/,
     );
   });
 
   test('carries an accessible name and a hint describing what selecting unlocks', () => {
     // RE-POINTED (kit pass on the tab roots): the icon is the compact "Select" button; it keeps the spoken name.
-    expect(SRC).toMatch(/title="Select"/);
-    expect(SRC).toMatch(/accessibilityLabel="Select entries"/);
-    expect(SRC).toMatch(
-      /accessibilityHint="Choose this and other entries to move to a meal, copy to today or save as a meal"/,
-    );
+    // RE-POINTED (26 Dec 2026): Select is a ruled row, as every sheet of options lists its actions; the row gives the haptic itself.
+    expect(SRC).toMatch(/label="Select"/);
+    expect(SRC).toMatch(/accessibilityLabel="Select foods"/);
+    // CHANGED BEHAVIOUR (founder ruling 26 Dec 2026, diary rebuild): "copy to today" is said only for another day's entry.
+    expect(SRC).toContain("? 'Choose this and other foods to move to a meal, copy to today or save as a meal'");
+    expect(SRC).toContain(": 'Choose this and other foods to move to a meal or save as a meal')");
+    // RE-ANCHORED (founder ruling 26 Dec 2026: flat diary by default, grouping optional): moving to a meal is offered only while the diary has meals.
+    expect(SRC).toMatch(/sub=\{grouped \? \(dateLine/);
+    expect(SRC).toContain(": 'Choose this and other foods to save as a meal')}");
   });
 
   test('the delete action keeps its own handler, now a visible "Delete" button', () => {
     // RE-POINTED (kit pass on the tab roots): the bin icon is the compact "Delete" button; the handler is unchanged.
     expect(SRC).toMatch(
-      /\{mode === 'edit' && onDelete \? \(\s*<Button[\s\S]*?title="Delete"[\s\S]*?onPress=\{handleDelete\}/,
+      /\{mode === 'edit' && onDelete \? \(\s*<NavRow[\s\S]*?label="Delete"[\s\S]*?onPress=\{handleDelete\}/,
     );
   });
 });

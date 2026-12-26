@@ -31,6 +31,7 @@
  */
 
 import { ASK_COACH_ENABLED } from './askCoach/config';
+import { isDiaryGrouped } from './food/diaryGrouping';
 import { ICON_MEANING } from './iconMeaning';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 
@@ -54,9 +55,10 @@ export const SETTINGS_SEARCH_INDEX = [
 
   // Nutrition
   { id: 'nutrition-targets', label: 'Nutrition targets', words: 'calorie target calories kcal protein target macros macro carbs fat goal', route: 'NutritionTargets', where: 'Settings', icon: 'leaf-outline' },
-  // F3-6 (N-029): these two settings live on the Diary, not on a Settings page, and the Diary is a tab of its
+  { id: 'meals-per-day', label: 'Diary meals per day', words: 'meals breakfast lunch dinner snacks meal slots meal count', route: 'NutritionTargets', where: 'Nutrition targets', icon: 'restaurant-outline' },
+  { id: 'group-diary-by-meal', label: 'Group diary by meal', words: 'meals per day grouping list flat split numbered meals meal slots meal count food diary', route: 'NutritionTargets', where: 'Nutrition targets', icon: 'restaurant-outline' },
+  // F3-6 (N-029): this setting lives on the Diary, not on a Settings page, and the Diary is a tab of its
   // own, so `tab` sends the person there (the result's "where" line says which control to use).
-  { id: 'meals-per-day', label: 'Meals per day and meal names', words: 'meals breakfast lunch dinner snacks rename meal slots', route: 'Diary', tab: 'DiaryTab', where: 'Food diary, Day tools, Meals', icon: 'restaurant-outline' },
   { id: 'water-target', label: 'Water target', words: 'water drink drinks glass hydration daily target', route: 'Diary', tab: 'DiaryTab', where: 'Food diary, tap the water target', icon: 'water-outline' },
   { id: 'dietary-needs', label: 'Dietary needs', words: 'food diet restrictions', route: 'SettingsDietary', where: 'Settings', icon: 'leaf-outline' },
   { id: 'allergies', label: 'Allergies', words: 'allergens allergy gluten nuts milk eggs shellfish avoid', route: 'SettingsDietary', where: 'Dietary needs', icon: 'leaf-outline' },
@@ -161,11 +163,13 @@ const PREPARED = SETTINGS_SEARCH_INDEX.filter((entry) => ASK_COACH_ENABLED || !C
  * @param {string} query
  * @returns {SettingsSearchEntry[]}
  */
-export function searchSettings(query) {
+export function searchSettings(query, { grouped = isDiaryGrouped() } = {}) {
   const typed = normalise(query).split(' ').filter(Boolean);
   if (typed.length === 0) return [];
   const scored = [];
   for (const { entry, order, labelWords, extraWords } of PREPARED) {
+    // The page draws this control only while the diary is grouped by meal; without it the same words find the switch.
+    if (entry.id === 'meals-per-day' && !grouped) continue;
     let score = 0;
     let all = true;
     for (const word of typed) {

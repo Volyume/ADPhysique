@@ -16,6 +16,8 @@
  * would). The grams validator (servingEntry) and macro/sanity helpers are the
  * REAL modules so the guard under test is exercised, not a stand-in.
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+jest.mock('../../lib/food/diaryGrouping', () => ({ ...jest.requireActual('../../lib/food/diaryGrouping'), isDiaryGrouped: () => true }));
 import { create, act } from 'react-test-renderer';
 
 const mockToastShow = jest.fn();
@@ -427,7 +429,7 @@ describe('AddCustomFoodScreen eaten-quantity guard (FOOD-001)', () => {
       quantityG: 150,
     })]);
     expect(mockToastShow).not.toHaveBeenCalledWith(WARNING, expect.anything());
-    expect(mockToastShow).toHaveBeenCalledWith('Test food added to Snacks.', expect.objectContaining({ variant: 'undo' }));
+    expect(mockToastShow).toHaveBeenCalledWith('Test food, 150 g added to Snacks.', expect.objectContaining({ variant: 'undo' }));
     expect(nav.navigate).toHaveBeenCalledWith('Diary');
   });
 });

@@ -74,3 +74,13 @@ export function recipeServingGOnEntryBasis(entry, food) {
   if (!(q > 0) || !(kcal > 0) || !(servingKcal > 0)) return null;
   return Math.round((servingKcal / (kcal / q)) * 10) / 10;
 }
+
+/**
+ * An amount in the words the diary's row uses for it: "200 g", or "1.5 servings" for a recipe whose grams are not grams of
+ * the cooked dish. For the toast that says what an add or a change just did.
+ */
+export function amountWords(food, grams, kcal) {
+  const g = Number(grams);
+  if (!(g > 0)) return null;
+  return recipeEntryPortion({ quantity_g: g, kcal }, food) ?? `${Math.round(g)} g`;
+}

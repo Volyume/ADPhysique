@@ -9,6 +9,8 @@
  * REAL components; the source guard pins FoodSearchScreen, which is too heavy
  * to mount here, to the shared spokenEnergy helper.
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+jest.mock('../../../lib/food/diaryGrouping', () => ({ ...jest.requireActual('../../../lib/food/diaryGrouping'), isDiaryGrouped: () => true }));
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
@@ -98,11 +100,8 @@ describe('spoken energy, kJ', () => {
 describe('FoodSearchScreen speaks energy through spokenEnergy', () => {
   const src = fs.readFileSync(path.join(__dirname, '../../../screens/FoodSearchScreen.js'), 'utf8');
 
-  test('the plate bar, plate rows and the sized-for-this-meal line carry spoken labels', () => {
-    // RE-POINTED (LOC-865 piece 8): the plate bar is a shared `Press`, whose `label` is the accessibility label.
-    expect(src).toMatch(/label=\{`Review selected foods, about \$\{spokenEnergy\(plateKcal, energyUnit\)\}`\}/);
-    expect(src).toMatch(/accessibilityLabel=\{`\$\{formatNumber\(Math\.round\(it\.quantityG\)\)\} grams, \$\{spokenEnergy\(it\.kcal, energyUnit\)\}`\}/);
-    expect(src).toMatch(/Sized for this meal: around \$\{Math\.round\(suggestMeta\.perMeal\.protein\)\} grams of protein, \$\{spokenEnergy\(suggestMeta\.perMeal\.kcal, energyUnit\)\}/);
+  test('the sized-for-this-meal line carries a spoken label', () => {
+    expect(src).toMatch(/'Sized for this meal: around' : 'Each sized to around'\} \$\{Math\.round\(suggestMeta\.perMeal\.protein\)\} grams of protein, \$\{spokenEnergy\(suggestMeta\.perMeal\.kcal, energyUnit\)\}/);
   });
 
   test('no accessibilityLabel or hint in the four food files names the unit letters', () => {

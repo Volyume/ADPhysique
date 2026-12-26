@@ -112,6 +112,7 @@ describe('C14-1 every deliberately-synced user choice is still allowlisted', () 
     '@volyume_reminder_time_v1',
     '@volyume_meal_labels',
     '@volyume_meals_per_day',
+    '@volyume_diary_group_meals',
     '@volyume_water_target_ml',
     '@volyume_nutrition_targets',
     '@volyume_perday_target_offsets',

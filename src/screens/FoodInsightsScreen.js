@@ -59,7 +59,6 @@ import { usePageSide, PageSideContext } from '../components/Page';
 import { formatCount, formatGrams, joinSep, DASH, plural } from '../lib/displayFormat';
 import { useToast } from '../components/Toast';
 import useReturnToTab from '../hooks/useReturnToTab';
-import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import {
   getRollupsForRange, getFoodEntriesForRange,
 } from '../lib/food/db';
@@ -184,11 +183,10 @@ export default function FoodInsightsScreen({ navigation, route }) {
   const isWeekly = windowDays > WEEKLY_THRESHOLD;
 
   // L05-cross (2026-07-09 design audit): the "set a calorie target" hints
-  // below named a screen ("Coach") with no way to actually get there.
-  // Nutrition targets lives in the Profile tab (titled "Coach" in the tab
-  // bar), a different stack from this screen, so a cross-tab jump is needed.
+  // below named a screen ("Coach") with no way to actually get there. It is
+  // registered in this stack too, so Back returns here.
   const goToNutritionTargets = useCallback(() => {
-    navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets', { returnToTab: 'DiaryTab' });
+    navigation.navigate('NutritionTargets');
   }, [navigation]);
 
   // Re-keyed on windowDays so startDate/endDate and the range queries recompute.

@@ -95,7 +95,7 @@ describe('confirmPlannedDay per-meal filter (food audit item 1)', () => {
   test('still flips is_planned via a real UPDATE against food_entries, not an in-memory/cosmetic flag', async () => {
     await food.confirmPlannedDay('u1', '2026-07-08', 'meal_1');
     const calls = updateCalls();
-    expect(calls[0].sql).toMatch(/UPDATE food_entries SET is_planned = 0, logged_at = \?, eaten_at = \?, created_at = \?, updated_at = \?/);
+    expect(calls[0].sql).toMatch(/UPDATE food_entries SET is_planned = 0, sort_index = COALESCE\(sort_index, logged_at\), logged_at = \?, eaten_at = \?, created_at = \?, updated_at = \?/);
     expect(calls[0].sql).toMatch(/WHERE user_id = \? AND entry_date = \? AND is_planned = 1 AND deleted_at IS NULL/);
   });
 
@@ -136,7 +136,7 @@ describe('confirmPlannedEntry (per-entry mark eaten, flat timeline)', () => {
     const n = await food.confirmPlannedEntry('u1', 'fe1');
     const calls = updateCalls();
     expect(calls).toHaveLength(1);
-    expect(calls[0].sql).toMatch(/UPDATE food_entries SET is_planned = 0, logged_at = \?, eaten_at = \?, created_at = \?, updated_at = \?/);
+    expect(calls[0].sql).toMatch(/UPDATE food_entries SET is_planned = 0, sort_index = COALESCE\(sort_index, logged_at\), logged_at = \?, eaten_at = \?, created_at = \?, updated_at = \?/);
     expect(calls[0].sql).toMatch(/WHERE id = \? AND user_id = \? AND is_planned = 1 AND deleted_at IS NULL/);
     // A single confirmed food is a genuine real-moment action -- eaten_at
     // (params[1]) is a real timestamp, never null, unlike the whole-day

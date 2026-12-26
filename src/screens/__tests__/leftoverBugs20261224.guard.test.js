@@ -52,9 +52,13 @@ test('a failed archive, Undo or restore is said, and the list is read again', ()
 });
 
 test('a suggested food gets the same message and Undo as any other', () => {
-  const fn = between(read('FoodSearchScreen.js'), 'async function logSuggestedFood', 'async function onLongPress');
+  // CHANGED BEHAVIOUR (founder ruling 26 Dec 2026): a suggested food is logged by the one "+" write, and the list stays open.
+  const fn = between(read('FoodSearchScreen.js'), 'async function quickLogFood', 'async function writeItems');
+  expect(between(read('FoodSearchScreen.js'), 'const food = suggestedFoodRow(item);', 'name="plus"')).toMatch(/onPress=\{\(\) => quickLogFood\(food\)\}/);
   expect(fn).toMatch(/const entryId = await logFoodEntry\(/);
-  expect(fn).toMatch(/variant: 'undo'[\s\S]*deleteFoodEntry\(entryId, userId\)[\s\S]*navigation\.goBack\(\)/);
+  expect(fn).toMatch(/variant: 'undo'[\s\S]*undoAdd\(entryId\)/);
+  expect(fn).not.toMatch(/goBack/);
+  expect(read('FoodSearchScreen.js')).toMatch(/async function undoAdd\(entryId\) \{\s*try \{\s*await deleteFoodEntry\(entryId, userId\)/);
 });
 
 test('Nutrition and Coach read again when a cloud pull finishes', () => {

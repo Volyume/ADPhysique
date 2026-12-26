@@ -17,6 +17,8 @@
  *                    one quiet caption line (textMuted, one line, ellipsised)
  *                    under the meta line; no note, no line.
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+jest.mock('../../../lib/food/diaryGrouping', () => ({ ...jest.requireActual('../../../lib/food/diaryGrouping'), isDiaryGrouped: () => true }));
 import { create, act } from 'react-test-renderer';
 
 let mockState;
@@ -185,19 +187,23 @@ describe('EntryRow: the note', () => {
     expect(friendlyFoodName({ ...quick, note: null })).toBe('Quick add');
   });
 
-  test('a food entry with a note shows it as one quiet, ellipsised caption line under the meta line', () => {
+  // RE-ANCHORED (founder ruling 26 Dec 2026: flat diary by default, grouping optional): the row draws the amount alone; the note is said in its label and shown in the sheet.
+  test('a food entry with a note says it in the spoken label and does not draw it on the row', () => {
     const { tree } = lines({ ...base, note: 'with the good butter' });
-    const noteNode = tree.root.findAll((n) => n.props.numberOfLines === 1 && n.props.ellipsizeMode === 'tail')
-      .find((n) => JSON.stringify(n.props.children) === JSON.stringify('with the good butter'));
-    expect(noteNode).toBeTruthy();
+    const drawn = tree.root.findAll((n) => n.type === 'Text').flatMap((n) => [].concat(n.props.children)).map((c) => String(c).replace(/\u00a0/g, ' '));
+    expect(drawn).toContain('60 g');
+    expect(drawn.join(' ')).not.toContain('with the good butter');
+    expect(tree.root.findAll((n) => /Note: with the good butter|with the good butter/.test(String(n.props.accessibilityLabel ?? ''))).length).toBeGreaterThan(0);
     // The food's own name is unchanged by a note.
     expect(friendlyFoodName({ ...base, note: 'with the good butter' })).toBe('Oats');
   });
 
   test('no note, no line', () => {
     const { json } = lines({ ...base, note: null });
-    expect(json).not.toContain('ellipsizeMode');
+    // RE-ANCHORED (founder ruling, 26 Dec 2026): the second line is always drawn (it holds the amount), so no note means the amount alone.
+    const second = (t) => t.replace(/\u00a0/g, ' ');
+    expect(second(json)).toContain('"60 g"');
     const { json: blank } = lines({ ...base, note: '  ' });
-    expect(blank).not.toContain('ellipsizeMode');
+    expect(second(blank)).toContain('"60 g"');
   });
 });

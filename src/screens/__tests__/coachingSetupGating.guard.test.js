@@ -85,7 +85,9 @@ describe('coaching setup gating', () => {
     expect(read('YouScreen.js')).toMatch(/testID="coach-setup-hero"/);
     expect(read('YouScreen.js')).toMatch(/navigation\.navigate\('CoachingSetup'\)/);
     expect(read('MealPlanScreen.js')).toMatch(/openCoachingSetup\(navigation\)/);
-    for (const n of ['NutritionTargetsScreen', 'WeeklyCheckInScreen', 'CoachOutputScreen', 'YouScreen']) {
+    // RE-ANCHORED (route; founder review 26 Dec 2026: Nutrition targets is in the Diary stack too, so the Nutrition tab stays lit, so its set-up action goes across tabs from there).
+    expect(read('NutritionTargetsScreen.js')).toMatch(/navigateInStackOrCrossTab\(navigation, 'ProfileTab', 'CoachingSetup'\)/);
+    for (const n of ['WeeklyCheckInScreen', 'CoachOutputScreen', 'YouScreen']) {
       expect(read(`${n}.js`)).toMatch(/navigation\.navigate\('CoachingSetup'\)/);
     }
   });

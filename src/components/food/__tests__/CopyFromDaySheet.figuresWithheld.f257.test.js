@@ -26,9 +26,9 @@ function render(extra) {
 const allText = (r) => r.root.findAllByType(RNText).map((n) => [].concat(n.props.children).join('')).join(' | ');
 
 test('copyDayMeta: figures when shown, the count alone when withheld', () => {
-  expect(copyDayMeta(DAYS[0], 'kcal', false)).toMatch(/^3 entries · 1,?850 kcal$/);
-  expect(copyDayMeta(DAYS[0], 'kcal', true)).toBe('3 entries');
-  expect(copyDayMeta(DAYS[1], 'kj', true)).toBe('1 entry');
+  expect(copyDayMeta(DAYS[0], 'kcal', false)).toMatch(/^3 foods · 1,?850 kcal$/);
+  expect(copyDayMeta(DAYS[0], 'kcal', true)).toBe('3 foods');
+  expect(copyDayMeta(DAYS[1], 'kj', true)).toBe('1 food');
 });
 
 test('control: the sheet lists each day total when figures are shown', () => {
@@ -38,8 +38,8 @@ test('control: the sheet lists each day total when figures are shown', () => {
 test('withheld: no day total, the counts stay', () => {
   const text = allText(render({ figuresWithheld: true }));
   expect(text).not.toMatch(/kcal|kJ|1,?850|420/);
-  expect(text).toMatch(/3 entries/);
-  expect(text).toMatch(/1 entry/);
+  expect(text).toMatch(/3 foods/);
+  expect(text).toMatch(/1 food/);
 });
 
 test('fails closed: no state passed means withheld', () => {

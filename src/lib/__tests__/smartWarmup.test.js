@@ -162,3 +162,8 @@ describe('warmupShareText: each row beside the weight it leads up to', () => {
     expect(warmupShareText({ weightKg: 50, targetKg: 40, assisted: true })).toBeNull();
   });
 });
+
+test('an assistance machine\'s one easier step is a 2.5 kg one, whatever the working help', () => {
+  const step = (workingKg) => smartWarmup({ workingKg, reps: 8, exercise: { equipment: 'Machine', loadSemantics: 'assisted' } }).rows[0].weight;
+  expect([40, 40.823, 42].map(step)).toEqual([50, 50, 52.5]);
+});

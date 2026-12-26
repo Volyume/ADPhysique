@@ -471,10 +471,11 @@ describe('MealPlanScreen review-before-add flow', () => {
     expect(source).toMatch(/onPress=\{isDayPlan \? handleLogDay : handleLogWeek\}/);
   });
 
-  test('nutrition-target redirect carries a return intent back to Meal Plan', () => {
-    expect(source).toContain("source: 'meal_plan_no_target'");
-    expect(source).toContain("returnToTab: 'DiaryTab'");
-    expect(source).toContain("returnToScreen: 'MealPlan'");
+  // RE-ANCHORED (route; founder review 26 Dec 2026: Nutrition targets is in the Diary stack too, so the Nutrition tab stays lit):
+  // it is pushed over the meal builder, so Back returns there by itself and no return params are passed.
+  test('nutrition-target redirect returns to Meal Plan on Back', () => {
+    expect(source).toContain("navigation.navigate('NutritionTargets', { source: 'meal_plan_no_target' })");
+    expect(source).not.toContain("returnToScreen: 'MealPlan'");
   });
 });
 
@@ -620,9 +621,9 @@ describe('MealPlanScreen — "Meal plan meals per day" label/help disambiguation
     expect(source).not.toMatch(/label="Meals per day"/);
   });
 
-  test('help text names the scope of this control and points to Nutrition Targets for the diary count', () => {
+  test('help text names the scope of this control and points to Nutrition targets for the diary count', () => {
     expect(source).toMatch(
-      /Choose how many meals Volyume should build before snacks or pre-workout extras\. This is separate from your diary's meal count, which you set in Nutrition Targets\./,
+      /Choose how many meals Volyume should build before snacks or pre-workout extras\. This is separate from your diary's meal count, which you set in Nutrition targets\./,
     );
   });
 

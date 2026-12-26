@@ -422,7 +422,7 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
           </NextLine>
           <NextLine>
             {!review
-              ? 'Nutrition targets in the Coach tab now reflect the updated numbers. Open Nutrition Targets to see the full breakdown.'
+              ? 'Nutrition targets in the Coach tab now reflect the updated numbers. Open Nutrition targets to see the full breakdown.'
               : review.heldReason === 'biology'
                 ? 'Your calorie targets stay as they are for now. Add your sex, age and height to your profile to update them.'
                 : review.heldReason

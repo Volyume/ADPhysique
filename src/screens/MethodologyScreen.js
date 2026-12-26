@@ -140,8 +140,8 @@ const SECTIONS = [
 // confirmed app-wide: two live `navigate('Methodology', ...)` call sites
 // exist (ProSetupCompleteScreen.js:626 with source 'setup_complete',
 // CoachOutputScreen.js:2928 with source 'why_block'), and neither passes
-// those source literals (ProUpgradeScreen and GoalLockConsentScreen
-// carry no "Learn more" link into this screen today, and no "plan reveal
+// those source literals (GoalLockConsentScreen and the since-deleted
+// upgrade screen carry no "Learn more" link into this screen today, and no "plan reveal
 // moment" screen exists to wire). Wiring a real link for any of them is a
 // net-new UI addition on a screen outside this wave's scope, not a
 // mechanical correction; deleting the unreachable keys keeps this table

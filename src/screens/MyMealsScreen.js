@@ -73,7 +73,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { audit } from '../lib/observability';
 import { logError } from '../lib/errorLog';
 import { closeAfterAdding } from '../navigation/closeAfterAdding';
-import { mealSlotLabel } from '../lib/food/mealSlots';
+import useDiaryGrouping from '../hooks/useDiaryGrouping';
+import { addedMessage } from '../lib/food/diaryGrouping';
 import * as haptics from '../lib/haptics';
 import { plural } from '../lib/displayFormat';
 import useHideNumbers from '../hooks/useHideNumbers';
@@ -85,6 +86,7 @@ export default function MyMealsScreen({ navigation, route }) {
   const hideNumbers = useHideNumbers();
   const userId = user?.id;
   const toast = useToast();
+  const { mealName } = useDiaryGrouping(); // null while the diary is one list
   // Live theme (src/hooks/useTheme.js) for the page colour, and the page's own side
   // padding (the shared token: 24, or 16 at 360 wide and under) so the rows, the empty
   // state and the header line up on one edge.
@@ -204,7 +206,7 @@ export default function MyMealsScreen({ navigation, route }) {
       // Derived memory for "Add again"; the meal as a whole has no grams.
       await upsertSlotRecent(userId, { mealSlot, foodRef: `meal:${meal.id}`, quantityG: 0 })
         .catch((e) => { logError('MyMeals.slotRecent', e, { mealSlot }); });
-      toast.show(`${meal.name ?? 'Meal'} added to ${mealSlotLabel(mealSlot)}.`, {
+      toast.show(addedMessage(meal.name ?? 'Meal', mealName(mealSlot)), {
         variant: 'undo',
         action: {
           label: 'Undo',
@@ -229,7 +231,7 @@ export default function MyMealsScreen({ navigation, route }) {
       loggingRef.current = null;
       setLogging(false);
     }
-  }, [opened, userId, mealSlot, entryDate, navigation, route?.key, toast, allergenTags]);
+  }, [opened, userId, mealSlot, entryDate, navigation, route?.key, toast, allergenTags, mealName]);
 
   // "Edit this meal": the list as shown becomes the editor's starting state.
   function startEdit(drafts) {
@@ -460,7 +462,7 @@ export default function MyMealsScreen({ navigation, route }) {
             // diary long-press, and this line never said so - the one
             // instruction for a gesture-only flow must name the gesture.
             // F-291: the button names are quoted so the sentence reads as a sentence.
-            text={'Create one here, or tap an entry in your diary and choose “Select entries”, or press and hold one, then tap “Save as meal”.'}
+            text={'Create one here, or press and hold a food in your diary, choose the others, then tap “Save meal”.'}
             actionLabel="Create a saved meal"
             onAction={startCreate}
           />
@@ -505,7 +507,7 @@ export default function MyMealsScreen({ navigation, route }) {
         meal={opened}
         names={names}
         energyUnit={energyUnit}
-        mealLabel={mealSlotLabel(mealSlot)}
+        mealLabel={mealName(mealSlot)}
         busy={logging}
         onClose={() => { if (!logging) setOpened(null); }}
         onConfirm={confirmLog}

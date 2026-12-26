@@ -215,6 +215,9 @@ export function _foodEntryToCloud(row, userId) {
   // the flag off the key is absent, not null. It is the person's own text, so
   // it is never logged or sent to telemetry from here.
   if (FOOD_ENTRY_NOTE_PUSH) record.note = row.note ?? null;
+  // The food's place in its day (migrate_219). food_sync_push reads the keys it knows by name, so a server without the
+  // column ignores this one and the order stays on the phone; no flag is needed.
+  if (Number.isSafeInteger(row.sort_index)) record.sort_index = row.sort_index;
   return record;
 }
 
@@ -474,6 +477,10 @@ async function _doPullAll(sb, { userId }) {
   // eslint-disable-next-line global-require
   const food = require('../../food/db');
 
+  // How far this device's own changes have been sent, so a pull never brings back a food deleted since (applyFoodEntryFromCloud).
+  const pushedStr = await AsyncStorage.getItem(FOOD_LAST_PUSHED_KEY(userId));
+  const pushedUpTo = pushedStr ? usableCursor(Number(pushedStr)) : null;
+
   const counts = { ...EMPTY_COUNTS };
   const errorsByTable = {};
   const datesToRecompute = new Set();
@@ -517,7 +524,7 @@ async function _doPullAll(sb, { userId }) {
   // returned landing day is added too, for an applier that reports only that.
   counts.food_entries = await applyGroup(
     'food_entries',
-    (uid, row) => food.applyFoodEntryFromCloud(uid, row, datesToRecompute),
+    (uid, row) => food.applyFoodEntryFromCloud(uid, row, datesToRecompute, { pushedUpTo }),
     (_row, date) => { if (date) datesToRecompute.add(date); },
   );
   counts.custom_foods = await applyGroup('custom_foods', food.applyCustomFoodFromCloud);

@@ -103,9 +103,9 @@ describe('CP-8: SettingsProfileScreen is free-tier reachable, unlike the Pro Nut
     expect(NAV).toMatch(
       /const NutritionTargetsScreen = lazyScreen\(\(\) => require\('\.\.\/screens\/NutritionTargetsScreen'\)\.default\);/,
     );
-    expect(NAV).toMatch(
-      /<Stack\.Screen name="NutritionTargets" component=\{NutritionTargetsScreen\}/,
-    );
+    // RE-ANCHORED (route; founder review 26 Dec 2026): two stacks host it, so it is one plain shared definition.
+    expect(NAV).toMatch(/NutritionTargets: \{ component: NutritionTargetsScreen, options: \{ headerShown: false \} \},/);
+    expect(NAV.match(/\{sharedScreen\('NutritionTargets'\)\}/g)).toHaveLength(2);
     expect(NAV).not.toMatch(/GatedNutritionTargets/);
   });
 

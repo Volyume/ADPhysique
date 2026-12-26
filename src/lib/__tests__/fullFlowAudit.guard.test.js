@@ -79,15 +79,14 @@ describe('FF-007: food logging surfaces failures', () => {
   // written: the failure is all-or-nothing and is reported as such, in full
   // sentences, with its cause logged. The "N of M foods were added" sentence
   // described a half-state that cannot happen now and is retired with it.
-  test('source guard: the plate reports a failed write (all or nothing); curated meal warns on failure', () => {
+  test('source guard: several foods report a failed write (all or nothing); curated meal warns on failure', () => {
     expect(FOOD).toMatch(/'That food was not added\. Try again in a moment\.'/);
     expect(FOOD).toMatch(/'Those foods were not added\. Try again in a moment\.'/);
-    // Lane 3C: the plate and the typed line share the one write (writeItems).
+    // The typed line is the one multi-food write (writeItems); the plate went when "+" began to log at once (26 Dec 2026).
     expect(FOOD).toMatch(/await logFoodEntries\(userId, items\.map\(/);
-    expect(FOOD).toMatch(/await writeItems\(plate, /);
     expect(FOOD).not.toMatch(/foods were added to \$\{mealName\}\. The rest were not/);
     expect(FOOD).toMatch(/'That meal was not added\. Try again in a moment\.'/);
-    expect(FOOD).toMatch(/logError\('FoodSearchScreen\.logPlate', e/);
+    expect(FOOD).toMatch(/logError\('FoodSearchScreen\.quickLogFood', e/);
     expect(FOOD).toMatch(/logError\('FoodSearchScreen\.logCuratedMeal', e/);
   });
 });

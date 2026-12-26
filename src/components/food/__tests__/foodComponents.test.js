@@ -17,6 +17,8 @@
  * food, which is a DiaryScreen decision pinned mounted in
  * src/screens/__tests__/DiaryScreen.foodLevelUp.test.js.
  */
+// These suites are about the diary grouped by meal, so they run with its switch on (founder ruling 26 Dec 2026: flat diary by default, grouping optional).
+jest.mock('../../../lib/food/diaryGrouping', () => ({ ...jest.requireActual('../../../lib/food/diaryGrouping'), isDiaryGrouped: () => true }));
 import { act, create } from 'react-test-renderer';
 import { Platform, Text as RNText } from 'react-native';
 
@@ -176,7 +178,13 @@ describe('EntryRow', () => {
     const txt = nb(JSON.stringify(tree));
     // RE-POINTED (LOC-865 piece 8, F-265, the approved Diary food row): one line, "170 g · 143 kcal" (142.7
     // rounded). The rounded 10 / 4 / 10 macros are the row's spoken label and the entry sheet's, not a second line.
-    expect(txt).toContain('170 g · 143 kcal');
+    // RE-ANCHORED (founder ruling, 26 Dec 2026): two lines, the energy alone on the right and the amount under the name.
+    // RE-ANCHORED (founder ruling 26 Dec 2026, diary rebuild): the row's figure is the number alone.
+    expect(txt).toContain('"143"');
+    expect(txt).not.toContain('143 kcal');
+    // RE-ANCHORED (founder ruling 26 Dec 2026: flat diary by default, grouping optional): the line under the name is the amount alone.
+    expect(txt).toContain('"170 g"');
+    expect(txt).not.toContain('170 g · Fage');
     expect(txt).toContain('10 grams of protein, 4 carbs, 10 fat');
   });
 
@@ -186,7 +194,8 @@ describe('EntryRow', () => {
     const tree = create(<EntryRow entry={{ ...baseEntry, eaten_at: new Date('2026-06-29T13:42:00').getTime() }} onEdit={() => {}} />).toJSON();
     const txt = nb(JSON.stringify(tree));
     expect(txt).not.toContain('13:42');
-    expect(txt).toContain('170 g · 143 kcal');
+    // RE-ANCHORED (founder ruling 26 Dec 2026, diary rebuild): the number alone.
+    expect(txt).toContain('"143"');
   });
 
   // ED-safety non-goal (Ultimate-Audit item 15, D22 15a/15b timeline food
@@ -195,14 +204,13 @@ describe('EntryRow', () => {
   // suite onto EntryRow, the LIVE meal-card row that actually renders entries:
   // a bulk-confirmed entry with no eaten_at never gets an invented displayed
   // time, and no derived "time since"/gap/hour judgement text is ever shown
-  // for it -- only its meal tag and quantity, same as any other row.
+  // for it -- only its quantity, same as any other row.
   test('an untimed (bulk-confirmed) entry shows no invented time and no derived time-since/gap judgement', () => {
     const tree = create(
-      <EntryRow entry={{ ...baseEntry, eaten_at: null }} onEdit={() => {}} mealLabel="Lunch" />,
+      <EntryRow entry={{ ...baseEntry, eaten_at: null }} onEdit={() => {}} />,
     ).toJSON();
     const txt = nb(JSON.stringify(tree));
     expect(txt).toContain('170 g');
-    expect(txt).toContain('Lunch');
     expect(txt).not.toMatch(/\d{1,2}:\d{2}/); // no clock time rendered
     expect(txt).not.toMatch(/ago|since|time since|hours? (ago|since)/i);
   });
@@ -227,7 +235,7 @@ describe('EntryRow', () => {
     // RE-POINTED (D230 R16, 4.3): the spoken label now also says the
     // macros in words, so the caption's letters are never read out. Food
     // Diary audit 2026-10-16, item 12: energy as a word, "grams of protein".
-    expect(txt).toContain('Greek yoghurt, 143 calories, 10 grams of protein, 4 carbs, 10 fat. Tap to edit.');
+    expect(txt).toContain('Greek yoghurt, 143 calories, 10 grams of protein, 4 carbs, 10 fat. Fage. Tap to edit.');
   });
 
   // RE-WRITTEN (LOC-865 piece 8): the P / C / F caption left the row with the second line; the macros are said in
@@ -245,35 +253,36 @@ describe('EntryRow', () => {
   // carry no extra noise. ED-safety bound: states the weighing basis only,
   // no calorie/portion emphasis, no colour-coding.
   describe('weight_state chip', () => {
-    test('shows "Raw" when weight_state is raw', () => {
+    // RE-ANCHORED (founder ruling 26 Dec 2026: flat diary by default, grouping optional): the row draws the amount alone, so the basis is in its spoken label and in the sheet a tap opens.
+    test('says "Weighed raw" when weight_state is raw', () => {
       const tree = create(<EntryRow entry={{ ...baseEntry, weight_state: 'raw' }} onEdit={() => {}} />).toJSON();
-      expect(JSON.stringify(tree)).toContain('Raw');
+      expect(JSON.stringify(tree)).toContain('Weighed raw.');
     });
 
-    test('shows "Cooked" when weight_state is cooked', () => {
+    test('says "Weighed cooked" when weight_state is cooked', () => {
       const tree = create(<EntryRow entry={{ ...baseEntry, weight_state: 'cooked' }} onEdit={() => {}} />).toJSON();
-      expect(JSON.stringify(tree)).toContain('Cooked');
+      expect(JSON.stringify(tree)).toContain('Weighed cooked.');
     });
 
     test('renders no chip for the as_weighed default (no noise)', () => {
       const tree = create(<EntryRow entry={{ ...baseEntry, weight_state: 'as_weighed' }} onEdit={() => {}} />).toJSON();
       const txt = JSON.stringify(tree);
-      expect(txt).not.toContain('Raw');
-      expect(txt).not.toContain('Cooked');
+      expect(txt).not.toMatch(/raw\b/i);
+      expect(txt).not.toMatch(/cooked/i);
     });
 
     test('renders no chip when weight_state is missing/null', () => {
       const tree = create(<EntryRow entry={baseEntry} onEdit={() => {}} />).toJSON();
       const txt = JSON.stringify(tree);
-      expect(txt).not.toContain('Raw');
-      expect(txt).not.toContain('Cooked');
+      expect(txt).not.toMatch(/raw\b/i);
+      expect(txt).not.toMatch(/cooked/i);
     });
 
     test('the chip uses only neutral tokens, no colour-coding (ED-safety bound)', () => {
       const tree = create(<EntryRow entry={{ ...baseEntry, weight_state: 'cooked' }} onEdit={() => {}} />).toJSON();
       const txt = JSON.stringify(tree);
       // RE-POINTED (LOC-865 piece 8): the basis is plain words on the row's quiet line, no chip box at all.
-      expect(txt).toContain('Cooked');
+      expect(txt).toContain('Weighed cooked.');
       expect(txt).not.toContain(colors.error);
       expect(txt).not.toContain(colors.success);
       expect(txt).not.toContain(colors.warning);
@@ -304,8 +313,9 @@ describe('MealSection', () => {
     expect(txt).toContain('305'); // summed kcal
     expect(txt).toContain('kcal');
     // RE-POINTED (D230 R15): "305 kcal · 8 g protein", a word not a letter.
-    expect(txt).toContain(' g protein'); // protein readout present (7 + 1 = 8)
-    expect(txt).toContain(' · ');
+    // RE-ANCHORED (founder ruling, 26 Dec 2026): the energy stands alone on the right and the macros are one line under the name.
+    expect(txt).toContain('"305 kcal"');
+    expect(txt).toContain('P 8 g · C 57 g · F 4 g');
   });
 
   test('an empty section shows the name and Add food, no zero subtotal', () => {
@@ -637,7 +647,7 @@ describe('FoodRow three-line grammar (D230 R6)', () => {
     const glyph = btn.findAll((n) => n.props?.name === 'plus')[0];
     expect(glyph.props.color).toBe(colors.textPrimary);
     expect(glyph.props.color).not.toBe(colors.marker);
-    expect(btn.props.accessibilityHint).toBe('Adds 1 slice, 36 grams to the foods to log.');
+    expect(btn.props.accessibilityHint).toBe('Adds 1 slice, 36 grams now. You can undo it.');
     btn.props.onPress();
     expect(onAdd).toHaveBeenCalledTimes(1);
     expect(onPress).not.toHaveBeenCalled();
@@ -748,6 +758,8 @@ describe('CuratedMealSheet', () => {
 });
 
 // Food synced from a tracker: its block on the Meals card, and its name away from it.
+// RE-ANCHORED (founder ruling, 26 Dec 2026): the block is a card drawn as a meal is, so its macros read "P 133 g · C 254 g · F 27 g".
+// What is said is unchanged.
 describe('SyncedTrackerBlock', () => {
   const entry = (id, extra) => ({
     id, meal_slot: 'meal_4', food_ref: 'quick:sync:cronometer', quantity_g: 0, note: 'Meal',
@@ -764,8 +776,8 @@ describe('SyncedTrackerBlock', () => {
     act(() => {
       tree = create(
         <>
-          {trackerBlocks(entries).map((block, i) => (
-            <SyncedTrackerBlock key={block.tracker} block={block} first={i === 0} onOpen={onOpen} thisPhoneSyncs {...extra} />
+          {trackerBlocks(entries).map((block) => (
+            <SyncedTrackerBlock key={block.tracker} block={block} onOpen={onOpen} thisPhoneSyncs {...extra} />
           ))}
         </>,
       );
@@ -786,7 +798,7 @@ describe('SyncedTrackerBlock', () => {
     const at = new Date(); at.setHours(7, 15, 0, 0);
     const { tree, onOpen } = renderBlocks([entry('a')], { syncedAt: at.getTime() });
     const text = blockText(tree);
-    expect(text).toBe('Cronometer | 1,781 kcal | 133 g protein · 254 g carbs · 27 g fat | Synced from Apple Health · 07:15');
+    expect(text).toBe('Cronometer | 1,781 kcal | P 133 g · C 254 g · F 27 g | Synced from Apple Health · 07:15');
     expect(labels(tree)).toContain('Cronometer, 1,781 kilocalories, 133 grams protein, 254 grams carbs, 27 grams fat, synced from Apple Health at 07:15. Tap for details.');
     act(() => { pressables(tree)[0].props.onPress(); });
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }));
@@ -794,7 +806,7 @@ describe('SyncedTrackerBlock', () => {
 
   test('one named group: its name leads the macros line, shown and spoken', () => {
     const { tree } = renderBlocks([entry('a', { note: 'Breakfast' })]);
-    expect(blockText(tree)).toContain('1,781 kcal | Breakfast · 133 g protein · 254 g carbs · 27 g fat | Synced from');
+    expect(blockText(tree)).toContain('1,781 kcal | Breakfast · P 133 g · C 254 g · F 27 g | Synced from');
     expect(labels(tree).join()).toContain('Cronometer, Breakfast, 1,781 kilocalories');
     const own = renderBlocks([entry('a', { note: 'Pre-workout', protein_g: 0, carbs_g: 0, fat_g: 0, _macrosKnown: false })]).tree;
     expect(blockText(own)).toContain('Pre-workout · Calories only');
@@ -808,8 +820,9 @@ describe('SyncedTrackerBlock', () => {
   test('two named groups: day totals on the header, a row each, and the rows open', () => {
     const { tree, onOpen } = renderBlocks(NAMED);
     const text = blockText(tree);
-    expect(text).toContain('Cronometer | 1,000 kcal | 70 g protein · 110 g carbs · 27 g fat');
-    expect(text).toContain('Breakfast | 400 kcal | Lunch | 600 kcal');
+    expect(text).toContain('Cronometer | 1,000 kcal | P 70 g · C 110 g · F 27 g');
+    // RE-ANCHORED (founder ruling 26 Dec 2026, diary rebuild): a row under the header is the number alone.
+    expect(text).toContain('Breakfast | 400 | Lunch | 600');
     expect(pressables(tree).map((n) => n.props.label)).toEqual([
       'Breakfast, 400 kilocalories. Tap for details.',
       'Lunch, 600 kilocalories. Tap for details.',
@@ -830,8 +843,8 @@ describe('SyncedTrackerBlock', () => {
   });
 
   test('an unknown macro is left out; a known zero is shown', () => {
-    expect(blockText(renderBlocks([entry('a', { fat_g: 0, _macrosKnown: false })]).tree)).not.toContain('g fat');
-    expect(blockText(renderBlocks([entry('a', { fat_g: 0 })]).tree)).toContain('0 g fat');
+    expect(blockText(renderBlocks([entry('a', { fat_g: 0, _macrosKnown: false })]).tree)).not.toMatch(/F \d|g fat/);
+    expect(blockText(renderBlocks([entry('a', { fat_g: 0 })]).tree)).toContain('F 0 g');
   });
 
   test('two trackers, one block each', () => {
@@ -845,7 +858,7 @@ describe('SyncedTrackerBlock', () => {
     for (const rows of [[entry('a')], NAMED]) {
       const { tree } = renderBlocks(rows, { figuresWithheld: true });
       const all = `${blockText(tree)} | ${labels(tree).join(' | ')}`;
-      expect(all).not.toMatch(/kcal|calorie|protein|carbs|\bfat\b|1,781|1,000|400|600/i);
+      expect(all).not.toMatch(/kcal|calorie|protein|carbs|\bfat\b|[PCF]\s\d|1,781|1,000|400|600/i);
       expect(all).toContain('Synced from Apple Health');
     }
   });
@@ -853,7 +866,7 @@ describe('SyncedTrackerBlock', () => {
   test('a phone that does not sync names no store and no time', () => {
     const { tree } = renderBlocks([entry('a')], { thisPhoneSyncs: false, syncedAt: Date.now() });
     // With neither there is nothing to add, so no third line; it is still spoken as synced.
-    expect(blockText(tree)).toBe('Cronometer | 1,781 kcal | 133 g protein · 254 g carbs · 27 g fat');
+    expect(blockText(tree)).toBe('Cronometer | 1,781 kcal | P 133 g · C 254 g · F 27 g');
     expect(labels(tree).join()).toContain('27 grams fat, synced. Tap for details.');
     expect(labels(tree).join()).not.toMatch(/Apple Health|Health Connect| at /);
   });
@@ -932,14 +945,14 @@ describe('Hide numbers: the food parts', () => {
   test.each([
     ['a recipe', () => <RecipeDetailSheet visible recipe={recipe} items={[{ name: 'Beans', quantityG: 200, kcal: 180 }]} onClose={() => {}} />, ['Chilli', 'Beans', '4 servings']],
     ['a ready meal', () => <CuratedMealSheet visible meal={ready} onLog={() => {}} onClose={() => {}} />, ['Chilli', 'Beans']],
-    ['food from another tracker', () => <SyncedTrackerBlock block={block} first onOpen={() => {}} thisPhoneSyncs />, ['Cronometer']],
+    ['food from another tracker', () => <SyncedTrackerBlock block={block} onOpen={() => {}} thisPhoneSyncs />, ['Cronometer']],
     ['a diary row', () => <EntryRow entry={entry} onEdit={() => {}} />, ['Oats, 50 g. Tap to edit.']],
     ['a meal', () => <MealSection slot={{ key: 'breakfast', label: 'Breakfast' }} entries={[entry]} onAdd={() => {}} onEdit={() => {}} onDelete={() => {}} />, ['Breakfast', 'Oats']],
     ['a food in a list', () => <FoodRow food={food} isFav={false} onPress={() => {}} onAdd={() => {}} />, ['Wholemeal bread']],
     ["the day's panel", () => <NutritionSummary targets={TARGETS} rollup={LOGGED} onOpenBreakdown={() => {}} />, ['Your numbers are hidden.']],
     ['the breakdown', () => <MacroBreakdownSheet visible targets={TARGETS} rollup={LOGGED} entries={[entry]} onClose={() => {}} />, ['Hidden']],
     ['a food opened to log', () => <FoodDetailSheet visible food={food} onClose={() => {}} onLog={() => {}} onConfirm={() => {}} />, ['Wholemeal bread']],
-    ['copy from another day', () => <CopyFromDaySheet figuresWithheld={false} days={[{ entry_date: '2026-10-15', count: 3, kcal: 1850 }]} onClose={() => {}} onPick={() => {}} />, ['3 entries']],
+    ['copy from another day', () => <CopyFromDaySheet figuresWithheld={false} days={[{ entry_date: '2026-10-15', count: 3, kcal: 1850 }]} onClose={() => {}} onPick={() => {}} />, ['3 foods']],
     ['a saved meal', () => <SavedMealDetailSheet visible meal={saved} onClose={() => {}} onLog={() => {}} />, ['Oats']],
     ['a saved meal being edited', () => <SavedMealEditSheet visible seed={{ name: saved.name, drafts: require('../../../lib/food/savedMealItems').draftsFromItems(saved.items) }} onClose={() => {}} onSave={() => {}} onAddFood={() => {}} />, ['Oats']],
   ])('%s', async (_name, element, keeps) => {
