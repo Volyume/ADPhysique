@@ -92,7 +92,7 @@ describe('logger finish and save safety (audit 2026-10-17)', () => {
   test('7. a refused keystroke (reps, weight) gives the light press haptic', () => {
     const fn = between('function handleInputChange(raw)', '// An iOS number pad has no return key');
     expect(fn).toMatch(/else hapticsVocab\.press\(\);[^\n]*\n\s*\} else if \(text === ''\)/);
-    expect(fn).toMatch(/if \(ok\) writeActiveField\('weight', text\);\s*else hapticsVocab\.press\(\);/);
+    expect(fn).toMatch(/if \(ok\) \{[^}]*\};\s*writeActiveField\('weight', text\);\s*\} else hapticsVocab\.press\(\);/);
   });
 
   test('8. a finished tick-all run gives one beat and one spoken line', () => {

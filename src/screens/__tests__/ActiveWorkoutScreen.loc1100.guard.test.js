@@ -156,14 +156,16 @@ describe('R76: the card matches PDF p02 (LOC-1100, CEO ruling 13 Dec)', () => {
 
   test('the prescription is "N × a–b reps" (multiplication sign, en dash), never "N sets · a-b reps"', () => {
     // Re-cut onto the round 4 producer (LOC-1083, X1): formatSetsByReps writes "N × range", formatRange the en dash.
-    expect(ACTIVE).toContain('formatSetsByReps(targetSets, prescribedReps)} reps`');
+    expect(ACTIVE).toContain('formatSetsByReps(setsShown, prescribedReps)} reps`');
+    // The sets it names are the rows on show: one added past the target counts from the moment its row is there.
+    expect(ACTIVE).toContain('const setsShown = targetSets && Math.max(targetSets, workingLogged + (armedExtraRow ? 1 : 0));');
     expect(ACTIVE).toContain('formatRange(prescribedBand.min, prescribedBand.max)');
     expect(ACTIVE).not.toContain(".replace('-', '–')");
   });
 
   test('the rep range cannot split at large text: no break after the en dash or at its spaces (R68)', () => {
-    expect(ACTIVE).toContain('keepRangeTogether(targetSets && repsPrescribed ?');
-    expect(ACTIVE).toContain('keepRangeTogether(!targetSets && repsPrescribed ?');
+    expect(ACTIVE).toContain('keepRangeTogether(setsShown && repsPrescribed ?');
+    expect(ACTIVE).toContain('keepRangeTogether(!setsShown && repsPrescribed ?');
     expect(ACTIVE).toMatch(/import \{[^}]*\bkeepRangeTogether\b[^}]*\} from '..\/lib\/displayFormat'/);
   });
 

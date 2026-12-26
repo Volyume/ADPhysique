@@ -256,6 +256,23 @@ describe('the keyboard gets out of the way of the picker', () => {
     expect(list().props.keyboardShouldPersistTaps).toBe('handled'); // a tap on a row still lands with the keyboard up
   });
 
+  // Device walk 2026-12-26: one Android Back with the keyboard up closed the whole picker.
+  test('Back puts the keyboard away first and closes the picker second', async () => {
+    const onClose = jest.fn();
+    const had = Keyboard.isVisible; // not on the jest Keyboard
+    const visible = jest.fn(() => true);
+    Keyboard.isVisible = visible;
+    await mount({ onClose, onSelect: jest.fn() });
+    dismiss.mockClear();
+    act(() => { tree.root.findAllByType(Modal)[0].props.onRequestClose(); });
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    visible.mockReturnValue(false);
+    act(() => { tree.root.findAllByType(Modal)[0].props.onRequestClose(); });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    Keyboard.isVisible = had;
+  });
+
   test('swap mode (one tap picks): the results still put the keyboard away on a drag', async () => {
     await mount({ onClose: jest.fn(), onSelect: jest.fn(), isSwapAction: true });
     expect(list().props.keyboardDismissMode).toBe('on-drag');

@@ -246,11 +246,30 @@ describe('a phone that owes no restore', () => {
     relaunch();
     await expectLocal();
   });
+  test('the reads begun at the tap on Start are the ones the logger draws, once, and at once when they are in', async () => {
+    await restore();
+    relaunch();
+    const { primeLoggerHistory, takeLoggerHistory, readLoggerHistory } = require('../loggerHistory');
+    const ask = { userId: U, exerciseId: 'bench', routineId: 'day' };
+    await primeLoggerHistory(ask);
+    const taken = takeLoggerHistory({ ...ask, workoutId: 'today' });
+    expect(taken.then).toBeUndefined(); // no wait at all
+    expect(taken.lastN.map((s) => s[0].weight)).toEqual([60, 90]);
+    expect(taken).toEqual(await readLoggerHistory({ ...ask, workoutId: 'today' }));
+    // Used once, and never for another exercise or routine: those are read afresh.
+    expect(typeof takeLoggerHistory({ ...ask, workoutId: 'today' }).then).toBe('function');
+    await primeLoggerHistory(ask);
+    expect((await takeLoggerHistory({ ...ask, exerciseId: 'nothing-done', workoutId: 'today' })).lastN).toEqual([]);
+    await primeLoggerHistory(ask);
+    expect(typeof takeLoggerHistory({ ...ask, routineId: 'other', workoutId: 'today' }).then).toBe('function');
+  });
   test('the logger asks for its reads together, draws them once, and no weight waits for the programme position', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '../../screens/ActiveWorkoutScreen.js'), 'utf8').replace(/\r\n/g, '\n');
     const load = src.slice(src.indexOf('async function loadHistoryReads()'), src.indexOf('Restore an in-progress draft'));
-    expect(load).toMatch(/await Promise\.all\(\[\n\s*getLastNWorkoutSets/);
-    expect(load).not.toMatch(/await (showProgrammePosition|resolveProgrammePosition)/);
+    const reads = require('fs').readFileSync(require('path').join(__dirname, '../loggerHistory.js'), 'utf8').replace(/\r\n/g, '\n');
+    expect(reads).toMatch(/await Promise\.all\(\[\n\s*getLastNWorkoutSets/);
+    expect(load).toContain('takeLoggerHistory({');
+    expect(load + reads).not.toMatch(/await (showProgrammePosition|resolveProgrammePosition)/);
     const drawn = load.slice(load.indexOf('setPrevSets(prev);'));
     expect(drawn).toContain('setPacketBase(base);');
     expect(drawn).toContain('setCurrentSet({ ...DEFAULT_SET, ...seeded });');

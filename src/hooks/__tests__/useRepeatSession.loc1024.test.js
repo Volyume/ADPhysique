@@ -19,7 +19,10 @@ const mockStart = jest.fn();
 const mockSetAdjust = jest.fn();
 jest.mock('../../store/useAppStore', () => ({
   __esModule: true,
-  default: jest.fn((selector) => selector({ user: { id: 'u1' }, startWorkout: mockStart, setSessionAdjustments: mockSetAdjust })),
+  default: Object.assign(
+    jest.fn((selector) => selector({ user: { id: 'u1' }, startWorkout: mockStart, setSessionAdjustments: mockSetAdjust })),
+    { getState: () => ({ activeWorkout: null }) },
+  ),
 }));
 jest.mock('zustand/react/shallow', () => ({ useShallow: (fn) => fn }));
 const mockCreate = jest.fn();

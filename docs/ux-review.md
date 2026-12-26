@@ -1488,3 +1488,13 @@ What the E cells rest on: a new account taken from Welcome through consent, setu
 weigh-in; a lived-in account used across all five tabs for a day's worth of logging; an audit of every prompt,
 sheet, confirmation and question the app raises; screenshots of every reachable screen looked at for spacing; and
 restarts, swipe-away kills and force-stops with a workout running.
+
+### 3.23 Fifth emulator pass and its defects, 26 December 2026
+
+Pass five ran on the build of 3.22. Seen working: barbell targets matching their plate lines, an added lift on one row, both recovery lines agreeing, the picker opening on equipment, the builder draft, own posts in Community, a typed set surviving a force stop, planned start in one tap.
+
+Found wrong, and changed (D327): the logger opening with empty weights; "40.823" in the box and "not 40.82" on the plate line after a unit change; "0 of 3" after a rebuild; an earlier proposal reading as made; archived plans that could not be told apart; "22 to swap" on a full gym; Back closing the picker with the keyboard up; two confirmations for one rebuild; Add set half hidden; "-55%" beside a best; a heart-rate glyph on Dumbbells. From the founder's phone: Progress featured a weeks-old record and its row did not say it opened all records; both changed.
+
+How it was checked: an independent review of the logger and weight changes (first verdict: fix first, four findings, all fixed), lint, typecheck, import and token checks, and the related tests. The logger timings were measured on the emulator by the builder. Nothing in D327 has been seen by me on a device yet.
+
+Not seen in pass five: the finish dialog's recovery words, the diet break (needs eight weeks in deficit), true offline sync (the rig's backend is on the same machine). Still unexplained: the week card that stayed stale after an offline workout.

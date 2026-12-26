@@ -93,7 +93,19 @@ function noteOpenPosition(ref, position) {
   if (isNum(position) && (ref.current == null || position > ref.current)) ref.current = position;
 }
 
-export default function BottomSheet({
+/**
+ * A sheet that has never been opened draws nothing and runs nothing. A closed one still cost its whole set of hooks,
+ * animated values and library modal on every draw of the screen holding it, and the logger holds about twenty: that
+ * work, measured on the emulator on 26 Dec 2026, was a good part of the seconds between Start and today's weights.
+ * Once opened it stays mounted, so closing, reopening and their races behave as they always have.
+ */
+export default function BottomSheet(props) {
+  const openedRef = useRef(false);
+  if (props.visible) openedRef.current = true;
+  return openedRef.current ? <OpenedBottomSheet {...props} /> : null;
+}
+
+function OpenedBottomSheet({
   visible,
   onClose,
   children,
@@ -131,7 +143,9 @@ export default function BottomSheet({
   // Same cap the old component used: min 360, else 92% of window height, so
   // a long sheet never runs edge-to-edge off the top of the screen.
   const maxDynamicContentSize = Math.max(360, Math.round((Number(windowHeight) || 760) * 0.92));
-  const numericScrollMaxHeight = Math.max(280, maxDynamicContentSize - 96);
+  // The library sizes the sheet from the length of the content, up to that cap. The body is the same height less the
+  // handle: any shorter, and a long sheet cut its last lines above a blank strip.
+  const numericScrollMaxHeight = Math.max(280, maxDynamicContentSize - spacing.xl);
   const bottomPadding = Math.max(spacing.xxl + spacing.md, insets.bottom + spacing.lg);
 
   // A footer sits at the foot of the sheet, which is where the keyboard comes up: the library lifts the sheet only as
@@ -148,7 +162,6 @@ export default function BottomSheet({
   const footerBodyMaxHeight = !hasFooter ? numericScrollMaxHeight : keyboardHeight > 0
     // spacing.xxl + spacing.md stands for the handle above the body.
     ? Math.max(160, Math.min(numericScrollMaxHeight, windowHeight - keyboardHeight - insets.top - spacing.xxl - spacing.md))
-    // A long body with a footer fills the sheet to its cap, less the handle, so no blank strip is left under it.
     : maxDynamicContentSize - spacing.xl;
   // The shorter body can leave the field being typed in below the fold (a note near the foot of a long sheet), so it
   // is brought up to sit just above the footer. Nothing moves when the field is already above that line.

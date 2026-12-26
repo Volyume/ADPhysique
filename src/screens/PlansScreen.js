@@ -57,7 +57,7 @@ import { sessionSummaryParams } from '../lib/sessionReport';
 import PeekMenu from '../components/PeekMenu';
 import BottomSheet from '../components/BottomSheet';
 import {
-  getActivePlan, getAllPlansForUser, getArchivedPlansForUser,
+  getActivePlan, getAllPlansForUser, getArchivedPlansForUser, getPlanTrainedSpans,
   getWorkoutTemplates, getPlanWorkoutCounts, getAllRoutineExerciseCounts,
   activatePlanWithBlock, getRoutinesForPlan, getRoutineExercisesWithDetails, isAuthoredBlockRunning,
   archivePlan, unarchivePlan, softDeleteRoutine, getActiveBlock,
@@ -68,6 +68,7 @@ import { isAuthoredFacts } from '../lib/library/authored';
 // read the same module), so a block boundary cannot disagree with them.
 import { getBlockAdvice, buildNextBlockOptions, applyAdjustEvidence } from '../lib/blockAdvisor';
 import { confirmPlanSwitchMidBlock, saidHistoryIsArriving } from '../lib/planSwitch';
+import { archivedPlanMeta } from '../lib/archivedPlanMeta';
 import { ACTIVATION_MEANING_SENTENCE, blockStartSentenceFor, buildSeedReceipt } from '../lib/blockExplain';
 import { generateAndSavePlan } from '../lib/planAutoGen';
 // D219 lane C1b: the first open of an active plan the new planner did not build rebuilds it.
@@ -142,7 +143,7 @@ function CompactPlanRow({
     <View style={[styles.compactRow, first ? styles.compactRowFirst : { borderTopColor: t.colors.borderSubtle }]}>
       <Press label={name} onPress={onPress} onLongPress={onLongPress} style={styles.compactRowPress}>
         <Type role="label" tone={archived ? 'muted' : 'ink'} numberOfLines={2} style={styles.compactRowName}>{name}</Type>
-        {meta ? <Type role="detail" tone="muted" numberOfLines={1}>{meta}</Type> : null}
+        {meta ? <Type role="detail" tone="muted" numberOfLines={archived ? 2 : 1}>{meta}</Type> : null}
       </Press>
       {onSetActive ? (
         <View style={styles.setActive}>
@@ -222,6 +223,8 @@ export default function PlansScreen({ navigation, route }) {
   const [savingFolder, setSavingFolder] = useState(false);
   const [archivedPlans, setArchivedPlans] = useState([]);
   const [archivedExpanded, setArchivedExpanded] = useState(false);
+  // When each archived plan was trained from, for its row's second line (archivedPlanMeta).
+  const [archivedSpans, setArchivedSpans] = useState({});
   // Campaign 25 (PLANS-SCREEN-SPEC.md §3): the "Previous plans" collapsed
   // section mirrors archivedExpanded's own precedent -- session-scoped,
   // collapsed by default on every mount.
@@ -423,6 +426,11 @@ export default function PlansScreen({ navigation, route }) {
       setMyPlans(all.filter(p => !active || p.id !== active.id));
       setFolders(folderRows || []);
       setArchivedPlans(archived || []);
+      // Best-effort: without it an archived row says when it was made.
+      Promise.resolve()
+        .then(() => getPlanTrainedSpans(user.id, (archived || []).map((p) => p.id)))
+        .then((spans) => { if (req === ledgerLoadRef.current) setArchivedSpans(spans || {}); })
+        .catch((e) => logError('PlansScreen.archivedSpans', e, { userId: user?.id }));
       setTemplates(tmpl);
       setPlanWorkoutCounts(pwc);
       setExerciseCounts(exc);
@@ -1546,7 +1554,7 @@ export default function PlansScreen({ navigation, route }) {
     <CompactPlanRow
       key={plan.id}
       plan={plan}
-      meta={planMeta(plan)}
+      meta={archived ? archivedPlanMeta(plan, planMeta(plan), archivedSpans[plan.id]) : planMeta(plan)}
       onPress={() => openPlan(plan)}
       onLongPress={() => optionsFor(plan)}
       onOptions={() => optionsFor(plan)}

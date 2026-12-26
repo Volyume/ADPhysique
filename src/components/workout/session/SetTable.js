@@ -35,6 +35,8 @@
  *                   row's kind unless the row names its own
  *   units           'kg' (default) or 'lb': metres or yards in the distance
  *                   label, and handed to every row for its spoken unit
+ *   onCaptionLayout, onFooterLayout  ({ y, height }) of the caption and of the Add set row, so the screen can keep
+ *                   either from being cut by the bottom edge
  *   onRowLayout     (id, y) with each row's y inside the table, so the screen
  *                   can scroll the row being typed into above the keypad
  *                   A row may carry `swipe` ({ enabled, onAdd, onDelete, deleteLabel }): it is then drawn inside
@@ -174,7 +176,7 @@ export function SetColumns({ kind = 'weight_reps', units = 'kg', columnsLabel, n
   else if (kind === 'distance') wellLabels = [units === 'kg' ? 'm' : 'yd', 'Time'];
   else wellLabels = [weightLabel, 'Reps'];
   const labels = (
-      <View style={styles.columns} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={[styles.columns, note ? styles.columnsOverNote : null]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Type role="detailSmall" tone="muted" style={[styles.colMarker, stacked ? styles.colMarkerStacked : null]} numberOfLines={1}>Set</Type>
         {stacked ? null : <Type role="detailSmall" tone="muted" style={styles.colLast} numberOfLines={1}>Last</Type>}
         <View style={styles.colWells}>
@@ -208,6 +210,7 @@ export default function SetTable({
   captionTestID,
   captionAction = null, // { label, onPress, testID }: the one tap that does what the caption says
   onCaptionLayout,
+  onFooterLayout,
   onPressWell,
   onCheck,
   refuseCheck,
@@ -386,7 +389,7 @@ export default function SetTable({
       ) : null}
 
       {onAddSet || onLogRemaining ? (
-        <View style={[styles.footer, stackFooter ? styles.footerStacked : null]} testID="volyume-set-table-footer">
+        <View style={[styles.footer, stackFooter ? styles.footerStacked : null]} testID="volyume-set-table-footer" onLayout={onFooterLayout ? (e) => onFooterLayout({ y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height }) : undefined}>
           {onAddSet ? (
             <View style={stackFooter ? null : styles.footerCell}>
               <Button variant="secondary" size="sm" icon="add" title="Add set" onPress={() => onAddSet()} testID="volyume-btn-extra-set" accessibilityLabel="Add set" />
@@ -422,6 +425,8 @@ const styles = StyleSheet.create({
     paddingBottom: pv.space.xs,
     backgroundColor: pv.color.paper,
   },
+  // With the load note under them the labels give up their spare height, so the Add set row still fits on the screen.
+  columnsOverNote: { minHeight: 0 },
   colMarker: { width: SET_COLUMNS.marker },
   colMarkerStacked: { width: MARKER_STACKED },
   colLast: { width: SET_COLUMNS.last },

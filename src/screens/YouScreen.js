@@ -420,7 +420,12 @@ export default function YouScreen({ navigation }) {
   const cutUndone = (decision) => !!deficitHeld
     && (carriedCalorieChange(decision) || Number(decision?.adjustments?.calories?.change)) < 0;
   const numbersLine = cutUndone(latestDecision) ? null : decisionNumbersLine(drawn(latestDecision), { suppressed, energyUnit });
-  const decisionLine = thisWeekDecision ? numbersLine : pastReviewLine(numbersLine, latestDecision);
+  // An earlier review's numbers say whether they were ever applied, from the same state the review's buttons use.
+  const decisionLine = thisWeekDecision ? numbersLine : pastReviewLine(numbersLine, drawn(latestDecision), Date.now(), {
+    autonomy: userProfile?.coachAutonomy ?? 'collaborative',
+    liveWeekStartMs: localWeekStartMs(),
+    offered: readOfferedApplyKeys(coachOfferedRaw, latestDecision?.weekStart),
+  });
 
   // The one panel row under the status: this week's decision once it exists (and whether the plan
   // changed), else the weekly check-in with its real status or due day. Neutral under calm mode and

@@ -15,6 +15,8 @@ const path = require('path');
 const mockCreateWorkout = jest.fn(async () => ({ id: 'w-new', startedAt: 1 }));
 const mockCompute = jest.fn(async () => ({ setDelta: 0, notes: ['n'] }));
 jest.mock('../database', () => ({ createWorkout: (...a) => mockCreateWorkout(...a) }));
+const mockPrime = jest.fn(async () => {});
+jest.mock('../loggerHistory', () => ({ primeLoggerHistory: (...a) => mockPrime(...a) }));
 jest.mock('../sessionAdjustments', () => ({ computeAndLogSessionAdjustments: (...a) => mockCompute(...a) }));
 
 const {
@@ -47,6 +49,20 @@ describe('commitSessionStart: one sequence for every door', () => {
     expect(mockCompute).toHaveBeenCalledWith({ userId: 'u1', workout: { id: 'w-new', startedAt: 1 }, exercises });
     await Promise.resolve(); await Promise.resolve();
     expect(setSessionAdjustments).toHaveBeenCalledWith({ setDelta: 0, notes: ['n'] });
+  });
+
+  test('the first exercise\'s past sets are read before the logger opens, and a read that hangs does not hold it', async () => {
+    const navigation = { navigate: jest.fn() };
+    const go = () => commitSessionStart({
+      userId: 'u1', pending: { routineId: 'r1', initialExercises: [{ exercise: { id: 'e1' }, sets: [] }] },
+      intent: null, readiness: NO_READINESS, startWorkout: jest.fn(), setSessionAdjustments: jest.fn(), navigation,
+    });
+    mockPrime.mockImplementationOnce(async () => { expect(navigation.navigate).not.toHaveBeenCalled(); });
+    await go();
+    expect(mockPrime).toHaveBeenCalledWith({ userId: 'u1', exerciseId: 'e1', routineId: 'r1' });
+    mockPrime.mockReturnValueOnce(new Promise(() => {}));
+    await go();
+    expect(navigation.navigate).toHaveBeenCalledTimes(2);
   });
 
   test('a failed adjustment never fails the start, and afterStart runs once', async () => {

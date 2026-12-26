@@ -539,3 +539,15 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 459. Kill the app in the plan builder. Expect: carry on or discard offered on return.
 460. Community with fewer than five follows: your own posts show; an empty feed says what shows there. Report a profile: its photo is hidden for everyone until reviewed.
 
+461. Start a planned workout from Today and from Train, five times. Expect: weights, Last and Best are there when the logger appears; note the seconds from tap to logger.
+462. Double tap Start; tap Start then at once "Start a blank workout". Expect: one workout, never two, never a dead tap after.
+463. Log 90 lb, change the gym unit to kilograms. Expect: the box reads 40.82, the plate line has no "not 40.82", and every other line for that set agrees.
+464. Type a weight quickly (9 then 0). Expect: 90. Type a distance on a timed lift, open a weighted lift. Expect: the lift's own weight.
+465. A lift with four sets, keyboard up. Expect: Add set whole, plate line above the keyboard bar; the header counts the rows.
+466. Rebuild the plan mid-week after two workouts. Expect: Today reads "0 of 3" with "Plus 2 extra", one confirmation in week one.
+467. Finish a workout with no signal. Expect: Today's week card counts it straight away.
+468. Coach tab with an unanswered proposal from an earlier review. Expect: "Proposed at your 17 Dec review, waiting for your answer".
+469. Archived plans with one name. Expect: each says when it was trained or created. A full-gym plan shows no "to swap".
+470. Exercise picker, keyboard up, Android Back. Expect: keyboard goes, picker stays. Equipment list: Dumbbells shows a dumbbell.
+471. Lifts list. Expect: "+12% since first"; no figure where the latest workout was far lighter than the best.
+472. Progress with several recent records. Expect: "Latest personal best" names the newest with its date, and the row says "All records".

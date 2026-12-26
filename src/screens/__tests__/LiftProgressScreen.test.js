@@ -573,6 +573,15 @@ describe('LiftProgressScreen -- badge follows the selected lens (B1, 2026-09-24)
     expect(text).toContain(`${row.deltaPct > 0 ? '+' : ''}${row.deltaPct}%`);
   });
 
+  // Device walk 2026-12-26: "287.3 lb -55%" after one light set. A latest workout far under the best is not compared.
+  test('a light latest workout draws no change figure; a real one says what it is against', async () => {
+    await mountScreen();
+    const row = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
+    expect(renderedText(capturedListProps.renderItem({ item: row, index: 0 }))).toContain('% since first');
+    const light = { ...row, latestE1rm: row.bestE1rm * 0.4, deltaPct: -55 };
+    expect(renderedText(capturedListProps.renderItem({ item: light, index: 0 }))).not.toContain('%');
+  });
+
   test('Heaviest weight lens badge is that lens\'s own first-to-latest change (60kg -> 73kg = +22%), not the e1RM one', async () => {
     await mountScreen();
     pressMetric('Heaviest weight');

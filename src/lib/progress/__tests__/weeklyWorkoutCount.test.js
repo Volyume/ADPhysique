@@ -116,3 +116,25 @@ describe('planned workouts and extras are said apart (defect seen on c923a04af)'
     expect(c).toMatchObject({ extra: 0, label: 'Workouts' });
   });
 });
+
+// Device walk 2026-12-26: the week card was stale after a workout finished offline. Saving a finished workout on the
+// phone now says so, and Today reads its week again on that, never on a sync.
+describe('a finished workout saved on the phone refreshes the week card', () => {
+  test('the signal reaches a listener until it unsubscribes, and a throwing listener never fails the save', () => {
+    const { subscribeWorkoutSaved, notifyWorkoutSaved } = require('../../workoutSaved');
+    const fn = jest.fn();
+    const offBad = subscribeWorkoutSaved(() => { throw new Error('x'); });
+    const off = subscribeWorkoutSaved(fn);
+    expect(() => notifyWorkoutSaved()).not.toThrow();
+    off(); offBad();
+    notifyWorkoutSaved();
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  test('the database raises it on a completion, and Today listens and re-reads both figures', () => {
+    const read = (...p) => fs.readFileSync(path.join(__dirname, '..', '..', ...p), 'utf8');
+    expect(read('database.js')).toMatch(/data\?\.isCompleted === 1\)\) return;\s*notifyWorkoutSaved\(\);/);
+    const home = read('..', 'screens', 'HomeScreen.js');
+    expect(home).toMatch(/subscribeWorkoutSaved\(\(\) => \{\s*readCalendarWeekWorkouts\(user\.id\)\.then\(setCalendarWeekCount\)[\s\S]{0,200}resolveProgrammePosition\(user\.id\)/);
+  });
+});

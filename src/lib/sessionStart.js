@@ -20,6 +20,7 @@ import { logError } from './errorLog';
 import { todayLocalKey } from './dayKey';
 import { markSnapshotStarted } from './routineVersionSnapshot';
 import { computeAndLogSessionAdjustments, getSessionWeeklyAllocation } from './sessionAdjustments';
+import { primeLoggerHistory } from './loggerHistory';
 import { applyShortOption, shortOptions, slotsOf } from './shortOnTime';
 import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
 import { openWorkoutTitle, exerciseNamesOf, rememberedOpenWorkoutName } from './openWorkout';
@@ -119,6 +120,9 @@ export async function loadShortOptions({ userId, pending }) {
   }
 }
 
+/** The longest a start waits for the first exercise's past sets before opening the logger without them. */
+const FIRST_HISTORY_WAIT_MS = 300;
+
 /**
  * Create the workout, make it the live one, open the logger and compute the
  * session adjustments in the background (never delaying the session opening).
@@ -130,6 +134,9 @@ export async function commitSessionStart({
 }) {
   // "Short on time": the shorter version chosen on the readiness sheet, marked on this workout's entries only.
   const initialExercises = short ? applyShortOption(pending.initialExercises, short) : pending.initialExercises;
+  // The first exercise's past sets are read beside the writes below, so its weights are there when the logger is.
+  const firstId = initialExercises?.[0]?.exercise?.id;
+  const firstHistory = firstId ? primeLoggerHistory({ userId, exerciseId: firstId, routineId: pending.routineId }) : null;
   // A door that already holds the programme's week (Today, Train's next workout) passes it; every other door
   // leaves it undefined and the producer decides here, so no door can file a session under the wrong week.
   const mesocycleWeekId = pending.mesocycleWeekId !== undefined
@@ -140,6 +147,8 @@ export async function commitSessionStart({
     ...readiness,
     mesocycleWeekId,
   });
+  // They are normally in by now. Given a moment if not, and never more: a slow read shows its weights when it lands.
+  if (firstHistory) await Promise.race([firstHistory, new Promise((done) => { setTimeout(done, FIRST_HISTORY_WAIT_MS); })]);
   startWorkout(workout, initialExercises);
   // The routine has now been started since any update that kept a previous
   // version: Train's "Updated last time" line goes. Never blocks or fails a start.

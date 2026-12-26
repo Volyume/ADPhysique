@@ -85,6 +85,9 @@ export async function confirmPlanSwitchMidBlock(userId, opts = {}) {
   // in week 1 the athlete gets the same first-activation dialogue PlansScreen
   // shows, in the same wording, so activation is always an explicit choice.
   if (status.currentWeek <= 1) {
+    // A rebuild has already been confirmed on the preview sheet, which names the block and the plan it replaces;
+    // in week 1 nothing is lost, so a second question only repeats it.
+    if (mode === 'rebuild' && status.status === 'active') return true;
     return new Promise(resolve => {
       appAlert(
         'Make this your active plan?',

@@ -45,7 +45,7 @@ describe('4.7 joint pain reported last time holds the weight', () => {
     const read = (f) => fs.readFileSync(path.join(__dirname, '..', '..', f), 'utf8');
     expect(read('lib/weeklyCoach.js')).toContain(JOINT_PAIN_HOLD_LINE);
     // The logger builds its own packet, so it must carry the answer too.
-    expect(read('screens/ActiveWorkoutScreen.js')).toMatch(/jointDiscomfort: workout\?\.jointDiscomfort \?\? workout\?\.joint_discomfort \?\? null,\n\s+isDeload: isRecoverySession/);
+    expect(read('lib/loggerHistory.js')).toMatch(/jointDiscomfort: workout\?\.jointDiscomfort \?\? workout\?\.joint_discomfort \?\? null,\n\s+isDeload: isRecoverySession/);
   });
 });
 

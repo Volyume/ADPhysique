@@ -17,6 +17,8 @@ const fs = require('fs');
 const path = require('path');
 
 const SCREEN = fs.readFileSync(path.resolve(__dirname, '../ActiveWorkoutScreen.js'), 'utf8');
+// The logger's reads of an exercise's past live here since 26 Dec 2026; the screen takes their answer.
+const HISTORY = fs.readFileSync(path.resolve(__dirname, '../../lib/loggerHistory.js'), 'utf8').replace(/\r\n/g, '\n');
 
 function fnBody(src, decl) {
   const start = src.indexOf(decl);
@@ -66,16 +68,17 @@ describe('C18 re-entry: the bound session retires its decision on finish', () =>
 
 describe('an eased day, and the way back from it', () => {
   test('the history the engine reads carries the eased marker, straight after the recovery-week one', () => {
-    const push = SCREEN.slice(SCREEN.indexOf('rawHistory.push({'), SCREEN.indexOf('sets: sessionSets,'));
+    expect(SCREEN).toMatch(/taken = takeLoggerHistory\(\{/);
+    const push = HISTORY.slice(HISTORY.indexOf('rawHistory.push({'), HISTORY.indexOf('sets: sessionSets,'));
     expect(push).toMatch(/isDeload: isRecoverySession,\n\s*eased: isEased,/);
-    expect(SCREEN).toMatch(/const isEased = \(workout\?\.preWorkoutIntent \?\? workout\?\.pre_workout_intent\) === 'below_par';/);
+    expect(HISTORY).toMatch(/const isEased = \(workout\?\.preWorkoutIntent \?\? workout\?\.pre_workout_intent\) === 'below_par';/);
     // The row it reads is the past session's own, whole.
-    expect(SCREEN).toMatch(/workout = await getWorkoutById\(workoutId\)/);
+    expect(HISTORY).toMatch(/workout = await getWorkoutById\(pastId\)/);
   });
 
   test('an eased day takes none of the three places, so two in a row cannot push the deciding session out of view', () => {
-    expect(SCREEN).toMatch(/if \(!isRecoverySession && !isEased\) evidenceSessions \+= 1;/);
-    expect(SCREEN).not.toMatch(/if \(!isRecoverySession\) evidenceSessions/);
+    expect(HISTORY).toMatch(/if \(!isRecoverySession && !isEased\) evidenceSessions \+= 1;/);
+    expect(HISTORY).not.toMatch(/if \(!isRecoverySession\) evidenceSessions/);
   });
 
   test('"Use planned targets instead" reaches the numbers the exercise opens on, as well as the live ones', () => {

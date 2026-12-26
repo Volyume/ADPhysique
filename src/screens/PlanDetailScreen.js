@@ -20,6 +20,7 @@ import {
   activatePlanWithBlock, archivePlan, isAuthoredBlockRunning,
   getRoutineExercisesWithDetails, getActivePlan, getAllRoutineSetCounts,
   updateRoutinePosition, getProgrammePlanFacts, getCurrentMesocycleWeek, getPlannedMuscleVolumeForBlock, getActiveBlock,
+  getExerciseLookup,
 } from '../lib/database';
 import { blockWeekFacts } from '../lib/blockWeek';
 import { blockProgress } from '../lib/trainDisplay';
@@ -369,10 +370,14 @@ export default function PlanDetailScreen({ navigation, route }) {
           const { computePlanCompatibility } = require('../lib/capability/planCompat');
           const capState = await loadCapabilityResolveState(user.id, {});
           if (capState && !capState.empty && !capState.unavailable) {
+            // The routine rows carry no demand columns, so judged on them every lift read as unknown and was
+            // counted "to swap". Judged on the full library row, as RoutineDetail does.
+            const lookup = await getExerciseLookup();
             const exerciseRows = [];
             for (const routine of (routines ?? [])) {
               for (const row of (detailsByRoutine[routine.id] ?? [])) {
-                if (row?.exercise) exerciseRows.push(row.exercise);
+                const full = row?.exercise ? lookup.get(row.exercise.id) : null;
+                if (full) exerciseRows.push(full);
               }
             }
             setCompatibility(computePlanCompatibility(capState, exerciseRows));

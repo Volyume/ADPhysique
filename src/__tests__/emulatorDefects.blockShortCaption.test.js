@@ -71,13 +71,30 @@ describe('the plate caption is never left cut by the rest panel', () => {
     expect(captionRevealY({ ...cut, whole: { top: 0, height: 15 } })).toBe(20);
     expect(captionRevealY({ ...cut, whole: { top: 30, height: 40 } })).toBe(20);
     expect(captionRevealY({ ...cut, whole: { top: 0, height: 180 } })).toBeNull();
-    expect(read('screens/ActiveWorkoutScreen.js')).toContain('whole: strip ?');
+    expect(read('screens/ActiveWorkoutScreen.js')).toContain('whole: lead ?');
+  });
+  test('while a set is typed the list never goes past the row: with no room for the caption it is left wholly off', () => {
+    const cut = { top: 380, height: 40, offset: 0, viewport: 400 };
+    expect(captionRevealY({ ...cut, maxY: 30 })).toBe(20);
+    expect(captionRevealY({ ...cut, top: 390, offset: 25, viewport: 380, maxY: 30 })).toBe(10); // 390 is the new bottom edge
+    expect(captionRevealY({ ...cut, maxY: 10 })).toBeNull();
+    expect(captionRevealY({ ...cut, whole: { top: 0, height: 40 }, maxY: 30 })).toBeNull();
+    const logger = read('screens/ActiveWorkoutScreen.js');
+    expect(logger).toContain('if (spare) y = clearOfTheEdge(');
+    // The step bar and the keyboard resize the list, and the caption changes with the number: both run it again.
+    expect(logger).toMatch(/if \(inputOpenRef\.current\) \{\n\s*if \(inputRowRef\.current\) scrollRowAboveBar\(inputRowRef\.current, spacing\.sm, 152\);/);
+  });
+  test('the Add set row under the caption is kept whole with it', () => {
+    const logger = read('screens/ActiveWorkoutScreen.js');
+    expect(logger).toContain('onFooterLayout={(box) => { footerBoxRef.current = box; revealCaption(); }}');
+    expect(logger).toContain('const last = footer ?? caption;');
+    expect(read('components/workout/session/SetTable.js')).toContain('onFooterLayout({ y: e.nativeEvent.layout.y');
   });
   test('the logger runs it when the list or the table moves, resting or not', () => {
     const logger = read('screens/ActiveWorkoutScreen.js');
-    expect(logger).toContain('else revealCaption();');
+    expect(logger).toContain('else revealCaption({ resized: true });');
     expect(logger).toContain('tableYRef.current = e?.nativeEvent?.layout?.y ?? 0; revealCaption(); }}');
     // The Rest length row cuts it before a set is logged too (01c_logger), so no rest is needed.
-    expect(logger).toContain('if (userDraggingRef.current || inputOpenRef.current) return;\n    const box = captionBoxRef.current;');
+    expect(logger).toContain(': clearOfTheEdge(scrollOffsetRef.current);\n    if (y != null) scrollRef.current?.scrollTo({ y, animated: true });');
   });
 });

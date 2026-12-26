@@ -188,3 +188,15 @@ describe('D140: the recovery week gets its own dialogue (the branch matched the 
     await expect(confirmPlanSwitchMidBlock('u1', {})).resolves.toBe(true);
   });
 });
+
+// Device walk 2026-12-26: "Confirm and rebuild" was followed by "Make this your active plan?".
+describe('a rebuild confirmed on its preview is asked once', () => {
+  test('week 1 rebuild proceeds with no second question; week 1 switch still asks', async () => {
+    getActiveBlock.mockResolvedValue({ startDate: Date.now(), plannedWeeks: 6 });
+    await expect(confirmPlanSwitchMidBlock('u1', { mode: 'rebuild' })).resolves.toBe(true);
+    expect(appAlert).not.toHaveBeenCalled();
+    answerWith('Cancel');
+    await expect(confirmPlanSwitchMidBlock('u1', {})).resolves.toBe(false);
+    expect(appAlert.mock.calls[0][0]).toBe('Make this your active plan?');
+  });
+});

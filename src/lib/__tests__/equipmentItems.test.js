@@ -128,3 +128,9 @@ describe('seedEquipment (the one seed for Adjust training plan)', () => {
     expect(seedEquipment({ equipment: 'bodyweight', equipmentItems: [] })).toEqual({ items: [], answer: 'bodyweight' });
   });
 });
+
+// Device walk 2026-12-26: Dumbbells was drawn with the heart-rate glyph.
+test('dumbbells are drawn with the kit dumbbell glyph', () => {
+  const { EQUIPMENT_ITEMS: items } = require('../equipmentItems');
+  expect(items.find((i) => i.key === 'dumbbells').icon).toBe('train');
+});

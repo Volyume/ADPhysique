@@ -26,7 +26,7 @@
  */
 import {
   getActivePlan, getRoutinesForPlan, getAllMesocyclesForUser, getMesocycleWeeks,
-  getBlockTrainingData, getLiveSessionResolutions, getCurrentMesocycleWeek,
+  getBlockTrainingData, getLiveSessionResolutions, getCurrentMesocycleWeek, getWorkoutsOutsideBlock,
 } from './database';
 import {
   resolveWeekSessions, nextOutstandingSession, weekProgressionResolved,
@@ -34,6 +34,7 @@ import {
 } from './blockProgression';
 import { plannedRecoveryWeek, resolveRecoveryState } from './recoveryState';
 import { logError } from './errorLog';
+import { localWeekStartMs, localWeekEndMs } from './dayKey';
 
 // Number(null) is 0, not NaN, so a bare Number.isFinite check would turn an
 // ABSENT anchor into anchor 0 and silently make every legacy block look like a
@@ -177,6 +178,16 @@ export async function resolveProgrammePosition(userId) {
       return resolved.some((s) => s.state === SESSION_STATE.OUTSTANDING);
     });
 
+    // A rebuild or a plan switch starts a new block, and this week's workouts under the old one were still done
+    // this week: the display ledger holds them too (never the session states above). A failed read leaves them out.
+    let outsideBlock = [];
+    try {
+      const weekStart = localWeekStartMs(Date.now());
+      outsideBlock = (await getWorkoutsOutsideBlock(userId, block.id, weekStart, localWeekEndMs(weekStart))) ?? [];
+    } catch (e) {
+      logError('programmePosition.outsideBlock', e, { userId });
+    }
+
     return {
       blockId: block.id,
       planId: plan.id,
@@ -205,6 +216,9 @@ export async function resolveProgrammePosition(userId) {
           routineId: x.routineId ?? null,
           weekIndex: weeks.find((wk) => wk.id === x.mesocycleWeekId)?.weekIndex ?? null,
         }))
+        .concat(outsideBlock.map((x) => ({
+          id: x.id, startedAt: Number(x.started_at), routineId: x.routine_id ?? null, weekIndex: null,
+        })))
         .filter((x) => Number.isFinite(x.startedAt)),
       // THE RECOVERY GATE. The planned recovery week may not become the active
       // phase while any required pre-recovery session is still outstanding.

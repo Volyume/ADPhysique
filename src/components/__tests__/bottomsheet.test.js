@@ -59,6 +59,27 @@ describe('BottomSheet', () => {
     expect(tree.toJSON()).toBeNull();
   });
 
+  test('a sheet never opened costs nothing; once opened it stays, so it can close and open again', () => {
+    const { BottomSheetModal: Modal } = require('@gorhom/bottom-sheet');
+    let tree;
+    const sheet = (visible) => <BottomSheet visible={visible} onClose={() => {}}><Text>body</Text></BottomSheet>;
+    act(() => { tree = create(sheet(false)); });
+    expect(tree.root.findAllByType(Modal)).toHaveLength(0);
+    act(() => { tree.update(sheet(true)); });
+    act(() => { tree.update(sheet(false)); });
+    expect(tree.root.findAllByType(Modal)).toHaveLength(1);
+    act(() => { tree.update(sheet(true)); });
+    expect(JSON.stringify(tree.toJSON())).toContain('body');
+  });
+
+  test('a long body reaches the foot of the sheet: only the handle is taken off the sheet\'s own cap', () => {
+    let tree;
+    act(() => { tree = create(<BottomSheet visible scroll onClose={() => {}}><Text>x</Text></BottomSheet>); });
+    const cap = findModal(tree).props.maxDynamicContentSize;
+    const body = tree.root.findByType(BottomSheetScrollView).props.style;
+    expect(cap - Object.assign({}, ...body).maxHeight).toBeLessThanOrEqual(24);
+  });
+
   test('tapping the backdrop calls onClose exactly once, synchronously (no dependence on the close animation)', () => {
     const onClose = jest.fn();
     let tree;

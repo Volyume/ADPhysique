@@ -252,14 +252,25 @@ describe('computeTrainingPillarSummary: the featured best (PR-8)', () => {
     e3: { name: 'Row', type: 'weight_reps' },
   };
 
-  test('the heaviest exercise\'s new best, not the most recent one', () => {
+  // Ruled change, 26 Dec 2026 (founder: a best from weeks ago stood on Progress above newer ones): the newest best.
+  test('the most recent new best, not an older one on a heavier exercise', () => {
     const sets = [
       set(20, { weight: 140, reps: 5, exerciseId: 'e2' }), set(12, { weight: 150, reps: 5, exerciseId: 'e2' }), // heavy, earlier
       set(20, { weight: 20, reps: 8, exerciseId: 'e1' }), set(1, { weight: 22, reps: 8, exerciseId: 'e1' }), // light, most recent
     ];
     const summary = computeTrainingPillarSummary(sets, MAP3, { now: NOW });
-    expect(summary.namedBests[0].exerciseId).toBe('e1'); // the most recent best is the curl
-    expect(summary.featuredBest.exerciseId).toBe('e2'); // the evidence is the squat
+    expect(summary.namedBests[0].exerciseId).toBe('e1');
+    expect(summary.featuredBest.exerciseId).toBe('e1');
+    expect(summary.featuredBest.weight).toBe(22);
+  });
+  test('of the bests set on the latest day, the heaviest', () => {
+    const sets = [
+      set(20, { weight: 140, reps: 5, exerciseId: 'e2' }), set(1, { weight: 150, reps: 5, exerciseId: 'e2' }),
+      set(20, { weight: 20, reps: 8, exerciseId: 'e1' }), set(1, { weight: 22, reps: 8, exerciseId: 'e1' }),
+      set(20, { weight: 60, reps: 8, exerciseId: 'e3' }), set(6, { weight: 300, reps: 8, exerciseId: 'e3' }), // heavier, older
+    ];
+    const summary = computeTrainingPillarSummary(sets, MAP3, { now: NOW });
+    expect(summary.featuredBest.exerciseId).toBe('e2');
     expect(summary.featuredBest.weight).toBe(150);
   });
 
@@ -570,7 +581,8 @@ describe('featuredBest tie-break', () => {
     { exerciseId: 'b', weight: 100, actualReps: 5, createdAt: NOW - 20 * DAY },
     { exerciseId: 'b', weight: 105, actualReps: 5, createdAt: NOW - 2 * DAY },
     { exerciseId: 'a', weight: 100, actualReps: 5, createdAt: NOW - 19 * DAY },
-    { exerciseId: 'a', weight: 105, actualReps: 5, createdAt: NOW - 3 * DAY },
+    // The same day as b's (26 Dec 2026: the pick is among the latest day's bests), an hour earlier.
+    { exerciseId: 'a', weight: 105, actualReps: 5, createdAt: NOW - 2 * DAY - 3600000 },
   ];
   test('equal heaviest estimates: the lower id is featured in every input order', () => {
     const a = computeTrainingPillarSummary(rows, map, { now: NOW });

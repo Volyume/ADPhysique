@@ -39,7 +39,7 @@
 
 export const EQUIPMENT_ITEMS = Object.freeze([
   { key: 'barbell',     label: 'Barbell and plates', sub: 'A bar, plates and a rack or stands', icon: 'barbell-outline' },
-  { key: 'dumbbells',   label: 'Dumbbells',          sub: 'Adjustable or fixed',                icon: 'fitness-outline' },
+  { key: 'dumbbells',   label: 'Dumbbells',          sub: 'Adjustable or fixed',                icon: 'train' },
   { key: 'cables',      label: 'Cable machine',      sub: 'A cable stack with handles',         icon: 'swap-vertical-outline' },
   { key: 'machines',    label: 'Weight machines',    sub: 'Press, row, pulldown, leg machines', icon: 'cog-outline' },
   { key: 'kettlebells', label: 'Kettlebells',        sub: 'One or two',                         icon: 'ellipse-outline' },

@@ -27,6 +27,7 @@ jest.mock('../database', () => ({
   getBlockTrainingData: jest.fn(),
   getLiveSessionResolutions: jest.fn(),
   getCurrentMesocycleWeek: jest.fn(),
+  getWorkoutsOutsideBlock: jest.fn(),
 }));
 
 import { resolveProgrammePosition, isWeekComplete } from '../programmePosition';
@@ -152,5 +153,32 @@ describe('block awaiting its decision (B-3) is a separate, higher-ranked fact', 
     const line = resolveTodayLine({ blockComplete: { eligible: true, onPress: () => {} } });
     expect(line.key).toBe('block_complete');
     expect(line.text).toBe("Block finished. Choose what comes next.");
+  });
+});
+
+// Device walk 2026-12-26: after a plan rebuild Today read "0 of 3" in a week with workouts done, because the new
+// block holds none of them. They are this week's workouts: said as extras, never counted as the new plan's sessions.
+describe('this week\'s workouts from before a rebuild', () => {
+  const { weeklyWorkoutCount } = require('../progress/weeklyWorkoutCount');
+  const { weekAccountNotes } = require('../progress/planWeek');
+
+  test('the new block counts none of them as done and says them as extra', async () => {
+    setup();
+    db.getWorkoutsOutsideBlock.mockResolvedValue([
+      { id: 'old_1', routine_id: 'r_old', started_at: Date.now() },
+      { id: 'old_2', routine_id: null, started_at: Date.now() },
+    ]);
+    const position = await resolveProgrammePosition('u1');
+    expect(db.getWorkoutsOutsideBlock).toHaveBeenCalledWith('u1', 'blk_1', expect.any(Number), expect.any(Number));
+    expect(position.nextSession.routineId).toBe('r_legs');
+    expect(weeklyWorkoutCount({ position })).toMatchObject({ done: 0, of: 3, value: '0 of 3', label: 'Plus 2 extra' });
+    expect(weekAccountNotes(position).join(' ')).toContain('outside your plan');
+  });
+
+  test('a failed read leaves the position as it was', async () => {
+    setup();
+    db.getWorkoutsOutsideBlock.mockRejectedValue(new Error('disk'));
+    const position = await resolveProgrammePosition('u1');
+    expect(position.blockWorkouts).toEqual([]);
   });
 });

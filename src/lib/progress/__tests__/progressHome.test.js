@@ -90,9 +90,11 @@ describe('computeStrengthLifts is the one pass behind the headline and the list'
   test('Personal best carries its label (review item 18) and the best set with the reps in words', () => {
     const card = personalBestCard(pass, 'kg');
     expect(card.label).toBe(PERSONAL_BEST_LABEL);
-    expect(card.label).toBe('Personal best');
-    expect(card.name).toBe('Squat');
-    expect(card.detail).toBe(`150${NBSP}kg × 5 reps`);
+    expect(card.label).toBe('Latest personal best');
+    expect(card.name).toBe(pass.featuredBest.exerciseName);
+    expect(card.detail.startsWith(`${formatGymLoad(pass.featuredBest.weight, 'kg')} × ${pass.featuredBest.reps} reps · `)).toBe(true);
+    expect(card.detail).toMatch(/ · \d{1,2} [A-Z][a-z]{2}/);
+    expect(personalBestCard({ featuredBest: { exerciseName: 'Squat', exerciseId: 'e2', weight: 150, reps: 5 } }, 'kg').detail).toBe(`150${NBSP}kg × 5 reps`);
     expect(personalBestCard({ featuredBest: null }, 'kg')).toBeNull();
   });
 });

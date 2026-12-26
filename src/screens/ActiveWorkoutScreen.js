@@ -77,7 +77,7 @@ import { recordsFloor, setsSince } from '../lib/recordsResets';
 import { sessionRecordsFor } from '../lib/sessionRecords';
 import { loggedSetFields, editedSetFields } from '../lib/loggedSetFields';
 import { captionRevealY, plateCaption, plateGap, nearestLoad } from '../lib/plateCaption';
-import { gymUnitFor, kgToLb, lbToKg, kgToEntryText, entryTextToKg, kgToUnit, showLoad, showSet } from '../lib/gymLoad';
+import { gymUnitFor, kgToLb, lbToKg, kgToBoxText, enteredInOtherUnit, entryTextToKg, kgToUnit, showLoad, showSet } from '../lib/gymLoad';
 import { advanceWarmupQueue, warmupAfterWorkingSet, lastSessionEntry, restoreWarmupQueue, loadWarmupRamp, startManualWarmup, barKgFor, rampResume } from '../lib/warmupRamp';
 import { smartWarmup, warmupShareText, warmupTarget, warmupReps, muscleAlreadyWorked, warmupStepsText, describeSmartWarmup } from '../lib/smartWarmup';
 import { trackNow } from '../lib/telemetry/growth';
@@ -96,7 +96,7 @@ import {
 } from '../lib/exercise/swapCarry';
 import { addedSetCount, lastSessionPlan } from '../lib/addedLift';
 import { loadNoteFor } from '../lib/loadNote';
-import { getAllCompletedSetsForExercise, getRecordsResets, exerciseIdsFor, getWorkoutById, getRoutineById, getProgrammeById, createWorkoutSet, updateWorkout, deleteIncompleteWorkout, getAllExercises, getRecentlyUsedExerciseIds, getExerciseUsageStats, getCurrentMesocycleWeek, getWeek1SetsForExercise, getMesocycleWeekById, getLastNWorkoutSets, getNextTimeNotes, markNoteShown, getWorkoutSetsForWorkout, updateWorkoutSet, deleteWorkoutSet, renumberWorkoutSets, getProgrammePlanFacts, getActiveBlock, EXERCISE_INTENT, getExerciseLookup, updateRoutineExercise, uid, getRoutineExercisesWithDetails, getSessionConstraintEffect, createAdaptationEvent } from '../lib/database';
+import { getAllCompletedSetsForExercise, getRecordsResets, exerciseIdsFor, getWorkoutById, getRoutineById, getProgrammeById, createWorkoutSet, updateWorkout, deleteIncompleteWorkout, getAllExercises, getRecentlyUsedExerciseIds, getExerciseUsageStats, getWeek1SetsForExercise, getLastNWorkoutSets, getNextTimeNotes, markNoteShown, getWorkoutSetsForWorkout, updateWorkoutSet, deleteWorkoutSet, renumberWorkoutSets, getProgrammePlanFacts, getActiveBlock, EXERCISE_INTENT, getExerciseLookup, updateRoutineExercise, uid, getRoutineExercisesWithDetails, getSessionConstraintEffect, createAdaptationEvent } from '../lib/database';
 import { routineBaseline, finishedStructure, addedRepRange, servedSetCounts, compareWorkoutStructure, updateAvailability, describeStructureChangeItems, excludeChanges } from '../lib/workoutStructure';
 import { updateRoutineStructure, saveAsNewRoutine, precheckStructureChanges, updateOutcomeMessage } from '../lib/routineStructureSave';
 import RoutineStructureSheet from '../components/RoutineStructureSheet';
@@ -124,6 +124,7 @@ import {
   workoutMinutes,
 } from '../lib/shortOnTime';
 import { loadShortOptions } from '../lib/sessionStart';
+import { takeLoggerHistory } from '../lib/loggerHistory';
 import { ShortOnTimeSheet } from '../components/ShortOptions';
 import { appendSetToSlot, isSameSlot, restoreShortened, slotIndex, swapInList, joinSwappedSlots } from '../lib/loggerSlots';
 import {
@@ -1685,6 +1686,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const scrollViewportRef = useRef(0);
   const scrollOffsetRef = useRef(0);
   const captionBoxRef = useRef(null);
+  const footerBoxRef = useRef(null); // Add set and Log remaining, under the caption
+  const warmupBoxRef = useRef(null); // the Smart warm-up card, in the active section
   const stripBoxRef = useRef(null); // the chips row, in the active section
   const [barHeight, setBarHeight] = useState(0);
   // On mount (a restore after a kill included) the sheet opens on the
@@ -3265,6 +3268,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     return () => { try { sub?.remove(); } catch (_) {} };
   }, []);
 
+  // Before the load below, which may set it for the exercise it opens.
+  useEffect(() => { setUseLastRunId(null); }, [currentExerciseIndex]);
+
   // Load previous performance and set defaults when exercise changes, and when its history lands late on a new phone
   const lateHistory = useHistoryArrival(exercise?.id, () => hasInProgressSetEntry() || currentSet.setType === 'warmup' || completeSetInFlightRef.current);
   useEffect(() => {
@@ -3331,90 +3337,17 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     }
 
     async function loadHistoryReads() {
-      // Campaign 20 Phase 2, Stage 3 (design section 9.1/19, 2 - one bounded
-      // evidence pass): getLastNWorkoutSets moves from N=2 to N=3, the one
-      // data change the design requires, and getAllCompletedSetsForExercise
-      // stays exactly as it was (PR detection, allTimeSets state).
-      // Engine review 2026-12-24 (3.1): six are read so that recovery-week
-      // sessions, which never count as evidence, cannot use up the three.
-      // Nothing here needs another's answer, so they are asked for together: one after the other, on a busy screen, the
-      // weights stood empty for seconds. Nothing on this path asks the network unless a restore is still owed (historyHold).
-      const [lastN, allTime, localAuthored, currentWeek] = await Promise.all([
-        getLastNWorkoutSets(exercise.id, activeWorkout.id, 6),
-        getAllCompletedSetsForExercise(exercise.id, activeWorkout.id),
-        // Register D227 lane B (spec E1, H4): an exercise of an AUTHORED plan
-        // progresses by the plan's own double progression, and its reduction
-        // week holds the load at normal reps and the plan's own effort, never
-        // the house deload's halved reps at RIR 4. Null for every other plan.
-        (async () => {
-          try {
-            // eslint-disable-next-line global-require
-            const { loadAuthoredProgression } = require('../lib/library/authoredCoachIO');
-            return await loadAuthoredProgression(user?.id, {
-              exerciseId: exercise.id, routineId: activeWorkout?.routineId ?? null,
-            });
-          } catch (_e) { return null; }
-        })(),
-        getCurrentMesocycleWeek(user?.id).catch(() => null),
-      ]);
+      // The reads are lib/loggerHistory's, begun at the tap on Start, before this screen was drawn: begun here they
+      // waited out several draws of it, and the weights stood empty for seconds.
+      const taken = takeLoggerHistory({
+        userId: user?.id, exerciseId: exercise.id, workoutId: activeWorkout.id, routineId: activeWorkout?.routineId ?? null,
+      });
+      // Already in: no wait at all, so the weights are in the same redraw as the resets above.
+      const {
+        lastN, allTime, localAuthored, currentWeek, rawHistory, stampedHistory,
+      } = taken.then ? await taken : taken;
       if (cancelled) return;
       const prev = lastN[0] || [];
-
-      // The packet's raw history: up to 3 comparable sessions, each with its
-      // own workout row fetched once for its difficulty rating - mirrors
-      // livePrescription.js's own buildEvidencePacket loop byte-for-byte
-      // (same two-call IO shape per session), but reuses the lastN already
-      // fetched above instead of a second getLastNWorkoutSets round trip.
-      const rawHistory = [];
-      const sessionRows = await Promise.all(lastN.map(async (sessionSets) => {
-        const workoutId = sessionSets?.[0]?.workoutId ?? sessionSets?.[0]?.workout_id ?? null;
-        let workout = null;
-        if (workoutId != null) workout = await getWorkoutById(workoutId).catch(() => null);
-        // The session's own block week (engine review 3.1, 3.3): was it a
-        // recovery week, and how hard did the plan ask for.
-        const weekRow = await getMesocycleWeekById(workout?.mesocycleWeekId ?? workout?.mesocycle_week_id ?? null).catch(() => null);
-        return { sessionSets, workout, weekRow };
-      }));
-      if (cancelled) return;
-      let evidenceSessions = 0;
-      for (const { sessionSets, workout, weekRow } of sessionRows) {
-        if (evidenceSessions === 3) break;
-        const isRecoverySession = !!(weekRow?.is_deload ?? weekRow?.isDeload);
-        // A workout started on a below-par answer was eased on purpose, so the engine sets it aside and it takes none of
-        // the three places. Choosing the planned targets clears that answer, so such a workout counts as usual.
-        const isEased = (workout?.preWorkoutIntent ?? workout?.pre_workout_intent) === 'below_par';
-        if (!isRecoverySession && !isEased) evidenceSessions += 1;
-        rawHistory.push({
-          at: workout?.startedAt ?? workout?.started_at ?? null,
-          difficulty: workout?.sessionDifficulty ?? workout?.session_difficulty ?? null,
-          jointDiscomfort: workout?.jointDiscomfort ?? workout?.joint_discomfort ?? null,
-          isDeload: isRecoverySession,
-          eased: isEased,
-          weekRir: weekRow?.rir_target ?? weekRow?.rirTarget ?? null,
-          // G2 / item 17: which block week the session belonged to, so the
-          // recovery week can skip sessions already done inside it. Ignored
-          // by assembleEvidencePacket.
-          mesocycleWeekId: workout?.mesocycleWeekId ?? workout?.mesocycle_week_id ?? null,
-          sets: sessionSets,
-        });
-      }
-      // CC30 (section 7 matrix): sessions trained under a capability
-      // episode stay visible history but never comparable evidence - the
-      // storage layer stamps them, the pure resolver reads the stamp.
-      let stampedHistory = rawHistory;
-      try {
-        // eslint-disable-next-line global-require
-        const { stampCapabilityConstrainedSessions } = require('../lib/database');
-        stampedHistory = await stampCapabilityConstrainedSessions(user?.id, exercise.id, rawHistory);
-        if (cancelled) return;
-      } catch (_e) { stampedHistory = rawHistory; }
-      try {
-        // D320: a day this lift did fewer sets by choice raises nothing.
-        // eslint-disable-next-line global-require
-        const { stampShortenedSessions } = require('../lib/database');
-        stampedHistory = await stampShortenedSessions(exercise.id, stampedHistory) ?? stampedHistory;
-        if (cancelled) return;
-      } catch (_e) { /* best effort: no stamp */ }
 
       // Layoff: days since this exercise was last trained (design section
       // 10.5) - the resolver applies the more-than-14-day 0.9 reduction itself, to every lifter (no age gate).
@@ -6583,13 +6516,15 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // distance keeps its metres or yards, a time its seconds, and reps-only work has no load.
   const loadUnit = setTableKind === 'weight_reps' ? entryUnit : 'kg';
   const loadLb = loadUnit === 'lbs';
-  // What the weight well shows for a stored kg text: the figure in the gym unit, or the text just typed while it
-  // still means that figure.
+  // What the weight well shows for a stored kg text: the text just typed while it still means that figure, else the
+  // figure in the gym unit (kgToBoxText). The typed text belongs to the exercise, kind and unit it was typed in: a
+  // distance of 40 is never read back as 40 lb on the next lift.
   const weightTypedRef = useRef(null);
+  const typedKey = `${exercise?.id ?? ''}|${setTableKind}|${loadUnit}`;
   function weightWellText(kgText) {
     const typed = weightTypedRef.current;
-    if (loadLb && typed && typed.kg === String(kgText ?? '')) return typed.text;
-    return loadLb ? kgToEntryText(kgText, 'lbs') : String(kgText ?? '');
+    if (typed && typed.key === typedKey && typed.kg === String(kgText ?? '')) return typed.text;
+    return setTableKind === 'weight_reps' ? kgToBoxText(kgText, loadUnit) : String(kgText ?? '');
   }
   const isWarmupEntry = currentSet.setType === 'warmup';
   const activeField = editingSet ? editField : entryField;
@@ -6611,9 +6546,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     category: exercise?.exerciseCategory || exercise?.exercise_category || 'compound',
     equipmentCategory: exercise?.equipmentCategory ?? exercise?.equipment_category ?? exercise?.equipment ?? null,
   };
-  const barLoadBase = loadLb
-    ? kgToLb(parseDecimalInput(activeSource?.weight ?? currentSet.weight) || 0)
-    : (parseDecimalInput(activeSource?.weight ?? currentSet.weight) || 0);
+  // Both keys step from the figure in the box.
+  const barLoadBase = parseDecimalInput(weightWellText(activeSource?.weight ?? currentSet.weight)) || 0;
   const weightStepKg = resolveBarLoadStep(barLoadBase, barLoadOpts, 'up');
   const weightStepDownKg = resolveBarLoadStep(barLoadBase, barLoadOpts, 'down');
   // The reps well has no step keys: a rep count is typed (founder, D220 addendum 24). Weight steps by the plate; a
@@ -6751,24 +6685,48 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const top = activeSectionYRef.current + tableYRef.current + rowY;
     const bottom = top + 64;
     const visibleBottom = viewport - padHeight;
+    let y = null;
+    const highest = Math.max(0, top - 48);
     if (bottom + spare > visibleBottom) {
-      const y = bottom + spare - visibleBottom + spacing.sm;
-      scrollRef.current?.scrollTo({ y: Math.max(0, spare ? Math.min(y, top - 48) : y), animated: true });
+      y = bottom + spare - visibleBottom + spacing.sm;
+      y = Math.max(0, spare ? Math.min(y, highest) : y);
     }
+    // With the keyboard up, what follows the rows is whole or wholly off, never half under the step bar.
+    if (spare) y = clearOfTheEdge(y ?? scrollOffsetRef.current, highest) ?? y;
+    if (y != null) scrollRef.current?.scrollTo({ y, animated: true });
+  }
+  // Where the list has to move from `offset` so that its bottom edge cuts neither the plate caption nor the Add set row,
+  // or null when it cuts neither. The warm-up card or the chips at the top are not cut by the move either.
+  function clearOfTheEdge(offset, maxY) {
+    const tableTop = activeSectionYRef.current + tableYRef.current;
+    const caption = captionBoxRef.current;
+    const footer = footerBoxRef.current;
+    const lead = warmupBoxRef.current ?? stripBoxRef.current;
+    const at = {
+      offset, viewport: scrollViewportRef.current, maxY,
+      whole: lead ? { top: activeSectionYRef.current + lead.y, height: lead.height } : null,
+    };
+    const first = caption ?? footer;
+    if (!first) return null;
+    const last = footer ?? caption;
+    const both = captionRevealY({ ...at, top: tableTop + first.y, height: last.y + last.height - first.y });
+    if (both == null || !caption || !footer || !(both < offset)) return both;
+    // No room for the two: the caption alone, if that fits.
+    return captionRevealY({ ...at, top: tableTop + caption.y, height: caption.height });
   }
   // The rest panel docks under the list and takes height from it, resting or not (its Rest length row is there before a
-  // set is logged), which could leave the plate caption cut in half at the panel's top edge. The list moves up by the
-  // hidden part, so the caption reads whole.
-  function revealCaption() {
-    if (userDraggingRef.current || inputOpenRef.current) return;
-    const box = captionBoxRef.current;
-    if (!box) return;
-    const top = activeSectionYRef.current + tableYRef.current + box.y;
-    const strip = stripBoxRef.current;
-    const y = captionRevealY({
-      top, height: box.height, offset: scrollOffsetRef.current, viewport: scrollViewportRef.current,
-      whole: strip ? { top: activeSectionYRef.current + strip.y, height: strip.height } : null,
-    });
+  // set is logged), which could leave the plate caption or the Add set row cut in half at the panel's top edge. The list
+  // moves up by the hidden part, so what is there reads whole.
+  function revealCaption({ resized = false } = {}) {
+    if (userDraggingRef.current) return;
+    if (inputOpenRef.current) {
+      if (inputRowRef.current) scrollRowAboveBar(inputRowRef.current, spacing.sm, 152);
+      return;
+    }
+    // The keyboard has gone and the whole table fits again: back to the top, not part way down the warm-up card.
+    const footer = footerBoxRef.current;
+    const fits = footer && activeSectionYRef.current + tableYRef.current + footer.y + footer.height <= scrollViewportRef.current;
+    const y = resized && fits && scrollOffsetRef.current > 0 ? 0 : clearOfTheEdge(scrollOffsetRef.current);
     if (y != null) scrollRef.current?.scrollTo({ y, animated: true });
   }
   const inputRowRef = useRef(null);
@@ -6867,10 +6825,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       if (delta < 0 && setTableKind !== 'distance') delta = -weightStepDownKg;
       if (loadLb) {
         // Steps are pounds (5 lb a plate pair); the stored value is the kilograms of the new pound figure.
-        const nextLb = stepValue(kgToLb(Number(activeSource?.weight) || 0), delta, LB_RULES, 0);
+        const nextLb = stepValue(barLoadBase, delta, LB_RULES, 0);
         writeActiveField('weight', String(lbToKg(nextLb)));
       } else {
-        writeActiveField('weight', String(stepValue(activeSource?.weight, delta, activeRules, 0)));
+        writeActiveField('weight', String(stepValue(weightWellText(activeSource?.weight), delta, activeRules, 0)));
       }
     }
   }
@@ -6917,6 +6875,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     }
     closeInput();
   }
+  const unshownReplaceRef = useRef(null);
   // The one input path (D220 addendum 18): the open well is a TextInput on
   // the phone's numeric keyboard, with the SetEntry fields' own parsing;
   // the step bar above the keyboard carries the steps, Next and Done.
@@ -6924,13 +6883,22 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     if (!activeField) return;
     setInputActivity((n) => n + 1);
     let text = raw;
+    const unshown = unshownReplaceRef.current;
+    unshownReplaceRef.current = null;
     if (replaceOnFirstKeyRef.current) {
       replaceOnFirstKeyRef.current = false;
       const held = String(activeInputValueRef.current ?? '');
       // The new text is the held value plus one typed character: the one
       // character is the value (a deletion or a selection-replace passes
       // through unchanged).
-      if (held !== '' && text.length === held.length + 1 && text.startsWith(held)) text = text.slice(held.length);
+      if (held !== '' && text.length === held.length + 1 && text.startsWith(held)) {
+        text = text.slice(held.length);
+        unshownReplaceRef.current = { raw, text };
+      }
+    } else if (unshown && raw.length === unshown.raw.length + 1 && raw.startsWith(unshown.raw)) {
+      // Typed onto the old text before the replacement was drawn ("609" then "6090"): it follows the replacement.
+      text = unshown.text + raw.slice(unshown.raw.length);
+      unshownReplaceRef.current = { raw, text };
     }
     if (activeIsTime) { setTimeDraft(text); writeActiveField('reps', parseTimeToSeconds(text)); return; }
     // A comma is a decimal point (audit C8; the house parseDecimalInput rule).
@@ -6952,7 +6920,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       if (okLb) {
         const kgNum = entryTextToKg(text, 'lbs');
         const kgText = Number.isFinite(kgNum) ? String(kgNum) : '';
-        weightTypedRef.current = { text, kg: kgText };
+        weightTypedRef.current = { text, kg: kgText, key: typedKey };
         writeActiveField('weight', kgText);
       } else hapticsVocab.press();
       return;
@@ -6960,8 +6928,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const ok = setTableKind === 'distance'
       ? /^\d{0,5}\.?\d{0,2}$/.test(text)
       : (/^\d{0,3}(\.\d{0,2})?$/.test(text) && (text === '' || Number(text) <= 500));
-    if (ok) writeActiveField('weight', text);
-    else hapticsVocab.press(); // refused keystroke (a third decimal, over 500): a light tap
+    if (ok) {
+      weightTypedRef.current = { text, kg: text, key: typedKey };
+      writeActiveField('weight', text);
+    } else hapticsVocab.press(); // refused keystroke (a third decimal, over 500): a light tap
   }
   // An iOS number pad has no return key. Left typed as 'next' or 'done', the
   // founder's iPhone drew a floating return-key capsule over the keypad that
@@ -7058,7 +7028,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const lc = lastCellFor(workingLogged);
     if (lc) applyLastSetToEntry(lc);
   }
-  useEffect(() => { setUseLastRunId(null); }, [currentExerciseIndex]);
   // LOC-960 (D11): the reset floor for the focused exercise, read when the
   // exercise changes and each time the logger regains focus (the exercise
   // detail screen is where a reset is made). A failed read keeps the last
@@ -7188,18 +7157,19 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // bar. Barbell weight-by-reps work only; a caption, never an editor.
   // In a recovery week the weight it names is never above the one asked for.
   const plateGapOpts = { atMost: !!packetBase?.senior?.isDeload };
+  // The figure in the box, so the line and the box say one thing.
+  const barLbs = entryUnit === 'lbs';
+  const plateLoad = parseDecimalInput(weightWellText(currentSet.weight));
+  // A load entered in the other unit (112.5 kg reads 248 lb): that figure is a sum, so the line does not name it.
+  // One typed here, in this unit, was asked for: it is named whatever it happens to equal in the other.
+  const typedHere = weightTypedRef.current?.key === typedKey && weightTypedRef.current.kg === String(currentSet.weight ?? '');
+  if (!typedHere && enteredInOtherUnit(currentSet.weight, entryUnit)) plateGapOpts.converted = true;
+  const plateBar = barLbs ? kgToLb(barKgFor(barWeight, 'lbs')) : barKgFor(barWeight, 'kg');
   const platesLine = warmupBarbell && setTableKind === 'weight_reps'
-    ? (entryUnit === 'lbs'
-      ? plateCaption(kgToLb(warmupEntryWeight), kgToLb(barKgFor(barWeight, 'lbs')), 'lbs')
-        ?? plateGap(Math.round(kgToLb(warmupEntryWeight) * 10) / 10, kgToLb(barKgFor(barWeight, 'lbs')), 'lbs', plateGapOpts)
-      : plateCaption(warmupEntryWeight, barKgFor(barWeight, 'kg'), units) ?? plateGap(warmupEntryWeight, barKgFor(barWeight, 'kg'), units, plateGapOpts))
+    ? plateCaption(plateLoad, plateBar, entryUnit) ?? plateGap(plateLoad, plateBar, entryUnit, plateGapOpts)
     : null;
   // The weight that line tells them to load, one tap away: it counts as typed, as a weight from the keyboard does.
-  const barLbs = entryUnit === 'lbs';
-  const nearest = platesLine == null ? null : nearestLoad(
-    barLbs ? Math.round(kgToLb(warmupEntryWeight) * 10) / 10 : warmupEntryWeight,
-    barLbs ? kgToLb(barKgFor(barWeight, 'lbs')) : barKgFor(barWeight, 'kg'), entryUnit, plateGapOpts,
-  );
+  const nearest = platesLine == null ? null : nearestLoad(plateLoad, plateBar, entryUnit, plateGapOpts);
   const plateFix = nearest ? {
     testID: 'volyume-plate-use',
     label: `Use ${weightFigure(nearest.load)} ${barLbs ? 'lb' : 'kg'}`,
@@ -7500,6 +7470,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     return text ? { text, note: true } : null;
   }
   nextRowOpenRef.current = nextRowShown;
+  if (!platesLine) captionBoxRef.current = null;
+  if (!showSmartWarmup) warmupBoxRef.current = null;
   if (nextRowShown) setTableRows.push({
     weightWord,
     id: 'next',
@@ -7552,7 +7524,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         id: `pending-warmup-${i}`,
         marker: markerForSet('warmup', i + 1),
         last: warmupShare(row.weight),
-        wells: { weight: row.weight === '' ? '' : (loadLb ? kgToEntryText(row.weight, 'lbs') : String(row.weight)), reps: String(row.reps), state: 'pending' },
+        wells: { weight: row.weight === '' ? '' : weightWellText(row.weight), reps: String(row.reps), state: 'pending' },
         check: 'pending',
         onPressMarker: () => { Keyboard.dismiss(); setRowSheet({ kind: 'pending-warmup', title: `Warm-up ${i + 1}`, index: i }); },
         markerLabel: `Warm-up ${i + 1} options`,
@@ -7583,9 +7555,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       marker: n,
       last: lc ? { text: lc.text, stale: lc.stale } : null,
       wells: {
-        weight: waiting && !followNoWeight ? (loadLb ? kgToEntryText(waiting.weight, 'lbs') : String(waiting.weight ?? '')) : followLast
-          ? (followNoWeight ? '' : (loadLb ? kgToEntryText(lc.set.weight ?? 0, 'lbs') : String(lc.set.weight ?? 0)))
-          : ((setTableKind === 'weight_reps') ? (loadLb ? kgToEntryText(pWeight, 'lbs') : pWeight) : ''),
+        weight: waiting && !followNoWeight ? weightWellText(waiting.weight) : followLast
+          ? (followNoWeight ? '' : weightWellText(lc.set.weight ?? 0))
+          : ((setTableKind === 'weight_reps') ? weightWellText(pWeight) : ''),
         reps: followLast
           ? String(lc.set.actualReps ?? lc.set.reps ?? '')
           : ((setTableKind === 'weight_reps' || setTableKind === 'reps_only') ? (range ?? p?.repsTarget ?? '') : ''),
@@ -7714,11 +7686,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     : null;
   // Said where the reps are, so it is plain before the first tick that they are for each side.
   const eachSide = unilateralExercises.has(exercise?.id) ? ' per side' : '';
+  // As many sets as the table has rows for them: one added past the target counts from the moment its row is there.
+  const setsShown = targetSets && Math.max(targetSets, workingLogged + (armedExtraRow ? 1 : 0));
   const prescriptionText = joinSep(
     exerciseMetaLine(exercise),
-    keepRangeTogether(targetSets && repsPrescribed ? `${formatSetsByReps(targetSets, prescribedReps)} reps` + eachSide : null),
-    targetSets && !repsPrescribed ? `${targetSets} ${plural(targetSets, 'set')}${eachSide}` : null,
-    keepRangeTogether(!targetSets && repsPrescribed ? `${prescribedReps} reps${eachSide}` : null),
+    keepRangeTogether(setsShown && repsPrescribed ? `${formatSetsByReps(setsShown, prescribedReps)} reps` + eachSide : null),
+    setsShown && !repsPrescribed ? `${setsShown} ${plural(setsShown, 'set')}${eachSide}` : null,
+    keepRangeTogether(!setsShown && repsPrescribed ? `${prescribedReps} reps${eachSide}` : null),
   ) || null;
   // PDF p02 (LOC-1100, R68): the sets and the rep range read as one unbreakable "3 × 6–10 reps" (keepRangeTogether), so
   // the prescription wraps whole or not at all at large text.
@@ -8095,7 +8069,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             // now ends at the keyboard (or the bar), so only a margin is
             // subtracted.
             if (inputOpenRef.current && inputRowRef.current) scrollRowAboveBar(inputRowRef.current, spacing.sm, 152);
-            else revealCaption();
+            else revealCaption({ resized: true });
           }}
           onScroll={(e) => { scrollOffsetRef.current = e?.nativeEvent?.contentOffset?.y ?? 0; }}
           scrollEventThrottle={32}
@@ -8432,7 +8406,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
               lines up the ramp, and still logs nothing until the user ticks.
               Owner, 24 Dec 2026 ("not as tidy or obvious"): it is a card
               directly above the table until a set or a warm-up is there. */}
-          {showSmartWarmup ? <SmartWarmupCard detail={smartWarmupDetail} exerciseName={exercise?.name} onPress={handleAddWarmups} /> : null}
+          {showSmartWarmup ? (
+            <View onLayout={(e) => { warmupBoxRef.current = e?.nativeEvent?.layout ?? null; }}>
+              <SmartWarmupCard detail={smartWarmupDetail} exerciseName={exercise?.name} onPress={handleAddWarmups} />
+            </View>
+          ) : null}
           {/* Closes the gap above the column labels only when something is drawn before it. */}
           <View />
           </View>
@@ -8451,6 +8429,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             captionTestID="volyume-plate-caption"
             captionAction={plateFix}
             onCaptionLayout={(box) => { captionBoxRef.current = box; revealCaption(); }}
+            onFooterLayout={(box) => { footerBoxRef.current = box; revealCaption(); }}
             onRowLayout={(id, y) => { rowYRef.current[id] = y; }}
           />
           {/* Owner review on the phone, 19 Dec 2026: the routine's plan note is NOT drawn here. It showed on some
@@ -8904,9 +8883,11 @@ const styles = StyleSheet.create({
   swipeBody: { flex: 1 },
   // The page: one focused exercise on the page padding the token gives (set
   // inline from usePageSide), at the logger's own vertical rhythm.
-  sessionScrollContent: { paddingBottom: spacing.xl },
+  // Room at the foot to bring the Add set row clear of the rest panel with the warm-up card wholly scrolled past.
+  sessionScrollContent: { paddingBottom: spacing.xxl + spacing.lg },
   // The exercise name, the toolbar and the Best / Today strip, above the scroll.
-  pinnedHeader: { paddingTop: spacing.sm, paddingBottom: spacing.md },
+  // No gap of its own below: the list starts with one, and the two together pushed Add set under the rest panel.
+  pinnedHeader: { paddingTop: spacing.sm },
   focus: { gap: spacing.md },
   notePanel: { marginTop: redesignTokens.space.md, backgroundColor: redesignTokens.color.surface, borderRadius: redesignTokens.round.panel, padding: redesignTokens.space.md },
   // One line: the quiet label on the left, the exercise on the right, as a settings row reads. At large text it wraps.

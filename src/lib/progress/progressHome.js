@@ -34,7 +34,7 @@ export const STRENGTH_EXPLAINER = 'Exercises where your best set improved in the
 export const STRENGTH_LABEL = 'Exercises getting stronger';
 
 /** The label the approved card carries (review item 18). */
-export const PERSONAL_BEST_LABEL = 'Personal best';
+export const PERSONAL_BEST_LABEL = 'Latest personal best';
 
 const unitWord = (units) => (units === 'lbs' ? 'lb' : 'kg');
 
@@ -90,9 +90,8 @@ export function strengthHeadline(summary) {
 }
 
 /**
- * The Personal best card: the heaviest exercise's new best in the window when
- * there is one (the pillar's own `featuredBest`), as the label, the lift and its
- * best set. Null with no new best.
+ * The Latest personal best card: the newest new best in the window (the pillar's own
+ * `featuredBest`), as the label, the lift, its best set and the day. Null with no new best.
  * @param {{ featuredBest?: object|null }} summary
  * @param {'kg'|'lbs'} units
  */
@@ -104,7 +103,7 @@ export function personalBestCard(summary, units) {
     label: PERSONAL_BEST_LABEL,
     name: best.exerciseName,
     exerciseId: best.exerciseId,
-    detail: `${formatGymLoad(best.weight, units)} × ${reps}`,
+    detail: [`${formatGymLoad(best.weight, units)} × ${reps}`, Number.isFinite(best.at) && best.at > 0 ? formatDate(new Date(best.at), 'short') : null].filter(Boolean).join(' · '),
     spoken: `${PERSONAL_BEST_LABEL}. ${best.exerciseName}, ${formatGymLoad(best.weight, units)} for ${reps}.`,
   };
 }

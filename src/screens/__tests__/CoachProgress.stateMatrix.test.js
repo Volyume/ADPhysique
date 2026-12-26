@@ -1052,7 +1052,9 @@ describe('State matrix — N: multiple PR events; only the best 2-3 are named, t
     // (PR-8): it is the new best on the person's HEAVIEST exercise in the window
     // (the deadlift, 130 kg x 3: the highest estimated max of the four), no
     // longer simply the most recent one (the overhead press).
-    expect(training[0].props.accessibilityLabel).toBe('Training. Strength up on 4 of 4 exercises done more than once in the last 30 days. Deadlift 130 kg for 3 reps, a new personal best.');
+    // RE-ANCHORED again, 26 Dec 2026 (founder: an old best on a heavy exercise stood above newer ones): the newest best,
+    // the overhead press from yesterday, not the deadlift from four days ago.
+    expect(training[0].props.accessibilityLabel).toBe('Training. Strength up on 4 of 4 exercises done more than once in the last 30 days. Overhead press 45 kg for 6 reps, a new personal best.');
   });
 });
 

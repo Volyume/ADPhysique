@@ -9,6 +9,7 @@ import { openEncryptedDb } from './dbCrypto';
 import { markEdFlagOpened, markEdFlagClosed, edFlagRaisedFor } from './safetyRaised';
 import { noteTargetInputsChanged } from './targetInputsSignal';
 import { guardSqliteConnection } from './sqliteBoundary';
+import { notifyWorkoutSaved } from './workoutSaved';
 import { recoverInterruptedSnapshotRestore } from './dbSnapshot';
 import { weekWindowsEndingAt as buildWeekWindowsEndingAt } from './weekWindows';
 import { createActivityRepository } from './database/activity';
@@ -4369,6 +4370,7 @@ async function _updateWorkoutOnDb(d, id, data, now = Date.now(), identity = null
 // never touch the write it follows.
 function _standDownTrainingOnCompletion(d, id, data) {
   if (!(data?.isCompleted === true || data?.isCompleted === 1)) return;
+  notifyWorkoutSaved();
   (async () => {
     const row = await d.getFirstAsync('SELECT started_at FROM workouts WHERE id = ?', [id]);
     const startedAt = Number(row?.started_at);
@@ -7348,6 +7350,38 @@ export async function getBlockTrainingData(userId, mesocycleId) {
   } catch (_e) {
     return { workouts: [], sets: [], fullyCompletedWorkouts: [] };
   }
+}
+
+/**
+ * The first and latest finished workout done from each of these plans, keyed by plan id, so archived plans with
+ * one name can be told apart. A plan never trained from has no entry.
+ */
+export async function getPlanTrainedSpans(userId, planIds) {
+  if (!userId || !planIds?.length) return {};
+  const d = await db();
+  const rows = await d.getAllAsync(
+    `SELECT r.programme_id AS plan_id, MIN(w.started_at) AS first_at, MAX(w.started_at) AS last_at
+       FROM workouts w JOIN routines r ON r.id = w.routine_id
+      WHERE w.user_id = ? AND w.is_completed = 1 AND r.programme_id IN (${planIds.map(() => '?').join(',')})
+      GROUP BY r.programme_id`,
+    [userId, ...planIds],
+  );
+  return Object.fromEntries(rows.map((r) => [r.plan_id, { firstAt: Number(r.first_at), lastAt: Number(r.last_at) }]));
+}
+
+/**
+ * This week's finished workouts that the block does not hold: an earlier plan's, before a rebuild or a switch.
+ * Display only (the week's ledger), with the one-set evidence test getWeeklySessionStats.finished uses.
+ */
+export async function getWorkoutsOutsideBlock(userId, mesocycleId, startMs, endMs) {
+  const d = await db();
+  return d.getAllAsync(
+    `SELECT id, routine_id, started_at FROM workouts
+      WHERE user_id = ? AND is_completed = 1 AND deleted_at IS NULL AND started_at >= ? AND started_at < ?
+        AND (mesocycle_id IS NULL OR mesocycle_id <> ?)
+        AND EXISTS (SELECT 1 FROM workout_sets ws WHERE ws.workout_id = workouts.id)`,
+    [userId, startMs, endMs, mesocycleId],
+  );
 }
 
 /** Completed sets before the block (prior bests + the newness check). */

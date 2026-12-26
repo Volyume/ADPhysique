@@ -21,7 +21,7 @@
  * (kg(), kgByReps(), setParts(), loadIn(), loadTotal()): every surface hands
  * it stored kilograms and the person's gym unit (F-174, LOC-1210).
  */
-import { kg as formatKg, kgByReps as formatKgByReps, KG_PER_LB, kgToLb, isPoundUnit } from './format';
+import { kg as formatKg, kgByReps as formatKgByReps, KG_PER_LB, kgToLb, isPoundUnit, loadIn, weightFigure } from './format';
 
 export { KG_PER_LB, kgToLb, isPoundUnit };
 
@@ -71,6 +71,39 @@ export function kgToEntryText(kg, unit) {
   const n = Number(kg);
   if (!Number.isFinite(n)) return '';
   return String(kgToLb(n));
+}
+
+/**
+ * A stored kg weight as the logger's weight box shows it: in the gym unit, to two decimals at most in kilograms and one
+ * in pounds, trailing zeros dropped (90 lb is stored as 40.823 and reads "40.82"; 60 kg reads "132.3"). It rounds as
+ * format.js writes every other figure, so the box, the Last column and the header never differ. Display only.
+ * @param {number|string|null|undefined} kg
+ * @param {'kg'|'lbs'} unit
+ * @returns {string}
+ */
+export function kgToBoxText(kg, unit) {
+  const text = kgToEntryText(kg, unit);
+  if (text === '' || !Number.isFinite(Number(kg))) return text;
+  const lb = unit === 'lbs';
+  return weightFigure(loadIn(Number(kg), lb ? 'lbs' : 'kg'), lb ? 1 : 2).replace(/,/g, '');
+}
+
+/**
+ * True where the box figure for a stored load is a sum from the other unit, not a figure anyone asked for. In pounds:
+ * the figure shown does not convert back to what is stored. In kilograms: the box had to round it, or it is a half
+ * pound kept to two decimals (50 lb as 22.68) that nobody types as kilograms.
+ * @param {number|string|null|undefined} kg
+ * @param {'kg'|'lbs'} unit
+ * @returns {boolean}
+ */
+export function enteredInOtherUnit(kg, unit) {
+  const n = Number(kg);
+  if (!Number.isFinite(n) || n <= 0) return false;
+  if (unit === 'lbs') return Math.abs(lbToKg(kgToLb(n)) - n) > 0.0005;
+  if (Number(kgToBoxText(n, 'kg')) !== n) return true;
+  const plain = Number.isInteger(roundTo(n * 10, 6)) || Number.isInteger(roundTo(n * 4, 6));
+  const halfPounds = (n / KG_PER_LB) * 2;
+  return !plain && Math.abs(halfPounds - Math.round(halfPounds)) < 0.024;
 }
 
 /**

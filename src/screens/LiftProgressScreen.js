@@ -159,6 +159,9 @@ const METRIC_HEADLINE = {
 // At the shared large-text scale and over (hooks/useStackAtLargeText.js), two lines hold only a few words, so a
 // lift name may take two more (the same rule ClampedName applies to a name).
 
+/** A latest workout under this share of the lift's best estimate is not compared with the first one. */
+const LIGHT_LATEST_SHARE = 0.6;
+
 function trendColor(t, deltaPct) {
   if (deltaPct == null) return t.colors.textMuted;
   // Design audit 2026-12-19 (#55): a rise is ink, not the light-blue `success` that no other text in the app wears.
@@ -670,9 +673,12 @@ function LiftRow({
   // change from that lens's own series, hidden when that series has
   // fewer than two points.
   const badgeDeltaPct = headlineMetric === 'e1rm' ? item.deltaPct : seriesDeltaPct(nonE1rmSeries);
-  const showBadge = headlineMetric === 'e1rm'
+  // The change is the first workout against the latest one. A latest workout far under the best (a light or warm-up
+  // only day) says nothing about progress, and "-55%" beside the best figure read as a loss: no figure then.
+  const lightLatest = item.latestE1rm > 0 && item.latestE1rm < item.bestE1rm * LIGHT_LATEST_SHARE;
+  const showBadge = !lightLatest && (headlineMetric === 'e1rm'
     ? (badgeDeltaPct != null && item.sessions > 1)
-    : (badgeDeltaPct != null);
+    : (badgeDeltaPct != null));
 
   // F-230: the last session's top set, described by the one set formatter.
   const lastSet = item.latestWeight > 0 && item.latestReps > 0
@@ -699,7 +705,7 @@ function LiftRow({
           item.name,
           lastSet ? `last time ${lastSet.text}` : null,
           `${kg(item.bestE1rm, { units })} estimated max`,
-          (item.deltaPct != null && item.sessions > 1)
+          (!lightLatest && item.deltaPct != null && item.sessions > 1)
             ? `${item.deltaPct > 0 ? 'up' : item.deltaPct < 0 ? 'down' : 'no change'} ${Math.abs(item.deltaPct)} percent since your first logged workout`
             : null,
         ].filter(Boolean).join(', ')}
@@ -720,7 +726,7 @@ function LiftRow({
             : <Type role="value">{headlineValue}</Type>}
           {showBadge ? (
             <Type role="detail" style={{ color: deltaColor }}>
-              {`${badgeDeltaPct > 0 ? '+' : ''}${badgeDeltaPct}%`}
+              {`${badgeDeltaPct > 0 ? '+' : ''}${badgeDeltaPct}% since first`}
             </Type>
           ) : null}
         </View>

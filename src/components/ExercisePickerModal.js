@@ -269,6 +269,12 @@ export default function ExercisePickerModal({
       ? prev.filter(p => p.id !== item.id)
       : [...prev, item]));
   }
+  // Android Back with the keyboard up puts the keyboard away; the next one closes the form, then the picker.
+  function handleBack() {
+    if (Keyboard.isVisible?.()) { Keyboard.dismiss(); return; }
+    if (showCreate) setShowCreate(false);
+    else onClose?.();
+  }
   function commitPicked() {
     if (!picked.length) return;
     haptics.commit();
@@ -758,7 +764,7 @@ export default function ExercisePickerModal({
   }
 
   return (
-    <Modal visible={visible} animationType={reduceMotion ? 'none' : 'slide'} presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : undefined} onRequestClose={showCreate ? () => setShowCreate(false) : onClose}
+    <Modal visible={visible} animationType={reduceMotion ? 'none' : 'slide'} presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : undefined} onRequestClose={handleBack}
       // 2026-07-11: onShow fires after the modal's native window is actually
       // presented on both platforms (unlike the `visible` prop, which flips
       // the instant we ask for it) -- it is the first point we can trust

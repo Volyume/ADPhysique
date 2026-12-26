@@ -49,7 +49,7 @@ describe('"Use last session" overflow row', () => {
   });
 
   test('tapping it fills the entry and logs nothing', () => {
-    const fn = body('function handleUseLastSession()', 'useEffect(() => { setUseLastRunId(null)');
+    const fn = body('function handleUseLastSession()', '// LOC-960 (D11): the reset floor');
     expect(fn).toContain('setUseLastRunId(exercise?.id ?? null);');
     expect(fn).toContain('applyLastSetToEntry(lastCellFor(workingLogged))'.replace('lastCellFor(workingLogged)', 'lc'));
     expect(fn).not.toMatch(/handleCompleteSet|startPerSide|finishPerSide|startRestTimer|logSet|addWorkoutSet/);

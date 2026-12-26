@@ -13681,3 +13681,19 @@ What came of the coach's own calls.
 9. Correction to D325 item 2: a new member's posts default to followers only in the code, not everyone. Left as it is; the founder has been told.
 10. First run stays at 22 taps. The two-phone settings limit is accepted.
 
+
+## D327
+
+26 December 2026. Fifth emulator pass defects, and two founder notes on Progress. Built and reviewed; not yet seen on a device (checklist 461 to 472).
+
+1. Logger start. The first exercise's past sets are read at the Start tap and drawn with the logger, instead of after it. The cause of the empty weights was redraws blocking the app, not slow reads. What the engine is handed is unchanged (independent review: identical fields, order and evidence count). Measured on the emulator after the change: logger 3.1 to 4.6 seconds after the tap, weights 0.2 to 0.5 seconds after the logger in four of five starts, 2.1 in one. The one-second target for tap to logger is not met on the emulator; a real phone has not been timed.
+2. A double tap still starts one workout. The readiness sheet waits up to 0.4 seconds for its "Short on time" row so it opens at full height; a workout started elsewhere in that gap wins and the sheet does not open.
+3. Figures are written without asking the phone's formatter each time (0.4 seconds of the wait). Output is the same as before (8 million comparisons on the desktop formatter).
+4. Weight box after a change of gym unit: the stored weight in the unit on show, at most two decimals in kilograms and one in pounds. A first build rounded it to a quarter kilogram or half pound; review found the box then disagreed with what was logged, and that was withdrawn. The plate line no longer says "not 40.82" for a weight that came from the other unit.
+5. Typed text is remembered per exercise, kind and unit, so it cannot appear on another lift. A second key pressed before the first had drawn could be lost; fixed.
+6. Logger layout: Add set is whole with four sets, the plate line sits above the keyboard bar, the readiness sheet opens whole. The header counts the rows on show.
+7. Week count: workouts done this week under a plan since rebuilt or switched read "Plus N extra". A locally saved workout tells Today to read its week again (the cause of the late card was not proven).
+8. Coach tab: an earlier review's change says whether it is waiting for an answer, was not applied, was kept as it was, or was partly applied.
+9. Archived plans carry when they were trained or created. "To swap" on a plan is judged on the full exercise record (it counted every lift as unknown). A rebuild in week one asks once; mid-block the restart question stays.
+10. Android Back in the exercise picker puts the keyboard away first. Dumbbells carry the dumbbell glyph. A lift's change reads "since first" and is not shown when the latest workout is under 60% of its best.
+11. Progress, founder note: the featured record is the newest personal best (the heaviest of that day where several were set), labelled "Latest personal best" with its date. This reverses D214 lane 3 (PR-8), which featured the heaviest exercise's best and could show one weeks old. The Coach tab's Training row follows. The row says "All records" beside its chevron.

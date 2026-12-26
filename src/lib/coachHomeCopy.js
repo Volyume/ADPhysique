@@ -229,11 +229,27 @@ export function decisionNumbersLine(decision, { suppressed = true, energyUnit = 
  * @param {string|null} line decisionNumbersLine's result
  * @param {{ createdAt?: number }|null} decision
  * @param {number} [now] epoch ms, injectable for tests
+ * @param {{ autonomy?: string, liveWeekStartMs?: number, offered?: string[]|null }|null} [ctx] decisionChangeState's
+ *   own inputs: with them the line says whether the change was made, and never reads as made when it was not.
  */
-export function pastReviewLine(line, decision, now = Date.now()) {
+export function pastReviewLine(line, decision, now = Date.now(), ctx = null) {
   if (!line) return null;
   const date = reviewDateLabel(decision?.createdAt, now);
-  return date ? `At your ${date} review: ${line}` : `At an earlier review: ${line}`;
+  const review = date ? `your ${date} review` : 'an earlier review';
+  const state = ctx ? decisionChangeState(decision, ctx) : null;
+  if (state?.pending.length) {
+    return state.applied.length
+      ? `At ${review}, partly waiting for your answer: ${line}`
+      : `Proposed at ${review}, waiting for your answer: ${line}`;
+  }
+  const notMade = state ? state.declined.length + state.suggested.length : 0;
+  if (notMade) {
+    if (state.applied.length) return `At ${review}, partly applied: ${line}`;
+    return state.suggested.length
+      ? `Proposed at ${review}, not applied: ${line}`
+      : `Proposed at ${review}, you kept things as they were: ${line}`;
+  }
+  return `At ${review}: ${line}`;
 }
 
 /**

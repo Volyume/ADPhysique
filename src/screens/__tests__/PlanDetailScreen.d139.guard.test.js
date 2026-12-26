@@ -24,6 +24,23 @@ describe('D139 item 6: the library preview carries the compatibility fact', () =
     expect(source).toContain('setCompatibility(computePlanCompatibility(capState, exerciseRows));');
   });
 
+  // Device walk 2026-12-26: a "Full gym" plan read "22 to swap" for every lift. The routine rows carry no demand
+  // columns, so each read as unknown under an overhead limitation; the full library row is what gets judged.
+  test('judges the full library rows, not the routine rows', () => {
+    expect(source).toContain('const lookup = await getExerciseLookup();');
+    expect(source).toContain('const full = row?.exercise ? lookup.get(row.exercise.id) : null;');
+    const { computePlanCompatibility } = require('../../lib/capability/planCompat');
+    const state = { empty: false, restrictions: [{ id: 'r', ruleKind: 'demand', ruleValue: 'overhead_position', source: 'self', laterality: null }] };
+    const thin = { id: 'b', name: 'Barbell Bench Press', primaryMuscle: 'chest' };
+    expect(computePlanCompatibility(state, [thin]).fullyCompatible).toBe(false);
+    expect(computePlanCompatibility(state, [{ ...thin, overheadPosition: 0 }]).fullyCompatible).toBe(true);
+    // The seeded library row does carry the answer, so the full row clears it.
+    const { deriveDemandMetadata } = require('../../lib/capability/demands');
+    const meta = deriveDemandMetadata({ name: 'Barbell Bench Press', equipment: 'barbell', primaryMuscle: 'chest' });
+    expect(meta.overheadPosition).toBe(false);
+    expect(computePlanCompatibility(state, [{ ...thin, ...meta }]).fullyCompatible).toBe(true);
+  });
+
   test('the same two badges the library grid shows render beside the existing badges', () => {
     const idx = source.indexOf('planHeaderBadgeRow');
     const block = source.slice(idx, source.indexOf('<Text style={[styles.planName'));

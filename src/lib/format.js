@@ -13,6 +13,32 @@
 const GB = 'en-GB';
 
 /**
+ * `v.toLocaleString('en-GB', { minimumFractionDigits, maximumFractionDigits })`, digit for digit, without asking the
+ * phone. On Android each of those calls builds a formatter and takes milliseconds, and one draw of the logger or Today
+ * makes dozens (26 Dec 2026: 0.4 seconds of the wait after Start). Rounds the written decimal half away from zero.
+ */
+function britishNumber(v, minDp, maxDp) {
+  const written = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(v));
+  // A size written with an exponent, and minus zero, are left to the platform.
+  if (!written || Object.is(v, -0)) return v.toLocaleString(GB, { minimumFractionDigits: minDp, maximumFractionDigits: maxDp });
+  let whole = written[2];
+  let part = written[3] ?? '';
+  if (part.length > maxDp) {
+    const digits = (whole + part.slice(0, maxDp)).split('');
+    if (part[maxDp] >= '5') {
+      let i = digits.length - 1;
+      while (i >= 0 && digits[i] === '9') { digits[i] = '0'; i -= 1; }
+      if (i < 0) digits.unshift('1'); else digits[i] = String(Number(digits[i]) + 1);
+    }
+    const all = digits.join('');
+    whole = all.slice(0, all.length - maxDp);
+    part = all.slice(all.length - maxDp);
+  }
+  part = part.replace(/0+$/, '').padEnd(minDp, '0');
+  return `${written[1]}${whole.replace(/\B(?=(\d{3})+$)/g, ',')}${part ? `.${part}` : ''}`;
+}
+
+/**
  * Format a number for display with en-GB thousands grouping.
  * Non-finite input returns the fallback (default '0') so a UI label never
  * prints "NaN"/"undefined".
@@ -24,7 +50,7 @@ const GB = 'en-GB';
 export function formatNumber(n, opts = {}) {
   const fallback = opts.fallback ?? '0';
   if (n == null || !Number.isFinite(Number(n))) return fallback;
-  return Number(n).toLocaleString(GB);
+  return britishNumber(Number(n), 0, 3);
 }
 
 /**
@@ -36,10 +62,7 @@ export function formatNumber(n, opts = {}) {
 export function formatDecimal(n, dp = 0, opts = {}) {
   const fallback = opts.fallback ?? '0';
   if (n == null || !Number.isFinite(Number(n))) return fallback;
-  return Number(n).toLocaleString(GB, {
-    minimumFractionDigits: dp,
-    maximumFractionDigits: dp,
-  });
+  return britishNumber(Number(n), dp, dp);
 }
 
 // ─── Energy unit (kcal ⇄ kJ) ───────────────────────────────────────────────
@@ -325,7 +348,7 @@ export function loadTotal(kgValue, units, opts = {}) {
 export function weightFigure(n, maxDp = 2) {
   const v = Number(n);
   if (n == null || n === '' || !Number.isFinite(v)) return '';
-  return v.toLocaleString(GB, { maximumFractionDigits: maxDp });
+  return britishNumber(v, 0, maxDp);
 }
 
 /**

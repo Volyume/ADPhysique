@@ -136,7 +136,8 @@ describe('3.1 and 3.3 the logger stamps the block week on history', () => {
   });
   test('the logger reads both from the session\'s own block week, and passes the load meaning', () => {
     const src = fs.readFileSync(path.join(__dirname, '../../screens/ActiveWorkoutScreen.js'), 'utf8');
-    const loop = src.slice(src.indexOf('const rawHistory = [];'), src.indexOf('let stampedHistory = rawHistory;'));
+    const reads = fs.readFileSync(path.join(__dirname, '../loggerHistory.js'), 'utf8');
+    const loop = reads.slice(reads.indexOf('const rawHistory = [];'), reads.indexOf('let stampedHistory = rawHistory;'));
     expect(loop).toMatch(/getMesocycleWeekById\(/);
     expect(loop).toMatch(/weekRir: /);
     expect(loop).toMatch(/isDeload: isRecoverySession/);

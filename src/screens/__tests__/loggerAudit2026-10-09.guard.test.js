@@ -207,7 +207,7 @@ describe('the second logger audit stays fixed', () => {
     expect(ROW).toMatch(/submitBehavior="submit"[\s\S]{0,400}?maxFontSizeMultiplier=\{INPUT_ROLE\.maxFontSizeMultiplier\}\s*\/>/);
     expect(redesignTokens.text.valueSmall.cap).toBe(2.0);
     expect(redesignTokens.text.detailSmall.cap).toBe(2.0);
-    const columns = TABLE.slice(TABLE.indexOf('<View style={styles.columns}'), TABLE.indexOf('<View style={styles.colCheck}>'));
+    const columns = TABLE.slice(TABLE.indexOf('<View style={[styles.columns,'), TABLE.indexOf('<View style={styles.colCheck}>'));
     expect(columns.length).toBeGreaterThan(100);
     // Three label slots (Set, Last, and the field labels), all through Type's role cap; the "Done" label over the tick column (slice T2) is the same role, just after this slice.
     expect(TABLE).toMatch(/colCheck}>\s*<Type role="detailSmall"[^>]*>Done<\/Type>/);

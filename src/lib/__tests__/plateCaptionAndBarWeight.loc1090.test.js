@@ -51,6 +51,9 @@ describe('plateCaption (F-173)', () => {
     expect(plateGap(21, 20)).toBe('Load 20 kg: standard plates make 20 or 22.5 kg, not 21');
     expect(plateGap(137, 45, 'lbs')).toBe('Load 135 lb: standard plates make 135 or 140 lb, not 137');
     [60, 20, 15, '', null, NaN].forEach((w) => expect(plateGap(w, 20)).toBeNull());
+    // Entered in the other unit: nobody asked for 40.82 kg or 132.3 lb, so the line does not say "not 40.82".
+    expect(plateGap(40.82, 20, 'kg', { converted: true })).toBe('Load 40 kg: standard plates make 40 or 42.5 kg');
+    expect(plateGap(132.3, 45, 'lbs', { converted: true })).toBe('Load 130 lb: standard plates make 130 or 135 lb');
   });
   test('every caption adds back to the weight', () => {
     for (let w = 22.5; w <= 300; w += 2.5) {
@@ -97,7 +100,10 @@ describe('plateGap in a recovery week (25 Dec 2026)', () => {
   test('the logger asks for it from the same recovery flag the target is made from, in both units', () => {
     const SCREEN = read('screens/ActiveWorkoutScreen.js');
     expect(SCREEN).toMatch(/plateGapOpts = \{ atMost: !!packetBase\?\.senior\?\.isDeload \}/);
-    expect(SCREEN.match(/plateGap\([^\n]*plateGapOpts\)/g)).toHaveLength(2);
+    // One call for both units: the weight and the bar are handed over in the gym unit, with it.
+    expect(SCREEN).toContain('plateGap(plateLoad, plateBar, entryUnit, plateGapOpts)');
+    // A load kept from the other unit is a sum, whatever it rounds to: 112.5 kg reads 248 lb, and nobody asked for 248.
+    expect(SCREEN).toContain('if (!typedHere && enteredInOtherUnit(currentSet.weight, entryUnit)) plateGapOpts.converted = true;');
   });
 });
 

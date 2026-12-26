@@ -17,7 +17,7 @@ jest.mock('../haptics', () => ({ __esModule: true }));
 import fs from 'fs';
 import path from 'path';
 import {
-  gymUnitFor, gymUnitOfProfile, kgToLb, lbToKg, kgToEntryText, entryTextToKg, showLoad, showSet, loadFigure,
+  enteredInOtherUnit, gymUnitFor, gymUnitOfProfile, kgToBoxText, kgToLb, lbToKg, kgToEntryText, entryTextToKg, showLoad, showSet, loadFigure,
 } from '../gymLoad';
 import { kg, kgByReps } from '../format';
 import { weightText, setText } from '../../components/workout/exerciseDetail/parts';
@@ -105,6 +105,59 @@ describe('what a pound user reads', () => {
     expect(recordSetText(shown)).toContain('135');
     expect(shown.weight).toBe(61.235);
     expect(shown.units).toBe('kg');
+  });
+});
+
+describe('the weight box (26 Dec 2026)', () => {
+  test('a load from the other unit reads to two decimals in kilograms and one in pounds, never "40.823"', () => {
+    expect(kgToBoxText(lbToKg(90), 'kg')).toBe('40.82');
+    expect(kgToBoxText('45.359', 'kg')).toBe('45.36');
+    expect(kgToBoxText(60, 'lbs')).toBe('132.3');
+    ['62.5', '1.25', '0.45', '41.05', '61.2', '100'].forEach((x) => expect(kgToBoxText(x, 'kg')).toBe(x));
+    expect(kgToBoxText('', 'kg')).toBe('');
+    expect(kgToBoxText(null, 'lbs')).toBe('');
+    expect(kgToBoxText(lbToKg(2400), 'lbs')).toBe('2400'); // no grouping comma in a box
+  });
+  test('every 0.05 kg typed from 0.05 to 400 comes back as typed', () => {
+    const wrong = [];
+    for (let i = 1; i <= 8000; i += 1) {
+      const typed = String(i / 20);
+      if (kgToBoxText(String(entryTextToKg(typed, 'kg')), 'kg') !== typed) wrong.push(typed);
+    }
+    expect(wrong).toEqual([]);
+  });
+  test('every 0.1 lb typed from 0.1 to 900 comes back as typed', () => {
+    const wrong = [];
+    for (let i = 1; i <= 9000; i += 1) {
+      const typed = String(i / 10);
+      if (kgToBoxText(String(entryTextToKg(typed, 'lbs')), 'lbs') !== typed) wrong.push(typed);
+    }
+    expect(wrong).toEqual([]);
+  });
+  test('the box writes the figure every other line of the logger writes for the same stored weight', () => {
+    const wrong = [];
+    const figure = (line) => line.split(/\s/)[0].replace(/,/g, '');
+    for (let i = 1; i <= 9000; i += 1) {
+      const stored = lbToKg(i / 10);
+      ['kg', 'lbs'].forEach((unit) => {
+        const box = kgToBoxText(stored, unit);
+        if (figure(showLoad(stored, unit)) !== box || figure(showSet(stored, 8, unit)) !== box) wrong.push(`${stored} ${unit}`);
+      });
+    }
+    expect(wrong).toEqual([]);
+  });
+  test('a figure from the other unit is known for one, and a typed figure is not', () => {
+    expect(enteredInOtherUnit(lbToKg(90), 'kg')).toBe(true); // 40.823 reads 40.82
+    expect(enteredInOtherUnit(40.82, 'kg')).toBe(true); // the same after a sync that keeps two decimals
+    expect(enteredInOtherUnit(22.68, 'kg')).toBe(true); // 50 lb
+    // 41.05 is also 90.5 lb to two decimals: the stored figure cannot say which, so the logger asks what was typed.
+    expect(enteredInOtherUnit(41.05, 'kg')).toBe(true);
+    expect(enteredInOtherUnit(0.45, 'kg')).toBe(true); // 1 lb, likewise
+    expect(enteredInOtherUnit(60, 'lbs')).toBe(true); // reads 132.3
+    expect(enteredInOtherUnit(20, 'lbs')).toBe(true); // reads 44.1
+    expect(enteredInOtherUnit(112.5, 'lbs')).toBe(true); // reads 248
+    ['61', '61.2', '1.25', '22'].forEach((x) => expect(enteredInOtherUnit(x, 'kg')).toBe(false));
+    for (let i = 1; i <= 9000; i += 1) expect(enteredInOtherUnit(lbToKg(i / 10), 'lbs')).toBe(false);
   });
 });
 

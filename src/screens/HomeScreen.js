@@ -37,6 +37,7 @@ import { appAlert } from '../components/AppAlert';
 import { resolveProgrammePosition, isWeekComplete } from '../lib/programmePosition';
 import { keepPickedWorkout, pickWorkout, restorePickedWorkout, savePickedWorkout } from '../lib/pickedWorkout';
 import { readCalendarWeekWorkouts } from '../lib/progress/calendarWeekWorkouts';
+import { subscribeWorkoutSaved } from '../lib/workoutSaved';
 import {
   reEntryCheckDue, reEntryPrompt, reEntryOutcome, RE_ENTRY_ANSWER,
 } from '../lib/reEntryCheck';
@@ -380,6 +381,17 @@ export default function HomeScreen({ navigation, route }) {
   useLocalDayChange(() => {
     if (user?.id) loadDataRef.current?.().catch(() => { /* best-effort: the next focus reloads */ });
   });
+  // A workout saved on this phone: the week card reads its two figures again at once. Only these two local reads,
+  // so it waits on no sync and on nothing else loadData does first.
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    return subscribeWorkoutSaved(() => {
+      readCalendarWeekWorkouts(user.id).then(setCalendarWeekCount).catch(() => { /* logged inside */ });
+      resolveProgrammePosition(user.id)
+        .then((position) => { if (position) setProgrammePosition(position); })
+        .catch(() => { /* best-effort: the next focus reloads */ });
+    });
+  }, [user?.id]);
   const bwu = bodyWeightUnits || 'st';
   // Pregnant, after birth, or that answer not read yet: Today asks for no weigh-in. Body metrics still logs one.
   const weightReadOff = useWeightReadOff();

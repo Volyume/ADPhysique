@@ -98,7 +98,7 @@ describe('a review from an earlier week reads as history, with its date', () => 
   });
   test('the Coach home uses it for any review that is not this week\'s', () => {
     const screen = fs.readFileSync(path.join(__dirname, '..', '..', 'screens', 'YouScreen.js'), 'utf8');
-    expect(screen).toContain('const decisionLine = thisWeekDecision ? numbersLine : pastReviewLine(numbersLine, latestDecision);');
+    expect(screen).toContain('const decisionLine = thisWeekDecision ? numbersLine : pastReviewLine(numbersLine, drawn(latestDecision), Date.now(), {');
   });
 });
 
@@ -109,5 +109,39 @@ describe('the dated line under Hide numbers', () => {
     expect(said).toMatch(/17 Dec/);
     expect(said).toMatch(/comes down/);
     expect(said).not.toMatch(/100/);
+  });
+  test('the same on a change still waiting', () => {
+    const said = coverFigures(true, 'Proposed at your 17 Dec review, waiting for your answer: Calorie target -100 kcal');
+    expect(said).toMatch(/17 Dec review, waiting for your answer/);
+    expect(said).toMatch(/comes down/);
+    expect(said).not.toMatch(/100/);
+  });
+});
+
+// Device walk 2026-12-26: "At your 17 Dec review: Calorie target -100 kcal" read as a change made, while the review
+// still offered Apply. The dated line now says where the change stands.
+describe('the dated line says whether the change was made', () => {
+  const { pastReviewLine } = require('../coachHomeCopy');
+  const now = new Date(2026, 11, 26, 9).getTime();
+  const weekStart = new Date(2026, 11, 14).getTime();
+  const live = new Date(2026, 11, 21).getTime();
+  const d = (extra = {}) => ({
+    createdAt: new Date(2026, 11, 17, 9).getTime(), weekStart, adjustments: { calories: { change: -100 } }, ...extra,
+  });
+  const line = 'Calorie target -100 kcal';
+  const said = (decision, ctx) => pastReviewLine(line, decision, now, { liveWeekStartMs: live, ...ctx });
+
+  test('an Apply still offered: proposed and waiting', () => {
+    expect(said(d(), { offered: ['calories'] })).toBe(`Proposed at your 17 Dec review, waiting for your answer: ${line}`);
+  });
+  test('no Apply drawn: proposed and not applied', () => {
+    expect(said(d(), { offered: null })).toBe(`Proposed at your 17 Dec review, not applied: ${line}`);
+  });
+  test('turned down', () => {
+    expect(said(d({ declinedAdjustments: { calories: { at: 1 } } }), { offered: ['calories'] }))
+      .toBe(`Proposed at your 17 Dec review, you kept things as they were: ${line}`);
+  });
+  test('applied reads as before', () => {
+    expect(said(d({ appliedAdjustments: { calories: { at: 1 } } }), { offered: ['calories'] })).toBe(`At your 17 Dec review: ${line}`);
   });
 });

@@ -25,6 +25,18 @@ describe('formatNumber / formatDecimal (en-GB)', () => {
   });
 });
 
+test('figures are written digit for digit as the platform writes en-GB, without asking it each time', () => {
+  // eslint-disable-next-line global-require
+  const { weightFigure } = require('../format');
+  const same = (v) => {
+    expect(formatNumber(v)).toBe(v.toLocaleString('en-GB'));
+    for (const dp of [0, 1, 2]) expect(formatDecimal(v, dp)).toBe(v.toLocaleString('en-GB', { minimumFractionDigits: dp, maximumFractionDigits: dp }));
+    for (const dp of [1, 2]) expect(weightFigure(v, dp)).toBe(v.toLocaleString('en-GB', { maximumFractionDigits: dp }));
+  };
+  [0, -0, 0.5, 1.005, 2.675, 9.995, 99.95, 999.995, 1000, 1234567.891, -0.4, -12.345, 40.823, 1e21, 1e-7].forEach(same);
+  for (let i = 0; i < 4000; i += 1) { same((i * 7919 % 100003) / 8); same(-(i * 104729 % 1000003) / 1000); }
+});
+
 describe('toEnergy — kcal ⇄ kJ conversion (display only)', () => {
   test('kcal is the identity (rounded to whole)', () => {
     expect(toEnergy(1680, 'kcal')).toBe(1680);

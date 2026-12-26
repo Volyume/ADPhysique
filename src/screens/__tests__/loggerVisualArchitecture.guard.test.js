@@ -235,7 +235,7 @@ describe('the phone\'s keyboard is the input, with the step bar above it (D220 a
 
   test('the step bar can never produce a number the typed fields refused', () => {
     expect(SRC).toContain("from '../lib/keypadEntry'");
-    expect(SRC).toContain("writeActiveField('weight', String(stepValue(activeSource?.weight, delta, activeRules, 0)));");
+    expect(SRC).toContain("writeActiveField('weight', String(stepValue(weightWellText(activeSource?.weight), delta, activeRules, 0)));");
     expect(SRC).toContain("writeActiveField('reps', stepValue(activeSource?.reps, delta, REPS_RULES, 1));");
   });
 });

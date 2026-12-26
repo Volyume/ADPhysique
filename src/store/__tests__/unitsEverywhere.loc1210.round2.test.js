@@ -30,7 +30,8 @@ describe('warm-up rows are converted once', () => {
   // exactly one conversion, and SessionSheets no longer draws a warm-up weight at all.
   test('a lined-up warm-up row shows the stored weight, converted once', () => {
     const screen = read('screens/ActiveWorkoutScreen.js');
-    expect(screen).toMatch(/weight: row\.weight === '' \? '' : \(loadLb \? kgToEntryText\(row\.weight, 'lbs'\) : String\(row\.weight\)\)/);
+    expect(screen).toMatch(/weight: row\.weight === '' \? '' : weightWellText\(row\.weight\)/);
+    expect(screen).toContain("return setTableKind === 'weight_reps' ? kgToBoxText(kgText, loadUnit) : String(kgText ?? '');");
     expect(kgToEntryText(100, 'lbs')).toMatch(/^220\.5/);
     expect(read('components/workout/session/SessionSheets.js')).not.toMatch(/SetLockup/);
   });

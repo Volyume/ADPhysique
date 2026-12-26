@@ -47,7 +47,7 @@ describe('lastSessionPlan', () => {
     expect(src).toContain('eased: localIsDeloadWeek || !!localAuthored || localReadinessReduces,');
     expect(getReadinessTweak('average')).toMatchObject({ reduces: false });
     // A set past last workout's repeats the engine's weight, never an empty box.
-    expect(src).toContain('kgToEntryText(pWeight');
+    expect(src).toContain('weightWellText(pWeight)');
   });
 });
 

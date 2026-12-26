@@ -95,7 +95,7 @@ describe('X1: the muscle and equipment line has one producer', () => {
     const logger = read('screens/ActiveWorkoutScreen.js');
     // RE-POINTED (LOC-1115): "sets × range" is written by formatSetsByReps (lib/displayFormat.js), the one producer
     // format.numerals.test.js allows to hold a hand-built "× ${".
-    expect(logger).toMatch(/`\$\{formatSetsByReps\(targetSets, prescribedReps\)\} reps`/);
+    expect(logger).toMatch(/`\$\{formatSetsByReps\(setsShown, prescribedReps\)\} reps`/);
     expect(read('lib/displayFormat.js')).toMatch(/`\$\{sets\} × \$\{reps\}`/);
     expect(logger).toMatch(/formatRange\(prescribedBand\.min, prescribedBand\.max\)/);
   });

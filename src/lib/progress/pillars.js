@@ -10,7 +10,7 @@
  * Training row's copy lives here, ladder and all (`trainingPillarCopy`, moved
  * from AnalyticsScreen.js so it is tested without a mount): an exercise's first
  * local day is its baseline (PR-3), the verdict reads "exercises" never
- * "lifts", and the evidence is the new best on the person's heaviest exercise.
+ * "lifts", and the evidence is the person's newest best.
  *
  * D214 addendum 9 (plain-English census, 2026-10-02: "The app needs to be in
  * plain British English that is understandable and makes sense to humans"):
@@ -63,11 +63,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * (exerciseNameFor) instead of a bare "Exercise". Distance, duration and
  * reps-only exercises never appear as an exercise here.
  *
- * `featuredBest` is the row's evidence (D214 plan 7.1 item 3): the new best on
- * the person's HEAVIEST exercise in the window (the exercise with the highest
- * estimated one-rep max among the window's qualifying sets, ties to the lower
- * exercise id so the pick never depends on data order), falling back to the
- * most recent new best when that exercise has none, or null with no new best.
+ * `featuredBest` is the row's evidence: the NEWEST new best in the window. Where
+ * several were set on that latest day, the one with the highest estimated
+ * one-rep max (ties to the lower exercise id, so the pick never depends on
+ * data order). Null with no new best. Until 26 Dec 2026 it was the heaviest
+ * exercise's best, which could be weeks old beside newer ones.
  *
  * @param {Array<object>} allSets - completed workout sets
  * @param {object} exerciseMap - id -> exercise row (needs `.exerciseType` or `.exercise_type` or `.type`, `.loadSemantics`, `.name`), or the shared exercise lookup
@@ -114,7 +114,6 @@ function analyseTrainingWindow(allSets, exerciseMap, { windowDays = 30, now = Da
   let comparedCount = 0;
   const bests = [];
   const lastBestByExercise = {};
-  let heaviest = null; // { exerciseId, e1rm }: the heaviest exercise in the window
 
   for (const [exId, sets] of Object.entries(byEx)) {
     const row = resolveExerciseFor(exerciseMap, sets[0]);
@@ -128,7 +127,6 @@ function analyseTrainingWindow(allSets, exerciseMap, { windowDays = 30, now = Da
     let trainedInWindow = false;
     let improvedInWindow = false;
     let comparedInWindow = false;
-    let heaviestE1rm = 0;
     let lastBestDayKey = null;
     for (const s of sets) {
       if (!isEstimatedMaxRow(s, exType, semantics)) continue;
@@ -138,10 +136,7 @@ function analyseTrainingWindow(allSets, exerciseMap, { windowDays = 30, now = Da
       const dayKey = localDayKey(at);
       const est = calculate1RM(w, r);
       const inWindow = at >= windowStart;
-      if (inWindow) {
-        trainedInWindow = true;
-        if (est > heaviestE1rm) heaviestE1rm = est;
-      }
+      if (inWindow) trainedInWindow = true;
       if (baselineDayKey === null) baselineDayKey = dayKey;
       if (dayKey === baselineDayKey) {
         // PR-3: every set of the exercise's first local day is the baseline,
@@ -167,16 +162,17 @@ function analyseTrainingWindow(allSets, exerciseMap, { windowDays = 30, now = Da
     if (trainedInWindow) {
       trainedCount += 1;
       if (comparedInWindow) comparedCount += 1;
-      if (heaviest === null || heaviestE1rm > heaviest.e1rm
-        || (heaviestE1rm === heaviest.e1rm && String(exId) < String(heaviest.exerciseId))) {
-        heaviest = { exerciseId: exId, e1rm: heaviestE1rm };
-      }
     }
     if (improvedInWindow) improvedCount += 1;
   }
 
   bests.sort((a, b) => b.at - a.at);
-  const featuredBest = (heaviest && lastBestByExercise[heaviest.exerciseId]) || bests[0] || null;
+  // The newest best, not the heaviest exercise's (26 Dec 2026): a best from weeks ago stood on Progress above ten set
+  // since. Of the bests set on the latest day, the heaviest; ties to the lower exercise id.
+  const latestDay = bests.length ? localDayKey(bests[0].at) : null;
+  const featuredBest = bests
+    .filter((b) => localDayKey(b.at) === latestDay)
+    .sort((a, b) => b.e1rm - a.e1rm || (String(a.exerciseId) < String(b.exerciseId) ? -1 : 1))[0] || null;
   const improvedLifts = Object.values(lastBestByExercise).sort((a, b) => b.at - a.at);
   return {
     trainedCount,

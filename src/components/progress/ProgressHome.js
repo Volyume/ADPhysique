@@ -88,6 +88,8 @@ function PersonalBest({ card, onPress }) {
         <Role role="label">{card.name}</Role>
         <Role role="detail" muted>{card.detail}</Role>
       </View>
+      {/* The row opens every record, and says so: a lone chevron beside one lift read as "more about this lift" (founder, 26 Dec 2026). */}
+      <Role role="detail" muted>All records</Role>
       <Icon name="chevron" role="inline" color={t.colors.textMuted} />
     </PressableCard>
   );
