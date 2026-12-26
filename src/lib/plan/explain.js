@@ -272,6 +272,9 @@ function focusLines(facts, sessions, week, targetsByWeek) {
         : `${now} ${now === 1 ? 'set' : 'sets'} a week now, the same through week ${BLOCK.peakWeek}`;
     } else if (week === BLOCK.peakWeek) {
       body = `${now} ${now === 1 ? 'set' : 'sets'} a week, the peak of this block`;
+    } else if (Array.isArray(facts.rirLadder) && week < facts.rirLadder.length) {
+      // A build week added before recovery ("Keep building") holds the peak.
+      body = `${now} ${now === 1 ? 'set' : 'sets'} a week, held at the peak of this block`;
     } else {
       body = `this is the recovery week, at ${now} ${now === 1 ? 'set' : 'sets'} after a peak of ${peak} in week ${BLOCK.peakWeek}`;
     }

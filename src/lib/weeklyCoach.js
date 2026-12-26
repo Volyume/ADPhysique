@@ -634,6 +634,13 @@ const WHY_LIBRARY = {
   push_volume: [
     "Your recovery is good and your training does not point to holding back, so there is room for more sets.",
   ],
+  // Founder ruling, 26 Dec 2026: a good week into the block's own recovery week. The card above it names the week.
+  recovery_week_ahead: [
+    "You trained well this week, so your plan carries on as it is.",
+  ],
+  recovery_week_now: [
+    "This week was lighter on purpose, so nothing is added from it.",
+  ],
   // D15 (founder ruling 2026-07-09): fires only when exceededEscalationApplied
   // is true, i.e. only on the week the bounded one-step escalation actually
   // moves a number. No streak/shame framing, no mention of weight, body or
@@ -651,6 +658,12 @@ const WHY_LIBRARY = {
     "Weight dropped fast this week with low energy, so calories go up now rather than waiting two weeks.",
   ],
 };
+
+/** The training note when the week ahead, or this one, is the recovery week. The card's row names the week itself. */
+export const RECOVERY_WEEK_NOTE = Object.freeze({
+  next: 'Fewer sets and easier effort, with the same exercises and the same weights.',
+  now: 'Fewer sets and easier effort this week, with the same exercises and the same weights.',
+});
 
 /** Best coach P7: the signs behind a suggested recovery week, in one sentence. */
 export function recoveryWeekWhy({ poorRecoveryWeeks = 0, slowRecovery = false, shortSleep = false } = {}) {
@@ -837,6 +850,10 @@ export function runWeeklyCoach(inputs) {
     // decision), which keeps the engine byte-identical to before.
     blockWeekIndex = null,
     blockAccumWeeks = null,
+    // Founder ruling, 26 Dec 2026: where the decision's own week stands against the block's recovery week, read from
+    // the stored week rows (blockWeek.decisionBlockWeek). 'next': the week ahead is a recovery week. 'now': the week
+    // reviewed is one. Null (every other caller): the run is byte-identical to before.
+    recoveryWeek = null,
     // A caller-supplied block-so-far e1RM slope (%) from
     // blockMetrics.computeBlockPerformance, combined across the live
     // block's trained muscles by blockMetrics.effectiveBlockSlopePct and
@@ -1651,15 +1668,30 @@ export function runWeeklyCoach(inputs) {
     }
   }
 
+  // ── THE RECOVERY WEEK HOLD (founder ruling, 26 Dec 2026) ─────────────────
+  // One more hold on the same path as the safety hold above. It can only take a
+  // proposed increase to zero, and it runs before the notes, the coordination
+  // gate, the escalation and the reason ladder, so all of them describe the
+  // decision that was really made. A reduction is never touched. The raw read
+  // is kept in recoveryWeekHeld.
+  let recoveryWeekHeld = null;
+  if (recoveryWeek && (volumeSignal > 0 || trainingSignal === 'push')) {
+    recoveryWeekHeld = { volumeSignal, trainingSignal };
+    volumeSignal = 0;
+    trainingSignal = 'hold';
+  }
+
   const recoveryFlag = matrixDeload ? 'deload_suggested' : ((poorRecovery || safetyHold) ? 'concerned' : 'normal');
   const loadSignal = trainingSignal === 'push' ? 'progress' : trainingSignal;
 
   // Stage 4 review remediation: a context-softened push must never borrow
   // the generic "recovery is excellent" push copy — the user just reported
   // real (expected) fatigue. Name the actual mechanism instead.
-  const baseTrainingNote = peakWeekContextApplied && trainingSignal === 'push'
+  const recoveryWeekNote = recoveryWeek && volumeSignal === 0 && trainingSignal === 'hold'
+    ? RECOVERY_WEEK_NOTE[recoveryWeek] ?? null : null;
+  const baseTrainingNote = recoveryWeekNote ?? (peakWeekContextApplied && trainingSignal === 'push'
     ? 'Tiredness in the hardest week of your block is part of the plan, not a warning. ' + (sessionsPlanned > 0 && sessionsCompleted >= sessionsPlanned ? `You did all ${sessionsPlanned} planned workouts in it. ` : '') + 'Your recovery week comes next.'
-    : getTrainingNote(trainingGoal, volumeSignal, trainingSignal, matrixDeload);
+    : getTrainingNote(trainingGoal, volumeSignal, trainingSignal, matrixDeload));
   // D15: reassignable. The sustained-escalation block below only ever
   // overwrites this AFTER confirming safetyHold is false (so safetyHoldNote
   // is guaranteed null at that point) and recomputes it from the same
@@ -2361,7 +2393,8 @@ export function runWeeklyCoach(inputs) {
   if (weeksInPhase >= 6 && phase.isCut)                deloadTriggers++;
   if (sleepHours != null && sleepHours < 6 && poorEnergy) deloadTriggers++;
 
-  if (deloadTriggers >= 2) {
+  // The week ahead is already the recovery week: there is nothing to bring forward.
+  if (deloadTriggers >= 2 && !recoveryWeek) {
     deloadSuggested = true;
     // Stage 7-8 review #5: the applied cut is now the strain-scaled
     // share of each muscle's own recent volume (computeDeloadVolume),
@@ -2787,6 +2820,7 @@ export function runWeeklyCoach(inputs) {
   // push_volume line (it is a more specific instance of the same push,
   // only ever set when exceededEscalationApplied is true, which itself
   // requires trainingSignal === 'push' with every safety hold clear).
+  else if (recoveryWeekHeld && !calorieAdjustment?.change) whyKeys.push(recoveryWeek === 'now' ? 'recovery_week_now' : 'recovery_week_ahead');
   else if (exceededEscalationApplied)           whyKeys.push('exceeded_escalation');
   else if (volumeSignal >= 1 && excellentRec)   whyKeys.push('push_volume');
   else if (weightReadOff && calorieAdjustment)  whyKeys.push('training_and_recovery');
@@ -2826,6 +2860,8 @@ export function runWeeklyCoach(inputs) {
     diet_break_suggested: 'dietBreak',
     recovery_lagging: 'training',
     push_volume: 'training',
+    recovery_week_ahead: 'training',
+    recovery_week_now: 'training',
     exceeded_escalation: 'training',
     off_target_cal_up: 'calories',
     off_target_cal_down: 'calories',
@@ -3069,6 +3105,8 @@ export function runWeeklyCoach(inputs) {
     volumeSignal,
     loadSignal,
     recoveryFlag,
+    // Present only for a decision beside the recovery week, so every reader describes the same week.
+    ...(recoveryWeek ? { recoveryWeek, recoveryWeekHeld, recoveryWeekDue: recoveryWeek === 'next' && deloadTriggers >= 2 } : {}),
     // C18 adversarial closure job B1: the reason code for a volume increase
     // withheld by the athlete's own outcome history, null when nothing was
     // withheld. Provenance, not copy - the held-decision row above renders it.

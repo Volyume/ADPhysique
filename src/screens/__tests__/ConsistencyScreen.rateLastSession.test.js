@@ -71,6 +71,7 @@ jest.mock('../../components/ProgressSections', () => ({
 // milestone-only card, with no callback. The stub records its props.
 let mockCardsProps = null;
 jest.mock('../../components/ReadinessCards', () => {
+jest.mock('../../components/RecoveryChoice', () => ({ __esModule: true, default: () => null, useRecoveryChoice: () => null }));
   const { Text } = require('react-native');
   return function MockReadinessCards(props) {
     mockCardsProps = props;

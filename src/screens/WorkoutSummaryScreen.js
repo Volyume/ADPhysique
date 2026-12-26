@@ -2280,6 +2280,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                 plannedWeeks={mesoWeek.plannedWeeks}
                 isDeload={mesoWeek.isDeload}
                 finished={!!mesoWeek.awaitingDecision}
+                keepBuilding={mesoWeek.keepBuilding}
                 compact
               />
               {/* C5-P16-02 (D96): one plain sentence naming the next

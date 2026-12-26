@@ -261,7 +261,8 @@ describe('the coach screen refuses to add sets to a recovery week (source pins)'
     const src = read('screens/CoachOutputScreen.js');
     expect(src).toMatch(/delta > 0 && nextWeekIsDeload/);
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-    expect(src).toContain('recovery week, so your coach');
+    // RE-POINTED (founder ruling, 26 Dec 2026): the card says the recovery week itself, once.
+    expect(src).toContain('RECOVERY_WEEK_ROW[recovery]');
   });
 
   test('the weekly-coach caller threads the block week context, never for a finished block', () => {

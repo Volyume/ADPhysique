@@ -41,7 +41,8 @@ describe.each(['collaborative', 'coached', 'manual'])('no saved record, %s mode'
     ['no muscle has room', decision({ volumeSignal: 2 }), { checkin: card('No muscle can take more sets next week', false) }, 'Targets unchanged', 'No changes this week'],
     ['one set on any other plan', decision({ volumeSignal: 1 }), {}, 'Calorie target unchanged \u00B7 Next week: 1 more set for each muscle that can take it', 'A change is suggested'],
     ['the block has finished', decision({ volumeSignal: 2 }), { nextTrainingWeekId: null }, 'Targets unchanged', 'No changes this week'],
-    ['a recovery week next', decision({ volumeSignal: 2 }), { nextWeekIsDeload: true }, 'Calorie target unchanged \u00B7 No sets are added in your recovery week', 'No changes this week'],
+    // RE-POINTED (founder ruling, 26 Dec 2026): a decision before a recovery week says the recovery week, once, not what is not added to it.
+    ['a recovery week next', decision({ volumeSignal: 2 }), { nextWeekIsDeload: true }, 'Calorie target unchanged \u00B7 Next week is your recovery week', 'No changes this week'],
     ['a decision from an older week', decision({ volumeSignal: 2, weekStart: NOW - 2 * WEEK }), { checkin: card(MORE, true) }, 'Targets unchanged', 'No changes this week'],
     ['a suggested recovery week', decision({ volumeSignal: -2, deloadSuggested: true }), {}, 'Calorie target unchanged \u00B7 Recovery week suggested', 'A change is suggested'],
     ['applied, in the words it was applied under', decision({ volumeSignal: 2, appliedAdjustments: { training: { checkinHeading: MORE } } }), { nextWeekIsDeload: true }, `Calorie target unchanged \u00B7 ${MORE}`, 'Training adjusted'],
@@ -62,7 +63,7 @@ describe('with a saved record', () => {
   });
   test('the calorie half is untouched by any of it', () => {
     const both = decision({ volumeSignal: 2, adjustments: { calories: { change: -100 } } });
-    expect(lines(both, plan({ nextWeekIsDeload: true }))[0].replace(/\u00a0/g, ' ')).toBe('Calorie target -100 kcal \u00B7 No sets are added in your recovery week');
+    expect(lines(both, plan({ nextWeekIsDeload: true }))[0].replace(/\u00a0/g, ' ')).toBe('Calorie target -100 kcal \u00B7 Next week is your recovery week');
   });
 });
 

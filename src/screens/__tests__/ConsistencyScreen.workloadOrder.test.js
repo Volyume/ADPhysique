@@ -61,6 +61,7 @@ jest.mock('../../components/BlockProgressCard', () => {
   return () => <RNText>BLOCK_PROGRESS_CARD</RNText>;
 });
 jest.mock('../../components/ReadinessCards', () => {
+jest.mock('../../components/RecoveryChoice', () => ({ __esModule: true, default: () => null, useRecoveryChoice: () => null }));
   const { Text: RNText } = require('react-native');
   return () => <RNText>MILESTONE</RNText>;
 });

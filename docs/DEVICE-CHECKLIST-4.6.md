@@ -569,3 +569,9 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 488. Nutrition, under Log food. Expect: Scan and Saved meals side by side, then Find foods that fit what is left on its own full-width line; it is not inside the day card. On another day there is no Today button under the date row.
 489. Nutrition, a day with nothing logged. Expect: the same two-page card, Eaten 0 and Remaining equal to the target.
 490. Nutrition, Plan, the Training days row. Expect: "Eat more on the days you train, or plan one higher-calorie day." and nothing after it.
+491. Train, in the last build week of a block. Expect: under the week bar, "Push week, with your recovery week next. You can take it as planned or keep building." and a Keep building button. No button in any earlier week.
+492. Tap Keep building. Expect: "Your block keeps building", the block one week longer (Week 5 of 6 becomes Week 5 of 7), the line "Building on until you take a recovery week." and a Take recovery week button. Close the app and open it again: the same.
+493. Tap Take recovery week. Expect: "Next week is your recovery week", the block one week shorter, and the Keep building line back.
+494. With Keep building on, let a week pass. Expect: another build week is added without asking, and the recovery week is still the last week of the block.
+495. Weekly check-in in the last build week, after a good week. Expect: the decision does not say to push or add sets; it says the plan carries on, with the recovery week next. Its top line shows the block's week ("Week 7 of 8"), never a count of weeks on the nutrition goal.
+496. Train, a block where two main lifts fell and more rose. Expect: no fatigue notice. A notice appears only when at least two main lifts fell and more fell than rose, and it gives both counts.

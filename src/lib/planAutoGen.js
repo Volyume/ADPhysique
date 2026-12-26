@@ -1923,7 +1923,12 @@ async function writePlannerV2WeeklyRows({ userId, blockId, weeklyTargets, blockK
         const weekIndex = Number(week.week_index ?? week.weekIndex);
         if (!(weekIndex >= fromWeekIndex)) continue;
         for (const [muscle, targets] of Object.entries(weeklyTargets ?? {})) {
-          const planned = targets?.[weekIndex - 1];
+          // A block that kept building is longer than the plan's own weeks: its added weeks take the last working
+          // week's sets and its recovery week the plan's last entry, as rebuildPlanKeepingBlockV2 does.
+          const last = (targets?.length ?? 0) - 1;
+          const at = weeks.length === last + 1 ? weekIndex - 1
+            : Number(week.is_deload ?? week.isDeload) === 1 ? last : Math.min(weekIndex - 1, last - 1);
+          const planned = targets?.[at];
           const landmarks = VOLUME_LANDMARKS[muscle];
           if (!Number.isFinite(planned) || !landmarks) continue;
           await upsertPlannedMuscleVolume({

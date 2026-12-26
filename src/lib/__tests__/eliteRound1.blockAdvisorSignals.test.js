@@ -19,7 +19,7 @@ jest.mock('../mesocycle', () => ({
   parseBlockStartMs: (v) => v,
 }));
 
-import { getBlockAdvice, detectPerformanceDrops } from '../blockAdvisor';
+import { getBlockAdvice, compareMainLifts } from '../blockAdvisor';
 import {
   getRecentCheckins, getWorkoutSetsSince, getAllExercises,
 } from '../database';
@@ -81,6 +81,52 @@ describe('T4 performance_drop', () => {
     expect(types(await advise())).not.toContain('performance_drop');
   });
 
+  // Founder ruling, 26 Dec 2026: falls are only a sign of fatigue when they outnumber the rises.
+  test('two lifts down with others up says nothing; falls that outnumber rises say both counts', async () => {
+    const ids = ['bench', 'squat', 'row', 'press', 'dip'];
+    getAllExercises.mockResolvedValue(ids.map((id) => ({ id, exerciseCategory: 'compound' })));
+    getRecentCheckins.mockResolvedValue([fine(3), fine(10)]);
+    const down = (...l) => l.flatMap((id) => lift(id, 100, 90));
+    const up = (...l) => l.flatMap((id) => lift(id, 100, 102));
+    getWorkoutSetsSince.mockResolvedValue([...down('bench', 'squat'), ...up('row', 'press', 'dip')]);
+    expect(types(await advise())).not.toContain('performance_drop');
+    getWorkoutSetsSince.mockResolvedValue([...down('bench', 'squat'), ...up('row', 'press')]);
+    expect(types(await advise())).not.toContain('performance_drop');
+    getWorkoutSetsSince.mockResolvedValue([...down('bench', 'squat', 'dip'), ...up('row')]);
+    expect((await advise()).signals.find((s) => s.type === 'performance_drop').label)
+      .toBe('Your estimated max is down on three of your main lifts and up on one since you last trained each');
+  });
+
+  test('it never contradicts a weekly decision that said the main lifts are moving up', async () => {
+    const db = require('../database');
+    getRecentCheckins.mockResolvedValue([fine(3), fine(10)]);
+    getWorkoutSetsSince.mockResolvedValue([...lift('bench', 100, 90), ...lift('squat', 200, 180)]);
+    const saved = (signal, daysAgo = 5) => ({ weekStart: NOW - daysAgo * DAY, context: { training: { progress: { signal } } } });
+    const withBlockId = () => getBlockAdvice('u1', { ...block, id: 'b1' }, { experience: 'intermediate', age: 30 }, { isPro: true });
+    db.getLatestCoachOutput = jest.fn(async () => saved('good'));
+    expect(types(await withBlockId())).not.toContain('performance_drop');
+    db.getLatestCoachOutput = jest.fn(async () => saved('flat'));
+    expect(types(await withBlockId())).toContain('performance_drop');
+    db.getLatestCoachOutput = jest.fn(async () => saved('good', 20));
+    expect(types(await withBlockId())).toContain('performance_drop');
+    delete db.getLatestCoachOutput;
+  });
+
+  // The owner's own card: week 7 of 8, energy high, soreness mild, two lifts down and more up.
+  test('a good Push week reads as one, with the choice beside it', async () => {
+    const db = require('../database');
+    getBlockStatus.mockReturnValue({ status: 'active', currentWeek: 7, totalWeeks: 8, recoveryWeek: 8, weeksOverdue: 0 });
+    db.getMesocycleWeeks = jest.fn(async () => Array.from({ length: 8 }, (_, i) => ({ id: `w${i + 1}`, week_index: i + 1, is_deload: i === 7 ? 1 : 0 })));
+    getRecentCheckins.mockResolvedValue([fine(3, { energyScore: 4, sorenessScore: 2 }), fine(10)]);
+    getWorkoutSetsSince.mockResolvedValue([...lift('bench', 100, 90), ...lift('squat', 200, 180), ...lift('row', 80, 84)].slice(0, 6));
+    db.getLatestCoachOutput = jest.fn(async () => ({ weekStart: NOW - 5 * DAY, context: { training: { progress: { signal: 'good' } } } }));
+    const a = await getBlockAdvice('u1', { ...block, id: 'b1', plannedWeeks: 8 }, { experience: 'advanced', age: 30 }, { isPro: true });
+    expect(a.action).toBe('continue');
+    expect(a.body).toBe('Push week, with your recovery week next. Nothing in your check-ins or lifts says you need it yet, so building on is reasonable too.');
+    expect(a.recoveryChoice).toMatchObject({ keep: true, take: false });
+    delete db.getMesocycleWeeks; delete db.getLatestCoachOutput;
+  });
+
   test('both sessions must be inside the current block, and a lift needs two sessions', async () => {
     getRecentCheckins.mockResolvedValue([fine(3), fine(10)]);
     const before = (id, w) => set(id, `${id}-old`, w, 1, 40); // before the block started
@@ -109,7 +155,8 @@ describe('T4 performance_drop', () => {
       set('bench', 'b2', 96, 1, 2), set('bench', 'b2', 50, 1, 2), // best 96: only 4% down
       ...lift('squat', 200, 180),
     ];
-    expect(detectPerformanceDrops(rows, BLOCK_START, new Set(['bench', 'squat'])).map((d) => d.exerciseId)).toEqual(['squat']);
+    // RE-POINTED (founder ruling, 26 Dec 2026): falls are read beside rises (compareMainLifts), never alone.
+    expect(compareMainLifts(rows, BLOCK_START, new Set(['bench', 'squat'])).falls.map((d) => d.exerciseId)).toEqual(['squat']);
   });
 
   test('a failed or missing read is no signal, never a fabricated one', async () => {
@@ -123,7 +170,7 @@ describe('T4 performance_drop', () => {
   test('pure and deterministic', () => {
     const rows = [...lift('bench', 100, 90), ...lift('squat', 200, 180)];
     const ids = new Set(['bench', 'squat']);
-    expect(detectPerformanceDrops(rows, BLOCK_START, ids)).toEqual(detectPerformanceDrops(rows, BLOCK_START, ids));
+    expect(compareMainLifts(rows, BLOCK_START, ids)).toEqual(compareMainLifts(rows, BLOCK_START, ids));
   });
 });
 

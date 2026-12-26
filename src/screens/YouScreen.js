@@ -60,6 +60,7 @@ import {
   getNutritionTargets,
   getOpenEdPatternFlag,
 } from '../lib/database';
+import { rollKeepBuilding } from '../lib/keepBuilding';
 import { logError } from '../lib/errorLog';
 import { GOAL_LABELS, PHASE_LABELS } from '../lib/coachingGoals';
 import { buildCoachLedger, CHECKIN_OPEN_LINE } from '../lib/coachLedger';
@@ -260,6 +261,7 @@ export default function YouScreen({ navigation }) {
         return;
       }
       try {
+        await rollKeepBuilding(user.id);
         const [
           workoutsResult,
           historyResult,

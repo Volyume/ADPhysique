@@ -182,8 +182,9 @@ function coachLines(week, withheld, shared) {
     const receipt = o.appliedAdjustments?.training;
     const saved = receipt?.checkinHeading ?? null;
     const none = receipt?.musclesChanged === 0 || week.training?.nothingToDo || week.training?.recoveryWeek;
-    if (step === 0 && !saved) lines.push('Sets stay the same.');
-    else if (none) lines.push(week.training?.recoveryWeek ? 'No sets added, because a recovery week is here or next.' : 'Sets stay the same.');
+    if (week.training?.recoveryWeek) lines.push('No sets added, because a recovery week is here or next.');
+    else if (step === 0 && !saved) lines.push('Sets stay the same.');
+    else if (none) lines.push('Sets stay the same.');
     else {
       const words = plain(saved ?? week.training?.line ?? (step > 0 ? moreSetsWords(step) : 'Fewer sets for each muscle'), 200).replace(/[.\s]+$/, '');
       lines.push(`${words} (${standing(o, 'training')}).`);

@@ -14,7 +14,7 @@
 import { format } from 'date-fns/format';
 import { joinSep, plural } from './displayFormat';
 import { decisionChangeState } from './coachOutput/applyAll';
-import { addedSetsLine } from './coachOutput/trainingAsDrawn';
+import { addedSetsLine, recoveryWeekStory, RECOVERY_WEEK_ROW } from './coachOutput/trainingAsDrawn';
 import { formatEnergy, energyUnitLabel } from './format';
 import { formatUnlockDate } from './coachLedger';
 
@@ -210,6 +210,8 @@ export function decisionNumbersLine(decision, { suppressed = true, energyUnit = 
     training = 'Recovery week suggested';
   } else if (decision.trainingLine) {
     training = decision.trainingLine;
+  } else if (recoveryWeekStory(decision)) {
+    training = RECOVERY_WEEK_ROW[recoveryWeekStory(decision)];
   } else {
     const signal = Number(decision.volumeSignal ?? 0);
     const mag = Math.abs(signal);

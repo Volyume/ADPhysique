@@ -1,4 +1,5 @@
 import * as SQLite from 'expo-sqlite';
+import { isSpareWeek, keepBuildingOf } from './keepBuildingNotes';
 import { keepWeighIn } from './heldWeighInDeletes';
 import { generateInsights } from './insightsEngine';
 import { calculate1RM, allocateExerciseVolume, isE1rmEligibleRow, isBallisticEvidenceRow, calculateTonnage, isEstimatedMaxRow, withoutMistypedLoads } from './algorithms';
@@ -6974,7 +6975,13 @@ export async function getCurrentMesocycleWeek(userId) {
     // returned beside the flag. Both now come out of this ONE resolver, so no
     // surface has to re-derive the state and none of them can disagree.
     const deloadWeek = meso.deloadWeek ?? null;
+    // "Keep building" is kept on the block's recovery week. A failed read says nothing about it.
+    const recoveryRow = weekIndex === plannedWeeks ? row : await d.getFirstAsync(
+      'SELECT notes FROM mesocycle_weeks WHERE mesocycle_id = ? AND week_index = ?',
+      [meso.id, plannedWeeks],
+    ).catch(() => null);
     return {
+      keepBuilding: keepBuildingOf(recoveryRow),
       id: row.id,
       weekRowId: row.id,
       mesocycleId: meso.id,
@@ -7053,10 +7060,11 @@ export async function getNextMesocycleWeek(currentWeekId) {
       [currentWeekId],
     );
     if (!current) return null;
-    return await d.getFirstAsync(
+    const next = await d.getFirstAsync(
       'SELECT * FROM mesocycle_weeks WHERE mesocycle_id = ? AND week_index = ?',
       [current.mesocycle_id, current.week_index + 1],
     );
+    return isSpareWeek(next) ? null : next;
   } catch (_e) {
     return null;
   }
@@ -7292,7 +7300,8 @@ export async function getMesocycleWeeks(mesocycleId) {
       'SELECT * FROM mesocycle_weeks WHERE mesocycle_id = ? ORDER BY week_index ASC',
       [mesocycleId],
     );
-    return rows;
+    // A week left over after "Take recovery week" is no longer part of the block (keepBuildingNotes.js).
+    return rows.filter((w) => !isSpareWeek(w));
   } catch (_e) {
     return [];
   }
@@ -7430,7 +7439,7 @@ export async function getPlannedMuscleVolumeForBlock(mesocycleId) {
     return await d.getAllAsync(
       `SELECT pmv.*, mw.week_index FROM planned_muscle_volume pmv
        JOIN mesocycle_weeks mw ON mw.id = pmv.mesocycle_week_id
-       WHERE mw.mesocycle_id = ?
+       WHERE mw.mesocycle_id = ? AND COALESCE(mw.notes, '') NOT LIKE '{"spareWeek"%'
        ORDER BY mw.week_index ASC, pmv.muscle ASC`,
       [mesocycleId],
     );

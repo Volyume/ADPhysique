@@ -23,6 +23,8 @@ import {
   BlockCard, LoadCard, TrainingDaysSection, typicalSessionsLine,
 } from '../components/ProgressSections';
 import useProgressData from '../hooks/useProgressData';
+import useCoachingPause from '../hooks/useCoachingPause';
+import RecoveryChoice, { useRecoveryChoice } from '../components/RecoveryChoice';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { buildPlanWeekSummary } from '../lib/progress/planWeek';
@@ -101,6 +103,8 @@ export default function ConsistencyScreen({ navigation }) {
     typicalSessionMinutes,
     refreshing, loading, loadError, hasData, allSets, handleRefresh,
   } = useProgressData();
+  const choice = useRecoveryChoice(currentMesoWeek);
+  const { paused: coachingPaused } = useCoachingPause();
   // CP-10 batch F (2026-07-11): live theme (src/hooks/useTheme.js). This
   // screen never renders a FlatList/FlashList/SectionList row (a single
   // ScrollView), so an unmemoised call matches AddCustomFoodScreen's own
@@ -161,7 +165,13 @@ export default function ConsistencyScreen({ navigation }) {
           plannedWeeks={block.plannedWeeks}
           isDeload={block.recoveryWeek}
           finished={!!currentMesoWeek?.awaitingDecision}
+          keepBuilding={currentMesoWeek?.keepBuilding}
         />
+      ) : null}
+      {/* The card names the programme's week. While a workout of an earlier week is still to do, the choice about the
+          week ahead waits for it. */}
+      {!coachingPaused && block.weekIndex === currentMesoWeek?.weekIndex ? (
+        <RecoveryChoice choice={choice} words="coachLine" onChanged={handleRefresh} />
       ) : null}
     </BlockCard>
   );

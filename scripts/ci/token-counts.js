@@ -62,6 +62,7 @@
  *     other renderer installed, so a new component test can only use this one until the migration.
  *   - 25 Dec 2026: 474. One new file, SendToAiSheet.test.js, for the "Send to AI" sheet, for the same reason.
  *   - 25 Dec 2026: 475. One new file, AskCoachSheet.test.js, for the "Ask your coach" sheet, for the same reason.
+ *   - 26 Dec 2026: one new file, RecoveryChoice.test.js, for the recovery week choice, for the same reason.
  *   - 25 Dec 2026: 477. Two new files, coachText.test.js (the coach's words hook) and
  *     TrackerSyncScreen.guide.render.test.js (the tracker guide), for the same reason.
  *   - 25 Dec 2026: 478. One new file, motionPass.test.js (set tick and swap arrival), for the same reason.

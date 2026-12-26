@@ -102,7 +102,8 @@ describe('the decision screen draws the mapped label at display only', () => {
     expect(SCREEN).toMatch(/import \{ displayWeekLabel \} from '\.\.\/lib\/coachGoalLabel'/);
     // RE-POINTED (LOC-866, F-135): the redesign flag is permanent, so the `t.redesign ? ... : weekLabel` branch is
     // gone; the week line (DecisionEyebrow) always draws the mapped label.
-    expect(SCREEN).toMatch(/weekLine=\{\[displayWeekLabel\(weekLabel, userProfile\?\.trainingPhase, shown\.goalPhase\), decisionWeekRange\(weekStart\)\]\.filter\(Boolean\)\.join\(' · '\)\}/);
+    // RE-POINTED (founder ruling, 26 Dec 2026): decisionWeekLine puts the block's week where the goal's count of weeks was.
+    expect(SCREEN).toMatch(/weekLine=\{\[decisionWeekLine\(displayWeekLabel\(weekLabel, userProfile\?\.trainingPhase, shown\.goalPhase\), output\.blockWeek\), decisionWeekRange\(weekStart\)\]\.filter\(Boolean\)\.join\(' · '\)\}/);
     expect(SCREEN).not.toMatch(/t\.redesign \?/);
   });
   test('it never writes the mapped label back into the output', () => {

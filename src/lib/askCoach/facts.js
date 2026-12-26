@@ -16,7 +16,7 @@ import { buildFeedbackPrompt, plain } from '../askForFeedback/buildFeedbackPromp
 import { ANOTHER_DAY, TODAY } from '../askForFeedback/reasons';
 import { isApplied, isDeclined } from '../coachApply';
 import { trainingVerdict } from '../coachHomeCopy';
-import { NO_SETS_IN_RECOVERY_WEEK, addedSetsLine } from '../coachOutput/trainingAsDrawn';
+import { isRecoveryWeekRow, addedSetsLine } from '../coachOutput/trainingAsDrawn';
 import { CORPUS, RETIRED_ENTRIES } from '../exerciseCorpus';
 import { recordDetailText } from '../pastSessionSummary';
 import { recoveryWeekWhy } from '../weeklyCoach';
@@ -279,7 +279,7 @@ function trainingText(d) {
   // The coach's own line for it, from weeklyCoach.js WHY_LIBRARY.deload_suggested.
   if (d.deload) return recoveryWeekWhy();
   // decisionAsDrawn has put the screen's own row on it: a recovery week that wins over added sets, or the check-in card.
-  if (d.line && (d.signal !== 0 || d.line === NO_SETS_IN_RECOVERY_WEEK)) return rowSentence(d.line);
+  if (d.line && (d.signal !== 0 || isRecoveryWeekRow(d.line))) return rowSentence(d.line);
   if (d.signal > 0) return rowSentence(addedSetsLine(d.signal));
   // CoachOutputScreen.js TrainingRow and coachHomeCopy.js decisionNumbersLine: "Pull back N sets per muscle group".
   if (d.signal < 0) return `The coach suggests pulling back ${plural(-d.signal, 'set')} per muscle group.`;
@@ -308,7 +308,7 @@ function trainingText(d) {
 export function coachFacts(decision) {
   if (!decision || trainingVerdict(decision) === null) return []; // null: the safety system has spoken on this one
   const d = readDecision(decision);
-  const stopped = d.line === NO_SETS_IN_RECOVERY_WEEK;
+  const stopped = isRecoveryWeekRow(d.line);
   const move = d.deload ? 'recovery' : stopped ? 'held' : d.signal > 0 ? 'up' : d.signal < 0 ? 'down' : 'held';
   const out = factsOf(WEEK, toYou(trainingText(d)), { kind: 'training', move, says: move, rank: RANK.decision });
   // Set only by markApplied, saved in one step with the plan's own rows (CoachOutputScreen.js, handleApplyTraining and
@@ -322,7 +322,8 @@ export function coachFacts(decision) {
   if (d.records > 0) out.push(...factsOf(WEEK, `You set ${plural(d.records, 'personal best')}.`, { kind: 'record', rank: RANK.record }));
   // weeklyCoach.js:487 "recoveryForPush === 3 || performanceScore === 3" gives no added sets, :482 takes sets out, and
   // only what is left (:491-498) is above zero. Nothing later raises a signal that was not (:2617 needs 'push').
-  out.push(...factsOf(WEEK, 'Your coach suggests more sets only when neither your training nor your recovery that week points to holding back.', { kind: 'rule', rank: RANK.rule }));
+  // Beside a recovery week the rule is not the reason, so it is not said there.
+  if (!stopped) out.push(...factsOf(WEEK, 'Your coach suggests more sets only when neither your training nor your recovery that week points to holding back.', { kind: 'rule', rank: RANK.rule }));
   return out;
 }
 

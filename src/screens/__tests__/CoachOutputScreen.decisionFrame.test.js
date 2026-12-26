@@ -254,7 +254,10 @@ describe('F-135: the Coaching decision matches the approved Decision frame', () 
     const range = formatWeekRange(new Date(THIS_WEEK));
     const line = textsOf(tree).find((t) => t.includes(range));
     expect(line).toBeDefined();
-    expect(line).toMatch(/^Week \d+ · .+ · /);
+    // RE-POINTED (founder ruling, 26 Dec 2026): the week named is the block's, as Train names it. There is no block here, so the
+    // count of weeks in the nutrition goal must not stand in for it.
+    expect(line).not.toMatch(/Week \d/);
+    expect(line).toMatch(/^.+ · /);
     expect(line).not.toMatch(/\b20\d\d\b/);
     expect(line).not.toBe(line.toUpperCase());
     expect(flat(tree)).not.toMatch(/\d{1,2} \w{3} to \d{1,2} \w{3} \d{4}/);
@@ -548,8 +551,9 @@ describe('the Coach tab says what this screen says', () => {
   const CASES = [
     ['2 sets placed as 3, one muscle at its limit', { nextWeek: NORMAL, card: placed }, 'Next week: 3 more sets for each muscle that can take them', 'Next week: 3 more sets for each muscle that can take them'],
     ['a plan that climbs by itself', { nextWeek: NORMAL, card: climb }, "Your plan's planned climb goes ahead.", null],
-    ['next week is the recovery week', { nextWeek: RECOVERY }, 'No sets are added in your recovery week', 'No sets are added in your recovery week'],
-    ['this week is the recovery week that ends the block', { nextWeek: null, currentIsDeload: true }, 'No sets are added in your recovery week', 'No sets are added in your recovery week'],
+    // RE-POINTED (founder ruling, 26 Dec 2026): both screens say the recovery week once, in the same words.
+    ['next week is the recovery week', { nextWeek: RECOVERY }, 'Next week is your recovery week', 'Next week is your recovery week'],
+    ['this week is the recovery week that ends the block', { nextWeek: null, currentIsDeload: true }, 'This is your recovery week', 'This is your recovery week'],
     ['a plan the new planner did not build', { nextWeek: NORMAL }, CHANGE, CHANGE],
   ];
 
@@ -579,6 +583,47 @@ describe('the Coach tab says what this screen says', () => {
       expect(after).toBe(before);
       expect(before).not.toMatch(/each muscle group/);
     });
+  });
+});
+
+// Founder ruling, 26 Dec 2026: one decision, one story. The owner's own case: week 7 of 8, all sessions done, top recovery.
+describe('the week before a recovery week, read from a real block', () => {
+  const { localDayKey } = require('../../lib/dayKey');
+  const block = (total) => ({ id: 'b1', isActive: 1, startDate: localDayKey(THIS_WEEK - 6 * 7 * DAY_MS + DAY_MS / 2), plannedWeeks: total, durationWeeks: total });
+  const weekRows = (total, notes = null) => Array.from({ length: total }, (_, i) => ({
+    id: `w${i + 1}`, week_index: i + 1, is_deload: i + 1 === total ? 1 : 0, rir_target: 1, notes: i + 1 === total ? notes : null,
+  }));
+  async function show(total, notes) {
+    await arrange();
+    patch(database, 'getActiveBlock', async () => block(total));
+    patch(database, 'getMesocycleWeeks', async () => weekRows(total, notes));
+    patch(database, 'getCurrentMesocycleWeek', async () => ({ id: 'w7', isDeload: false, awaitingDecision: false, weekIndex: 7, plannedWeeks: total }));
+    patch(database, 'getNextMesocycleWeek', async () => weekRows(total, notes)[7]);
+    return mount();
+  }
+
+  test('it names the block week, says the recovery week once, and never asks for more', async () => {
+    const { tree } = await show(8);
+    const text = flat(tree);
+    expect(textsOf(tree).find((t) => t.includes(formatWeekRange(new Date(THIS_WEEK))))).toMatch(/^Week 7 of 8 · /);
+    expect(text.match(/Next week is your recovery week/g)).toHaveLength(1);
+    expect(text).toContain('Fewer sets and easier effort, with the same exercises and the same weights.');
+    expect(text).toContain('You trained well this week, so your plan carries on as it is.');
+    expect(text).not.toMatch(/more sets?\b|step up|more work in the plan|will not add|keep the week the same|sets stay the same/i);
+    expect(tree.root.findAllByProps({ testID: 'recovery-choice-keep' }).length).toBeGreaterThan(0);
+    expect(tree.root.findAll((n) => /^Apply: /.test(n.props?.accessibilityLabel ?? ''))).toHaveLength(0);
+    const saved = savedOutputs().at(-1);
+    expect(saved.volumeSignal).toBe(0);
+    expect(saved.blockWeek).toEqual({ week: 7, total: 8, recovery: 'next' });
+  });
+
+  test('once they keep building it is a build week again, and no recovery week is claimed for next week', async () => {
+    const { tree } = await show(9, '{"keepBuilding":true,"from":7,"seen":0}');
+    const text = flat(tree);
+    expect(textsOf(tree).find((t) => t.includes(formatWeekRange(new Date(THIS_WEEK))))).toMatch(/^Week 7 of 9 · /);
+    expect(text).not.toContain('Next week is your recovery week');
+    expect(text).toContain('Building on until you take a recovery week.');
+    expect(savedOutputs().at(-1).blockWeek).toEqual({ week: 7, total: 9, recovery: null });
   });
 });
 

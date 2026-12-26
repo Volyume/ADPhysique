@@ -2131,7 +2131,10 @@ export default function ProOnboardingScreen({ navigation, route }) {
         trainingArchetype: effectiveArchetype,
         trainingPhase,
         goalPhase,
-        phaseStartedAt: Math.max(Date.now(), (trendReadFrom(userProfile) ?? 0) + 1),
+        // Setup run again with the same goal keeps that goal's start: the week count begins again only when the goal
+        // changes (goalPhaseSave.js), or after a body answer was taken back.
+        phaseStartedAt: userProfile?.trainingPhase === trainingPhase && userProfile?.phaseStartedAt > (trendReadFrom(userProfile) ?? 0)
+          ? userProfile.phaseStartedAt : Math.max(Date.now(), (trendReadFrom(userProfile) ?? 0) + 1),
         goalStartDate: isDeficit ? new Date().toISOString() : null,
         trainingFreq: trainingFreqBucket,
         trainingFreqBucket,

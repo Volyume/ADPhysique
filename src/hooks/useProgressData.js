@@ -10,6 +10,7 @@ import {
   calculateWeeklyVolume,
   calculate1RM, buildLoadSemanticsById, shouldDeload, buildLast4WeekDeloadBuckets,
 } from '../lib/algorithms';
+import { rollKeepBuilding } from '../lib/keepBuilding';
 import { getPlanRoles } from '../lib/effectiveLandmarks';
 import { loadRecoveryWeekIds } from '../lib/recoveryWeekIds';
 import { logError } from '../lib/errorLog';
@@ -179,6 +180,7 @@ export default function useProgressData() {
       return;
     }
     try {
+      await rollKeepBuilding(user.id);
       const [workouts, sets, lookup] = await Promise.all([
         getAllWorkouts(user.id),
         getCompletedWorkoutSets(user.id),

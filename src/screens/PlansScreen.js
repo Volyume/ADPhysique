@@ -66,6 +66,8 @@ import {
 import { isAuthoredFacts } from '../lib/library/authored';
 // D228 Q4-A: the ONE style-lock rule (PlanUpdateScreen and ProGoalSetupScreen
 // read the same module), so a block boundary cannot disagree with them.
+import RecoveryChoice from '../components/RecoveryChoice';
+import { rollKeepBuilding } from '../lib/keepBuilding';
 import { getBlockAdvice, buildNextBlockOptions, applyAdjustEvidence } from '../lib/blockAdvisor';
 import { confirmPlanSwitchMidBlock, saidHistoryIsArriving } from '../lib/planSwitch';
 import { archivedPlanMeta } from '../lib/archivedPlanMeta';
@@ -404,6 +406,8 @@ export default function PlansScreen({ navigation, route }) {
       // D219 lane C1b (founder Q1 = A): once per plan, never throws, a failure leaves
       // the plan exactly as it was; a no-op on every later open.
       await ensureActivePlanRebuilt(user.id);
+      // "Keep building": the next build week is laid before the block is read.
+      await rollKeepBuilding(user.id);
       const [active, all, archived, tmpl, pwc, exc, block, folderRows] = await Promise.all([
         getActivePlan(user.id),
         getAllPlansForUser(user.id),
@@ -1475,8 +1479,10 @@ export default function PlansScreen({ navigation, route }) {
 
   // FB-04 (D96): exactly the week the advisor's dead 'continue' body is a
   // real warning -- the last accumulation week, with the recovery week next.
+  // Founder order, 26 Dec 2026: that line now carries the choice (recoveryChoice), here and in every added build week.
+  const recoveryChoiceShown = blockAdvice?.action === 'continue' && !coachingPaused ? (blockAdvice.recoveryChoice ?? null) : null;
   const showPeakWeekNote = blockAdvice?.action === 'continue'
-    && !coachingPaused
+    && !coachingPaused && !recoveryChoiceShown
     && blockAdvice.blockStatus
     && (blockAdvice.blockStatus.recoveryWeek - blockAdvice.blockStatus.currentWeek) === 1;
 
@@ -1610,6 +1616,7 @@ export default function PlansScreen({ navigation, route }) {
               {perWeek ? <Type role="sub" tone="muted">{`${perWeek} workout${perWeek !== 1 ? 's' : ''} per week`}</Type> : null}
             </View>
             {progress && progress.total > 0 ? <SegmentBar total={progress.total} done={progress.done} current={progress.current} /> : null}
+            <RecoveryChoice choice={recoveryChoiceShown} onChanged={loadData} />
             {blockAdvice?.action === 'continue' && showPeakWeekNote ? <AttentionLine>{blockAdvice.body}</AttentionLine> : null}
             {/* Design round 2 (2026-12-19, V-010): the two starts live inside the programme panel they start from. */}
             {/* B-1 (F-18): once every required session this week is resolved there is no "next workout" to start, and

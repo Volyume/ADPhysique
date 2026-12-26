@@ -62,6 +62,7 @@ jest.mock('../../components/Skeleton', () => ({ SkeletonCard: () => null }));
 jest.mock('../../components/BlockProgressCard', () => () => null);
 jest.mock('../../components/BlockShapeCard', () => () => null);
 jest.mock('../../components/ReadinessCards', () => () => null);
+jest.mock('../../components/RecoveryChoice', () => ({ __esModule: true, default: () => null, useRecoveryChoice: () => null }));
 jest.mock('../../components/PlanWeekCard', () => {
   const { Text } = require('react-native');
   return () => <Text>PLAN_WEEK_CARD</Text>;

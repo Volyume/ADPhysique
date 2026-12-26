@@ -37,8 +37,9 @@ describe('T7 block card words follow the ladder', () => {
 
   test('the dots row and the sentence both read PHASE_WORD (one source), and the sentence for week 4 says Push', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'BlockShapeCard.js'), 'utf8');
-    expect(src).toMatch(/\{PHASE_WORD\(i, n\)\}/);
-    expect(src).toMatch(/const word = PHASE_WORD\(current, n\);/);
+    // RE-POINTED (founder ruling, 26 Dec 2026): both also take the Push week the block was made with, so added weeks read Push.
+    expect(src).toMatch(/\{PHASE_WORD\(i, n, pushFrom\)\}/);
+    expect(src).toMatch(/const word = PHASE_WORD\(current, n, pushFrom\);/);
     // The rendered sentences are pinned in BlockShapeCard.sentence.test.js ("Week 4 of 6 · Push · ...").
     expect(PHASE_WORD(3, 6)).toBe('Push');
   });

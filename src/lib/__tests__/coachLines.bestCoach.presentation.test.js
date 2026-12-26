@@ -178,9 +178,10 @@ describe('2.5: warnings before the event', () => {
     expect(warn(at(2026, 11, 10))).toEqual([]);
     expect(buildEarlyWarnings({ output: cut(), nowMs: at(2027, 0, 3), figuresWithheld: false })[0].text).toMatch(/after New Year/);
   });
-  test('a recovery week is announced under every state, because it is training', () => {
-    expect(buildEarlyWarnings({ output: cut(), nextWeekIsDeload: true, figuresWithheld: true })).toHaveLength(1);
-    expect(buildEarlyWarnings({ output: cut({ deloadSuggested: true }), nextWeekIsDeload: true })).toEqual([]);
+  // RE-POINTED (founder ruling, 26 Dec 2026): the decision's training card says the recovery week, once
+  // (CoachOutputScreen.decisionFrame.test.js); a second line here repeated it.
+  test('a recovery week is never announced a second time here', () => {
+    expect(buildEarlyWarnings({ output: cut(), nextWeekIsDeload: true, figuresWithheld: true })).toEqual([]);
   });
   test('the diet break is announced one and two weeks out', () => {
     const weeks = (n) => cut({ holdFacts: { ...cut().holdFacts, weeksInDeficit: n } });

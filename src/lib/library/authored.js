@@ -84,14 +84,15 @@ export function isAuthoredFacts(facts) {
     && Array.isArray(facts.authored.sessions);
 }
 
-const BLOCK_WEEKS = 8;
+// A run's own schedule can be longer than the plan's 8 weeks ("Keep building") or cut short by "Take recovery week".
+const MIN_RUN_WEEKS = 2;
 const PHASES = new Set(['health', 'ramp1', 'ramp2', 'growth', 'reduction']);
 
-/** The phase of every week of block `blockNumber` (1-based), 8 entries. */
+/** The phase of every week of block `blockNumber` (1-based): 8 entries, or the run's own schedule. */
 export function authoredBlockPhases(facts, blockNumber) {
   const a = facts?.authored;
   const runPhases = a?.run?.phases;
-  if (Array.isArray(runPhases) && runPhases.length === BLOCK_WEEKS && runPhases.every((p) => PHASES.has(p))
+  if (Array.isArray(runPhases) && runPhases.length >= MIN_RUN_WEEKS && runPhases.every((p) => PHASES.has(p))
     && Number(a?.run?.block) === Number(blockNumber)) {
     return [...runPhases];
   }

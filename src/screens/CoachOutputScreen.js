@@ -62,6 +62,8 @@ import {
   raiseEdPatternFlag,
   clearEdPatternFlag,
   getCurrentMesocycleWeek,
+  getActiveBlock,
+  getMesocycleWeeks,
   getNextMesocycleWeek,
   getPlannedMuscleVolume,
   applyCoachTrainingAdjustmentAtomically,
@@ -161,7 +163,7 @@ import { GLOSSARY } from '../lib/coachGlossary';
 // swap into the settled row state (Applied chip, or the NU-3 hold line).
 import Button from '../components/Button';
 import { pendingApplyKeys, offeredChangeKeys, combinedApplyRow, decisionChangeState, trainingOffersApply, caloriesOfferApply, dietBreakOffersApply } from '../lib/coachOutput/applyAll';
-import { NO_SETS_IN_RECOVERY_WEEK, addedSetsLine, trainingOffer, trainingWeekFacts } from '../lib/coachOutput/trainingAsDrawn';
+import { RECOVERY_WEEK_ROW, recoveryWeekStory, addedSetsLine, trainingOffer, trainingWeekFacts } from '../lib/coachOutput/trainingAsDrawn';
 import { checkinPreviewInput } from '../lib/coachOutput/readTrainingAsDrawn';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import CoachingPausedCard from '../components/CoachingPausedCard';
@@ -177,6 +179,9 @@ import { colors, motion, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { displayWeekLabel } from '../lib/coachGoalLabel';
+import { decisionBlockWeek, decisionWeekLine } from '../lib/blockWeek';
+import { rollKeepBuilding, takeRecoveryWeek } from '../lib/keepBuilding';
+import RecoveryChoice from '../components/RecoveryChoice';
 // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): NO haptics
 // import here. coachOutputApplyMorph.guard.test.js pins this screen as
 // haptics-free by construction (a hold path must never accidentally buzz);
@@ -516,10 +521,18 @@ function TrainingNextWeekCard({
   coachLine = null,
   // Planned sets next week, before and after this change, or null.
   setsPreview = null,
+  // The recovery week choice (components/RecoveryChoice), or null.
+  recoveryChoice = null,
+  // Next week's own flag as the plan stands now, whichever week's decision is shown: no step up is written into it.
+  addingBlocked = nextWeekIsDeload,
   eyebrow = null, footer = null,
 }) {
   const signal = output.volumeSignal ?? 0;
-  const applied = isApplied(output, 'training');
+  // Founder ruling, 26 Dec 2026: beside the recovery week the card says one thing, once. The engine has already held any
+  // step up (weeklyCoach recoveryWeek); a week too thin to judge is still followed by the recovery week it has.
+  const recovery = recoveryWeekStory(output)
+    ?? (signal === 0 && !deloadSuggested ? (currentWeekIsDeload ? 'now' : nextWeekIsDeload ? 'next' : null) : null);
+  const applied = isApplied(output, 'training') && !recovery;
   const mag = Math.abs(signal);
   const setWord = mag === 1 ? 'set' : 'sets';
   // Stage 4: an upward apply never targets a recovery week's rows, and
@@ -532,21 +545,22 @@ function TrainingNextWeekCard({
   // C18: the shared state sentence, or null when there is nothing to say.
   const recoveryReviewLine = reviewRecoveryLine(currentRecoveryState);
   const label =
-    (upwardBlocked || upwardInRecovery) ? NO_SETS_IN_RECOVERY_WEEK
+    recovery ? RECOVERY_WEEK_ROW[recovery]
+    : (upwardBlocked || upwardInRecovery) ? RECOVERY_WEEK_ROW[upwardInRecovery ? 'now' : 'next']
     : signal > 0 ? addedSetsLine(mag)
     : signal < 0 ? `Pull back ${mag} ${setWord} per muscle group`
     : 'Sets stay the same';
   // D219 lane A3 (design 4.10): on a plan the new planner built the card names
   // where each added set goes, shows Apply for a hold as well as a step (and not
   // for +1, which is the plan's own climb), and says what happens if it is left.
-  const v2 = !applied && !deloadSuggested ? checkin : null;
+  const v2 = !applied && !deloadSuggested && !recovery ? checkin : null;
   const { note, saidInNote } = plannedWeekWords(
     output.adjustments?.training?.note, v2, signal, { recoveryWeek: upwardBlocked || upwardInRecovery },
   );
   const appliedHeading = applied ? (output.appliedAdjustments?.training?.checkinHeading ?? null) : null;
   const shownLabel = v2 ? v2.heading : (appliedHeading ?? label);
   const declined = isDeclined(output, 'training');
-  const applyable = trainingOffersApply({ checkin: v2, canApply, signal, applied, upwardBlocked, declined });
+  const applyable = trainingOffersApply({ checkin: v2, canApply, signal, applied, upwardBlocked: signal > 0 && addingBlocked, declined });
 
   // When the coach calls a deload, the recovery week IS the training
   // decision, so it replaces the incremental volume row. Applying brings
@@ -611,7 +625,7 @@ function TrainingNextWeekCard({
       ) : (
         <>
           <AdjustmentRow {...rowProps} />
-          <PanelRule />
+          {recovery ? null : <PanelRule />}
           {v2 ? (
             <View style={styles.checkinLines}>
               {[...v2.lines, ...v2.unplacedLines, v2.notRaisedLine, v2.ifLeft].filter(Boolean).filter((line) => line !== saidInNote).map((line) => (
@@ -619,7 +633,7 @@ function TrainingNextWeekCard({
               ))}
             </View>
           ) : null}
-          <Type role="detail" tone="muted">
+          {recovery ? null : <Type role="detail" tone="muted">
             {blockFinished
               ? 'This block has finished, so there is no week for a change of sets to go into yet. Choose your next block on the Train tab first.'
               // FB-06 (D96): the third honest branch, checked before the
@@ -638,13 +652,14 @@ function TrainingNextWeekCard({
               : currentWeekIsDeload
                 ? `Nothing is added this week. ${recoveryReviewLine ?? 'Changes to your sets start again with your next block.'}`
                 : upwardBlocked
-                  ? 'Next week is your recovery week, so your coach will not add sets to it. Recovery weeks stay light on purpose.'
+                  ? 'Your coach will not add sets to it. Recovery weeks stay light on purpose.'
                   : recoveryReviewLine
-                    ? `${recoveryReviewLine} ${rampLine ? `${rampLine} ` : ''}These are next week's planned sets. Each workout can still adjust them on the day.`
+                    ? `${recoveryReviewLine} These are next week's planned sets. Each workout can still adjust them on the day.`
                     : rampLine
                       ? `${rampLine} These are next week's planned sets. Each workout can still adjust them on the day.`
                       : "These are next week's planned sets. Each workout can still adjust them on the day."}
-          </Type>
+          </Type>}
+          {recoveryChoice}
           {/* CO-2: this card said what changed ("N updated") but never linked
               to the plan it changed, unlike its nutrition-side sibling two
               lines away (the food-level receipt's "See your meal plan" link,
@@ -1203,6 +1218,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // plan, which keeps today's card. A preview only: nothing is written until
   // the person taps Apply (D96).
   const [checkinV2, setCheckinV2] = useState(null);
+  const [recoveryChoice, setRecoveryChoice] = useState(null);
   // CC33 D112 R5 (closes audit T2-25's copy half): the durable
   // reintroduction line - non-null while the current or next week's
   // planned volume carries rows stamped source 'reintroduction' (the
@@ -1772,6 +1788,8 @@ export default function CoachOutputScreen({ navigation, route }) {
     applyingRef.current = true;
     setApplyingKey('deload');
     try {
+      // While the block is building on, the lighter week IS its recovery week: the added weeks after it go first.
+      if (recoveryChoice?.standing && !await takeRecoveryWeek(user.id)) throw new Error('the recovery week was not taken');
       // Register D227 lane B (spec E3, H4): on an AUTHORED plan the reduction
       // week serves the plan's Reduction column at its own effort (RIR 3, the
       // same exercises at normal reps), and the block's planned reduction week
@@ -1978,6 +1996,8 @@ export default function CoachOutputScreen({ navigation, route }) {
     async function load() {
       // A new phone's restore first: the weekly review is saved, so it is never made from part of the data.
       await awaitWholeRestore(user.id, { weekStart });
+      // "Keep building": the next build week is laid before anything reads the block.
+      await rollKeepBuilding(user.id);
       const checkin = await getLatestCheckin(user.id, weekStart);
       // PM-01(a) / PM-03 (D96): a week with no check-in is not a week the
       // coach has reviewed. Running the engine on it produced the
@@ -2438,10 +2458,29 @@ export default function CoachOutputScreen({ navigation, route }) {
         logError('CoachOutputScreen.dietBreakRead', e, { userId: user?.id });
         return DIET_BREAK_UNREAD;
       });
+      // This week's stored record, if there is one (LOC-866 below says how a past week's is shown).
+      let storedThisWeek = null;
+      try {
+        const stored = await getLatestCoachOutput(user.id, { beforeWeekStart: weekStart + 1 });
+        if (stored && Number(stored.weekStart) === Number(weekStart)) storedThisWeek = stored;
+      } catch (e) {
+        logError('CoachOutputScreen.storedWeekRead', e, { userId: user?.id });
+      }
+      // The block week this decision belongs to, at its own clock, by the reading Train uses. The engine, the week line
+      // and every reader of the saved decision take the recovery week from here. An early recovery week the person took
+      // from this very decision is that decision's own change, not the block's plan, so it is not read back as one.
+      const activeBlock = await getActiveBlock(user.id).catch(() => null);
+      const blockWeeks = activeBlock?.id ? await getMesocycleWeeks(activeBlock.id).catch(() => []) : [];
+      const blockWeekAt = (atMs) => {
+        const at = decisionBlockWeek(activeBlock, blockWeeks, atMs);
+        return at && at.recovery === 'next' && isApplied(storedThisWeek, 'deload') ? { ...at, recovery: null } : at;
+      };
+      const decisionWeek = blockWeekAt(analysisNowMs);
       const runEngine = ({ clockMs, intake, engineCheckin, weeksInPhase, photoCorroborationBasis }) => runWeeklyCoach({
         checkin: engineCheckin,
         physicalConstraint,
         priorInterventions,
+        recoveryWeek: blockWeekAt(clockMs)?.recovery ?? null,
         // Elite coaching round one (N1): the gaining goal rate follows the lifter's experience, as the surplus already does.
         experienceLevel: userProfile?.experienceLevel ?? userProfile?.experience ?? null,
         // Elite coaching round two (E3 P3): the chosen nutrition goal, so "Lose weight (fast)" is judged against its own rate.
@@ -2570,6 +2609,7 @@ export default function CoachOutputScreen({ navigation, route }) {
         weeksInPhase: weeksInPhaseFor(Date.now()),
         photoCorroborationBasis: photoCorroborationBasisFor(Date.now()),
       });
+      if (decisionWeek) for (const r of [pass1, livePass]) if (r) r.blockWeek = decisionWeek;
       const safetyResult = livePass ?? pass1;
       const liveHolds = livePass ? liveSafetyHolds(livePass, { calm: calmNow }) : [];
       const showLive = liveHolds.length > 0;
@@ -2592,8 +2632,12 @@ export default function CoachOutputScreen({ navigation, route }) {
           // eslint-disable-next-line global-require
           const { authoredReductionNote } = require('../lib/library/authoredCoach');
           for (const r of new Set([result, pass1])) {
-            r.deloadSuggested = !!triggers?.suggested;
-            r.deloadNote = triggers?.suggested ? authoredReductionNote(triggers) : null;
+            // With the block's own recovery week next there is nothing to bring forward: the signs are kept for the
+            // choice beside it (recoveryChoice.js).
+            const forward = !!triggers?.suggested && !r.blockWeek?.recovery;
+            r.deloadSuggested = forward;
+            r.deloadNote = forward ? authoredReductionNote(triggers) : null;
+            if (r.recoveryWeek === 'next') r.recoveryWeekDue = !!triggers?.suggested;
             r.authoredReductionTriggers = triggers ? triggers.triggers.map((x) => x.key) : [];
           }
         }
@@ -2826,13 +2870,6 @@ export default function CoachOutputScreen({ navigation, route }) {
       // the live week is re-saved on open (its inputs are still arriving), and a
       // past week with no stored decision (checked in, never opened) is computed
       // once for that week and saved.
-      let storedThisWeek = null;
-      try {
-        const stored = await getLatestCoachOutput(user.id, { beforeWeekStart: weekStart + 1 });
-        if (stored && Number(stored.weekStart) === Number(weekStart)) storedThisWeek = stored;
-      } catch (e) {
-        logError('CoachOutputScreen.storedWeekRead', e, { userId: user?.id });
-      }
       // C2 (c): saveCoachOutput keeps this week's stored Applied and Declined
       // records across the recompute (preserveAppliedAdjustments), but the
       // in-memory output did not, so a reopen offered Apply again on a change
@@ -2856,6 +2893,8 @@ export default function CoachOutputScreen({ navigation, route }) {
         // The object shown is the one the apply handlers re-save from.
         setOutput(withStoredActions(showLive ? withCarriedCounters(livePass) : persistedResult));
       }
+      // eslint-disable-next-line global-require
+      setRecoveryChoice(viewingCurrentWeek ? await require('../lib/blockAdvisor').loadRecoveryChoice(user.id, userProfile) : null);
 
       // T2 (world-class-audit-2026-07-03/05-cohesion.md #4): viewing a real
       // review counts as "seen" even if the user never taps the Home banner's
@@ -3559,7 +3598,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // (lean gain)") at display only; weeklyCoach.js and the saved output keep the engine's word.
   const decisionEyebrow = (
     <DecisionEyebrow
-      weekLine={[displayWeekLabel(weekLabel, userProfile?.trainingPhase, shown.goalPhase), decisionWeekRange(weekStart)].filter(Boolean).join(' · ')}
+      weekLine={[decisionWeekLine(displayWeekLabel(weekLabel, userProfile?.trainingPhase, shown.goalPhase), output.blockWeek), decisionWeekRange(weekStart)].filter(Boolean).join(' · ')}
       /* C6 RB6-9 (D97-25): a decision older than its own week says so.
          The Apply buttons stay live - resuming is the user's tap. */
       ageNote={decisionAge}
@@ -3596,8 +3635,10 @@ export default function CoachOutputScreen({ navigation, route }) {
   // P3: the week's one celebration opens the page. The coach's acknowledgement ("All 4 sessions in this week") is
   // not drawn: every fact in it is already a "Your week" row, and D206 rules each fact is said once.
   const openingLine = output.primary?.reasonKey === 'stabilise_sessions' ? null : (celebration?.text ?? null);
-  const earlyWarnings = weekStart === localWeekStartMs()
-    ? buildEarlyWarnings({ output, nowMs: Date.now(), nextWeekIsDeload, figuresWithheld: wordsWithheld, recoveryLine: recoveryLinkLine(planReads.recovery) }) : [];
+  const thisWeeksDecision = weekStart === localWeekStartMs();
+  // The training card says when the recovery week is next, so it is not said again here.
+  const earlyWarnings = thisWeeksDecision
+    ? buildEarlyWarnings({ output, nowMs: Date.now(), figuresWithheld: wordsWithheld, recoveryLine: recoveryLinkLine(planReads.recovery) }) : [];
   const planOffer = output.physicalConstraint?.active ? null : frequencyLine(planReads.frequency);
   // Item 15: when the decision starts and when it is looked at again.
   // F-071: "pending" is exactly the changes this screen offers an Apply for (offeredChangeKeys), the
@@ -3696,8 +3737,9 @@ export default function CoachOutputScreen({ navigation, route }) {
       onDecline={rowDecline('training', 'training')}
       canApply={!!nextTrainingWeekId}
       blockFinished={blockAwaitingDecision}
-      nextWeekIsDeload={nextWeekIsDeload}
-      currentWeekIsDeload={currentWeekIsDeload}
+      // The words are the decision's own week's; only the block on adding sets is the plan's as it stands now.
+      nextWeekIsDeload={nextWeekIsDeload && thisWeeksDecision}
+      currentWeekIsDeload={currentWeekIsDeload && thisWeeksDecision}
       checkin={checkinV2}
       currentRecoveryState={currentRecoveryState}
       // Stage 8 (§3.6): ramp position; the coach clause appears only for
@@ -3721,6 +3763,9 @@ export default function CoachOutputScreen({ navigation, route }) {
       eyebrow={zones.heroKind === 'training' ? decisionEyebrow : null}
       footer={zones.heroKind === 'training' ? decisionFooter : null}
       navigation={navigation}
+      addingBlocked={nextWeekIsDeload}
+      recoveryChoice={recoveryChoice && !deloadSuggested && !coachingPause.paused
+        ? <RecoveryChoice choice={recoveryChoice} words="coachLine" onChanged={() => setReloadKey(k => k + 1)} /> : null}
       coachLine={coachChange.words}
       setsPreview={setsPreview}
     />

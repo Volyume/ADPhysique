@@ -54,6 +54,7 @@ import TextField from '../components/TextField';
 import { useToast } from '../components/Toast';
 import { logError } from '../lib/errorLog';
 import { displayWeekLabel } from '../lib/coachGoalLabel';
+import { decisionWeekLine } from '../lib/blockWeek';
 import { trackNow } from '../lib/telemetry/growth';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import {
@@ -910,7 +911,7 @@ export default function ShareCardScreen({ navigation, route }) {
         isSquare,
         // D228 item 3: the phase label ("Mild cut") is progress language too,
         // so it goes with everything else under suppress.
-        weekLabel: suppress ? '' : (displayWeekLabel(o.weekLabel, trainingPhase, o.goalPhase) || ''),
+        weekLabel: suppress ? '' : decisionWeekLine(displayWeekLabel(o.weekLabel, trainingPhase, o.goalPhase), o.blockWeek),
         dateFormatted: showDate ? formatLongDate() : '',
         // The lift hero is independently toggleable; suppress strips it regardless.
         bestLift: showBestLift ? bestLift : null,

@@ -13742,3 +13742,18 @@ Open, not changed: the coach counts a "full day" from three meal slots, which a 
 8. "Find foods that fit what is left" leaves the card and is one of the day's buttons, a full-width line under Scan and Saved meals.
 9. The Today button under the date row on another day is removed; the arrows and the calendar go back to today.
 10. The Training days row no longer ends "Your weekly total stays the same."; the sheet it opens still says so.
+
+## D332
+
+26 December 2026. Founder order after his own check-in told him to push into a week his plan marks as recovery, labelled week 7 of 8 as "Week 4", and raised a fatigue notice from two lifts down while most were up: "Fix the engine", and "We need consistency and perfection here". Then his ruling that the recovery week should wait until he or the coach calls it.
+
+1. The weekly decision knows the block. When the week ahead is the recovery week, or this week is, the decision never adds sets or says to push: it holds, and says the plan carries on. Reductions are untouched. With no block the decision is exactly as before.
+2. The number on a decision is the block's week ("Week 7 of 8"). The count of weeks on the nutrition goal is no longer shown there. Setting up again with the same goal no longer restarts that count.
+3. The fatigue notice compares main lifts fairly. A lift counts as down only when it is at least 5% below the last time and below the average of up to three earlier times; a heavier top set or a better best counts as up. The notice needs at least two lifts down and more down than up, it gives both counts, it leaves out lighter weeks, and it stays quiet when the latest decision said the main lifts were moving up.
+4. The recovery week is a recommendation the person can move. The default is unchanged for everyone: recovery where the plan puts it. In the last build week Train offers Keep building. The choice stands for the block: each week another build week is added, at the same sets and effort as the last one, with recovery always the last week. Take recovery week is one tap and makes next week the recovery week. The next block returns to its normal length.
+5. The coach proposes recovery during added weeks only when signs agree: joint pain two check-ins running, or two strong signs together. After four added weeks with no recovery week it suggests one, once, and again after each further four.
+6. Safety comes first: with an open eating-pattern flag, or one that cannot be read, no build week is added. The flag is only read here; nothing in the safety system changed.
+7. Train, Consistency, Home, the Coach tab, the decision, the share card and Ask your coach read the choice from one place, so they tell one story. Consistency still counts its block week by workouts done (D214), so it shows the choice only when that agrees with the calendar.
+8. Nothing in the database schema changed: the choice is kept in the recovery week's existing notes.
+
+Open: taking recovery early on one of the founder's authored plans can leave that plan's own last week described as recovery by some readers; the PDF coach report keeps a decision's original wording until it is opened again after a choice.

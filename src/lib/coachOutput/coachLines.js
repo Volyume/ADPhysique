@@ -157,7 +157,7 @@ const ON_TARGET_REASON = 'Calorie target stays the same. Your weight trend is on
  */
 export function whatWouldChangeLine(output, { figuresWithheld = true } = {}) {
   if (!output || figuresWithheld || safetySpeaks(output)) return null;
-  if (output.adjustments?.calories?.change || output.volumeSignal || output.deloadSuggested || output.dietBreakSuggested) return null;
+  if (output.adjustments?.calories?.change || output.volumeSignal || output.recoveryWeekHeld || output.deloadSuggested || output.dietBreakSuggested) return null;
   const reason = output.primary?.reasonKey ?? null;
   const code = (output.heldDecisions ?? []).find((d) => d?.type === 'calories')?.code ?? null;
   const said = (words) => `What would change that: ${words}`;
@@ -328,7 +328,7 @@ export function nextCheckinDateLabel({ weekStart = null, checkinDay = null, nowM
  * holiday and the diet break speak of weight and food, so both are withheld.
  */
 export function buildEarlyWarnings({
-  output = null, nowMs = null, nextWeekIsDeload = false, figuresWithheld = true, recoveryLine = null,
+  output = null, nowMs = null, figuresWithheld = true, recoveryLine = null,
 } = {}) {
   const out = [];
   // 2.10: what next week looks like after an illness.
@@ -337,9 +337,6 @@ export function buildEarlyWarnings({
   }
   // 2.9: six check-ins read together (bestCoach/sixCheckins.js). Training only, no weight or food.
   if (recoveryLine) out.push({ key: 'recovery_link', text: recoveryLine });
-  if (nextWeekIsDeload && !output?.deloadSuggested) {
-    out.push({ key: 'recovery_week', text: 'Next week is your recovery week. Expect fewer sets, with the same exercises and the same weights.' });
-  }
   if (!figuresWithheld && num(nowMs) != null) {
     const holiday = holidayNear(nowMs);
     if (holiday) {

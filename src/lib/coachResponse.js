@@ -300,6 +300,8 @@ function buildCue({ output, checkin, weighInsThisWeek, suppress, weightOff = fal
   }
 
   // 7. Default.
+  // A week with a recovery week in it or ahead of it is not the same week again (founder ruling, 26 Dec 2026).
+  if (output?.recoveryWeek && !suppress) return clean(weightOff ? 'Log, train, eat to the target.' : 'Log, train, eat to the target, weigh in.');
   if (weightOff) return clean('Keep the week the same: log, train, eat to the target.');
   if (suppress) {
     return clean('Your work this week: keep logging, keep training, eat to the target, weigh in as normal.');

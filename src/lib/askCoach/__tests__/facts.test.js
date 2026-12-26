@@ -173,8 +173,9 @@ describe('the weekly decision', () => {
     test.each([
       ['sets added', {}, 'up', 'next week, 2 more sets for each muscle that can take them.', 'Next week: 2 more sets for each muscle that can take them'],
       ['sets added, from the check-in card', card('Next week: 3 more sets for each muscle that can take them', true), 'up', 'next week, 3 more sets for each muscle that can take them.', 'Next week: 3 more sets for each muscle that can take them'],
-      ['the next week is a recovery week', { nextWeekIsDeload: true }, 'held', 'no sets are added in your recovery week.', 'No sets are added in your recovery week'],
-      ['this is the recovery week', { nextTrainingWeekId: null, currentWeekIsDeload: true }, 'held', 'no sets are added in your recovery week.', 'No sets are added in your recovery week'],
+      // RE-POINTED (founder ruling, 26 Dec 2026): the recovery week itself is said, in the decision's own words.
+      ['the next week is a recovery week', { nextWeekIsDeload: true }, 'held', 'next week is your recovery week.', 'Next week is your recovery week'],
+      ['this is the recovery week', { nextTrainingWeekId: null, currentWeekIsDeload: true }, 'held', 'this is your recovery week.', 'This is your recovery week'],
       ['the plan climbs by itself', card("Your plan's planned climb goes ahead.", false), 'held', 'your coach is not adding sets or taking any out.', 'Targets unchanged'],
     ])('%s', (_name, week, move, value, tab) => {
       const got = said(week);
@@ -190,7 +191,7 @@ describe('the weekly decision', () => {
     test('a recovery week that wins is stated even where the change was offered before', () => {
       const decision = { ...WEEK, volumeSignal: 2 };
       const drawn = decisionAsDrawn(decision, { offered: ['training'], autonomy: 'collaborative', live: trainingAsDrawn(decision, { autonomy: 'collaborative', nextTrainingWeekId: 'w2', nextWeekIsDeload: true }) });
-      expect(coachFacts(drawn)[0]).toMatchObject({ move: 'held', value: 'Your latest review: no sets are added in your recovery week.' });
+      expect(coachFacts(drawn)[0]).toMatchObject({ move: 'held', value: 'Your latest review: next week is your recovery week.' });
     });
   });
 

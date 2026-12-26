@@ -848,7 +848,9 @@ describe('BLOCK: the first block explains itself and never advances on its own (
     const plans = read('screens/PlansScreen.js');
     expect(plans).toMatch(/const showPeakWeekNote = blockAdvice\?\.action === 'continue'/);
     expect(plans).toMatch(/blockAdvice\?\.action === 'continue' && showPeakWeekNote/);
-    expect(read('lib/blockAdvisor.js')).toContain("One more week before your recovery week");
+    // RE-POINTED (founder ruling, 26 Dec 2026): the block card's own words, so no screen calls the week before recovery anything else.
+    expect(read('lib/recoveryChoice.js')).toContain("'Push week, with your recovery week next.'");
+    expect(read('lib/blockAdvisor.js')).toContain('PUSH_WEEK_LINE');
   });
 
   test('the block story ends where the decision is, not with an instruction to recover again', () => {

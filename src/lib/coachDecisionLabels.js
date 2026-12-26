@@ -8,7 +8,7 @@ import { signedEnergyChange } from './coachApplyView';
 import { isApplied } from './coachApply';
 import { decisionAsDrawn } from './coachHomeCopy';
 import { plannedWeekWords } from './coachOutput/coachLines';
-import { moreSetsWords } from './coachOutput/trainingAsDrawn';
+import { moreSetsWords, recoveryWeekStory } from './coachOutput/trainingAsDrawn';
 
 /** The decision screen's own title for its training card: all that is sure of a step whose drawing was not kept. */
 export const TRAINING_NEXT_WEEK_LABEL = 'Training next week';
@@ -37,6 +37,11 @@ const setsWords = (count) => (count > 0 ? moreSetsWords(count) : `Pull back ${-c
 export function trainingRow(week, { live = null, offered = null, autonomy } = {}) {
   const { signal, note = null } = week.adjustments?.training ?? {};
   const count = week.volumeSignal == null ? null : Number(week.volumeSignal);
+  const story = recoveryWeekStory(week);
+  if (story) {
+    if (live) return live.recoveryWeek ? { label: live.line, detail: note } : null;
+    return { label: story === 'now' ? 'Recovery week' : 'Recovery week next', detail: note };
+  }
   if (isApplied(week, 'training')) {
     const receipt = week.appliedAdjustments?.training;
     if (receipt?.musclesChanged === 0) return null;

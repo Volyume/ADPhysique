@@ -29,8 +29,9 @@
 
 import { getRecentCheckins } from './database';
 import { blockCompletionState, BLOCK_COMPLETION, parseBlockStartMs } from './mesocycle';
-import { calculate1RM, isE1rmEligibleRow } from './algorithms';
+import { calculate1RM, isEstimatedMaxRow } from './algorithms';
 import { blockWeekFacts } from './blockWeek';
+import { recoveryChoice, PUSH_WEEK_LINE, countWord } from './recoveryChoice';
 import { planHeadingName } from './planDisplay';
 import { structureSignature } from './programmeEpoch';
 
@@ -110,61 +111,72 @@ const EARLY_DELOAD_ONLY_SIGNAL_TYPES = new Set(['performance_drop', 'joint_pain_
 const CONSECUTIVE_CHECKIN_MAX_GAP_MS = 8 * 86400000; // a week, with room for the clocks changing
 
 /**
- * Which main lifts fell by 5% or more between their last two sessions of the
- * CURRENT block. Pure: the caller passes the block's logged sets (the same way
- * check-ins arrive), nothing is read here.
+ * How the main lifts moved between their last two sessions of the CURRENT block.
+ * Pure: the caller passes the block's logged sets, nothing is read here.
  *
- * - best-set estimated max per session, from rows `isE1rmEligibleRow` accepts
- *   (warm-ups, myo-reps, rest-pause and ballistic rows never count);
- * - "two consecutive sessions of that lift": the latest session against the one
- *   before it; both must sit inside the block (sets before `blockStartMs` are
- *   ignored), so a lift trained once this block has no reading;
- * - a main lift is a compound exercise (`mainLiftIds`).
+ * Founder ruling, 26 Dec 2026: a notice built from two falling lifts reached a
+ * person whose other lifts were nearly all rising. So:
+ * - only sets that can carry an estimated max count (`isEstimatedMaxRow`):
+ *   assisted work, distance, time and reps-only work never do, nor warm-ups,
+ *   myo-reps, rest-pause and explosive sets;
+ * - like with like: sessions of the block's lighter weeks are left out
+ *   (`lightWorkoutIds`), and one heavy day is not the yardstick. A fall is 5%
+ *   or more below the session before AND below the average of up to three
+ *   sessions before it;
+ * - a heavier top set is never a fall, whatever the reps came to;
+ * - a rise is any gain, or a heavier top set. Rises carry no margin because
+ *   falls have to be the clear story before the coach mentions fatigue.
  *
  * @param {Array}  rows         workout_sets rows (exerciseId, workoutId, weight, actualReps, setType, createdAt)
  * @param {number} blockStartMs start of the current block
- * @param {Set|Array} mainLiftIds exercise ids that count as main lifts
- * @returns {Array<{exerciseId, previous, latest, dropPct}>} lifts that dropped, ordered by id
+ * @param {Map|Set|Array} mainLifts exercise rows by id, or ids alone (read as plain weight-and-reps lifts)
+ * @param {{ lightWorkoutIds?: Set }} [opts]
+ * @returns {{ falls: Array<{exerciseId, previous, latest, dropPct}>, rises: string[] }} ordered by id
  */
-export function detectPerformanceDrops(rows, blockStartMs, mainLiftIds) {
-  if (!Array.isArray(rows) || !Number.isFinite(blockStartMs)) return [];
-  const main = mainLiftIds instanceof Set ? mainLiftIds : new Set(mainLiftIds || []);
-  if (!main.size) return [];
+export function compareMainLifts(rows, blockStartMs, mainLifts, { lightWorkoutIds = null } = {}) {
+  const out = { falls: [], rises: [] };
+  if (!Array.isArray(rows) || !Number.isFinite(blockStartMs)) return out;
+  const main = mainLifts instanceof Map ? mainLifts : new Map([...(mainLifts || [])].map((id) => [id, null]));
+  if (!main.size) return out;
   const byLift = new Map();
   for (const r of rows) {
     const exerciseId = r?.exerciseId ?? r?.exercise_id;
     if (exerciseId == null || !main.has(exerciseId)) continue;
-    if (!isE1rmEligibleRow(r)) continue;
+    const ex = main.get(exerciseId);
+    if (!isEstimatedMaxRow(r, ex?.exerciseType ?? ex?.exercise_type ?? 'weight_reps', ex?.loadSemantics ?? ex?.load_semantics ?? 'total')) continue;
     const at = Number(r?.createdAt ?? r?.created_at);
     if (!Number.isFinite(at) || at < blockStartMs) continue;
+    const workoutId = r?.workoutId ?? r?.workout_id;
+    if (workoutId != null && lightWorkoutIds?.has(workoutId)) continue;
     const weight = Number(r?.weight);
-    const reps = Number(r?.actualReps ?? r?.actual_reps ?? r?.reps);
-    if (!(weight > 0) || !(reps >= 1)) continue;
-    const e1rm = calculate1RM(weight, reps);
+    const e1rm = calculate1RM(weight, Number(r?.actualReps ?? r?.actual_reps ?? r?.reps));
     if (!(e1rm > 0)) continue;
-    const sessionKey = r?.workoutId ?? r?.workout_id ?? `t${Math.floor(at / 86400000)}`;
+    const sessionKey = workoutId ?? `t${Math.floor(at / 86400000)}`;
     const sessions = byLift.get(exerciseId) || new Map();
-    const cur = sessions.get(sessionKey) || { best: 0, at: 0 };
-    sessions.set(sessionKey, { best: Math.max(cur.best, e1rm), at: Math.max(cur.at, at) });
+    const cur = sessions.get(sessionKey) || { best: 0, top: 0, at: 0 };
+    sessions.set(sessionKey, { best: Math.max(cur.best, e1rm), top: Math.max(cur.top, weight), at: Math.max(cur.at, at) });
     byLift.set(exerciseId, sessions);
   }
-  const dropped = [];
   for (const [exerciseId, sessions] of byLift) {
-    const ordered = [...sessions.values()].sort((a, b) => b.at - a.at);
-    if (ordered.length < 2) continue;
-    const latest = ordered[0].best;
-    const previous = ordered[1].best;
-    const dropPct = (previous - latest) / previous;
-    if (dropPct >= PERFORMANCE_DROP_PCT - 1e-9) dropped.push({ exerciseId, previous, latest, dropPct });
+    const [latest, previous, ...older] = [...sessions.values()].sort((a, b) => b.at - a.at);
+    if (!previous) continue;
+    if (latest.top > previous.top || latest.best > previous.best) { out.rises.push(exerciseId); continue; }
+    const usual = mean([previous, ...older.slice(0, 2)].map((x) => x.best));
+    const below = (from) => (from - latest.best) / from >= PERFORMANCE_DROP_PCT - 1e-9;
+    if (below(previous.best) && below(usual)) {
+      out.falls.push({ exerciseId, previous: previous.best, latest: latest.best, dropPct: (previous.best - latest.best) / previous.best });
+    }
   }
-  return dropped.sort((a, b) => String(a.exerciseId).localeCompare(String(b.exerciseId)));
+  out.falls.sort((a, b) => String(a.exerciseId).localeCompare(String(b.exerciseId)));
+  out.rises.sort((a, b) => String(a).localeCompare(String(b)));
+  return out;
 }
 
 /**
  * Returns an array of detected signals from check-in history.
  * Each signal: { type, severity: 'info'|'medium'|'high', label, data }
  *
- * `extra.performanceDrops` is the output of detectPerformanceDrops, passed in by
+ * `extra.mainLifts` is the output of compareMainLifts, passed in by
  * the caller (getBlockAdvice reads the block's sets, like it reads the
  * check-ins). Absent means no performance reading, never a signal.
  */
@@ -236,13 +248,17 @@ function detectSignals(checkins, extra = {}) {
   }
 
   // ── T4: performance drop on two or more main lifts ────────────────────────
-  const drops = Array.isArray(extra?.performanceDrops) ? extra.performanceDrops : [];
-  if (drops.length >= PERFORMANCE_DROP_MIN_LIFTS) {
+  // Falls against rises, from the same comparison: two lifts down while more
+  // are going up is a good week with two lifts down, not fatigue.
+  const falls = extra?.mainLifts?.falls?.length ?? 0;
+  const rises = extra?.mainLifts?.rises?.length ?? 0;
+  if (falls >= PERFORMANCE_DROP_MIN_LIFTS && falls > rises) {
     signals.push({
       type: 'performance_drop',
       severity: 'high',
-      label: 'Your estimated max is down on two of your main lifts since you last trained each',
-      data: drops.length,
+      label: `Your estimated max is down on ${countWord(falls)} of your main lifts${rises ? ` and up on ${countWord(rises)}` : ''} since you last trained each`,
+      data: falls,
+      rises,
     });
   }
 
@@ -910,20 +926,40 @@ export async function getBlockAdvice(userId, activeBlock, userProfile, { isPro =
   // T4: the block's logged sets arrive here the same way the check-ins do (one
   // read in this async caller); detectSignals itself stays pure. A failed read
   // is NO performance reading, never a fabricated one.
-  let performanceDrops = [];
+  let mainLifts = null;
+  let weekRows = [];
+  let recoveryDue = false;
+  if (activeBlock?.id) {
+    // eslint-disable-next-line global-require
+    weekRows = (await require('./database').getMesocycleWeeks?.(activeBlock.id)?.catch(() => [])) ?? [];
+  }
   if (isPro && latestIsCurrent && activeBlock) {
     try {
       // eslint-disable-next-line global-require
       const db = require('./database');
       const startMs = parseBlockStartMs(activeBlock.startDate ?? activeBlock.createdAt);
       if (Number.isFinite(startMs) && typeof db.getWorkoutSetsSince === 'function' && typeof db.getAllExercises === 'function') {
-        const [sets, exercises] = await Promise.all([db.getWorkoutSetsSince(userId, startMs), db.getAllExercises()]);
-        const mainLiftIds = new Set((exercises || []).filter((e) => (e?.exerciseCategory ?? e?.exercise_category) === 'compound').map((e) => e.id));
-        performanceDrops = detectPerformanceDrops(sets || [], startMs, mainLiftIds);
+        const [sets, exercises, trained, output] = await Promise.all([
+          db.getWorkoutSetsSince(userId, startMs), db.getAllExercises(),
+          db.getBlockTrainingData?.(userId, activeBlock.id), db.getLatestCoachOutput?.(userId)?.catch(() => null),
+        ]);
+        // The week's decision has already told them "Main lifts: Moving up" from the whole block's strength line.
+        // Train never says the opposite from two sessions of a few lifts.
+        // The decision's own count of signs (the engine's, or an authored plan's), so the two never disagree.
+        recoveryDue = (output?.recoveryWeekDue === true || output?.deloadSuggested === true)
+          && !output?.declinedAdjustments?.deload && (Date.now() - Number(output.weekStart)) < 14 * 86400000;
+        const saidMovingUp = output?.context?.training?.progress?.signal === 'good'
+          && (Date.now() - Number(output.weekStart)) <= 14 * 86400000;
+        if (!saidMovingUp) {
+          const light = new Set(weekRows.filter((w) => Number(w.is_deload) === 1).map((w) => w.id));
+          mainLifts = compareMainLifts(sets || [], startMs,
+            new Map((exercises || []).filter((e) => (e?.exerciseCategory ?? e?.exercise_category) === 'compound').map((e) => [e.id, e])),
+            { lightWorkoutIds: new Set((trained?.workouts ?? []).filter((w) => light.has(w.mesocycle_week_id)).map((w) => w.id)) });
+        }
       }
-    } catch (_) { performanceDrops = []; }
+    } catch (_) { mainLifts = null; }
   }
-  const signals = (isPro && latestIsCurrent) ? detectSignals(checkins, { performanceDrops }) : [];
+  const signals = (isPro && latestIsCurrent) ? detectSignals(checkins, { mainLifts }) : [];
   const highSignals   = signals.filter(s => s.severity === 'high');
   const mediumSignals = signals.filter(s => s.severity === 'medium');
 
@@ -1039,6 +1075,30 @@ export async function getBlockAdvice(userId, activeBlock, userProfile, { isPro =
 
   // ── Active block, check for early deload triggers ────────────────────────
 
+  // Founder order, 26 Dec 2026: in the last build week before recovery, and in
+  // every build week added past it, one line speaks for all of it and carries
+  // the choice. A separate "early recovery" card would offer what next week
+  // already is, so the signs become the reason in that line instead.
+  if (isPro) {
+    // eslint-disable-next-line global-require
+    const readFlag = require('./database').getOpenEdPatternFlag;
+    const flag = blockStatus?.status === 'active' && weekRows.length && readFlag
+      ? await readFlag(userId).catch(() => 'read_failed') : null;
+    const choice = recoveryChoice({ blockStatus, weeks: weekRows,
+      signals: recoveryDue ? [...signals, { type: 'recovery_due', severity: 'high' }] : signals, checkinRead: latestIsCurrent, restricted: !!flag });
+    if (choice) {
+      return {
+        action: 'continue',
+        headline: `Week ${blockStatus.currentWeek} of ${blockStatus.totalWeeks}`,
+        body: choice.line,
+        recoveryChoice: choice,
+        signals,
+        nextBlock: null,
+        blockStatus,
+      };
+    }
+  }
+
   // Masters lifters (age ≥40) recover more slowly from accumulated training
   // stress (Sullivan & Baker; Rippetoe; Hayes et al. 2023, older adults show
   // longer strength-recovery timelines and lower productive-volume ceilings).
@@ -1096,7 +1156,7 @@ export async function getBlockAdvice(userId, activeBlock, userProfile, { isPro =
       ? `Week ${blockStatus.currentWeek} of ${blockStatus.totalWeeks}`
       : 'On track',
     body: weeksLeft === 1
-      ? `One more week before your recovery week. This week is the peak of your block, its hardest week.`
+      ? PUSH_WEEK_LINE
       : weeksLeft === 0
         ? `This is your recovery week. Workouts are lighter so everything can settle.`
         : `Training is going well. Stay on plan.`,
@@ -1104,6 +1164,24 @@ export async function getBlockAdvice(userId, activeBlock, userProfile, { isPro =
     nextBlock: null,
     blockStatus,
   };
+}
+
+/**
+ * The recovery week choice alone, for a screen that does not draw the rest of the advice. Null when there is none, and
+ * the block review's own reads are not made for a block that has no choice to offer. Never throws.
+ */
+export async function loadRecoveryChoice(userId, userProfile) {
+  try {
+    if (!userId) return null;
+    // eslint-disable-next-line global-require
+    const block = await require('./database').getActiveBlock(userId);
+    const facts = block ? blockWeekFacts(block) : null;
+    // Two weeks out is a standing "Keep building" at most; further out there is nothing to choose.
+    if (facts?.status !== 'active' || facts.totalWeeks - facts.currentWeek > 2) return null;
+    return (await getBlockAdvice(userId, block, userProfile, { isPro: true }))?.recoveryChoice ?? null;
+  } catch (_) {
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1124,11 +1202,15 @@ function buildEarlyDeloadBody(signals, latestCheckin, blockStatus) {
   if (sorenessSig?.severity === 'high') parts.push('soreness is carrying over into workouts');
   if (sleepSig) parts.push(`sleep is below ${sleepSig.data?.toFixed(1) ?? '6'}h`);
   if (zSig?.severity === 'high') parts.push('your overall readiness is well below your usual level');
-  if (dropSig) parts.push('your estimated max is down on two of your main lifts');
+  if (signals.some(s => s.type === 'sustained_fatigue')) parts.push('your recovery has been low two check-ins running');
   if (jointSig) parts.push('joint pain has been flagged two weeks in a row');
 
   const signalText = parts.length > 0
-    ? `Your check-in shows ${parts.join(' and ')}. `
+    ? `Your check-in shows ${parts.length > 2 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts.join(' and ')}. `
+    : '';
+  // The lifts come from the logged workouts, never from the check-in.
+  const liftText = dropSig
+    ? `In your logged workouts your estimated max is down on ${countWord(dropSig.data)} of your main lifts${dropSig.rises ? ` and up on ${countWord(dropSig.rises)}` : ''}. `
     : '';
 
   const weeksIn = blockStatus?.currentWeek ?? null;
@@ -1136,7 +1218,7 @@ function buildEarlyDeloadBody(signals, latestCheckin, blockStatus) {
     ? `You are in week ${weeksIn}. `
     : '';
 
-  return `${signalText}${timing}This is a picture of how you have been recovering, not an instruction. Your plan sets your workouts.`;
+  return `${signalText}${liftText}${timing}This is a picture of how you have been recovering, not an instruction. Your plan sets your workouts.`;
 }
 
 function buildHeadsUpBody(signals, blockStatus) {

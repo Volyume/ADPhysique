@@ -33,7 +33,11 @@ import { PROGRESSION } from '../lib/structure/rulebook';
 // A block of any other length (the five-week schedule) keeps the structural
 // reading, which has no ladder to follow.
 const WORD_FOR_RIR = { 3: 'Ease in', 2: 'Build', 1: 'Push', 4: 'Recover' };
-export const PHASE_WORD = (i, n) => {
+export const PHASE_WORD = (i, n, pushFrom = null) => {
+  // "Keep building": the weeks the plan was made with keep their words, and every build week after them is a Push week.
+  if (Number.isInteger(pushFrom) && pushFrom >= 2 && i < n - 1) {
+    return i + 1 >= pushFrom ? 'Push' : PHASE_WORD(i, pushFrom + 1);
+  }
   const ladder = PROGRESSION.rirLadder;
   if (n === ladder.length && WORD_FOR_RIR[ladder[i]]) return WORD_FOR_RIR[ladder[i]];
   if (i === 0) return 'Ease in';
@@ -42,7 +46,7 @@ export const PHASE_WORD = (i, n) => {
   return 'Build';
 };
 
-export default function BlockShapeCard({ weekIndex, plannedWeeks, isDeload = false, finished = false, compact = false }) {
+export default function BlockShapeCard({ weekIndex, plannedWeeks, isDeload = false, finished = false, compact = false, keepBuilding = null }) {
   // Round 5 (LQ-008): the week dots grow with the text up to 1.3 (14 dp becomes 18, the current 16 becomes 21).
   const { fontScale } = useWindowDimensions();
   const grow = Math.min(Math.max(Number(fontScale) || 1, 1), 1.3);
@@ -61,7 +65,8 @@ export default function BlockShapeCard({ weekIndex, plannedWeeks, isDeload = fal
   // week including recovery is done, and claiming a live week here is the
   // dishonesty Stage 1 (blueprint-adaptive-mesocycle §3.5) removes.
   const current = finished ? n : (isDeload ? n - 1 : Math.min(Math.max((weekIndex || 1) - 1, 0), n - 1));
-  const word = PHASE_WORD(current, n);
+  const pushFrom = keepBuilding?.from ?? null;
+  const word = PHASE_WORD(current, n, pushFrom);
   const weeksToRecovery = (n - 1) - current; // dots from here to the recovery dot
 
   let line;
@@ -69,6 +74,9 @@ export default function BlockShapeCard({ weekIndex, plannedWeeks, isDeload = fal
     line = 'Block finished. Sets stay as light as a recovery week until you choose what comes next.';
   } else if (isDeload || current === n - 1) {
     line = 'Recovery week. Lighter on purpose: fewer sets and easier effort, so fatigue clears before the next block.';
+  } else if (keepBuilding?.on && weeksToRecovery >= 2) {
+    // The recovery week moves on with each week until the person takes it, so no week is named for it.
+    line = `Week ${current + 1} of ${n} · ${word} · Building on`;
   } else if (current === n - 2) {
     // D214 addendum 9 (census K4, 6.14): the plan's own form, one line with the
     // week, the phase and what comes next. "Your hardest week of the block" is
@@ -106,7 +114,7 @@ export default function BlockShapeCard({ weekIndex, plannedWeeks, isDeload = fal
               />
               {!compact && (
                 <Text style={[styles.dotLabel, live.dotLabel, isCurrent && [styles.dotLabelCurrent, live.dotLabelCurrent]]} numberOfLines={1} maxFontSizeMultiplier={fontScaleCaps.chrome}>
-                  {PHASE_WORD(i, n)}
+                  {PHASE_WORD(i, n, pushFrom)}
                 </Text>
               )}
             </View>

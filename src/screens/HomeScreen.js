@@ -93,6 +93,7 @@ import {
   getLatestCheckin,
   getAllWeeklyCheckinsForUser,
 } from '../lib/database';
+import { rollKeepBuilding } from '../lib/keepBuilding';
 import {
   FIRST_CHECKIN_MIN_DAYS,
   MIN_WEIGH_INS,
@@ -1472,6 +1473,7 @@ export default function HomeScreen({ navigation, route }) {
   async function loadBlockProgress() {
     if (!user?.id) return;
     try {
+      await rollKeepBuilding(user.id);
       const week = await getCurrentMesocycleWeek(user.id);
       setCurrentMesoWeek(week);
       if (!week) return;

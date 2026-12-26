@@ -41,6 +41,7 @@ describe('the recap offer and the opt-in (D228 item 3)', () => {
   });
   test('the card receives the unit and no phase label under suppress', () => {
     expect(SHARE).toContain('        bodyWeightUnits,\n');
-    expect(SHARE).toContain("weekLabel: suppress ? '' : (displayWeekLabel(o.weekLabel, trainingPhase, o.goalPhase) || ''),");
+    // RE-POINTED (founder ruling, 26 Dec 2026): the card names the block's week, as the decision does.
+    expect(SHARE).toContain("weekLabel: suppress ? '' : decisionWeekLine(displayWeekLabel(o.weekLabel, trainingPhase, o.goalPhase), o.blockWeek),");
   });
 });
