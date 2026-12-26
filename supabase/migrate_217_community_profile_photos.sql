@@ -61,7 +61,7 @@
 -- Old app builds:   ignore the new field.
 -- RLS:              community_profiles is unchanged (on, no policy, no grant).
 -- Applied locally:  not applicable (no table on the phone).
--- Applied remotely: NO
+-- Applied remotely: YES, 2026-12-26 (founder: "Apply to production").
 -- Depends on:       160, 165, 174, 180, 191, 209, and Supabase Storage.
 -- Safe to re-run:   YES (IF NOT EXISTS, ON CONFLICT, CREATE OR REPLACE, and
 --                   DROP POLICY IF EXISTS before each CREATE POLICY).

@@ -11,7 +11,7 @@
 --                   change. No backfill, RLS, policy, grant or trigger change.
 -- Applied locally:  the phone's counterpart is the last SCHEMA_MIGRATIONS
 --                   entry in src/lib/database.js.
--- Applied remotely: NOT APPLIED.
+-- Applied remotely: YES, 2026-12-26 (founder: "Apply to production").
 -- Depends on:       migrate_208_food_ref_source.sql.
 -- Safe to re-run:   YES (ADD COLUMN IF NOT EXISTS; CREATE OR REPLACE).
 -- Old builds:       do not send the key; the stored place is kept (COALESCE).

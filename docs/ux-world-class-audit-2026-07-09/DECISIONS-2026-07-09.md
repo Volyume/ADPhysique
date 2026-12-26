@@ -13765,3 +13765,12 @@ Open: taking recovery early on one of the founder's authored plans can leave tha
 1. The two chip rows are removed from the picker. The app's existing filter pattern (the Community people list) is used as it is: a bare filter glyph in the header, filled when a filter is applied, opening a Filters page with a heading and wrapped chips for Muscle and for Equipment, then Clear all and Show results.
 2. What is applied shows above the list as chips, each taking its own filter off. "Your equipment" is one of them when it applies, and is the first Equipment choice on the page.
 3. Swap mode is unchanged: search and select, no filter glyph.
+
+## D334
+26 Dec 2026. Server side made ready for the next build (founder: "Apply to production", "Redeploy account deletion function", "Privacy pages are on GitHub pages that's you").
+1. Migrations 216 (set counts on workout posts, own posts in the Everyone feed), 217 (profile photos) and 219 (food order) are applied to production. Each function, storage rule, column and the photo bucket was compared with the locally proved copy and matches.
+2. Migration 219 had never been run on the local database. It was run and proved there first: the place is stored, an older build's update keeps it, a new one changes it.
+3. Migration 218 (Community rules version 4) is held, by its own deploy order: on a server at version 4 a build still on version 3 is asked to update before it can connect or message. Apply it once the new build is in both stores. Production stays at 3, and the new build works against 3.
+4. The `delete-account` function is redeployed from main with sign-in checking on. It now removes a member's profile photo file.
+5. The hosted privacy pages lacked the profile photo wording the app's own policy carries. The four copies now match the app: the profile photo paragraph, set counts per exercise, automatic posts only after the switch is on, and leaving deletes the photo. Published to volyume.app.
+Open: the founder's review of the risk ratings in the two Community assessments (D325 item 4); migration 218 after release.

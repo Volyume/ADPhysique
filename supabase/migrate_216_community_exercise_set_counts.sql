@@ -23,7 +23,7 @@
 --                   file is refused once and sends the post again without counts.
 -- RLS:              not applicable (no table, column or policy).
 -- Applied locally:  not applicable (no table on the phone).
--- Applied remotely: NO
+-- Applied remotely: YES, 2026-12-26 (founder: "Apply to production").
 -- Depends on:       160, 178 (payload keys), 187 (community_create_post), 190.
 -- Safe to re-run:   YES (CREATE OR REPLACE and repeated grants; the check at the
 --                   end only reads).
