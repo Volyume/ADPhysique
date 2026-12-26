@@ -39,9 +39,8 @@ function addedLines(oldBody, newBody) {
 }
 
 describe('house shape', () => {
-  // 216 and 217 went to production on 2026-12-26. 218 waits for the build that
-  // carries rules version 4 to be in the stores, as its own header orders.
-  test.each([['216', M216, true], ['217', M217, true], ['218', M218, false]])('%s: header, applied state, additive', (n, sql, applied) => {
+  // 216, 217 and 218 went to production on 2026-12-26.
+  test.each([['216', M216, true], ['217', M217, true], ['218', M218, true]])('%s: header, applied state, additive', (n, sql, applied) => {
     const header = sql.slice(0, sql.indexOf('-- ─── Part 1'));
     const state = applied ? 'Applied remotely: YES, 2026-12-26' : 'Applied remotely: NO';
     for (const field of ['Purpose:', 'Applied locally:', state, 'Safe to re-run:', 'Rollback:', 'Transaction:', 'Depends on:']) {

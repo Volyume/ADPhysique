@@ -13,8 +13,7 @@
 --                   is asked to update the app before it can connect or message.
 -- RLS:              unchanged. The function stays closed to anon and authenticated.
 -- Applied locally:  not applicable (no table on the phone).
--- Applied remotely: NO. Held on 2026-12-26 by its own deploy order: apply once the
---                   build carrying rules version 4 is in both stores.
+-- Applied remotely: YES, 2026-12-26 (founder: no real users yet, so nothing to wait for).
 -- Depends on:       161, 175.
 -- Safe to re-run:   YES (CREATE OR REPLACE). Run 218 again after any re-run of 175.
 -- Rollback:         run part 2 of migrate_175 again (returns 3).
