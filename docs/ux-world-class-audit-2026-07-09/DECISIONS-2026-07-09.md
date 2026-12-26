@@ -13780,3 +13780,10 @@ Open: the founder's review of the risk ratings in the two Community assessments 
 1. Nobody is asked to accept the Community rules a second time. The rules are accepted once, on joining. The version number stays at 3, the one every member has accepted, in the app and on the server (migration 220, applied, undoes 218). Do not raise it for a wording change.
 2. The rules screen no longer says a change is a new version to accept before carrying on. It reads "Community rules, updated 25 December 2026." and "If these rules change, the new text is shown here."
 3. Replaces the re-acceptance promise of versions 2 to 4, and D334 item 3.
+
+## D336
+26 Dec 2026. Nobody has to confirm their email, ever (founder: "I also do not want people to have to verify email, ever not just on sign up. You're adding friction making them do that before the community works").
+1. A Community post no longer waits for a confirmed email. The check before posting is removed.
+2. The "Confirm your email" row in Settings, Account is removed, with the module behind both (`src/lib/accountProof.js`).
+3. The server never required it: no Community function reads whether an email is confirmed.
+4. Replaces the 24 Dec arrangement, which kept a confirmed email as the one condition for posting.
