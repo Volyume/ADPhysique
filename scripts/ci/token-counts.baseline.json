@@ -4,9 +4,9 @@
   "sweep.container-border": 93,
   "sweep.disabled-no-reason": 18,
   "sweep.kit-inset-outside-kit": 0,
-  "sweep.literal-icon-size": 93,
+  "sweep.literal-icon-size": 92,
   "sweep.local-button-style": 64,
-  "sweep.non-role-type": 288,
+  "sweep.non-role-type": 285,
   "sweep.off-token-colour": 37,
   "sweep.off-token-radius": 5,
   "sweep.off-token-spacing": 21,
@@ -19,6 +19,6 @@
   "usage.colorsWarning": 18,
   "usage.durationLiterals": 14,
   "usage.retiredColourKeys": 12,
-  "usage.textMuted": 768,
+  "usage.textMuted": 762,
   "usage.warningBg": 3
 }

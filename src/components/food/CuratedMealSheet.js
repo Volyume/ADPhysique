@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import Text from '../Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, fontWeight, spacing, type, fontFamily } from '../../styles/theme';
+import { redesignTokens } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import BottomSheet from '../BottomSheet';
-import SectionLabel from '../SectionLabel';
+import SectionHeader from '../SectionHeader';
+import Card from '../Card';
+import { NavGroup } from '../NavRow';
+import DisplayFigure from '../DisplayFigure';
+import Icon from '../Icon';
+import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 import Button from '../Button';
 import MethodSteps from './MethodSteps';
 import Stepper from '../Stepper';
 import Type from '../Type';
 import { getMealMethod } from '../../lib/food/mealMethods';
-import { energyUnitLabel, joinDot, formatEnergy } from '../../lib/format';
+import { energyUnitLabel, joinDot, formatEnergy, spokenEnergy } from '../../lib/format';
 import { CURATED_MEALS, mealItems } from '../../lib/food/curatedMeals';
 import { portionWords, scaleCuratedItems } from '../../lib/food/mealSuggest';
 import { getMealAdditions, filterAdditionsForProfile, ADDITIONS_INTRO, ADDITIONS_FOOTNOTE } from '../../lib/food/mealAdditions';
@@ -19,6 +22,8 @@ import useAppStore from '../../store/useAppStore';
 import { formatGrams } from '../../lib/displayFormat';
 import useHideNumbers from '../../hooks/useHideNumbers';
 import { shown } from '../../lib/hideNumbers';
+
+const S = redesignTokens.space;
 
 /**
  * CuratedMealSheet, "visit" a suggested curated meal before logging it
@@ -52,9 +57,8 @@ import { shown } from '../../lib/hideNumbers';
 export default function CuratedMealSheet({
   visible, meal, logging = false, energyUnit = 'kcal', mealLabel = 'diary', onLog, onSave, saving = false, onClose,
 }) {
-  // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const stacked = useStackAtLargeText();
   // Resolve the meal's component items from its id (the ranked suggestion only
   // carries macros, not the item list). Additions fall back to a safe generic
   // set if the meal isn't explicitly authored.
@@ -88,6 +92,14 @@ export default function CuratedMealSheet({
   if (own) method = meal.steps?.length ? { steps: meal.steps } : null;
   else if (meal) method = getMealMethod(meal.id);
 
+  // Read at render: the panel hairline follows the theme.
+  const rule = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel };
+  const figures = macros ? [
+    { label: 'Protein', value: formatGrams(Math.round(macros.protein)) },
+    { label: 'Carbs', value: formatGrams(Math.round(macros.carbs)) },
+    { label: 'Fat', value: formatGrams(Math.round(macros.fat)) },
+  ] : [];
+
   const footer = meal ? (
     <View style={styles.footer}>
       <Button
@@ -96,18 +108,22 @@ export default function CuratedMealSheet({
         loading={logging}
         accessibilityLabel={`Add ${meal.name} to ${mealLabel}`}
       />
+      {/* Two equal halves under the primary (26 Dec 2026): sized to their words and pushed right, they read as leftovers. */}
       <View style={styles.actions}>
         {onSave ? (
-          <Button
-            title="Save to my recipes"
-            variant="secondary"
-            fullWidth={false}
-            onPress={onSave}
-            loading={saving}
-            accessibilityLabel={`Save ${meal.name} to my recipes`}
-          />
+          <View style={styles.actionCell}>
+            <Button
+              title="Save recipe"
+              variant="secondary"
+              onPress={onSave}
+              loading={saving}
+              accessibilityLabel={`Save ${meal.name} to my recipes`}
+            />
+          </View>
         ) : null}
-        <Button title="Close" variant="secondary" onPress={onClose} fullWidth={false} />
+        <View style={styles.actionCell}>
+          <Button title="Close" variant="secondary" onPress={onClose} />
+        </View>
       </View>
     </View>
   ) : null;
@@ -115,49 +131,71 @@ export default function CuratedMealSheet({
   return (
     <BottomSheet visible={visible} onClose={onClose} scroll footer={footer} accessibilityLabel="Meal details">
       {meal ? (
-        <>
-          <Text style={[styles.title, live.title]} accessibilityRole="header">{meal.name}</Text>
-          {macros ? (
-            <Text style={[styles.subtitle, live.subtitle]}>
-              {joinDot('Adds to your diary', sizeWords, ...shown(hidden, [`${formatEnergy(macros.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${formatGrams(Math.round(macros.protein))} protein`, `${formatGrams(Math.round(macros.carbs))} carbs`, `${formatGrams(Math.round(macros.fat))} fat`], []))}
-            </Text>
-          ) : null}
+        <View style={styles.body}>
+          <View style={styles.section}>
+            <View style={styles.titleBlock}>
+              <Type role="sheetTitle" accessibilityRole="header">{meal.name}</Type>
+              {macros ? <Type role="detail" tone="muted">{joinDot('Adds to your diary', sizeWords)}</Type> : null}
+            </View>
+            {macros ? shown(hidden, (
+              <Card accessible accessibilityLabel={[spokenEnergy(macros.kcal, energyUnit), ...figures.map((f) => `${f.value} ${f.label.toLowerCase()}`)].join(', ')}>
+                <View style={styles.energy}>
+                  <DisplayFigure role="bigCompact">{formatEnergy(macros.kcal, energyUnit)}</DisplayFigure>
+                  <Type role="label" tone="muted">{energyUnitLabel(energyUnit)}</Type>
+                </View>
+                <View style={styles.cells}>
+                  {figures.map((f) => (
+                    <View key={f.label} style={styles.cell}>
+                      <Type role="detail" tone="muted">{f.label}</Type>
+                      <Type role="valueSmall">{f.value}</Type>
+                    </View>
+                  ))}
+                </View>
+              </Card>
+            )) : null}
+          </View>
 
           {items.length ? (
             <View style={styles.section}>
-              <SectionLabel heading>{meal.kind === 'recipe' ? 'In this recipe' : 'In this meal'}</SectionLabel>
-              {items.map((it) => (
-                <View key={it.key ?? it.foodRef} style={styles.itemRow}>
-                  <Text style={[styles.itemName, live.itemName]}>{it.name}</Text>
-                  <Text style={[styles.itemMeta, live.itemMeta]}>
-                    {joinDot(it.fixed ? 'Quick add' : `${formatGrams(Math.round(it.quantityG))}`, shown(hidden, `${formatEnergy(it.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`))}
-                  </Text>
-                </View>
-              ))}
+              <SectionHeader title={meal.kind === 'recipe' ? 'In this recipe' : 'In this meal'} />
+              <NavGroup>
+                {items.map((it, i) => (
+                  <View key={it.key ?? it.foodRef} style={[styles.row, stacked && styles.rowStacked, i > 0 && rule]}>
+                    <Type role="body" style={styles.rowMain}>{it.name}</Type>
+                    <Type role="detail" tone="muted" style={!stacked && styles.rowFigure}>
+                      {joinDot(it.fixed ? 'Quick add' : `${formatGrams(Math.round(it.quantityG))}`, shown(hidden, `${formatEnergy(it.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`))}
+                    </Type>
+                  </View>
+                ))}
+              </NavGroup>
             </View>
           ) : null}
 
           {items.length ? (
-            <View style={styles.portions}>
-              <SectionLabel>Portions</SectionLabel>
-              <Stepper
-                value={factor}
-                onChange={setFactor}
-                min={0.5}
-                max={2}
-                step={0.25}
-                label="Portions"
-                valueLabel={`${factor} ${factor === 1 ? 'portion' : 'portions'}`}
-                decreaseLabel="Fewer portions"
-                increaseLabel="More portions"
-              />
-              {own ? null : <Type role="detail" tone="muted">{`Makes ${factor} ${factor === 1 ? 'portion' : 'portions'}`}</Type>}
-            </View>
+            <NavGroup>
+              <View style={[styles.row, stacked && styles.rowStacked]}>
+                <View style={!stacked && styles.rowMain}>
+                  <Type role="label">Portions</Type>
+                  {own ? null : <Type role="detail" tone="muted">{`Makes ${factor} ${factor === 1 ? 'portion' : 'portions'}`}</Type>}
+                </View>
+                <Stepper
+                  value={factor}
+                  onChange={setFactor}
+                  min={0.5}
+                  max={2}
+                  step={0.25}
+                  label="Portions"
+                  valueLabel={`${factor} ${factor === 1 ? 'portion' : 'portions'}`}
+                  decreaseLabel="Fewer portions"
+                  increaseLabel="More portions"
+                />
+              </View>
+            </NavGroup>
           ) : null}
 
           {method ? (
             <View style={styles.section}>
-              <SectionLabel heading>Method</SectionLabel>
+              <SectionHeader title="Method" />
               <MethodSteps steps={method.steps} minutes={method.minutes} batch={method.batch} />
             </View>
           ) : null}
@@ -168,63 +206,42 @@ export default function CuratedMealSheet({
           {additions.length ? (
             <View style={styles.section}>
               <View style={styles.addHead}>
-                <Ionicons name="leaf-outline" size={15} color={t.colors.primary} />
-                <SectionLabel heading>Optional extras</SectionLabel>
+                <Icon name="leaf" role="inline" color={t.colors.primary} />
+                <SectionHeader title="Optional extras" style={styles.addTitle} />
               </View>
-              <Text style={[styles.intro, live.intro]}>{ADDITIONS_INTRO}</Text>
-              {additions.map((a) => (
-                <View key={a.name} style={[styles.addRow, live.addRow]}>
-                  <Text style={[styles.addName, live.addName]}>{a.name}</Text>
-                  <Text style={[styles.addWhy, live.addWhy]}>{a.why}</Text>
-                </View>
-              ))}
-              <Text style={[styles.footnote, live.footnote]}>{ADDITIONS_FOOTNOTE}</Text>
+              <Type role="detail" tone="muted">{ADDITIONS_INTRO}</Type>
+              <NavGroup>
+                {additions.map((a, i) => (
+                  <View key={a.name} style={[styles.addRow, i > 0 && rule]}>
+                    <Type role="label">{a.name}</Type>
+                    <Type role="detail" tone="muted">{a.why}</Type>
+                  </View>
+                ))}
+              </NavGroup>
+              <Type role="detail" tone="muted">{ADDITIONS_FOOTNOTE}</Type>
             </View>
           ) : null}
-        </>
+        </View>
       ) : null}
     </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: fontSize.lg, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textPrimary },
-  subtitle: { fontSize: fontSize.sm, color: colors.textMuted, marginTop: -spacing.xs },
-  section: { gap: spacing.xs, paddingTop: spacing.sm },
-  itemRow: {
-    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  itemName: { flexGrow: 1, flexShrink: 1, flexBasis: '55%', fontSize: fontSize.md, color: colors.textPrimary },
-  itemMeta: { fontSize: fontSize.sm, color: colors.textMuted },
-  portions: { gap: spacing.sm, alignItems: 'flex-start', paddingTop: spacing.sm },
-  addHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  intro: { fontSize: fontSize.sm, color: colors.textSecondary, lineHeight: fontSize.sm + 5, marginBottom: spacing.xs },
-  addRow: {
-    paddingVertical: spacing.xs,
-    borderTopWidth: 1, borderTopColor: colors.borderSubtle,
-  },
-  addName: { fontSize: fontSize.md, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold, color: colors.textPrimary },
-  addWhy: { fontSize: fontSize.sm, color: colors.textSecondary, marginTop: spacing.hair },
-  footnote: { ...type.caption, color: colors.textMuted, marginTop: spacing.sm },
-  footer: { gap: spacing.sm },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: spacing.sm },
+  body: { gap: S.sectionGap },
+  section: { gap: S.headingGap },
+  titleBlock: { gap: S.xs },
+  energy: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: S.xs },
+  cells: { flexDirection: 'row', gap: S.md, marginTop: S.snug },
+  cell: { flex: 1, minWidth: 0 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.md, paddingVertical: S.md },
+  rowStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: S.xs },
+  rowMain: { flex: 1, minWidth: 0 },
+  rowFigure: { flexShrink: 0, textAlign: 'right' },
+  addHead: { flexDirection: 'row', alignItems: 'center', gap: S.xs },
+  addTitle: { flex: 1 },
+  addRow: { paddingVertical: S.md, gap: S.xxs },
+  footer: { gap: S.sm },
+  actions: { flexDirection: 'row', gap: S.sm },
+  actionCell: { flex: 1, minWidth: 0 },
 });
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BillingPeriodSelector.js's buildLiveStyles. section/itemRow/addHead/footer/
-// actions have no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    title: { color: t.colors.textPrimary },
-    subtitle: { color: t.colors.textMuted },
-    itemName: { color: t.colors.textPrimary },
-    itemMeta: { color: t.colors.textMuted },
-    intro: { color: t.colors.textSecondary },
-    addRow: { borderTopColor: t.colors.borderSubtle },
-    addName: { color: t.colors.textPrimary },
-    addWhy: { color: t.colors.textSecondary },
-    footnote: { color: t.colors.textMuted },
-  };
-}
