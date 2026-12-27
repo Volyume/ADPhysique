@@ -49,6 +49,8 @@ The full register is `docs/ux-world-class-audit-2026-07-09/DECISIONS-2026-07-09.
 
 ## 1. IN FLIGHT
 
+**Landing page volyume.app/get rebuilt (founder order 2026-12-27).** New page in the advert's look with real app screens: plan, 900+ demonstrations, logging and the recommended weight, nutrition, progress, weekly coaching, completely free. The old "AI can guess" copy is gone. Files in `public/get/`. Device check 513 open.
+
 **COACH'S WORDS PLACE (owner 25 Dec 2026) - IN THE WORKING TREE, NOT COMMITTED.** The place is held only while the text is awaited, then closes to its height (`components/CoachWords.js`); device check 411.
 
 **NIGHT PASS, 23 DEC 2026 - ON MAIN; VERSION 4.6.0 BUMPED (iOS build 17, Android 3364, empty What's new). NO BUILD STARTED.** Community with a joined account (comment, group chat, direct message, Write a post and Edit profile boxes above the keyboard; disabled controls dim; avatar badge off the glyph; toast clear of the box), weekly check-in (a submitted check-in leaves with no warning; steps open at the top; tests only), force-stop mid-workout three times (nothing lost), chip rows checked on a dozen screens. Evidence `docs/ux-review.md` 3.10, founder items 31 to 34, checklist 170 to 176. Founder-side: give the go for a build when ready. Not checked: iPhone, a real phone, screen readers.

@@ -3,188 +3,204 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Get Volyume</title>
+<title>Volyume: training, nutrition and coaching, completely free</title>
 <link rel="canonical" href="https://volyume.app/get/">
 <link rel="icon" type="image/png" href="/favicon.png">
-<meta name="theme-color" content="#0D0D0D">
-<meta name="description" content="A chatbot has to make an answer from what it has. Volyume already has the training, nutrition, recovery and progress you have actually logged, so its coaching starts from what you really did.">
+<meta name="theme-color" content="#0B0B0A">
+<meta name="description" content="A training plan built around you, 900+ exercise demonstrations, food logging and weekly coaching that tells you what to change and why. Completely free.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Volyume: know what to do next">
-<meta property="og:description" content="AI can guess. Volyume doesn't have to. It already has the training, nutrition, recovery and progress you have actually logged.">
+<meta property="og:title" content="This year, have a plan.">
+<meta property="og:description" content="Training, nutrition and coaching in one app. Completely free. No subscriptions, no adverts, no paywalls.">
 <meta property="og:url" content="https://volyume.app/get/">
-<meta property="og:image" content="https://volyume.app/volyume-v.png">
+<meta property="og:image" content="https://volyume.app/get/a/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/get/a/display.woff" as="font" type="font/woff" crossorigin>
 <style>
-  :root{
-    --bg:#0D0D0D; --surface:#191917; --surface2:#222220; --borderSubtle:#2E2E2C;
-    --amber:#F5A623; --amberFill:#E08C0B;
-    --text:#FFFFFF; --textSecondary:#9E9E9E;
-    --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
-  }
-  *{box-sizing:border-box;margin:0;padding:0;}
-  html{color-scheme:dark;-webkit-text-size-adjust:100%;}
-  body{background:var(--bg);color:var(--text);font-family:var(--font);
-    -webkit-font-smoothing:antialiased;display:flex;justify-content:center;overflow-x:hidden;}
-  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
-    background:radial-gradient(120% 40% at 50% -6%, rgba(245,166,35,0.18) 0%, rgba(245,166,35,0.04) 44%, transparent 74%);}
+@font-face{font-family:Display;src:url(/get/a/display.woff) format("woff");font-weight:800;font-display:swap}
+@font-face{font-family:Text;src:url(/get/a/text.woff) format("woff");font-weight:500;font-display:swap}
+:root{--bg:#0B0B0A;--ink:#F2EDE3;--soft:#ACA699;--amber:#F5A623;--cream:#F1E8DA;--line:#2C2B27;--pad:clamp(22px,6vw,72px)}
+*{box-sizing:border-box;margin:0;padding:0}
+html{color-scheme:dark;-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font:500 clamp(17px,1.35vw,20px)/1.5 Text,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,.big{font-family:Display,system-ui,sans-serif;font-weight:800;letter-spacing:-.04em;word-spacing:.05em;line-height:.98;text-wrap:balance}
+h1{font-size:clamp(56px,16.6vw,112px)}
+h2{font-size:clamp(46px,12.5vw,92px)}
+em{font-style:normal;color:var(--amber)}
+p{color:var(--soft);max-width:34em;text-wrap:pretty}
+h1+p,h2+p{margin-top:20px}
+section{position:relative;padding:clamp(72px,12vw,150px) var(--pad)}
+.wrap{max-width:1180px;margin:0 auto}
+.two{display:grid;gap:clamp(44px,7vw,96px);align-items:center}
+@media(min-width:900px){.two{grid-template-columns:1.1fr .9fr}.two.flip>:first-child{order:2}}
 
-  /* Tight above the first CTA, roomier below it. The gap is the single
-     biggest lever on how far a high-intent visitor has to scroll. */
-  .page{position:relative;z-index:1;width:100%;max-width:430px;
-    display:flex;flex-direction:column;gap:12px;
-    padding:calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 28px);}
+.logo{display:block;width:172px;height:auto}
+.hero{padding-top:calc(env(safe-area-inset-top) + 24px);padding-bottom:clamp(40px,6vw,90px)}
+.hero .copy{margin-top:clamp(40px,8vw,76px)}
+.free{margin-top:16px;color:var(--ink)}
+.glow::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 46% at 72% 62%,rgba(245,166,35,.17),transparent 72%)}
+.glow>*{position:relative}
 
-  .mark{height:21px;width:auto;align-self:flex-start;}
+.cta{display:flex;gap:clamp(8px,2.4vw,12px);margin-top:28px}
+.cta a{display:block;transition:transform .15s}.cta a:active{transform:scale(.98)}.cta img{display:block;height:clamp(44px,12.8vw,64px);width:auto}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:60px;padding:10px 12px;border-radius:16px;background:var(--cream);color:#12110F;text-decoration:none;font:800 17px/1.1 Display,system-ui,sans-serif;letter-spacing:-.02em;white-space:nowrap;transition:transform .15s,background .15s}
+.btn:hover{background:#fff}.btn:active{transform:scale(.98)}
+a:focus-visible{outline:3px solid var(--amber);outline-offset:4px;border-radius:16px}
 
-  .eyebrow{font-family:var(--mono);font-size:clamp(9.5px,2.5vw,11px);
-    letter-spacing:0.14em;text-transform:uppercase;color:var(--amber);margin-bottom:9px;}
-  h1{font-size:clamp(24px,6.6vw,30px);line-height:1.1;letter-spacing:-0.025em;font-weight:800;}
-  h1 .hl{color:var(--amber);}
-  .sub b{color:var(--text);font-weight:600;}
-  .sub{margin-top:11px;font-size:clamp(14.5px,3.9vw,16px);line-height:1.45;color:var(--textSecondary);}
+.phone{position:relative;width:min(76vw,330px);aspect-ratio:1080/2400;margin:0 auto;border-radius:44px;background:#191917;box-shadow:0 0 0 7px #171614,0 0 0 8.5px #7A5A2A,-3px 0 0 8.5px #C28A35,0 50px 90px -20px #000}
+.phone>img{display:block;width:100%;height:100%;border-radius:44px;object-fit:cover}
+.dim>img{filter:brightness(.55)}
+.lift{position:absolute;overflow:hidden;border-radius:14px;box-shadow:0 0 0 1.5px var(--amber),0 18px 44px #000;transform:scale(1.13)}
+.lift img{position:absolute;height:auto;max-width:none}
+.tilt{transform:perspective(1500px) rotateY(-13deg) rotateX(4deg) rotate(1.5deg)}
+.pair{position:relative;width:100%;max-width:470px;margin:0 auto;padding-bottom:36px}
+.pair .phone{width:min(55vw,268px);border-radius:36px;margin:0}.pair .phone>img{border-radius:36px}
+.pair .phone:last-child{position:absolute;right:0;top:54px}
 
-  .deck{display:flex;justify-content:center;align-items:flex-start;}
-  .deck img{width:clamp(58px,16.2vw,73px);height:auto;border-radius:10px;
-    border:1px solid var(--borderSubtle);box-shadow:0 12px 26px rgba(0,0,0,0.55);background:var(--surface);}
-  .deck img:nth-child(1){transform:rotate(-7deg) translateY(7px);z-index:1;}
-  .deck img:nth-child(2){transform:rotate(-2.5deg);margin-left:-15px;z-index:2;}
-  .deck img:nth-child(3){transform:rotate(2.5deg);margin-left:-15px;z-index:3;}
-  .deck img:nth-child(4){transform:rotate(7deg) translateY(7px);margin-left:-15px;z-index:2;}
+.call{text-align:center;margin-top:44px}
+.call p{margin:0 auto;color:var(--ink)}
+.call .big{font-size:clamp(36px,9.6vw,54px);margin-top:8px;white-space:nowrap}
+.call .was{color:#8F897D}
+.arrow{display:inline-block;width:.72em;height:.5em;margin:0 .2em .08em}
 
-  /* Three reasons, above the fold. Deliberately one line each. */
-  .reasons{display:flex;flex-direction:column;gap:10px;}
-  .reason{border-left:2px solid var(--amber);padding-left:12px;}
-  .reason b{display:block;font-size:clamp(14px,3.8vw,15.5px);font-weight:700;letter-spacing:-0.01em;color:var(--text);}
-  .reason span{display:block;margin-top:2px;font-size:clamp(13px,3.5vw,14.5px);line-height:1.4;color:var(--textSecondary);}
+.wall{padding:0;overflow:hidden}
+.wall video{display:block;width:100%;height:clamp(480px,74vw,760px);object-fit:cover}
+.wall::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--bg),rgba(11,11,10,0) 20%,rgba(11,11,10,.22) 46%,rgba(11,11,10,.72) 66%,var(--bg) 96%)}
+.wall .copy{position:absolute;z-index:1;left:var(--pad);right:var(--pad);bottom:16px;text-align:center}
+.wall .big{font-size:clamp(128px,38vw,330px);line-height:.86;letter-spacing:-.06em}
+.wall h2{font-size:clamp(28px,7.6vw,58px);letter-spacing:-.03em}
+.wall p{margin:16px auto 0;color:var(--ink)}
 
+.lifts{display:grid;margin-top:40px;border-top:1px solid var(--line)}
+.lifts li{list-style:none;display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:18px 0;border-bottom:1px solid var(--line);color:var(--soft)}
+.lifts b{font:800 clamp(27px,7.4vw,40px)/1 Display,system-ui,sans-serif;letter-spacing:-.035em;word-spacing:.1em;color:var(--ink);white-space:nowrap}
+.lifts .on{color:var(--ink)}.lifts .on b{color:var(--amber)}
 
-  .offer{font-size:clamp(12.5px,3.3vw,13.5px);line-height:1.5;color:var(--textSecondary);}
-  .offer b{color:var(--amber);font-weight:700;}
-  .cta{display:flex;flex-direction:column;gap:9px;}
-  .btn{display:flex;align-items:center;justify-content:center;gap:11px;text-decoration:none;
-    border-radius:14px;padding:12px 16px;min-height:54px;}
-  .btn .lbl{display:flex;flex-direction:column;line-height:1.15;text-align:left;}
-  .btn .lbl .sm{white-space:nowrap;font-size:9.8px;letter-spacing:0.055em;text-transform:uppercase;opacity:0.72;}
-  .btn .lbl .lg{white-space:nowrap;font-size:16px;font-weight:700;letter-spacing:-0.01em;}
-  .btn--primary{background:var(--amberFill);color:#0D0D0D;box-shadow:0 8px 24px rgba(224,140,11,0.28);}
-  .btn--ghost{background:var(--surface2);color:var(--text);border:1px solid var(--borderSubtle);}
-  @media (min-width:380px){ .cta{flex-direction:row;} .cta .btn{flex:1;} }
+.rail{display:flex;gap:26px;margin:52px calc(var(--pad)*-1) 0;padding:10px var(--pad) 30px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:var(--pad);scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.rail figure{flex:0 0 min(66vw,262px);scroll-snap-align:start}
+.rail .phone{width:100%;border-radius:36px}.rail .phone>img{border-radius:36px}
+figcaption{margin-top:28px;font:800 24px/1.1 Display,system-ui,sans-serif;letter-spacing:-.03em}
+@media(min-width:1200px){.rail{justify-content:space-between;margin-inline:0;padding-inline:10px}}
 
-  /* Everything below is for the visitor who wants convincing. */
-  .more{margin-top:16px;padding-top:22px;border-top:1px solid var(--borderSubtle);}
-  .more h2{font-family:var(--mono);font-size:clamp(10.5px,2.8vw,12px);letter-spacing:0.12em;
-    text-transform:uppercase;color:var(--amber);font-weight:600;margin-bottom:12px;}
-  .more h3{font-size:clamp(16px,4.3vw,18px);line-height:1.25;letter-spacing:-0.02em;
-    font-weight:800;margin:22px 0 9px;}
-  .more p{font-size:clamp(13.5px,3.7vw,15px);line-height:1.5;color:var(--textSecondary);}
-  .more p + p{margin-top:10px;}
-  .more p b{color:var(--text);font-weight:600;}
+.steps{margin-top:38px;border-top:1px solid var(--line)}
+.steps div{padding:20px 0;border-bottom:1px solid var(--line)}
+.steps dt{color:var(--soft)}
+.steps dd{margin-top:5px;font:800 clamp(23px,6.1vw,31px)/1.14 Display,system-ui,sans-serif;letter-spacing:-.03em;text-wrap:balance}
+.steps dd+dd{font:inherit;letter-spacing:0;color:var(--soft);text-wrap:pretty}
 
-  .trust{list-style:none;display:flex;flex-direction:column;gap:13px;margin-top:14px;}
-  .trust li{border-left:2px solid var(--amber);padding-left:12px;}
-  .trust b{display:block;font-size:clamp(14px,3.8vw,15.5px);font-weight:700;color:var(--text);letter-spacing:-0.01em;}
-  .trust span{display:block;margin-top:2px;font-size:clamp(13px,3.5vw,14.5px);line-height:1.4;color:var(--textSecondary);}
+.end{text-align:center}
+.end .logo{margin:0 auto 34px;width:210px}
+.end .big{font-size:clamp(56px,16.4vw,178px);line-height:.88}
+.end p{margin-inline:auto}.end .cta{justify-content:center}
+.end h2{font-size:clamp(34px,9vw,56px);margin-top:clamp(64px,10vw,110px)}
+footer{padding:34px var(--pad) calc(env(safe-area-inset-bottom) + 100px);border-top:1px solid var(--line);font-size:14px;color:var(--soft);text-align:center}
+footer p{margin:0 auto 12px}footer a{color:var(--ink);display:inline-block;padding:8px 10px;text-underline-offset:3px}
 
-  .who{display:grid;grid-template-columns:1fr;gap:10px;margin-top:22px;}
-  @media (min-width:400px){ .who{grid-template-columns:1fr 1fr;} }
-  .who div{background:var(--surface);border:1px solid var(--borderSubtle);border-radius:12px;padding:12px 13px;}
-  .who h4{font-family:var(--mono);font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;
-    color:var(--amber);font-weight:600;margin-bottom:5px;}
-  .who p{font-size:clamp(12.5px,3.3vw,13.5px);line-height:1.4;color:var(--textSecondary);}
-
-  .privacy{font-size:11px;line-height:1.45;color:#6F6F6F;text-align:center;}
-  .privacy a{color:#6F6F6F;}
-
-  /* Transform only. A fade from opacity 0 leaves the page blank until it
-     runs, which is a bad bet for a link opened in a slow in-app browser. */
-  @media (prefers-reduced-motion:no-preference){
-    .page > *{animation:rise .45s cubic-bezier(.22,.9,.3,1) both;}
-    .page > *:nth-child(2){animation-delay:.04s;}
-    .page > *:nth-child(3){animation-delay:.08s;}
-    @keyframes rise{from{transform:translateY(8px);}to{transform:none;}}
-  }
+.bar{position:fixed;z-index:5;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 14px);opacity:0;transform:translateY(90px);pointer-events:none;visibility:hidden;transition:transform .3s,opacity .3s,visibility .3s}
+.bar .btn{box-shadow:0 14px 44px #000}
+.bar.on{opacity:1;transform:none;pointer-events:auto;visibility:visible}
+@media(min-width:900px){.bar{display:none}}
+@media(prefers-reduced-motion:no-preference){@supports(animation-timeline:view()){
+  .rise{animation:rise linear both;animation-timeline:view();animation-range:entry 0% cover 34%}
+  @keyframes rise{from{transform:perspective(1500px) translateY(70px) rotateX(14deg) scale(.94)}to{transform:none}}
+}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<main class="page">
-
-  <img class="mark" src="/volyume-wordmark.png" alt="Volyume">
-
-  <div>
-    <p class="eyebrow">Not an AI fitness chatbot</p>
-    <h1>AI can guess. <span class="hl">Volyume doesn't have to.</span></h1>
-    <p class="sub">A chatbot has to make an answer from the information it has. <b>Volyume already has the training, nutrition, recovery and progress you have actually logged</b>, so its coaching starts from what you really did.</p>
-  </div>
-
-  <div class="deck">
-    <img src="/screenshots/02_know_what_to_do_today.jpg" alt="The Today screen showing the session to do" loading="lazy">
-    <img src="/screenshots/05_log_every_set.jpg" alt="Logging a set in the workout logger" loading="lazy">
-    <img src="/screenshots/06_meals_planned_to_your_targets.jpg" alt="Meals planned to your targets" loading="lazy">
-    <img src="/screenshots/03_plan_that_moves_with_you.jpg" alt="A training plan across the week" loading="lazy">
-  </div>
-
-  <div class="reasons">
-    <div class="reason"><b>It follows what actually happened.</b><span>Your workouts, food, progress and check-ins build the picture over time.</span></div>
-    <div class="reason"><b>It tells you what to do next.</b><span>Keep going when things are working. Adjust when there is a genuine reason.</span></div>
-    <div class="reason"><b>It doesn't invent a change.</b><span>If there is not enough yet to justify changing something, it tells you.</span></div>
-  </div>
-
-  <p class="offer"><b>Free. No card needed.</b> Your plan, food targets, progress and weekly coaching, all in one app.</p>
-
-  <div class="cta">
-    <a class="btn btn--primary" href="https://apps.apple.com/gb/app/volyume/id6777083702?ct=get&mt=8">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 1.4c0 1.1-.5 2.2-1.2 3-.8.9-2.2 1.6-3.3 1.5-.2-1.1.4-2.3 1.1-3 .9-.9 2.3-1.5 3.4-1.5zm4.1 15.7c-.6 1.3-.8 1.9-1.5 3-1 1.5-2.4 3.5-4.1 3.5-1.5 0-1.9-1-4-1-2.1 0-2.5 1-4 1-1.7 0-3.1-1.8-4.1-3.3C.1 15.9-.2 10.8 1.5 8c1.2-1.9 3.1-3 4.9-3 1.9 0 3 1 4.5 1 1.5 0 2.4-1 4.5-1 1.6 0 3.3.9 4.5 2.4-4 2.2-3.3 7.9.6 9.7z"/></svg>
-      <span class="lbl"><span class="sm">Download on the</span><span class="lg">App Store</span></span>
-    </a>
-    <a class="btn btn--ghost" href="https://play.google.com/store/apps/details?id=app.volyume&referrer=utm_source%3Dvolyume.app%26utm_medium%3Dwebsite%26utm_campaign%3Dget">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.6 1.8c-.3.3-.5.8-.5 1.4v17.6c0 .6.2 1.1.5 1.4l.1.1 9.9-9.9v-.2L3.7 1.7l-.1.1zm13.5 13.4l-3.3-3.3v-.2l3.3-3.3.1.1 3.9 2.2c1.1.6 1.1 1.7 0 2.3l-3.9 2.2h-.1zm-.2.2l-3.4-3.4-9.9 9.9c.4.4 1 .4 1.7.1l11.6-6.6zm0-6.8L5.3 2C4.6 1.6 4 1.7 3.6 2.1l9.9 9.9 3.4-3.4z"/></svg>
-      <span class="lbl"><span class="sm">Get it on</span><span class="lg">Google Play</span></span>
-    </a>
-  </div>
-
-  <section class="more">
-    <h2>Why Volyume works differently</h2>
-
-    <p>A general chatbot has to make its answer from the information available to it. If something important is missing, it can still give you an answer that sounds convincing, and it may answer differently if you word the question another way. That is not how Volyume decides what you should change.</p>
-    <p><b>Volyume already has the history you have been building as you train.</b></p>
-
-    <h3>You are already logging it</h3>
-    <p>So you never have to explain your training again. Volyume follows what actually happens over time: the sessions you complete, the exercises, sets, reps and weights, how your lifts are progressing, how your bodyweight is moving, what you have eaten and what you tell it about recovery.</p>
-    <p>At your weekly check-in it puts those together. If something genuinely needs changing, it tells you what and why. <b>If the right answer is to stay the course, it says that instead.</b></p>
-
-    <ul class="trust">
-      <li><b>Based on what you actually did.</b><span>Uses what you have logged rather than filling in missing history.</span></li>
-      <li><b>Consistent advice.</b><span>The same situation will not suddenly produce different coaching because you asked again.</span></li>
-      <li><b>It knows when not to change things.</b><span>Without enough to go on it can stay the course, instead of inventing a reason to adjust.</span></li>
-      <li><b>You are always in control.</b><span>It explains what it recommends, and its weekly suggestions only take effect when you apply them.</span></li>
-    </ul>
-
-    <div class="who">
-      <div>
-        <h4>New to training?</h4>
-        <p>Know what to do next, and let Volyume guide the journey.</p>
-      </div>
-      <div>
-        <h4>Experienced lifter?</h4>
-        <p>Bring training, food and progress together and know what actually needs changing.</p>
-      </div>
+<main>
+<section class="hero glow"><div class="wrap">
+  <img class="logo" src="/get/a/logo.webp" width="640" height="172" alt="Volyume">
+  <div class="two">
+  <div class="copy" id="get">
+    <h1>This year, have a <em>plan.</em></h1>
+    <p>Volyume builds your training plan, shows you how to do every exercise, tracks your food and coaches you each week. All in one app.</p>
+    <div class="cta">
+      <a href="https://apps.apple.com/gb/app/volyume/id6777083702?ct=get&amp;mt=8"><img src="/get/a/apple.svg" width="180" height="60" alt="Download on the App Store"></a>
+      <a href="https://play.google.com/store/apps/details?id=app.volyume&amp;referrer=utm_source%3Dvolyume.app%26utm_medium%3Dwebsite%26utm_campaign%3Dget"><img src="/get/a/google.webp" width="201" height="60" alt="Get it on Google Play"></a>
     </div>
-  </section>
-
-  <div class="cta">
-    <a class="btn btn--primary" href="https://apps.apple.com/gb/app/volyume/id6777083702?ct=get&mt=8">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 1.4c0 1.1-.5 2.2-1.2 3-.8.9-2.2 1.6-3.3 1.5-.2-1.1.4-2.3 1.1-3 .9-.9 2.3-1.5 3.4-1.5zm4.1 15.7c-.6 1.3-.8 1.9-1.5 3-1 1.5-2.4 3.5-4.1 3.5-1.5 0-1.9-1-4-1-2.1 0-2.5 1-4 1-1.7 0-3.1-1.8-4.1-3.3C.1 15.9-.2 10.8 1.5 8c1.2-1.9 3.1-3 4.9-3 1.9 0 3 1 4.5 1 1.5 0 2.4-1 4.5-1 1.6 0 3.3.9 4.5 2.4-4 2.2-3.3 7.9.6 9.7z"/></svg>
-      <span class="lbl"><span class="sm">Download on the</span><span class="lg">App Store</span></span>
-    </a>
-    <a class="btn btn--ghost" href="https://play.google.com/store/apps/details?id=app.volyume&referrer=utm_source%3Dvolyume.app%26utm_medium%3Dwebsite%26utm_campaign%3Dget">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.6 1.8c-.3.3-.5.8-.5 1.4v17.6c0 .6.2 1.1.5 1.4l.1.1 9.9-9.9v-.2L3.7 1.7l-.1.1zm13.5 13.4l-3.3-3.3v-.2l3.3-3.3.1.1 3.9 2.2c1.1.6 1.1 1.7 0 2.3l-3.9 2.2h-.1zm-.2.2l-3.4-3.4-9.9 9.9c.4.4 1 .4 1.7.1l11.6-6.6zm0-6.8L5.3 2C4.6 1.6 4 1.7 3.6 2.1l9.9 9.9 3.4-3.4z"/></svg>
-      <span class="lbl"><span class="sm">Get it on</span><span class="lg">Google Play</span></span>
-    </a>
+    <p class="free">Completely free. No subscriptions, no adverts, no paywalls.</p>
   </div>
+  <div>
+    <div class="phone tilt dim"><img src="/get/a/set.webp" width="620" height="1378" alt="Volyume logger: bench press, 82.5 kg for 10 last time, 85 kg today"><span class="lift" aria-hidden="true" style="left:5.83%;top:52.58%;width:88.33%;height:6.25%"><img src="/get/a/set.webp" alt="" style="width:113.21%;left:-6.60%;top:-841.33%"></span></div>
+    <div class="call"><p>Volyume recommends</p><div class="big"><span class="was">82.5 kg</span><svg class="arrow" viewBox="0 0 74 50" role="img" aria-label="to"><path d="M2 25H68M48 5l20 20-20 20" fill="none" stroke="#F5A623" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg><em>85 kg</em></div></div>
+  </div>
+  </div>
+</div></section>
 
-  <p class="privacy">Encrypted on your device and stored in the EU. No ads, and your data is never sold. <a href="/privacy/">Privacy</a> &middot; <a href="/support/">Support</a></p>
+<section><div class="wrap two flip">
+  <div><h2>A plan built around <em>you.</em></h2>
+  <p>Tell Volyume your goal, your experience and the kit you have. It builds the full plan: every workout, every exercise, every set.</p>
+  <p style="margin-top:14px">Then it explains why the plan looks the way it does.</p></div>
+  <div class="pair rise"><div class="phone "><img src="/get/a/plan.webp" width="620" height="1378" alt="A training plan with four workouts" loading=lazy></div><div class="phone "><img src="/get/a/why.webp" width="620" height="1378" alt="Why this plan, for you: the reasons behind the plan" loading=lazy></div></div>
+</div></section>
 
+<section class="wall">
+  <video src="/get/a/demos.mp4" poster="/get/a/demos.webp" autoplay muted loop playsinline preload="metadata" aria-label="Exercise demonstrations from the app playing side by side"></video>
+  <div class="copy"><div class="big">900<em>+</em></div><h2>exercise demonstrations</h2>
+  <p>Know exactly what to do, with the muscles you are working lit up as you watch.</p></div>
+</section>
+
+<section><div class="wrap two">
+  <div><h2>Every set.<br>Every <em>rep.</em></h2>
+  <p>Your last workout, today's weight and your warm-up are waiting when you open the exercise. Log the set and the rest timer starts.</p>
+  <ul class="lifts"><li>Last time, all 10 reps on every set<b>82.5 kg × 10</b></li><li class="on">Volyume recommends<b>85 kg</b></li><li>New record<b>85 kg × 8</b></li></ul></div>
+  <div class="rise"><div class="phone  dim"><img src="/get/a/next.webp" width="620" height="1378" alt="A set of 85 kg for 8 logged, with the rest timer running" loading=lazy><span class="lift" aria-hidden="true" style="left:2.59%;top:78.58%;width:94.81%;height:11.50%"><img src="/get/a/next.webp" alt="" style="width:105.47%;left:-2.73%;top:-683.33%"></span></div></div>
+</div></section>
+
+<section><div class="wrap two flip">
+  <div><h2>Nutrition made <em>simple.</em></h2>
+  <p>Scan the pack, add it, and your calories and macros update against targets set for you.</p>
+  <p style="margin-top:14px">Not sure what to eat? Volyume finds foods and meals that fit what you have left today.</p></div>
+  <div class="pair rise"><div class="phone "><img src="/get/a/macros.webp" width="620" height="1378" alt="Calories, protein, carbs and fat against the day&#39;s targets" loading=lazy></div><div class="phone "><img src="/get/a/fits.webp" width="620" height="1378" alt="Meals that fit what is left today" loading=lazy></div></div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>See your <em>progress.</em></h2>
+  <p>Strength, recovery, muscles worked and body weight, all from what you log.</p>
+  <div class="rail" tabindex="0" role="region" aria-label="Progress screens">
+    <figure><div class="phone "><img src="/get/a/lifts.webp" width="620" height="1378" alt="Progress: 28 of 28 exercises getting stronger" loading=lazy></div><figcaption>Strength</figcaption></figure>
+    <figure><div class="phone "><img src="/get/a/recovery.webp" width="620" height="1378" alt="Recovery shown muscle by muscle" loading=lazy></div><figcaption>Recovery</figcaption></figure>
+    <figure><div class="phone "><img src="/get/a/volume.webp" width="620" height="1378" alt="Body map of the sets each muscle has done" loading=lazy></div><figcaption>Muscles worked</figcaption></figure>
+    <figure><div class="phone "><img src="/get/a/weight.webp" width="620" height="1378" alt="Body weight trend over three months" loading=lazy></div><figcaption>Body weight</figcaption></figure>
+  </div>
+</div></section>
+
+<section class="glow"><div class="wrap two">
+  <div><h2>Coaching that adapts to <em>you.</em></h2>
+  <p>Every week Volyume reviews your training, food, weight and recovery, then tells you what to change and why.</p>
+  <dl class="steps">
+    <div><dt>What it saw</dt><dd>Poor recovery across three check-ins</dd></div>
+    <div><dt>What it recommends</dt><dd><em>A recovery week</em></dd><dd>134 sets down to 49. Same exercises, same weights.</dd></div>
+    <div><dt>Why</dt><dd>One lighter week now sets up stronger weeks after it</dd></div>
+    <div><dt>Your call</dt><dd>Apply it, or keep your plan as it is</dd></div>
+  </dl></div>
+  <div class="rise"><div class="phone  dim"><img src="/get/a/coach.webp" width="620" height="1378" alt="A weekly coaching decision with its reason" loading=lazy><span class="lift" aria-hidden="true" style="left:5.83%;top:39.17%;width:88.33%;height:13.42%"><img src="/get/a/coach.webp" alt="" style="width:113.21%;left:-6.60%;top:-291.93%"></span></div></div>
+</div></section>
+
+<section class="end glow"><div class="wrap">
+  <img class="logo" src="/get/a/logo.webp" width="640" height="172" alt="" loading="lazy">
+  <div class="big">Completely <em>free.</em></div>
+  <p style="margin-top:26px;color:var(--ink)">No subscriptions. No adverts. No paywalls.</p>
+  <h2>This year, have a <em>plan.</em></h2>
+  <div class="cta">
+      <a href="https://apps.apple.com/gb/app/volyume/id6777083702?ct=get&amp;mt=8"><img src="/get/a/apple.svg" width="180" height="60" alt="Download on the App Store"></a>
+      <a href="https://play.google.com/store/apps/details?id=app.volyume&amp;referrer=utm_source%3Dvolyume.app%26utm_medium%3Dwebsite%26utm_campaign%3Dget"><img src="/get/a/google.webp" width="201" height="60" alt="Get it on Google Play"></a>
+    </div>
+</div></section>
 </main>
+<footer><p>Encrypted on your device and stored in the EU. Your data is never sold. Screens show a demonstration account.</p>
+<a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/support/">Support</a></footer>
+<div class="bar" id="bar"><a class="btn" href="#get">Get Volyume free</a></div>
+<script>
+(function(){var b=document.getElementById('bar'),a=b.firstChild,u=navigator.userAgent,c=document.querySelectorAll('.cta'),l=c[0].children,s={};
+if(/iPhone|iPad|iPod/.test(u))a.href=l[0].href;else if(/Android/.test(u))a.href=l[1].href;
+if(!('IntersectionObserver'in window))return;
+var o=new IntersectionObserver(function(e){e.forEach(function(x){s[x.target.id]=x.isIntersecting});b.classList.toggle('on',!s.c0&&!s.c1)});
+c.forEach(function(x,i){x.id='c'+i;s['c'+i]=!i;o.observe(x)});
+if(matchMedia('(prefers-reduced-motion:reduce)').matches){var v=document.querySelector('video');v.removeAttribute('autoplay');v.pause()}})();
+</script>
 </body>
 </html>
