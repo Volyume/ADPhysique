@@ -33,3 +33,20 @@ export function squareLight(ms, index) {
   const into = at - Math.floor(at);
   return Math.min(1, into * 7, (1 - into) * 7);
 }
+
+/**
+ * Start or stop the turning picture (not arithmetic, and not run on the UI thread: it is here so it can be tested
+ * without drawing the screen). `started` is a ref, `{ current }`, of whether the picture is turning now.
+ *
+ * The picture does not play by itself, so there is nothing to stop until it has been started. Starting and stopping
+ * are answered later by the phone, and it refuses when the picture is not on the screen yet or has just left it
+ * (Sentry VOLYUME-3F, the 4.7.3 event: "Call to function 'ExpoImage.stopAnimating' has been rejected", three seconds
+ * after launch). That is not a fault, so the refusal ends here.
+ */
+export function setPictureTurning(view, moves, started) {
+  if (!view || moves === started.current) return;
+  started.current = moves;
+  try {
+    Promise.resolve(moves ? view.startAnimating?.() : view.stopAnimating?.()).catch(() => {});
+  } catch { /* the same refusal, given at once */ }
+}

@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import useTheme from '../../hooks/useTheme';
-import { CLOCK, phase } from '../../lib/welcomeOpening';
+import { CLOCK, phase, setPictureTurning } from '../../lib/welcomeOpening';
 
 // The Volyume V as a solid thing, turning slowly: one full turn as an animated picture with a clear background,
 // so it sits on either palette. The light under its point comes first, the V is uncovered upwards from it, and
@@ -34,18 +34,9 @@ export default function TurningMark({ size, still, paused, clock, ready }) {
     [still, begin],
   );
   const moves = turning && !paused && !still;
-  // The picture does not play by itself, so there is nothing to stop until it has been started. Starting and
-  // stopping are answered later by the phone, and it refuses when the picture is not on the screen yet or has just
-  // left it (Sentry VOLYUME-3F, the 4.7.3 event): that is not a fault, so the refusal ends here.
+  // Nothing is stopped that was never started, and a refusal from the phone is answered (Sentry VOLYUME-3F).
   const started = useRef(false);
-  useEffect(() => {
-    const view = picture.current;
-    if (!view || moves === started.current) return;
-    started.current = moves;
-    try {
-      Promise.resolve(moves ? view.startAnimating?.() : view.stopAnimating?.()).catch(() => {});
-    } catch { /* the same refusal, given at once */ }
-  }, [moves]);
+  useEffect(() => { setPictureTurning(picture.current, moves, started); }, [moves]);
 
   // A window that opens upwards from the V's point: it slides up while the picture inside it stays put.
   const point = size * POINT;
