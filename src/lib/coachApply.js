@@ -383,6 +383,13 @@ export function computeVolumeApply(plannedRows, volumeDelta, holdMuscles = null,
   return changes;
 }
 
+// The legacy multiplier's limits (D338). Week-1 volume under 2 sets is not a baseline to scale from; a block's own
+// climb from its starting volume to its peak is under 3 times; and 10 sets of one exercise in a workout is past any
+// plan Volyume writes (the planner's own cap is 4 for a compound and 3 for an isolation exercise).
+export const LEGACY_MIN_BASELINE_SETS = 2;
+export const LEGACY_MAX_FACTOR = 3;
+export const LEGACY_MAX_SERVED_SETS = 10;
+
 /**
  * FQ-4 (D96, founder ruling 2026-08-10): the pure allocator that carries the
  * week's PERSISTED per-muscle volume allocation into actual session set
@@ -457,8 +464,13 @@ export function computeWeeklySessionAllocation(exercises, weekPlannedByMuscle, b
     const m = ex?.primaryMuscle;
     const w = Number(week[m]);
     const b = Number(base[m]);
-    const factor = Number.isFinite(w) && Number.isFinite(b) && b > 0 && w > 0 ? w / b : 1;
-    out[id] = Math.max(1, Math.round(sets * factor));
+    // A ratio means something only against a real week-1 volume. A muscle planned at next to nothing in week 1 (front
+    // delts and adductors start at 0, and a good block can make that 1) once turned a later week's 8 into eight times
+    // every set: 32 sets of overhead press in one workout. Under LEGACY_MIN_BASELINE_SETS the plan's own sets stand;
+    // above it the climb is held to LEGACY_MAX_FACTOR and no exercise is served past LEGACY_MAX_SERVED_SETS (D338).
+    const ratio = Number.isFinite(w) && Number.isFinite(b) && b >= LEGACY_MIN_BASELINE_SETS && w > 0 ? w / b : 1;
+    const factor = Math.min(ratio, LEGACY_MAX_FACTOR);
+    out[id] = Math.min(Math.max(1, Math.round(sets * factor)), Math.max(sets, LEGACY_MAX_SERVED_SETS));
   }
   return out;
 }

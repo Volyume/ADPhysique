@@ -13803,3 +13803,11 @@ Founder's orders and approvals of 27 December, and the lead's rulings on the aud
 - **Barcode scanner** (founder: the best it can be): multi-lens camera, starting zoom, tap to focus, check digits, one barcode form on both platforms, both food databases asked together, an offline message. The Android picture-size patch is written and held until it has been compiled locally.
 - **Store review items:** public pages for deleting an account and for terms of use, privacy text corrected to the code, an unused Android permission blocked.
 - **Held out:** the uneven superset fix in the workout logger, until it has been run on a device.
+
+## D338 (2026-12-27, lead's ruling, a safety limit)
+
+Plans the old way (library and hand-built plans) scale each exercise's sets by the muscle's weekly target over its week 1 target. For a muscle whose week 1 target is next to nothing that ratio meant nothing and had no ceiling.
+
+1. Found by a two-block run on the real database: after one good block, a library plan served Barbell Overhead Press 4, 12, 20, 24, 32, 4 sets across weeks 1 to 6 and Dumbbell Shoulder Press 3, 9, 15, 18, 24, 3, because front delts started at 1 set and reached 8. Front delts and adductors are the two muscles that start at 0.
+2. Now: a week 1 target under 2 sets is not a baseline, so the plan's own sets stand; the climb is held to 3 times; no exercise is served more than 10 sets unless the plan itself asks for more. The same run now serves 4, 4, 4, 4, 4, 4 and 3, 3, 3, 3, 3, 3. Engine-built plans never used this path and are unchanged.
+3. Not fixed here, found by the same run and still open: what the block review promises for the next block is not what is served (engine-built plans keep last block's sets whatever the screen says; on library plans a muscle promised fewer sets can be served more; recommended exercise changes are never made). Whether older released builds served the inflated sets was not checked.

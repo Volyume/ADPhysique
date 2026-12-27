@@ -590,3 +590,4 @@ Steps 118 to 134 on the Android emulator, 2026-12-23 (detail in docs/ux-review.m
 509. Open a gym challenge link (volyume.app/c/CODE) with the app installed. Expect: the app opens normally, no challenge screen. Community shows no challenge or gym invite row.
 510. Sign-up sheet: the legal line links to Terms and to the Privacy Policy, both open. Settings shows no purchase, restore or subscription row anywhere.
 511. Edit a past workout and type 900 kg or 500 reps. Expect: "Check the weight" or "Check the reps", nothing saved. Exercise detail, Guide tab, tap a similar exercise from Today's stack: it opens.
+512. On a library plan with Overhead Press, finish a block with every set done, then start the next block (Adjust, then again with Run this plan again). Open each week's shoulder workout. Expect: Overhead Press and Dumbbell Shoulder Press show the plan's usual 3 or 4 sets every week, never more than 10 sets of any exercise.
