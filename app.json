@@ -9,7 +9,7 @@
       }
     },
     "scheme": "volyume",
-    "version": "4.7.1",
+    "version": "4.7.2",
     "runtimeVersion": {
       "policy": "fingerprint"
     },
@@ -30,7 +30,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "app.volyume",
-      "buildNumber": "19",
+      "buildNumber": "20",
       "requireFullScreen": true,
       "usesAppleSignIn": true,
       "entitlements": {
