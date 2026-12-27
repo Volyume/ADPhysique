@@ -218,18 +218,25 @@ function _hasMacros(row) {
  * Look up a product by barcode (EAN-13 / UPC-A / EAN-8).
  * Returns a food row or null. Rows that lack core macros are
  * filtered out so the waterfall can fall through to USDA.
+ * `onFailure` is called when no answer came (network, timeout, server error),
+ * which a null alone cannot tell apart from "not there".
  */
-export async function lookupBarcodeOff(ean) {
+export async function lookupBarcodeOff(ean, { onFailure } = {}) {
   if (!ean) return null;
   const url = `${OFF_BASE}/api/v2/product/${encodeURIComponent(ean)}.json`;
   try {
     const res = await _fetchWithTimeout(url, OFF_TIMEOUT_MS);
-    if (!res.ok) return null;
+    if (!res.ok) {
+      // 404 is the library's answer for a code it does not hold.
+      if (res.status !== 404) onFailure?.();
+      return null;
+    }
     const json = await res.json();
     if (json?.status !== 1 || !json.product) return null;
     const row = _toRow(json.product);
     return _hasMacros(row) ? row : null;
   } catch {
+    onFailure?.();
     return null;
   }
 }

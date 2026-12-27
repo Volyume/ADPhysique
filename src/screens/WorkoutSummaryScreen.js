@@ -45,6 +45,7 @@ import {
   getRoutineById, getWorkoutById, getOpenEdPatternFlag,
   getAllAdaptationEventsForUser, getSessionConstraintEffect,
 } from '../lib/database';
+import { readPosition, weekByWorkouts } from '../lib/blockWeek';
 import { leftOutByWorkout, shortSummary } from '../lib/shortOnTime';
 import { groupSessionExercises, uncreditedSessionSets, uncreditedSetNotes, sessionSummaryParams } from '../lib/sessionReport';
 import { isCalm, WELLBEING_KEY } from '../lib/wellbeing';
@@ -937,6 +938,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   const [blockStory, setBlockStory] = useState(null);
   // D2: the current mesocycle week, for the "Week N of M" programme-arc strip.
   const [mesoWeek, setMesoWeek] = useState(null);
+  // The week the strip names: the one their workouts are in (blockWeek.weekByWorkouts), as every other screen says it.
+  const [stripWeek, setStripWeek] = useState(null);
   useEffect(() => {
     if (readOnly || !user?.id) return;
     let cancelled = false;
@@ -944,6 +947,11 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
       try {
         const wk = await getCurrentMesocycleWeek(user.id);
         if (cancelled || !wk) return;
+        const { currentWeek, calendarWeek } = weekByWorkouts(
+          { currentWeek: wk.weekIndex, awaitingDecision: wk.awaitingDecision }, await readPosition(user.id), wk.mesocycleId,
+        );
+        if (cancelled) return;
+        setStripWeek({ weekIndex: currentWeek, isDeload: calendarWeek == null && wk.isDeload });
         setMesoWeek(wk);
         // FB-03 (D96): "Block finished. 6 weeks completed, including your
         // recovery week." used to fire on `weekIndex >= plannedWeeks &&
@@ -2276,9 +2284,9 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                 <Type role="labelStrong">{mesoWeek.mesoName}</Type>
               ) : null}
               <BlockShapeCard
-                weekIndex={mesoWeek.weekIndex}
+                weekIndex={stripWeek?.weekIndex ?? mesoWeek.weekIndex}
                 plannedWeeks={mesoWeek.plannedWeeks}
-                isDeload={mesoWeek.isDeload}
+                isDeload={stripWeek?.isDeload ?? mesoWeek.isDeload}
                 finished={!!mesoWeek.awaitingDecision}
                 keepBuilding={mesoWeek.keepBuilding}
                 compact

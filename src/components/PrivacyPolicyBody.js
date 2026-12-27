@@ -10,7 +10,7 @@ import SectionHeader from './SectionHeader';
 // page (F-027), which has to show the policy without leaving the sheet. The
 // words are exactly what PrivacyPolicyScreen held; only where they live moved.
 // The caller supplies the scroll area and the header.
-const LAST_UPDATED = '25 December 2026';
+const LAST_UPDATED = '27 December 2026';
 
 export default function PrivacyPolicyBody() {
   // CP-10 batch F (2026-07-11): live theme (src/hooks/useTheme.js). This
@@ -58,6 +58,10 @@ export default function PrivacyPolicyBody() {
           Your data is stored locally on your device and, if you create an account, synchronised to our
           secure cloud storage in Dublin, Ireland, inside the European Union. All data in transit is
           encrypted. Your sign-in details are kept in your phone's secure encrypted storage.
+        </Body>
+        <Body>
+          Supabase (EU region) runs that database, sign-in and storage. If you turn on notifications, Expo push
+          delivers them and receives your device's push token.
         </Body>
         <Body>
           Cloudflare is used for putting some of your coach's notes into sentences (Ask your coach, the note on a
@@ -246,36 +250,6 @@ export default function PrivacyPolicyBody() {
           We send them through Resend, which sends from Ireland and keeps its email records in the United States under the standard contract clauses. We keep your email address, your choice and
           when you made it, a log of the emails sent to you and any survey answers you give. All of it is
           deleted with your account.
-        </Body>
-      </Section>
-
-      {/* Gym challenges (docs/gym-challenge-2026-10-19/SPEC.md, migrate_201,
-          review round 1). Every sentence matches the build: opt-in and
-          adults only, what the score reads (never amounts or weight), the
-          gate, top-10 names to entrants only, the recorded draw, leaving,
-          the draw record kept for checking, deletion with the account. */}
-      <Section title="Gym challenges">
-        <Body>
-          A gym challenge is optional and runs at one gym for up to a month. You only take part if you join it
-          yourself, and only adults can join.
-        </Body>
-        <Body>
-          To score you, the challenge reads your training, your check-ins and Community posts, whether you
-          logged food, whether you weighed in, and whether calm mode is on or Volyume's safety check has paused
-          your calorie changes, so it never asks you to log food or weigh in at those times. It never reads what
-          you ate or what you weigh.
-        </Body>
-        <Body>
-          If you are in the top 10, the name you choose and your score are shown to the other people in that
-          challenge. Nobody else sees them. Winners are picked by a recorded computer draw. If you win, we use
-          your email address to tell you, and your name and county are published unless you object.
-        </Body>
-        <Body>
-          You can leave a challenge at any time. After you leave, your records are not read for it again and you
-          are taken off its board. We use this data with your explicit consent, which you give when you join.
-          Completing a challenge with a final score of 50 or more earns free for life. Deleting your account deletes all of it,
-          except the record of each prize draw, which is kept so the draw can be checked and no longer links to
-          you once your account is gone.
         </Body>
       </Section>
 

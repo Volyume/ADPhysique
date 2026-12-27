@@ -40,7 +40,10 @@ describe('C7 release-config laws', () => {
       'com.apple.developer.healthkit': true,
       'com.apple.developer.healthkit.background-delivery': true,
     });
-    const raw = JSON.stringify({ ...appJson, expo: { ...appJson.expo, ios } });
+    // blockedPermissions REMOVES a permission a library would merge in (expo-sensors declares ACTIVITY_RECOGNITION).
+    const { blockedPermissions, ...android } = appJson.expo.android;
+    expect(blockedPermissions).toContain('android.permission.ACTIVITY_RECOGNITION');
+    const raw = JSON.stringify({ ...appJson, expo: { ...appJson.expo, ios, android } });
     expect(raw).not.toMatch(/health_connect|healthkit|BODY_SENSORS|ACTIVITY_RECOGNITION/i);
   });
 

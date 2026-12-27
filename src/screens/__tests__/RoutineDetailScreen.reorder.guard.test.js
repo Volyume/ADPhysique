@@ -43,6 +43,14 @@ describe('RoutineDetailScreen exercise reorder (D32)', () => {
     expect(dragWindow).toContain('setExercises(previous);');
   });
 
+  test('a failed save says so, on the chevron path and the drag path', () => {
+    for (const fn of ['handleMoveExercise', 'handleReorderExercises']) {
+      const body = ROUTINE_DETAIL.match(new RegExp(`async function ${fn}\\([\\s\\S]*?\\n  \\}`))?.[0] ?? '';
+      expect(body).toContain('setExercises(previous);');
+      expect(body).toContain("toast.show('Could not save your changes. Please try again.', { variant: 'error' });");
+    }
+  });
+
   test('drag is additive: the chevron up/down buttons stay reachable and keep their accessibility labels', () => {
     expect(ROUTINE_DETAIL).toContain("onPress={() => handleMoveExercise(routineExercise.id, 'up')}");
     expect(ROUTINE_DETAIL).toContain("onPress={() => handleMoveExercise(routineExercise.id, 'down')}");

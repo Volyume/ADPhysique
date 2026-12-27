@@ -13787,3 +13787,19 @@ Open: the founder's review of the risk ratings in the two Community assessments 
 2. The "Confirm your email" row in Settings, Account is removed, with the module behind both (`src/lib/accountProof.js`).
 3. The server never required it: no Community function reads whether an email is confirmed.
 4. Replaces the 24 Dec arrangement, which kept a confirmed email as the one condition for posting.
+
+## D337 (27 December 2026): one landing of the pre-release fixes
+
+Founder's orders and approvals of 27 December, and the lead's rulings on the audit findings.
+
+- **No purchases anywhere.** The billing library and its code are removed and the Android billing permission is blocked. The store subscriptions are off sale. Founder: there are no subscribers and no route to pay.
+- **Calorie protection (founder approved "A").** No coach cut, saved suggestion, or same-goal recalculation takes a target under the estimate of what the person's lean mass needs, whether or not food is logged. Meal plans keep to the hard floors. No threshold and no set-up target changed. Starting targets under the estimate are a separate question, parked for a dietitian's view.
+- **One story on coaching screens.** A person is in the week of their next outstanding workout on every screen. The engine's hold on added sets still follows the dates.
+- **A workout in progress is never lost to a failed read.** The saved workout is kept, the read is retried, and Today says so if it still cannot be read.
+- **Undo of an added food removes only what is unchanged.** An entry edited since is kept.
+- **"Days you train" and "Other days"** on the calorie sheet (founder: reword). The app has no set training or rest days.
+- **Units.** Calorie set-up takes kg, lb, or stone and pounds. The Today weigh-in has the unit switch Body metrics has.
+- **Gym challenges are hidden for launch** (founder). The code stays behind one switch. "Free for life" is removed.
+- **Barcode scanner** (founder: the best it can be): multi-lens camera, starting zoom, tap to focus, check digits, one barcode form on both platforms, both food databases asked together, an offline message. The Android picture-size patch is written and held until it has been compiled locally.
+- **Store review items:** public pages for deleting an account and for terms of use, privacy text corrected to the code, an unused Android permission blocked.
+- **Held out:** the uneven superset fix in the workout logger, until it has been run on a device.

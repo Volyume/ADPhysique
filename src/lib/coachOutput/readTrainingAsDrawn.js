@@ -8,6 +8,7 @@ import { getCurrentMesocycleWeek, getNextMesocycleWeek } from '../database';
 import { resolveCheckinPlan, checkinWithheld } from '../checkinPlan';
 import { loadVolumeIncreaseHolds } from '../coachApplySafety';
 import { isApplied } from '../coachApply';
+import { readBlockWeek } from '../blockWeek';
 import { localWeekStartMs } from '../dayKey';
 import { logError } from '../errorLog';
 import { trainingAsDrawn, trainingWeekFacts } from './trainingAsDrawn';
@@ -29,7 +30,7 @@ export async function readTrainingAsDrawn(output, { userId, profile = null, auto
   let week = trainingWeekFacts(null, null);
   try {
     const cur = await getCurrentMesocycleWeek(userId);
-    week = trainingWeekFacts(cur, cur?.id ? await getNextMesocycleWeek(cur.id) : null);
+    week = trainingWeekFacts(cur, cur?.id ? await getNextMesocycleWeek(cur.id) : null, cur ? await readBlockWeek(userId) : null);
   } catch (e) {
     logError('readTrainingAsDrawn.week', e, { userId });
   }

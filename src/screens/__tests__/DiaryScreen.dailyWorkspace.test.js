@@ -242,6 +242,7 @@ const textOf = (tree) => collectText(tree.toJSON()).join('\n');
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockChangedSince.clear();
   mockGetFoodEntriesForDay.mockImplementation(() => Promise.resolve([]));
   mockGetSlotRecents.mockImplementation(() => Promise.resolve([]));
   mockGetNutritionTargets.mockResolvedValue(targets);
@@ -299,6 +300,7 @@ describe('D138 item 1: one-tap usual', () => {
 
   test('the log is announced with its portion and can be undone', async () => {
     withRecents();
+    mockChangedSince.set('entry-new', { id: 'entry-new', deleted_at: null }); // the added row, read back as written
     const tree = await mountDiary();
     await act(async () => { await byLabel(tree, 'Log Porridge oats, 60 grams')[0].props.onPress(); });
 
@@ -306,7 +308,21 @@ describe('D138 item 1: one-tap usual', () => {
     expect(message).toBe('Porridge oats logged, 60 g.');
     expect(options.variant).toBe('undo');
     await act(async () => { await options.action.onPress(); });
-    expect(mockDeleteFoodEntry).toHaveBeenCalledWith('entry-new', 'u1');
+    expect(mockDeleteFoodEntries).toHaveBeenCalledWith('u1', ['entry-new']);
+  });
+
+  test('the usual changed since it was logged is kept by its old Undo', async () => {
+    withRecents();
+    mockChangedSince.set('entry-new', { id: 'entry-new', deleted_at: null, quantity_g: 60 }); // as written
+    const tree = await mountDiary();
+    await act(async () => { await byLabel(tree, 'Log Porridge oats, 60 grams')[0].props.onPress(); });
+    const [, options] = mockToastShow.mock.calls.at(-1);
+    expect(options.key).toBe('diary-food:entry-new'); // so an edit in the Diary withdraws it
+    mockChangedSince.set('entry-new', { id: 'entry-new', deleted_at: null, quantity_g: 225 });
+    await act(async () => { await options.action.onPress(); });
+    expect(mockDeleteFoodEntries).not.toHaveBeenCalled();
+    expect(mockDeleteFoodEntry).not.toHaveBeenCalled();
+    expect(mockToastShow).toHaveBeenLastCalledWith('1 food you changed was kept.', { variant: 'info' });
   });
 
   test('a usual with no remembered portion opens the sheet instead of guessing one', async () => {
@@ -759,7 +775,7 @@ describe('D138 item 3, RE-ANCHORED 2026-09-22/23: meal builder, higher-calorie d
     expect(byLabel(tree, 'Open meal builder for this day or week')).toHaveLength(1);
     // byLabel already requires an onPress, which the CalorieBankSheet's own
     // identically-labelled wrapper does not carry: this is the entry point.
-    expect(byLabel(tree, 'Plan training days or a higher-calorie day')).toHaveLength(1);
+    expect(byLabel(tree, 'Plan the days you train or a higher-calorie day')).toHaveLength(1);
 
     // "Trends" moved into the ScreenHeader's right slot as a HeaderAction
     // (founder order 2026-09-22/23): its visible label, accessibility
@@ -795,13 +811,13 @@ describe('D138 item 3, RE-ANCHORED 2026-09-22/23: meal builder, higher-calorie d
     dayWith({ today: startedDay });
     mockGetNutritionTargets.mockResolvedValue({ ...targets, floorApplied: true });
     const floored = await mountDiary();
-    expect(byLabel(floored, 'Plan training days or a higher-calorie day')).toHaveLength(0);
+    expect(byLabel(floored, 'Plan the days you train or a higher-calorie day')).toHaveLength(0);
     // The meal-builder row is unaffected by the banking gate.
     expect(byLabel(floored, 'Open meal builder for this day or week')).toHaveLength(1);
 
     mockGetNutritionTargets.mockResolvedValue(targets);
     const available = await mountDiary();
-    expect(byLabel(available, 'Plan training days or a higher-calorie day')).toHaveLength(1);
+    expect(byLabel(available, 'Plan the days you train or a higher-calorie day')).toHaveLength(1);
   });
 });
 

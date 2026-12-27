@@ -58,6 +58,7 @@ import {
   getLatestCheckin,
   getMorningWeightsLast14Days,
   getNutritionTargets,
+  getUserBodyProfile,
   getOpenEdPatternFlag,
 } from '../lib/database';
 import { rollKeepBuilding } from '../lib/keepBuilding';
@@ -77,6 +78,7 @@ import { goalLockApplies } from '../lib/goalLockApplies';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { COACH_OFFERED_APPLY_KEY_FOR, readOfferedApplyKeys } from '../lib/home/unseenCoachChange';
 import { readTrainingAsDrawn } from '../lib/coachOutput/readTrainingAsDrawn';
+import { calorieChangeMade } from '../lib/coachOutput/caloriesAsDrawn';
 import {
   buildCoachHomeCopy, trainingVerdict, decisionVerdictLine, decisionNumbersLine, pastReviewLine, decisionAsDrawn, carriedCalorieChange, checkinDueLine, limitationsLine,
   COMMUNITY_TARGET, PROFILE_ROW_LABEL, PROFILE_ROW_SUB,
@@ -237,6 +239,8 @@ export default function YouScreen({ navigation }) {
   const [loadError, setLoadError] = useState(false);
   // What the decision screen's training card says of the latest decision, whether or not it has been opened.
   const [trainingDrawn, setTrainingDrawn] = useState(null);
+  // The calorie change its Apply makes, after the calorie floor.
+  const [caloriesDrawn, setCaloriesDrawn] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [askCoachVisible, setAskCoachVisible] = useState(false);
   const closeAskCoach = useCallback(() => setAskCoachVisible(false), []);
@@ -358,7 +362,17 @@ export default function YouScreen({ navigation }) {
           const training = await readTrainingAsDrawn(shown, {
             userId: user.id, profile: userProfile, autonomy: userProfile?.coachAutonomy ?? 'collaborative',
           });
+          const body = Number(shown?.adjustments?.calories?.change)
+            ? await Promise.resolve().then(() => getUserBodyProfile(user.id)).catch(() => null) : null;
           if (!alive) return;
+          setCaloriesDrawn(shown ? {
+            weekStart: shown.weekStart,
+            change: calorieChangeMade(shown, {
+              nutrition: targetsResult.status === 'fulfilled' ? targetsResult.value : null,
+              sex: body?.sex ?? userProfile?.sex ?? null, bodyweightKg: userProfile?.weightKg ?? null,
+              bodyFatPercent: userProfile?.bodyFatPct ?? null, bodyFatSource: userProfile?.bodyFatSource ?? null,
+            }),
+          } : null);
           setTrainingDrawn(training ? { weekStart: shown.weekStart, training } : null);
           setThisWeekDecision(split.thisWeek);
           setPastDecision(split.past);
@@ -417,6 +431,7 @@ export default function YouScreen({ navigation }) {
   const drawn = (decision) => decisionAsDrawn(decision, {
     autonomy: userProfile?.coachAutonomy ?? 'collaborative', offered: readOfferedApplyKeys(coachOfferedRaw, decision?.weekStart),
     live: trainingDrawn && trainingDrawn.weekStart === decision?.weekStart ? trainingDrawn.training : null,
+    calorieChange: caloriesDrawn && caloriesDrawn.weekStart === decision?.weekStart ? caloriesDrawn.change : null,
   });
   // Under 18 or a low BMI a calorie cut from an earlier review no longer stands (the target went back up), so neither line states it.
   const cutUndone = (decision) => !!deficitHeld

@@ -1618,6 +1618,8 @@ export default function PlansScreen({ navigation, route }) {
             {progress && progress.total > 0 ? <SegmentBar total={progress.total} done={progress.done} current={progress.current} /> : null}
             <RecoveryChoice choice={recoveryChoiceShown} onChanged={loadData} />
             {blockAdvice?.action === 'continue' && showPeakWeekNote ? <AttentionLine>{blockAdvice.body}</AttentionLine> : null}
+            {/* A lighter week the coach brought forward is named here as the weekly decision names it. */}
+            {!showPeakWeekNote && !coachingPaused && blockAdvice?.recoveryWeekLine ? <AttentionLine>{blockAdvice.recoveryWeekLine}</AttentionLine> : null}
             {/* Design round 2 (2026-12-19, V-010): the two starts live inside the programme panel they start from. */}
             {/* B-1 (F-18): once every required session this week is resolved there is no "next workout" to start, and
                 the button becomes the choice, as Today's week-complete hero does. One name, the same as Today's. */}

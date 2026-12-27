@@ -252,6 +252,63 @@ function withSetsArrays(list) {
   return changed ? out : list;
 }
 
+// The main key holds one session. While a saved session could not be read (or
+// another one is still waiting) a new session is written under its own key
+// beside it, so starting a workout never overwrites one not yet recovered.
+// The shared prefix keeps these keys out of preference sync.
+const HELD_WORKOUT_PREFIX = `${ACTIVE_WORKOUT_KEY}_held_`;
+let _liveSnapshotKey = null; // where the live session is being written
+let _mainSnapshotHeld = false; // the main key may hold an unrecovered session
+const SNAPSHOT_READ_RETRY_MS = [300, 1000];
+
+// The newest saved session of this user whose workout is still incomplete, or
+// null when there is proven to be none. THROWS when a read fails: "could not
+// read" is never "nothing saved", and nothing unread is ever deleted.
+async function _findSavedWorkout(userId, log) {
+  const keys = (await AsyncStorage.getAllKeys()) ?? [];
+  const found = [];
+  for (const key of [ACTIVE_WORKOUT_KEY, ...keys.filter((k) => k.startsWith(HELD_WORKOUT_PREFIX))]) {
+    const raw = await AsyncStorage.getItem(key);
+    if (!raw) continue;
+    let snap = null;
+    try {
+      snap = JSON.parse(raw);
+    } catch (_e) {
+      // A malformed snapshot can never be restored, so removing it is right,
+      // but it must not vanish silently: a truncated write here is the only
+      // trace we would get of a storage problem that also loses sessions.
+      log.logError('restoreActiveWorkout.snapshotMalformed', new Error('active workout snapshot did not parse'), { userId });
+    }
+    if (!snap?.workout?.id || snap.userId !== userId) {
+      await AsyncStorage.removeItem(key).catch(() => {});
+      continue;
+    }
+    found.push({ key, snap });
+  }
+  found.sort((a, b) => (b.snap.savedAt || 0) - (a.snap.savedAt || 0));
+  while (found.length) {
+    const { key, snap } = found[0];
+    // Validate against the DB: the row must still exist and be incomplete.
+    //
+    // ERROR IS NOT NOT-FOUND (adversarial audit 2026-08-26). This read used
+    // to be `catch (_) { row = null; }`, so a THROWN read was indistinguishable
+    // from a genuinely missing workout, and the very next branch deleted the
+    // recovery snapshot. That is permanent, silent loss of a session the user
+    // was in the middle of. It runs during launch bootstrap, where the
+    // SQLCipher database may not be open yet, so it throws to the caller,
+    // which retries and keeps the snapshot.
+    // eslint-disable-next-line global-require
+    const { getWorkoutById } = require('../lib/database');
+    const row = await getWorkoutById(snap.workout.id);
+    if (row && !row.isCompleted && !row.is_completed) {
+      return { key, snap, waiting: found.slice(1) };
+    }
+    await AsyncStorage.removeItem(key).catch(() => {});
+    found.shift();
+  }
+  return null;
+}
+
 // Fire-and-forget: called synchronously after each workout mutation. When
 // there's no active workout it clears the key so a finished/cancelled session
 // can't be resurrected. Tagged with the user id so restore only rehydrates
@@ -259,8 +316,13 @@ function withSetsArrays(list) {
 function _persistActiveWorkout(state) {
   try {
     if (!state?.activeWorkout) {
-      AsyncStorage.removeItem(ACTIVE_WORKOUT_KEY).catch(() => {});
+      const ended = _liveSnapshotKey ?? (_mainSnapshotHeld ? null : ACTIVE_WORKOUT_KEY);
+      _liveSnapshotKey = null;
+      if (ended) AsyncStorage.removeItem(ended).catch(() => {});
       return;
+    }
+    if (!_liveSnapshotKey) {
+      _liveSnapshotKey = _mainSnapshotHeld ? `${HELD_WORKOUT_PREFIX}${state.activeWorkout.id}` : ACTIVE_WORKOUT_KEY;
     }
     const snapshot = {
       userId: state.user?.id ?? null,
@@ -288,7 +350,7 @@ function _persistActiveWorkout(state) {
       restTimerDuration: state.restTimerDuration ?? null,
       savedAt: Date.now(),
     };
-    AsyncStorage.setItem(ACTIVE_WORKOUT_KEY, JSON.stringify(snapshot)).catch((e) => {
+    AsyncStorage.setItem(_liveSnapshotKey, JSON.stringify(snapshot)).catch((e) => {
       // Release-gate fix: this snapshot is the ONLY crash/kill recovery
       // mechanism for an in-progress workout (see the header comment on
       // ACTIVE_WORKOUT_KEY above). A write failure here (AsyncStorage full,
@@ -1795,6 +1857,10 @@ const useAppStore = create((rawSet, get, _api, set = profileGuardedSet(rawSet)) 
 
   // Active workout
   activeWorkout: null,
+  // A saved workout could not be read (Today offers a retry), or one is still
+  // waiting behind the live one (Today looks again once that one has ended).
+  savedWorkoutUnread: false,
+  savedWorkoutWaiting: false,
   workoutExercises: [],
   currentExerciseIndex: 0,
   workoutStartTime: null,
@@ -2154,6 +2220,7 @@ const useAppStore = create((rawSet, get, _api, set = profileGuardedSet(rawSet)) 
   startWorkout: (workout, initialExercises = []) => {
     // eslint-disable-next-line global-require
     try { require('../lib/errorLog').logInfo('workout.start', `id=${workout?.id} exercises=${initialExercises.length}`); } catch (_) {}
+    _liveSnapshotKey = null; // a new session picks its own key
     set({
       activeWorkout: workout,
       workoutExercises: withSetsArrays(initialExercises),
@@ -2191,56 +2258,38 @@ const useAppStore = create((rawSet, get, _api, set = profileGuardedSet(rawSet)) 
     const log = require('../lib/errorLog');
     try {
       if (!userId || get().activeWorkout) return false;
-      const raw = await AsyncStorage.getItem(ACTIVE_WORKOUT_KEY);
-      if (!raw) return false;
-      let snap = null;
-      let parseFailed = false;
-      try { snap = JSON.parse(raw); } catch (_e) { snap = null; parseFailed = true; }
-      if (parseFailed) {
-        // A malformed snapshot can never be restored, so removing it is right,
-        // but it must not vanish silently: a truncated write here is the only
-        // trace we would get of a storage problem that also loses sessions.
-        log.logError('restoreActiveWorkout.snapshotMalformed', new Error('active workout snapshot did not parse'), { userId });
-      }
-      if (!snap?.workout?.id || snap.userId !== userId) {
-        await AsyncStorage.removeItem(ACTIVE_WORKOUT_KEY).catch(() => {});
-        return false;
-      }
-      // Validate against the DB: the row must still exist and be incomplete.
-      //
-      // ERROR IS NOT NOT-FOUND (adversarial audit 2026-08-26). This read used
-      // to be `catch (_) { row = null; }`, so a THROWN read was indistinguishable
-      // from a genuinely missing workout, and the very next branch deleted the
-      // recovery snapshot. That is permanent, silent loss of a session the user
-      // was in the middle of. It is not hypothetical either: this runs during
-      // launch bootstrap, where the SQLCipher database may not be open yet, so
-      // a transient failure here is exactly the expected kind.
-      //
-      // Deleting is now reserved for a proven absence. An unreadable database
-      // leaves the snapshot untouched and simply declines to restore on THIS
-      // launch, so the next one can try again.
-      let row = null;
-      let readFailed = false;
-      try {
-        // eslint-disable-next-line global-require
-        const { getWorkoutById } = require('../lib/database');
-        row = await getWorkoutById(snap.workout.id);
-      } catch (e) {
-        readFailed = true;
-        log.logError('restoreActiveWorkout.readFailed', e, { userId });
-      }
-      if (readFailed) {
-        // UNKNOWN: keep the snapshot, restore nothing, retry next launch.
-        return false;
-      }
-      if (!row || row.isCompleted || row.is_completed) {
-        await AsyncStorage.removeItem(ACTIVE_WORKOUT_KEY).catch(() => {});
-        return false;
+      // Until it has been read, the main key is assumed to hold a session: a
+      // start made while this is still reading must not write over it.
+      _mainSnapshotHeld = true;
+      let saved = null;
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          saved = await _findSavedWorkout(userId, log);
+          break;
+        } catch (e) {
+          if (attempt >= SNAPSHOT_READ_RETRY_MS.length) {
+            // UNKNOWN: keep what is saved, restore nothing, say so.
+            log.logError('restoreActiveWorkout.readFailed', e, { userId });
+            set({ savedWorkoutUnread: true });
+            return false;
+          }
+          // Quiet retry: at launch the database may simply not be open yet.
+          await new Promise((done) => { setTimeout(done, SNAPSHOT_READ_RETRY_MS[attempt]); });
+        }
       }
       // Re-check after the awaits: the user may have started a fresh workout
-      // during the AsyncStorage + DB reads above. Don't clobber a live session
-      // with the restored one (the top-of-function check is now stale).
-      if (get().activeWorkout) return false;
+      // during the reads above. Don't clobber a live session with the restored
+      // one (the top-of-function check is now stale); look again once it ends.
+      if (get().activeWorkout) {
+        set({ savedWorkoutUnread: false, savedWorkoutWaiting: !!saved });
+        return false;
+      }
+      const waiting = saved?.waiting ?? [];
+      _mainSnapshotHeld = waiting.some((w) => w.key === ACTIVE_WORKOUT_KEY);
+      set({ savedWorkoutUnread: false, savedWorkoutWaiting: waiting.length > 0 });
+      if (!saved) return false;
+      const { snap } = saved;
+      _liveSnapshotKey = saved.key;
       const restoredRestEndsAt = boundedRestEndsAt(snap.restTimerEndsAt);
       set({
         activeWorkout: snap.workout,

@@ -20,7 +20,7 @@ import { NavRow, NavGroup } from '../components/NavRow';
 import { SegmentBar } from '../components/WorkoutMarks';
 import { safeDate, safeFormatDate } from '../lib/safeFormat';
 import { BLOCK_PLANNED_WEEKS } from '../lib/mesocycle';
-import { blockWeekFacts } from '../lib/blockWeek';
+import { blockWeekFacts, readPosition, weekByWorkouts } from '../lib/blockWeek';
 import SvgBarSparkline from '../components/SvgBarSparkline';
 import { useFocusEffect } from '@react-navigation/native';
 
@@ -149,6 +149,7 @@ export default function MesocycleBuilderScreen({ navigation, route }) {
 
       const startMs = new Date(active.startDate).getTime();
       const totalWeeks = blockWeekFacts(active).totalWeeks;
+      const position = await readPosition(user.id);
 
       // Per-week tonnage since start
       const tonnageBars = Array.from({ length: totalWeeks }, (_, wk) => {
@@ -158,7 +159,7 @@ export default function MesocycleBuilderScreen({ navigation, route }) {
           const at = s.createdAt ?? s.created_at ?? 0;
           return at >= wkStart && at < wkEnd;
         });
-        const currentWeek = getCurrentWeek(active);
+        const currentWeek = getCurrentWeek(active, position);
         // D107-2 and D218: per-hand sets count x2, assistance is excluded, and
         // a distance or duration set (metres or seconds in the weight column)
         // is not kilograms, each by the set's own exercise.
@@ -176,7 +177,7 @@ export default function MesocycleBuilderScreen({ navigation, route }) {
       const completed = workouts.filter(w => w.isCompleted ?? w.is_completed ?? false);
       const recovery = computeRecoveryEMAs(completed);
 
-      setActiveStats({ tonnageBars, recovery, active });
+      setActiveStats({ tonnageBars, recovery, active, position });
       return true;
     } catch (e) {
       logWarn('MesocycleBuilderScreen.loadActiveStats', e?.message);
@@ -196,9 +197,10 @@ export default function MesocycleBuilderScreen({ navigation, route }) {
   // behaviour (an overdue block still reads as its final week here rather
   // than "Week 8 of 6"); getBlockStatus's own unclamped currentWeek/status is
   // how overdue blocks are actually detected elsewhere (blockAdvisor).
-  function getCurrentWeek(mesocycle) {
+  // The week is the one the person's workouts are in (blockWeek.weekByWorkouts), as on every other screen.
+  function getCurrentWeek(mesocycle, position) {
     if (!mesocycle?.startDate) return 1;
-    const { currentWeek, totalWeeks } = blockWeekFacts(mesocycle);
+    const { currentWeek, totalWeeks } = weekByWorkouts(blockWeekFacts(mesocycle), position, mesocycle.id);
     return Math.min(Math.max(currentWeek, 1), totalWeeks);
   }
 
@@ -224,7 +226,7 @@ export default function MesocycleBuilderScreen({ navigation, route }) {
             {activeStats?.active ? (() => {
               // The approved Training blocks: eyebrow, name, week line, the segment bar, one action.
               const activeMeso = activeStats.active;
-              const currentWeek = getCurrentWeek(activeMeso);
+              const currentWeek = getCurrentWeek(activeMeso, activeStats.position);
               const totalWeeks = blockWeekFacts(activeMeso).totalWeeks;
               const finished = isBlockFinished(activeMeso);
               const isDeload = !finished && activeMeso.deloadWeek != null && currentWeek === activeMeso.deloadWeek;
@@ -281,7 +283,7 @@ export default function MesocycleBuilderScreen({ navigation, route }) {
 
             {/* The block's weekly load and recovery: plain sections, no card. */}
             {activeStats ? (
-              <ActiveMesoDashboard stats={activeStats} currentWeek={getCurrentWeek(activeStats.active)} />
+              <ActiveMesoDashboard stats={activeStats} currentWeek={getCurrentWeek(activeStats.active, activeStats.position)} />
             ) : null}
 
             {mesocycles.some(m => !(m.isActive === 1 || m.isActive === true)) ? (

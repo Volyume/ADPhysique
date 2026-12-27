@@ -36,6 +36,8 @@ jest.mock('../../../store/useAppStore', () => ({
   default: { getState: () => ({ user: mockUser }) },
 }));
 
+// Challenges are hidden for launch; this suite keeps the kept code pinned with the switch on.
+jest.mock('../enabled', () => ({ GYM_CHALLENGES_ENABLED: true }));
 const pending = require('../pending');
 
 beforeEach(() => {

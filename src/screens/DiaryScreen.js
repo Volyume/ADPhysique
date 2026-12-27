@@ -78,7 +78,7 @@ import {
   getFoodEntriesForDay, getRecentLoggedDays, deleteFoodEntry, restoreFoodEntry, updateFoodEntry, getRollupForDay,
   logCuratedMealEntries,
   adjustWaterMl, getWater, createSavedMeal, deleteSavedMeal, confirmPlannedDay, confirmPlannedEntry, unconfirmPlannedEntry, clearPlannedDay,
-  getSlotRecents, logFoodEntry, upsertSlotRecent, deleteFoodEntries, updateFoodEntries,
+  getSlotRecents, logFoodEntry, upsertSlotRecent, updateFoodEntries,
   // The food lane's change feed (food Diary audit 2026-10-16, item 4): every
   // diary write emits { userId, dates }. Guarded at the call site, so a
   // build or a test without it simply does not subscribe.
@@ -153,7 +153,7 @@ import { ToastSlot } from '../components/toastSlot';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
 import { confirmFoodBeforeLogging, confirmItemsBeforeLogging, confirmPlannedBeforeEating } from '../lib/food/allergenGuard';
-import { deleteEntries, restoreEntries, moveEntriesToSlot, copyChecker, copyEntriesToDate, copyKeyOf, entryToPatch, loggedCopyKeys, undoCopy, undoEntryEdit, withoutFollowedRows } from '../lib/food/bulkEntryOps';
+import { deleteEntries, restoreEntries, moveEntriesToSlot, copyChecker, copyEntriesToDate, copyKeyOf, entryToPatch, loggedCopyKeys, undoCopy, undoEntryEdit, undoForAdd, entryToastKey, withoutFollowedRows } from '../lib/food/bulkEntryOps';
 import { shouldShowOffConsentCard, dismissOffConsentCard } from '../lib/food/writeback';
 import { buildMealSlots, foldedMealSlot, highestLoggedMeal, inferMealSlotForHour, mealSlotLabel, DEFAULT_MEALS_PER_DAY } from '../lib/food/mealSlots';
 import { scaleMacrosAsWeighed } from '../lib/food/cookYield';
@@ -889,7 +889,7 @@ export default function DiaryScreen({ navigation, route }) {
   let bankingRowSub = 'Eat more on the days you train, or plan one higher-calorie day.';
   if (bankActiveThisWeek) {
     bankingRowSub = bankPurpose(calorieBank) === 'training'
-      ? `Training days this week: ${listDayLabels(bankHigherDays(calorieBank).map(weekdayShort))}.`
+      ? `Days you train this week: ${listDayLabels(bankHigherDays(calorieBank).map(weekdayShort))}.`
       : `Planned for ${bankedDayLabel}.`;
   }
 
@@ -923,7 +923,7 @@ export default function DiaryScreen({ navigation, route }) {
     // weekly total has not changed."
     const bigLabel = friendlyDate(bank?.bigDayKey);
     const setLine = forTraining
-      ? 'Training days set. Your weekly total stays the same.'
+      ? 'Days set. Your weekly total stays the same.'
       : 'Higher-calorie day planned. Your weekly total stays the same.';
     if (numbersHiddenIn(useAppStore.getState())) {
       toast.show(setLine, { variant: 'success' });
@@ -975,7 +975,7 @@ export default function DiaryScreen({ navigation, route }) {
     setBankSheetVisible(false);
     await loadInView();
     toast.show(forTraining
-      ? 'Training days cleared. Every day is back to the same target.'
+      ? 'Days cleared. Every day is back to the same target.'
       : 'Higher-calorie day cleared.', { variant: 'info' });
   }, [setCalorieBank, toast, userId, calorieBank, loadInView]);
 
@@ -1438,20 +1438,23 @@ export default function DiaryScreen({ navigation, route }) {
         id: entryId, userId, payload, food, now: Date.now(),
       })));
       reconcileInBackground();
+      const undo = await undoForAdd(userId, [entryId]);
       const portion = usualPortionText({ ...food, last_quantity_g: quantityG });
       toast.show(`${food.name ?? 'Food'} logged, ${portion ?? `${quantityG} g`}.`, {
         variant: 'undo',
+        key: entryToastKey(entryId),
         action: {
           label: 'Undo',
           onPress: async () => {
             try {
-              await deleteFoodEntry(entryId, userId);
+              const kept = await undo();
+              if (kept > 0) toast.show(`${kept} ${plural(kept, 'food')} you changed ${kept === 1 ? 'was' : 'were'} kept.`, { variant: 'info' });
+              else applyInPlace(payload.entryDate, (rows) => removeEntry(rows, entryId));
             } catch (e) {
               logError('DiaryScreen.undoLogUsual', e, { userId });
               toast.show('That food was not removed. Try again in a moment.', { variant: 'error' });
               return;
             }
-            applyInPlace(payload.entryDate, (rows) => removeEntry(rows, entryId));
             reconcileInBackground();
           },
         },
@@ -1632,13 +1635,16 @@ export default function DiaryScreen({ navigation, route }) {
       const ids = await logCuratedMealEntries(userId, suggestion.id, { mealSlot: slotKey, entryDate: selectedDate });
       if (!ids.length) { toast.show('That meal was not added. Try again in a moment.', { variant: 'error' }); return; }
       await loadInView();
+      const undo = await undoForAdd(userId, ids);
       toast.show(`${suggestion.name ?? 'Meal'} added.`, {
         variant: 'undo',
+        ...(ids.length === 1 ? { key: entryToastKey(ids[0]) } : null),
         action: {
           label: 'Undo',
           onPress: async () => {
             try {
-              await deleteFoodEntries(userId, ids);
+              const kept = await undo();
+              if (kept > 0) toast.show(`${kept} ${plural(kept, 'food')} you changed ${kept === 1 ? 'was' : 'were'} kept.`, { variant: 'info' });
             } catch (e) {
               logError('DiaryScreen.undoMealSuggestion', e, { count: ids.length });
               toast.show('That meal was not removed. Try again in a moment.', { variant: 'error' });
@@ -1988,6 +1994,7 @@ export default function DiaryScreen({ navigation, route }) {
     await loadInView();
     if (moved.length === 0) return;
     const n = moved.length;
+    dropEntryUndos(moved);
     trackEntriesMoved('move', n);
     toast.show(`Moved ${n} ${plural(n, 'food')} to ${mealSlotLabel(slot)}.`, {
       variant: 'undo',
@@ -2013,7 +2020,7 @@ export default function DiaryScreen({ navigation, route }) {
         },
       },
     });
-  }, [selectedEntries, userId, selectedDate, exitSelection, loadInView, toast]);
+  }, [selectedEntries, userId, selectedDate, exitSelection, loadInView, toast, dropEntryUndos]);
 
   // "Save as meal": snapshot the selected entries into a reusable saved
   // meal. Capture the items now (before the name prompt) so exiting
@@ -2952,10 +2959,10 @@ export default function DiaryScreen({ navigation, route }) {
             {bankingAvailable ? (
               <FeatureRow
                 icon="trendUp"
-                title="Training days"
+                title="Days you train"
                 sub={bankingRowSub}
                 onPress={() => setBankSheetVisible(true)}
-                accessibilityLabel="Plan training days or a higher-calorie day"
+                accessibilityLabel="Plan the days you train or a higher-calorie day"
                 divider
               />
             ) : null}
@@ -3266,8 +3273,6 @@ const DIARY_WATER_HINT_KEY = '@volyume_seen_diary_water_hint';
 function trackDiary(event, payload) {
   try { trackNow(event, payload); } catch (_) { /* telemetry never blocks the diary */ }
 }
-// One toast at a time speaks for a food (dropEntryUndos).
-const entryToastKey = (id) => `diary-food:${id}`;
 const trackPlannedConfirmed = (scope, n) => trackDiary('planned_meal_confirmed', { scope, items: toBucket('count', n) });
 const trackEntriesMoved = (action, n) => trackDiary('diary_entries_moved', { action, items: toBucket('count', n) });
 

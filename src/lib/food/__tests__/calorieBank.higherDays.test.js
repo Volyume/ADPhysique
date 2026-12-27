@@ -224,22 +224,22 @@ describe('planning again part-way through a week', () => {
 
 describe('the words', () => {
   it('names a training day and a rest day only for a training plan', () => {
-    expect(dayTypeLabel({ bankedDelta: 150, purpose: 'training' })).toBe('Training day');
-    expect(dayTypeLabel({ bankedDelta: -113, purpose: 'training' })).toBe('Rest day');
+    expect(dayTypeLabel({ bankedDelta: 150, purpose: 'training' })).toBe('Higher-calorie day');
+    expect(dayTypeLabel({ bankedDelta: -113, purpose: 'training' })).toBe('Lower-calorie day');
     expect(dayTypeLabel({ bankedDelta: 150 })).toBe('Higher-calorie day');
     expect(dayTypeLabel({ bankedDelta: -113, purpose: 'bigger' })).toBe('Lower-calorie day');
     expect(dayTypeLabel({ bankedDelta: 0, purpose: 'training' })).toBeNull();
     expect(bankedDayLine({ bankedDelta: -113, purpose: 'training', change: { adjustmentKcalApplied: -113 } }))
-      .toBe('Rest day. These portions are sized for it.');
+      .toBe('Lower-calorie day. These portions are sized for it.');
   });
 
   it('gives the receipt in actual values', () => {
     expect(listDayLabels(['Monday'])).toBe('Monday');
     expect(listDayLabels(['Monday', 'Friday'])).toBe('Monday and Friday');
     expect(trainingHeadline({ deltaKcal: 150, dayLabels: ['Monday', 'Wednesday', 'Friday'], restDays: 4 }))
-      .toBe('You have added 150 calories to Monday, Wednesday and Friday. Your weekly total has not changed. It comes from your 4 rest days.');
+      .toBe('You have added 150 calories to Monday, Wednesday and Friday. Your weekly total has not changed. It comes from your 4 other days.');
     expect(trainingHeadline({ deltaKcal: 150, dayLabels: ['Saturday'], restDays: 1 }))
-      .toBe('You have added 150 calories to Saturday. Your weekly total has not changed. It comes from your rest day.');
+      .toBe('You have added 150 calories to Saturday. Your weekly total has not changed. It comes from your other day.');
     expect(trainingHeadline({ deltaKcal: 0, dayLabels: ['Monday'] })).toBeNull();
   });
 

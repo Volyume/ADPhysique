@@ -29,7 +29,7 @@ describe('the floor can never be undercut', () => {
     const low = validateOwnTargets({ kcal: String(floor - 1), floorKcal: floor });
     expect(low.ok).toBe(false);
     expect(low.kcal).toBeNull();
-    expect(low.kcalError).toBe(`The lowest target Volyume will set for you is ${formatEnergy(floor, 'kcal')} kcal.`);
+    expect(low.kcalError).toBe(`The lowest target you can type in is ${formatEnergy(floor, 'kcal')} kcal.`);
     const at = validateOwnTargets({ kcal: String(floor), floorKcal: floor });
     expect(at.ok).toBe(true);
     expect(at.kcal).toBe(floor);
@@ -68,7 +68,7 @@ describe('kilojoules', () => {
     const floorKj = toEnergy(floor, 'kj');
     const low = validateOwnTargets({ kcal: String(floorKj - 10), floorKcal: floor, energyUnit: 'kj' });
     expect(low.ok).toBe(false);
-    expect(low.kcalError).toBe(`The lowest target Volyume will set for you is ${formatEnergy(floor, 'kj')} kJ.`);
+    expect(low.kcalError).toBe(`The lowest target you can type in is ${formatEnergy(floor, 'kj')} kJ.`);
     const typedKj = 10000;
     const ok = validateOwnTargets({ kcal: String(typedKj), floorKcal: floor, energyUnit: 'kj' });
     expect(ok.ok).toBe(true);

@@ -89,7 +89,7 @@ function stripLineComments(src) {
  * entries on `REDESIGN_ENABLED`).
  */
 // eslint-disable-next-line no-unused-vars -- read by name inside the eval below
-function readLinkingConfig(src, REDESIGN_ENABLED = false) {
+function readLinkingConfig(src, REDESIGN_ENABLED = false, GYM_CHALLENGES_ENABLED = true) {
   const clean = stripLineComments(src);
   const start = clean.indexOf('const linking = {');
   if (start < 0) throw new Error('linking constant not found in RootNavigator.js');
@@ -335,6 +335,24 @@ describe('linking config — the conversation deep link (discovery section 10)',
 
   test('the path was actually read out of RootNavigator.js', () => {
     expect(config.screens.CommunityTab.screens.CommunityConversation).toBe('m');
+  });
+});
+
+describe('linking config — gym challenge links while hidden for launch', () => {
+  const hidden = readLinkingConfig(source, false, false);
+
+  test('the switch is off in the shipped build', () => {
+    expect(require('../../lib/challenges/enabled').GYM_CHALLENGES_ENABLED).toBe(false);
+  });
+
+  test.each([
+    'volyume://c/volt-nov',
+    'https://volyume.app/c/volt-nov',
+  ])('%s reaches no challenge screen', (url) => {
+    expect(JSON.stringify(hidden)).not.toMatch(/ChallengeJoin|c\/:code/);
+    expect(routeFor(url, hidden)?.name).not.toBe('ChallengeJoin');
+    // The navigator hands back no state at all, so the app opens where it normally would.
+    expect(source).toMatch(/if \(challengeCode && !GYM_CHALLENGES_ENABLED\) return undefined;/);
   });
 });
 

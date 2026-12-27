@@ -33,7 +33,7 @@ import TodayRedesignBody from './TodayRedesignBody';
 import TodayHero from './TodayHero';
 import TodayTargetReasonSheet from './TodayTargetReasonSheet';
 import { todayTargetReason } from '../../lib/home/todayTargetReason';
-import { TodayRow, TodayTextAction, TodayPanel } from './TodayDesign';
+import { TodayRow, TodayTextAction, TodayPanel, TodayAttentionRow } from './TodayDesign';
 import { NavRow, NavGroup } from '../NavRow';
 import SectionHeader from '../SectionHeader';
 import { PAUSE_COPY } from '../../lib/coachingPause';
@@ -78,6 +78,8 @@ export default function TodayRedesign({ v }) {
     setShowChangeWorkout,
     hasActiveWorkout,
     restorePending,
+    savedWorkoutUnread,
+    retrySavedWorkout,
     openWorkout,
     blockAwaitingDecision,
     calendarWeekCount,
@@ -336,6 +338,20 @@ export default function TodayRedesign({ v }) {
   // area is the same skeleton the first load uses, never a "Start workout" that then swaps to "Return".
   if (restorePending && !hasActiveWorkout && !initialLoading) {
     hero = <View testID="today-restore-pending"><SkeletonCard height={160} /></View>;
+  } else if (savedWorkoutUnread && !hasActiveWorkout && !initialLoading) {
+    // Still unreadable after the quiet retries: Today's own attention row above the usual card. A new start keeps the saved one.
+    hero = (
+      <>
+        <TodayAttentionRow
+          text="Could not load your workout in progress."
+          actionLabel="Try again"
+          onPress={retrySavedWorkout}
+          accessibilityLabel="Could not load your workout in progress. Try again."
+          testID="today-saved-workout-unread"
+        />
+        {hero}
+      </>
+    );
   }
 
   // The weigh-in row: every signed-in person, in every Today state including no plan (F-127), logged or not (F-092, F-093; it

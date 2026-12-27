@@ -12,6 +12,7 @@ import { db } from '../../database';
 import { CURATED_FOODS } from '../curatedFoods';
 import { microSqlColumns } from '../micronutrients';
 import { normaliseCookedWeight } from '../recipeWeight';
+import { barcodeVariants } from '../scanRead';
 
 // The columns every search/lookup row carries. sodium_100g / sugar_100g ride
 // along for the food-detail display rows (gap #16 sugars, E4 sodium):
@@ -214,6 +215,9 @@ async function _searchLike(d, userId, q, limit) {
 export async function findLocalByBarcode(ean, userId = null) {
   if (!ean) return null;
   const d = await db();
+  // The same product may be saved as 12, 13 or 14 digits (or UPC-E) by another phone or source.
+  const codes = barcodeVariants(ean);
+  const inCodes = codes.map(() => '?').join(', ');
 
   // Search the user's custom foods first: an item they keyed in
   // themselves beats anything from the shared library, since they
@@ -227,10 +231,10 @@ export async function findLocalByBarcode(ean, userId = null) {
          kcal_100g, protein_100g, carbs_100g, fat_100g, fibre_100g,
          sodium_100g, sugar_100g, portions_json
        FROM custom_foods
-       WHERE user_id = ? AND barcode_ean = ? AND deleted_at IS NULL
+       WHERE user_id = ? AND barcode_ean IN (${inCodes}) AND deleted_at IS NULL
        ORDER BY updated_at DESC, created_at DESC
        LIMIT 1`,
-      [userId, ean]
+      [userId, ...codes]
     );
     if (customRow) return customRow;
   }
@@ -247,12 +251,12 @@ export async function findLocalByBarcode(ean, userId = null) {
        sodium_100g, sugar_100g,
        source_id, barcode_ean, fetched_at
      FROM foods
-     WHERE barcode_ean = ?
+     WHERE barcode_ean IN (${inCodes})
      ORDER BY verified DESC,
        (protein_100g IS NOT NULL) + (carbs_100g IS NOT NULL) + (fat_100g IS NOT NULL) DESC,
        id ASC
      LIMIT 1`,
-    [ean]
+    codes
   );
   return row ?? null;
 }

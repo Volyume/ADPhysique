@@ -119,10 +119,12 @@ import { loadVolumeIncreaseHolds } from '../lib/coachApplySafety';
 // placed set by set. resolveCheckinPlan only reads; writeCheckinPlan runs on
 // Apply. Both give way to today's path (null) for every other plan.
 import { resolveCheckinPlan, writeCheckinPlan, checkinWithheld } from '../lib/checkinPlan';
+import { LEAN_MASS_APPLY_LINE } from '../lib/leanMassWords';
 // A1 (NU-3/4/6): pure display classifiers + row strings for honest Apply rows.
 // They only CALL coachApply's real policy functions; nothing is recomputed.
 import {
   classifyCalorieApply,
+  leanMassLineOf,
   floorHoldLine,
   floorClampLine,
   preTapTargetLine,
@@ -179,7 +181,8 @@ import { colors, motion, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { displayWeekLabel } from '../lib/coachGoalLabel';
-import { decisionBlockWeek, decisionWeekLine } from '../lib/blockWeek';
+import { decideForWeek, decisionWeekLine, engineRecoveryWeek, ownDecisionBlockWeek, readBlockWeek, readPosition, weekByWorkouts } from '../lib/blockWeek';
+import { previewChange } from '../lib/coachOutput/caloriesAsDrawn';
 import { rollKeepBuilding, takeRecoveryWeek } from '../lib/keepBuilding';
 import RecoveryChoice from '../components/RecoveryChoice';
 // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): NO haptics
@@ -419,19 +422,24 @@ function NextWeekCard({
 }) {
   const { calories } = adjustments;
   const hideNumbers = useHideNumbers();
+  const floored = calories?.applied ? (calories.intervention?.magnitude ? calories.intervention.direction * calories.intervention.magnitude : null)
+    : previewChange(caloriePreview, currentTargets?.targetKcal);
 
   const calLabel =
     calories === null
       ? null
       : calories.change === 0
       ? 'Target stays the same'
+      // The floor holds all of it, or part of it: the row says what is really changed.
+      : floored === 0 ? 'Target stays the same'
       : hideNumbers ? (calories.change > 0 ? 'Calorie target goes up' : 'Calorie target comes down')
-      : signedEnergyChange(calories.change, energyUnit);
+      : signedEnergyChange(floored ?? calories.change, energyUnit);
 
   // NU-3: the floor hold (pre-tap classification) or a tap-time notice
   // replaces the button; the row explains itself instead of no-opping.
   const calorieHold = caloriePreview?.kind === 'floor_hold'
     ? floorHoldLine(caloriePreview.floorKcal, energyUnit)
+    : caloriePreview?.kind === 'lean_mass_hold' ? LEAN_MASS_APPLY_LINE
     : (calorieNotice ?? null);
   // NU-4: the pre-tap absolute + duration; on a partial clamp the figure is
   // the clamped one, named as the safe minimum. After a clamped apply the
@@ -1241,7 +1249,9 @@ export default function CoachOutputScreen({ navigation, route }) {
   // 'completed_awaiting_decision'), which left the card's note falling
   // through to the generic "These are next week's planned sets" beside a
   // row that adds sets. There is no next week.
-  const [currentWeekIsDeload, setCurrentWeekIsDeload] = useState(false);
+  // It is what the card SAYS: 'now', 'next' or null for the week the person's workouts are in (trainingWeekFacts). The
+  // flag above stays the dates' next week, the one a change of sets is written to.
+  const [recoveryStands, setRecoveryStands] = useState(null);
   const [currentRecoveryState, setCurrentRecoveryState] = useState(null);
   // Stage 8: the live block position for the training card's ramp line.
   const [blockWeekForRamp, setBlockWeekForRamp] = useState(null);
@@ -1384,6 +1394,12 @@ export default function CoachOutputScreen({ navigation, route }) {
   // from a stale snapshot.
   outputRef.current = output;
 
+  // What the lean-mass line is worked out from for a review saved before it carried the figure.
+  const leanMassBody = {
+    sex: profileSex, weightKg: userProfile?.weightKg ?? null,
+    bodyFatPercent: userProfile?.bodyFatPct ?? null, bodyFatSource: userProfile?.bodyFatSource ?? null,
+  };
+
   async function handleApplyCalories() {
     if (applyingRef.current || applyingKey || !user?.id || !output) return;
     if (isApplied(output, 'calories')) return;
@@ -1402,13 +1418,16 @@ export default function CoachOutputScreen({ navigation, route }) {
       // the spinner silently. The floor hold is named as the floor; anything
       // else gets a plain reason. The clamp flag rides into the applied row
       // so a partial write says what actually landed.
-      const check = classifyCalorieApply(current, change, sex, userProfile?.weightKg ?? null);
-      const computed = computeCalorieTargets(current, change, sex, userProfile?.weightKg ?? null);
+      // The lean-mass line is checked again here, as the calorie floor is (Option A, 27 Dec 2026).
+      const limits = { leanMassLineKcal: leanMassLineOf(output, leanMassBody) };
+      const check = classifyCalorieApply(current, change, sex, userProfile?.weightKg ?? null, limits);
+      const computed = computeCalorieTargets(current, change, sex, userProfile?.weightKg ?? null, limits);
       if (!computed) {
         setApplyNotice(n => ({
           ...n,
           calories: check.kind === 'floor_hold'
             ? floorHoldLine(check.floorKcal, energyUnit)
+            : check.kind === 'lean_mass_hold' ? LEAN_MASS_APPLY_LINE
             : 'Nothing to apply right now. Your targets have changed since this was suggested.',
         }));
         return;
@@ -2308,14 +2327,17 @@ export default function CoachOutputScreen({ navigation, route }) {
       // week index (review #7). Never the per-muscle targets: they are not
       // the sets in the workouts. Totals are best-effort: without them the
       // line simply makes no climb claim.
+      // The week named is the one the person's workouts are in, as everywhere else on this screen (blockWeek.weekByWorkouts).
+      const positionNow = liveBlockWeek ? await readPosition(user.id) : null;
       let rampWeek = null;
       if (viewingCurrentWeek && liveBlockWeek) {
-        rampWeek = { weekIndex: liveBlockWeek.weekIndex, plannedWeeks: liveBlockWeek.plannedWeeks };
+        const { currentWeek: weekIndex } = weekByWorkouts({ currentWeek: liveBlockWeek.weekIndex }, positionNow, liveBlockWeek.mesocycleId);
+        rampWeek = { weekIndex, plannedWeeks: liveBlockWeek.plannedWeeks };
         try {
           // eslint-disable-next-line global-require
           const { getPlanWeekSetTotals } = require('../lib/sessionAdjustments');
           Object.assign(rampWeek, await getPlanWeekSetTotals({
-            userId: user.id, mesocycleId: liveBlockWeek.mesocycleId, weekIndex: liveBlockWeek.weekIndex,
+            userId: user.id, mesocycleId: liveBlockWeek.mesocycleId, weekIndex,
           }));
         } catch (_e) { /* climb claim simply stays silent */ }
       }
@@ -2471,16 +2493,17 @@ export default function CoachOutputScreen({ navigation, route }) {
       // from this very decision is that decision's own change, not the block's plan, so it is not read back as one.
       const activeBlock = await getActiveBlock(user.id).catch(() => null);
       const blockWeeks = activeBlock?.id ? await getMesocycleWeeks(activeBlock.id).catch(() => []) : [];
-      const blockWeekAt = (atMs) => {
-        const at = decisionBlockWeek(activeBlock, blockWeeks, atMs);
-        return at && at.recovery === 'next' && isApplied(storedThisWeek, 'deload') ? { ...at, recovery: null } : at;
-      };
-      const decisionWeek = blockWeekAt(analysisNowMs);
-      const runEngine = ({ clockMs, intake, engineCheckin, weeksInPhase, photoCorroborationBasis }) => runWeeklyCoach({
+      // The week is the one their workouts are in. A past week's own reading keeps the week it was made with: the position is
+      // only ever known for now.
+      const positionThen = viewingCurrentWeek ? positionNow : { activeWeekIndex: storedThisWeek?.blockWeek?.week ?? null };
+      const blockWeekAt = (atMs, position) => ownDecisionBlockWeek(activeBlock, blockWeeks, atMs, position, isApplied(storedThisWeek, 'deload'));
+      const decisionWeek = blockWeekAt(analysisNowMs, positionThen);
+      const datesRecoveryAt = (atMs) => blockWeekAt(atMs, null)?.recovery ?? null;
+      const runEngine = ({ clockMs, intake, engineCheckin, weeksInPhase, photoCorroborationBasis }) => decideForWeek((recoveryWeek) => runWeeklyCoach({
         checkin: engineCheckin,
         physicalConstraint,
         priorInterventions,
-        recoveryWeek: blockWeekAt(clockMs)?.recovery ?? null,
+        recoveryWeek,
         // Elite coaching round one (N1): the gaining goal rate follows the lifter's experience, as the surplus already does.
         experienceLevel: userProfile?.experienceLevel ?? userProfile?.experience ?? null,
         // Elite coaching round two (E3 P3): the chosen nutrition goal, so "Lose weight (fast)" is judged against its own rate.
@@ -2589,7 +2612,7 @@ export default function CoachOutputScreen({ navigation, route }) {
         hasUsedTrial: false,
         // LOC-866: this run's own clock (see analysisNowMs for the week's, Date.now() for the live pass).
         nowMs: clockMs,
-      });
+      }), engineRecoveryWeek(clockMs === analysisNowMs ? decisionWeek : blockWeekAt(clockMs, positionNow)), datesRecoveryAt(clockMs));
       // Pass 1: the week's own decision. The live week's only pass; for a past week the only result ever saved.
       const pass1 = runEngine({
         clockMs: analysisNowMs,
@@ -2634,10 +2657,10 @@ export default function CoachOutputScreen({ navigation, route }) {
           for (const r of new Set([result, pass1])) {
             // With the block's own recovery week next there is nothing to bring forward: the signs are kept for the
             // choice beside it (recoveryChoice.js).
-            const forward = !!triggers?.suggested && !r.blockWeek?.recovery;
+            const forward = !!triggers?.suggested && !engineRecoveryWeek(r.blockWeek);
             r.deloadSuggested = forward;
             r.deloadNote = forward ? authoredReductionNote(triggers) : null;
-            if (r.recoveryWeek === 'next') r.recoveryWeekDue = !!triggers?.suggested;
+            if (r.recoveryWeek && datesRecoveryAt(r === pass1 ? analysisNowMs : Date.now()) === 'next') r.recoveryWeekDue = !!triggers?.suggested;
             r.authoredReductionTriggers = triggers ? triggers.triggers.map((x) => x.key) : [];
           }
         }
@@ -2989,7 +3012,8 @@ export default function CoachOutputScreen({ navigation, route }) {
         const next = cur?.id ? await getNextMesocycleWeek(cur.id) : null;
         // getNextMesocycleWeek returns the raw row (snake_case is_deload); read in trainingWeekFacts, which the
         // Coach tab reads too.
-        const weekFacts = trainingWeekFacts(cur, next);
+        const weekFacts = trainingWeekFacts(cur, next, cur ? await readBlockWeek(user.id) : null);
+        setRecoveryStands(weekFacts.recovery);
         setNextTrainingWeekId(weekFacts.nextTrainingWeekId);
         setBlockAwaitingDecision(!!cur?.awaitingDecision);
         setNextWeekIsDeload(weekFacts.nextWeekIsDeload);
@@ -3015,7 +3039,6 @@ export default function CoachOutputScreen({ navigation, route }) {
             : null);
         } catch (_e) { setRampNote(null); }
         // FB-06: the signal was already loaded here, just never read.
-        setCurrentWeekIsDeload(weekFacts.currentWeekIsDeload);
         // C18: the GATED state, same as Home and Train.
         // eslint-disable-next-line global-require
         const { resolveProgrammePosition } = require('../lib/programmePosition');
@@ -3025,7 +3048,7 @@ export default function CoachOutputScreen({ navigation, route }) {
         setNextTrainingWeekId(null);
         setBlockAwaitingDecision(false);
         setNextWeekIsDeload(false);
-        setCurrentWeekIsDeload(false);
+        setRecoveryStands(null);
         setCurrentRecoveryState(null);
         setRampNote(null);
       }
@@ -3553,7 +3576,8 @@ export default function CoachOutputScreen({ navigation, route }) {
   // states the post-tap absolute + duration before the tap. Display only;
   // every tap still re-reads and re-computes via coachApply.
   const caloriePreview = adjustments?.calories && !isApplied(output, 'calories')
-    ? classifyCalorieApply(currentTargets, adjustments.calories.change ?? 0, profileSex, userProfile?.weightKg ?? null)
+    ? classifyCalorieApply(currentTargets, adjustments.calories.change ?? 0, profileSex, userProfile?.weightKg ?? null,
+      { leanMassLineKcal: leanMassLineOf(output, leanMassBody) })
     : null;
   const dietBreakReturnPreview = output?.dietBreakReturn && !isApplied(output, 'dietBreakReturn') && currentTargets
     ? computeDietBreakReturnTargets(currentTargets, output.dietBreakReturn.raiseKcal, profileSex, userProfile?.weightKg ?? null)
@@ -3565,7 +3589,7 @@ export default function CoachOutputScreen({ navigation, route }) {
     training: trainingOffer(output, { checkin: checkinV2, nextTrainingWeekId, nextWeekIsDeload }),
     calories: caloriesOfferApply({
       calories: adjustments?.calories ? { ...adjustments.calories, applied: isApplied(output, 'calories') } : null,
-      hold: caloriePreview?.kind === 'floor_hold' || !!applyNotice.calories,
+      hold: ['floor_hold', 'lean_mass_hold'].includes(caloriePreview?.kind) || !!applyNotice.calories,
       declined: isDeclined(output, 'calories'),
     }),
     dietBreak: dietBreakOffersApply({
@@ -3621,7 +3645,7 @@ export default function CoachOutputScreen({ navigation, route }) {
     figuresWithheld: wordsWithheld, bodyWeightUnits: bodyWeightUnits || 'st', energyUnit, checkinDayName,
     newKcal: isApplied(output, 'calories') ? (adjustments?.calories?.newKcal ?? null) : (caloriePreview?.newKcal ?? null),
     clamped: caloriePreview?.kind === 'floor_clamp' || !!adjustments?.calories?.clampedToFloor,
-    floorHeld: caloriePreview?.kind === 'floor_hold',
+    floorHeld: ['floor_hold', 'lean_mass_hold'].includes(caloriePreview?.kind),
     history: coachHistory, weekStart,
   });
   const settlingSaidAbove = weeklyStory?.outcome?.text === lastOutcomeLine
@@ -3738,8 +3762,8 @@ export default function CoachOutputScreen({ navigation, route }) {
       canApply={!!nextTrainingWeekId}
       blockFinished={blockAwaitingDecision}
       // The words are the decision's own week's; only the block on adding sets is the plan's as it stands now.
-      nextWeekIsDeload={nextWeekIsDeload && thisWeeksDecision}
-      currentWeekIsDeload={currentWeekIsDeload && thisWeeksDecision}
+      nextWeekIsDeload={recoveryStands === 'next' && thisWeeksDecision}
+      currentWeekIsDeload={recoveryStands === 'now' && thisWeeksDecision}
       checkin={checkinV2}
       currentRecoveryState={currentRecoveryState}
       // Stage 8 (§3.6): ramp position; the coach clause appears only for

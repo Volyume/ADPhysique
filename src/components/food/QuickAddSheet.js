@@ -18,9 +18,21 @@ import { addTitle } from '../../lib/food/diaryGrouping';
 import useMealSlotChoices from './useMealSlotChoices';
 import { fromEnergy, toEnergy, energyUnitLabel } from '../../lib/format';
 import { parseDecimalInput } from '../../lib/parseDecimalInput';
+import { MAX_ENTRY_GRAMS } from '../../lib/food/servingEntry';
 import { logError } from '../../lib/errorLog';
 import { touchTarget } from '../../styles/layout';
 import { FOOD_NOTE_MAX_LENGTH } from '../../lib/food/entryNote';
+
+// A typed macro, read as the custom food form reads a figure: blank counts as 0, a comma is a decimal point, and
+// letters or a minus sign are refused. The ceiling is the largest amount one diary entry can weigh.
+function macroError(text) {
+  const raw = String(text ?? '').trim();
+  if (!raw) return undefined;
+  const n = /^[\d\s.,]+$/.test(raw) ? parseDecimalInput(raw) : NaN;
+  return Number.isFinite(n) && n <= MAX_ENTRY_GRAMS
+    ? undefined
+    : `Enter a number from 0 to ${MAX_ENTRY_GRAMS}, such as 9.5.`;
+}
 
 /**
  * Quick add: log a bare calorie figure (and optional protein, carbs, fat)
@@ -92,7 +104,7 @@ export default function QuickAddSheet({ visible, initialMealSlot = 'snack', onSa
   // A blank macro field is allowed (it counts as 0); only kcal is required.
   function num(v) {
     const n = parseDecimalInput(v);
-    return Number.isFinite(n) && n >= 0 ? Math.round(n * 10) / 10 : 0;
+    return Number.isFinite(n) ? Math.round(n * 10) / 10 : 0;
   }
 
   async function handleSave() {
@@ -110,6 +122,8 @@ export default function QuickAddSheet({ visible, initialMealSlot = 'snack', onSa
       setKcalError(`Enter energy between 1 and ${maxTyped} ${unitLabel}.`);
       return;
     }
+    // The field already says why.
+    if ([protein, carbs, fat].some(macroError)) return;
     setSubmitting(true);
     try {
       await onSave({ kcal: Math.round(k), protein: num(protein), carbs: num(carbs), fat: num(fat), mealSlot, ...(note.trim() ? { note: note.trim() } : null) });
@@ -155,6 +169,7 @@ export default function QuickAddSheet({ visible, initialMealSlot = 'snack', onSa
                 label={label}
                 value={val}
                 onChangeText={set}
+                error={macroError(val)}
                 keyboardType="decimal-pad"
                 placeholder="0"
                 placeholderTextColor={t.colors.textMuted}

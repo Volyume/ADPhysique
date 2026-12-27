@@ -35,6 +35,8 @@ import {
 import { buildSessionReport } from './sessionReport';
 import { shareSessionName } from './sessionShareData';
 import { validateSetEntryValue } from './workoutHelpers';
+import { WEIGHT_RULES, LB_RULES, REPS_RULES } from './keypadEntry';
+import { kgToLb } from './gymLoad';
 import { enqueueSyncOp } from './syncQueue';
 import { logError } from './errorLog';
 import { SET_TYPE_VALUES } from './setTypes';
@@ -83,14 +85,32 @@ export function removeExerciseFromDraft(sets, exerciseId) {
   return (Array.isArray(sets) ? sets : []).filter((s) => s.exerciseId !== exerciseId);
 }
 
+// The logger's own ceilings (lib/keypadEntry.js): the live screen refuses the keystroke, this refuses the save. A
+// figure the stored set already held is left alone, so an old or imported set never blocks an unrelated correction.
+// Timed sets keep seconds in the reps column and distance sets keep metres in the weight column, so neither is capped.
+function overLimit(entry, was, entryUnit) {
+  const heldReps = was?.actualReps ?? was?.actual_reps;
+  if (!entry.isTimed && entry.actualReps > REPS_RULES.max && entry.actualReps !== heldReps) {
+    return { ok: false, title: 'Check the reps', message: `Enter ${REPS_RULES.max} reps or fewer before saving this set.` };
+  }
+  if (['reps_only', 'duration', 'distance'].includes(entry.exerciseType) || entry.weight === was?.weight) return null;
+  const pounds = entryUnit === 'lbs';
+  const max = pounds ? LB_RULES.max : WEIGHT_RULES.max;
+  if ((pounds ? kgToLb(entry.weight) : entry.weight) <= max) return null;
+  return { ok: false, title: 'Check the weight', message: `Enter a weight of ${max} ${pounds ? 'lb' : 'kg'} or less before saving this set.` };
+}
+
 /**
  * Check a draft before anything is written. One message, first problem first,
  * in the logger's own words for a bad weight or reps.
  * @param {{ sets: DraftSet[], startedAt: number }} draft
- * @param {{ lookup?: object, units?: 'kg'|'lbs', now?: number }} [ctx]
+ * @param {{ lookup?: object, units?: 'kg'|'lbs', entryUnit?: 'kg'|'lbs', originalRows?: Array<object>, now?: number }} [ctx]
+ *   units is the unit of the draft's weights; entryUnit is the unit the person types in, for the weight ceiling
  * @returns {{ ok: true } | { ok: false, title: string, message: string }}
  */
-export function validateSessionDraft(draft, { lookup = null, units = 'kg', now = Date.now() } = {}) {
+export function validateSessionDraft(draft, {
+  lookup = null, units = 'kg', entryUnit = units, originalRows = [], now = Date.now(),
+} = {}) {
   const sets = Array.isArray(draft?.sets) ? draft.sets : [];
   if (!Number.isFinite(draft?.startedAt) || draft.startedAt > now) {
     return { ok: false, title: 'Date needed', message: 'Pick the day the workout happened. It cannot be in the future.' };
@@ -102,6 +122,7 @@ export function validateSessionDraft(draft, { lookup = null, units = 'kg', now =
   if (typedDuration != null && String(typedDuration).trim() !== '' && parseCorrectedMinutes(typedDuration) == null) {
     return { ok: false, title: 'Duration needed', message: 'Enter the workout length as a whole number of minutes, or leave it blank.' };
   }
+  const stored = new Map((originalRows || []).filter(Boolean).map((r) => [r.id, r]));
   for (const s of sets) {
     if (!SESSION_SET_TYPES.includes(s.setType)) {
       return { ok: false, title: 'Set type needed', message: 'Choose what kind of set each one was.' };
@@ -116,6 +137,8 @@ export function validateSessionDraft(draft, { lookup = null, units = 'kg', now =
       weightAction: 'saving this set',
     });
     if (!v.ok) return v;
+    const over = overLimit(v, s.id ? stored.get(s.id) : undefined, entryUnit);
+    if (over) return over;
   }
   return { ok: true };
 }

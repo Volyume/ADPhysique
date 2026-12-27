@@ -26,7 +26,6 @@ const SRC = path.join(__dirname, '..', '..');
 const KNOWN_DEBT = {
   'lib/dbSnapshot.js': 1,
   'lib/coachReport.js': 1,
-  'lib/payments/cascade.js': 1,
   'screens/ActiveWorkoutScreen.js': 1,
   'screens/FoodInsightsScreen.js': 1,
   'screens/AvoidedMovementsScreen.js': 1,

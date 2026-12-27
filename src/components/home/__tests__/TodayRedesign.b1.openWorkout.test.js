@@ -72,6 +72,17 @@ describe('B1: the hero while a workout is open', () => {
     expect(text(r)).not.toContain('Start workout');
   });
 
+  test('a saved workout that could not be read says so, offers Try again, and leaves Start workout', () => {
+    const retrySavedWorkout = jest.fn();
+    const r = render(base({ savedWorkoutUnread: true, retrySavedWorkout }));
+    expect(text(r)).toContain('Could not load your workout in progress.');
+    expect(text(r)).toContain('Start workout');
+    const row = r.root.findAll((n) => n.props.testID === 'today-saved-workout-unread' && typeof n.props.onPress === 'function')[0];
+    act(() => { row.props.onPress(); });
+    expect(retrySavedWorkout).toHaveBeenCalled();
+    expect(text(render(base({})))).not.toContain('Could not load your workout');
+  });
+
   test('once the restore has settled with nothing open, Start workout is drawn', () => {
     const r = render(base({ restorePending: false }));
     expect(text(r)).toContain('Start workout');

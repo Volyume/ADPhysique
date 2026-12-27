@@ -50,12 +50,11 @@ export function resolveEffectiveTargets(targets, { bankedDelta } = {}) {
  * hidden - which, under the one-daily-truth law, is every day the athlete has
  * not banked calories on themselves.
  *
- * @param {object} ctx  { bankedDelta, purpose } purpose 'training' names the days the person picked as training days
+ * @param {object} ctx  { bankedDelta }
  * @returns {string|null}
  */
-export function dayTypeLabel({ bankedDelta, purpose } = {}) {
-  const training = purpose === 'training';
-  if (bankedDelta > 0) return training ? 'Training day' : 'Higher-calorie day';
-  if (bankedDelta < 0) return training ? 'Rest day' : 'Lower-calorie day';
+export function dayTypeLabel({ bankedDelta } = {}) {
+  if (bankedDelta > 0) return 'Higher-calorie day';
+  if (bankedDelta < 0) return 'Lower-calorie day';
   return null;
 }

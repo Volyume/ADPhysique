@@ -42,7 +42,7 @@ describe('privacy, consent, export and store-copy truth', () => {
     // what tracker sync reads, so the date moved with it.
     // RE-ANCHORED 2026-12-25 (coach's words): the policy gained the Cloudflare
     // processor and the processing exception, so the date moved with it.
-    expect(privacy).toContain("LAST_UPDATED = '25 December 2026'");
+    expect(privacy).toContain("LAST_UPDATED = '27 December 2026'");
     expect(privacy).toMatch(/Volyume Score is a simple\s+progress read/);
     expect(privacy).toContain('not a DEXA scan, diagnosis, medical assessment, or medical advice');
     expect(privacy).toContain('progress photo metadata and Volyume Score analysis metadata');
@@ -336,26 +336,20 @@ describe('privacy, consent, export and store-copy truth', () => {
     expect(combined).not.toContain('Crash data or performance data sent off-device');
   });
 
-  // F-051 (LOC-1208, owner "Yes" 11 Dec 2026): the challenge copy never says
-  // "Volyume is free" beside the free-for-life offer. The only free-for-life
-  // statement left is the one migrate_203 actually performs (a final score of
-  // 50 or more at close), and the privacy policy says exactly that.
-  test('challenge copy makes no "Volyume is free" claim; the free-for-life line matches migrate_203', () => {
-    const copy = readRepoFile('src', 'lib', 'challenges', 'copy.js');
-    const landing = readRepoFile('public', 'c', 'index.html');
-    const policy = readRepoFile('src', 'components', 'PrivacyPolicyBody.js');
-    const terms = readRepoFile('public', 'challenge-terms', 'index.html');
-    const migrate = readRepoFile('supabase', 'migrate_203_free_for_life_on_completion.sql');
-    // Every challenge surface that carries the free-for-life offer.
-    expect(terms).toContain('earns free for life');
-    expect(terms).not.toMatch(/Volyume is free/);
-    expect(terms).toContain('Entry is free and no purchase is needed.');
-    expect(copy).not.toMatch(/Volyume is free/);
-    expect(copy).not.toContain('FREE_FOR_LIFE_LANDING_LINE');
-    expect(landing).not.toMatch(/Volyume is free/);
-    expect(policy).not.toMatch(/Volyume is free/);
-    expect(policy).toContain('Completing a challenge with a final score of 50 or more earns free for life.');
-    expect(migrate).toMatch(/50/);
+  // Owner decision 27 Dec 2026: the app is completely free and gym challenges are hidden, so no surface may
+  // offer "free for life".
+  test('no challenge surface or policy offers "free for life"', () => {
+    for (const parts of [
+      ['src', 'lib', 'challenges', 'copy.js'],
+      ['public', 'c', 'index.html'],
+      ['src', 'components', 'PrivacyPolicyBody.js'],
+      ['public', 'challenge-terms', 'index.html'],
+    ]) {
+      const text = readRepoFile(...parts);
+      expect(text).not.toMatch(/free for life\b.{0,3}<|earns free for life/i);
+      expect(text).not.toMatch(/Volyume is free/);
+    }
+    expect(readRepoFile('public', 'challenge-terms', 'index.html')).toContain('Entry is free and no purchase is needed.');
   });
 
   // F-359 (LOC-1208): the 8.5 MB UK gyms dataset is a scripts-only asset. The

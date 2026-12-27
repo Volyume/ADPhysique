@@ -121,7 +121,7 @@ jest.mock('../../lib/food/mealSuggest', () => {
 import DiaryScreen from '../DiaryScreen';
 import useAppStore from '../../store/useAppStore';
 
-const BANK_ENTRY_LABEL = 'Plan training days or a higher-calorie day';
+const BANK_ENTRY_LABEL = 'Plan the days you train or a higher-calorie day';
 
 // A realistic, non-floored target row: bankingAvailable's first two
 // conditions (`!!targets && !targetWasFloored(targets)`) are satisfied by
@@ -303,23 +303,23 @@ describe('DiaryScreen training days (D252)', () => {
 
   test('no plan: the row is "Training days" and says both uses', async () => {
     const tree = await mountWith(null);
-    expect(texts(tree)).toContain('Training days');
+    expect(texts(tree)).toContain('Days you train');
     // RE-POINTED (founder ruling, 26 Dec 2026): the row's subtitle dropped "Your weekly total stays the same."
     expect(texts(tree)).toContain('Eat more on the days you train, or plan one higher-calorie day.');
     expect(texts(tree).join(' | ')).not.toContain('Your weekly total stays the same');
-    expect(texts(tree)).not.toContain('Training day');
+    expect(texts(tree)).not.toContain('Higher-calorie day');
   });
 
   test('a training plan names its days and marks a raised day "Training day"', async () => {
     const tree = await mountWith(trainingPlan());
-    expect(texts(tree)).toContain(`Training days this week: ${raised.map(weekdayShort).join(' and ')}.`);
-    expect(texts(tree)).toContain('Training day');
+    expect(texts(tree)).toContain(`Days you train this week: ${raised.map(weekdayShort).join(' and ')}.`);
+    expect(texts(tree)).toContain('Higher-calorie day');
   });
 
   test('a lowered day of a training plan reads "Rest day"', async () => {
     const tree = await mountWith(restPlan());
-    expect(texts(tree)).toContain('Rest day');
-    expect(texts(tree)).not.toContain('Training day');
+    expect(texts(tree)).toContain('Lower-calorie day');
+    expect(texts(tree)).not.toContain('Higher-calorie day');
   });
 
   test('a bigger day keeps its sub line', async () => {

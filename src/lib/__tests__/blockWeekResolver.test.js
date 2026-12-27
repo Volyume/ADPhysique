@@ -191,7 +191,9 @@ describe('single-resolver guard: no surface computes block week independently', 
     // mesocycle resolver, never a local date calculation -- is unchanged.
     // RE-POINTED (LOC-1117): the screen reads the week through blockWeekFacts (lib/blockWeek.js), which is
     // getBlockStatus with the one total (plannedWeeks, then durationWeeks), shared with Train and Plan.
-    expect(src).toMatch(/import \{ blockWeekFacts \} from '\.\.\/lib\/blockWeek'/);
+    // RE-POINTED (27 Dec 2026): and then through weekByWorkouts, the same file's one reading of the week a person is in.
+    expect(src).toMatch(/import \{ blockWeekFacts, readPosition, weekByWorkouts \} from '\.\.\/lib\/blockWeek'/);
+    expect(src).toMatch(/weekByWorkouts\(blockWeekFacts\(mesocycle\), position, mesocycle\.id\)/);
     expect(read('lib/blockWeek.js')).toMatch(/getBlockStatus\(/);
   });
 

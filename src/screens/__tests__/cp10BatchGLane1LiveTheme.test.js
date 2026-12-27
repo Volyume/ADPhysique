@@ -25,12 +25,7 @@
  * the file.
  *
  * Mock surface: the same subset of src/__tests__/screen-mount.test.js's
- * established mocks the five mounted screens' import graphs need, plus the
- * billing modules (lib/payments/cascade, catalogue, restore) left REAL --
- * they are pure/idempotent read helpers here (stageOf/daysRemaining/skuFor
- * are synchronous, no network at mount) -- so this test never re-implements
- * or forks billing behaviour, only stubs the native IAP bridge
- * (playBilling) and the store price hook.
+ * established mocks the five mounted screens' import graphs need.
  */
 jest.mock('expo-sqlite');
 jest.mock('expo-secure-store');
@@ -132,13 +127,6 @@ jest.mock('../../components/Toast', () => {
 // colour-only contract, so it is stubbed to a bare node, matching the
 // existing CoachHeldHistoryScreen.failClosed.test.js precedent.
 jest.mock('../../components/EngineLog', () => () => null);
-
-// The native IAP bridge itself (never invoked by a mount, only by a button
-// press this test never fires) is stubbed so importing it can't reach the
-// real react-native-iap native module in the test env.
-jest.mock('../../lib/payments/playBilling', () => ({
-  purchasePackage: jest.fn(async () => ({ transactionId: 'txn_test' })),
-}));
 
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';

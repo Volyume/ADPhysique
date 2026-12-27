@@ -6,7 +6,7 @@
  * now shows the house undo toast ("Chilli added to Breakfast.") and its Undo
  * deletes the one diary row the write returned. This suite mounts the screen
  * (db mocked, as the other MyRecipes suites do) and pins:
- *   1. the toast text and variant, and that Undo calls deleteFoodEntry with
+ *   1. the toast text and variant, and that Undo calls deleteFoodEntries with
  *      exactly the id applyRecipeToDiary returned;
  *   2. that a recipe with no resolvable ingredients (the write returns null)
  *      shows no undo toast, only the existing "Add at least one ingredient"
@@ -80,6 +80,9 @@ jest.mock('../../lib/food/db', () => ({
   applyRecipeToDiary: jest.fn(),
   getRecipeWithIngredients: jest.fn(),
   deleteFoodEntry: jest.fn(),
+  deleteFoodEntries: jest.fn(),
+  // The added rows, read back for the add's Undo (undoForAdd): live and unchanged.
+  getFoodEntriesByIds: jest.fn(async (_u, ids) => ids.map((id) => ({ id, deleted_at: null }))),
 }));
 jest.mock('../../lib/food/sources/localCache', () => ({ resolveFoodRef: jest.fn() }));
 jest.mock('../../lib/errorLog', () => ({ logError: jest.fn() }));
@@ -89,7 +92,7 @@ import MyRecipesScreen from '../MyRecipesScreen';
 import { ICON_ROLES } from '../../components/Icon';
 import { appAlert } from '../../components/AppAlert';
 import {
-  listRecipesWithTotals, applyRecipeToDiary, deleteFoodEntry, deleteRecipe,
+  listRecipesWithTotals, applyRecipeToDiary, deleteFoodEntries, deleteRecipe,
 } from '../../lib/food/db';
 import { logError } from '../../lib/errorLog';
 
@@ -132,7 +135,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   listRecipesWithTotals.mockResolvedValue([CHILLI]);
   applyRecipeToDiary.mockResolvedValue('entry-9');
-  deleteFoodEntry.mockResolvedValue(true);
+  deleteFoodEntries.mockResolvedValue(1);
   deleteRecipe.mockResolvedValue(undefined);
 });
 
@@ -155,10 +158,10 @@ describe('MyRecipesScreen recipe log toast (D230 R12)', () => {
     await logChilli(tree);
 
     const [, opts] = mockToastShow.mock.calls[0];
-    expect(deleteFoodEntry).not.toHaveBeenCalled();
+    expect(deleteFoodEntries).not.toHaveBeenCalled();
     await act(async () => { await opts.action.onPress(); });
-    expect(deleteFoodEntry).toHaveBeenCalledTimes(1);
-    expect(deleteFoodEntry).toHaveBeenCalledWith('entry-9', 'u1');
+    expect(deleteFoodEntries).toHaveBeenCalledTimes(1);
+    expect(deleteFoodEntries).toHaveBeenCalledWith('u1', ['entry-9']);
   });
 
   test('a recipe with nothing to log shows no undo toast, only the existing hint', async () => {
@@ -172,7 +175,7 @@ describe('MyRecipesScreen recipe log toast (D230 R12)', () => {
   });
 
   test('a failed Undo is not silent: the cause is logged and the person is told', async () => {
-    deleteFoodEntry.mockRejectedValue(new Error('locked'));
+    deleteFoodEntries.mockRejectedValue(new Error('locked'));
     const { tree } = await mount();
     await logChilli(tree);
     const [, opts] = mockToastShow.mock.calls[0];

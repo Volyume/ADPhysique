@@ -40,12 +40,17 @@ export function moreSetsWords(count) {
 
 /**
  * Where the plan stands, from getCurrentMesocycleWeek's week and getNextMesocycleWeek's raw row (null when there is none).
+ * Those two are the dates' weeks: the week a change of sets is written to, and whether sets may be added to it. `recovery`
+ * is what is said, 'next', 'now' or null, from the one reading of the person's week (`at`, blockWeek.readBlockWeek).
  */
-export function trainingWeekFacts(cur, next) {
+export function trainingWeekFacts(cur, next, at = null) {
+  const nextWeekIsDeload = next?.is_deload === 1;
+  const currentWeekIsDeload = !!cur?.isDeload && !cur?.awaitingDecision;
   return {
     nextTrainingWeekId: next?.id ?? null,
-    nextWeekIsDeload: next?.is_deload === 1,
-    currentWeekIsDeload: !!cur?.isDeload && !cur?.awaitingDecision,
+    nextWeekIsDeload,
+    currentWeekIsDeload,
+    recovery: at ? at.recovery : currentWeekIsDeload ? 'now' : nextWeekIsDeload ? 'next' : null,
   };
 }
 
@@ -74,6 +79,7 @@ export function trainingOffer(output, { checkin = null, nextTrainingWeekId = nul
  */
 export function trainingAsDrawn(output, {
   autonomy, checkin = null, nextTrainingWeekId = null, nextWeekIsDeload = false, currentWeekIsDeload = false, liveWeekStartMs,
+  recovery = currentWeekIsDeload ? 'now' : nextWeekIsDeload ? 'next' : null,
 } = {}) {
   if (!output || output.deloadSuggested) return null;
   const applied = isApplied(output, 'training');
@@ -88,9 +94,9 @@ export function trainingAsDrawn(output, {
   // An earlier week's decision is told as it was made; this week's follows the plan as it stands now.
   const past = Number(output.weekStart) < liveWeekStartMs;
   const recoveryWeek = (story && past)
-    || ((!!story || (!applied && !card && (signal > 0 || (signal === 0 && !past)))) && (nextWeekIsDeload || currentWeekIsDeload));
+    || ((!!story || (!applied && !card && (signal > 0 || (signal === 0 && !past)))) && !!recovery);
   let line = null;
-  if (recoveryWeek) line = RECOVERY_WEEK_ROW[story && past ? story : currentWeekIsDeload ? 'now' : 'next'];
+  if (recoveryWeek) line = RECOVERY_WEEK_ROW[story && past ? story : recovery];
   else if (story === 'next') line = BUILD_WEEK_NEXT;
   else if (applied) line = output.appliedAdjustments?.training?.checkinHeading ?? null;
   else if (card && (signal !== 0 || card.showApply)) line = card.heading || null;

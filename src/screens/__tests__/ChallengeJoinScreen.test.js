@@ -73,8 +73,10 @@ jest.mock('../../components/ConsentCheckboxRow', () => (props) => {
 });
 
 const {
-  CHALLENGE_CONSENT_TEXT, CHALLENGE_CONSENT_VERSION, CHALLENGE_FINISHED_LINE, FREE_FOR_LIFE_JOIN_LINE,
+  CHALLENGE_CONSENT_TEXT, CHALLENGE_CONSENT_VERSION, CHALLENGE_FINISHED_LINE,
 } = require('../../lib/challenges/copy');
+// Challenges are hidden for launch; this suite keeps the kept code pinned with the switch on.
+jest.mock('../../lib/challenges/enabled', () => ({ GYM_CHALLENGES_ENABLED: true }));
 const ChallengeJoinScreen = require('../ChallengeJoinScreen').default;
 
 const CODE = 'volt-nov-3f9a1c2e';
@@ -164,8 +166,7 @@ test('shows the challenge, prizes, scoring with coaching marked, and the verbati
   expect(CHALLENGE_CONSENT_VERSION).toBe('challenge_consent_v2');
   expect(CHALLENGE_CONSENT_TEXT).toContain('It never reads what you ate or what you weigh.');
   expect(mockLookup).toHaveBeenCalledWith(CODE);
-  expect(text).toContain('Completing a challenge with a final score of 50 or more earns free for life.');
-  expect(FREE_FOR_LIFE_JOIN_LINE).toBe('Completing a challenge with a final score of 50 or more earns free for life.');
+  expect(text).not.toMatch(/free for life/i);
 });
 
 test('the device gate alone (server silent) leaves out the food and weigh-in rows and the invitation to log', async () => {
@@ -183,16 +184,6 @@ test('the device gate alone (server silent) leaves out the food and weigh-in row
   // Joining itself still works for a withheld person.
   await joinNow(r);
   expect(mockJoin).toHaveBeenCalledTimes(1);
-});
-
-test('landing page carries the free-for-life line verbatim', () => {
-  const fs = require('fs');
-  const path = require('path');
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'public', 'c', 'index.html'), 'utf8');
-  const line = 'Completing a challenge with a final score of 50 or more earns free for life.';
-  expect(FREE_FOR_LIFE_JOIN_LINE).toBe(line);
-  expect(html).toContain(line);
-  expect(html).not.toContain('Volyume is free');
 });
 
 test('the adult tick starts unticked and Join does nothing until it is ticked', async () => {
@@ -390,12 +381,12 @@ test.each(['ended', 'closed', 'cancelled'])('the %s challenge shows a calm sente
   expect(navigation.replace).toHaveBeenCalledWith('StartChoice');
 });
 
-test('upcoming and active challenges still offer Join and the free-for-life line', async () => {
+test('upcoming and active challenges still offer Join, with nothing free for life', async () => {
   for (const status of ['upcoming', 'active']) {
     mockLookup.mockResolvedValue({ ...CHALLENGE, status });
     const r = await mount();
     expect(button(r, 'Join the challenge')).toBeDefined();
-    expect(allText(r)).toContain(FREE_FOR_LIFE_JOIN_LINE);
+    expect(allText(r)).not.toMatch(/free for life/i);
     expect(allText(r)).not.toContain(CHALLENGE_FINISHED_LINE);
   }
 });
@@ -505,7 +496,7 @@ describe('F-435: header, panels, reasons, one main action', () => {
     expect(src).toMatch(/<BackHeader title="Gym challenge" onBack=\{notNow\} \/>/);
     expect(src).toMatch(/<Card padding="none" style=\{\[styles\.panel, styles\.consentPanel\]\}>\s*<View style=\{styles\.consentCheck\}>\s*<ConsentCheckboxRow[\s\S]*?variant="inline"/);
     expect(src).toMatch(/\{CHALLENGE_CONSENT_TEXT\}/);
-    expect(src).toMatch(/\{FREE_FOR_LIFE_JOIN_LINE\}/);
+    expect(src).not.toMatch(/FREE_FOR_LIFE/);
   });
 });
 

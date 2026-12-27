@@ -67,6 +67,8 @@ jest.mock('../../lib/food/db', () => ({
   getCustomFoodById: jest.fn(() => Promise.resolve(null)),
   logFoodEntries: jest.fn(() => Promise.resolve(['entry-1'])),
   deleteFoodEntries: jest.fn(() => Promise.resolve(1)),
+  // The added rows, read back for the add's Undo (undoForAdd): live and unchanged.
+  getFoodEntriesByIds: jest.fn(async (_u, ids) => ids.map((id) => ({ id, deleted_at: null }))),
 }));
 jest.mock('../../lib/food/writeback', () => ({
   queueContribution: jest.fn(() => Promise.resolve()),

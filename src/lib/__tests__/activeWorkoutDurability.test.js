@@ -28,38 +28,37 @@ const STORE = fs.readFileSync(
 );
 const DB = fs.readFileSync(path.join(__dirname, '..', 'database.js'), 'utf8');
 
+// The reads live in _findSavedWorkout; the action retries it and reports failure.
 function restoreBody() {
-  const start = STORE.indexOf('restoreActiveWorkout: async (userId) => {');
-  expect(start).toBeGreaterThan(-1);
-  return STORE.slice(start, start + 3200);
+  const finder = STORE.indexOf('async function _findSavedWorkout(');
+  const action = STORE.indexOf('restoreActiveWorkout: async (userId) => {');
+  expect(finder).toBeGreaterThan(-1);
+  expect(action).toBeGreaterThan(-1);
+  return STORE.slice(finder, STORE.indexOf('\n}', finder)) + STORE.slice(action, action + 3200);
 }
 
 describe('a database read failure never deletes the recovery snapshot', () => {
   const body = restoreBody();
 
   test('the read failure is captured distinctly, not collapsed into null', () => {
-    expect(body).toMatch(/let readFailed = false;/);
-    expect(body).toMatch(/catch \(e\) \{\s*readFailed = true;/);
-    // The old shape is the whole defect; make its return impossible to miss.
-    // Comment lines are excluded: the fix note in the store quotes the old
-    // shape deliberately, and failing on documentation would train the next
-    // person to delete the explanation rather than keep the guard.
+    // The finder lets a thrown read escape: no catch turns it into "no row".
+    expect(body).toMatch(/const row = await getWorkoutById\(snap\.workout\.id\);/);
     const code = body.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
     expect(code).not.toMatch(/catch \(_\) \{ row = null; \}/);
+    expect(code).not.toMatch(/getWorkoutById\(snap\.workout\.id\)\.catch/);
   });
 
   test('an unreadable database returns without removing the snapshot', () => {
-    const guard = body.indexOf('if (readFailed) {');
-    const remove = body.indexOf('AsyncStorage.removeItem(ACTIVE_WORKOUT_KEY)', guard);
+    const guard = body.indexOf('if (attempt >= SNAPSHOT_READ_RETRY_MS.length) {');
     expect(guard).toBeGreaterThan(-1);
-    // The readFailed branch must return BEFORE any removal is reached.
-    const between = body.slice(guard, remove === -1 ? body.length : remove);
-    expect(between).toMatch(/return false;/);
+    const branch = body.slice(guard, body.indexOf('return false;', guard));
+    expect(branch).toMatch(/savedWorkoutUnread: true/);
+    expect(branch).not.toMatch(/removeItem/);
   });
 
   test('deletion still happens for a proven absence, so stale snapshots are cleaned', () => {
     // Fail-closed must not become never-clean-up.
-    expect(body).toMatch(/if \(!row \|\| row\.isCompleted \|\| row\.is_completed\) \{[\s\S]*?removeItem\(ACTIVE_WORKOUT_KEY\)/);
+    expect(body).toMatch(/if \(row && !row\.isCompleted && !row\.is_completed\) \{[\s\S]*?\}\s*await AsyncStorage\.removeItem\(key\)/);
   });
 
   test('the read failure is logged rather than swallowed', () => {

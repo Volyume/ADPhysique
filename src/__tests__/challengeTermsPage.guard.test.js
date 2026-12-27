@@ -52,7 +52,7 @@ function scoringRows(html) {
 }
 
 describe('the ten sections', () => {
-  it('are numbered 1 to 10 with the agreed headings, in order', () => {
+  it('are numbered 1 to 9 with the agreed headings, in order', () => {
     const found = [...terms.matchAll(/<h2><span class="n">(\d+)<\/span> ([^<]+)<\/h2>/g)]
       .map((m) => [Number(m[1]), m[2]]);
     expect(found).toEqual([
@@ -64,8 +64,7 @@ describe('the ten sections', () => {
       [6, 'Winners'],
       [7, 'Fair play'],
       [8, 'Leaving'],
-      [9, 'Free for life'],
-      [10, 'Your data'],
+      [9, 'Your data'],
     ]);
   });
 
@@ -87,12 +86,12 @@ describe('the ten sections', () => {
       "Winners are told by email within 7 days of the draw. If a winner does not reply within 14 days, or cannot show they are 18 or over, the prize is drawn again. There is no cash alternative. The winner's name and county are published unless they object when told.",
       'Volyume can leave out an entry that does not reflect real training, and decides any question about scoring.',
       'You can leave the challenge at any time in the app. You are then taken off the board and are not scored again.',
-      'Completing a challenge with a final score of 50 or more earns free for life. If you leave a challenge before it ends, you can no longer earn it.',
     ].forEach((sentence) => expect(bodyText).toContain(sentence));
   });
 
-  it('send the data section to section 9, Gym challenges, of the privacy policy', () => {
-    expect(terms).toMatch(/section 9, Gym challenges, of the <a class="inline" href="https:\/\/volyume\.app\/privacy\/">/);
+  it('send the data section to the privacy policy, and offer nothing free for life', () => {
+    expect(terms).toMatch(/<a class="inline" href="https:\/\/volyume\.app\/privacy\/">/);
+    expect(terms).not.toMatch(/free for life/i);
   });
 
   it('fill the draw sentences from the challenge thresholds in the agreed words', () => {

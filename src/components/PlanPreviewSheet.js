@@ -225,7 +225,7 @@ export default function PlanPreviewSheet({
             Here's the plan Volyume would build from your setup. Nothing is saved until you confirm.
           </Text>
           <View style={[styles.diffTable, live.diffTable]}>
-            <SummaryRow live={live} label="Training days" value={String(workouts.length)} />
+            <SummaryRow live={live} label="Workouts" value={String(workouts.length)} />
             <SummaryRow live={live} label="Split" value={splitLabel(preview.plan?.splitType) ?? '-'} />
             <SummaryRow
               live={live}
@@ -263,7 +263,7 @@ export default function PlanPreviewSheet({
               <Text style={[styles.diffCell, live.diffCell, styles.diffHeadText, live.diffHeadText]}>Now</Text>
               <Text style={[styles.diffCell, live.diffCell, styles.diffHeadText, live.diffHeadText]}>After</Text>
             </View>
-            <DiffRow live={live} label="Training days" now={diff.days.now} after={diff.days.after} changed={diff.days.changed} />
+            <DiffRow live={live} label="Workouts" now={diff.days.now} after={diff.days.after} changed={diff.days.changed} />
             <DiffRow live={live} label="Split" now={diff.split.now ?? '-'} after={diff.split.after ?? '-'} changed={diff.split.changed} />
             <DiffRow
               live={live}

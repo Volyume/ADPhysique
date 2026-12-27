@@ -285,3 +285,65 @@ test('the "Per meal" figures and wording are there only while the diary is group
   expect(grouped).toContain('protein per meal');
   expect(grouped).toContain('Diary meals per day');
 });
+
+// Option A (founder approval, 27 Dec 2026): Recalculate with the goal unchanged never lowers a target under the
+// lean-mass line, and the engine's own figure is held with it, because calm mode puts that figure back.
+describe('Recalculate and the lean-mass line', () => {
+  const { saveNutritionTargets, getNutritionTargets, getUserBodyProfile, getLatestBodyWeight } = require('../../lib/database');
+  const { computeFFMFloor } = require('../../lib/nutritionEngine');
+  const { ENERGY_CHOICE_KEY } = require('../../lib/energyChoiceEnforce');
+  const { choicePosition } = require('../../lib/energyChoice');
+  const mocks = [getNutritionTargets, getUserBodyProfile, getLatestBodyWeight].map((m) => [m, m.getMockImplementation()]);
+  const originalProfile = store.userProfile;
+  const line = computeFFMFloor(90, { sex: 'female' }).floorKcal;
+  afterEach(() => { mocks.forEach(([m, impl]) => m.mockImplementation(impl)); store.userProfile = originalProfile; });
+  const press = async (tree, re) => act(async () => {
+    await tree.root.findAll((n) => typeof n.props?.onPress === 'function' && re.test(n.props.accessibilityLabel ?? n.props.label ?? ''))[0].props.onPress();
+  });
+  /** Recalculate from a saved target; `base` is the engine figure when the target was chosen on the slider. */
+  async function recalculated({ targetKcal, base = null, calm = false, goal = 'aggressive_cut' }) {
+    store.userProfile = { weightKg: 90 };
+    getUserBodyProfile.mockImplementation(async () => ({ sex: 'female', heightCm: 165, dateOfBirth: '1986-01-01' }));
+    getLatestBodyWeight.mockImplementation(async () => ({ weightKg: 90 }));
+    getNutritionTargets.mockImplementation(async () => ({
+      targetKcal, kcalMin: Math.round(targetKcal * 0.9), kcalMax: Math.round(targetKcal * 1.1), proteinG: 130, fatG: 50, carbsG: 125,
+      tdee: 1884, maintenanceKcal: 1884, goal, gdprConsented: true,
+    }));
+    const position = base ? choicePosition(targetKcal, base) : 0;
+    const rec = base ? JSON.stringify({ position, appliedPosition: position, chosenKcal: targetKcal, base: { targetKcal: base, proteinG: 130, fatG: 50, carbsG: 125, floorApplied: false } }) : null;
+    AsyncStorage.getItem.mockImplementation((k) => Promise.resolve(k === ENERGY_CHOICE_KEY ? rec : (calm && /wellbeing/i.test(k) ? 'calm' : null)));
+    const tree = await mount();
+    await press(tree, /^Adjust/);
+    saveNutritionTargets.mockClear();
+    AsyncStorage.setItem.mockClear();
+    await press(tree, /^Recalculate$/);
+    await act(async () => {});
+    const choice = AsyncStorage.setItem.mock.calls.filter(([k]) => k === ENERGY_CHOICE_KEY).at(-1);
+    return { saved: saveNutritionTargets.mock.calls[0][1], choice: JSON.parse(choice[1]) };
+  }
+
+  test('the target and the engine figure behind it both stay where they were', async () => {
+    const { saved, choice } = await recalculated({ targetKcal: 1920 });
+    expect(saved.targetKcal).toBe(1920);
+    expect(choice.base.targetKcal).toBe(1920);
+    expect(saved.warnings.join(' ')).toMatch(/not lowered further/);
+  });
+  test('a target above the line comes down to the line and no lower', async () => {
+    expect((await recalculated({ targetKcal: 2300 })).saved.targetKcal).toBe(line);
+  });
+  test('a target already lower than the fresh figure takes the fresh figure, as before', async () => {
+    const { saved } = await recalculated({ targetKcal: 1300 });
+    expect(saved.targetKcal).toBeGreaterThan(1300);
+    expect(saved.targetKcal).toBeLessThan(line);
+    expect((saved.warnings ?? []).join(' ')).not.toMatch(/not lowered further/);
+  });
+  test('a chosen target: neither it nor the engine figure under it goes down', async () => {
+    const { saved, choice } = await recalculated({ targetKcal: 1935, base: 1920 });
+    expect(saved.targetKcal).toBeGreaterThanOrEqual(1935);
+    expect(saved.targetKcal).toBeLessThanOrEqual(line);
+    expect(choice.base.targetKcal).toBe(1920);
+  });
+  test('calm mode: the engine figure, held the same', async () => {
+    expect((await recalculated({ targetKcal: 1920, calm: true })).saved.targetKcal).toBe(1920);
+  });
+});

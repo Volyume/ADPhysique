@@ -19,6 +19,10 @@
  *   - Pauses the camera while the app is backgrounded or the screen
  *     is unfocused. Saves battery and avoids holding the camera
  *     resource captive when the user navigates away.
+ *   - Aiming: the multi-lens camera where the phone has one, started a
+ *     little zoomed in so it is held where it can focus; pinch zooms, a tap
+ *     focuses. A code is read anywhere in view (no scan region), and a retail
+ *     read whose check digit is wrong is ignored (lib/food/scanRead.js).
  *   - Torch toggle in the header (haptics.selection() on toggle, item 16
  *     / D26).
  *
@@ -51,7 +55,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { trackNow } from '../lib/telemetry/growth';
 import {
   View, StyleSheet, ActivityIndicator,
-  Linking, AppState,
+  Linking, AppState, Platform,
 } from 'react-native';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
@@ -69,6 +73,9 @@ import { touchTarget } from '../styles/layout';
 import { usePageSide } from '../components/Page';
 import useTheme from '../hooks/useTheme';
 import { resolveBarcode } from '../lib/food/waterfall';
+import {
+  pickRead, canonicalBarcode, chooseScanDevice, startZoom, clampZoom,
+} from '../lib/food/scanRead';
 import { logError, logInfo } from '../lib/errorLog';
 import { audit } from '../lib/observability';
 import { useToast } from '../components/Toast';
@@ -105,6 +112,15 @@ export function isValidManualBarcode(value) {
 // the item 16 report instead of changed here.
 const CODE_TYPES = ['ean-13', 'ean-8', 'upc-a', 'upc-e', 'code-128'];
 
+// Lets the phone change lens by itself (close-up on the ultra-wide, far on the telephoto).
+const LENS_FILTER = { physicalDevices: ['ultra-wide-angle-camera', 'wide-angle-camera', 'telephoto-camera'] };
+// After a failed lookup the same code is still in view: wait before trying it again.
+const RETRY_PAUSE_MS = 3000;
+// Further than this and a touch is a drag, not a tap to focus.
+const TAP_SLOP = 12;
+
+const fingerGap = ([a, b]) => Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY);
+
 // F2-4: set once the first scan on this device has been made (the full disclosure then folds to one line + Details).
 export const DISCLOSURE_SEEN_KEY = '@volyume_scan_disclosure_seen';
 
@@ -126,7 +142,59 @@ export default function ScanBarcodeScreen({ navigation, route }) {
   const scanLock = useRef(false);
   const scanEndedRef = useRef(false);
   const askedRef = useRef(false);
-  const device = useCameraDevice('back');
+  const defaultDevice = useCameraDevice('back');
+  const lensDevice = useCameraDevice('back', LENS_FILTER);
+  // Any camera error drops back to the plain default camera, so the extras can never stop it opening.
+  const [plainCamera, setPlainCamera] = useState(false);
+  const device = plainCamera ? defaultDevice : chooseScanDevice(lensDevice, defaultDevice);
+  const initialZoom = plainCamera ? undefined : startZoom(device);
+  const [pinchZoom, setPinchZoom] = useState(null);
+  const zoom = initialZoom === undefined ? undefined : clampZoom(pinchZoom ?? initialZoom, device);
+  const cameraRef = useRef(null);
+  const touchRef = useRef(null);
+  const failedRef = useRef({ value: null, at: 0 });
+
+  const onCameraError = useCallback((e) => {
+    logError('ScanBarcode.camera', e);
+    setPlainCamera(true);
+  }, []);
+
+  // Pinch is handled here because the native gesture restarts from 1x, which jumps away from the starting zoom.
+  const onTouchStart = useCallback((e) => {
+    const { locationX, locationY, pageX, pageY } = e.nativeEvent;
+    touchRef.current = { x: locationX, y: locationY, pageX, pageY, pinch: null, moved: false };
+  }, []);
+
+  const onTouchMove = useCallback((e) => {
+    const touch = touchRef.current;
+    if (!touch) return;
+    const { touches = [], pageX, pageY } = e.nativeEvent;
+    if (touches.length >= 2) {
+      touch.moved = true;
+      const gap = fingerGap(touches);
+      if (!touch.pinch) touch.pinch = { gap, zoom };
+      else if (zoom !== undefined && touch.pinch.gap > 0) setPinchZoom(clampZoom(touch.pinch.zoom * (gap / touch.pinch.gap), device));
+    } else {
+      touch.pinch = null;
+      if (Math.hypot(pageX - touch.pageX, pageY - touch.pageY) > TAP_SLOP) touch.moved = true;
+    }
+  }, [zoom, device]);
+
+  const focusAt = useCallback(async (point) => {
+    try {
+      await cameraRef.current?.focus(point);
+    } catch (e) {
+      // A newer tap cancelling the one before is normal, not a fault.
+      if (e?.code !== 'capture/focus-canceled') logError('ScanBarcode.focus', e);
+    }
+  }, []);
+
+  const onTouchEnd = useCallback(() => {
+    const touch = touchRef.current;
+    touchRef.current = null;
+    if (!touch || touch.moved || !device?.supportsFocus) return;
+    focusAt({ x: touch.x, y: touch.y });
+  }, [device, focusAt]);
 
   // Growth telemetry: one food_scan_result per scan attempt. Never blocks the scan.
   const emitScan = useCallback((outcome) => {
@@ -151,7 +219,11 @@ export default function ScanBarcodeScreen({ navigation, route }) {
   }, []));
 
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => setAppActive(s === 'active'));
+    const sub = AppState.addEventListener('change', (s) => {
+      setAppActive(s === 'active');
+      // Back from Settings with the camera now allowed: start without leaving the screen.
+      if (s === 'active') setPermission(Camera.getCameraPermissionStatus());
+    });
     return () => sub.remove();
   }, []);
 
@@ -266,8 +338,21 @@ export default function ScanBarcodeScreen({ navigation, route }) {
         offline
           ? "You're offline. Check your connection and try again."
           : 'The food library could not be reached. Try again in a moment.',
-        { variant: 'error' }
+        {
+          variant: 'error',
+          duration: 8000,
+          // The way on without a connection; the code is kept so the food is found next time.
+          action: {
+            label: 'Type it in',
+            onPress: () => {
+              // The message can outlive the scanner.
+              if (navigation.isFocused?.() === false) return;
+              navigation.replace('AddCustomFood', { mealSlot, entryDate, prefillBarcode: value, from: 'scan_manual' });
+            },
+          },
+        }
       );
+      failedRef.current = { value, at: Date.now() };
       scanLock.current = false;
       setResolving(false);
     }
@@ -275,9 +360,12 @@ export default function ScanBarcodeScreen({ navigation, route }) {
 
   const onCodeScanned = useCallback((codes) => {
     if (scanLock.current) return;
-    const value = codes?.[0]?.value;
-    if (!value) return;
-    lookupAndRoute(value, codes[0]?.type ?? 'unknown');
+    const read = pickRead(codes);
+    if (!read) return;
+    const value = canonicalBarcode(read.value, read.type);
+    const failed = failedRef.current;
+    if (value === failed.value && Date.now() - failed.at < RETRY_PAUSE_MS) return;
+    lookupAndRoute(value, read.type ?? 'unknown');
   }, [lookupAndRoute]);
 
   const codeScanner = useCodeScanner({
@@ -315,7 +403,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
       return;
     }
     setManualOpen(false);
-    lookupAndRoute(manualValue.trim(), 'manual');
+    lookupAndRoute(canonicalBarcode(manualValue), 'manual');
   }, [manualValue, lookupAndRoute]);
 
   if (permission === 'not-determined') {
@@ -363,7 +451,8 @@ export default function ScanBarcodeScreen({ navigation, route }) {
     );
   }
 
-  const isActive = focused && appActive && !resolving && !manualOpen;
+  // Stays live while looking up, so a failed lookup can scan again at once (scanLock blocks a second read).
+  const isActive = focused && appActive && !manualOpen && !detailsOpen;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
@@ -371,12 +460,27 @@ export default function ScanBarcodeScreen({ navigation, route }) {
 
       <View style={[styles.cameraWrap, { backgroundColor: t.colors.camera, marginHorizontal: side }]}>
         <Camera
+          ref={cameraRef}
           style={StyleSheet.absoluteFillObject}
           device={device}
           isActive={isActive}
           codeScanner={codeScanner}
-          torch={torch ? 'on' : 'off'}
-          enableZoomGesture
+          torch={torch && device.hasTorch !== false ? 'on' : 'off'}
+          onError={onCameraError}
+          // Where the zoom range is unknown, the native pinch stays as it was.
+          {...(zoom === undefined ? { enableZoomGesture: true } : { zoom })}
+          // iOS only: on Android this is a photo "night mode" extension that does nothing for reading codes.
+          {...(!plainCamera && Platform.OS === 'ios' && device.supportsLowLightBoost ? { lowLightBoost: true } : null)}
+        />
+        <View
+          testID="scan-touch"
+          // Out of the way when the native pinch is in charge, or it would swallow the fingers.
+          pointerEvents={zoom === undefined ? 'none' : 'auto'}
+          style={StyleSheet.absoluteFillObject}
+          onStartShouldSetResponder={() => true}
+          onResponderGrant={onTouchStart}
+          onResponderMove={onTouchMove}
+          onResponderRelease={onTouchEnd}
         />
         <View style={styles.torchWrap} pointerEvents="box-none">
           <Press
@@ -397,7 +501,10 @@ export default function ScanBarcodeScreen({ navigation, route }) {
             inset keeps the reticle clear of the torch. */}
         <View style={styles.camContent} pointerEvents="box-none">
           <View style={styles.reticleArea} pointerEvents="none">
-            <View style={[styles.reticle, { borderColor: t.colors.onCamera }]} />
+            {/* Read: the frame fills and ticks, so the person knows to stop aiming. */}
+            <View style={[styles.reticle, { borderColor: t.colors.onCamera }, resolving ? [styles.reticleRead, { backgroundColor: t.colors.scrim }] : null]}>
+              {resolving ? <Icon name="checkmark" role="feature" color={t.colors.onCamera} /> : null}
+            </View>
             <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]}>
               <Type role="body" tone="onCamera" maxFontSizeMultiplier={fontScaleCaps.chrome}>
                 {resolving ? 'Looking it up' : 'Point at a barcode'}
@@ -517,6 +624,7 @@ const styles = StyleSheet.create({
     width: 240, height: 160, flexShrink: 1, minHeight: 48, borderWidth: 2,
     borderRadius: redesignTokens.round.secondary, backgroundColor: 'transparent',
   },
+  reticleRead: { borderWidth: 4, alignItems: 'center', justifyContent: 'center' },
   // Text over a live picture keeps a scrim behind it so it can always be read.
   // F2-4: the one-line form of the disclosure, its text and its Details control side by side (they wrap under at large text).
   disclosureLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: redesignTokens.space.sm },

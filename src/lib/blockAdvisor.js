@@ -30,7 +30,7 @@
 import { getRecentCheckins } from './database';
 import { blockCompletionState, BLOCK_COMPLETION, parseBlockStartMs } from './mesocycle';
 import { calculate1RM, isEstimatedMaxRow } from './algorithms';
-import { blockWeekFacts } from './blockWeek';
+import { blockWeekFacts, decisionBlockWeek, readPosition, weekByWorkouts } from './blockWeek';
 import { recoveryChoice, PUSH_WEEK_LINE, countWord } from './recoveryChoice';
 import { planHeadingName } from './planDisplay';
 import { structureSignature } from './programmeEpoch';
@@ -882,6 +882,8 @@ async function buildProgrammeReview(userId, activeBlock) {
   return { ...proposal, copy: verdictCopy(proposal.verdict, { changedCount: proposal.changedCount, reasons: proposal.reasons, changes: proposal.changes }) };
 }
 
+const RECOVERY_NOW_LINE = 'This is your recovery week. Workouts are lighter so everything can settle.';
+
 export async function getBlockAdvice(userId, activeBlock, userProfile, { isPro = false } = {}) {
   // Campaign 1 P0-7 D2: a FAILED check-in read must not masquerade as "no
   // signals detected" - the old catch(() => []) made a read error produce
@@ -895,9 +897,12 @@ export async function getBlockAdvice(userId, activeBlock, userProfile, { isPro =
     return null;
   }
 
-  const blockStatus = activeBlock
+  // The dates' week, and the week the person's workouts are in (blockWeek.weekByWorkouts), which is the one that is said.
+  const calendarStatus = activeBlock
     ? blockWeekFacts(activeBlock) // LOC-1117: the one reading every screen shares (mesocycle.js)
     : null;
+  const position = calendarStatus && !calendarStatus.awaitingDecision && calendarStatus.currentWeek > 1 ? await readPosition(userId) : null;
+  const blockStatus = weekByWorkouts(calendarStatus, position, activeBlock?.id);
 
   // C6 Phase 1 seam 2 (D97): every signal detectSignals produces speaks
   // in the present tense ("this week", "Your check-in shows..."), and
@@ -1075,18 +1080,28 @@ export async function getBlockAdvice(userId, activeBlock, userProfile, { isPro =
 
   // ── Active block, check for early deload triggers ────────────────────────
 
+  // A lighter week brought forward by the coach: the state the weekly decision reads (blockWeek.decisionBlockWeek), said here
+  // in the same words, whatever else this advice carries.
+  const recoveryNow = weekRows.length ? decisionBlockWeek(activeBlock, weekRows, Date.now(), position)?.recovery : null;
+  const recoveryWeekLine = recoveryNow === 'now' ? RECOVERY_NOW_LINE : null;
+  const said = recoveryWeekLine ? { recoveryWeekLine } : null;
+
   // Founder order, 26 Dec 2026: in the last build week before recovery, and in
   // every build week added past it, one line speaks for all of it and carries
   // the choice. A separate "early recovery" card would offer what next week
   // already is, so the signs become the reason in that line instead.
+  const behind = blockStatus?.calendarWeek != null;
+  let heldByDates = calendarStatus?.status === 'recovery';
   if (isPro) {
     // eslint-disable-next-line global-require
     const readFlag = require('./database').getOpenEdPatternFlag;
     const flag = blockStatus?.status === 'active' && weekRows.length && readFlag
       ? await readFlag(userId).catch(() => 'read_failed') : null;
-    const choice = recoveryChoice({ blockStatus, weeks: weekRows,
-      signals: recoveryDue ? [...signals, { type: 'recovery_due', severity: 'high' }] : signals, checkinRead: latestIsCurrent, restricted: !!flag });
-    if (choice) {
+    const allSignals = recoveryDue ? [...signals, { type: 'recovery_due', severity: 'high' }] : signals;
+    const choice = recoveryChoice({ blockStatus: calendarStatus, weeks: weekRows, signals: allSignals, checkinRead: latestIsCurrent, restricted: !!flag });
+    heldByDates = heldByDates || !!choice;
+    // While a workout of an earlier week is still to do, the choice about the week ahead waits for it, as on Consistency.
+    if (choice && !behind) {
       return {
         action: 'continue',
         headline: `Week ${blockStatus.currentWeek} of ${blockStatus.totalWeeks}`,
@@ -1095,8 +1110,24 @@ export async function getBlockAdvice(userId, activeBlock, userProfile, { isPro =
         signals,
         nextBlock: null,
         blockStatus,
+        ...said,
       };
     }
+  }
+
+  // The last build week, trained after its own dates: recovery comes next, and "Keep building" would not save any more, so
+  // the one line speaks without it (and still gives the coach's reasons where there are any).
+  if (calendarStatus?.status === 'recovery' && blockStatus.recoveryWeek - blockStatus.currentWeek === 1) {
+    const reasons = isPro ? recoveryChoice({ blockStatus, weeks: weekRows, signals, checkinRead: latestIsCurrent }) : null;
+    return {
+      action: 'continue',
+      headline: `Week ${blockStatus.currentWeek} of ${blockStatus.totalWeeks}`,
+      body: recoveryWeekLine ?? (reasons?.recommend ? reasons.line : PUSH_WEEK_LINE),
+      signals,
+      nextBlock: null,
+      blockStatus,
+      ...said,
+    };
   }
 
   // Masters lifters (age ≥40) recover more slowly from accumulated training
@@ -1116,8 +1147,9 @@ export async function getBlockAdvice(userId, activeBlock, userProfile, { isPro =
   // two weeks of check-ins and a block that's been running long enough
   // for fatigue to actually accumulate.
   const hasSustainedFatigue = signals.some(s => s.type === 'sustained_fatigue');
-  const hasEnoughHistory = checkins.length >= 2 && (blockStatus?.currentWeek ?? 1) >= 2;
-  if (hasEnoughHistory && (highSignals.length >= deloadHighThreshold || hasSustainedFatigue)) {
+  const hasEnoughHistory = checkins.length >= 2 && (calendarStatus?.currentWeek ?? 1) >= 2;
+  // No early recovery week is offered where the dates' own week never offered one (the block's own is next, or here).
+  if (hasEnoughHistory && !(behind && heldByDates) && (highSignals.length >= deloadHighThreshold || hasSustainedFatigue)) {
     const nextBlock = buildNextBlockRecommendation(checkins, userProfile, signals, 'recovery', isPro);
     return {
       action: 'early_deload',
@@ -1126,6 +1158,7 @@ export async function getBlockAdvice(userId, activeBlock, userProfile, { isPro =
       signals,
       nextBlock,
       blockStatus,
+      ...said,
     };
   }
 
@@ -1142,6 +1175,7 @@ export async function getBlockAdvice(userId, activeBlock, userProfile, { isPro =
       signals,
       nextBlock: null,
       blockStatus,
+      ...said,
     };
   }
 
@@ -1155,14 +1189,16 @@ export async function getBlockAdvice(userId, activeBlock, userProfile, { isPro =
     headline: blockStatus
       ? `Week ${blockStatus.currentWeek} of ${blockStatus.totalWeeks}`
       : 'On track',
-    body: weeksLeft === 1
-      ? PUSH_WEEK_LINE
-      : weeksLeft === 0
-        ? `This is your recovery week. Workouts are lighter so everything can settle.`
-        : `Training is going well. Stay on plan.`,
+    body: recoveryWeekLine
+      ?? (weeksLeft === 1
+        ? PUSH_WEEK_LINE
+        : weeksLeft === 0
+          ? RECOVERY_NOW_LINE
+          : `Training is going well. Stay on plan.`),
     signals,
     nextBlock: null,
     blockStatus,
+    ...said,
   };
 }
 

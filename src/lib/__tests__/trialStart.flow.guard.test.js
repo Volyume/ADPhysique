@@ -14,11 +14,8 @@
  * start one. That is what this suite pins now - CONSENT NEVER STARTS A TRIAL,
  * and no live path arms the trial retry queue.
  *
- * The founder ruling that produced the original pins is superseded by the
- * later founder decision; the dormant machinery it guarded is not deleted, and
- * its behavioural coverage still lives in
- * src/lib/payments/__tests__/cascade.lifecycle.test.js and
- * pendingCascade.flush.test.js, which exercise the modules directly.
+ * The trial and billing modules have since been deleted (the app is completely
+ * free), so only the consent path is left to guard.
  *
  * Source guards (fs.readFileSync + regex) per the repo convention for locking
  * founder rules; the billing rule (docs/rules/billing.md) makes this suite the
@@ -29,8 +26,6 @@ const path = require('path');
 
 const read = (p) => fs.readFileSync(path.resolve(__dirname, p), 'utf8');
 const CONSENT = read('../../screens/Article9ConsentScreen.js');
-const CASCADE = read('../payments/cascade.js');
-const BARREL = read('../payments/index.js');
 
 describe('consent never starts a trial', () => {
   test('the Article 9 consent path does not call the cascade at all', () => {
@@ -51,26 +46,5 @@ describe('consent never starts a trial', () => {
     expect(CONSENT).toMatch(/queuePendingConsent/);
     expect(CONSENT).toMatch(/article9_consent_recorded/);
     expect(CONSENT).toMatch(/healthConsentGranted\?\.\(\)/);
-  });
-});
-
-describe('the billing boundary is what stops a trial being started elsewhere', () => {
-  test('the payments barrel answers billing_disabled instead of calling the RPC', () => {
-    expect(BARREL).toMatch(/billing_disabled/);
-    expect(BARREL).toMatch(/'startCascade'/);
-  });
-});
-
-describe('the dormant cascade module is preserved, not gutted', () => {
-  test('startCascade still awaits its local tier mirror (unchanged behaviour)', () => {
-    // If FULL_ACCESS_FOR_ALL is ever flipped back, this is the line that stops
-    // the original 2026-07-02 repro coming back with it.
-    expect(CASCADE).toMatch(/await st\.setTier\?\.\('pro', 'cascade\.startCascade'\)/);
-    expect(CASCADE).not.toMatch(/st\.setTier\?\.\('pro', 'cascade\.startCascade'\)\.catch/);
-  });
-
-  test('the start_cascade RPC wrapper still exists (dormant, not deleted)', () => {
-    expect(CASCADE).toMatch(/export async function startCascade\(\)/);
-    expect(CASCADE).toMatch(/_call\('start_cascade'/);
   });
 });

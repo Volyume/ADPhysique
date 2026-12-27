@@ -221,8 +221,19 @@ export function decisionNumbersLine(decision, { suppressed = true, energyUnit = 
         : `Pull back ${mag} ${plural(mag, 'set')} per muscle group`;
     }
   }
-  if (!calories && !training) return 'Targets unchanged';
-  return joinSep(calories || 'Calorie target unchanged', training);
+  const dietBreak = dietBreakSaid(decision);
+  if (!calories && !training && !dietBreak) return 'Targets unchanged';
+  return joinSep(calories || 'Calorie target unchanged', training, dietBreak);
+}
+
+/** An applied diet break, in Coaching history's words. */
+export const DIET_BREAK_SET_LABEL = 'Maintenance calories set for a diet break';
+/** The decision's second calorie offer (its "Diet break worth considering" card), said as a suggested recovery week is. */
+export const DIET_BREAK_SUGGESTED = 'Diet break suggested';
+
+function dietBreakSaid(decision) {
+  if (decision.appliedAdjustments?.dietBreak) return DIET_BREAK_SET_LABEL;
+  return decision.dietBreakSuggested && !decision.declinedAdjustments?.dietBreak ? DIET_BREAK_SUGGESTED : null;
 }
 
 /**
@@ -264,10 +275,15 @@ export function pastReviewLine(line, decision, now = Date.now(), ctx = null) {
  * opened and in Manual mode, where the screen offers nothing and its record says nothing about the change. The words
  * (`live.line`) hold with and without a record, so opening the screen does not change them. With neither, the decision
  * comes back as it is.
- * @param {object|null} decision
- * @param {{ offered?: string[]|null, autonomy?: string, live?: { offered: string[], line: string|null, recoveryWeek: boolean, nothingToDo: boolean }|null }} [opts]
+ *
+ * `calorieChange` is the calorie change really made, or that Apply would make (coachOutput/caloriesAsDrawn.js): the
+ * calorie floor can take part or all of the engine's figure off. Null leaves the decision's own figure.
+ * @param {object|null} saved
+ * @param {{ calorieChange?: number|null, offered?: string[]|null, autonomy?: string, live?: { offered: string[], line: string|null, recoveryWeek: boolean, nothingToDo: boolean }|null }} [opts]
  */
-export function decisionAsDrawn(decision, { offered = null, autonomy, live = null } = {}) {
+export function decisionAsDrawn(saved, { offered = null, autonomy, live = null, calorieChange = null } = {}) {
+  const decision = calorieChange == null || !saved?.adjustments?.calories ? saved
+    : { ...saved, adjustments: { ...saved.adjustments, calories: { ...saved.adjustments.calories, change: calorieChange } } };
   if (!decision || decision.deloadSuggested) return decision;
   const recorded = autonomy !== 'manual' && Array.isArray(offered) ? offered : null;
   const keys = recorded ?? live?.offered ?? null;

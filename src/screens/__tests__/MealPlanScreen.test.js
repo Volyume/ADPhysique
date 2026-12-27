@@ -937,12 +937,12 @@ describe('MealPlanScreen: a banked date is drawn and added banked', () => {
     expect(text(tree)).not.toContain('sized for it');
   });
 
-  // D252: a day the person set as a training day is named as one, not "Higher-calorie day".
-  test('a training plan names the day "Training day"', async () => {
+  // Owner ruling (26 Dec 2026): no "training day" wording; a training plan uses the same higher-calorie line.
+  test('a training plan uses the higher-calorie line, not a "Training day" label', async () => {
     useAppStore.mockImplementation((selector) => selector({ ...store, userProfile: { calorieBank: { purpose: 'training' } } }));
     const { tree } = await mountBanked(100);
-    expect(text(tree)).toContain('Training day. These portions are sized for it.');
-    expect(text(tree)).not.toContain(LINE);
+    expect(text(tree)).toContain('Higher-calorie day. These portions are sized for it.');
+    expect(text(tree)).not.toContain('Training day');
     act(() => { tree.unmount(); });
     useAppStore.mockImplementation((selector) => selector(store));
   });

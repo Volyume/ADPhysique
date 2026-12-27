@@ -60,6 +60,9 @@ describe('runWeeklyCoach: FFM-floor safety integration', () => {
   test('without FFM context, floor never fires and behaviour is unchanged', () => {
     const out = runWeeklyCoach(baseInputs({
       checkin: checkin({ calsAdherence: 'hit' }),
+      // Re-pinned 27 Dec 2026 (Option A): 1,800 is under this body's line, and no cut is made from there now even with
+      // nothing logged. A target well above the line keeps this test about the food read.
+      currentCalTarget: 2600,
       // No recentIntakeAvgKcal or recentIntakeDaysLogged supplied.
     }));
     expect(out.ffmFloorHeld).toBe(false);
@@ -69,6 +72,7 @@ describe('runWeeklyCoach: FFM-floor safety integration', () => {
   test('with FFM context but <5 days of intake, floor does not fire (data gate)', () => {
     const out = runWeeklyCoach(baseInputs({
       checkin: checkin({ calsAdherence: 'hit' }),
+      currentCalTarget: 2600, // above the line, as in the test before
       bodyFatPercent: 15,
       bodyFatSource: 'dexa',
       sex: 'male',

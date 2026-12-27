@@ -22,7 +22,7 @@ import usePhotoSuppression from '../hooks/usePhotoSuppression';
 import { logError } from '../lib/errorLog';
 import { lookupChallenge, joinChallenge } from '../lib/challenges/api';
 import {
-  CHALLENGE_CONSENT_TEXT, CHALLENGE_CONSENT_VERSION, CHALLENGE_FINISHED_LINE, FREE_FOR_LIFE_JOIN_LINE,
+  CHALLENGE_CONSENT_TEXT, CHALLENGE_CONSENT_VERSION, CHALLENGE_FINISHED_LINE,
 } from '../lib/challenges/copy';
 import { isChallengeFinished, joinScoring, termsLink } from '../lib/challenges/display';
 import {
@@ -433,7 +433,6 @@ export default function ChallengeJoinScreen({ navigation, route }) {
               />
             </View>
             <Text verbatim style={[t.type.bodySm, styles.panelText, styles.rowNext, { borderTopColor: line }, secondary]}>{CHALLENGE_CONSENT_TEXT}</Text>
-            <Text style={[t.type.bodySm, styles.panelText, styles.rowNext, { borderTopColor: line }, secondary]}>{FREE_FOR_LIFE_JOIN_LINE}</Text>
             {terms ? <NavRow inPanel label="Read the full terms" onPress={openTerms} /> : null}
           </Card>
         </View>

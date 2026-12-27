@@ -37,18 +37,9 @@
 // 'pro' (the full-access tier) and nothing in the runtime experience may
 // suggest otherwise.
 //
-// The store/billing infrastructure (catalogue, playBilling, cascade,
-// restore, lapseDetect, winbackState, the differential paywall detector)
-// is RETAINED DORMANT behind an inactive boundary
-// (src/lib/payments/index.js) so it stays compiled and unit-tested. It is
-// not deleted, and the live product IDs pro_monthly / pro_annual are
-// unchanged.
-//
-// Reintroducing monetisation is a deliberate act, not an accident: flip
-// this constant to false AND rebuild the paywall / upgrade / subscription
-// screens (deleted on the founder's instruction, 26 Dec 2026), the cascade scheduling calls
-// and the cascade pg_cron job paused by supabase/migrate_157). Nothing
-// below this line silently re-arms on its own.
+// The store billing library and every purchase module have been deleted
+// (owner order: the app is completely free, there is nothing to buy).
+// Turning this constant off would not bring monetisation back.
 export const FULL_ACCESS_FOR_ALL = true;
 
 // Historic name for the same override. Kept exported as an ALIAS so every

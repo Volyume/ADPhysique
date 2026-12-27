@@ -56,10 +56,10 @@ describe('F-026: Apple and Google come first, email beneath', () => {
 
 describe('F-051: the challenge copy no longer says "Volyume is free"', () => {
   const copy = read('src', 'lib', 'challenges', 'copy.js');
-  test('landing and join lines, and the consent version, are as approved', () => {
+  test('no free-for-life line, and the consent version is as approved', () => {
     expect(copy).not.toMatch(/FREE_FOR_LIFE_LANDING_LINE/);
     expect(copy).not.toMatch(/Volyume is free/);
-    expect(copy).toMatch(/FREE_FOR_LIFE_JOIN_LINE = 'Completing a challenge with a final score of 50 or more earns free for life\.'/);
+    expect(copy).not.toMatch(/FREE_FOR_LIFE_JOIN_LINE|earns free for life/);
     expect(copy).toMatch(/CHALLENGE_CONSENT_VERSION = 'challenge_consent_v2'/);
   });
 });

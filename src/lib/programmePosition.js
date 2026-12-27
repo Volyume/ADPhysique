@@ -88,6 +88,12 @@ function candidateFloor({ anchorWeek, weeks, workouts }) {
   return { floor: Math.max(1, floor), legacy: true };
 }
 
+/** The weeks left before recovery, counted from the week the outstanding work belongs to: that is the week being trained. */
+function countedFromWork(state, activeWeekIndex) {
+  if (!state || activeWeekIndex == null || activeWeekIndex >= state.weekIndex || activeWeekIndex >= state.recoveryWeek) return state;
+  return { ...state, weeksToRecovery: state.recoveryWeek - activeWeekIndex };
+}
+
 /**
  * The athlete's authoritative programme position.
  *
@@ -229,7 +235,7 @@ export async function resolveProgrammePosition(userId) {
       // recovery week cannot appear while a required accumulation session is
       // still outstanding. The adaptive branch is untouched: it is evidence
       // about recovery, not a position in the block.
-      recoveryState: resolveRecoveryState({
+      recoveryState: countedFromWork(resolveRecoveryState({
         // The CALENDAR week is the right input here: "have we reached the
         // recovery week" is a calendar question, and `recoveryPhaseAllowed` is
         // what stops the answer being acted on while work is outstanding.
@@ -241,7 +247,7 @@ export async function resolveProgrammePosition(userId) {
         isDeload: !!calendarWeek?.isDeload,
         awaitingDecision: !!calendarWeek?.awaitingDecision,
         recoveryPhaseAllowed: !preRecoveryOutstanding,
-      }),
+      }), activeWeek?.weekIndex),
       source,
       legacyBlock: legacy,
       candidateFloorWeek: floor,

@@ -46,6 +46,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import useAppStore from '../../store/useAppStore';
 import NutritionTargetsScreen from '../NutritionTargetsScreen';
 import Chip from '../../components/Chip';
+import { resolveEffectiveMaintenanceForUser } from '../../lib/effectiveMaintenanceService';
+import { stoneLbsToKg, lbsToKg } from '../../lib/units';
 
 const nav = { navigate: jest.fn(), goBack: jest.fn() };
 
@@ -74,6 +76,7 @@ async function renderScreen() {
     user: { id: 'u-test' },
     userProfile: {},
     accessibility: {},
+    bodyWeightUnits: 'kg',
   }));
   let tree;
   await act(async () => { tree = create(<NutritionTargetsScreen navigation={nav} />); });
@@ -214,5 +217,55 @@ describe('AC-08: rejection copy carries no em dash (lint rule + calm-voice guard
     await fillRequiredFields(tree, { weight: '99999' });
     await submit(tree);
     mockToastShow.mock.calls.forEach(([message]) => expect(message).not.toMatch(/—/));
+  });
+});
+
+// Current weight is typed in the person's body weight unit; the engine only ever receives kilograms. Opening a saved
+// weight and calculating without touching it sends the same kilograms in every unit.
+describe('current weight in the body weight unit', () => {
+  async function openSaved(unit) {
+    await AsyncStorage.clear();
+    resolveEffectiveMaintenanceForUser.mockClear();
+    database.getUserBodyProfile.mockResolvedValueOnce({ sex: 'male', heightCm: 178, dateOfBirth: '1990-01-01' });
+    database.getLatestBodyWeight.mockResolvedValueOnce({ weightKg: 80.5 });
+    useAppStore.mockImplementation((sel) => sel({
+      user: { id: 'u-test' }, userProfile: {}, accessibility: {}, bodyWeightUnits: unit,
+    }));
+    let tree;
+    await act(async () => { tree = create(<NutritionTargetsScreen navigation={nav} />); });
+    await flush();
+    return tree;
+  }
+
+  async function calculatedKg(tree) {
+    const consent = findPressable(tree, 'I consent to storing this data')[0];
+    await act(async () => { consent.props.onPress(); });
+    await flush();
+    await submit(tree);
+    await flush();
+    expect(resolveEffectiveMaintenanceForUser).toHaveBeenCalled();
+    return resolveEffectiveMaintenanceForUser.mock.calls[0][1].weightKg;
+  }
+
+  test.each([
+    ['kg', { 'Current weight in kilograms': '80.5' }],
+    ['lbs', { 'Current weight in pounds': '177.5' }],
+    ['st', { 'Current weight in stones': '12', 'Current weight, remaining pounds': '9.5' }],
+  ])('%s: a saved weight left untouched reaches the engine as the same kilograms', async (unit, shown) => {
+    const tree = await openSaved(unit);
+    for (const [label, value] of Object.entries(shown)) expect(findInput(tree, label).props.value).toBe(value);
+    expect(await calculatedKg(tree)).toBe(80.5);
+  });
+
+  test.each([
+    ['lbs', { 'Current weight in pounds': '180' }, lbsToKg(180)],
+    ['st', { 'Current weight in stones': '13', 'Current weight, remaining pounds': '2' }, stoneLbsToKg('13', '2')],
+  ])('%s: a typed weight reaches the engine converted to kilograms', async (unit, typed, kg) => {
+    const tree = await openSaved(unit);
+    for (const [label, value] of Object.entries(typed)) {
+      await act(async () => { findInput(tree, label).props.onChangeText(value); });
+      expect(findInput(tree, label).props.value).toBe(value);
+    }
+    expect(await calculatedKg(tree)).toBeCloseTo(kg, 10);
   });
 });

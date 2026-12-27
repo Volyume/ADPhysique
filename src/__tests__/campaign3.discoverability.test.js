@@ -148,8 +148,9 @@ describe('BOUNDARIES', () => {
     }
   });
 
-  test('the calculator weight fields disclose kilogram entry without converting (FR-1 territory untouched)', () => {
+  test('the calculator weight fields take the person\'s body weight unit, not kilograms only (replaces D94 F5)', () => {
     const src = read('screens/NutritionTargetsScreen.js');
-    expect(src).toMatch(/Entered in kilograms, whatever unit you display elsewhere\./);
+    expect(src).not.toMatch(/Entered in kilograms/);
+    expect(src.match(/<CurrentWeightField /g)).toHaveLength(2);
   });
 });

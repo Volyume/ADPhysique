@@ -1,12 +1,8 @@
 /**
- * Gym challenge privacy disclosure (adversarial review round 1, M12;
- * docs/gym-challenge-2026-10-19/SPEC.md). Every copy of the privacy policy
- * (the in-app screen, the website page and its mirrors, the Markdown copy)
- * says what the challenge reads and never reads, who sees names and scores,
- * how winners are told and published, that leaving stops the reading, the
- * consent basis, and what deletion keeps. The wording must match the build:
- * migrate_201 never reads an amount or a weight, shows top-10 names to
- * entrants only, and keeps the draw record for checking.
+ * Gym challenges are hidden for launch (owner decision 27 Dec 2026), so no copy
+ * of the privacy policy (the in-app screen, the website page and its mirrors,
+ * the Markdown copy) mentions them, prizes or free for life. The disclosure
+ * comes back with the feature.
  */
 const fs = require('fs');
 const path = require('path');
@@ -23,17 +19,10 @@ const COPIES = {
 };
 
 describe.each(Object.entries(COPIES))('%s privacy copy', (name, text) => {
-  it('discloses the gym challenge as built', () => {
-    expect(text).toMatch(/Gym challenges/);
-    expect(text).toMatch(/only adults can join/);
-    expect(text).toMatch(/It never reads what you ate or what you weigh\./);
-    expect(text).toMatch(/shown to the other people in that challenge\. Nobody else sees them\./);
-    expect(text).toMatch(/recorded computer draw/);
-    expect(text).toMatch(/your name and county are published unless you object/);
-    expect(text).toMatch(/your records are not read for it again/);
-    expect(text).toMatch(/explicit consent, which you give when you join/);
-    expect(text).toMatch(/earns free for life/);
-    expect(text).toMatch(/except the record of each prize draw/);
+  it('says nothing about gym challenges, prizes or free for life while they are hidden', () => {
+    expect(text).not.toMatch(/gym challenge/i);
+    expect(text).not.toMatch(/prize/i);
+    expect(text).not.toMatch(/free for life/i);
     expect(/—/.test(text)).toBe(false);
   });
 });

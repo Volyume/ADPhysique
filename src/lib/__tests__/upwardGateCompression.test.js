@@ -231,7 +231,7 @@ describe('Move #3 rapid-loss compression -- output assembly', () => {
     // shows the floor framing.
     expect(out.ffmFloorHeld || out.rapidLossCorrectionApplied).toBe(true);
     if (out.ffmFloorHeld) {
-      expect(out.whyThisWeek).toMatch(/safety floor/i);
+      expect(out.whyThisWeek).toMatch(/lean mass needs/i); // re-pinned 27 Dec 2026 (Option A item 4)
     }
   });
 });

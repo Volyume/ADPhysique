@@ -14,7 +14,7 @@
 import { macrosForChoice, choiceAtFloor, SAFE_MINIMUM_LINE } from './energyChoice';
 import { energyAvailabilityCaution, KCAL_PER_KG_FAT } from './nutritionEngine';
 
-const EA_LINE_START = 'This target is low on energy availability';
+export const EA_LINE_START = 'This target is low on energy availability';
 const isFloorLine = (w) => typeof w === 'string' && (w.includes('Raising to floor') || w.includes('hard gate'));
 
 /**

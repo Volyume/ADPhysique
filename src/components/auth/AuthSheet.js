@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Linking } from 'react-native';
 import Text from '../Text';
 import DismissButton from '../DismissButton';
 import Icon from '../Icon';
@@ -20,6 +20,8 @@ import { authErrorMessage, isDuplicateSignup, isNetworkFailure, isInvalidEmailEr
 import { touchTarget } from '../../styles/layout';
 import { MEMBER_EMAIL_SIGNUP_NOTICE } from '../../lib/memberEmail/copy';
 import { noteSignInIntent } from '../../lib/signInIntent';
+
+const TERMS_URL = 'https://volyume.app/terms/';
 
 
 // AuthSheet (D145, third pass, founder direction 2026-09-04): the account
@@ -400,6 +402,12 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
     setPage('policy');
   }
 
+  function openTerms() {
+    Linking.openURL(TERMS_URL).catch(() => {
+      toast.show('Could not open the terms just now.', { variant: 'error' });
+    });
+  }
+
   if (page === 'policy') {
     return (
       <BottomSheet
@@ -634,11 +642,19 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
           />
         </View>
 
-        {/* The one legal document the app carries in-app. Terms of use has
-            no page of its own yet, so it is not linked. */}
-        <Press label="Privacy policy" accessibilityRole="link" onPress={openPolicy} style={styles.legal}>
-          <Text style={[styles.legalText, live.legalText]}>Privacy policy</Text>
-        </Press>
+        {/* A passive line and two links: nothing to tick and nothing in the way. The policy opens inside the sheet;
+            the terms are a page on the site. */}
+        <View>
+          <Text style={[styles.legalText, live.legalText, styles.legalLine]}>By continuing you agree to the Terms and Privacy Policy.</Text>
+          <View style={styles.legalLinks}>
+            <Press label="Terms of use" accessibilityRole="link" onPress={openTerms} style={styles.legal}>
+              <Text style={[styles.legalText, live.legalText]}>Terms of use</Text>
+            </Press>
+            <Press label="Privacy policy" accessibilityRole="link" onPress={openPolicy} style={styles.legal}>
+              <Text style={[styles.legalText, live.legalText]}>Privacy policy</Text>
+            </Press>
+          </View>
+        </View>
 
         {/* "Continue without an account" removed per
             IDENTITY_AND_OWNERSHIP_LOCKED.md decision 1 (no anonymous mode). */}
@@ -672,6 +688,8 @@ const styles = StyleSheet.create({
   emailNotice: { ...type.bodySm, color: colors.textMuted, textAlign: 'center' },
   legal: { minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   legalText: { ...type.bodySm, color: colors.textMuted },
+  legalLine: { textAlign: 'center' },
+  legalLinks: { flexDirection: 'row', justifyContent: 'center', gap: spacing.xl },
   eyeTarget: {
     minWidth: touchTarget.minimum, minHeight: touchTarget.minimum,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xs,

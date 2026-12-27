@@ -17,6 +17,8 @@
  *                 offering a button whose tap would silently do nothing
  *   'unavailable' nothing to compute against (no current target, or the
  *                 engine suggestion no longer fits the current targets)
+ *   'lean_mass_hold' the change would take the target under the lean-mass
+ *                 energy line (a target or suggestion changed since)
  *   'none'        no change proposed
  *
  * Strings render through formatEnergy/energyUnitLabel so the kJ display
@@ -24,7 +26,19 @@
  * the conversion is display-only.
  */
 import { computeCalorieTargets, kcalFloorForSex } from './coachApply';
+import { computeFFMFloor } from './nutritionEngine';
 import { formatEnergy, energyUnitLabel } from './format';
+
+/**
+ * The lean-mass line a saved reduction is checked against: the review's own figure, or, for one saved before reviews
+ * carried it, the same calculation on the profile. Null when there is no weight.
+ */
+export function leanMassLineOf(output, { sex = null, weightKg = null, bodyFatPercent = null, bodyFatSource = null } = {}) {
+  const saved = Number(output?.leanMassLineKcal);
+  if (saved > 0) return saved;
+  const kg = Number(weightKg);
+  return kg > 0 ? computeFFMFloor(kg, { sex, bodyFatPercent, bodyFatSource }).floorKcal : null;
+}
 
 /**
  * Classify what applying a calorie change to the CURRENT targets would do.
@@ -33,13 +47,14 @@ import { formatEnergy, energyUnitLabel } from './format';
  * @param {number} change kcal delta the coach proposed
  * @param {string|null} sex drives the sacred floor via kcalFloorForSex
  * @param {number|null} [bodyweightKg] sizes the fat floor, as the apply does
+ * @param {{ leanMassLineKcal?: number|null }} [limits] as computeCalorieTargets
  * @returns {{ kind: string, floorKcal: number, newKcal?: number }}
  */
-export function classifyCalorieApply(nutrition, change, sex, bodyweightKg = null) {
+export function classifyCalorieApply(nutrition, change, sex, bodyweightKg = null, limits = {}) {
   const floorKcal = kcalFloorForSex(sex);
   const current = nutrition?.targetKcal ?? null;
   if (!change) return { kind: 'none', floorKcal };
-  const computed = computeCalorieTargets(nutrition, change, sex, bodyweightKg);
+  const computed = computeCalorieTargets(nutrition, change, sex, bodyweightKg, limits);
   if (!computed) {
     // computeCalorieTargets nulls for two reasons: nothing to scale from
     // (no current target), or the floor clamps a cut straight back to the
@@ -47,6 +62,10 @@ export function classifyCalorieApply(nutrition, change, sex, bodyweightKg = null
     // floor; anything else is a plain "nothing to apply".
     if (current && change < 0 && current <= floorKcal) {
       return { kind: 'floor_hold', floorKcal };
+    }
+    if (current && change < 0 && limits?.leanMassLineKcal > 0
+      && Math.max(floorKcal, current + change) < limits.leanMassLineKcal) {
+      return { kind: 'lean_mass_hold', floorKcal };
     }
     return { kind: 'unavailable', floorKcal };
   }

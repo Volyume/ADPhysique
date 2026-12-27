@@ -1054,13 +1054,13 @@ export const SCENARIOS = [
   {
     id: 'NUT-51',
     family: 'nutrition',
-    why: 'ORACLE N-COACH-07: the same -150 fixed step is clamped to sign(change)*min(abs(change), round(currentCalTarget*0.05)) — a 1600 kcal target caps the change at -80, never the full -150',
+    why: 'ORACLE N-COACH-07: the same -150 fixed step is clamped to sign(change)*min(abs(change), round(currentCalTarget*0.05)) — a 1600 kcal target caps the change at -80, never the full -150. A 60 kg person, so the cut lands above the lean-mass estimate (D337) and the clamp is what is tested',
     rules: ['N-COACH-07'],
     facts: {
       checkin: { weekStart: NOW - 7 * DAY, energyScore: 3, sorenessScore: 2, stressScore: 3, calsAdherence: 'hit', trainingPerformance: 'hit', jointPain: false, notes: null },
-      morningWeights: flatTrend14(85, 0), sessionsCompleted: 4, sessionsPlanned: 4, prsThisWeek: 0,
+      morningWeights: flatTrend14(60, 0), sessionsCompleted: 4, sessionsPlanned: 4, prsThisWeek: 0,
       goalPhase: 'mild_cut', weeksInPhase: 4, consecutiveOffTargetWeeks: 3, lastCalAdjustmentWeeksAgo: 4,
-      currentCalTarget: 1600, bodyweightKg: 85, nowMs: NOW,
+      currentCalTarget: 1600, bodyweightKg: 60, nowMs: NOW,
     },
     run: 'weeklyCoach',
     must: [

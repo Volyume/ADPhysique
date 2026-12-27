@@ -52,6 +52,7 @@ import {
   setPendingChallenge, takePendingChallenge, peekPendingChallenge,
   subscribePendingChallenge, readInstallReferrerOnce,
 } from '../lib/challenges/pending';
+import { GYM_CHALLENGES_ENABLED } from '../lib/challenges/enabled';
 import { initDatabase, cleanupOrphanRoutineExercises } from '../lib/database';
 import { REDESIGN_ENABLED } from '../lib/redesign';
 import { getShellTabs, getTabIcon, trimTabHistory } from './shellTabs';
@@ -257,36 +258,6 @@ const Stack = withScreenBoundaries(createStackNavigator());
 // (cloud restore, tier refresh, cross-user wipe) needn't run twice. Track the
 // last enter so a repeat for the same uid within a short window is skipped.
 let _lastAuthEnter = { uid: null, at: 0 };
-
-// C-2 safety net (trial-subscription audit): after the cloud tier read, check
-// Play directly for a paid_pro user and downgrade if the subscription has
-// lapsed (the RTDN Pub/Sub push that would normally report this is a separate
-// console step). No-op on the stub provider, on a failed Play read, and for any
-// user who is not paid_pro, see cascade.reconcilePaidEntitlement for the guards.
-function _reconcilePaidEntitlement(userId = null) {
-  try {
-    // eslint-disable-next-line global-require
-    // Through the payments barrel, which is the billing-disabled boundary
-    // (fully free product, D137): while FULL_ACCESS_FOR_ALL is on this
-    // resolves to { ok: false, checked: false } without touching the network.
-    const { cascade: { reconcilePaidEntitlement } } = require('../lib/payments');
-    return Promise.resolve(reconcilePaidEntitlement(useAppStore.getState().userProfile))
-      .then((result) => {
-        // COMP-025-A: an authoritative paid_pro→free lapse arms the post-churn
-        // win-back loop; a confirmed-active result clears it. Fire-and-forget,
-        // it must never block or alter the tier refresh. lapseDetect makes no
-        // entitlement decision; it only reads this result.
-        try {
-          // eslint-disable-next-line global-require
-          const { handlePotentialLapse } = require('../lib/payments');
-          handlePotentialLapse(result, userId ?? useAppStore.getState().user?.id ?? null).catch(() => {});
-        } catch (_) { /* best-effort */ }
-        return result;
-      });
-  } catch (_) {
-    return Promise.resolve();
-  }
-}
 
 // Formerly Pro-only screens. Founder decision (fully-free product, no
 // Free/Pro split, no trial, no paywall): every screen below was previously
@@ -581,6 +552,8 @@ function HomeStack({ navigation }) {
       {/* LOC-960: the full-screen exercise detail (Guide | History | Records), pushed over the workout, and the
           records management view Settings > Workout and the detail's Records tab both open. */}
       {sharedScreen('WorkoutExerciseDetail')}
+      {/* The detail's Guide tab pushes ExerciseDetail from its "Similar exercises" rows. */}
+      {sharedScreen('ExerciseDetail')}
       {sharedScreen('ManageRecords')}
       {sharedScreen('AllRecords')}
       {/* CC33 T1-20: HowYouTrain's preference cross-reference row links to
@@ -1101,6 +1074,8 @@ function ProOnboardingStack() {
       {/* LOC-960: the full-screen exercise detail (Guide | History | Records), pushed over the workout, and the
           records management view Settings > Workout and the detail's Records tab both open. */}
       {sharedScreen('WorkoutExerciseDetail')}
+      {/* The detail's Guide tab pushes ExerciseDetail from its "Similar exercises" rows. */}
+      {sharedScreen('ExerciseDetail')}
       {sharedScreen('ManageRecords')}
       {sharedScreen('AllRecords')}
       {/* CC33 T1-20: HowYouTrain's preference cross-reference row links to
@@ -1170,6 +1145,8 @@ export function stashChallengePath(path) {
 export function getStateFromPathWithLegacy(path, options) {
   const challengeCode = stashChallengePath(path);
   const state = safeGetStateFromPath(rewriteLegacyCommunityPath(path), options);
+  // Challenges hidden: a challenge link just opens the app where it would open anyway.
+  if (challengeCode && !GYM_CHALLENGES_ENABLED) return undefined;
   // F-036: a link that opens before the app can show it (signed out, mid-onboarding, before the consent gate
   // has passed) is held and replayed once the app is ready, not dropped. A challenge link keeps its own hold.
   if (state && !challengeCode && !areLinksReady()) holdLinkPath(rewriteLegacyCommunityPath(path));
@@ -1251,7 +1228,7 @@ const linking = {
           CommunityGroup: 'g',
           // volyume://c/<code> and https://volyume.app/c/<code> (gym
           // challenge SPEC section 2). The path carries the code.
-          ChallengeJoin: 'c/:code',
+          ...(GYM_CHALLENGES_ENABLED ? { ChallengeJoin: 'c/:code' } : {}),
         },
         initialRouteName: 'Community',
       },
@@ -2233,22 +2210,7 @@ export default function RootNavigator() {
               // During beta this guards against spurious pro → free
               // demotion (see useAppStore.refreshTierFromCloud).
               refreshTierFromCloud(client, session.user.id)
-                .then(() => _reconcilePaidEntitlement(session.user.id))
                 .catch(() => {});
-
-              // Initialise the active store billing provider with the user's
-              // auth uid. Android uses it as the obfuscated account ID; iOS
-              // binds it into StoreKit as the app account token. No-op if the
-              // native module isn't linked in this build; the stub provider
-              // stays in place and purchase taps surface a clean error rather
-              // than crashing.
-              try {
-                // eslint-disable-next-line global-require
-                // Through the payments barrel, the billing-disabled boundary
-                // (fully free product, D137): initialise is a no-op there.
-                const { playBilling } = require('../lib/payments');
-                playBilling.initialise({ appUserID: session.user.id }).catch(() => {});
-              } catch (_) { /* lib not loadable in this env */ }
 
               setAuthLoading(false);
               authGenuinelyResolvedRef.current = true; // Wave E: real answer (session found)
@@ -2425,18 +2387,6 @@ export default function RootNavigator() {
             // path deliberately signs the incoming account back out while the
             // previous account's data and ownership marker must remain intact.
             setHadPriorSession(false);
-            // Release-gate fix: playBilling.logOut() exists and correctly
-            // removes the purchase/error listeners and ends the store
-            // connection, but nothing in the app has ever called it - so the
-            // signed-out account's listener stayed bound for the life of the
-            // process. ensureBillingForUser tears down on a uid change too,
-            // but doing it here means the window between sign-out and the
-            // next sign-in carries no stale listener at all. Best-effort:
-            // never block or fail a sign-out.
-            try {
-              // eslint-disable-next-line global-require
-              require('../lib/payments').playBilling.logOut?.().catch(() => {});
-            } catch (_) { /* lib not loadable in this env */ }
           }
 
           // A renewed token is the sign-in for an app that opened from the phone alone, while that same
@@ -2578,37 +2528,10 @@ export default function RootNavigator() {
                 try { require('../lib/errorLog').logError('RootNavigator.restoreSessionFromCloud', e, { userId: session.user.id }); } catch (_) {}
               });
             refreshTierFromCloud(client, session.user.id)
-              .then(() => _reconcilePaidEntitlement(session.user.id))
               .catch(e => {
                 // eslint-disable-next-line global-require
                 try { require('../lib/errorLog').logError('RootNavigator.refreshTierFromCloud', e, { userId: session.user.id }); } catch (_) {}
               });
-
-            // Release-gate fix: initialise the store billing provider HERE
-            // too, not only in the cold-launch bootstrap below. initialise()
-            // is what registers the purchase-completion listener, and
-            // purchasePackage() settles its parked promise ONLY from that
-            // listener - so a user who signed up or signed in during THIS
-            // session (no app restart) reached the paywall with no listener
-            // registered: Play still took the payment, but the promise hung
-            // to its 90s timeout, the entitlement grant downstream never
-            // ran, and they were told the purchase failed while already
-            // being charged.
-            //
-            // Safe to call on every auth enter: initialise() early-returns
-            // when already initialised for the SAME appUserID, and
-            // ensureBillingForUser re-initialises (logOut first) when the
-            // uid differs, so a user switch can never leave the previous
-            // account's listener bound. Fire-and-forget with the same shape
-            // as the tier refresh above; the purchase path awaits its own
-            // readiness check rather than depending on this having landed.
-            try {
-              // eslint-disable-next-line global-require
-              // Through the payments barrel (D137): a no-op while billing
-              // is dormant, so no store SDK runs on sign-in.
-              const { playBilling } = require('../lib/payments');
-              playBilling.ensureBillingForUser(session.user.id).catch(() => {});
-            } catch (_) { /* lib not loadable in this env */ }
 
             // Bring local-only state up to the cloud and re-key any
             // rows that were owned by the pre-sign-in local UUID. Two

@@ -213,13 +213,6 @@ export async function syncAll({ userId, localUserId, triggeredBy = 'manual' } = 
         // eslint-disable-next-line global-require
         require('../consent/capabilityConsent').flushPendingCapabilityConsent().catch(() => {});
       } catch (_) { /* tolerate */ }
-      // FQ-6.1 (D96): the trial-grant retry rides the same trigger, in the
-      // same shape - queue on network failure at consent, flush on sync.
-      // Idempotent server-side; never touches the tier from here.
-      try {
-        // eslint-disable-next-line global-require
-        require('../payments/pendingCascade').flushPendingCascade(userId).catch(() => {});
-      } catch (_) { /* tolerate */ }
       // Founder order 2026-10-17: the team's member list shows the last day
       // the app was opened, its version and platform. At most one check-in
       // per local day, best-effort, no queue; information only (it never

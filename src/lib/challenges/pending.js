@@ -17,6 +17,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { logError, logInfo } from '../errorLog';
+import { GYM_CHALLENGES_ENABLED } from './enabled';
 
 export const PENDING_CHALLENGE_KEY = '@volyume_pending_challenge';
 export const PENDING_OWNER_KEY = '@volyume_pending_challenge_owner';
@@ -60,6 +61,7 @@ export function subscribePendingChallenge(fn) {
 
 /** Store a pending code. An invalid code is ignored. Never throws. */
 export async function setPendingChallenge(code) {
+  if (!GYM_CHALLENGES_ENABLED) return false;
   const c = normaliseChallengeCode(code);
   if (!c) return false;
   try {
@@ -87,6 +89,11 @@ async function removePending() {
  */
 export async function peekPendingChallenge() {
   try {
+    // Challenges are hidden: a code kept by an earlier build is dropped, never replayed.
+    if (!GYM_CHALLENGES_ENABLED) {
+      await removePending();
+      return null;
+    }
     const code = normaliseChallengeCode(await AsyncStorage.getItem(PENDING_CHALLENGE_KEY));
     if (!code) return null;
     const uid = currentUserId();
@@ -175,6 +182,7 @@ function isReferrerUnavailable(e) {
 export const REFERRER_FRESH_MS = 3 * 24 * 60 * 60 * 1000;
 
 export function readInstallReferrerOnce() {
+  if (!GYM_CHALLENGES_ENABLED) return Promise.resolve(null);
   if (referrerPromise) return referrerPromise;
   referrerPromise = (async () => {
     if (Platform.OS !== 'android') return null;
@@ -226,7 +234,7 @@ export async function setChallengeActiveFlag(userId) {
 }
 
 export async function hasChallengeActiveFlag(userId) {
-  if (!userId) return false;
+  if (!GYM_CHALLENGES_ENABLED || !userId) return false;
   try {
     return (await AsyncStorage.getItem(CHALLENGE_ACTIVE_KEY(userId))) === '1';
   } catch (e) {

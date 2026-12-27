@@ -85,6 +85,8 @@ jest.mock('../../lib/food/db', () => ({
   logFoodEntry: jest.fn(),
   logFoodEntries: (...a) => mockLogFoodEntries(...a),
   deleteFoodEntry: jest.fn(),
+  // The added rows, read back for the add's Undo (undoForAdd): live and unchanged.
+  getFoodEntriesByIds: jest.fn(async (_u, ids) => ids.map((id) => ({ id, deleted_at: null }))),
   deleteFoodEntries: (...a) => mockDeleteFoodEntries(...a),
   getFavourites: jest.fn(() => Promise.resolve([])),
   getDislikes: jest.fn(() => Promise.resolve([])),

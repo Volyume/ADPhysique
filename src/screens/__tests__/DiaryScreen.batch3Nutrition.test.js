@@ -514,7 +514,7 @@ describe('the order, top to bottom', () => {
     dayWith({ [TODAY]: [], [shiftDate(TODAY, -1)]: [entry({ id: 'y1', entry_date: shiftDate(TODAY, -1) })] });
     const tree = await mountDiary();
     expect(byLabel(tree, 'Open meal builder for this day or week')).toHaveLength(1);
-    expect(byLabel(tree, 'Plan training days or a higher-calorie day')).toHaveLength(1);
+    expect(byLabel(tree, 'Plan the days you train or a higher-calorie day')).toHaveLength(1);
     expect(byLabel(tree, "Copy yesterday's entries")).toHaveLength(0);
     expect(byLabel(tree, 'Copy everything you ate yesterday into this day')).toHaveLength(1);
   });
@@ -523,7 +523,7 @@ describe('the order, top to bottom', () => {
     mockGetOpenEdPatternFlag.mockResolvedValue(true);
     dayWith({ [TODAY]: [entry()] });
     const tree = await mountDiary();
-    expect(byLabel(tree, 'Plan training days or a higher-calorie day')).toHaveLength(0);
+    expect(byLabel(tree, 'Plan the days you train or a higher-calorie day')).toHaveLength(0);
     expect(byLabel(tree, 'Open meal builder for this day or week')).toHaveLength(1);
   });
 });
@@ -917,7 +917,7 @@ describe('source wiring (what the mounted tests above cannot see)', () => {
       // RE-POINTED (design audit 2026-12-19, #15): each offer is the one prompt card.
       /\{mealReminderOfferVisible \? \(\s*<PromptCard\s+style=\{styles\.offCard\}[\s\S]*?\) : showOffCard && selectedDate === isoDate\(new Date\(\)\) \? \(\s*<PromptCard\s+style=\{styles\.offCard\}[\s\S]*?\) : null\}/,
     );
-    expect(SRC.indexOf('title="Training days"')).toBeLessThan(SRC.indexOf('mealReminderOfferVisible ? (\n          <PromptCard'));
+    expect(SRC.indexOf('title="Days you train"')).toBeLessThan(SRC.indexOf('mealReminderOfferVisible ? (\n          <PromptCard'));
     // The reminder offer's gate is the lib's, with both safety reads failing closed (untouched).
     expect(SRC).toMatch(/calmMode: wellbeingRaw === 'read_failed' \|\| isCalm\(wellbeing\)/);
     expect(SRC).toMatch(/edFlagOpen: !!edFlagOpen/);
@@ -1137,7 +1137,7 @@ describe('F4-1e the sheet saves only what the floor and the consent allow', () =
     await openSheet(tree);
     await act(async () => { fieldOf(tree, 'own-targets-kcal').props.onChangeText('1100'); });
     expect(sheetOf(tree).props.disabled).toBe(true);
-    expect(sheetOf(tree).props.disabledReason).toBe('The lowest target Volyume will set for you is 1,200 kcal.');
+    expect(sheetOf(tree).props.disabledReason).toBe('The lowest target you can type in is 1,200 kcal.');
     expect(mockSaveNutritionTargets).not.toHaveBeenCalled();
     await act(async () => { fieldOf(tree, 'own-targets-kcal').props.onChangeText('2100'); });
     await act(async () => { fieldOf(tree, 'own-targets-protein').props.onChangeText('140'); });

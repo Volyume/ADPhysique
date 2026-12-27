@@ -1340,9 +1340,11 @@ export default function RoutineDetailScreen({ navigation, route }) {
           await updateRoutineExerciseOrder(updated[i].routineExercise.id, i);
         }
       }
-    } catch (_err) {
-      // Revert on failure
+    } catch (e) {
+      // Revert on failure, and say so: a silent snap back reads as a missed tap.
       setExercises(previous);
+      logError('RoutineDetailScreen.moveExercise', e, { routineId });
+      toast.show('Could not save your changes. Please try again.', { variant: 'error' });
     }
   }
 
@@ -1359,8 +1361,10 @@ export default function RoutineDetailScreen({ navigation, route }) {
           await updateRoutineExerciseOrder(nextExercises[i].routineExercise.id, i);
         }
       }
-    } catch (_err) {
+    } catch (e) {
       setExercises(previous);
+      logError('RoutineDetailScreen.reorderExercises', e, { routineId });
+      toast.show('Could not save your changes. Please try again.', { variant: 'error' });
     }
   }
 

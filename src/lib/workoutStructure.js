@@ -124,7 +124,7 @@ function ownCountAfter(own, delta, servedCount) {
  *
  * Set count is the routine's own count plus what the lifter did to it: Add set
  * and Remove set (`adjustments`, by exercise id), and working sets logged past
- * the result. The served target (readiness, deload and weekly allocation move
+ * both the result and what was on screen. The served target (readiness, deload and weekly allocation move
  * it on their own) is never a change by itself: it only tells how much of an
  * Add set or Remove set put the routine's own count back (ownCountAfter).
  * Logging fewer sets than planned is not a change. A lift shortened for time keeps the routine's own count whatever was
@@ -161,7 +161,9 @@ export function finishedStructure({
     let sets;
     if (own) sets = ownCountAfter(own.sets, delta, servedSets[rowId]);
     else sets = logged > 0 ? logged : Math.max(1, (addedSetCount(slot) ?? defaultSets) + delta);
-    if (own && !shortened && logged > sets && !(logged <= slot._shortDone)) sets = logged;
+    // Sets the app served beyond the routine are not the lifter's: only logging past what was on screen counts.
+    const onScreen = own ? (servedSets[rowId] ?? own.sets) + delta : 0;
+    if (own && !shortened && logged > Math.max(sets, onScreen) && !(logged <= slot._shortDone)) sets = logged;
     const entry = { rowId: own ? rowId : null, exerciseId, sets };
     if (layout && layout[exerciseId]) {
       entry.warmupSets = layout[exerciseId].warmupSets;

@@ -200,7 +200,7 @@ describe('source guards', () => {
     expect(src).toContain(call);
     // It sits in the `else` of `if (!userId)`, beside the other flushes.
     expect(src.indexOf('if (!userId) {')).toBeLessThan(src.indexOf(call));
-    expect(src.indexOf("require('../payments/pendingCascade')")).toBeLessThan(src.indexOf(call));
+    expect(src.indexOf("require('../consent/capabilityConsent')")).toBeLessThan(src.indexOf(call));
     expect(src.indexOf(call)).toBeLessThan(src.indexOf("const sync = require('../sync.js');"));
     expect(src).not.toMatch(/import .*memberEmail\/appSeen/);
   });

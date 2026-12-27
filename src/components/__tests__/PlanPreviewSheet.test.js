@@ -117,7 +117,7 @@ describe('PlanPreviewSheet: first-plan mode', () => {
     const { tree } = render();
     const text = flattenText(tree.toJSON());
     expect(text).toContain('Before you start');
-    expect(text).toContain('Training days');
+    expect(text).toContain('Workouts');
     expect(text).toContain('Upper / Lower');
     expect(text).toContain('60\u00a0min');
     expect(text).toContain('Upper A');

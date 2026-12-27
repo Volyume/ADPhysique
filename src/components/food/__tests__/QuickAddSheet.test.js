@@ -127,3 +127,22 @@ test('with the diary not grouped, the quick add names no meal and still saves th
     expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ kcal: 300, mealSlot: 'meal_3' }));
   } finally { mockGrouped = true; }
 });
+
+describe('QuickAddSheet macro limits', () => {
+  test.each(['-5', 'abc', '5001'])('"%s" is refused under the field and nothing is saved', async (value) => {
+    const { tree, props } = render();
+    setInput(tree, 'Energy in kcal', '300');
+    setInput(tree, 'Protein in grams', value);
+    await press(tree, /^Add to /);
+    expect(props.onSave).not.toHaveBeenCalled();
+    expect(tree.root.findAll((n) => n.props.error === 'Enter a number from 0 to 5000, such as 9.5.').length).toBeGreaterThan(0);
+  });
+
+  test('a comma decimal is read as a decimal point and blank counts as 0', async () => {
+    const { tree, props } = render();
+    setInput(tree, 'Energy in kcal', '300');
+    setInput(tree, 'Protein in grams', '9,5');
+    await press(tree, /^Add to /);
+    expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ protein: 9.5, carbs: 0, fat: 0 }));
+  });
+});

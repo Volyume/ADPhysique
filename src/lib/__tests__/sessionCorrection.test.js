@@ -357,3 +357,31 @@ describe('H1/H2: length and removing an exercise', () => {
     expect(validateSessionDraft(draft, { lookup: LOOKUP }).ok).toBe(false);
   });
 });
+
+describe('the logger ceilings (500 kg, 1100 lb, 200 reps) hold in the editor', () => {
+  const set = (over) => ({ id: null, key: 'n', exerciseId: 'x', setType: 'straight', weight: '100', actualReps: '5', ...over });
+  const check = (s, ctx = {}) => validateSessionDraft({ startedAt: T0, sets: [s] }, { now: T0 + 1, ...ctx });
+
+  test('at the ceiling saves; over it is refused', () => {
+    expect(check(set({ weight: '500', actualReps: '200' })).ok).toBe(true);
+    expect(check(set({ weight: '500.5' })).title).toBe('Check the weight');
+    expect(check(set({ actualReps: '201' })).title).toBe('Check the reps');
+  });
+
+  test('pounds are judged and named in pounds (the draft holds kilograms)', () => {
+    expect(check(set({ weight: '498.952' }), { entryUnit: 'lbs' }).ok).toBe(true); // 1100 lb
+    expect(check(set({ weight: '499.406' }), { entryUnit: 'lbs' }).message).toBe('Enter a weight of 1100 lb or less before saving this set.'); // 1101 lb
+  });
+
+  test('seconds and metres are not capped', () => {
+    expect(check(set({ exerciseType: 'duration', weight: '', actualReps: '600' })).ok).toBe(true);
+    expect(check(set({ exerciseType: 'distance', weight: '5000', actualReps: '1500' })).ok).toBe(true);
+  });
+
+  test('a figure the stored set already held does not block another correction', () => {
+    const originalRows = [{ id: 's1', weight: 600, actualReps: 250 }];
+    const held = set({ id: 's1', weight: '600', actualReps: 250 });
+    expect(check(held, { originalRows }).ok).toBe(true);
+    expect(check({ ...held, weight: '601' }, { originalRows }).ok).toBe(false);
+  });
+});

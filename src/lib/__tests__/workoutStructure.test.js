@@ -115,6 +115,9 @@ describe('Add set and Remove set where the app served another count than the rou
     ['served 3 (the routine), one added', { served: 3, delta: 1, logged: 4 }, 4],
     ['no served count given, one added', { delta: 1, logged: 4 }, 4],
     ['served 2, untouched', { served: 2, delta: 0, logged: 2 }, 3],
+    ['served 4, untouched, all logged: the app added it', { served: 4, delta: 0, logged: 4 }, 3],
+    ['served 4, untouched, logged past what was served', { served: 4, delta: 0, logged: 5 }, 5],
+    ['served 5, one removed, the rest logged', { served: 5, delta: -1, logged: 4 }, 3],
   ])('%s', (_name, input, sets) => {
     expect(benchSets(input)).toEqual({ sets, changed: sets !== 3 });
   });

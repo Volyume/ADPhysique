@@ -10,7 +10,7 @@
  *   2. Bundled OFF snapshot (already in `foods`)        <50ms
  *   3. Bundled CoFID (already in `foods`)               <50ms
  *   4. Live OpenFoodFacts API                           ~800ms
- *   5. USDA FoodData Central API                        ~1200ms
+ *   5. USDA FoodData Central API                        ~1200ms (asked alongside 4 for a barcode)
  *
  * Steps 1-3 share the `foods` SQLite table; that's the cache. Live
  * hits from steps 4-5 are written back into `foods` (cache
@@ -339,7 +339,12 @@ export async function searchFoods(userId, query, {
 /**
  * Resolve a single barcode via the waterfall. Returns the first
  * matching food row or null. Emits `food_lookup_barcode` telemetry
- * with the source that produced the hit (or 'miss').
+ * with the source that produced the hit (or 'miss' / 'unreachable').
+ *
+ * Both online sources are asked at once, so a miss costs the slower limit and
+ * not the sum; Open Food Facts still wins whenever it has a usable product.
+ * Throws when Open Food Facts gave no answer and USDA found nothing: that is
+ * "could not look", which must not read as "no such product".
  */
 export async function resolveBarcode(ean, userId = null) {
   if (!ean) return null;
@@ -354,21 +359,29 @@ export async function resolveBarcode(ean, userId = null) {
     return local;
   }
 
-  const off = await lookupBarcodeOff(ean);
+  let offUnreachable = false;
+  const offPending = lookupBarcodeOff(ean, { onFailure: () => { offUnreachable = true; } });
+  // Started now, read only if Open Food Facts has nothing, so its failure must not go unhandled.
+  // USDA is a text search and writes US codes as the 12-digit UPC-A, so the padded form could find nothing.
+  const usdaCode = /^0\d{12}$/.test(ean) ? ean.slice(1) : ean;
+  const usdaPending = Promise.resolve(lookupBarcodeUsda(usdaCode)).catch(() => null);
+
+  const off = await offPending;
   if (off) {
     const promoted = await _promoteToLocal(off, userId);
     if (userId) trackEvent(userId, 'food_lookup_barcode', { source: 'off_live', ms: Date.now() - t0 });
     return promoted;
   }
 
-  const usda = await lookupBarcodeUsda(ean);
+  const usda = await usdaPending;
   if (usda) {
     const promoted = await _promoteToLocal(usda, userId);
     if (userId) trackEvent(userId, 'food_lookup_barcode', { source: 'usda', ms: Date.now() - t0 });
     return promoted;
   }
 
-  if (userId) trackEvent(userId, 'food_lookup_barcode', { source: 'miss', ms: Date.now() - t0 });
+  if (userId) trackEvent(userId, 'food_lookup_barcode', { source: offUnreachable ? 'unreachable' : 'miss', ms: Date.now() - t0 });
+  if (offUnreachable) throw new Error('barcode_lookup_unreachable');
   return null;
 }
 

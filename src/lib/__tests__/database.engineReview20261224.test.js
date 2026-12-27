@@ -41,5 +41,5 @@ test('the review passes age, height and body weight to the engine and the apply 
   const src = fs.readFileSync(path.join(__dirname, '..', '..', 'screens', 'CoachOutputScreen.js'), 'utf8');
   expect(src).toMatch(/ageYears: ageFromDateOfBirth\(/);
   expect(src).toMatch(/heightCm: bodyProfile\?\.heightCm/);
-  expect(src.match(/classifyCalorieApply\([^;]*userProfile\?\.weightKg \?\? null\)/g)).toHaveLength(2);
+  expect(src.match(/classifyCalorieApply\([^;]*userProfile\?\.weightKg \?\? null,/g)).toHaveLength(2); // then the lean-mass line (Option A, 27 Dec 2026)
 });

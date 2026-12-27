@@ -103,8 +103,6 @@
         <p class="note"><a id="terms" href="#">Read the full terms</a></p>
       </div>
 
-      <p class="lead" id="free">Completing a challenge with a final score of 50 or more earns free for life.</p>
-
       <a class="cta" id="open" href="#">Open in Volyume</a>
       <a class="cta secondary" id="store" href="#">Get Volyume</a>
       <p class="muted" id="again">Already have the app? Scan the code again.</p>
@@ -186,12 +184,12 @@
           $('terms').parentNode.style.display = 'none';
         }
         // Over (ended, closed or cancelled): a calm word in place of the
-        // prizes, the scoring table, the free-for-life offer and the way in.
+        // prizes, the scoring table and the way in.
         // The store link stays, without the challenge referrer.
         if (FINISHED.indexOf(c.status) !== -1) {
           $('finished').textContent = FINISHED_LINE;
           $('finished').style.display = 'block';
-          ['prizes', 'scoring', 'free', 'open', 'again'].forEach(function (id) { $(id).style.display = 'none'; });
+          ['prizes', 'scoring', 'open', 'again'].forEach(function (id) { $(id).style.display = 'none'; });
           $('store').setAttribute('href', /iPad|iPhone|iPod/i.test(navigator.userAgent) ? APPLE : PLAY);
         }
         $('loading').style.display = 'none';

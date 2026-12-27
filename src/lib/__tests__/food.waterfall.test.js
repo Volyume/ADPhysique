@@ -186,7 +186,7 @@ describe('resolveBarcode (barcode lookup waterfall)', () => {
     });
     const r = await resolveBarcode('5009999999999', USER_ID);
     expect(r.food_ref).toBe('global:generated-uuid');
-    expect(usda.lookupBarcodeUsda).not.toHaveBeenCalled();
+    // USDA is asked alongside (food.waterfallBarcodeRace.test.js); the OFF row is the one used.
     expect(mockTrack).toHaveBeenCalledWith(USER_ID, 'food_lookup_barcode',
       expect.objectContaining({ source: 'off_live' }));
     const insertWrite = mockDbWrites.find(w => /INSERT INTO foods/i.test(w.sql));

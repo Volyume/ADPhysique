@@ -201,8 +201,9 @@ describe('N4 every place a pounds user could still see "kg" as a literal', () =>
   });
 
   // Other literals found by search, listed for the ledger.
-  test('Current weight (kg) in Nutrition targets is a deliberate, labelled kg field (D94 F5)', () => {
+  test('Current weight in Nutrition targets is typed in the body weight unit (replaces the kg-only D94 F5 field)', () => {
     const src = read('src/screens/NutritionTargetsScreen.js');
-    expect(src).toMatch(/Entered in kilograms, whatever unit you display elsewhere/);
+    expect(src).toMatch(/resolveBodyWeightUnit\(bodyWeightUnits\)/);
+    expect(src).not.toMatch(/Current weight \(kg\)/);
   });
 });

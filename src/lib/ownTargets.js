@@ -103,7 +103,7 @@ export function validateOwnTargets({ kcal, proteinG, floorKcal, energyUnit = 'kc
   } else {
     const k = Math.round(fromEnergy(typed, energyUnit));
     if (!Number.isFinite(k) || k < floor) {
-      kcalError = `The lowest target Volyume will set for you is ${formatEnergy(floor, energyUnit)} ${energyUnitLabel(energyUnit)}.`;
+      kcalError = `The lowest target you can type in is ${formatEnergy(floor, energyUnit)} ${energyUnitLabel(energyUnit)}.`;
     } else if (k > OWN_KCAL_MAX) {
       kcalError = `Enter a target of ${formatEnergy(OWN_KCAL_MAX, energyUnit)} ${energyUnitLabel(energyUnit)} or less.`;
     } else {

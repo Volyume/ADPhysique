@@ -103,6 +103,7 @@ import { composeAudienceLine, composeDefaultVisibility } from './CommunityCompos
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import { myChallenges, challengeForMyGym } from '../lib/challenges/api';
 import { daysLeftLine, scoreLine } from '../lib/challenges/display';
+import { GYM_CHALLENGES_ENABLED } from '../lib/challenges/enabled';
 
 const PAGE = 20;
 
@@ -339,6 +340,8 @@ export default function CommunityHubScreen({ navigation, route }) {
   // The gym challenge entries: re-read on every focus, so a join or a leave on
   // the challenge screens shows here at once.
   useFocusEffect(useCallback(() => {
+    // Hidden for launch: nothing is read, so no row or invite can be drawn.
+    if (!GYM_CHALLENGES_ENABLED) return undefined;
     let alive = true;
     myChallenges()
       .then((rows) => { if (alive) setChallengeRows(rows); })

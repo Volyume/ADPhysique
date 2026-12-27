@@ -59,7 +59,9 @@ import Card from '../components/Card';
 import SectionHeader from '../components/SectionHeader';
 import TextField from '../components/TextField';
 import { useToast } from '../components/Toast';
-import { insertCustomFood, updateCustomFood, getCustomFoodById, logFoodEntries, deleteFoodEntries } from '../lib/food/db';
+import { insertCustomFood, updateCustomFood, getCustomFoodById, logFoodEntries } from '../lib/food/db';
+import { entryToastKey, undoForAdd } from '../lib/food/bulkEntryOps';
+import { plural } from '../lib/displayFormat';
 import useDiaryGrouping from '../hooks/useDiaryGrouping';
 import { addedMessage, toMeal } from '../lib/food/diaryGrouping';
 import { amountWords } from '../lib/food/recipeWeight';
@@ -445,14 +447,17 @@ export default function AddCustomFoodScreen({ navigation, route }) {
 
   // The success toast with its Undo: it removes what was logged; the saved
   // food stays.
-  function showAddedToast(text, ids) {
+  async function showAddedToast(text, ids) {
+    const undo = await undoForAdd(userId, ids);
     toast.show(text, {
       variant: 'undo',
+      ...(ids.length === 1 ? { key: entryToastKey(ids[0]) } : null),
       action: {
         label: 'Undo',
         onPress: async () => {
           try {
-            await deleteFoodEntries(userId, ids);
+            const kept = await undo();
+            if (kept > 0) toast.show(`${kept} ${plural(kept, 'food')} you changed ${plural(kept, 'was', 'were')} kept.`, { variant: 'info' });
           } catch (e) {
             logError('AddCustomFood.undoAdd', e, { count: ids.length });
             toast.show('That was not removed. You can remove it from the diary.', { variant: 'error', duration: 5000 });
@@ -469,7 +474,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
     setSaving(true);
     try {
       const added = await logWithCarried(savedFood);
-      showAddedToast(added.text, added.ids);
+      await showAddedToast(added.text, added.ids);
       allowLeave();
       navigation.navigate('Diary');
     } catch (e) {
@@ -719,7 +724,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
         });
         // Confirm the healing: the loop-closing reward (COMP-022). When the
         // food was also added, one toast says both and keeps the Undo.
-        if (addedMessage) showAddedToast(`${addedMessage.text} Next time this barcode scans instantly.`, addedMessage.ids);
+        if (addedMessage) await showAddedToast(`${addedMessage.text} Next time this barcode scans instantly.`, addedMessage.ids);
         else toast.show('Saved. Next time this barcode scans instantly.');
       } else if (!log) {
         // Saving the food alone writes no diary row, so say it is kept.
@@ -729,7 +734,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
       } else if (isRecipePick) {
         toast.show(`${food.name} added to the recipe.`);
       } else if (addedMessage) {
-        showAddedToast(addedMessage.text, addedMessage.ids);
+        await showAddedToast(addedMessage.text, addedMessage.ids);
       }
       // An add returns to the Diary (past the add screen, which is no longer
       // needed once its waiting foods are written); a save alone goes back.

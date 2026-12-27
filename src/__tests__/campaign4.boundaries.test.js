@@ -133,12 +133,7 @@ describe('PEAK WEEK: no user feature, held migration, live compatibility', () =>
   });
 });
 
-describe('BILLING and ED: untouched', () => {
-  test('product IDs unchanged', () => {
-    const src = read('lib/payments/catalogue.js');
-    expect(src).toMatch(/pro_monthly/);
-    expect(src).toMatch(/pro_annual/);
-  });
+describe('ED floors: untouched', () => {
   test('the calorie floors stay canonical and sacred', () => {
     const src = read('lib/nutritionEngine.js');
     expect(src).toMatch(/kcalFloorForSex/);

@@ -111,10 +111,12 @@ const SECTIONS = [
     // number and mechanism are unchanged.
     body:
       'Your coach will not suggest a calorie cut if your average intake over ' +
-      'the last seven days is already at or below the energy floor for your lean ' +
-      'mass. That floor is 30 calories per kilogram of lean mass a day, taken ' +
+      'the last seven days is already at or below the energy we estimate your lean ' +
+      'mass needs, or if the cut would take your target below it. That estimate is ' +
+      '30 calories per kilogram of lean mass a day, taken ' +
       'from sports-medicine guidance on energy availability. Below it, the body ' +
-      'starts breaking down muscle to fuel itself. There is also a fixed minimum ' +
+      'starts breaking down muscle to fuel itself. A starting target can sit under ' +
+      'this estimate. If yours does, your coach will not cut it further. There is also a fixed minimum ' +
       'below which your coach never suggests cutting, whatever the maths says. These checks ' +
       'are there by design. They are not bugs.',
   },

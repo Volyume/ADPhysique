@@ -330,3 +330,19 @@ describe('lookupBarcodeOff: sodium and sugars (audit item 9)', () => {
     expect(none.sugar_100g).toBeNull();
   });
 });
+
+describe('lookupBarcodeOff: no answer is not the same as not found', () => {
+  const run = async (fetchImpl) => {
+    global.fetch = jest.fn(fetchImpl);
+    const onFailure = jest.fn();
+    await expect(lookupBarcodeOff('5000169005064', { onFailure })).resolves.toBeNull();
+    return onFailure.mock.calls.length;
+  };
+
+  test('a network error and a server error report a failure; a 404 and an unknown product do not', async () => {
+    expect(await run(async () => { throw new TypeError('Network request failed'); })).toBe(1);
+    expect(await run(async () => ({ ok: false, status: 503 }))).toBe(1);
+    expect(await run(async () => ({ ok: false, status: 404 }))).toBe(0);
+    expect(await run(async () => ({ ok: true, json: async () => ({ status: 0 }) }))).toBe(0);
+  });
+});

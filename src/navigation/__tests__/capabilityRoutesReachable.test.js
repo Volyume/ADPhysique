@@ -182,6 +182,14 @@ describe('capability-lane routes are registered in every stack that navigates to
     expect(gaps.length === 0 ? '' : `\n${report}\n`).toBe('');
   });
 
+  // The detail's Guide tab is a component (GuideExtras), which the screen-file sweep above does not read: its
+  // "Similar exercises" rows push ExerciseDetail.
+  it('registers ExerciseDetail in every stack that hosts the exercise detail Guide', () => {
+    const hosts = stackNames.filter((n) => parseRegistrations(stackBodies[n]).WorkoutExerciseDetail);
+    expect(hosts.length).toBeGreaterThanOrEqual(5);
+    expect(hosts.filter((n) => !parseRegistrations(stackBodies[n]).ExerciseDetail)).toEqual([]);
+  });
+
   // Vacuity guards. Without these the sweep reports success when the parse
   // finds nothing at all, which is the failure mode of every source-reading
   // test. Thresholds are floors well under the real counts, not exact numbers,

@@ -4,6 +4,9 @@
  * word for word. This suite pins every such string verbatim, in the engine
  * (weeklyCoach.js) and in the shared templates (whyThisTemplates.js), so a
  * future rewrite pass cannot touch them without failing here.
+ *
+ * Re-pinned 27 Dec 2026 (Option A item 4, founder approval): the three lean-mass lines no longer call the estimate her
+ * safety floor. The held row's sentence is built in leanMassWords.js and pinned here from there.
  */
 const fs = require('fs');
 const path = require('path');
@@ -14,19 +17,25 @@ const TEMPLATES = require('../whyThisTemplates');
 
 describe('locked ED, FFM and rapid-loss engine copy is verbatim', () => {
   const LOCKED = [
-    'Your calorie target holds. Your seven-day average intake is at or below the safety floor for your lean mass.',
+    'Your calorie target holds. You are already eating at or below what we estimate your lean mass needs.',
     'Weight dropped fast this week with low energy, so calories go up now rather than waiting two weeks.',
     'Weight is dropping faster than the target rate and energy is low. Adding calories straight away to protect recovery.',
     'Calorie cut held. Multiple safety signals are active. See the held-decision card for details.',
     'Hold lifted. The signals that triggered the hold have settled for two weeks. Standard coaching resumes next week.',
-    'is at or below your safety floor of ${ffmFloorContext.floorKcal} kcal. Eating below this level for long stretches can compromise recovery and lean mass.',
+    'reason: `Calorie target held. ${leanMassHoldWords({',
     'Calorie target raised by ${calorieAdjustment.change} kcal. Weight dropped ${Math.abs(actualRatePct).toFixed(1)}% this week with low energy; the standard two-week wait is bypassed.',
     'Calories held. Wellbeing screen flagged restriction concerns.',
-    'Your food diary could not be read this run, so the safety floor check could not confirm a reduction is safe. Nothing changes until the next successful check.',
+    'Your food diary could not be read this run, so the energy check could not confirm a reduction is safe. Nothing changes until the next successful check.',
   ];
   test.each(LOCKED)('%s', (line) => {
     expect(COACH.includes(line)).toBe(true);
   });
+});
+
+test('the lean-mass hold, word for word', () => {
+  const { leanMassHoldWords } = require('../leanMassWords');
+  expect(leanMassHoldWords({ lineKcal: 1938, averagedKcal: 1470, targetKcal: 1470 })).toBe('We estimate your lean mass needs about 1938 kcal a day, and you have averaged 1470 kcal. Your target is already at or below that estimate, so your coach will not take it lower.');
+  expect(leanMassHoldWords({ lineKcal: 1938, targetKcal: 1470 })).toBe('We estimate your lean mass needs about 1938 kcal a day. Your target is already at or below that estimate, so your coach will not take it lower.');
 });
 
 describe('locked ED and rapid-loss templates are unchanged', () => {

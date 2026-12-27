@@ -49,7 +49,7 @@ import { logError } from '../lib/errorLog';
 import { SkeletonRow } from '../components/Skeleton';
 import EmptyState from '../components/EmptyState';
 import {
-  logFoodEntry, logFoodEntries, deleteFoodEntry, deleteFoodEntries, getFavourites,
+  logFoodEntry, logFoodEntries, getFavourites,
   getDislikes, cycleFoodPreference, getAllCustomFoods, getFoodFrequents, getLocalFoodFrequents,
   getRollupForDay, getLoggedMealSlotsForDay, applyRecipeToDiary,
   upsertSlotRecent, getSlotRecents, getSlotRecentQuantities, getLastLoggedQuantities, resolveSlotRecentRefs,
@@ -116,6 +116,7 @@ import { buildFoodEntryPayload, buildSlotRecentPayload } from '../lib/food/loggi
 import { parseFoodLine, isFoodLine, portionFor, matchFoodLineParts } from '../lib/food/foodLine';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import { plural } from '../lib/displayFormat';
+import { entryToastKey, undoForAdd } from '../lib/food/bulkEntryOps';
 import useHideNumbers from '../hooks/useHideNumbers';
 import { shown } from '../lib/hideNumbers';
 
@@ -783,10 +784,15 @@ export default function FoodSearchScreen({ navigation, route }) {
   // The Fits today list is sized from what is left, so it is worked out again after a food goes in or comes out.
   const refreshFits = () => { if (activeTab === 'suggested') loadSuggested({ quiet: true }); };
 
-  // Every single-food toast's Undo. A failure is said, never silent.
-  async function undoAdd(entryId) {
+  // A food changed since it was added is the person's own by then, so it stays, in the Diary's words for a copy.
+  const sayKept = (kept) => {
+    if (kept > 0) toast.show(`${kept} ${plural(kept, 'food')} you changed ${kept === 1 ? 'was' : 'were'} kept.`, { variant: 'info' });
+  };
+
+  // Every single-food toast's Undo (`undo` is undoForAdd's). A failure is said, never silent.
+  async function undoAdd(undo) {
     try {
-      await deleteFoodEntry(entryId, userId);
+      sayKept(await undo());
       refreshFits();
     } catch (e) {
       logError('FoodSearchScreen.undoAdd', e);
@@ -820,11 +826,12 @@ export default function FoodSearchScreen({ navigation, route }) {
       })).catch((e) => { logError('FoodSearchScreen.quickLogFood.slotRecent', e, { mealSlot }); }); // derived memory only; never fail the log
       // Toasts wait their turn, so with several foods added quickly the answer to each tap came up to 8 seconds late. The
       // newest replaces the one before it: the food just added is the one to undo here, and any other is a swipe in the diary.
+      const undo = await undoForAdd(userId, [entryId]);
       toast.hide?.(ADDED_TOAST);
       toast.show(addedMessage(food.name ?? 'Food', slotName(mealSlot), amountOf(food, quantityG)), {
         variant: 'undo',
         key: ADDED_TOAST,
-        action: { label: 'Undo', onPress: () => undoAdd(entryId) },
+        action: { label: 'Undo', onPress: () => undoAdd(undo) },
       });
       refreshFits();
     } catch (e) {
@@ -880,10 +887,12 @@ export default function FoodSearchScreen({ navigation, route }) {
         slots.length === 1 ? slotName(slots[0]) : null,
         total === 1 ? amountWords(items[0].food, items[0].quantityG, items[0].kcal) : null,
       );
+      const undo = await undoForAdd(userId, writtenIds);
       // The toast provider is app-level, so it survives the goBack below.
       toast.show(message, {
         variant: 'undo',
-        action: { label: 'Undo', onPress: () => undoFoods(writtenIds) },
+        ...(writtenIds.length === 1 ? { key: entryToastKey(writtenIds[0]) } : null),
+        action: { label: 'Undo', onPress: () => undoFoods(undo) },
         ...(scanNext ? { secondaryAction: scanNext } : null),
       });
       onWritten?.();
@@ -920,11 +929,11 @@ export default function FoodSearchScreen({ navigation, route }) {
 
   // Several foods' Undo: every row the log wrote, removed in one
   // transaction (D230 R10), under the one toast.
-  async function undoFoods(ids) {
+  async function undoFoods(undo) {
     try {
-      await deleteFoodEntries(userId, ids);
+      sayKept(await undo());
     } catch (e) {
-      logError('FoodSearchScreen.undoFoods', e, { count: ids.length });
+      logError('FoodSearchScreen.undoFoods', e);
       // One transaction: either every row went or none did.
       toast.show('Those foods were not removed. You can remove them from the diary.', { variant: 'error', duration: 5000 });
     }
@@ -1068,12 +1077,14 @@ export default function FoodSearchScreen({ navigation, route }) {
       note, // D230 R20: the name a quick add never had
     });
     quickSavedRef.current = true;
+    const undo = await undoForAdd(userId, [entryId]);
     // A2 (first-week trust): every log gets the same success + Undo feedback,
     // matching DiaryScreen's onLogUsual. The toast provider is app-level, so
     // it survives the goBack the caller triggers on sheet close.
     toast.show(note && String(note).trim() ? addedMessage(String(note).trim(), slotName(slot)) : `Added${toMeal(slotName(slot))}.`, {
       variant: 'undo',
-      action: { label: 'Undo', onPress: () => undoAdd(entryId) },
+      key: entryToastKey(entryId),
+      action: { label: 'Undo', onPress: () => undoAdd(undo) },
     });
   }
 
@@ -1188,18 +1199,21 @@ export default function FoodSearchScreen({ navigation, route }) {
     // this path (the sheet's "Add to diary") showed nothing at all. Exact
     // pattern from DiaryScreen.onLogUsual; the toast survives the goBack
     // below because the Toast provider is mounted at the app root.
+    const undo = await undoForAdd(userId, [entryId]);
     toast.show(addedMessage(food.name ?? 'Food', slotName(chosenSlot), amountOf(food, quantityG)), {
       variant: 'undo',
-      action: { label: 'Undo', onPress: () => undoAdd(entryId) },
+      key: entryToastKey(entryId),
+      action: { label: 'Undo', onPress: () => undoAdd(undo) },
       ...(scanNext ? { secondaryAction: scanNext } : null),
     });
     navigation.goBack();
   }
 
   // The house Undo toast for a meal logged from this list, under its own name.
-  function mealToast(name, onUndo) {
+  function mealToast(name, ids, onUndo) {
     toast.show(addedMessage(name ?? 'Meal', slotName(mealSlot)), {
       variant: 'undo',
+      ...(ids.length === 1 ? { key: entryToastKey(ids[0]) } : null),
       action: { label: 'Undo', onPress: onUndo },
     });
   }
@@ -1243,7 +1257,8 @@ export default function FoodSearchScreen({ navigation, route }) {
         entryDate, mealSlot, foodRef: food.food_ref, ...row,
       })));
       setMealSheet(null);
-      mealToast(s.name, () => undoFoods(ids));
+      const added = await undoForAdd(userId, ids);
+      mealToast(s.name, ids, () => undoFoods(added));
       navigation.goBack();
     } catch (e) {
       // FF-007: surface the failure instead of only resetting the spinner.
@@ -1308,18 +1323,18 @@ export default function FoodSearchScreen({ navigation, route }) {
         } else setLoggingMealId(null);
         return;
       }
-      let undo;
+      let ids;
       if (isRecipe) {
         const entryId = await applyRecipeToDiary(userId, s.id, { mealSlot, entryDate, servings: factor });
         if (!entryId) throw new Error('recipe has nothing to log');
-        undo = () => undoAdd(entryId);
+        ids = [entryId];
       } else {
-        const ids = await logFoodEntries(userId, entries);
+        ids = await logFoodEntries(userId, entries);
         await remember();
-        undo = () => undoFoods(ids);
       }
+      const added = await undoForAdd(userId, ids);
       setMealSheet(null);
-      mealToast(s.name, undo);
+      mealToast(s.name, ids, () => undoFoods(added));
       navigation.goBack();
     } catch (e) {
       logError('FoodSearchScreen.logOwnMeal', e, { kind: s.kind, mealId: s.id });

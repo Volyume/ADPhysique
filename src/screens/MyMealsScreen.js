@@ -62,7 +62,7 @@ import { SkeletonRow } from '../components/Skeleton';
 import TextField from '../components/TextField';
 import { useToast } from '../components/Toast';
 import {
-  listSavedMeals, logFoodEntries, deleteFoodEntries, renameSavedMeal, deleteSavedMeal, updateSavedMeal, createSavedMeal,
+  listSavedMeals, logFoodEntries, renameSavedMeal, deleteSavedMeal, updateSavedMeal, createSavedMeal,
   upsertSlotRecent,
 } from '../lib/food/db';
 import { resolveFoodRefs } from '../lib/food/sources/localCache';
@@ -77,6 +77,7 @@ import useDiaryGrouping from '../hooks/useDiaryGrouping';
 import { addedMessage } from '../lib/food/diaryGrouping';
 import * as haptics from '../lib/haptics';
 import { plural } from '../lib/displayFormat';
+import { entryToastKey, undoForAdd } from '../lib/food/bulkEntryOps';
 import useHideNumbers from '../hooks/useHideNumbers';
 import { shown } from '../lib/hideNumbers';
 
@@ -206,15 +207,18 @@ export default function MyMealsScreen({ navigation, route }) {
       // Derived memory for "Add again"; the meal as a whole has no grams.
       await upsertSlotRecent(userId, { mealSlot, foodRef: `meal:${meal.id}`, quantityG: 0 })
         .catch((e) => { logError('MyMeals.slotRecent', e, { mealSlot }); });
+      const undo = await undoForAdd(userId, entryIds);
       toast.show(addedMessage(meal.name ?? 'Meal', mealName(mealSlot)), {
         variant: 'undo',
+        ...(entryIds.length === 1 ? { key: entryToastKey(entryIds[0]) } : null),
         action: {
           label: 'Undo',
           onPress: async () => {
             // A saved meal fans out into several food_entries rows; Undo
             // removes every one in one call.
             try {
-              await deleteFoodEntries(userId, entryIds);
+              const kept = await undo();
+              if (kept > 0) toast.show(`${kept} ${plural(kept, 'food')} you changed ${plural(kept, 'was', 'were')} kept.`, { variant: 'info' });
             } catch (e) {
               logError('MyMeals.undoSavedMeal', e, { count: entryIds.length });
               toast.show('That meal was not removed. You can remove its foods from the diary.', { variant: 'error' });

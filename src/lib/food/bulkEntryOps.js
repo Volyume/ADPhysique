@@ -22,6 +22,10 @@ import { cleanFoodNote } from './entryNote';
 import { inDiaryOrder } from './diaryOrder';
 import { parseLocalDay } from '../dayKey';
 import { isSyncRef, syncedRowName, trackerOfRef } from './trackerSync/sources';
+import { logError } from '../errorLog';
+
+// The key of a toast that speaks for one diary food: a newer change to the food withdraws it (toast.hide).
+export const entryToastKey = (id) => `diary-food:${id}`;
 
 export function entryToPatch(entry, overrides = {}) {
   return {
@@ -72,6 +76,28 @@ export async function undoCopy(userId, copied) {
   const untouched = copied.filter((c) => isStill(now.get(c.id), c.patch)).map((c) => c.id);
   if (untouched.length > 0) await deleteFoodEntries(userId, untouched);
   return copied.filter((c) => now.get(c.id)?.deleted_at === null && !untouched.includes(c.id)).length;
+}
+
+/**
+ * The Undo of an add, made as soon as the rows are written: they are read back as stored, and pressing it removes only
+ * those still so (undoCopy), once. An entry edited, moved or changed by sync since is kept. Resolves to the press,
+ * which returns how many stayed and throws when nothing could be read back, so the failure is said.
+ */
+export async function undoForAdd(userId, ids) {
+  let added = [];
+  try {
+    added = (await getFoodEntriesByIds(userId, ids))
+      .map((row) => ({ id: row.id, patch: entryToPatch(row, { eatenAt: row.eaten_at ?? null, note: row.note ?? '' }) }));
+  } catch (e) {
+    logError('food.undoForAdd', e, { count: ids.length }); // the food is logged either way
+  }
+  let pressed = false;
+  return async () => {
+    if (pressed) return 0;
+    pressed = true;
+    if (added.length !== ids.length) throw new Error('the added food was not read back');
+    return undoCopy(userId, added);
+  };
 }
 
 export async function deleteEntries(userId, entries) {

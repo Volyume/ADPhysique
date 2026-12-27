@@ -1089,9 +1089,8 @@ export async function scheduleTrialDay3Notification(userId, profile) {
   // eslint-disable-next-line global-require
   if (require('../proGate').FULL_ACCESS_FOR_ALL) { await cancelTrialDay3Notification(); return; }
   try {
-    // eslint-disable-next-line global-require
-    const { stageOf } = require('../payments/cascade');
-    if (!profile || stageOf(profile) !== 'pro_trial') { await cancelTrialDay3Notification(); return; }
+    const trialState = profile?.trialState ?? profile?.trial_state;
+    if (trialState !== 'pro_trial_active' && trialState !== 'complete_trial_active') { await cancelTrialDay3Notification(); return; }
 
     const endsAt = profile.proTrialEndsAt ?? profile.pro_trial_ends_at ?? null;
     const fire = trialDay3FireDate(endsAt);

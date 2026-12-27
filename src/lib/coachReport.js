@@ -77,7 +77,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // "cycling" (cardio) — but does match "carb cycle", an accepted
 // over-redaction (the decision fact still renders, only the prose drops).
 export const DISCLOSURE_PROSE =
-  /wellbeing|restriction|\bcycle\b|safety signal|safety floor|hold lifted|lockout|eating|scoff|held-decision/i;
+  /wellbeing|restriction|\bcycle\b|safety signal|safety floor|energy check|lean mass needs|hold lifted|lockout|eating|scoff|held-decision/i;
 
 // Safety-hold decision types whose whole row is the disclosure.
 const REDACTED_HELD_TYPES = new Set(['ed_pattern_lockout', 'ed_pattern_cleared', 'ffm_floor']);

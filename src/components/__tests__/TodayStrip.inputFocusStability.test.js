@@ -133,3 +133,31 @@ describe('source guards: no component declared inside the strip\'s render', () =
     expect(CODE).toMatch(/renderWeightInputRow\(\)/);
   });
 });
+
+// The unit switch beside the box (the Body metrics pattern) writes the one stored preference.
+test('switching st to kg saves the preference and writes the same weight in the new unit', () => {
+  const useAppStore = require('../../store/useAppStore').default;
+  const real = useAppStore.getState().setBodyWeightUnits;
+  const setUnits = jest.fn();
+  useAppStore.setState({ setBodyWeightUnits: setUnits });
+  const props = { lastWeightKg: 80, lastWeighInKg: 80, openWeightSignal: 1 };
+  const field = (tree, label) => tree.root.findAllByType(TextInput).find((n) => n.props.accessibilityLabel === label);
+  const tree = mount({ bwu: 'st', ...props });
+  expect(field(tree, 'Morning weight in stones').props.value).toBe('12');
+  const SegmentedControl = require('../SegmentedControl').default;
+  const button = tree.root.findAll((n) => n.props.label === 'Weight unit st. Change the unit.' && n.props.onPress)[0];
+  act(() => { button.props.onPress(); });
+  const control = tree.root.findAllByType(SegmentedControl).find((c) => c.props.accessibilityLabel === 'Body weight unit');
+  act(() => { control.props.onChange('kg'); });
+  expect(setUnits).toHaveBeenCalledWith('kg');
+  act(() => { tree.update(<TodayStrip bwu="kg" todayWeight={null} onLogWeight={() => {}} {...props} />); });
+  expect(field(tree, 'Morning weight in kg').props.value).toBe('80');
+  // And back again from the kg box's own unit button.
+  const kgButton = tree.root.findAll((n) => n.props.label === 'Weight unit kg. Change the unit.' && n.props.onPress)[0];
+  act(() => { kgButton.props.onPress(); });
+  act(() => { tree.root.findAllByType(SegmentedControl).find((c) => c.props.accessibilityLabel === 'Body weight unit').props.onChange('st'); });
+  expect(setUnits).toHaveBeenLastCalledWith('st');
+  act(() => { tree.update(<TodayStrip bwu="st" todayWeight={null} onLogWeight={() => {}} {...props} />); });
+  expect(field(tree, 'Morning weight in stones').props.value).toBe('12');
+  useAppStore.setState({ setBodyWeightUnits: real });
+});

@@ -508,12 +508,12 @@ export function trainingHeadline({ deltaKcal, dayLabels = [], restDays = 0 } = {
   const days = listDayLabels(dayLabels);
   if (!n || !days) return null;
   const from = restDays > 0
-    ? ` It comes from your ${restDays > 1 ? `${restDays} rest days` : 'rest day'}.`
+    ? ` It comes from your ${restDays > 1 ? `${restDays} other days` : 'other day'}.`
     : '';
   return `You have added ${n} calories to ${days}. Your weekly total has not changed.${from}`;
 }
 
 /** The line that says the food itself moved, for training days. */
 export function trainingPlanLine() {
-  return 'We have adjusted the meal portions on those days to match, and taken the difference from your rest days.';
+  return 'We have adjusted the meal portions on those days to match, and taken the difference from your other days.';
 }

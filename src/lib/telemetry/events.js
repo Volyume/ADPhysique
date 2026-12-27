@@ -81,13 +81,20 @@ export const TELEMETRY_EVENTS = Object.freeze([
 
   // Panel 5: cascade + conversion
   { name: 'tier_changed',                    deferred: false, panel: 5 },
-  { name: 'cascade_started',                 deferred: false, panel: 5 },
-  { name: 'cascade_advanced',                deferred: false, panel: 5 },
-  { name: 'cascade_skipped_ahead',           deferred: false, panel: 5 },
-  { name: 'cascade_state_transition',        deferred: false, panel: 5 },
-  { name: 'paid_converted',                  deferred: false, panel: 5 },
-  { name: 'churn_at_gate',                   deferred: false, panel: 5 },
-  { name: 'subscription_cancelled',          deferred: false, panel: 5 },
+  { name: 'cascade_started',                 deferred: true,  panel: 5,
+    deferralReason: 'trial and billing code deleted (fully free product)' },
+  { name: 'cascade_advanced',                deferred: true,  panel: 5,
+    deferralReason: 'trial and billing code deleted (fully free product)' },
+  { name: 'cascade_skipped_ahead',           deferred: true,  panel: 5,
+    deferralReason: 'trial and billing code deleted (fully free product)' },
+  { name: 'cascade_state_transition',        deferred: true,  panel: 5,
+    deferralReason: 'trial and billing code deleted (fully free product)' },
+  { name: 'paid_converted',                  deferred: true,  panel: 5,
+    deferralReason: 'trial and billing code deleted (fully free product)' },
+  { name: 'churn_at_gate',                   deferred: true,  panel: 5,
+    deferralReason: 'trial and billing code deleted (fully free product)' },
+  { name: 'subscription_cancelled',          deferred: true,  panel: 5,
+    deferralReason: 'trial and billing code deleted (fully free product)' },
   // No emitter: the screens that sent it were deleted (founder, 26 Dec 2026).
   { name: 'paywall_shown',                   deferred: true,  panel: 5,
     deferralReason: 'billing screens deleted (fully free product)' },
@@ -108,10 +115,14 @@ export const TELEMETRY_EVENTS = Object.freeze([
   //   surface = pre_store_handoff|post_lapse_sheet
   // Server allow-list: supabase/migrate_079_cancel_reason_telemetry.sql.
   { name: 'cancel_reason_captured',          deferred: false, panel: 5 },
-  { name: 'purchase_initiated',              deferred: false, panel: 5 },
-  { name: 'purchase_completed',              deferred: false, panel: 5 },
-  { name: 'purchase_failed',                 deferred: false, panel: 5 },
-  { name: 'restore_purchases_attempted',     deferred: false, panel: 5 },
+  { name: 'purchase_initiated',              deferred: true,  panel: 5,
+    deferralReason: 'store billing deleted (fully free product)' },
+  { name: 'purchase_completed',              deferred: true,  panel: 5,
+    deferralReason: 'store billing deleted (fully free product)' },
+  { name: 'purchase_failed',                 deferred: true,  panel: 5,
+    deferralReason: 'store billing deleted (fully free product)' },
+  { name: 'restore_purchases_attempted',     deferred: true,  panel: 5,
+    deferralReason: 'store billing deleted (fully free product)' },
 
   // Panel 6: notifications
   { name: 'notification_sent',               deferred: false, panel: 6 },

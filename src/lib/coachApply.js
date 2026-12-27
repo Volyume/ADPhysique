@@ -83,17 +83,22 @@ export const ABSOLUTE_WEEKLY_SET_CEILING = 30;
  * @param {string} [sex]     'male' raises the floor to 1500; anything else 1200
  * @param {number|null} [bodyweightKg] sizes the fat floor (0.5 g per kg, never
  *   under 40 g); unknown leaves the 40 g part of the floor
+ * @param {{ leanMassLineKcal?: number|null }} [limits] a weekly reduction that
+ *   would land under this line is refused (Option A, 27 Dec 2026): the review
+ *   already sized it to stay above, so only a target or a suggestion that has
+ *   changed since gets here. The end of a diet break does not pass it.
  * @returns {null | { newKcal: number, targets: object }}
  *   null when there is nothing to apply: no change, no current target
  *   to scale from, or the floor clamps the result back to the current
  *   value (so applying would be a no-op).
  */
-export function computeCalorieTargets(nutrition, change, sex, bodyweightKg = null) {
+export function computeCalorieTargets(nutrition, change, sex, bodyweightKg = null, { leanMassLineKcal = null } = {}) {
   const current = nutrition?.targetKcal;
   if (!change || !current) return null;
   const newKcal = Math.max(kcalFloorForSex(sex), current + change);
   let finalKcal = newKcal;
   if (newKcal === current) return null;
+  if (change < 0 && leanMassLineKcal > 0 && newKcal < leanMassLineKcal) return null;
   const ratio = newKcal / current;
   const weight = Number(bodyweightKg);
   const fatG = nutrition.fatG

@@ -72,6 +72,9 @@ jest.mock('../../lib/food/db', () => ({
   applyRecipeToDiary: jest.fn(),
   getRecipeWithIngredients: jest.fn(),
   deleteFoodEntry: jest.fn(),
+  deleteFoodEntries: jest.fn(),
+  // The added rows, read back for the add's Undo (undoForAdd): live and unchanged.
+  getFoodEntriesByIds: jest.fn(async (_u, ids) => ids.map((id) => ({ id, deleted_at: null }))),
 }));
 jest.mock('../../lib/food/sources/localCache', () => ({ resolveFoodRef: jest.fn() }));
 jest.mock('../../lib/errorLog', () => ({ logError: jest.fn() }));
@@ -79,7 +82,7 @@ jest.mock('../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn() 
 
 import MyRecipesScreen from '../MyRecipesScreen';
 import {
-  listRecipesWithTotals, applyRecipeToDiary, deleteFoodEntry,
+  listRecipesWithTotals, applyRecipeToDiary, deleteFoodEntries,
 } from '../../lib/food/db';
 import { logError } from '../../lib/errorLog';
 import { resolveFoodRef } from '../../lib/food/sources/localCache';
@@ -125,7 +128,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   listRecipesWithTotals.mockResolvedValue([CHILLI]);
   applyRecipeToDiary.mockResolvedValue('entry-9');
-  deleteFoodEntry.mockResolvedValue(true);
+  deleteFoodEntries.mockResolvedValue(1);
   resolveFoodRef.mockResolvedValue({ food_ref: 'recipe:r1', serving_g: 250 });
 });
 
@@ -168,7 +171,7 @@ describe('the recipe sheet\'s second unit', () => {
     expect(nav.goBack).toHaveBeenCalledTimes(1);
     const [, opts] = mockToastShow.mock.calls[0];
     await act(async () => { await opts.action.onPress(); });
-    expect(deleteFoodEntry).toHaveBeenCalledWith('entry-9', 'u1');
+    expect(deleteFoodEntries).toHaveBeenCalledWith('u1', ['entry-9']);
   });
 
   test('a typed amount is what is written, and the stepper moves it 10 g at a time', async () => {

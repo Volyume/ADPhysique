@@ -29,6 +29,8 @@ import {
 import { ageYearsFromDateOfBirth } from './profileAge';
 import { computeEWMA } from './weeklyCoach';
 import { isCoachingSetUp } from './coachingSetup';
+import { holdRecalculatedTargets, leanMassLineKcal, isDeficitKey } from './leanMassLine';
+import { isOwnMarked } from './ownTargets';
 
 const NUTRITION_KEY = '@volyume_nutrition_targets';
 
@@ -271,7 +273,19 @@ async function computeGoalPhase({ user, userProfile, selectedPhase, proteinAppro
           ...engineInputs,
           effectiveMaintenanceResidualKcal: authority.resolved.appliedResidualKcal,
         });
-        nextTargets = { ...calculatedTargets, maintenanceAuthority: authority.resolved };
+        // Option A (founder, 27 Dec 2026): saving the SAME phase (a protein change, say) never lowers the target under
+        // the lean-mass line. Another phase, or a surplus goal turned into a deficit, is a new goal and is not held.
+        const previousGoal = previousTargets?.goal ?? phaseToNutritionKey(held?.trainingPhase);
+        const sameGoal = !isOwnMarked(previousTargets) && held?.trainingPhase === selectedPhase
+          && (previousGoal === engineInputs.goal || (isDeficitKey(previousGoal) && isDeficitKey(engineInputs.goal)));
+        nextTargets = {
+          ...(sameGoal
+            ? holdRecalculatedTargets(calculatedTargets, {
+              currentKcal: previousTargets?.targetKcal, lineKcal: leanMassLineKcal([engineInputs]), inputs: engineInputs,
+            })
+            : calculatedTargets),
+          maintenanceAuthority: authority.resolved,
+        };
       } catch (_) {
         heldReason = 'failed';
       }

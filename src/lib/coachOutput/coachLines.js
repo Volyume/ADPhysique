@@ -85,10 +85,10 @@ function trailingAndPlanned(output, units) {
   return `Over the last three weeks your weight trend has averaged ${rate}. ${aim}`;
 }
 
-/** What the engine added to a calorie note after its opening reason (the step trend, the larger second step). */
+/** What the engine added to a calorie note after its opening reason (the step trend, the larger second step, the lean-mass line). */
 function calorieNoteExtras(note) {
   if (typeof note !== 'string') return null;
-  const at = note.search(/ Your (?:step trend backed|last (?:increase|reduction) was)/);
+  const at = note.search(/ (?:Your (?:step trend backed|last (?:increase|reduction) was)|We estimate your lean mass needs)/);
   return at >= 0 ? note.slice(at + 1) : null;
 }
 

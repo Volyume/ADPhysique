@@ -56,9 +56,9 @@ test('a suggested food gets the same message and Undo as any other', () => {
   const fn = between(read('FoodSearchScreen.js'), 'async function quickLogFood', 'async function writeItems');
   expect(between(read('FoodSearchScreen.js'), 'const food = suggestedFoodRow(item);', 'name="plus"')).toMatch(/onPress=\{\(\) => quickLogFood\(food\)\}/);
   expect(fn).toMatch(/const entryId = await logFoodEntry\(/);
-  expect(fn).toMatch(/variant: 'undo'[\s\S]*undoAdd\(entryId\)/);
+  expect(fn).toMatch(/undoForAdd\(userId, \[entryId\]\)[\s\S]*variant: 'undo'[\s\S]*undoAdd\(undo\)/);
   expect(fn).not.toMatch(/goBack/);
-  expect(read('FoodSearchScreen.js')).toMatch(/async function undoAdd\(entryId\) \{\s*try \{\s*await deleteFoodEntry\(entryId, userId\)/);
+  expect(read('FoodSearchScreen.js')).toMatch(/async function undoAdd\(undo\) \{\s*try \{\s*sayKept\(await undo\(\)\)/);
 });
 
 test('Nutrition and Coach read again when a cloud pull finishes', () => {

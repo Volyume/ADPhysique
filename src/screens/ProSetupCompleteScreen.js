@@ -39,8 +39,10 @@ import { isPhotoSuppressed } from '../hooks/usePhotoSuppression';
 import useRaisedSafety from '../hooks/useRaisedSafety';
 import { BLOCK_START_SENTENCE } from '../lib/blockExplain';
 import { touchTarget } from '../styles/layout';
+import { AttentionLine } from '../components/States';
+import { EA_LINE_START } from '../lib/energyChoiceView';
 import useHideNumbers from '../hooks/useHideNumbers';
-import { HIDE_NUMBERS_COPY } from '../lib/hideNumbers';
+import { HIDE_NUMBERS_COPY, coverFigures } from '../lib/hideNumbers';
 
 // Order the rationale reads top-to-bottom: how the week is structured,
 // then why the volume and progression, then exercise selection and the
@@ -305,6 +307,8 @@ export default function ProSetupCompleteScreen({ navigation }) {
     { label: 'Fat', g: nutritionSummary.fatG, kcal: (nutritionSummary.fatG || 0) * 9 },
   ].filter(m => m.g) : [];
   const hideNumbers = useHideNumbers();
+  const lowEnergyLine = nutritionSummary?.eaCaution?.underLeanMassLine
+    ? (nutritionSummary.warnings ?? []).find((w) => String(w).startsWith(EA_LINE_START)) ?? null : null;
   const maxMacroKcal = Math.max(1, ...macroTargets.map(m => m.kcal));
 
   return (
@@ -560,6 +564,9 @@ export default function ProSetupCompleteScreen({ navigation }) {
               </View>
               </>
               )}
+              {/* The Nutrition targets page's own low-energy caution, where the figure is first seen (founder, 27 Dec
+                  2026): only for a starting target under the lean-mass line, in the same component and words. */}
+              {lowEnergyLine ? <AttentionLine>{coverFigures(hideNumbers, lowEnergyLine)}</AttentionLine> : null}
               <View style={styles.goalRow}>
                 <View style={styles.goalChip}>
                   <Ionicons

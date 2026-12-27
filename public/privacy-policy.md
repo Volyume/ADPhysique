@@ -1,7 +1,7 @@
 # Volyume Privacy Policy
 
 **Effective date:** 26 September 2026
-**Last updated:** 25 December 2026
+**Last updated:** 27 December 2026
 
 This policy explains what Volyume collects, why, how it is stored, and how to delete it. Volyume is a training and nutrition self-coaching tool. Your health data stays private: it is never shown to other people, used for advertising or sold. Community, where you can follow other lifters and share your workouts, is optional, and section 5 explains what it shares.
 
@@ -21,7 +21,7 @@ To run the app and coach you, Volyume may use:
 - Food diary entries, recipes, saved meals, water, calories and macro targets
 - Weekly check-ins, recovery, energy, adherence and eating-habits screening responses
 - Progress photo metadata and Volyume Score analysis metadata, including photo quality, result confidence, a rough range for how lean you look, visual score and progress change
-- Short workout videos you choose to record (up to 15 seconds, no sound), kept on your device only
+- Short workout videos you choose to record (up to two minutes, no sound), kept on your device only
 - Usage events that tell us which app surfaces are used and where the app is slow
 - Crash and diagnostic events, scrubbed before they leave the device
 - If you join Community: your Community profile, posts, comments, reactions, messages, groups and the people you follow (section 5)
@@ -97,44 +97,34 @@ When you create an account you are told that Volyume will email you about new fe
 
 **Deleting.** Deleting your account deletes all of this.
 
-## 8. Gym challenges
-
-A gym challenge is optional and runs at one gym for up to a month. You only take part if you join it yourself, and only adults can join.
-
-To score you, the challenge reads your training, your check-ins and Community posts, whether you logged food, whether you weighed in, and whether calm mode is on or the safety check has paused your calorie changes, so it never asks you to log food or weigh in at those times. It never reads what you ate or what you weigh.
-
-If you are in the top 10, the name you choose and your score are shown to the other people in that challenge. Nobody else sees them. Winners are picked by a recorded computer draw. If you win, we use your email address to tell you, and your name and county are published unless you object.
-
-You can leave a challenge at any time. After you leave, your records are not read for it again and you are taken off its board. We use this data with your explicit consent, which you give when you join. Completing a challenge with a final score of 50 or more earns free for life. Deleting your account deletes all of it, except the record of each prize draw, which is kept so the draw can be checked and no longer links to you once your account is gone.
-
-## 9. Health-app access
+## 8. Health-app access
 
 If you turn on tracker sync, Volyume reads the calories, protein, carbs and fat that MyFitnessPal or Cronometer saved in Apple Health or Health Connect on this phone, and each meal's name when the tracker sends one. It never writes there. It reads no other health data. Health-app permissions are controlled by the operating system and can be revoked there at any time.
 
-## 10. Deletion and retention
+## 9. Deletion and retention
 
 While your account is active, we keep your data so the app can work and sync across devices.
 
-If you delete your account from Settings > Account > Delete account, cloud removal starts immediately and local data is wiped on the device that initiated deletion. If final sign-in removal cannot finish while offline, Volyume tells you and completes it when you reconnect. Backup copies are purged within 30 days. This includes your Community profile and everything you shared there (section 5).
+If you delete your account from Settings > Account > Delete account, cloud removal starts immediately and local data is wiped on the device that initiated deletion. If final sign-in removal cannot finish while offline, Volyume tells you and completes it when you reconnect. Backup copies are purged within 30 days. This includes your Community profile and everything you shared there (section 5). If you cannot open the app, you can ask us to delete your account at https://volyume.app/delete-account/.
 
 Crash and diagnostic events age out according to the retention settings of our Sentry project.
 
-## 11. Your rights
+## 10. Your rights
 
 Under UK and EU GDPR you have the right to access, correct, delete, restrict, object to, and port your personal data. In Volyume, Settings > Your data lets you export your workouts, food diary and morning weights as one CSV file and create a JSON app-data backup. The JSON backup contains database records, including progress photo metadata and Volyume Score analysis metadata, but not private photo image files.
 
 To make a request, use the in-app controls or email support@volyume.app. We respond to verifiable requests within 30 days.
 
-## 12. Children
+## 11. Children
 
 Volyume is not directed at children under 13 and we do not knowingly collect data from anyone under 13. If we discover an account belongs to someone under 13, we delete it.
 
 In Community, anyone under 18 shares with their followers only and never appears on pages shown outside the app.
 
-## 13. Changes
+## 12. Changes
 
 If we materially change this policy we update the date above and notify signed-in users in the app.
 
-## 14. Contact
+## 13. Contact
 
 Privacy questions or requests: support@volyume.app. You can also contact the UK Information Commissioner's Office at https://ico.org.uk/.

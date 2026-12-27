@@ -35,6 +35,7 @@ import { localWeekStartMs, todayLocalKey } from '../dayKey';
 // Home's Start and Plans' "Start next workout" read (programmePosition.js).
 import { resolveProgrammePosition } from '../programmePosition';
 import { sessionDisplayName } from '../blockProgression';
+import { weekByWorkouts } from '../blockWeek';
 import { weeklyWorkoutCount } from '../progress/weeklyWorkoutCount';
 import { WELLBEING_KEY } from '../wellbeing';
 import { buildWidgetSnapshot, emptyWidgetSnapshot } from './snapshot';
@@ -79,7 +80,8 @@ export async function gatherWidgetInputs(userId) {
       // Stage 1 (2026-08-09): a finished block awaiting the user's next-block
       // decision must not claim a live week on the home screen.
       weekInBlock: (mesoWeek && !mesoWeek.awaitingDecision && Number.isFinite(mesoWeek.weekIndex) && Number.isFinite(mesoWeek.plannedWeeks))
-        ? { week: mesoWeek.weekIndex, total: mesoWeek.plannedWeeks }
+        // The week the named workout belongs to, by the reading every screen shares.
+        ? { week: weekByWorkouts({ currentWeek: mesoWeek.weekIndex }, position, mesoWeek.blockId).currentWeek, total: mesoWeek.plannedWeeks }
         : null,
     };
   }

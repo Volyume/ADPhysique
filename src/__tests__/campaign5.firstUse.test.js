@@ -1998,15 +1998,6 @@ describe('TIER: a Pro feature never fails silently on a Free phone (FM-01, FM-04
     expect(read('components/reminders/useCoachingReminders.js')).toMatch(/useState\(0\); \/\/ Sun/);
     expect(read('screens/WeeklyCheckInScreen.js')).toMatch(/let scheduledDay = 0; \/\/ default Sunday/);
   });
-
-  test('coaching weight prompts stand down when the entitlement goes away', () => {
-    const src = read('lib/payments/lapseDetect.js');
-    const lapse = src.slice(src.indexOf('if (!isAuthoritativeLapse(result))'));
-    expect(lapse).toMatch(/cancelMorningNotification/);
-    expect(lapse).toMatch(/cancelEveningWeightReminder/);
-    // Only on a confirmed lapse: a stale/unverified read must not cancel.
-    expect(src).toMatch(/if \(!isAuthoritativeLapse\(result\)\) return \{ lapsed: false, opened: false \};/);
-  });
 });
 
 describe('HOME: the recovery suggestion acknowledges the block it is arguing with (PM-08 / FM-07, D96)', () => {

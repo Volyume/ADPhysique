@@ -58,15 +58,15 @@ const ERROR_COPY = {
 };
 
 const TRAINING_ERROR_COPY = {
-  no_rest_day: 'Leave at least one day as a rest day, so there is a day to make room.',
-  floor: 'That would take a rest day below your safe minimum, so that much cannot be moved. Try a smaller amount or fewer training days.',
-  no_room: 'Your training days are already at the top of their range, so there is nothing extra to add.',
-  too_small: 'With this many training days there is not enough room to add a meaningful amount. Try fewer training days.',
+  no_rest_day: 'Leave at least one day free, so there is a day to make room.',
+  floor: 'That would take another day below your safe minimum, so that much cannot be moved. Try a smaller amount or fewer days.',
+  no_room: 'The days you train are already at the top of their range, so there is nothing extra to add.',
+  too_small: 'With this many days you train there is not enough room to add a meaningful amount. Try picking fewer days.',
   invalid_input: 'Those days could not be planned. Try again.',
 };
 
 const MODE_OPTIONS = [
-  { label: 'Training days', value: 'training' },
+  { label: 'Days you train', value: 'training' },
   { label: 'One bigger day', value: 'bigger' },
 ];
 
@@ -227,7 +227,7 @@ export default function CalorieBankSheet({
     outcome = (
       <Text style={[styles.error, live.error]}>
         {training
-          ? 'Today is the last day of this week, so there is no rest day to make room. You can set training days from Monday.'
+          ? 'Today is the last day of this week, so there is no other day to make room. You can set this from Monday.'
           : 'Today is the last day of this week, so there is no other day to make room. You can plan one from Monday.'}
       </Text>
     );
@@ -238,7 +238,7 @@ export default function CalorieBankSheet({
   } else if (training && trainingPlan.ok) {
     outcome = (
       <Text style={[styles.preview, live.preview]}>
-        {picked.length === 1 ? 'Your training day' : 'Training days'}: {energy(trainingKcal)}. {restCount === 1 ? 'Your rest day' : 'Rest days'}: about {energy(restKcal)}. Your weekly total stays the same.
+        {picked.length === 1 ? 'The day you train' : 'Days you train'}: {energy(trainingKcal)}. {restCount === 1 ? 'Your other day' : 'Other days'}: about {energy(restKcal)}. Your weekly total stays the same.
       </Text>
     );
   } else if (training) {
@@ -271,7 +271,7 @@ export default function CalorieBankSheet({
       </View>
       <Text style={[styles.intro, live.intro]}>
         {training
-          ? 'Pick the days you are training this week. Those days get more food and your rest days make room for it.'
+          ? 'Pick the days you are training this week. Those days get more food and your other days make room for it.'
           : 'Pick a day to eat more on, and the rest of the week makes room for it.'}
       </Text>
       {/* Campaign 17B job 6: the four things the old copy left the user to
@@ -289,7 +289,7 @@ export default function CalorieBankSheet({
         <View style={[styles.activeRow, live.activeRow]}>
           <Text style={[styles.activeText, live.activeText]} numberOfLines={existingTraining ? undefined : 2}>
             {existingTraining
-              ? `Training days are set for ${listDayLabels(bankHigherDays(existingBank).map((d) => dayLabel(d)))}.`
+              ? `Days you train are set for ${listDayLabels(bankHigherDays(existingBank).map((d) => dayLabel(d)))}.`
               : `A higher-calorie day is planned for ${dayLabel(existingBank.bigDayKey)}.`}
           </Text>
           {/* Re-pinned 2026-12-20: no bare text controls (lane T): an in-place action is the compact outlined button. */}
@@ -299,7 +299,7 @@ export default function CalorieBankSheet({
             size="sm"
             fullWidth={false}
             onPress={onClear}
-            accessibilityLabel={existingTraining ? 'Clear the planned training days' : 'Clear the planned higher-calorie day'}
+            accessibilityLabel={existingTraining ? 'Clear the planned days you train' : 'Clear the planned higher-calorie day'}
           />
         </View>
       ) : null}
@@ -308,8 +308,8 @@ export default function CalorieBankSheet({
           not shown; only the line saying why. */}
       {weekDates.length >= 2 && training ? (
       <>
-      <SectionLabel style={styles.sectionLabel}>Training days this week</SectionLabel>
-      <View style={styles.dayChips} accessibilityLabel="Training days this week">
+      <SectionLabel style={styles.sectionLabel}>Days you train this week</SectionLabel>
+      <View style={styles.dayChips} accessibilityLabel="Days you train this week">
         {weekDates.map((d) => (
           <Chip
             key={d}
@@ -322,7 +322,7 @@ export default function CalorieBankSheet({
         ))}
       </View>
 
-      <SectionLabel style={styles.sectionLabel}>How much extra on a training day</SectionLabel>
+      <SectionLabel style={styles.sectionLabel}>How much extra on a day you train</SectionLabel>
       <Stepper
         value={trainingBump}
         onChange={setTrainingBump}
@@ -334,7 +334,7 @@ export default function CalorieBankSheet({
         label="Extra calories"
         decreaseLabel="Less"
         increaseLabel="More"
-        valueLabel={`${trainingBump} kcal extra on a training day`}
+        valueLabel={`${trainingBump} kcal extra on a day you train`}
         style={styles.stepper}
       />
       </>
@@ -377,15 +377,15 @@ export default function CalorieBankSheet({
       {outcome}
 
       <Button
-        title={training ? 'Set training days' : 'Plan it'}
+        title={training ? 'Set these days' : 'Plan it'}
         variant="primary"
         onPress={apply}
         disabled={!canApply}
         disabledReason={canApply ? undefined
           : weekDates.length < 2 ? 'Not enough days left this week'
-            : training && picked.length === 0 ? 'Pick a training day first'
+            : training && picked.length === 0 ? 'Pick a day you train first'
               : 'This cannot be set. The note above says why.'}
-        accessibilityLabel={training ? 'Set the training days' : 'Apply the higher-calorie day'}
+        accessibilityLabel={training ? 'Set these days' : 'Apply the higher-calorie day'}
         style={styles.applyBtn}
       />
     </BottomSheet>

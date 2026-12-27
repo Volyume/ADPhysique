@@ -42,8 +42,12 @@ jest.mock('@react-native-community/netinfo', () => ({
 }));
 
 let capturedScanner = null;
+const mockFocus = jest.fn(() => Promise.resolve());
 jest.mock('react-native-vision-camera', () => ({
-  Camera: Object.assign((_props) => null, {
+  Camera: Object.assign(require('react').forwardRef((_props, ref) => {
+    require('react').useImperativeHandle(ref, () => ({ focus: mockFocus }));
+    return null;
+  }), {
     getCameraPermissionStatus: jest.fn(() => 'granted'),
     requestCameraPermission: jest.fn(() => Promise.resolve('granted')),
   }),
@@ -143,10 +147,10 @@ describe('ScanBarcodeScreen lookup failure (ST-2)', () => {
     const nav = makeNav();
     await mount(nav, { params: { mealSlot: 'snack', entryDate: '2026-07-04' } });
 
-    await scan('9999999999999');
+    await scan('9999999999994');
 
     expect(nav.replace).toHaveBeenCalledWith('ScanLabel', {
-      mealSlot: 'snack', entryDate: '2026-07-04', prefillBarcode: '9999999999999',
+      mealSlot: 'snack', entryDate: '2026-07-04', prefillBarcode: '9999999999994',
     });
     expect(mockToastShow).not.toHaveBeenCalled();
   });
@@ -157,7 +161,7 @@ describe('ScanBarcodeScreen lookup failure (ST-2)', () => {
     const nav = makeNav();
     await mount(nav, { params: { mealSlot: 'breakfast', entryDate: '2026-07-04' } });
 
-    await scan('1111111111111');
+    await scan('1111111111116');
 
     expect(nav.replace).toHaveBeenCalledWith('FoodSearch', {
       mealSlot: 'breakfast', entryDate: '2026-07-04', scannedFood: food,
@@ -222,12 +226,12 @@ describe('ScanBarcodeScreen manual barcode-number entry (L05-SB2)', () => {
     const tree = await mount(nav, { params: { mealSlot: 'snack', entryDate: '2026-07-09' } });
 
     openManualSheet(tree);
-    typeManual(tree, '9999999999999');
+    typeManual(tree, '9999999999994');
     submitManualSheet(tree);
     await flush();
 
     expect(nav.replace).toHaveBeenCalledWith('ScanLabel', {
-      mealSlot: 'snack', entryDate: '2026-07-09', prefillBarcode: '9999999999999',
+      mealSlot: 'snack', entryDate: '2026-07-09', prefillBarcode: '9999999999994',
     });
   });
 
@@ -287,7 +291,7 @@ describe('ScanBarcodeScreen item 16 / D26 (MLKit scanner pass)', () => {
     // (the same code re-read, or a different code drifting into frame) --
     // the scan lock must swallow it, not start a second lookup.
     await act(async () => {
-      capturedScanner.onCodeScanned([{ value: '9999999999999', type: 'ean-13' }]);
+      capturedScanner.onCodeScanned([{ value: '9999999999994', type: 'ean-13' }]);
     });
 
     expect(resolveBarcode).toHaveBeenCalledTimes(1);
@@ -336,7 +340,7 @@ describe('ScanBarcodeScreen item 16 / D26 (MLKit scanner pass)', () => {
     resolveBarcode.mockResolvedValue(null);
     await mount(makeNav());
 
-    await scan('9999999999999');
+    await scan('9999999999994');
 
     expect(hapticSelection).not.toHaveBeenCalled();
   });
@@ -394,5 +398,96 @@ describe('ScanBarcodeScreen lookup disclosure (F2-4)', () => {
     const open = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Enter barcode number' && typeof n.props?.onPress === 'function');
     await act(async () => { open[0].props.onPress(); });
     expect(textOf(tree)).toContain(LOOKUP_DISCLOSURE);
+  });
+});
+
+describe('ScanBarcodeScreen aiming and reading', () => {
+  const vision = require('react-native-vision-camera');
+  const phone = {
+    id: 'multi', supportsFocus: true, hasTorch: true, minZoom: 1, neutralZoom: 2, maxZoom: 16,
+    physicalDevices: ['ultra-wide-angle-camera', 'wide-angle-camera'],
+  };
+  const camera = (tree) => tree.root.findAll((n) => n.props.codeScanner !== undefined)[0];
+  const touchLayer = (tree) => tree.root.findAll((n) => n.props.testID === 'scan-touch')[0];
+  const at = (x, y, touches) => ({ nativeEvent: { locationX: x, locationY: y, pageX: x, pageY: y, touches } });
+
+  afterEach(() => { vision.useCameraDevice.mockImplementation(() => ({ id: 'back' })); });
+
+  test('the multi-lens camera opens zoomed in; a camera error falls back to the default one', async () => {
+    vision.useCameraDevice.mockImplementation((_p, filter) => (filter ? phone : { id: 'back' }));
+    const tree = await mount(makeNav());
+    expect(camera(tree).props.device.id).toBe('multi');
+    expect(camera(tree).props.zoom).toBeCloseTo(3.6);
+
+    act(() => { camera(tree).props.onError(new Error('no')); });
+    expect(camera(tree).props.device.id).toBe('back');
+    expect(camera(tree).props.zoom).toBeUndefined();
+  });
+
+  test('a phone that reports no zoom range keeps the native pinch and gets no zoom prop', async () => {
+    const tree = await mount(makeNav());
+    expect(camera(tree).props.zoom).toBeUndefined();
+    expect(camera(tree).props.enableZoomGesture).toBe(true);
+    expect(touchLayer(tree).props.pointerEvents).toBe('none');
+  });
+
+  test('a tap focuses where touched; a pinch zooms and does not focus', async () => {
+    vision.useCameraDevice.mockImplementation(() => phone);
+    const tree = await mount(makeNav());
+
+    act(() => { touchLayer(tree).props.onResponderGrant(at(40, 60)); });
+    act(() => { touchLayer(tree).props.onResponderRelease(at(40, 60)); });
+    expect(mockFocus).toHaveBeenCalledWith({ x: 40, y: 60 });
+
+    mockFocus.mockClear();
+    const gap = (d) => [{ pageX: 0, pageY: 0 }, { pageX: d, pageY: 0 }];
+    act(() => { touchLayer(tree).props.onResponderGrant(at(0, 0)); });
+    act(() => { touchLayer(tree).props.onResponderMove(at(0, 0, gap(100))); });
+    act(() => { touchLayer(tree).props.onResponderMove(at(0, 0, gap(200))); });
+    act(() => { touchLayer(tree).props.onResponderRelease(at(0, 0)); });
+    expect(camera(tree).props.zoom).toBeCloseTo(7.2);
+    expect(mockFocus).not.toHaveBeenCalled();
+  });
+
+  test('a misread is ignored and the next good read is looked up', async () => {
+    resolveBarcode.mockResolvedValue(null);
+    await mount(makeNav());
+    await scan('5000112637923');
+    expect(resolveBarcode).not.toHaveBeenCalled();
+    await scan('5000112637922');
+    expect(resolveBarcode).toHaveBeenCalledWith('5000112637922', 'u1');
+  });
+
+  test('after a failed lookup the same code is not retried at once, another code is', async () => {
+    resolveBarcode.mockRejectedValue(new Error('boom'));
+    await mount(makeNav());
+    await scan('5000112637922');
+    await scan('5000112637922');
+    expect(resolveBarcode).toHaveBeenCalledTimes(1);
+    await scan('9999999999994');
+    expect(resolveBarcode).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('ScanBarcodeScreen after a lookup that got no answer', () => {
+  test('stays on the scanner and offers to type the food in, keeping the code', async () => {
+    resolveBarcode.mockRejectedValue(new Error('barcode_lookup_unreachable'));
+    mockNetInfoFetch.mockResolvedValue({ isConnected: false });
+    const nav = makeNav();
+    await mount(nav);
+    await scan('5000112637922');
+    expect(nav.replace).not.toHaveBeenCalled();
+
+    const [, options] = mockToastShow.mock.calls[0];
+    expect(options.action.label).toBe('Type it in');
+    act(() => { options.action.onPress(); });
+    expect(nav.replace).toHaveBeenCalledWith('AddCustomFood', expect.objectContaining({ prefillBarcode: '5000112637922' }));
+  });
+
+  test('a UPC-A read is looked up in its 13-digit form', async () => {
+    resolveBarcode.mockResolvedValue(null);
+    await mount(makeNav());
+    await act(async () => { await capturedScanner.onCodeScanned([{ value: '036000291452', type: 'upc-a' }]); });
+    expect(resolveBarcode).toHaveBeenCalledWith('0036000291452', 'u1');
   });
 });

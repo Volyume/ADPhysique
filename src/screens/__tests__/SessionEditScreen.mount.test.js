@@ -118,6 +118,24 @@ describe('edit mode', () => {
   beforeEach(() => { nowSpy = jest.spyOn(Date, 'now').mockReturnValue(T0 + 86_400_000); });
   afterEach(() => { nowSpy.mockRestore(); });
 
+  test('a weight or reps over the logger\'s ceiling is refused and nothing is written; a comma is a decimal point', async () => {
+    const { tree } = await mount({ workoutId: 'w1' });
+    const weight = 'Set 1 of Bench Press, Weight (kg)';
+    const reps = 'Set 1 of Bench Press, Reps';
+    await typeInto(tree, weight, '9999');
+    await press(tree, 'Save changes');
+    expect(mockAppAlert).toHaveBeenLastCalledWith('Check the weight', 'Enter a weight of 500 kg or less before saving this set.');
+    await typeInto(tree, weight, '82,5');
+    await typeInto(tree, reps, '5000');
+    await press(tree, 'Save changes');
+    expect(mockAppAlert).toHaveBeenLastCalledWith('Check the reps', 'Enter 200 reps or fewer before saving this set.');
+    expect(mockApply).not.toHaveBeenCalled();
+    await typeInto(tree, reps, '5');
+    await press(tree, 'Save changes');
+    expect(mockApply).toHaveBeenCalledTimes(1);
+    expect(mockApply.mock.calls[0][0].draft.sets[0].weight).toBe('82.5');
+  });
+
   test('to failure: put on and taken off from the set type menu, shown and spoken on the row, saved with the draft', async () => {
     const { tree } = await mount({ workoutId: 'w1' });
     const menuItem = async (rowLabel, itemLabel) => {

@@ -6,7 +6,7 @@
  */
 import { signedEnergyChange } from './coachApplyView';
 import { isApplied } from './coachApply';
-import { decisionAsDrawn } from './coachHomeCopy';
+import { decisionAsDrawn, DIET_BREAK_SET_LABEL } from './coachHomeCopy';
 import { plannedWeekWords } from './coachOutput/coachLines';
 import { moreSetsWords, recoveryWeekStory } from './coachOutput/trainingAsDrawn';
 
@@ -88,7 +88,7 @@ export function calorieRow(week, energyUnit = 'kcal') {
   return { label: calorieLabel(calories, energyUnit), detail: calories.note ?? null };
 }
 
-export const DIET_BREAK_SET_LABEL = 'Maintenance calories set for a diet break';
+export { DIET_BREAK_SET_LABEL };
 export const DIET_BREAK_RETURN_LABEL = 'Back to your plan after a diet break';
 
 /** The row for an applied diet break, or null. Its receipt lasts after a later check-in stops suggesting one. */

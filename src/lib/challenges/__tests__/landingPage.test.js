@@ -4,10 +4,9 @@
  *
  * What this suite pins:
  *  - the code is read from /c/<code> or from ?code=<code>;
- *  - the free-for-life line is its own paragraph, outside the Prizes card, so it
- *    shows when no prizes are listed;
+ *  - nothing offers free for life, and the page reads with no prizes listed;
  *  - an ended, closed or cancelled challenge shows the calm finished sentence and
- *    hides the prizes, the scoring table, the free-for-life offer and the way in,
+ *    hides the prizes, the scoring table and the way in,
  *    and the store link then carries no challenge referrer;
  *  - upcoming and active challenges behave as before;
  *  - the terms link is hidden without an https URL;
@@ -58,18 +57,18 @@ async function run(row, { pathname = `/c/${CODE}`, search = '', ua = 'Android' }
 const shown = (el) => el.style.display !== 'none';
 
 test('the page was actually read: it has the elements the script writes to', () => {
-  ['finished', 'prizes', 'scoring', 'free', 'open', 'again', 'store', 'terms'].forEach((id) => {
+  ['finished', 'prizes', 'scoring', 'open', 'again', 'store', 'terms'].forEach((id) => {
     expect(ids).toContain(id);
   });
 });
 
-test('an active challenge shows its prizes, the scoring table, the free-for-life offer and the way in', async () => {
+test('an active challenge shows its prizes, the scoring table and the way in', async () => {
   const { els, fetchMock } = await run(PUBLIC);
   expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ _code: CODE });
   expect(els.title.textContent).toBe('Volt Gym November');
   expect(els.prizeMain.textContent).toBe('Main prize draw, 70 points and above: Six months free');
   expect(els.finished.style.display).not.toBe('block');
-  for (const id of ['prizes', 'scoring', 'free', 'open', 'again']) expect(shown(els[id])).toBe(true);
+  for (const id of ['prizes', 'scoring', 'open', 'again']) expect(shown(els[id])).toBe(true);
   expect(els.content.style.display).toBe('block');
   // The marked link keeps its marking and adds the code, and the app reads the code back.
   const href = els.store.attrs.href;
@@ -78,17 +77,14 @@ test('an active challenge shows its prizes, the scoring table, the free-for-life
   expect(els.terms.attrs.href).toBe(PUBLIC.terms_url);
 });
 
-test('the free-for-life offer shows even when no prizes are listed', async () => {
+test('a challenge with no prizes listed still shows, with the prizes card hidden', async () => {
   const { els } = await run({ ...PUBLIC, prize_main: null, prize_second: null });
   expect(els.prizes.style.display).toBe('none');
-  expect(shown(els.free)).toBe(true);
   expect(els.content.style.display).toBe('block');
 });
 
-test('the free-for-life line is not inside the Prizes card', () => {
-  const prizesCard = html.match(/<div class="card" id="prizes">[\s\S]*?<\/div>/)[0];
-  expect(prizesCard).not.toContain('earns free for life');
-  expect(html).toContain('<p class="lead" id="free">Completing a challenge with a final score of 50 or more earns free for life.</p>');
+test('the page offers nothing free for life', () => {
+  expect(html).not.toMatch(/free for life/i);
   expect(html).not.toContain('Volyume is free');
 });
 
@@ -97,7 +93,7 @@ test.each(['ended', 'closed', 'cancelled'])('the %s challenge: a calm sentence, 
   expect(CHALLENGE_FINISHED_LINE).toBe('This challenge has finished. Thank you to everyone who took part.');
   expect(els.finished.textContent).toBe(CHALLENGE_FINISHED_LINE);
   expect(els.finished.style.display).toBe('block');
-  for (const id of ['prizes', 'scoring', 'free', 'open', 'again']) expect(els[id].style.display).toBe('none');
+  for (const id of ['prizes', 'scoring', 'open', 'again']) expect(els[id].style.display).toBe('none');
   expect(els.title.textContent).toBe('Volt Gym November');
   expect(els.content.style.display).toBe('block');
   // The store link stays, marked, without the challenge code.
@@ -111,7 +107,7 @@ test('a finished challenge on an iPhone keeps the App Store link', async () => {
 
 test('an upcoming challenge behaves as an active one', async () => {
   const { els } = await run({ ...PUBLIC, status: 'upcoming' });
-  for (const id of ['prizes', 'scoring', 'free', 'open', 'again']) expect(shown(els[id])).toBe(true);
+  for (const id of ['prizes', 'scoring', 'open', 'again']) expect(shown(els[id])).toBe(true);
   expect(els.finished.style.display).not.toBe('block');
 });
 

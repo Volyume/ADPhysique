@@ -43,7 +43,7 @@ const DEPENDENCIES = [
   'expo-sqlite', 'expo-status-bar', 'expo-store-review', 'expo-system-ui', 'expo-task-manager',
   'expo-updates', 'expo-web-browser', 'live-activity', 'progress-scan-image', 'promise', 'react',
   'react-native', 'react-native-android-widget', 'react-native-fast-tflite', 'react-native-gesture-handler',
-  'react-native-haptic-feedback', 'react-native-iap', 'react-native-ios-context-menu',
+  'react-native-haptic-feedback', 'react-native-ios-context-menu',
   'react-native-ios-utilities', 'react-native-keyboard-controller', 'react-native-nitro-modules',
   'react-native-reanimated', 'react-native-safe-area-context', 'react-native-screens', 'react-native-svg',
   'react-native-url-polyfill', 'react-native-vision-camera', 'react-native-webview', 'react-native-worklets',

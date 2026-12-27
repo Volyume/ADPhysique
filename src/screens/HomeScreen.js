@@ -217,6 +217,7 @@ export default function HomeScreen({ navigation, route }) {
   // B1 (d): true from first render until the kill-recovery read has settled, so Today never draws
   // "Start workout" for a few frames over a session that is about to come back.
   const [restoreSettledFor, setRestoreSettledFor] = useState(null);
+  const savedWorkoutUnread = useAppStore((s) => s.savedWorkoutUnread);
   const restorePending = !!user?.id && !activeWorkout && restoreSettledFor !== user.id;
   // B1 (b): the open workout's routine name (the workout row holds only the routine id).
   const [openRoutineName, setOpenRoutineName] = useState(null);
@@ -610,6 +611,14 @@ export default function HomeScreen({ navigation, route }) {
   const pulledFirstRunRef = useRef(true);
   const homeFocusedRef = useRef(false);
   const pulledWhileAwayRef = useRef(false);
+  // A saved workout left unread, or waiting behind one that has since ended, is looked for again on return to Today.
+  useFocusEffect(
+    useCallback(() => {
+      const { savedWorkoutUnread: unread, savedWorkoutWaiting: waiting, activeWorkout: live } = useAppStore.getState();
+      if (user?.id && !live && (unread || waiting)) restoreActiveWorkout(user.id);
+    }, [user?.id, restoreActiveWorkout]),
+  );
+
   useFocusEffect(
     useCallback(() => {
       // Reset starting flag when screen regains focus (prevents "Session in Progress"
@@ -2577,6 +2586,8 @@ export default function HomeScreen({ navigation, route }) {
         setShowChangeWorkout,
         hasActiveWorkout,
         restorePending,
+        savedWorkoutUnread,
+        retrySavedWorkout: () => { haptics.selection(); restoreActiveWorkout(user.id); },
         openWorkout: hasActiveWorkout ? {
           title: openWorkoutTitle({ routineName: openRoutineName, exerciseNames: exerciseNamesOf(workoutExercises) }),
           started: startedLine(workoutStartTime ?? activeWorkout?.startedAt),

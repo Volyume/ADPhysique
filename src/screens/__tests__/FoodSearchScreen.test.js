@@ -86,6 +86,9 @@ jest.mock('../../components/food/QuickAddSheet', () => (props) => { mockQuickAdd
 jest.mock('../../lib/food/db', () => ({
   logFoodEntry: jest.fn(),
   deleteFoodEntry: jest.fn(),
+  deleteFoodEntries: jest.fn(),
+  // The added rows, read back for the add's Undo (undoForAdd): live and unchanged.
+  getFoodEntriesByIds: jest.fn(async (_u, ids) => ids.map((id) => ({ id, deleted_at: null }))),
   getFavourites: jest.fn(() => Promise.resolve([])),
   getDislikes: jest.fn(() => Promise.resolve([])),
   cycleFoodPreference: jest.fn(),
@@ -117,7 +120,7 @@ jest.mock('../../lib/food/waterfall', () => ({ searchFoods: jest.fn(() => Promis
 jest.mock('../../lib/food/sources/localCache', () => ({ resolveFoodRef: jest.fn(() => Promise.resolve(null)) }));
 
 import useAppStore from '../../store/useAppStore';
-import { logFoodEntry, deleteFoodEntry, upsertSlotRecent } from '../../lib/food/db';
+import { logFoodEntry, deleteFoodEntries, upsertSlotRecent } from '../../lib/food/db';
 import { getNutritionTargets } from '../../lib/database';
 import { getCuratedCandidates } from '../../lib/food/curatedMeals';
 import { searchFoods } from '../../lib/food/waterfall';
@@ -165,7 +168,7 @@ beforeEach(() => {
   mockQuickAddProps = null;
   useAppStore.mockImplementation((selector) => selector(store));
   logFoodEntry.mockResolvedValue('entry-1');
-  deleteFoodEntry.mockResolvedValue(undefined);
+  deleteFoodEntries.mockResolvedValue(undefined);
   upsertSlotRecent.mockResolvedValue(undefined);
 });
 afterEach(() => { jest.useRealTimers(); });
@@ -297,7 +300,7 @@ describe('FoodSearchScreen confirmLog (A2)', () => {
     // The Undo action deletes exactly the entry just created.
     const [, opts] = mockToastShow.mock.calls[0];
     await act(async () => { await opts.action.onPress(); });
-    expect(deleteFoodEntry).toHaveBeenCalledWith('entry-1', 'u1');
+    expect(deleteFoodEntries).toHaveBeenCalledWith('u1', ['entry-1']);
   });
 });
 
@@ -325,7 +328,7 @@ describe('FoodSearchScreen confirmQuickAdd (A2)', () => {
 
     const [, opts] = mockToastShow.mock.calls[0];
     await act(async () => { await opts.action.onPress(); });
-    expect(deleteFoodEntry).toHaveBeenCalledWith('entry-1', 'u1');
+    expect(deleteFoodEntries).toHaveBeenCalledWith('u1', ['entry-1']);
   });
 });
 

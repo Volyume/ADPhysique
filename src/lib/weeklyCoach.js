@@ -13,6 +13,7 @@ import { trailingVerdict } from './bestCoach/trailingWeeks';
 import { cutIsSettling, withoutSettlingWeeks } from './bestCoach/cutSettle';
 import { steadyGoalStep } from './bestCoach/steadyGoals';
 import { tidyStep } from './bestCoach/calorieStep';
+import { leanMassHoldWords, leanMassStopWords, LEAN_MASS_TARGET_WHY } from './leanMassWords';
 import { intakePatternReason } from './bestCoach/weekdayPatterns';
 import { cycleExplainsIt, CYCLE_POINT_REASON } from './bestCoach/samePointInCycle';
 import { saidWeekChanged, WEEK_CHANGED_REASON } from './bestCoach/weekChanged';
@@ -652,7 +653,7 @@ const WHY_LIBRARY = {
     "Only a few weigh-ins this week. Your weight trend gets clearer with more daily weigh-ins.",
   ],
   ffm_floor_hold: [
-    "Your calorie target holds. Your seven-day average intake is at or below the safety floor for your lean mass.",
+    "Your calorie target holds. You are already eating at or below what we estimate your lean mass needs.",
   ],
   rapid_loss_corrected: [
     "Weight dropped fast this week with low energy, so calories go up now rather than waiting two weeks.",
@@ -2278,6 +2279,35 @@ export function runWeeklyCoach(inputs) {
   const dietBreakHolds = onDietBreak || settlingAfterBreak || dietBreakUnread;
   if (dietBreakHolds && calorieAdjustment != null && calorieAdjustment.change < 0) calorieAdjustment = null;
 
+  // ── THE LEAN-MASS LINE ON THE TARGET ITSELF (founder approval, 27 Dec 2026, Option A) ──
+  // The gate above reads logged food, so a person who does not log could be cut through the same line week after week.
+  // Whatever is logged, no reduction takes the target under it: a cut from above is made smaller so it stays at or over
+  // the line, and a target already under it (set-up can put it there) is held, never lowered and never raised. It runs
+  // after every other hold, so it only ever sees a reduction all of them let through. The figure is computeFFMFloor's.
+  // An open eating-pattern flag takes every reduction off below, in its own words and with no figure.
+  let leanMassLineKcal = null;
+  if (calorieAdjustment != null && calorieAdjustment.change < 0 && ffmSafetyWeightKg != null && !edPatternHeld) {
+    const line = computeFFMFloor(ffmSafetyWeightKg, { bodyFatPercent, bodyFatSource, sex });
+    leanMassLineKcal = line.floorKcal;
+    if (currentCalTarget + calorieAdjustment.change < line.floorKcal) {
+      const change = tidyStep(Math.min(0, line.floorKcal - currentCalTarget));
+      if (change < 0) {
+        // The "larger than usual" receipt would not be true of a change made smaller.
+        const said = calorieAdjustment.note.replace(/ Your last (?:increase|reduction) was not enough .*$/, '');
+        calorieAdjustment = { change, note: `${said} ${leanMassStopWords(line.floorKcal)}` };
+      } else {
+        ffmFloorHeld = true;
+        ffmFloorContext = {
+          floorKcal: line.floorKcal, ffmKg: line.ffmKg, source: line.source, weightKg: ffmSafetyWeightKg,
+          recentIntakeAvgKcal: ffmFloorContext?.recentIntakeAvgKcal ?? null,
+          recentIntakeDaysLogged: ffmFloorContext?.recentIntakeDaysLogged ?? recentIntakeDaysLogged,
+          heldBy: 'target',
+        };
+        calorieAdjustment = null;
+      }
+    }
+  }
+
   // ── THE COORDINATION GATE (C18 adversarial closure, job C) ───────────────
   //
   // Precedence used to exist only in the STORY: chooseInterventions encoded
@@ -2485,7 +2515,11 @@ export function runWeeklyCoach(inputs) {
   if (ffmFloorHeld && ffmFloorContext) {
     heldDecisions.push({
       type: 'ffm_floor',
-      reason: `Calorie target held. Your seven-day average intake of ${Math.round(ffmFloorContext.recentIntakeAvgKcal)} kcal is at or below your safety floor of ${ffmFloorContext.floorKcal} kcal. Eating below this level for long stretches can compromise recovery and lean mass.`,
+      reason: `Calorie target held. ${leanMassHoldWords({
+        lineKcal: ffmFloorContext.floorKcal,
+        averagedKcal: intakeAtFfmFloor ? ffmFloorContext.recentIntakeAvgKcal : null,
+        targetKcal: currentCalTarget,
+      })}`,
     });
   }
 
@@ -2562,7 +2596,7 @@ export function runWeeklyCoach(inputs) {
   if (intakeReadHeld) {
     heldDecisions.push({
       type: 'intake_read_failed',
-      reason: 'Calorie target held. Your food diary could not be read this run, so the safety floor check could not confirm a reduction is safe. Nothing changes until the next successful check.',
+      reason: 'Calorie target held. Your food diary could not be read this run, so the energy check could not confirm a reduction is safe. Nothing changes until the next successful check.',
     });
   }
 
@@ -2844,7 +2878,9 @@ export function runWeeklyCoach(inputs) {
     })
     : cutSettling && whyKeys[0] === 'on_target_holding'
       ? 'The first weeks of a cut lose water as well as fat, so your coach is not judging the rate yet. Same again this week.'
-      : pickWhy(whyKeys, weekSeed);
+      : ffmFloorHeld && ffmFloorContext?.heldBy === 'target'
+        ? LEAN_MASS_TARGET_WHY
+        : pickWhy(whyKeys, weekSeed);
 
   // ── PRIMARY (U-B-1 §2) ────────────────────────────────────────────────────
   // Surface the engine's EXISTING single-winner priority (whyKeys[0], the
@@ -3094,6 +3130,8 @@ export function runWeeklyCoach(inputs) {
     rapidLossCorrectionApplied,
     ffmFloorHeld,
     ffmFloorContext,
+    // The line a reduction was checked against, so Apply checks the same figure. Present only beside a reduction.
+    ...(leanMassLineKcal != null && calorieAdjustment?.change < 0 ? { leanMassLineKcal } : {}),
     edPatternFired: !!edPatternResult?.fired,
     edPatternSignals: edPatternResult?.signals ?? null,
     edPatternClearedThisWeek,

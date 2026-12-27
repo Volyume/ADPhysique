@@ -33,6 +33,9 @@ import TextField from './TextField';
 import Stepper from './Stepper';
 import SegmentedControl from './SegmentedControl';
 import { colors, spacing, radius, type, redesignTokens } from '../styles/theme';
+import { touchTarget } from '../styles/layout';
+import Icon from './Icon';
+import Press from './Press';
 import useTheme from '../hooks/useTheme';
 import * as haptics from '../lib/haptics';
 import { unitLabel } from '../lib/format';
@@ -53,8 +56,16 @@ import {
   kgToLbs,
   formatBodyWeightShort,
 } from '../lib/units';
+import { formInUnit } from '../lib/bodyMetricsDisplay';
 import useHideNumbers from '../hooks/useHideNumbers';
 import { coverFigures, shown } from '../lib/hideNumbers';
+
+// The same three units, order and names as the Body metrics weigh-in.
+const WEIGHT_UNIT_OPTIONS = [
+  { value: 'kg', label: 'kg', accessibilityLabel: 'Kilograms' },
+  { value: 'lbs', label: 'lb', accessibilityLabel: 'Pounds' },
+  { value: 'st', label: 'st', accessibilityLabel: 'Stones and pounds' },
+];
 
 export default function TodayStrip({
   bwu = 'st',
@@ -97,6 +108,7 @@ export default function TodayStrip({
     loggedPillText: { ...t.type.caption, color: t.colors.textPrimary },
     logPrompt: { ...t.type.label, color: t.colors.textPrimary },
     unit: { ...t.type.caption, color: t.colors.textMuted },
+    unitText: { ...t.type.bodySm, color: t.colors.textSecondary },
     logBtnText: { ...t.type.label, color: t.colors.textPrimary },
   };
   // "Hide numbers" covers what the row, the box and the messages show; the reminder offer below still reads the withhold alone.
@@ -106,6 +118,8 @@ export default function TodayStrip({
   const [weightInputSt, setWeightInputSt] = useState('');
   const [weightInputStLbs, setWeightInputStLbs] = useState('');
   const [editing, setEditing] = useState(false);
+  const [showUnits, setShowUnits] = useState(false);
+  const setBodyWeightUnits = useAppStore((s) => s.setBodyWeightUnits);
   // F4-5: the morning weigh-in reminder offer, asked after a saved weigh-in (lib/weighInReminderOffer.js decides).
   const [offerCheck, setOfferCheck] = useState(0);
   const [reminderOffer, setReminderOffer] = useState(false);
@@ -220,6 +234,7 @@ export default function TodayStrip({
       setWeightInput('');
       setWeightInputSt('');
       setWeightInputStLbs('');
+      setShowUnits(false);
       setEditing(false);
     };
     // The same plausibility rule as the Body metrics form: more than 5% or
@@ -241,6 +256,7 @@ export default function TodayStrip({
 
   const startEdit = useCallback(() => setEditing(true), []);
   const cancelEdit = useCallback(() => {
+    setShowUnits(false);
     setDayOffset(0);
     setWeightInput('');
     setWeightInputSt('');
@@ -262,6 +278,37 @@ export default function TodayStrip({
   const draftNumber = Number(String(weightInput).replace(',', '.'));
   const showStepper = bwu !== 'st' && !withholdFigures;
 
+  // The unit tapped beside a weight box: the same setting Settings > Units writes, as on Body metrics. Only what is
+  // already in the box is written again in the new unit (an unchanged last weigh-in from its stored kilograms).
+  const changeWeightUnit = (next) => {
+    setShowUnits(false);
+    if (next === bwu) return;
+    const storedKg = hideFigures ? null : (todayWeight || lastWeightKg);
+    const draft = formInUnit(
+      { body_weight: weightInput, body_weight_st: weightInputSt, body_weight_st_lbs: weightInputStLbs },
+      { from: bwu, to: next, entry: storedKg ? { body_weight: storedKg } : null },
+    );
+    setWeightInput(draft.body_weight);
+    setWeightInputSt(draft.body_weight_st);
+    setWeightInputStLbs(draft.body_weight_st_lbs);
+    setBodyWeightUnits(next);
+  };
+
+  // The unit word and its chevron, the Body metrics weigh-in's own control.
+  function renderUnitButton(unit) {
+    return (
+      <Press
+        style={styles.unitSwitch}
+        onPress={() => setShowUnits((open) => !open)}
+        label={`Weight unit ${unit}. Change the unit.`}
+        accessibilityState={{ expanded: showUnits }}
+      >
+        <Text style={live.unitText}>{unit}</Text>
+        <Icon name={showUnits ? 'chevron-up' : 'chevron-down'} role="inline" color={t.colors.textSecondary} />
+      </Press>
+    );
+  }
+
   function renderWeightInputRow() {
     return (
       <View style={styles.inputRow}>
@@ -275,13 +322,14 @@ export default function TodayStrip({
               value={weightInputSt}
               onChangeText={onStoneChange}
               returnKeyType="next"
-              placeholder="12st"
+              placeholder="12"
               placeholderTextColor={t.colors.textMuted}
               keyboardType="number-pad"
               maxLength={2}
               autoFocus
               selectTextOnFocus
             />
+            {renderUnitButton('st')}
             <TextField
               accessibilityLabel="Morning weight remaining pounds"
               ref={poundsRef}
@@ -290,11 +338,12 @@ export default function TodayStrip({
               inputStyle={styles.weightInput}
               value={weightInputStLbs}
               onChangeText={setWeightInputStLbs}
-              placeholder="7lb"
+              placeholder="7"
               placeholderTextColor={t.colors.textMuted}
               keyboardType="decimal-pad"
               maxLength={4}
             />
+            {renderUnitButton('lb')}
           </View>
         ) : (
           <View style={styles.kgField}>
@@ -312,7 +361,6 @@ export default function TodayStrip({
                   keyboardType="decimal-pad"
                   autoFocus
                   selectTextOnFocus
-                  trailing={<DesignText role="detail" muted style={styles.unitInside}>{unitLabel(bwu)}</DesignText>}
                 />
               );
               return showStepper ? (
@@ -330,6 +378,7 @@ export default function TodayStrip({
                 />
               ) : field;
             })()}
+            {renderUnitButton(unitLabel(bwu))}
           </View>
         )}
       </View>
@@ -423,6 +472,14 @@ export default function TodayStrip({
         {/* Design audit r8 V-005: the entry has a visible field label. */}
         <DesignText role="label">Weight</DesignText>
         {renderWeightInputRow()}
+        {showUnits ? (
+          <SegmentedControl
+            options={WEIGHT_UNIT_OPTIONS}
+            value={bwu}
+            onChange={changeWeightUnit}
+            accessibilityLabel="Body weight unit"
+          />
+        ) : null}
         {todayWeight == null || ownHidden ? (
           <DesignText role="detail" muted>{carriesLast ? "Last weigh-in. Change it to today's reading." : "Enter today's weight."}</DesignText>
         ) : null}
@@ -614,9 +671,12 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   unit: { ...type.caption, color: colors.textMuted },
-  // Design audit 2026-12-19 (#9): the unit sits inside the field (as Add custom food draws it), so the field runs the
-  // full width the Save button below it does instead of stopping short with an 11 px "kg" hanging outside.
-  unitInside: { paddingRight: spacing.md },
+  // The unit beside its box is a full-size control that changes the unit, as on the Body metrics weigh-in (it
+  // replaces the plain word inside the field, design audit 2026-12-19 #9).
+  unitSwitch: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs,
+    minHeight: touchTarget.minimum, minWidth: touchTarget.minimum,
+  },
   logBtn: {
     borderRadius: radius.sm,
     minWidth: 76,

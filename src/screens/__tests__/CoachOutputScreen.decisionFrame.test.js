@@ -311,8 +311,8 @@ describe('F-135: the Coaching decision matches the approved Decision frame', () 
   // writes (weeklyCoach.js, "HELD DECISIONS") says something the Nutrition panel's fixed line does not, and a safety
   // hold must always stay on screen. These are the engine's real hold types and reasons.
   const REAL_HOLDS = [
-    { type: 'ffm_floor', reason: 'Calorie target held. Your seven-day average intake of 1450 kcal is at or below your safety floor of 1500 kcal. Eating below this level for long stretches can compromise recovery and lean mass.' },
-    { type: 'intake_read_failed', reason: 'Calorie target held. Your food diary could not be read this run, so the safety floor check could not confirm a reduction is safe. Nothing changes until the next successful check.' },
+    { type: 'ffm_floor', reason: 'Calorie target held. We estimate your lean mass needs about 1938 kcal a day, and you have averaged 1470 kcal. Your target is already at or below that estimate, so your coach will not take it lower.' },
+    { type: 'intake_read_failed', reason: 'Calorie target held. Your food diary could not be read this run, so the energy check could not confirm a reduction is safe. Nothing changes until the next successful check.' },
     { type: 'calories', reason: 'Calories held. Wellbeing screen flagged restriction concerns.' },
     { type: 'calories', reason: 'Your calories stay the same this week. You noted your cycle this week, so the scale is not a reliable guide.' },
     { type: 'calories', reason: 'Calorie target stays the same. Early in a building phase, fast gain is mostly water and stored carbohydrate, so your coach waits for it to settle.' },
@@ -333,6 +333,8 @@ describe('F-135: the Coaching decision matches the approved Decision frame', () 
     expect(engine).toContain(`"${ON_TARGET.reason}"`);
     for (const h of REAL_HOLDS) {
       // each reason is written in the engine (the numbers and the raised/lowered word are its template slots)
+      // (the lean-mass hold's sentence is built by leanMassWords.js, so only its opening is in the engine: 27 Dec 2026)
+      if (h.type === 'ffm_floor') { expect(engine).toContain('Calorie target held. ${leanMassHoldWords({'); continue; }
       const lead = h.reason.replace(/'/g, "\\'").split(/\d+|raised/)[0].slice(0, 60);
       expect(engine).toContain(lead);
     }

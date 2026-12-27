@@ -35,7 +35,7 @@ const { logError } = require('../errorLog');
 const {
   db, activatePlanWithBlock, copyPlanFromLibrary, getLibraryPlans, getProgrammePlanFacts,
   getRoutinesForPlan, getRoutineExercisesWithDetails, getMesocycleWeeks, getCurrentMesocycleWeek, getNextMesocycleWeek,
-  getActiveBlock, raiseEdPatternFlag, insertMesocycleWeekFromCloud, insertMesocycleFromCloud, rebuildPlanKeepingBlockV2, getPlannedMuscleVolumeForBlock,
+  getActiveBlock, getActivePlan, raiseEdPatternFlag, insertMesocycleWeekFromCloud, insertMesocycleFromCloud, rebuildPlanKeepingBlockV2, getPlannedMuscleVolumeForBlock,
 } = require('../database');
 const { seedExercisesIfNeeded } = require('../seedExercises');
 const { seedRoutinesIfNeeded, LIBRARY_PLANS, AUTHORED_PRIVATE_PLAN_ENTRY } = require('../seedRoutines');
@@ -58,11 +58,22 @@ beforeEach(() => logError.mockClear());
 afterEach(() => expect(logError).not.toHaveBeenCalled());
 
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-/** Move the block so today is in week `week` (its second day). */
+/** Move the block so today is in week `week` (its second day), with every workout of the weeks before it done. */
 async function atWeek(blockId, week) {
   const d = new Date();
   d.setDate(d.getDate() - (week - 1) * 7 - 1);
   await conn.runAsync('UPDATE mesocycles SET start_date = ? WHERE id = ?', [dayKey(d), blockId]);
+  const { user_id: userId } = await conn.getFirstAsync('SELECT user_id FROM mesocycles WHERE id = ?', [blockId]);
+  const { id: planId } = await getActivePlan(userId);
+  await conn.runAsync('DELETE FROM workouts WHERE mesocycle_id = ?', [blockId]);
+  for (const w of (await getMesocycleWeeks(blockId)).filter((x) => x.week_index < week)) {
+    for (const r of await getRoutinesForPlan(planId)) {
+      const at = d.getTime() + (w.week_index - 1) * 7 * 86400000;
+      await conn.runAsync(
+        `INSERT INTO workouts (id, user_id, mesocycle_id, routine_id, mesocycle_week_id, started_at, ended_at, is_completed, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`, [`${w.id}-${r.id}`, userId, blockId, r.id, w.id, at, at, at, at]);
+    }
+  }
 }
 async function start(userId, name = NAME) {
   const lib = (await getLibraryPlans()).find((p) => p.name === name);

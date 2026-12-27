@@ -186,6 +186,21 @@ describe('disclosure rule: the FULL variant never reveals screening or safety st
     expect(html).not.toMatch(/\bcycle\b/i);
   });
 
+  // Option A (27 Dec 2026): the lean-mass lines no longer say "safety floor", and stay out of the report all the same.
+  test('the lean-mass and energy-check lines are absent too', () => {
+    const W = require('../leanMassWords');
+    const lines = [
+      'Calorie target held. We estimate your lean mass needs about 1938 kcal a day, and you have averaged 1470 kcal. Your target is already at or below that estimate, so your coach will not take it lower.',
+      W.LEAN_MASS_TARGET_WHY, `Taking a little off your daily calories. ${W.leanMassStopWords(1938)}`,
+      'Your calorie target holds. You are already eating at or below what we estimate your lean mass needs.',
+      'Calorie target held. Your food diary could not be read this run, so the energy check could not confirm a reduction is safe.',
+    ];
+    const page = buildCoachReportHtml(fixture({ weeks: lines.map((l, i) => ({
+      weekStart: T0 + i * WEEK, whyThisWeek: l, adjustments: { calories: { change: -50, note: l } }, heldDecisions: [{ type: 'calories', reason: l }],
+    })) }));
+    expect(page).not.toMatch(/lean mass|energy check|1938|1470/i);
+  });
+
   test('benign held reasons still render beside the redactions', () => {
     expect(html).toContain('Calories held. Trend is on target.');
     expect(html).toContain('SENTINEL-WHY');

@@ -19,6 +19,7 @@
  */
 
 import { getNutritionTargets } from '../database';
+import { kcalFloorForSex } from '../nutritionEngine';
 import {
   getActiveMealPlan,
   saveActiveMealPlan,
@@ -94,8 +95,12 @@ const PLAN_SCHEMA_VERSION = 1;
  * assembler consumes. Pure. Band is the engine's ±10% convention; the
  * safety floor flag is reconstructed from the persisted warnings so a
  * floored target never cycles even when loaded from storage.
+ *
+ * `hardFloorKcal` is the calorie floor for the person's sex (1,200 / 1,500, from kcalFloorForSex). A row a coach cut
+ * brought to that floor carries no warning, and a target just above it has a band that reaches under it, so the band's
+ * lower edge is held at the floor by value (Option A, 27 Dec 2026). It only ever raises that edge.
  */
-export function storedTargetToEngineTarget(row) {
+export function storedTargetToEngineTarget(row, { hardFloorKcal = null } = {}) {
   if (!row) return null;
   const targetKcal = Math.round(Number(row.targetKcal ?? row.target_kcal) || 0);
   if (targetKcal <= 0) return null;
@@ -109,13 +114,15 @@ export function storedTargetToEngineTarget(row) {
     fatG: Math.round(Number(row.fatG ?? row.fat_g) || 0),
     warnings,
   };
-  t.floorApplied = targetWasFloored(t);
+  const floor = Number(hardFloorKcal) || 0;
+  t.floorApplied = targetWasFloored(t) || (floor > 0 && targetKcal <= floor);
   // SAFETY: a floored target IS the floor. The engine's generic ±10% band
   // is not floor-aware, so on a floored 1,200/1,500 target a 0.9× lower
   // edge would let the close-out (and any coach cut handed kcalMin as its
   // floor) accept a sub-floor day. The band must never reach below the
   // floored target itself.
   if (t.floorApplied) t.kcalMin = targetKcal;
+  else t.kcalMin = Math.max(t.kcalMin, floor);
   return t;
 }
 
@@ -328,10 +335,12 @@ async function standingReplacementsFor(userId, prefs) {
  * Returns { days, changed } where `changed` lists the food-level substitutions
  * actually made, so a caller can explain them.
  */
-function applyStandingReplacementsToDays(days, { replacements, prefs }) {
+function applyStandingReplacementsToDays(days, { replacements, prefs, hardFloorKcal = 0 }) {
   const changed = [];
   const out = (days || []).map((d, i) => {
     const res = applyStandingReplacements(d, { replacements, prefs });
+    // A swap may leave a few calories off; never enough to take the day under the calorie floor.
+    if (res.day?.totals?.kcal < hardFloorKcal && d?.totals?.kcal >= hardFloorKcal) return d;
     res.changed.forEach((c) => changed.push({ dayIndex: i, ...c }));
     return res.day;
   });
@@ -373,7 +382,8 @@ export async function generateAndSaveMealPlan(userId, profile, { seed = Date.now
     // curated library, which is the pre-17B behaviour.
     listRecipesForPlanning(userId).catch(() => []),
   ]);
-  const engineTarget = storedTargetToEngineTarget(row);
+  const hardFloorKcal = kcalFloorForSex(profile?.sex);
+  const engineTarget = storedTargetToEngineTarget(row, { hardFloorKcal });
   if (!engineTarget) return { error: 'no_target' };
 
   // Campaign 17B job 8: one instruction, one behaviour. A food the user
@@ -394,7 +404,7 @@ export async function generateAndSaveMealPlan(userId, profile, { seed = Date.now
   // Applied after assembly through the same macro-preserving swap their own
   // manual swap uses, so the week stays on target and no second engine exists.
   const replacements = await standingReplacementsFor(userId, prefs);
-  const applied = applyStandingReplacementsToDays(week.days, { replacements, prefs });
+  const applied = applyStandingReplacementsToDays(week.days, { replacements, prefs, hardFloorKcal });
   emitPlanMetrics(userId, 'week', applied.days);
   const plan = buildPlanSnapshot({
     week: { ...week, days: applied.days }, engineTarget, prefs,
@@ -441,7 +451,8 @@ export async function generateAndSaveDayPlan(userId, profile, { seed = Date.now(
     // curated library, which is the pre-17B behaviour.
     listRecipesForPlanning(userId).catch(() => []),
   ]);
-  const engineTarget = storedTargetToEngineTarget(row);
+  const hardFloorKcal = kcalFloorForSex(profile?.sex);
+  const engineTarget = storedTargetToEngineTarget(row, { hardFloorKcal });
   if (!engineTarget) return { error: 'no_target' };
 
   // Campaign 17B job 8: one instruction, one behaviour. A food the user
@@ -469,7 +480,7 @@ export async function generateAndSaveDayPlan(userId, profile, { seed = Date.now(
   });
   // Campaign 17A job 3, the same standing replacements as the week path.
   const replacements = await standingReplacementsFor(userId, prefs);
-  const { day: finalDay } = applyStandingReplacements(day, { replacements, prefs });
+  const { days: [finalDay] } = applyStandingReplacementsToDays([day], { replacements, prefs, hardFloorKcal });
   emitPlanMetrics(userId, 'day', [finalDay]);
   const plan = buildDayPlanSnapshot({ day: finalDay, engineTarget, prefs });
   const id = await saveActiveMealPlan(userId, plan);
@@ -576,7 +587,7 @@ export async function applyCoachAdjustmentToActivePlan(userId, {
   // that exact target rather than independently adding the requested delta to
   // a possibly stale meal-plan total. Delta-only callers retain the existing
   // behaviour, but the cross-domain chain now has one final number.
-  const suppliedTarget = storedTargetToEngineTarget(targetSnapshot);
+  const suppliedTarget = storedTargetToEngineTarget(targetSnapshot, { hardFloorKcal: minimumKcal });
   // SAFETY: a floored target IS the floor (belt-and-braces for snapshots
   // stored before storedTargetToEngineTarget raised kcalMin on floored
   // targets). Never hand the editor a floor below the floored target.
@@ -722,9 +733,9 @@ export async function setMealPinOnActivePlan(userId, profile, { mealId, pinned, 
 
   const snap = active.plan.targetSnapshot || {};
   const targetKcal = Number(snap.targetKcal) || 0;
-  const floorKcal = targetWasFloored(snap)
+  const floorKcal = Math.max(targetWasFloored(snap)
     ? (snap.targetKcal || 0)
-    : (snap.kcalMin || Math.round(targetKcal * 0.9));
+    : (snap.kcalMin || Math.round(targetKcal * 0.9)), Math.min(targetKcal, kcalFloorForSex(profile?.sex)));
 
   let placedAnywhere = false;
   const days = active.plan.days.map((day) => {
@@ -840,9 +851,10 @@ export async function reviewTargetChangeAgainstActivePlan(userId, newTarget, pro
 
   // SAFETY: a floored target IS the floor. Same belt-and-braces as the coach
   // path; the reconciliation can never take a day below it.
-  const floorKcal = targetWasFloored(newTarget)
+  const floorKcal = Math.max(targetWasFloored(newTarget)
     ? (newTarget.targetKcal || 0)
-    : (newTarget.kcalMin || Math.round((newTarget.targetKcal || 0) * 0.9));
+    : (newTarget.kcalMin || Math.round((newTarget.targetKcal || 0) * 0.9)),
+  Math.min(newTarget.targetKcal || 0, kcalFloorForSex(profile?.sex)));
 
   const result = reconcilePlanToTarget({
     plan: active.plan, newTarget, prefs, floorKcal,

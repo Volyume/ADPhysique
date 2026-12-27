@@ -38,6 +38,7 @@ import { SettingRow } from '../components/SettingsPrimitives';
 import useDiaryGrouping from '../hooks/useDiaryGrouping';
 import { refreshDiaryGrouping, setDiaryGrouped } from '../lib/food/diaryGrouping';
 import { useToast } from '../components/Toast';
+import { holdRecalculatedTargets, leanMassLineKcal, lowestRecalculated } from '../lib/leanMassLine';
 import { calculateNutritionTargets, PROTEIN_APPROACHES, surplusPercentFor } from '../lib/nutritionEngine';
 import { normaliseMaintenanceInputs, resolveEffectiveMaintenanceForUser } from '../lib/effectiveMaintenanceService';
 import { readMaintenanceInputs } from '../lib/maintenanceInputs';
@@ -77,7 +78,10 @@ import { femaleNutritionAwareness } from '../lib/femaleNutritionAwareness';
 import { ageYearsFromDateOfBirth } from '../lib/profileAge';
 // Campaign 24 hostile-review F3: display-units helpers for the weight and
 // rate strings (single-system rule, §15 of the C23 spec).
-import { formatBodyWeight, formatBodyWeightRate, usesImperialHeight, ftInToCm } from '../lib/units';
+import {
+  formatBodyWeight, formatBodyWeightRate, usesImperialHeight, ftInToCm,
+  resolveBodyWeightUnit, parseBodyWeightToKg, kgToStoneLbsStrings, kgToLbs,
+} from '../lib/units';
 import HeightFeetInchesField from '../components/HeightFeetInchesField';
 import AgeYearsField from '../components/AgeYearsField';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
@@ -247,15 +251,67 @@ function PillGroup({ options, selected, onSelect, keyExtractor, labelExtractor }
   );
 }
 
-function NumericField({ fieldStyle, inputStyle, ...props }) {
+function NumericField({ ref, fieldStyle, inputStyle, ...props }) {
   const t = useTheme();
   return (
     <TextField
+      ref={ref}
       surface={t.colors.inputBg}
       fieldStyle={[styles.numInputField, fieldStyle]}
       inputStyle={[styles.numInput, t.type.body, inputStyle]}
       placeholderTextColor={t.colors.textMuted}
       {...props}
+    />
+  );
+}
+
+// The current weight in the person's body weight unit. `boxes` is what each box shows; `covered` is the "Hide numbers"
+// cover over a saved figure. Stones and pounds are two boxes, and two digits of stone move on to the pounds box.
+function CurrentWeightField({ unit, boxes, covered, onType }) {
+  const poundsRef = useRef(null);
+  const box = (value, placeholder) => ({
+    value: covered ? '' : value,
+    placeholder: covered ? HIDE_NUMBERS_COPY.word : placeholder,
+  });
+  if (unit === 'st') {
+    return (
+      <View style={styles.weightRow}>
+        <View style={styles.weightHalf}>
+          <NumericField
+            {...box(boxes.st, 'e.g. 12')}
+            onChangeText={(v) => {
+              const digits = String(v).replace(/[^0-9]/g, '');
+              onType('st', digits);
+              if (digits.length >= 2) poundsRef.current?.focus?.();
+            }}
+            onAccessoryNext={() => poundsRef.current?.focus?.()}
+            keyboardType="number-pad"
+            maxLength={2}
+            accessibilityLabel="Current weight in stones"
+            trailing={<Type role="detail" tone="muted">st</Type>}
+          />
+        </View>
+        <View style={styles.weightHalf}>
+          <NumericField
+            ref={poundsRef}
+            {...box(boxes.lbs, 'e.g. 7')}
+            onChangeText={(v) => onType('lbs', v)}
+            keyboardType="decimal-pad"
+            maxLength={4}
+            accessibilityLabel="Current weight, remaining pounds"
+            trailing={<Type role="detail" tone="muted">lb</Type>}
+          />
+        </View>
+      </View>
+    );
+  }
+  return (
+    <NumericField
+      {...box(boxes.value, unit === 'lbs' ? 'e.g. 180' : 'e.g. 82')}
+      onChangeText={(v) => onType('value', v)}
+      keyboardType="decimal-pad"
+      maxLength={5}
+      accessibilityLabel={unit === 'lbs' ? 'Current weight in pounds' : 'Current weight in kilograms'}
     />
   );
 }
@@ -429,6 +485,8 @@ export default function NutritionTargetsScreen({ navigation, route }) {
   const hideNumbers = useHideNumbers();
   const [typedOver, setTypedOver] = useState({});
   const [weight,         setWeight]         = useState('');
+  // `weight` is always kilograms. In stones or pounds, what the person is typing is held here as typed.
+  const [weightDraft,    setWeightDraft]    = useState(null);
   const [bodyFat,        setBodyFat]        = useState('');
   const [bfSource,       setBfSource]       = useState('visual');
   const [activity,       setActivity]       = useState('moderate');
@@ -659,7 +717,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
         // user's real current numbers instead of blank fields.
         const lw = await getLatestBodyWeight(user.id).catch(() => null);
         const wkg = lw?.weightKg ?? userProfile?.weightKg ?? null;
-        if (typeof wkg === 'number' && wkg > 0) setWeight(String(Math.round(wkg * 10) / 10));
+        if (typeof wkg === 'number' && wkg > 0) { setWeight(String(Math.round(wkg * 10) / 10)); setWeightDraft(null); }
 
         const comp = await getLatestBodyComposition(user.id).catch(() => null);
         const bf = comp?.bodyFatPercent ?? (typeof userProfile?.bodyFatPct === 'number' ? userProfile.bodyFatPct : null);
@@ -897,8 +955,21 @@ export default function NutritionTargetsScreen({ navigation, route }) {
         ...engineInputs,
         effectiveMaintenanceResidualKcal: authority?.resolved?.appliedResidualKcal ?? 0,
       });
+      const inputsSnap = { sex, weightKg: weightNum, bodyFatPercent: bfNum, bodyFatSource: baselineBfSource, ageYears: ageNum, heightCm: heightNum, pregnancy: pregnancyNow };
+      const prevRec = await readChoiceRecord();
+      // Option A (founder, 27 Dec 2026): with the goal unchanged, a recalculation never lowers the target under the
+      // lean-mass line. The row is read now, not taken from the page. The engine's own figure is held as well as the
+      // chosen one, because calm mode and an open flag put the engine's figure back.
+      const savedRow = user?.id ? await getNutritionTargets(user.id).catch(() => null) : null;
+      const heldNow = savedRow?.targetKcal ? savedRow : rawResults;
+      const heldGoal = heldNow?.goal ?? GOALS.find((g) => g.label === heldNow?.phase)?.key ?? null;
+      // A row the person typed in themselves carries no goal, so it never matches.
+      const lineNow = heldGoal === goalToUse
+        ? leanMassLineKcal([savedFloorInputs, inputsSnap]) : null;
+      const enginePrev = Number(recordMatches(prevRec, heldNow)
+        ? Math.min(prevRec.base.targetKcal, heldNow.targetKcal) : heldNow?.targetKcal);
       const targets = {
-        ...calculatedTargets,
+        ...holdRecalculatedTargets(calculatedTargets, { currentKcal: enginePrev, lineKcal: lineNow, inputs: inputsSnap }),
         maintenanceAuthority: authority?.resolved ?? null,
       };
 
@@ -906,26 +977,28 @@ export default function NutritionTargetsScreen({ navigation, route }) {
       // The ED-or-calm read is taken fresh here (fail closed); when
       // suppressed the engine's target applies and the saved place is not.
       const engineBaseNow = {
-        targetKcal: calculatedTargets.targetKcal,
-        proteinG: calculatedTargets.proteinG,
-        fatG: calculatedTargets.fatG,
-        carbsG: calculatedTargets.carbsG,
-        floorApplied: calculatedTargets.floorApplied === true,
+        targetKcal: targets.targetKcal,
+        proteinG: targets.proteinG,
+        fatG: targets.fatG,
+        carbsG: targets.carbsG,
+        floorApplied: targets.floorApplied === true,
       };
-      const inputsSnap = { sex, weightKg: weightNum, bodyFatPercent: bfNum, bodyFatSource: baselineBfSource, ageYears: ageNum, heightCm: heightNum, pregnancy: pregnancyNow };
       let suppressedNow = true;
       try { suppressedNow = user?.id ? await readEdOrCalmSuppressed(user.id) !== false : true; } catch (_) { suppressedNow = true; }
-      const prevRec = await readChoiceRecord();
       const storedPosition = Number.isFinite(prevRec?.position) ? prevRec.position : 0;
-      const boundsNow = strictestBounds({
-        targetKcal: engineBaseNow.targetKcal,
-        maintenanceKcal: Number(calculatedTargets.maintenanceKcal ?? calculatedTargets.tdee),
+      const boundsFor = (targetKcal) => strictestBounds({
+        targetKcal, maintenanceKcal: Number(calculatedTargets.maintenanceKcal ?? calculatedTargets.tdee),
       }, [savedFloorInputs, inputsSnap]);
-      const chosenNow = resolveChosenTarget({
-        position: raisedPosition(storedPosition, raised.scoffHeld), suppressed: suppressedNow, bounds: boundsNow, targetKcal: engineBaseNow.targetKcal,
+      const boundsNow = boundsFor(engineBaseNow.targetKcal);
+      // The person's place is read against the fresh calculation, as before; the hold can only stop the result dropping.
+      const placed = resolveChosenTarget({
+        position: raisedPosition(storedPosition, raised.scoffHeld), suppressed: suppressedNow,
+        bounds: boundsFor(calculatedTargets.targetKcal), targetKcal: calculatedTargets.targetKcal,
       });
+      const chosenNow = Math.max(placed, engineBaseNow.targetKcal > calculatedTargets.targetKcal ? engineBaseNow.targetKcal : 0,
+        lowestRecalculated(heldNow?.targetKcal, lineNow));
       const finalTargets = applyChoiceToResults(targets, engineBaseNow, chosenNow, savedFloorInputs ?? inputsSnap, boundsNow);
-      const appliedPosition = suppressedNow ? 0 : choicePosition(chosenNow, engineBaseNow.targetKcal);
+      const appliedPosition = choicePosition(chosenNow, engineBaseNow.targetKcal);
       setEngineBase(engineBaseNow);
       setLastCalcInputs(inputsSnap);
       setPosition(appliedPosition);
@@ -1128,6 +1201,31 @@ export default function NutritionTargetsScreen({ navigation, route }) {
     };
   };
 
+  // Current weight, typed in the person's body weight unit and turned into kilograms as it is typed: `weight`, and so
+  // every calculation, only ever holds kilograms. A saved figure nobody types over is passed on exactly as it was read.
+  const weightUnit = resolveBodyWeightUnit(bodyWeightUnits);
+  const savedKg = parseDecimalInput(weight);
+  const weightBoxes = weightDraft?.unit === weightUnit ? weightDraft : {
+    st: '',
+    lbs: '',
+    ...(weightUnit === 'st' && savedKg > 0
+      ? { st: kgToStoneLbsStrings(savedKg).stoneStr, lbs: kgToStoneLbsStrings(savedKg).lbsStr }
+      : null),
+    value: weightUnit === 'kg' ? weight : (savedKg > 0 ? String(Math.round(kgToLbs(savedKg) * 10) / 10) : ''),
+  };
+  const weightCovered = hideNumbers && !!weight && !typedOver.weight;
+  const typeWeight = (box, text) => {
+    setTypedOver((o) => ({ ...o, weight: true }));
+    if (weightUnit === 'kg') { setWeight(text); return; }
+    // Under the cover the other box starts empty: a hidden pounds figure is never kept or shown.
+    const next = { ...(weightCovered ? { st: '', lbs: '', value: '' } : weightBoxes), unit: weightUnit, [box]: text };
+    setWeightDraft(next);
+    const typed = weightUnit === 'st' ? next.st : next.value;
+    const kg = typed.trim() ? parseBodyWeightToKg(typed, weightUnit, next.lbs || '0') : NaN;
+    setWeight(kg > 0 ? String(kg) : '');
+  };
+  const weightLabel = `Current weight (${weightUnit === 'st' ? 'st and lb' : (weightUnit === 'lbs' ? 'lb' : 'kg')})`;
+
   // The one line that says who the numbers are for. Height and weight are written in the same
   // system: centimetres with kilograms, feet and inches with stones or pounds (F-281).
   const summaryLine = (() => {
@@ -1287,19 +1385,8 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 <Type role="detail" tone="muted">{CALCULATION_ONLY_NOTES.height}</Type>
               </View>
               <View style={styles.formGroup}>
-                <Type role="label">Current weight (kg)</Type>
-                {/* D94 (Campaign 3, F5): this field takes kilograms whatever
-                    display unit the user set elsewhere; say so rather than
-                    silently ignoring the preference. Converting the field
-                    itself is safety-adjacent (weight feeds the floor maths)
-                    and stays with the founder's FR-1 territory. */}
-                <Type role="detail" tone="muted">Entered in kilograms, whatever unit you display elsewhere.</Type>
-                <NumericField
-                  {...prefilledField('weight', weight, setWeight, 'e.g. 82')}
-                  keyboardType="decimal-pad"
-                  maxLength={5}
-                  accessibilityLabel="Current weight in kilograms"
-                />
+                <Type role="label">{weightLabel}</Type>
+                <CurrentWeightField unit={weightUnit} boxes={weightBoxes} covered={weightCovered} onType={typeWeight} />
                 <Type role="detail" tone="muted">{CALCULATION_ONLY_NOTES.weight}</Type>
               </View>
 
@@ -1380,15 +1467,8 @@ export default function NutritionTargetsScreen({ navigation, route }) {
 
           {/* Weight */}
           <View style={styles.formGroup}>
-            <Type role="label">Current weight (kg)</Type>
-            {/* D94 (Campaign 3, F5): see the note on the quick card's weight field. */}
-            <Type role="detail" tone="muted">Entered in kilograms, whatever unit you display elsewhere.</Type>
-            <NumericField
-              {...prefilledField('weight', weight, setWeight, 'e.g. 82')}
-              keyboardType="decimal-pad"
-              maxLength={5}
-              accessibilityLabel="Current weight in kilograms"
-            />
+            <Type role="label">{weightLabel}</Type>
+            <CurrentWeightField unit={weightUnit} boxes={weightBoxes} covered={weightCovered} onType={typeWeight} />
             <Type role="detail" tone="muted">{CALCULATION_ONLY_NOTES.weight}</Type>
           </View>
 
@@ -1598,7 +1678,9 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                         </View>
                         {bounds.heldBy ? (
                           <Type role="detail" tone="muted">
-                            The lowest you can choose is set by the minimum your body needs.
+                            {bounds.heldBy === 'ffm_floor' && bounds.min === engineBase?.targetKcal
+                              ? 'This is already the lowest you can choose.'
+                              : 'The lowest you can choose is set by the minimum your body needs.'}
                           </Type>
                         ) : null}
                       </View>
@@ -2118,6 +2200,8 @@ const styles = StyleSheet.create({
   sectionHeading: { marginTop: spacing.sm },
   resultHead: { marginBottom: spacing.sm },
   formGroup: { gap: spacing.sm },
+  weightRow: { flexDirection: 'row', gap: spacing.lg },
+  weightHalf: { flex: 1, minWidth: 0 },
   numInputField: { alignSelf: 'flex-start', minWidth: 120 },
   numInput: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   pillWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

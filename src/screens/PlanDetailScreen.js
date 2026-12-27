@@ -22,7 +22,7 @@ import {
   updateRoutinePosition, getProgrammePlanFacts, getCurrentMesocycleWeek, getPlannedMuscleVolumeForBlock, getActiveBlock,
   getExerciseLookup,
 } from '../lib/database';
-import { blockWeekFacts } from '../lib/blockWeek';
+import { blockWeekFacts, readPosition, weekByWorkouts } from '../lib/blockWeek';
 import { blockProgress } from '../lib/trainDisplay';
 import { planTrainingStyleLabel } from '../lib/trainingArchetypes';
 import { styleLockFromTags } from '../lib/exercise/styleLock';
@@ -320,7 +320,7 @@ export default function PlanDetailScreen({ navigation, route }) {
       try {
         if (user?.id && active?.id === planId) {
           const block = await getActiveBlock(user.id);
-          setBlockInfo(block?.startDate ? blockProgress(blockWeekFacts(block)) : null);
+          setBlockInfo(block?.startDate ? blockProgress(weekByWorkouts(blockWeekFacts(block), await readPosition(user.id), block.id)) : null);
           const styleFacts = await getProgrammePlanFacts(planId).catch(() => null);
           setStyleLabel(planTrainingStyleLabel(styleFacts, { styleLocked: !!styleLockFromTags(p?.tags) }));
         } else {

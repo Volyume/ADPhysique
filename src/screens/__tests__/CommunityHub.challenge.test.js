@@ -29,6 +29,8 @@ jest.mock('@react-navigation/native', () => ({
 }));
 jest.mock('../../components/community/MenuSheet', () => () => null);
 jest.mock('../../lib/challenges/api', () => ({ myChallenges: jest.fn(), challengeForMyGym: jest.fn() }));
+// Challenges are hidden for launch; this suite keeps the kept code pinned with the switch on.
+jest.mock('../../lib/challenges/enabled', () => ({ GYM_CHALLENGES_ENABLED: true }));
 jest.mock('../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn() }));
 jest.mock('../../lib/errorLog', () => ({ logError: jest.fn(), logWarn: jest.fn(), logInfo: jest.fn() }));
 jest.mock('../../lib/database', () => ({

@@ -62,8 +62,8 @@ import { useToast } from '../components/Toast';
 import { energyUnitLabel, DOT_JOIN, formatEnergy, joinDot } from '../lib/format';
 import { perServingTotals } from '../lib/food/macros';
 import {
-  listRecipesWithTotals, deleteRecipe, applyRecipeToDiary, getRecipeWithIngredients, deleteFoodEntry,
-  logCuratedMealEntries, deleteFoodEntries,
+  listRecipesWithTotals, deleteRecipe, applyRecipeToDiary, getRecipeWithIngredients,
+  logCuratedMealEntries,
 } from '../lib/food/db';
 import {
   IDEA_FILTERS, curatedIdeas, confirmCuratedMeal, saveCuratedMealAsRecipe,
@@ -71,6 +71,7 @@ import {
 import { doNotSuggestRefs } from '../lib/food/mealPlanService';
 import { splitRecipeNotes } from '../lib/food/recipeMethod';
 import { formatGrams, plural } from '../lib/displayFormat';
+import { entryToastKey, undoForAdd } from '../lib/food/bulkEntryOps';
 import { resolveFoodRef } from '../lib/food/sources/localCache';
 import useAppStore from '../store/useAppStore';
 import { confirmItemsBeforeLogging, allergenTagsOf } from '../lib/food/allergenGuard';
@@ -302,10 +303,12 @@ export default function MyRecipesScreen({ navigation, route }) {
       if (id) {
         // The house undo toast (R12). The toast provider is app-level, so it
         // survives the goBack below; Undo deletes the one row this log wrote.
+        const undo = await undoForAdd(userId, [id]);
         toast.show(addedMessage(recipe.name ?? 'Recipe', mealName(mealSlot),
           unit === 'grams' ? `${Math.round(gramsNum)} g` : `${servings} ${plural(servings, 'serving')}`), {
           variant: 'undo',
-          action: { label: 'Undo', onPress: () => undoRecipeLog(id) },
+          key: entryToastKey(id),
+          action: { label: 'Undo', onPress: () => undoRecipeLog(undo) },
         });
         setServePrompt(null);
         closeAfterAdding(navigation, route?.key);
@@ -322,10 +325,15 @@ export default function MyRecipesScreen({ navigation, route }) {
     }
   }
 
-  // The recipe toast's Undo: the existing single-row delete path.
-  async function undoRecipeLog(entryId) {
+  // A food changed since it was added is the person's own by then, so it stays, in the Diary's words for a copy.
+  const sayKept = (kept) => {
+    if (kept > 0) toast.show(`${kept} ${plural(kept, 'food')} you changed ${plural(kept, 'was', 'were')} kept.`, { variant: 'info' });
+  };
+
+  // The recipe toast's Undo (`undo` is undoForAdd's).
+  async function undoRecipeLog(undo) {
     try {
-      await deleteFoodEntry(entryId, userId);
+      sayKept(await undo());
     } catch (e) {
       logError('MyRecipes.undoRecipeLog', e);
       toast.show('That recipe was not removed. You can remove it from the diary.', { variant: 'error' });
@@ -398,9 +406,11 @@ export default function MyRecipesScreen({ navigation, route }) {
       const ids = await logCuratedMealEntries(userId, meal.id, { mealSlot, entryDate, factor });
       if (!ids.length) throw new Error('meal has nothing to log');
       setIdea(null);
+      const undo = await undoForAdd(userId, ids);
       toast.show(addedMessage(meal.name, mealName(mealSlot)), {
         variant: 'undo',
-        action: { label: 'Undo', onPress: () => undoIdeaLog(ids) },
+        ...(ids.length === 1 ? { key: entryToastKey(ids[0]) } : null),
+        action: { label: 'Undo', onPress: () => undoIdeaLog(undo) },
       });
       closeAfterAdding(navigation, route?.key);
     } catch (e) {
@@ -413,11 +423,11 @@ export default function MyRecipesScreen({ navigation, route }) {
   }
 
   // An idea writes one row per food, so Undo removes them all in one call.
-  async function undoIdeaLog(ids) {
+  async function undoIdeaLog(undo) {
     try {
-      await deleteFoodEntries(userId, ids);
+      sayKept(await undo());
     } catch (e) {
-      logError('MyRecipes.undoCuratedMeal', e, { count: ids.length });
+      logError('MyRecipes.undoCuratedMeal', e);
       toast.show('That meal was not removed. You can remove its foods from the diary.', { variant: 'error' });
     }
   }

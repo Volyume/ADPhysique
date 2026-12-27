@@ -10,6 +10,7 @@
 
 import { civilDayDifference, localDayKey } from './dayKey';
 import { easeCutProtein } from './bestCoach/cutProtein';
+import { leanMassHoldWords } from './leanMassWords';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -473,7 +474,9 @@ export function computeAdaptiveTDEEAdjustment({
       // Clamp the cut. Increases are never clamped.
       floorHeld = true;
       finalAdjustmentKcal = 0;
-      finalInsight = `Precision Coaching has held your calorie target. Your seven-day average intake of ${Math.round(ffmFloorContext.recentIntakeAvgKcal)} kcal is at or below your safety floor of ${floor.floorKcal} kcal. Eating below this level for long stretches can compromise recovery and lean mass.`;
+      finalInsight = `Precision Coaching has held your calorie target. ${leanMassHoldWords({
+        lineKcal: floor.floorKcal, averagedKcal: ffmFloorContext.recentIntakeAvgKcal, targetKcal: prescribedKcal,
+      })}`;
     }
   }
 
@@ -888,6 +891,8 @@ export function energyAvailabilityCaution(targetKcal, maintenanceKcal, { weightK
     cautionKcalPerKg: line,
     ffmKg: Math.round(ffmKg * 10) / 10,
     suggestedKcal: suggestedKcal > targetKcal ? suggestedKcal : null,
+    // Under the 30 kcal/kg line as well: first set-up shows the caution then.
+    underLeanMassLine: targetKcal < Math.round(ffmKg * FFM_FLOOR_KCAL_PER_KG),
   };
 }
 
@@ -1171,7 +1176,8 @@ export function calculateNutritionTargets(inputs) {
   }
 
   // --- U3: preventive low-energy-availability caution on the FINAL target ---
-  // The 30 kcal/kg FFM hard floor still enforces downstream; this only warns
+  // The 30 kcal/kg FFM line does not move a set-up target (founder, 27 Dec 2026): it stops
+  // the coach and a same-goal recalculation taking one lower. This only warns
   // EARLIER, when the prescribed deficit lands below the sex-aware caution line
   // (men 35 / women 40 kcal/kg FFM), and offers an eased target the UI can
   // surface as a one-tap nudge. Never lowers the target or a safety floor.

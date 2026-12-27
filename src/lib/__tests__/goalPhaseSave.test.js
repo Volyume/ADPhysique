@@ -215,3 +215,27 @@ describe('goalChangeSummaryParams', () => {
     expect(p.planKeptReason).toBe('training_on_train');
   });
 });
+
+// Option A (founder approval, 27 Dec 2026): the same phase saved again never lowers a target under the lean-mass line.
+describe('the same phase saved again', () => {
+  const { previewGoalPhase } = require('../goalPhaseSave');
+  const { computeFFMFloor } = require('../nutritionEngine');
+  const BODY = { ...COMPLETE, age: 40, weightKg: 90, daysPerWeek: 2, trainingPhase: 'cut' };
+  const line = computeFFMFloor(90, { sex: 'female' }).floorKcal;
+  const preview = async (selectedPhase = 'cut') => (await previewGoalPhase({ user, userProfile: mockStoreProfile, selectedPhase, proteinApproach: 'optimised' })).nextTargets.targetKcal;
+  test('is held at the target now, or at the line; a new phase and a raise are not touched', async () => {
+    mockStoreProfile = BODY;
+    const fresh = await preview();
+    expect(fresh).toBeLessThan(line);
+    mockTargetsRow = { targetKcal: fresh + 60, goal: 'mild_cut' };
+    expect(await preview()).toBe(fresh + 60);
+    expect((await run({}, BODY)).out.nextTargets.targetKcal).toBe(fresh + 60);
+    mockTargetsRow = { targetKcal: line + 300, goal: 'mild_cut' };
+    expect(await preview()).toBe(line);
+    mockTargetsRow = { targetKcal: fresh - 60, goal: 'mild_cut' };
+    expect(await preview()).toBe(fresh);
+    mockTargetsRow = { targetKcal: fresh + 60, goal: 'lean_gain' };
+    mockStoreProfile = { ...BODY, trainingPhase: 'lean_gain' };
+    expect(await preview('cut')).toBe(fresh);
+  });
+});

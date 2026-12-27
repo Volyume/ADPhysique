@@ -274,7 +274,7 @@ export default function SessionEditScreen({ navigation, route }) {
   async function save() {
     if (saving || savingRef.current) return;
     const draft = { startedAt, notes, sets: draftSetsToStored(sets, lookup, entryUnit, openedKgRef.current), durationMinutes: durationText };
-    const check = validateSessionDraft(draft, { lookup, units: 'kg' });
+    const check = validateSessionDraft(draft, { lookup, units: 'kg', entryUnit, originalRows });
     if (!check.ok) { appAlert(check.title, check.message); return; }
     savingRef.current = true;
     setSaving(true);

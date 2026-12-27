@@ -113,6 +113,8 @@ jest.mock('../../lib/food/db', () => ({
   logFoodEntry: (...a) => mockLogFoodEntry(...a),
   logFoodEntries: (...a) => mockLogFoodEntries(...a),
   deleteFoodEntry: (...a) => mockDeleteFoodEntry(...a),
+  // The added rows, read back for the add's Undo (undoForAdd): live and unchanged.
+  getFoodEntriesByIds: jest.fn(async (_u, ids) => ids.map((id) => ({ id, deleted_at: null }))),
   deleteFoodEntries: (...a) => mockDeleteFoodEntries(...a),
   getFavourites: jest.fn(() => Promise.resolve([])),
   getDislikes: jest.fn(() => Promise.resolve([])),
@@ -411,7 +413,7 @@ describe('"+" on a typed search result logs at once', () => {
       expect(nav.goBack).not.toHaveBeenCalled();
       expect(textsInOrder(tree).join(' ')).not.toMatch(/to log|Log selected/);
       await act(async () => { await opts.action.onPress(); });
-      expect(mockDeleteFoodEntry).toHaveBeenCalledWith('e1', 'u1');
+      expect(mockDeleteFoodEntries).toHaveBeenCalledWith('u1', ['e1']);
     },
   );
 });
@@ -489,7 +491,7 @@ describe('One-tap re-log: "+" on Recent, Favourites and Often logs at once', () 
     // No plate bar: nothing waits to be logged.
     expect(tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string' && /^Log \d+ foods/.test(n.props.accessibilityLabel))).toHaveLength(0);
     await act(async () => { await opts.action.onPress(); });
-    expect(mockDeleteFoodEntry).toHaveBeenCalledWith('e1', 'u1');
+    expect(mockDeleteFoodEntries).toHaveBeenCalledWith('u1', ['e1']);
   });
 
   test('several can be added in a row, one entry and one toast each', async () => {
