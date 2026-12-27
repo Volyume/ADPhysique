@@ -91,6 +91,28 @@ are paying. Every change affects them. Work accordingly.
 
 ---
 
+## 0. SPECIFICATION INTEGRITY, DELEGATION AND COMPLETION (founder's instruction, 27 December 2026)
+
+These govern every session and every delegated agent. They are the founder's words and are not to be condensed.
+
+**Specification integrity:** Preserve the full agreed specification, including every requirement, constraint, quality expectation, decision and intended user benefit. Do not replace it with a condensed interpretation. Agent-specific instructions may supplement the original specification but must never substitute for it.
+
+**Delegation:** Every implementing agent must receive the complete relevant specification. Verify that its assigned work covers the original requirements in full. Do not silently narrow scope, simplify functionality or lower quality expectations.
+
+**Acceptance criteria:** Derive explicit, individually verifiable acceptance criteria directly from the original agreed specification before implementation begins. Maintain traceability between each requirement, its implementation and the evidence that it has been satisfied.
+
+**Independent verification:** An agent reporting that its work is complete is not evidence of completion. Inspect the actual implementation, behaviour and outputs. Review them against the original specification, not the delegated summary or the agent's interpretation.
+
+**Quality:** Functional correctness is the minimum standard, not the acceptance standard. Verify that the implementation delivers the intended user benefit, quality and experience we originally discussed.
+
+**Remediation:** Where implementation falls short, diagnose and correct the deficiency. Do not remove, disable, simplify or reduce the functionality to make the task easier to complete. Any material departure from the agreed specification requires my explicit approval.
+
+**Completion reporting:** Never report work as complete unless every original requirement has been verified. Distinguish between implemented, tested, independently verified and outstanding. Clearly disclose anything that has not been verified.
+
+**Accountability:** You are responsible for the quality of the work produced by your agents. Delegation does not transfer that responsibility. Reject inadequate work and require correction rather than accepting it and presenting it to me as finished.
+
+How this is applied: the founder's own words for a piece of work are saved verbatim in a specification file before any build starts; every agent brief names that file and tells the agent to read it in full; the acceptance criteria and the evidence for each sit beside it; the lead reads the agent's actual diff and output against the specification before reporting anything.
+
 ## 1. ARCHITECTURE FACTS (verified against code)
 
 **Stack.** React Native 0.81.5 + Expo SDK 54 (managed workflow, never eject;
