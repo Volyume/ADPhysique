@@ -26,6 +26,7 @@
  * Every dependency is injectable so the order and the failure behaviour are
  * unit-testable without the native graph; the defaults are lazy requires.
  */
+import { DB_OPEN_OPTIONS } from './dbOpenOptions';
 
 /** The reset is offered once the open has failed this many times in a launch. */
 export const DB_RESET_OFFER_AFTER_FAILURES = 2;
@@ -119,7 +120,7 @@ export async function releaseCachedConnections({ SQLite, name = 'volyume.db' } =
   try {
     // eslint-disable-next-line global-require
     const lib = SQLite ?? require('expo-sqlite');
-    const handle = await lib.openDatabaseAsync(name);
+    const handle = await lib.openDatabaseAsync(name, DB_OPEN_OPTIONS);
     for (let i = 0; i < MAX_CONNECTION_RELEASES; i += 1) {
       try {
         await handle.closeAsync();

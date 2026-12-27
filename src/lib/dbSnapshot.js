@@ -13,6 +13,7 @@
 
 import * as FileSystem from 'expo-file-system/legacy';
 import { logWarn } from './errorLog';
+import { DB_OPEN_OPTIONS } from './dbOpenOptions';
 
 export const SQLITE_DIR = `${FileSystem.documentDirectory}SQLite/`;
 // expo-sqlite's fixed location for openDatabaseAsync('volyume.db').
@@ -142,7 +143,7 @@ export async function verifySnapshot(uri) {
 
     await FileSystem.makeDirectoryAsync(dir, { intermediates: true }).catch(() => {});
     await FileSystem.copyAsync({ from: uri, to: probePath });
-    handle = await SQLite.openDatabaseAsync(probeName);
+    handle = await SQLite.openDatabaseAsync(probeName, DB_OPEN_OPTIONS);
 
     // Keyed first, because that is what a snapshot of this app normally is.
     // Plaintext second and deliberately: the app has a documented plaintext
@@ -167,7 +168,7 @@ export async function verifySnapshot(uri) {
       // The keyed attempt leaves the connection in a state a second PRAGMA key
       // cannot undo, so re-open clean before testing plaintext.
       try { if (handle) await handle.closeAsync(); } catch (_) { /* reported below if it matters */ }
-      handle = await SQLite.openDatabaseAsync(probeName);
+      handle = await SQLite.openDatabaseAsync(probeName, DB_OPEN_OPTIONS);
       try {
         await handle.getAllAsync('SELECT count(*) FROM sqlite_master');
         mode = 'plaintext';

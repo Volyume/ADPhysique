@@ -187,7 +187,8 @@ describe('releaseCachedConnections drains expo-sqlite\'s ref-counted connection'
     const handle = { closeAsync: jest.fn(async () => { if (refs <= 0) throw new Error('closed'); refs -= 1; }) };
     const SQLite = { openDatabaseAsync: jest.fn(async () => { refs += 1; return handle; }) };
     const released = await releaseCachedConnections({ SQLite });
-    expect(SQLite.openDatabaseAsync).toHaveBeenCalledWith('volyume.db');
+    // The same options as every other open, or expo-sqlite would hand back a different connection (dbOpenOptions.js).
+    expect(SQLite.openDatabaseAsync).toHaveBeenCalledWith('volyume.db', { finalizeUnusedStatementsBeforeClosing: false });
     expect(released).toBe(4);
     expect(refs).toBe(0);
   });

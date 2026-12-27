@@ -1,0 +1,31 @@
+/* Reproduces expo-sqlite's close path on a connection that has used an FTS5 table.
+   mode "sweep": finalise every statement exsqlite3_next_stmt returns (what closeDatabase does when
+                 finalizeUnusedStatementsBeforeClosing is true), then exsqlite3_close.
+   mode "plain": exsqlite3_close only (the option set to false). */
+#include <stdio.h>
+#include <string.h>
+#include "sqlite3.h"
+int main(int argc, char **argv) {
+  int sweep = argc > 1 && strcmp(argv[1], "sweep") == 0;
+  sqlite3 *db = 0; char *err = 0;
+  if (exsqlite3_open(":memory:", &db) != SQLITE_OK) { printf("open failed\n"); return 2; }
+  if (exsqlite3_exec(db, "CREATE VIRTUAL TABLE foods_fts USING fts5(name, brand);"
+                       "INSERT INTO foods_fts(name, brand) VALUES ('chicken breast', 'x');"
+                       "INSERT INTO foods_fts(name, brand) VALUES ('oats', 'y');", 0, 0, &err) != SQLITE_OK) { printf("setup failed: %s\n", err); return 2; }
+  exsqlite3_stmt *q = 0;
+  exsqlite3_prepare_v2(db, "SELECT name FROM foods_fts WHERE foods_fts MATCH 'chick*'", -1, &q, 0);
+  while (exsqlite3_step(q) == SQLITE_ROW) {}
+  exsqlite3_finalize(q); /* the app's own statement is finalised properly, as getAllAsync does */
+  int n = 0;
+  for (exsqlite3_stmt *s = exsqlite3_next_stmt(db, 0); s; s = exsqlite3_next_stmt(db, s)) n++;
+  printf("statements still on the connection after the app finalised its own: %d\n", n);
+  if (sweep) {
+    exsqlite3_stmt *s = exsqlite3_next_stmt(db, 0);
+    while (s) { exsqlite3_stmt *next = exsqlite3_next_stmt(db, s); exsqlite3_finalize(s); s = next; }
+    printf("swept\n");
+  }
+  fflush(stdout);
+  int rc = exsqlite3_close(db);
+  printf("close returned %d\n", rc);
+  return 0;
+}

@@ -88,3 +88,34 @@ test('a deferral after a successful open marks it again: the flag is the LAST at
   await database.initDatabase().catch(() => {});
   expect(database.isDatabaseDeferred()).toBe(true);
 });
+
+// Sentry VOLYUME-3V follow-up: with expo-sqlite no longer finalising statements behind SQLite's back at a close
+// (dbOpenOptions.js), a close can be refused while a statement is still running. expo-sqlite marks the connection
+// closed as soon as the close is attempted, so a refused close must not leave that handle published.
+describe('a refused close', () => {
+  test('the close itself refused: the error propagates, and the next open is a fresh one', async () => {
+    const first = handle();
+    first.closeAsync = jest.fn(async () => { throw new Error('Error code 5: unable to close due to unfinalized statements'); });
+    mockOpen.mockResolvedValueOnce({ db: first, encrypted: true });
+    await database.initDatabase();
+    await expect(database.closeDatabase()).rejects.toMatchObject({ closeAttempted: true });
+
+    const second = handle();
+    mockOpen.mockResolvedValueOnce({ db: second, encrypted: true });
+    await database.initDatabase();
+    expect(mockOpen).toHaveBeenCalledTimes(2);
+  });
+
+  test('a refused checkpoint is different: the handle still works and stays published', async () => {
+    const first = handle();
+    first.getAllAsync = jest.fn(async (sql) => (/wal_checkpoint/i.test(String(sql)) ? [{ busy: 1 }] : []));
+    mockOpen.mockResolvedValueOnce({ db: first, encrypted: true });
+    await database.initDatabase();
+    await expect(database.closeDatabase()).rejects.toThrow('checkpoint remained busy');
+    expect(first.closeAsync).not.toHaveBeenCalled();
+    await database.initDatabase();
+    expect(mockOpen).toHaveBeenCalledTimes(1);
+    first.getAllAsync = jest.fn(async () => []);
+  });
+});
+

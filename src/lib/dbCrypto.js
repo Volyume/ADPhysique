@@ -21,6 +21,7 @@
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
 import { logError, logInfo } from './errorLog';
+import { DB_OPEN_OPTIONS } from './dbOpenOptions';
 
 const KEY_ID = 'volyume_db_key_v1';
 const DB_NAME = 'volyume.db';
@@ -216,7 +217,7 @@ export async function attestSqlCipherConnection(db, key) {
 }
 
 async function keyed(SQLite, key, name = DB_NAME) {
-  const db = await SQLite.openDatabaseAsync(name);
+  const db = await SQLite.openDatabaseAsync(name, DB_OPEN_OPTIONS);
   const attestation = await attestSqlCipherConnection(db, key);
   return { db, ...attestation };
 }
@@ -260,7 +261,7 @@ export async function openEncryptedDb(SQLite) {
       err.dbCryptoDeferred = true;
       throw err;
     }
-    const fb = await SQLite.openDatabaseAsync(DB_NAME);
+    const fb = await SQLite.openDatabaseAsync(DB_NAME, DB_OPEN_OPTIONS);
     if (await readable(fb)) {
       // Reached only for a database that was ALREADY plaintext. Opening it is
       // not a downgrade: it was never encrypted, and refusing would lock the
@@ -320,7 +321,7 @@ export async function openEncryptedDb(SQLite) {
           throw abortOpen('recover_keyed_probe_close');
         }
         if (!live) {
-          const p = await SQLite.openDatabaseAsync(DB_NAME);
+          const p = await SQLite.openDatabaseAsync(DB_NAME, DB_OPEN_OPTIONS);
           live = await readable(p);
           if (!(await closeQuietly(p, 'recover_plain_probe'))) {
             throw abortOpen('recover_plain_probe_close');
@@ -374,7 +375,7 @@ export async function openEncryptedDb(SQLite) {
       // Existing plaintext databases remain usable (and honestly reported)
       // when SQLCipher is unavailable.  Re-open without key state so an
       // encrypted/corrupt database can never be mislabeled as plaintext.
-      const plainProbe = await SQLite.openDatabaseAsync(DB_NAME);
+      const plainProbe = await SQLite.openDatabaseAsync(DB_NAME, DB_OPEN_OPTIONS);
       if (await readable(plainProbe)) {
         emitPlaintextFallback('sqlcipher_unavailable');
         return { db: plainProbe, encrypted: false };
@@ -389,7 +390,7 @@ export async function openEncryptedDb(SQLite) {
   // not close, the "plaintext" open below would reuse the same still-keyed
   // native connection and misread the state - abort recoverably instead.
   if (!(await closeQuietly(db, 'keyed_probe'))) throw abortOpen('keyed_probe_close');
-  let plain = await SQLite.openDatabaseAsync(DB_NAME);
+  let plain = await SQLite.openDatabaseAsync(DB_NAME, DB_OPEN_OPTIONS);
   if (!(await readable(plain))) {
     // Neither keyed-readable nor plaintext-readable. A wrong key and corruption
     // are indistinguishable. Keep the potentially valid database at its
@@ -473,7 +474,7 @@ export async function openEncryptedDb(SQLite) {
       }
       if (!liveExists) throw abortOpen('migrate_rollback_missing_live');
 
-      const fb = await SQLite.openDatabaseAsync(DB_NAME);
+      const fb = await SQLite.openDatabaseAsync(DB_NAME, DB_OPEN_OPTIONS);
       if (!(await readable(fb))) {
         await closeQuietly(fb, 'migrate_rollback_probe');
         throw abortOpen('migrate_rollback_not_plaintext');

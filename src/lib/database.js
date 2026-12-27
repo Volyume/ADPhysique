@@ -60,7 +60,15 @@ export async function closeDatabaseHandle(handle) {
   if (checkpoint && Number(checkpoint.busy ?? 0) !== 0) {
     throw new Error('database WAL checkpoint remained busy');
   }
-  await handle.closeAsync();
+  try {
+    await handle.closeAsync();
+  } catch (e) {
+    // expo-sqlite marks a connection closed, and stops sharing it, as soon as a close is ATTEMPTED, also when
+    // SQLite then refuses (busy: a statement was still running). The handle is no use after that, so the caller
+    // must be able to tell this from a refused checkpoint above, which leaves the handle working.
+    if (e && typeof e === 'object') e.closeAttempted = true;
+    throw e;
+  }
 }
 
 /**
@@ -166,7 +174,15 @@ export async function closeDatabase() {
   // Snapshot restore is the only caller and it will mutate the database file.
   // A failed/busy checkpoint or close means the live file is not a complete,
   // quiescent rollback source, so propagate and leave the handle published.
-  await closeDatabaseHandle(handle);
+  try {
+    await closeDatabaseHandle(handle);
+  } catch (e) {
+    // A refused close leaves a handle nothing can use again (see closeDatabaseHandle): forget it, so the next read
+    // opens the database afresh instead of failing until Volyume is restarted. The restore still stops, because the
+    // error still propagates. A refused checkpoint is different: that handle works and stays published.
+    if (e?.closeAttempted && _db === handle) { _db = null; _initPromise = null; }
+    throw e;
+  }
   _db = null;
   _initPromise = null;
 }
