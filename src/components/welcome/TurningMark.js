@@ -34,9 +34,17 @@ export default function TurningMark({ size, still, paused, clock, ready }) {
     [still, begin],
   );
   const moves = turning && !paused && !still;
+  // The picture does not play by itself, so there is nothing to stop until it has been started. Starting and
+  // stopping are answered later by the phone, and it refuses when the picture is not on the screen yet or has just
+  // left it (Sentry VOLYUME-3F, the 4.7.3 event): that is not a fault, so the refusal ends here.
+  const started = useRef(false);
   useEffect(() => {
-    if (moves) picture.current?.startAnimating?.();
-    else picture.current?.stopAnimating?.();
+    const view = picture.current;
+    if (!view || moves === started.current) return;
+    started.current = moves;
+    try {
+      Promise.resolve(moves ? view.startAnimating?.() : view.stopAnimating?.()).catch(() => {});
+    } catch { /* the same refusal, given at once */ }
   }, [moves]);
 
   // A window that opens upwards from the V's point: it slides up while the picture inside it stays put.
