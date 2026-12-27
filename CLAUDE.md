@@ -97,6 +97,8 @@ These govern every session and every delegated agent. They are the founder's wor
 
 **Specification integrity:** Preserve the full agreed specification, including every requirement, constraint, quality expectation, decision and intended user benefit. Do not replace it with a condensed interpretation. Agent-specific instructions may supplement the original specification but must never substitute for it.
 
+**Reading the original specification (mandatory):** The complete original owner specification must be read before commencing or resuming work, including after context compaction. Summaries and keyword searches must never substitute for reading the original specification. Every deliverable must be checked against the original requirements before rendering or declaring completion. Any proposed deviation requires my explicit approval. Preserve existing compliant work and minimise further token consumption.
+
 **Delegation:** Every implementing agent must receive the complete relevant specification. Verify that its assigned work covers the original requirements in full. Do not silently narrow scope, simplify functionality or lower quality expectations.
 
 **Acceptance criteria:** Derive explicit, individually verifiable acceptance criteria directly from the original agreed specification before implementation begins. Maintain traceability between each requirement, its implementation and the evidence that it has been satisfied.
