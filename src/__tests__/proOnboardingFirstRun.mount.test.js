@@ -817,16 +817,39 @@ describe('the name box takes the cursor on arrival only while it is empty', () =
   });
 });
 
-describe('optional steps carry Skip in the header, and the phone is not asked blind', () => {
-  test('injuries (optional) has one Skip, in the header; a required step has none', async () => {
+// Founder order 28 Dec 2026: the injuries step is one question with a Yes and a No, and nothing else on it.
+describe('the injuries question is a Yes or a No, and the phone is not asked blind', () => {
+  const hosts = (tree, id) => tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === id);
+
+  test('it shows the question, Yes and No: no Skip, no Finish later, no "Sets:" line', async () => {
     seed({ draft: { step: 6, answers: ANSWERS_ALL } });
     const { tree } = await mountWizard();
-    expect(tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'onboarding-skip')).toHaveLength(1);
-    expect(collectText(tree.toJSON())).not.toContain('Skip for now');
+    try {
+      const text = [collectText(tree.toJSON())].flat().join(' ');
+      expect(text).toContain('Any injuries or limitations to train around?');
+      expect(hosts(tree, 'onboarding-limitations-yes')).toHaveLength(1);
+      expect(hosts(tree, 'onboarding-limitations-no')).toHaveLength(1);
+      expect(hosts(tree, 'onboarding-finish-later')).toHaveLength(0);
+      expect(text).not.toMatch(/Skip|Sets:|Finish later/);
+    } finally { unmountTree(tree); }
+  });
 
-    seed({ draft: { step: 2, answers: ANSWERS_STEP2 } });
-    const two = await mountWizard();
-    expect(two.tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'onboarding-skip')).toHaveLength(0);
+  test('No goes on to the training focus', async () => {
+    seed({ draft: { step: 6, answers: ANSWERS_ALL } });
+    const { tree } = await mountWizard();
+    try {
+      await press(withLabel(tree, 'No injuries or limitations')[0]);
+      expect([collectText(tree.toJSON())].flat().join(' ')).toContain('Set your training focus');
+    } finally { unmountTree(tree); }
+  });
+
+  test('Yes opens Injuries and limitations', async () => {
+    seed({ draft: { step: 6, answers: ANSWERS_ALL } });
+    const { tree, nav } = await mountWizard();
+    try {
+      await press(withLabel(tree, 'Yes, set up injuries or limitations')[0]);
+      expect(nav.navigate).toHaveBeenCalledWith('HowYouTrain');
+    } finally { unmountTree(tree); }
   });
 
   test('the reminders step shows the notifications it will send, rest alert first', async () => {

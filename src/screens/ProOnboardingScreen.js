@@ -150,7 +150,6 @@ const STEP_OUTCOMES = {
   1: [{ label: 'Secure sign-in' }, { label: 'Account recovery' }],
   2: [{ label: 'Starting calories' }, { label: 'Weight trend' }],
   4: [{ label: 'Training split' }, { label: 'Workout length' }, { label: 'Exercise pool' }],
-  6: [{ label: 'Built around you' }, { label: 'Optional, skip freely' }],
   7: [{ label: 'Your focus' }, { label: 'Muscles to bring up' }, { label: 'Nutrition target' }],
   8: [{ label: 'Check-in day' }],
 };
@@ -374,7 +373,7 @@ export function setupStepCount(step, { coaching = false } = {}) {
 
 // `stepLabel` names a screen that sits inside a step but asks its own question (F-146: the plan-fit review sits in
 // step 8 and used to wear its "Check-in rhythm" label and that step's "Sets:" line); it then carries no "Sets:" line.
-function ProOnboardingHeader({ step, title, sub, onBack, coaching = false, stepLabel: stepLabelOverride = null, onSkip = null }) {
+function ProOnboardingHeader({ step, title, sub, onBack, coaching = false, stepLabel: stepLabelOverride = null }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const stepLabel = stepLabelOverride || STEP_LABELS[step - 1] || 'Setup';
@@ -395,12 +394,6 @@ function ProOnboardingHeader({ step, title, sub, onBack, coaching = false, stepL
           </Press>
         ) : null}
         <VolyumeIcon size={22} />
-        {/* An optional step's Skip, opposite Back. A required step passes none. */}
-        {onSkip ? (
-          <View style={styles.headerSkip}>
-            <Button variant="tertiary" size="sm" fullWidth={false} title="Skip" onPress={onSkip} accessibilityLabel="Skip this step" testID="onboarding-skip" />
-          </View>
-        ) : null}
       </View>
       <ProOnboardingProgressBar step={step} coaching={coaching} />
       {/* F-035: the line is the count only. The step's name is the title just
@@ -499,7 +492,7 @@ function FieldLabel({ label, note }) {
   );
 }
 
-// "Finish later", from step 4 on (F-030). A quiet text action under the step's
+// "Finish later", from step 4 on, but not on the injuries question (F-030). A quiet text action under the step's
 // main button: the person leaves setup with coaching marked as not set up.
 function FinishLater({ onPress }) {
   return (
@@ -540,7 +533,7 @@ function ChoiceRow({ label, active = false, onPress, disabled, accessibilityRole
   );
 }
 
-// The one main action of a step. Every step's Continue, the injuries step's "Yes, set that up", the fit review's "Build my
+// The one main action of a step. Every step's Continue, the injuries step's "Yes", the fit review's "Build my
 // plan" and the build card's "See my plan" are THIS button, so a step has one
 // main action by construction (F-449) and none is styled locally (F-370). A main
 // button that cannot be pressed says why on a line under it (`disabledReason`);
@@ -3035,50 +3028,36 @@ export default function ProOnboardingScreen({ navigation, route }) {
     return (
       <SafeAreaView key="step-6" style={[styles.safe, live.safe]}>
         <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
+          {/* Founder order 28 Dec 2026: one question, Yes or No, nothing else. It had a paragraph, a "Sets:" line, a
+              Skip, a caption and "Finish later" round a single button. No is the old skip: nothing is recorded. */}
           <ProOnboardingHeader
             step={step} coaching={coachingMode}
-            title="Anything Volyume should build your training around?"
-            sub="If you have an injury, pain, a long-term health condition or a disability, set it up now and every plan starts compatible. Plenty of people train seated, one-sided or without overhead work. If not, skip straight past."
+            title="Any injuries or limitations to train around?"
             onBack={goBack}
-            // The one skip (D152). Once something is recorded, Continue is the way on.
-            onSkip={capabilityRecorded ? null : advanceFrom6}
           />
-
-          {/* D152 / certification finding A-1: there used to be TWO skip
-              buttons here (the one that is left is in the header), "Nothing in particular" and "Later, from
-              Settings", running the identical handler. Nothing recorded a
-              "later" and nothing ever followed up, so the second button
-              promised a reminder that did not exist. One honest skip now,
-              with the caption saying where the door actually is. */}
-          <QuestionGroup icon="body-outline">
-            {capabilityRecorded ? (
-              <>
-                <View style={styles.section}>
-                  <StepContinue title="Continue" onPress={advanceFrom6} />
-                </View>
-                <View style={styles.sectionLast}>
-                  <Button
-                    title="Yes, set that up"
-                    variant="secondary"
-                    onPress={() => navigation.navigate('HowYouTrain')}
-                  />
-                </View>
-              </>
-            ) : (
-              <View style={styles.sectionLast}>
-                <StepContinue
-                  title="Yes, set that up"
-                  trailingIcon={null}
-                  onPress={() => navigation.navigate('HowYouTrain')}
-                />
-              </View>
-            )}
-          </QuestionGroup>
-
-          <Text style={[styles.fieldHint, live.fieldHint]}>
-            You can add this any time under Injuries and limitations, in the Coach tab or Settings.
-          </Text>
-          <FinishLater onPress={coachingMode ? finishCoachingLater : finishLater} />
+          {capabilityRecorded ? (
+            <>
+              <StepContinue title="Continue" onPress={advanceFrom6} />
+              <Button title="Change what you set" variant="secondary" onPress={() => navigation.navigate('HowYouTrain')} />
+            </>
+          ) : (
+            <>
+              <StepContinue
+                title="Yes"
+                trailingIcon={null}
+                accessibilityLabel="Yes, set up injuries or limitations"
+                onPress={() => navigation.navigate('HowYouTrain')}
+                testID="onboarding-limitations-yes"
+              />
+              <Button
+                title="No"
+                variant="secondary"
+                accessibilityLabel="No injuries or limitations"
+                onPress={advanceFrom6}
+                testID="onboarding-limitations-no"
+              />
+            </>
+          )}
         </ScrollView>
       </SafeAreaView>
     );
@@ -3813,7 +3792,6 @@ const styles = StyleSheet.create({
   // the header chrome instead of floating above the logo. Negative left margin
   // pulls the chevron to the content edge so it lines up with the page padding.
   brandBack: { marginLeft: -spacing.xs, marginRight: spacing.xxs },
-  headerSkip: { marginLeft: 'auto' },
 
   // Sections / inputs
   section: { marginBottom: spacing.xl },

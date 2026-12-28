@@ -21,6 +21,8 @@ LOC-873 (LOC-855 piece 16), register rows F-389 and F-390. Created 5 Dec 2026.
 | 4.7.0 | Android | pending | `1a4862a5f65d3edffda33084e0f129fa1bad772b` | not yet cut; row to be filled from the workflow summary |
 | 4.7.1 | iOS (Apple build 19) | `5423e237d6d91a29b2ff10338e361d1d49eb9f77` | `71a4eb8a617b5d820a12ec5ed5102711b6cd7efe` | GitHub Actions run 51537047915 (Build iOS (EAS), 24 Dec 2026), submitted to TestFlight |
 | 4.7.1 | Android | pending | `71a4eb8a617b5d820a12ec5ed5102711b6cd7efe` | not yet cut; row to be filled from the workflow summary |
+| 4.7.3 | iOS (Apple build 107) | `11357d84ee8c759a9acf1fa2c1fd92aea6f14263` | `11357d84ee8c759a9acf1fa2c1fd92aea6f14263` | GitHub Actions run 52120547053 (27 Dec 2026), submitted to the App Store |
+| 4.7.3 | Android (3604) | `11357d84ee8c759a9acf1fa2c1fd92aea6f14263` | `11357d84ee8c759a9acf1fa2c1fd92aea6f14263` | GitHub Actions run 52120530746 (27 Dec 2026), sent to Google Play production |
 | 4.7.2 | iOS (Apple build 20) | pending | `c5710301fd252d20f83a943f821827eacb24b6bb` | version bump of 27 Dec 2026 (D337 landing); row to be filled from the workflow summary |
 | 4.7.2 | Android | pending | `c5710301fd252d20f83a943f821827eacb24b6bb` | not yet cut; row to be filled from the workflow summary |
 | 4.3.0 | iOS (Apple build 14) | pending | `90bfd30c58ca9736bf96c2859fd9ba5f2a11a5ff` | not yet cut; row to be filled from the workflow summary |

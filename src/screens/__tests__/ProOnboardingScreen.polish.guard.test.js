@@ -56,9 +56,9 @@ describe('ProOnboardingScreen premium polish guards', () => {
     // Community step, so the header needs no `skipGym`; the count is the same at any age.
     // Coaching-first onboarding (founder brief 2026-10-19): `coaching` rides
     // it too, so the streamlined setup counts its own steps.
-    expect(SOURCE).toContain('function ProOnboardingHeader({ step, title, sub, onBack, coaching = false, stepLabel: stepLabelOverride = null, onSkip = null })');
-    // The one skip of the optional injuries step sits in the header (D152: one, never two).
-    expect(SOURCE).toContain('onSkip={capabilityRecorded ? null : advanceFrom6}');
+    expect(SOURCE).toContain('function ProOnboardingHeader({ step, title, sub, onBack, coaching = false, stepLabel: stepLabelOverride = null })');
+    // Founder order 28 Dec 2026: the injuries step is a Yes and a No, so no step has a Skip.
+    expect(SOURCE).not.toContain('onSkip');
     expect(SOURCE).not.toContain('title="Skip for now"');
     expect(SOURCE).toContain('function QuestionGroup({ icon, title, sub, children })');
 
