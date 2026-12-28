@@ -38,6 +38,10 @@ export function appAlert(title, message, buttons, options) {
   else _queue.push(req);
 }
 
+// Longer than the phone's own closing fade.
+const CLOSE_REPORT_MS = 1000;
+let nextAlertId = 0;
+
 export function AppAlertHost() {
   // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
@@ -55,6 +59,19 @@ export function AppAlertHost() {
   const opacity = useSharedValue(1);
   const fadeStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
   const leavingRef = useRef(false);
+  // iOS: the dialog is hidden first, and only once the phone reports it gone is the press acted on or another dialog
+  // drawn. iOS refuses a second dialog while the first is still closing, and says nothing: "Delete account?" then
+  // "Are you sure?" left an unseen dialog that every later one queued behind (owner report, 28 Dec 2026, 4.7.3).
+  const [closing, setClosing] = useState(false);
+  const closedRef = useRef(null);
+  const closeTimerRef = useRef(null);
+  const finishClose = useCallback(() => {
+    clearTimeout(closeTimerRef.current);
+    const done = closedRef.current;
+    closedRef.current = null;
+    done?.();
+  }, []);
+  useEffect(() => () => clearTimeout(closeTimerRef.current), []);
 
   const showNext = useCallback(() => {
     if (queueRef.current.length === 0) {
@@ -74,7 +91,8 @@ export function AppAlertHost() {
   }, [current, opacity]);
 
   const enqueue = useCallback((req) => {
-    queueRef.current.push(req);
+    nextAlertId += 1;
+    queueRef.current.push({ ...req, id: nextAlertId });
     if (!showingRef.current) showNext();
   }, [showNext]);
 
@@ -88,6 +106,20 @@ export function AppAlertHost() {
   const dismiss = useCallback((onPress) => {
     // A dialog already leaving takes no second press.
     if (leavingRef.current) return;
+    if (Platform.OS === 'ios') {
+      leavingRef.current = true;
+      closedRef.current = () => {
+        setClosing(false);
+        showNext();
+        if (typeof onPress === 'function') {
+          setTimeout(() => { try { onPress(); } catch (_) { /* swallow */ } }, 0);
+        }
+      };
+      setClosing(true);
+      // The report can be lost (the app goes to the background mid-close); a press must never be lost with it.
+      closeTimerRef.current = setTimeout(finishClose, CLOSE_REPORT_MS);
+      return;
+    }
     if (typeof onPress === 'function') {
       // Defer so the modal close animation is not blocked by the handler.
       setTimeout(() => { try { onPress(); } catch (_) { /* swallow */ } }, 0);
@@ -96,7 +128,7 @@ export function AppAlertHost() {
     leavingRef.current = true;
     // showNext is made on the JS thread and passed in whole: runOnJS must never be given a function made in the worklet.
     opacity.value = withTiming(0, { duration: motion.micro }, () => { runOnJS(showNext)(); });
-  }, [showNext, opacity, reduceMotion]);
+  }, [showNext, finishClose, opacity, reduceMotion]);
 
   if (!current) return null;
 
@@ -159,7 +191,7 @@ export function AppAlertHost() {
   const actionsMax = Math.max(spacing.xxxl, (cardMax - spacing.xl * 2) * 0.6);
 
   return (
-    <Modal transparent animationType={reduceMotion ? 'none' : 'fade'} statusBarTranslucent onRequestClose={onBackdrop}>
+    <Modal key={current.id} visible={!closing} onDismiss={finishClose} transparent animationType={reduceMotion ? 'none' : 'fade'} statusBarTranslucent onRequestClose={onBackdrop}>
       <Animated.View style={[styles.leaving, fadeStyle]} needsOffscreenAlphaCompositing>
         <TouchableOpacity
           style={[styles.backdrop, live.backdrop]}
