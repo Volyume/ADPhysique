@@ -1,6 +1,6 @@
 {
   "name": "volyume",
-  "version": "4.7.3",
+  "version": "4.7.4",
   "packageManager": "npm@10.9.4",
   "main": "index.js",
   "engines": {
