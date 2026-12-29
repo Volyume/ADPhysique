@@ -37,6 +37,7 @@ jest.mock('../../Toast', () => ({ useToast: () => ({ show: (...a) => mockToast(.
 
 import AuthSheet from '../AuthSheet';
 import BottomSheet from '../../BottomSheet';
+import { logInfo, logError } from '../../../lib/errorLog';
 import { signInWithApple, signInWithGoogle, signUpWithEmail } from '../../../lib/supabase';
 
 const field = (tree, label) => tree.root.findAllByType(TextInput).find((n) => n.props.accessibilityLabel === label);
@@ -79,6 +80,16 @@ test('a sign-up that needs confirming keeps the sign-in form but does not say "W
   expect(allText(tree)).not.toContain('Sign in to pick up where you left off.');
   // The confirm instruction stays on screen (E-8).
   expect(allText(tree)).toContain('Check your email to confirm your account');
+});
+
+test('explicit duplicate signup offers sign-in without creating a Sentry error', async () => {
+  const error = { message: 'User already registered', status: 422 };
+  signUpWithEmail.mockResolvedValue({ data: null, error });
+  const tree = mount({ initialMode: 'signup' });
+  await signUpByEmail(tree);
+  expect(control(tree, 'Sign in with email')).toBeDefined();
+  expect(logInfo).toHaveBeenCalledWith('LoginScreen.email.providerError', 'duplicate signup', { mode: 'signup' });
+  expect(logError).not.toHaveBeenCalledWith('LoginScreen.email.providerError', error, { mode: 'signup' });
 });
 
 test('a duplicate address still lands on sign-in, as "Welcome back": the person does have an account', async () => {

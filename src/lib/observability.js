@@ -185,6 +185,21 @@ export async function detectCrashedLastSession() {
 // (which can happen on hot reload during dev) doesn't double-subscribe.
 let _shutdownSub = null;
 
+// An appearance change restarts JS in the foreground, without an AppState transition.
+export async function runPlannedReload(reload) {
+  try {
+    await AsyncStorage.setItem(CRASHED_FLAG_KEY, 'false');
+  } catch (_) { /* Diagnostics must never block a restart. */ }
+  try {
+    await reload();
+  } catch (error) {
+    if (AppState.currentState === 'active') {
+      try { await AsyncStorage.setItem(CRASHED_FLAG_KEY, 'true'); } catch (_) { /* best effort */ }
+    }
+    throw error;
+  }
+}
+
 export function installShutdownHandler() {
   try {
     if (_shutdownSub) return _shutdownSub;
@@ -776,10 +791,8 @@ export function isKnownOffline() {
 /**
  * One-call setup that wires the whole observability layer.
  *
- *   - Detects whether the previous session crashed
+ *   - Records an uncleared session marker for diagnostics only
  *   - Installs the AppState shutdown handler
- *   - Returns the result so the caller can show a calm "we crashed
- *     last time and the report's already on its way" banner
  *
  * Call once from App.js after applyAccessibility but before the
  * navigator mounts.
@@ -794,15 +807,8 @@ export async function bootObservability() {
   const unsubAppState = instrumentAppState();
   const unsubNetInfo = instrumentNetInfo();
   if (wasCrashed) {
-    // Fire a one-off Sentry event so the previous session's crash
-    // surfaces in the dashboard even when the JS error handler
-    // didn't get a chance to fire (e.g. native crash, OOM kill,
-    // hard reboot).
-    const meta = await getLastCrashMeta();
-    track.event('app.session.priorCrash', {
-      previousSessionId: meta?.sessionId ?? null,
-      previousCrashAt: meta?.ts ?? null,
-    });
+    // This marker alone cannot identify a crash. Never attach stale crash metadata.
+    track.event('app.session.uncleanExit');
   }
   // Mark this session in Sentry tags so dashboard filters work.
   try {

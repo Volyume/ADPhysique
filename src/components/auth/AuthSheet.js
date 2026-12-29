@@ -237,7 +237,11 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
       const fn = emailMode === 'signup' ? signUpWithEmail : signInWithEmail;
       const { data, error } = await fn(e, password);
       if (error) {
-        if (isBadCredentials(error)) {
+        const msg = authErrorMessage(error);
+        if (emailMode === 'signup' && msg === AUTH_COPY.duplicate && !(error.status >= 500)) {
+          // VOLYUME-3X: a known account is an expected sign-up response.
+          logInfo('LoginScreen.email.providerError', 'duplicate signup', { mode: emailMode });
+        } else if (isBadCredentials(error)) {
           logInfo('LoginScreen.email.providerError', 'invalid login credentials', { mode: emailMode });
         } else if (isUnconfirmedEmail(error)) {
           // Sentry VOLYUME-2Z (regrouped): the person has not clicked their
@@ -260,7 +264,6 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
         // common Supabase auth errors; anything else gets the safe fallback.
         // The mapping moved to lib/authErrorCopy so the network case (E-5)
         // and the duplicate case (E-2) read the same everywhere.
-        const msg = authErrorMessage(error);
         if (msg === AUTH_COPY.duplicate) {
           // The account exists: this is guidance to act on, not a blip, so it
           // stays on screen beside the form it applies to.

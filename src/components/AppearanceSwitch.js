@@ -34,7 +34,9 @@ async function applyAppearance(value, returnToSettings) {
     // eslint-disable-next-line global-require
     await require('../lib/restSound').unloadRestBeeps();
     // eslint-disable-next-line global-require
-    await require('expo-updates').reloadAsync();
+    const { runPlannedReload } = require('../lib/observability');
+    // eslint-disable-next-line global-require
+    await runPlannedReload(() => require('expo-updates').reloadAsync());
   } catch (e) {
     // A build that cannot reload (a development build, or the call failing) says so, never silently.
     logError('AppearanceSwitch.apply', e);

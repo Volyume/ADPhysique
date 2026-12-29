@@ -160,6 +160,23 @@ describe('the sequence behind the report', () => {
     expect(flag()).toBe('true');
   });
 
+  test('a foreground appearance reload starts clean and re-arms the marker', async () => {
+    const session = freshLaunch('active');
+    await session.bootObservability();
+    await session.runPlannedReload(async () => {});
+    expect(flag()).toBe('false');
+    const next = freshLaunch('active');
+    expect((await next.bootObservability()).wasCrashed).toBe(false);
+    expect(flag()).toBe('true');
+  });
+
+  test('a failed reload restores the active marker and propagates the failure', async () => {
+    const session = freshLaunch('active');
+    await session.bootObservability();
+    await expect(session.runPlannedReload(async () => { throw new Error('reload failed'); })).rejects.toThrow('reload failed');
+    expect(flag()).toBe('true');
+  });
+
   test('bootObservability reports what detectCrashedLastSession found', async () => {
     seed('false');
     const obs = freshLaunch('background');

@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler';
 import 'react-native-url-polyfill/auto';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import * as Font from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
@@ -429,51 +429,6 @@ const eb = StyleSheet.create({
   btnSecondaryText: { color: '#E0E0E0', fontWeight: '600', fontSize: 15 },
 });
 
-// Small inner component that fires the "crash recovered" toast +
-// (optionally) opens the feedback sheet primed with the crash
-// trigger so the user can tell us what they were doing right before
-// the previous session died. Mounted inside ToastProvider +
-// FeedbackProvider so it can use both hooks. Fires once per launch.
-function CrashRecoveryToast({ priorCrash }) {
-  // eslint-disable-next-line global-require
-  const { useToast } = require('./src/components/Toast');
-  // eslint-disable-next-line global-require
-  const { useFeedback } = require('./src/components/FeedbackSheet');
-  const toast = useToast();
-  const feedback = useFeedback();
-  const firedRef = useRef(false);
-
-  useEffect(() => {
-    if (!priorCrash || firedRef.current) return;
-    firedRef.current = true;
-    // Wait a beat after launch so the toast doesn't compete with the
-    // splash → home transition. 1.6s lands it clearly inside Home.
-    const t = setTimeout(() => {
-      try {
-        toast?.show?.(
-          'Volyume crashed last session. Report sent.',
-          {
-            variant: 'info',
-            duration: 7000,
-            // Action button on the toast — taps open the feedback
-            // sheet pre-filled with the crash_recovery trigger so the
-            // user can add what they were doing in one sentence. The
-            // sheet auto-attaches the crash metadata from the
-            // observability layer.
-            action: {
-              label: 'Add details',
-              onPress: () => feedback?.open?.({ trigger: 'crash_recovery' }),
-            },
-          },
-        );
-      } catch (_) { /* tolerate */ }
-    }, 1600);
-    return () => clearTimeout(t);
-  }, [priorCrash, toast, feedback]);
-
-  return null;
-}
-
 // True when an OTA check/fetch failed only because the device has no network.
 function isOfflineError(e) {
   const msg = String((e && e.message) || e || '').toLowerCase();
@@ -521,8 +476,6 @@ export default function App() {
   // (The daily-steps launch prompt was removed with the Health Connect / Apple
   // Health integration, founder 2026-06-30.)
 
-  const [priorCrash, setPriorCrash] = useState(false);
-
   // Mutate the theme exports from saved a11y prefs BEFORE the navigator (and
   // therefore every screen's StyleSheet.create) is required. Without this
   // gate, the user toggles Higher Contrast in Settings, restarts, and sees
@@ -554,16 +507,12 @@ export default function App() {
     return () => clearTimeout(failsafe);
   }, [themeReady]);
 
-  // Boot the observability layer — session id, build identity, crash
-  // detection, shutdown handler. Returns the prior-crash flag so we
-  // can surface a calm "we crashed last session, report's already
-  // away" indicator without the user having to do anything.
+  // A missing shutdown marker can also mean an OS kill or force-quit.
+  // Keep it diagnostic only. It cannot confirm a crash or report delivery.
   useEffect(() => {
     // eslint-disable-next-line global-require
     const { bootObservability } = require('./src/lib/observability');
-    bootObservability()
-      .then(({ wasCrashed }) => setPriorCrash(!!wasCrashed))
-      .catch(() => {});
+    bootObservability().catch(() => {});
   }, []);
 
   // Hydrate accessibility prefs into the store too so SettingsScreen's
@@ -1187,7 +1136,6 @@ export default function App() {
               <BottomSheetModalProvider>
               <FeedbackProvider>
                 <RootNavigator />
-                <CrashRecoveryToast priorCrash={priorCrash} />
                 <AppAlertHost />
                 <CoachWordsNotice />
               </FeedbackProvider>
