@@ -28,10 +28,10 @@ const HURT = new RegExp(`\\b(?:my|this|the|a|left|right|bad) (?:(?:left|right|ba
  * 'body_weight' or 'food'. A person's question is refused for two things more: a word of the app's medical wording list
  * ('injury' beside a part of the body or a named condition, else 'health_word', which has no GP line), and 'language', another script or five words or more with no common English or training word in them.
  */
-function screenTopic(text, { question = false } = {}) {
+function screenTopic(text, { question = false, weekly = false } = {}) {
   const plain = plainText(text);
   const about = plain.replace(COACH_LOADS, ' ');
-  const hit = TOPICS.find(([, patterns]) => patterns.some((re) => re.test(about)));
+  const hit = TOPICS.find(([topic, patterns]) => !(weekly && topic === 'food') && patterns.some((re) => re.test(about)));
   if (hit) return hit[0];
   if (!question) return null;
   const hurt = HURT.test(plain);

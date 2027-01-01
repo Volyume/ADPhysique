@@ -144,3 +144,37 @@ test('question eligibility, ambiguity, account isolation, limited disclosure and
    const response=closed.answer({ids:[id]});assert.doesNotMatch(response.text,/\d/);assert.deepEqual(response.details,[]);
  }
 });
+test('edited diary preserves original counts, expired choices and missed weeks stay distinct',()=>{
+ const o=fixture(),prev=fixture({weeks:2,protein:174});
+ const e=o.reviewEvidence;
+ e.original={...e.current,food:{...e.current.food,full:{daysLogged:4}}};
+ const v=view(o,{history:[prev,prev]});
+ assert.match(words(v,'How many days counted?'),/original review only 4/);
+ assert.doesNotMatch(words(v,'Protein last week?'),/174/);
+ assert.match(words(v,'Protein last time?'),/174/);
+ assert.doesNotMatch(words(v,'Was my protein better than last week?'),/174/);
+ assert.equal(view({...o,edPatternFired:true}),null);
+ assert.equal(view({...o,safetyHold:true}),null);
+ assert.equal(view({...o,weekStart:prev.weekStart}),null);
+});
+test('no prior target substitution, date drift, invented records or duplicate opening',()=>{
+ const o=fixture({records:['Only one'],split:true,intake:[2600,2600,2600,2600,2475,2475,2475]});
+ const v=view(o);
+ assert.ok(!v.suggestions.some(s=>s.ids.includes('records')));
+ assert.equal(view(o,{visible:[v.opening.text]}).opening,null);
+ assert.equal(shift('2026-03-29',1),'2026-03-30');
+ assert.equal(shift('2026-10-25',1),'2026-10-26');
+ assert.equal(allocations(muscles,[{muscle:'other',plannedSets:99}]),null);
+ const wrong=view(o,{history:[fixture({weeks:1})]});
+ assert.match(words(wrong,'What are the last four check-ins for protein?'),/can’t verify/);
+});
+test('period change, live target supersession, and local answers do not mutate a plan',()=>{
+ const o=fixture({patch:cut});
+ const before=JSON.stringify(o);
+ const v=view(o,{offered:['training','calories'],preview,sets:{allocation}});
+ assert.match(words(v,'What if I only accept the calories?'),/2475.*separate/);
+ assert.match(words(v,'What if I keep the calorie target?'),/2600/);
+ assert.equal(JSON.stringify(o),before);
+ assert.match(words(view(o,{preview:{kind:'floor_hold'}}),'Why lower calories?'),/blocked/);
+ assert.ok(!view(o,{preview:{kind:'floor_hold'}}).suggestions.some(q=>q.ids.includes('targets')));
+});

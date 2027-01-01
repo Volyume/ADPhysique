@@ -39,6 +39,7 @@ import { recoveryLinkLine } from '../lib/bestCoach/sixCheckins';
 import { isCompletedCoachDecision } from '../lib/coachDecision';
 import {reviewing} from '../lib/review/flags';
 import {allocations, snapshot, targets as reviewTargets} from '../lib/review/evidence';
+import WeeklyReviewQuestions from '../components/WeeklyReviewQuestions';
 import CoachWords from '../components/CoachWords';
 import useCoachText from '../hooks/useCoachText';
 import { COACH_CHANGE_ENABLED, COACH_REVIEW_ENABLED } from '../lib/askCoach/config';
@@ -1177,6 +1178,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // misleading "building your baseline" screen. reloadKey re-runs the effect.
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [questionHistory, setQuestionHistory] = useState([]);
   const [coachHistory, setCoachHistory] = useState([]);
   // Best coach 2.11 / 2.6: the check-in day and the two facts the review's one celebration line reads.
   const [checkinDayIndex, setCheckinDayIndex] = useState(null);
@@ -2370,6 +2372,10 @@ export default function CoachOutputScreen({ navigation, route }) {
       // them. Best-effort - a read failure yields no records, which leaves
       // the engine's pre-Campaign-18 behaviour exactly as it was.
       const coachOutputHistory = await getCoachOutputHistory(user.id, 8).catch(() => []);
+      if (reviewing) {
+        const earlier = viewingCurrentWeek ? coachOutputHistory : await getCoachOutputHistory(user.id,52).catch(()=>[]);
+        setQuestionHistory(earlier.filter(row=>row.weekStart<weekStart).slice(0,4));
+      }
       // Best coach 2.1: the last two weekly rates, so calories are judged on three weeks. An early repeat check-in
       // is stepped over by the same rule every other week counter uses.
       const trailingRates = priorWeekRates(coachOutputHistory.filter((o) => reviewSince(o, readFrom)), {
@@ -2888,6 +2894,7 @@ export default function CoachOutputScreen({ navigation, route }) {
       const persistedResult = withCarriedCounters(pass1);
       if (reviewing && weekWasCheckedIn && viewingCurrentWeek && !showLive) {
         persistedResult.weekStart = weekStart;
+        persistedResult.reviewManualVolume = manualVolumeMuscles.length>0;
         persistedResult.reviewEvidence = snapshot({userId:user.id, weekStart, at:analysisNowMs,
           checkin, stats:sessionStats, intake, nutrition, answer:coachAnswer(intake), records,
           result:persistedResult, previous:storedThisWeek});
@@ -3266,7 +3273,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // The coach's own words (25 Dec 2026), each asked for once. Closed states are read again inside; every card below is
   // as it was, with or without them.
   const coachTextReady = !loading && !!output?.hasEnoughData && !safety.suppressed && !calmMode;
-  const coachReview = useCoachText(COACH_REVIEW_ENABLED && coachTextReady, {
+  const coachReview = useCoachText(!reviewing && COACH_REVIEW_ENABLED && coachTextReady, {
     kind: 'review',
     userId: user?.id,
     units,
@@ -3274,7 +3281,7 @@ export default function CoachOutputScreen({ navigation, route }) {
     load: () => reviewFacts({ userId: user.id, output, profile: userProfile }),
   }, { ready: !loading, waits: true });
   const changeKind = ['deload', 'training'].find((k) => output && isApplied(output, k));
-  const coachChange = useCoachText(COACH_CHANGE_ENABLED && coachTextReady && !!changeKind, {
+  const coachChange = useCoachText(!reviewing && COACH_CHANGE_ENABLED && coachTextReady && !!changeKind, {
     kind: 'change',
     userId: user?.id,
     units,
@@ -3362,6 +3369,10 @@ export default function CoachOutputScreen({ navigation, route }) {
             }) : null}
             onClose={handleClose}
           />
+          {reviewing && output && !figuresWithheld && !weightReadOff && !safety.suppressed && !deficitHeld && !calmMode ? (
+            <WeeklyReviewQuestions owner={user?.id} output={output} history={questionHistory}
+              hidden={hideNumbers} energyUnit={energyUnit} live={currentTargets}/>
+          ) : null}
         </Page>
       </SafeAreaView>
     );
@@ -4028,6 +4039,16 @@ export default function CoachOutputScreen({ navigation, route }) {
           >
             {secondaryEls.map((el, i) => <View key={i}>{el}</View>)}
           </CollapsibleSection>
+        ) : null}
+
+        {reviewing && !figuresWithheld && !weightFiguresWithheld && !safety.suppressed && !deficitHeld && !goalHeld && !calmMode ? (
+          <WeeklyReviewQuestions owner={user?.id} output={output} history={questionHistory}
+            offered={thisWeeksDecision ? offeredKeys : []} preview={thisWeeksDecision ? caloriePreview : null}
+            sets={thisWeeksDecision ? setsPreview : null} live={currentTargets}
+            hidden={hideNumbers} energyUnit={energyUnit} scheduled={thisWeeksDecision && nextWeekIsDeload}
+            navigation={navigation}
+            outcome={lastOutcome && !(output.reviewManualVolume && lastIntervention?.kind==='volume_start') ? lastOutcomeLine : null} assessment={lastOutcome} intervention={lastIntervention}
+            visible={[openingLine, whyThisWeek, lastOutcomeLine, ...shownWeekRows.map(row=>row.detail)]}/>
         ) : null}
 
         {/* Food-level receipt: when the calorie change edited an active meal

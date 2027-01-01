@@ -43,6 +43,7 @@ import useReloadOnPull from '../hooks/useReloadOnPull';
 import useCoachingPause, { useResumeCoaching } from '../hooks/useCoachingPause';
 import CoachingPausedCard from '../components/CoachingPausedCard';
 import { NavRow, NavGroup } from '../components/NavRow';
+import {reviewFlags} from '../lib/review/flags';
 import AskCoachSheet from '../components/AskCoachSheet';
 import useAskCoachOpen from '../hooks/useAskCoachOpen';
 import { ASK_COACH_TITLE, COACH_ROW_SUB, COACH_ROW_SUB_EARLIER } from '../lib/askCoach/copy';
@@ -485,6 +486,8 @@ export default function YouScreen({ navigation }) {
 
   // "Ask your coach": only with a decision to ask about, never one the safety system has spoken on (no verdict), and only
   // once the sheet's own check has passed for this person.
+  const askReview = (reviewFlags.typed || reviewFlags.suggestions) && !suppressed && !deficitHeld &&
+    !!user?.id && latestDecision?.reviewEvidence?.owner === user.id;
   const askable = !!user?.id && !suppressed && !deficitHeld && trainingVerdict(latestDecision) !== null;
   const { open: canAskCoach, prepared: askCoachFacts } = useAskCoachOpen(
     navigation, askable ? { surface: 'coach', userId: user.id, decision: drawn(latestDecision) } : null,
@@ -506,11 +509,11 @@ export default function YouScreen({ navigation }) {
           onPress={() => navigation.navigate('CoachHeldHistory')}
         />
       ) : null}
-      {canAskCoach ? (
+      {(askReview || canAskCoach) ? (
         <NavRow
           label={ASK_COACH_TITLE}
           sub={thisWeekDecision ? COACH_ROW_SUB : COACH_ROW_SUB_EARLIER}
-          onPress={() => setAskCoachVisible(true)}
+          onPress={() => askReview ? navigation.navigate('CoachOutput', { weekStart: reviewWeek }) : setAskCoachVisible(true)}
           testID="coach-ask-coach"
         />
       ) : null}

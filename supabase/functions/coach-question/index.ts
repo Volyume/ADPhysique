@@ -66,6 +66,7 @@
 // carries `reason` (service_<status>, service_timeout, service_unreached or service_failed); an answer carries `ms`, the time since the
 // request arrived, and `tokens` for the write and judge calls when the adapter reports them. Never any words or prompt.
 
+import { weeklyQuestion, weeklyPlan, weeklyRules } from './weekly.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.4'
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { readBoundedJson } from '../_shared/boundedJson.ts'
@@ -371,13 +372,14 @@ serve(async (req) => {
 
     // 2. Body and shape. Too large, not JSON and the wrong shape all read the same to the app.
     const body = await before(claimBy, readBoundedJson<unknown>(req, MAX_BODY_BYTES).catch(() => null))
-    const asked = readQuestion(body)
+    const weekly = Deno.env.get('COACH_WEEKLY_INTERPRET') === '1' ? weeklyQuestion(body, WIRE_VERSION) : null
+    const asked = weekly ?? readQuestion(body)
     if (!asked) return done('bad_request', 400, { error: 'bad_request' })
 
     // 3. Topic screen, over the question (which must also be in English) and every fact. Any topic it names is refused, and
     // so is an email address, a phone number or a link: none of them may reach the service.
     const factTexts = asked.facts.flatMap((f) => [f.label, f.value])
-    if ((!asked.kind && screenTopic(asked.question, { question: true }) !== null) || factTexts.some((t) => screenTopic(t) !== null)
+    if ((!asked.kind && screenTopic(asked.question, { question: true, weekly: !!weekly }) !== null) || factTexts.some((t) => screenTopic(t) !== null)
       || [asked.question, ...factTexts].some(holdsContact)) {
       return done('refused_topic', 400, { error: 'refused_topic' })
     }
@@ -429,9 +431,9 @@ serve(async (req) => {
     const { tokens } = counts
     let words: string
     try {
-      const system = asked.kind ? textRules(asked.kind, asked.voice) : answerRules(asked.voice)
+      const system = weekly ? weeklyRules : asked.kind ? textRules(asked.kind, asked.voice) : answerRules(asked.voice)
       words = await within(Math.max(0, answerBy - JUDGE_MIN_MS - Date.now()), word, {
-        system, user: buildUserMessage(asked), model: writer, onUsage: (u) => { tokens.write = u },
+        system, user: weekly ? JSON.stringify({question:weekly.question}) : buildUserMessage(asked), model: writer, onUsage: (u) => { tokens.write = u },
       })
     } catch (e) {
       counts.outcome = 'service_failed'
@@ -444,6 +446,12 @@ serve(async (req) => {
     if (!words.trim()) return fallback(claim.remaining, 'empty')
     if (words === REFUSED) return fallback(claim.remaining, 'model_refused')
 
+    if (weekly) {
+      const plan = weeklyPlan(words)
+      if (!plan) return fallback(claim.remaining, 'unreadable')
+      counts.outcome = 'shown'
+      return done('answered', 200, { v: WIRE_VERSION, plan, remaining: claim.remaining })
+    }
     // 8. The words are checked before they leave; the app checks them again.
     const { facts } = asked
     const ids = facts.map((f) => f.id)

@@ -44,9 +44,12 @@ export function interpret(text,context={}) {
     /two weeks ago|2 weeks ago/.test(t)?2:/last week|last time|previous/.test(t)&&!compare?1:0;
   return {ids:[...new Set(ids)],count,offset,compare,calendar:/week/.test(t),text:t};
 }
-const valid=(row,owner)=>row?.reviewEvidence?.version===1 && row.reviewEvidence.owner===owner &&
+const valid=(row,owner)=>!row?.rapidWeightLossFlag && !row?.rapidLossCorrectionApplied &&
+  !row?.edPatternFired && !row?.safetyHold &&
+  !row?.heldDecisions?.some(h=>['ed_pattern_lockout','ed_pattern_cleared','rapid_loss_corrected'].includes(h.type)) &&
+  row?.reviewEvidence?.version===1 && row.reviewEvidence.owner===owner &&
   row.reviewEvidence.weekStart===row.weekStart && !!row.reviewEvidence.current;
-const line=(s)=>s && !/\d|weight|\blift|\bload\b/i.test(s)?s:'';
+const line=(s)=>typeof s==='string' && !/\d|\blift|\bload\b|weights|heavier/i.test(s)?s:'';
 const dated=(stamp)=>Number.isFinite(stamp)?' on '+day(stamp):'';
 const sum=(rows,key)=>rows.reduce((total,r)=>total+r[key],0);
 const round=n=>Math.round(n*1000)/1000;
@@ -89,7 +92,7 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
       if(!f)return null;
       const key=measures[id], fmt=id==='food'?energy:n=>round(n)+' g';
       const days=f.days.filter(d=>(id!=='food'||d.full)&&Number.isFinite(d[key]));
-      if(!days.length)return null;
+      if(!days.length)return result('I can’t verify '+id+' intake for this period. Missing entries are not zero.',[f.fullStart+' to '+f.fullEnd]);
       const parts=periods(f,key), average=sum(days,key)/days.length;
       const exact=parts.length&&parts.every(p=>p.total===p.target*p.count);
       const coverage=id==='food'?'full':'recorded';
@@ -153,6 +156,7 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
     }
     if(id==='records') {
       if(!Number.isInteger(r.prsThisWeek))return null;
+      if(!r.prsThisWeek)return result('No personal bests were recorded for this week.');
       return result('Personal bests • '+r.prsThisWeek+'. '+(a.records?.length===r.prsThisWeek?a.records.join(', '):'The saved count doesn’t identify them.'));
     }
     if(id==='sets') {
@@ -177,6 +181,9 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
     if(id==='trend'&&[a.rate,a.goal].every(Number.isFinite))return result('The coach used '+round(a.rate)+'% per week against your goal of '+round(a.goal)+'%. The gap was '+round(Math.abs(a.goal-a.rate))+' percentage points.');
     if(id==='result'&&q.text?.includes('protein')&&!i)return result('Your intake can be compared with the target. These figures cannot show whether protein caused a change in recovery.');
     if(id==='result'&&!i&&outcome&&assessment&&intervention) {
+      if(intervention.weekStart>output.weekStart || intervention.appliedAt>a.at)return null;
+      if(assessment.outcome==='confounded')return result('The coach couldn’t isolate the effect of the original change. '+outcome);
+      if(assessment.because==='still_within_observation_window')return result('It is too soon to judge this change. '+outcome);
       let extra='';
       if(intervention.kind==='calorie_target'){
         const then=rows.find(row=>row.weekStart===intervention.weekStart)?.reviewEvidence;
@@ -222,7 +229,7 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
       if(id) {
         const key=measures[id];
         const pair=[start,start+1].map(i=>rows[i].reviewEvidence.current.food);
-        const clean=pair.every(f=>f?.days?.length===7&&f.days.every(d=>(id!=='food'||d.full)&&Number.isFinite(d[key])));
+        const clean=(!q.calendar||[start,start+1].every(i=>day(rows[i].weekStart)===shift(day(output.weekStart),-7*i)))&&pair.every(f=>f?.days?.length===7&&f.days.every(d=>(id!=='food'||d.full)&&Number.isFinite(d[key])));
         if(clean&&shift(pair[1].fullEnd,1)===pair[0].fullStart) {
           const diff=round((sum(pair[0].days,key)-sum(pair[1].days,key))/7);
           claims.unshift({text:diff?'Your daily average was '+(id==='food'?energy(Math.abs(diff)):Math.abs(diff)+' g')+(diff>0?' higher.':' lower.'):'Your daily average was the same.',details:[]});
@@ -265,7 +272,8 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
         ', so comparing the whole week against it would be misleading.'+
         (parts.every(p=>p.total===p.target*p.count)?' You met the average in each period.':'');
     }
-    else if(mismatch&&output.ffmFloorHeld&&output.reviewReasons?.calorieHold==='intake'&&Number.isFinite(f.full.avgKcal))opening='The full-day average was '+energy(f.full.avgKcal)+'. The coach also checked all '+f.daysLogged+' logged days before allowing a reduction. '+read('calories',0).text;
+    else if(mismatch&&output.ffmFloorHeld&&output.reviewReasons?.calorieHold==='intake'&&Number.isFinite(f.full.avgKcal))opening='The full-day average was '+energy(f.full.avgKcal)+'. The coach also checked all '+f.daysLogged+' logged days before deciding. '+read('calories',0).text;
+    else if(reason&&!scheduled&&a.energyScore&&a.sorenessScore)opening='You reported energy of '+a.energyScore+' out of 5 and soreness of '+a.sorenessScore+' out of 5. '+output.whyThisWeek;
     else if(mixed)opening=read('status',0).text+'. '+(line(a.calorieNote)||'')+' '+(line(a.trainingNote)||'');
     else if(held && f?.full.daysLogged>0 && f.full.daysLogged<4)opening='The '+f.full.daysLogged+' full days averaged '+energy(f.full.avgKcal)+'. The coach could not use that alone to judge the week.';
     else if(offered.includes('training')&&output.volumeSignal===0&&sets?.before!==sets?.after)opening='Next week already has '+sets.before+' sets scheduled. Accepting the pause would leave '+sets.after+'.';
@@ -279,10 +287,14 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
       const cap=parts.find(p=>p.after>p.before&&p.after===p.limit);
       opening='The plan went from '+sum(parts,'before')+' to '+sum(parts,'after')+' sets across these areas. '+cap.muscle+' reached its weekly limit of '+cap.limit+'.';
     }
-    if(opening&&visible.some(t=>typeof t==='string'&&t.includes(opening)))opening=null;
+    if(opening) {
+      const clean=t=>String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+      const shown=clean(visible.join(' '));
+      if(shown.includes(clean(opening))||opening.split(/[.!?] +/).every(part=>shown.includes(clean(part))))opening=null;
+    }
   }
   if(opening) {
-    const key=split?'food':(held||mismatch&&output.ffmFloorHeld)?'coverage':mixed?'status':offered.includes('calories')?'calories':'sets';
+    const key=split?'food':reason?'recovery':(held||mismatch&&output.ffmFloorHeld)?'coverage':mixed?'status':offered.includes('calories')?'calories':'sets';
     opening={text:opening,details:read(key,0)?.details||[]};
     const repeated=suggestions.findIndex(q=>q.ids.length===1&&q.ids[0]===key);
     if(repeated>=0&&!split&&read(key,0)?.text===opening.text)suggestions.splice(repeated,1);
