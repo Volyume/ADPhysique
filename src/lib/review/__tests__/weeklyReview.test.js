@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict';
+import {runWeeklyCoach} from '../../weeklyCoach';
+import {computeCalorieTargets,computeVolumeApply,markApplied,markDeclined} from '../../coachApply';
+import {coachFoodAnswer,fullDaysOf} from '../../food/fullDays';
+import {allocations,snapshot,shift,day} from '../evidence.js';
+import {buildReview,interpret} from '../answers.js';
+const nowMs=Date.parse("2026-12-27T12:00:00Z");
+const make=(d=0)=>Array.from({length:28},(_,i)=>({weightKg:90+(i-27)*d,loggedAt:nowMs-(27-i)*86400000-3600000}));
+const base={nowMs,checkin:{energyScore:4,sorenessScore:1,stressScore:2,sleepHours:8,calsAdherence:"hit",trainingPerformance:"hit"},currentCalTarget:2600,currentProteinG:180,currentFatG:80,currentCarbsG:290,sex:'male',ageYears:34,bodyweightKg:90,heightCm:180,goalPhase:'maint',weeksInPhase:5,priorWeekRates:[0,0],morningWeights:make(),sessionsPlanned:4,sessionsCompleted:4,prsThisWeek:2,recentIntakeAvgKcal:2600,recentIntakeDaysLogged:7,fullDayIntakeAvgKcal:2600,fullDaysLogged:7,lastCheckinAt:nowMs,stepsEnabled:false,calmMode:false,scoffPositive:false};
+const run=(patch={},c={})=>runWeeklyCoach({...base,...patch,checkin:{...base.checkin,...c}});
+const owner='fixture', cut={goalPhase:'mild_cut',consecutiveOffTargetWeeks:3,lastOffTargetDirection:1};
+const nutrition={targetKcal:2600,proteinG:180,carbsG:290,fatG:80};
+const proposed=computeCalorieTargets(nutrition,-125,'male',90).targets;
+const preview={newKcal:proposed.targetKcal,macros:proposed};
+const muscles=[{muscle:'back',planned_sets:12,mrv:16},{muscle:'chest',planned_sets:10,mrv:11},{muscle:'quads',planned_sets:8,mrv:16}];
+const allocation=allocations(muscles,computeVolumeApply(muscles,2,['quads']),['quads']);
+function fixture({weeks=0,patch={},check={},protein=181,intake=[2600,2600,2600,2600,2600,2600,2600],split=false,records=[],stats={}}={}) {
+  const at=nowMs-weeks*7*86400000;
+  const weekStart=Date.parse(shift(day(at),-6)+'T00:00:00');
+  const fullStart=day(weekStart), fullEnd=day(at);
+  const rows=intake.map((kcal_total,i)=>({kcal_total,entry_date:shift(fullStart,i),meals_logged:1}));
+  const full=fullDaysOf(rows,{targetKcal:2600,todayKey:shift(fullEnd,1)});
+  const totals=list=>({daysLogged:list.length,avgKcal:list.length?Math.round(list.reduce((n,r)=>n+r.kcal_total,0)/list.length):null});
+  const diary={...totals(rows),full:totals(full),reviewWindow:{fullStart,fullEnd,start:fullStart,end:fullEnd,
+    days:Array.from({length:7},(_,i)=>({date:shift(fullStart,i),full:full.includes(rows[i]),targetKcal:intake[i],
+      proteinG:protein,target:split&&i>=4?proposed:nutrition}))}};
+  const checkin={...base.checkin,...check};
+  const result={...run({...patch,fullDaysLogged:full.length,fullDayIntakeAvgKcal:diary.full.avgKcal,
+    recentIntakeDaysLogged:rows.length,recentIntakeAvgKcal:diary.avgKcal},check),weekStart};
+  result.reviewEvidence=snapshot({userId:owner,weekStart,at,checkin,stats:{finished:4,finishedWorkouts:4,completed:4,planned:4,plannedIsEstimate:false,...stats},
+    intake:diary,nutrition,answer:coachFoodAnswer(checkin.calsAdherence,diary,2600),records,result});
+  return result;
+}
+const view=(output,opts={})=>buildReview({output,owner,...opts});
+const answer=(model,question,context)=>model.answer(interpret(question,context));
+const words=(model,question)=>answer(model,question).text;
+test('01 dated target periods and fully supported follow-ups',()=>{
+ const output=fixture({split:true,intake:[2600,2600,2600,2600,2475,2475,2475]});
+ const v=view(output,{history:[fixture({weeks:1,protein:174}),fixture({weeks:2,protein:177})]});
+ assert.match(v.opening.text,/2546/);
+ assert.match(words(v,'How did I eat on target?'),/10400.*7425/);
+ assert.match(v.opening.details.join(' '),/17825.*17825/);
+ const q=answer(v,'Was my protein better than last week?');
+ assert.match(q.text,/7 g higher/);
+ assert.match(answer(v,'And the week before?',q.context).text,/177 g/);
+ output.reviewEvidence.current.food.days[0].target=null;
+ assert.equal(view(output).opening,null);
+});
+test('02 actual engine distinguishes the safety check from full days',()=>{
+ const input={patch:cut,intake:[2600,2600,2600,2600,400,400]};
+ const out=fixture(input);
+ assert.equal(out.ffmFloorHeld,true);
+ const text=words(view(out),'I logged six days. Why did you only count four and did that affect my calories?');
+ for(const x of ['6 days','4 full','2600','1867','2106','blocked'])assert.ok(text.includes(x),text);
+ assert.equal(fixture({...input,intake:[2600,2600,2600,2600,1500,1500]}).ffmFloorHeld,false);
+});
+test('03 Apply preview, accepted, declined, reversed and replaced',()=>{
+ const o=fixture({patch:cut});
+ assert.equal(o.adjustments.calories.change,-125);
+ const v=view(o,{offered:['calories'],preview});
+ assert.match(words(v,'Would my protein change?'),/180 g.*268 g.*76 g/);
+ assert.match(words(v,'Why fewer calories?'),/2475.*waiting/);
+ const saved=markApplied(o,'calories',{newKcal:2475,after:proposed,before:nutrition});
+ assert.match(words(view(saved,{live:{targetKcal:2500}}),'Why fewer calories?'),/accepted 2475.*2500/);
+ assert.match(words(view(markDeclined(o,'calories')),'Why fewer calories?'),/kept/);
+ assert.match(words(view({...o,reviewUndo:{calories:{at:nowMs}}}),'Why fewer calories?'),/reversed/);
+});
+test('04 high stress and low recovery cannot collapse to one reason',()=>{
+ const stress=view(fixture({check:{stressScore:4}}));
+ const sore=view(fixture({check:{sorenessScore:4}}));
+ assert.match(words(stress,'Why no more sets?'),/stress.*4/);
+ assert.match(words(sore,'Why no more sets?'),/recovery/);
+ assert.doesNotMatch(words(sore,'Why no more sets?'),/stress/);
+ assert.ok(!stress.suggestions.some(q=>q.ids.includes('records')));
+ assert.match(words(stress,'Which records?'),/doesn’t identify/);
+});
+test('05 suggested and scheduled recovery use different evidence',()=>{
+ const out=fixture({patch:{consecutivePoorRecoveryWeeks:2},check:{energyScore:2,sorenessScore:4}});
+ assert.match(words(view(out),'Why recovery?'),/2 check-ins/);
+ assert.match(words(view(fixture(),{scheduled:true}),'Why recovery?'),/already included/);
+});
+test('06 actual capped allocations, protected areas and decline',()=>{
+ const o=fixture();
+ const v=view(markApplied(o,'training',{allocation}));
+ assert.match(words(v,'What happened to chest?'),/30 → 33.*chest 10 → 11.*limit.*quads 8 → 8.*held/);
+ assert.match(words(view(markDeclined(o,'training')),'What happened to sets?'),/kept/);
+});
+test('07 pause vs no extra offer',()=>{
+ const o=fixture({check:{stressScore:4}});
+ assert.match(view(o,{offered:['training'],sets:{before:42,after:40}}).opening.text,/42.*40/);
+ assert.doesNotMatch(words(view(o),'Why no sets?'),/optional/);
+});
+test('08 comparable outcomes use the original goal and preserve uncertainty',()=>{
+ const o=fixture({patch:cut}), then=fixture({weeks:2,patch:cut});
+ o.reviewEvidence.current.rate=-0.30;
+ const v=view(o,{history:[then],outcome:'Closer to goal.',assessment:{outcome:'improved'},intervention:{kind:'calorie_target',weekStart:then.weekStart}});
+ assert.match(words(v,'Did the change help?'),/0.375.*0.075.*cannot prove/);
+});
+test('09 mixed outcome and missing recovery',()=>{
+ const o=fixture(),opts={outcome:'Unchanged.',assessment:{outcome:'unchanged'},intervention:{kind:'volume_start'}};
+ o.context.recovery.systemic.signal='poor';
+ assert.match(words(view(o,opts),'Did that help?'),/Unchanged.*good.*poor/);
+ o.context.recovery.systemic.signal='unknown';
+ assert.doesNotMatch(words(view(o,opts),'Did that help?'),/Unchanged/);
+});
+test('10 two days with and without a usable check-in answer',()=>{
+ const input={patch:cut,intake:[2600,2600]};
+ const o=fixture({...input,check:{calsAdherence:'untracked'}});
+ assert.match(words(view(o),'Why no calorie change?'),/couldn’t verify/);
+ assert.equal(fixture(input).adjustments.calories.change,-125);
+});
+test('11 first check-in stays quiet and permits direct questions',()=>{
+ const v=view(fixture({patch:{weeksInPhase:1}}));
+ assert.equal(v.opening,null);assert.equal(v.suggestions.length,0);
+ assert.match(words(v,'My sessions?'),/4 of 4/);
+ assert.match(words(v,'Last week protein?'),/can’t verify/);
+});
+test('12 routine hold, missing macro, extras and estimates',()=>{
+ const v=view(fixture({protein:null}));
+ assert.equal(v.opening,null);assert.equal(v.suggestions.length,0);
+ assert.match(words(v,'What was my protein?'),/can’t verify/);
+ const extra=view(fixture({stats:{finishedWorkouts:5,completed:5}}));
+ assert.match(words(extra,'How many sessions?'),/4 of 4.*1 extra/);
+ assert.doesNotMatch(words(view(fixture({stats:{plannedIsEstimate:true}})),'How many sessions?'),/of 4/);
+});
+test('13 two independent offers and one accepted',()=>{
+ const o=fixture({patch:cut,check:{energyScore:3,sorenessScore:2}});
+ assert.ok(o.volumeSignal>0 && o.adjustments.calories.change<0);
+ const v=view(markApplied(o,'calories',{newKcal:2475}),{offered:['training'],sets:{allocation}});
+ assert.match(words(v,'What have I accepted?'),/Food target • accepted.*Sets • pending/);
+ assert.match(words(v,'How many sets?'),/30 → 33/);
+});
+test('question eligibility, ambiguity, account isolation, limited disclosure and no edits',()=>{
+ const o=fixture({records:['A','B']});
+ assert.equal(view(o,{owner:'other'}),null);
+ const v=view(o);
+ for(const q of v.suggestions)assert.doesNotMatch(v.answer(q).text,/can’t verify/);
+ const q=answer(v,'Why no more sets, and was my protein better?');
+ assert.deepEqual(answer(v,'Did that change help?',q.context).choices,['sets','protein']);
+ assert.match(words(v,'Apply the new targets'),/controls/);
+ const closed=view(o,{hidden:true});
+ assert.equal(closed.suggestions.length,0);
+ for(const id of ['coverage','records','food','sets','sessions','calories','recovery','trend']){
+   const response=closed.answer({ids:[id]});assert.doesNotMatch(response.text,/\d/);assert.deepEqual(response.details,[]);
+ }
+});

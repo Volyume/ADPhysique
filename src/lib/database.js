@@ -8113,8 +8113,14 @@ export async function saveNutritionTargets(userId, targets) {
 async function saveNutritionTargetsInTx(d, userId, targets) {
   // Retain only daily target values, in the same transaction as edits and undo.
   const { day, targets: pickTargets } = require('./review/evidence');
-  await d.runAsync('INSERT OR REPLACE INTO weekly_target_history(user_id,effective_day,values_json) VALUES(?,?,?)',
-    [userId, day(Date.now()), JSON.stringify(pickTargets(targets))]);
+  const stamp = day(Date.now());
+  const values = JSON.stringify(pickTargets(targets));
+  const prior = await d.getFirstAsync(
+    'SELECT values_json FROM weekly_target_history WHERE user_id=? ORDER BY effective_day DESC LIMIT 1', [userId]);
+  if (prior?.values_json !== values) {
+    await d.runAsync('INSERT OR REPLACE INTO weekly_target_history(user_id,effective_day,values_json) VALUES(?,?,?)',
+      [userId, stamp, values]);
+  }
   const now = Date.now();
   const existing = await d.getFirstAsync(
     'SELECT id FROM nutrition_targets WHERE user_id = ? LIMIT 1',

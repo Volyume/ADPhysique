@@ -1856,7 +1856,7 @@ export async function getRecentIntakeSummary(userId, asOfDate = null, capture = 
   const startStr = localDayKey(startDate.getTime());
   const { todayKey, fullStart, fullEnd } = daysThatAreOver(asOf);
   const allRows = await d.getAllAsync(
-    `SELECT r.entry_date, r.kcal_total, r.protein_g, r.carbs_g, r.fat_g, ${CALORIES_ONLY_SQL}, ${MEALS_LOGGED_SQL}, ${SYNCED_ENTRIES_SQL}
+    `SELECT r.entry_date, r.kcal_total, ${capture ? `r.protein_g, r.carbs_g, r.fat_g, ${CALORIES_ONLY_SQL},` : ''} ${MEALS_LOGGED_SQL}, ${SYNCED_ENTRIES_SQL}
      FROM daily_intake_rollups r
      WHERE r.user_id = ? AND r.entry_date BETWEEN ? AND ? AND r.entries_count > 0
      ORDER BY r.entry_date`,

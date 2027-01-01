@@ -3090,6 +3090,15 @@ export function runWeeklyCoach(inputs) {
     },
     // Best coach 2.6: what a hold is waiting on, as numbers. The words are written at
     // render (coachOutput/coachLines.js), where the safety state decides what may be shown.
+    reviewReasons: {
+      // Only the final winning rule may attribute the decision to stress.
+      stress: !!stressNote && trainingNote.startsWith(stressNote),
+      recovery: whyKeys[0] === 'deload_suggested' ? {
+        poorWeeks: consecutivePoorRecoveryWeeks, slowRecovery: matrixDeload,
+        shortSleep: sleepHours != null && sleepHours < 6 && poorEnergy,
+      } : null,
+      calorieHold: ffmFloorHeld ? (ffmFloorContext?.heldBy === 'target' ? 'target' : 'intake') : null,
+    },
     holdFacts: {
       offTargetWeeksRequired,
       lastCalAdjustmentWeeksAgo: Number.isFinite(lastCalAdjustmentWeeksAgo) ? lastCalAdjustmentWeeksAgo : null,

@@ -37,7 +37,7 @@ export function snapshot({userId,weekStart,at,checkin,stats,intake,nutrition,ans
   const facts = {at, food, target:targets(nutrition),stressScore,energyScore,sorenessScore,calsAdherence,
     attendance:{finished,finishedWorkouts,completed,planned,plannedIsEstimate,constraintExcusedSessions},
     records:records.length===result.prsThisWeek && records.every(Boolean) ? records : null,
-    reason:result.primary?.reasonKey,calorieNote:result.adjustments?.calories?.note,
+    reasons:result.reviewReasons,reason:result.primary?.reasonKey,calorieNote:result.adjustments?.calories?.note,
     trainingNote:result.adjustments?.training?.note,holds:result.heldDecisions?.map(h=>h.code),
     rate:result.trend?.coachingRatePct,goal:result.trend?.goalRatePct};
   return {version:1,owner:userId,weekStart,revision,original:original||facts,current:facts};
