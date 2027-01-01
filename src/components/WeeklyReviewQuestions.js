@@ -6,7 +6,8 @@ import { formatEnergy } from '../lib/format';
 import { reviewFlags as flags } from '../lib/review/flags';
 import { buildReview, interpret } from '../lib/review/answers';
 import { screenTopic } from '../lib/askCoach/screenTopic';
-import { eligible, understand } from '../lib/review/interpret';
+import { renderComposition, validSubjects } from '../../supabase/functions/coach-question/composition.js';
+import { compose, eligible, understand } from '../lib/review/interpret';
 import { askForCoachWords, subscribeCoachWords } from '../lib/askCoach/consent';
 
 function Action({label,onPress,disabled=false}) {
@@ -16,12 +17,56 @@ function Action({label,onPress,disabled=false}) {
   </Pressable>;
 }
 
-function Reply({entry,ask}) {
+function Reply({entry,ask,owner,hidden}) {
+  const [alternative,setAlternative]=useState(null);
+  const [show,setShow]=useState(false);
+  const [working,setWorking]=useState(false);
+  const [failed,setFailed]=useState(false);
+  const version=useRef(0);
+  const subjects=entry.parts?.map(p=>p.id);
+  const enabled=flags.compose&&!hidden&&validSubjects(subjects);
+  useEffect(()=>{
+    const unsubscribe=subscribeCoachWords(next=>{
+      if(next.off||!next.answered) {
+        version.current++;
+        setWorking(false);
+        setAlternative(null);
+        setShow(false);
+      }
+    });
+    return ()=>{version.current++;unsubscribe();};
+  },[owner,hidden,entry.text]);
+
+  async function explain() {
+    if(!enabled||working)return;
+    const ticket=++version.current;
+    const current=()=>ticket===version.current;
+    setWorking(true);
+    setFailed(false);
+    try {
+      if(!await eligible(owner)||!current()||!await askForCoachWords()||!current())return;
+      const ok=await new Promise(resolve=>Alert.alert('Try AI wording?',
+        'The service will see these labels. They may reveal what happened in your review. Your figures, question, diary and notes stay on your phone for this step. You can disable AI in Coach’s words.\n\n'+subjects.join(', '),
+        [{text:'Cancel',style:'cancel',onPress:()=>resolve(false)},{text:'Send labels',onPress:()=>resolve(true)}]));
+      if(!ok||!current())return;
+      const lines=await compose(owner,subjects,current);
+      if(!current())return;
+      const text=renderComposition(entry.parts,lines);
+      if(!text||text.replace(/\s+/g,' ')===entry.text.replace(/\s+/g,' '))setFailed(true);
+      else {setAlternative(text);setShow(true);}
+    }catch {if(current())setFailed(true);}
+    finally {if(current())setWorking(false);}
+  }
+
   const [open,setOpen]=useState(false);
   return <View style={{gap:6}}>
     {entry.question ? <Type role="sub">{entry.question}</Type> : null}
-    <Type role="body">{entry.text}</Type>
-    {entry.choices?.map(id=><Action key={id} label={id} onPress={()=>ask(id,{ids:[id]})}/>)}
+    <Type role="body">{enabled&&show&&alternative?alternative:entry.text}</Type>
+    {enabled ? alternative ?
+      <Action label={show?'Show original':'Show AI wording'} onPress={()=>setShow(!show)}/> :
+      <Action label={working?'Checking wording…':'Try AI wording'} disabled={working} onPress={explain}/> : null}
+    {enabled&&failed ? <Type role="sub">No verified alternative is available. You’re seeing the original answer.</Type>:null}
+    {entry.choices?.map(id=><Action key={id} label={id} onPress={()=>ask(id)}/>)}
     {entry.details?.length ? <Action label={open?'Hide the figures':'Show the figures'} onPress={()=>setOpen(!open)}/> : null}
     {open ? entry.details.map((line,i)=><Type key={i} role="sub">{line}</Type>) : null}
   </View>;
@@ -63,7 +108,7 @@ function Conversation({model,owner,hidden,navigation}) {
       }
       if(ai && !hidden && !query.stop && !query.clarify && ticket===version.current) {
 
-        const interpreted=await understand(owner,question).catch(()=>null);
+        const interpreted=await understand(owner,question,()=>ticket===version.current&&mounted.current).catch(()=>null);
         if(interpreted) {
           // A model may add a missing subject but must never displace an explicit date or a local follow-up.
           const relative=/before|previous|last|ago|this week|that|did it/i.test(question);
@@ -93,12 +138,12 @@ function Conversation({model,owner,hidden,navigation}) {
     confirmInterpret(text,()=>{if(current===version.current)ask(text,null,true);});
   }
   return <View style={{gap:8}}>
-    {flags.summary && model.opening ? <Reply entry={model.opening} ask={ask}/> : null}
+    {flags.summary && model.opening ? <Reply entry={model.opening} ask={ask} owner={owner} hidden={hidden}/> : null}
     {flags.typed || (flags.suggestions && model.suggestions.length>0) ? <>
       <Type role="body">Ask your coach</Type>
       <Type role="sub">{model.label}</Type>
       {flags.suggestions ? model.suggestions.map(q=><Action key={q.title} label={q.title} disabled={busy} onPress={()=>ask(q.title,q)}/>) : null}
-      {thread.map((entry,i)=><Reply key={i} entry={entry} ask={ask}/>)}
+      {thread.map((entry,i)=><Reply key={i} entry={entry} ask={ask} owner={owner} hidden={hidden}/>)}
       {flags.typed ? <>
         <TextInput accessibilityLabel="Your check-in question" multiline maxLength={300}
           placeholder="Ask about this review" placeholderTextColor={t.colors.textPrimary}
@@ -124,7 +169,7 @@ export default function WeeklyReviewQuestions(props) {
       props.output.reviewEvidence.current.at,Object.values(props.output.appliedAdjustments||{}).map(x=>x?.appliedAt),
       Object.values(props.output.declinedAdjustments||{}).map(x=>x?.declinedAt),
       Object.values(props.output.reviewUndo||{}).map(x=>x?.at),props.energyUnit,props.offered,
-      props.sets?.before,props.sets?.after,props.preview?.newKcal,props.live?.targetKcal]);
+      props.sets,props.preview?.newKcal,props.preview?.macros,props.live?.targetKcal,props.scheduled,props.assessment?.outcome,model.opening?.text]);
     return <Conversation key={key} navigation={props.navigation} model={model} owner={props.owner} hidden={props.hidden}/>;
   } catch {return null;}
 }

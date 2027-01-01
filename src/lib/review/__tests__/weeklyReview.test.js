@@ -196,7 +196,11 @@ function proposalModels() {
   const held=fixture({check:{stressScore:4}});
   const then=fixture({weeks:2,patch:cut}), now=fixture({patch:cut});
   now.reviewEvidence.current.rate=-0.30;
-  for(const row of now.reviewEvidence.current.food.days)row.targetSince='2026-12-14';
+  for(const row of now.reviewEvidence.current.food.days){
+    row.targetSince='2026-12-14';
+    row.target=proposed;
+  }
+  now.reviewEvidence.current.target=proposed;
   const mixed=fixture();
   mixed.context.recovery.systemic.signal='poor';
   const change={kind:'calorie_target',weekStart:then.weekStart};
@@ -268,4 +272,41 @@ test('split week distinguishes actual intake from the dated plan',()=>{
   assert.match(v.opening.text,/averaged 2600/);
   assert.doesNotMatch(v.opening.text,/met the average/);
   assert.match(words(v,'How did my targets add up?'),/18200 kcal against 17825 kcal/);
+});
+
+import {optionsFor,renderComposition,validSubjects} from '../../../../supabase/functions/coach-question/composition.js';
+
+test('all eleven material openings support checked wording and both quiet cases stay quiet',()=>{
+  for(const [i,review] of reviews.entries()){
+    if(i===10||i===11){assert.equal(review.opening,null);continue;}
+    const {parts}=review.opening;
+    const subjects=parts.map(p=>p.id);
+    assert.ok(validSubjects(subjects),String(i+1));
+    const options=optionsFor(subjects);
+    for(let mask=0;mask<2**parts.length;mask++){
+      const lines=options.map((row,j)=>row[(mask>>j)&1]);
+      const text=renderComposition(parts,lines);
+      assert.ok(text);
+      assert.doesNotMatch(text,/undefined|NaN|\{\w+\}/);
+      for(const part of parts)for(const value of Object.values(part.values))assert.ok(text.includes(value),text);
+    }
+  }
+  assert.match(reviews[7].opening.text,/0.375 to 0.075.*cannot prove/);
+  assert.match(reviews[12].opening.text,/2600.*pending.*2475.*pending.*30 → 33/);
+  assert.match(words(reviews[12],'What if I only accept the calories?'),/2475.*separate.*30.*33/);
+});
+test('accepted calories and pending sets keep their own figures and reasons',()=>{
+  const o=markApplied(fixture({patch:cut}),'calories',{before:nutrition,newKcal:2475,decisionNote:'The trend was behind your goal.'});
+  const v=view(o,{offered:['training'],sets:{allocation}});
+  assert.match(v.opening.text,/accepted.*2600 kcal → 2475 kcal.*behind your goal.*Sets • pending.*30 → 33/);
+  assert.equal(view(o,{offered:['deload']}).opening,null);
+  assert.equal(view(o,{offered:['training'],hidden:true}).opening,null);
+});
+
+test('answers include the substantive evidence, not just a matching number',()=>{
+  assert.match(words(reviews[1],'Which entries were incomplete?'),/partial .*400 kcal.*partial .*400 kcal.*missing/);
+  assert.match(words(reviews[7],'How many days were at the new target?'),/2475 kcal.*14 days.*2026-12-14.*2026-12-27/);
+  assert.match(words(reviews[7],'How much closer am I?'),/80% of that gap/);
+  assert.match(words(reviews[12],'Did I do something wrong with my food?'),/7 full days.*matched.*trend/s);
+  assert.match(words(reviews[11],'Has my protein intake changed?'),/Neither week/);
 });

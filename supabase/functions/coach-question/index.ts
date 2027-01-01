@@ -66,7 +66,8 @@
 // carries `reason` (service_<status>, service_timeout, service_unreached or service_failed); an answer carries `ms`, the time since the
 // request arrived, and `tokens` for the write and judge calls when the adapter reports them. Never any words or prompt.
 
-import { weeklyQuestion, weeklyPlan, weeklyRules } from './weekly.ts'
+import { optionsFor } from './composition.js'
+import { compositionRules, compositionRequest, checkedComposition, weeklyQuestion, weeklyPlan, weeklyRules } from './weekly.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.4'
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { readBoundedJson } from '../_shared/boundedJson.ts'
@@ -373,7 +374,9 @@ serve(async (req) => {
     // 2. Body and shape. Too large, not JSON and the wrong shape all read the same to the app.
     const body = await before(claimBy, readBoundedJson<unknown>(req, MAX_BODY_BYTES).catch(() => null))
     const weekly = Deno.env.get('COACH_WEEKLY_INTERPRET') === '1' ? weeklyQuestion(body, WIRE_VERSION) : null
-    const asked = weekly ?? readQuestion(body)
+    const subjects = Deno.env.get('COACH_WEEKLY_COMPOSE') === '1' ? compositionRequest(body,WIRE_VERSION) : null
+    const asked = subjects ? {surface:'coach',units:'kg',question:'Explain my weekly check-in',kind:null,voice:'straight',facts:[]} :
+      weekly ?? (body && typeof body==='object' && 'mode' in body ? null : readQuestion(body))
     if (!asked) return done('bad_request', 400, { error: 'bad_request' })
 
     // 3. Topic screen, over the question (which must also be in English) and every fact. Any topic it names is refused, and
@@ -431,9 +434,9 @@ serve(async (req) => {
     const { tokens } = counts
     let words: string
     try {
-      const system = weekly ? weeklyRules : asked.kind ? textRules(asked.kind, asked.voice) : answerRules(asked.voice)
+      const system = subjects ? compositionRules : weekly ? weeklyRules : asked.kind ? textRules(asked.kind, asked.voice) : answerRules(asked.voice)
       words = await within(Math.max(0, answerBy - JUDGE_MIN_MS - Date.now()), word, {
-        system, user: weekly ? JSON.stringify({question:weekly.question}) : buildUserMessage(asked), model: writer, onUsage: (u) => { tokens.write = u },
+        system, user: subjects ? JSON.stringify(optionsFor(subjects)) : weekly ? JSON.stringify({question:weekly.question}) : buildUserMessage(asked), model: writer, onUsage: (u) => { tokens.write = u },
       })
     } catch (e) {
       counts.outcome = 'service_failed'
@@ -446,6 +449,12 @@ serve(async (req) => {
     if (!words.trim()) return fallback(claim.remaining, 'empty')
     if (words === REFUSED) return fallback(claim.remaining, 'model_refused')
 
+    if (subjects) {
+      const composition = checkedComposition(subjects,words)
+      if (!composition) return fallback(claim.remaining, 'unreadable')
+      counts.outcome = 'shown'
+      return done('answered', 200, {v:WIRE_VERSION,composition,remaining:claim.remaining})
+    }
     if (weekly) {
       const plan = weeklyPlan(words)
       if (!plan) return fallback(claim.remaining, 'unreadable')

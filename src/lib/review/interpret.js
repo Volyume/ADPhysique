@@ -1,3 +1,4 @@
+import { validSubjects, validComposition } from '../../../supabase/functions/coach-question/composition.js';
 import { call, isOffline, mayAskCoach, storeNow } from '../askCoach/client';
 import { coachWordsAllowed } from '../askCoach/consent';
 import { holdsContact } from '../askCoach/facts';
@@ -11,16 +12,31 @@ import { reviewFlags } from './flags';
 export const eligible = async owner => (await mayAskCoach(owner)) &&
   !isSignOutWiping() && storeNow().user?.id === owner;
 
-export async function understand(owner, question) {
-  if (!reviewFlags.interpret || !reviewFlags.typed || holdsContact(question)
-      || screenTopic(question,{question:true,weekly:true}) || await isOffline()
+async function request(owner,payload,current) {
+  if(!current() || await isOffline()
       || !(await coachWordsAllowed()) || !(await hasLiveSession()) || !(await eligible(owner))
       || storeNow().healthConsent!==true) return null;
   const client=getSupabaseClient();
   if(!client || (await client.auth.getUser()).data?.user?.id!==owner || !(await eligible(owner))) return null;
-  const {status,body}=await call(client,{v:WIRE_VERSION,mode:'weekly-interpret',surface:'coach',question});
+  if(!current() || storeNow().healthConsent!==true)return null;
+  const {status,body}=await call(client,{v:WIRE_VERSION,surface:'coach',...payload});
+  if(status!==200 || body?.v!==WIRE_VERSION || !(await coachWordsAllowed()) ||
+     !(await hasLiveSession()) || !(await eligible(owner)) || storeNow().healthConsent!==true || !current())return null;
+  return body;
+}
+
+export async function compose(owner,subjects,current) {
+  if(!reviewFlags.compose || !validSubjects(subjects))return null;
+  const lines=(await request(owner,{mode:'weekly-compose',subjects},current))?.composition;
+  return validComposition(subjects,lines)?lines:null;
+}
+
+export async function understand(owner, question, current) {
+  if (!reviewFlags.interpret || !reviewFlags.typed || holdsContact(question)
+      || screenTopic(question,{question:true,weekly:true}))return null;
+  const body=await request(owner,{mode:'weekly-interpret',question},current);
   const plan=body?.plan;
-  if(status!==200 || body.v!==WIRE_VERSION || !plan || !(await coachWordsAllowed()) ||
+  if(!plan || Object.keys(plan).sort().join(',')!=='ids,period' ||
      !['selected','previous','before','four','compare'].includes(plan.period) ||
      !Array.isArray(plan.ids) || !plan.ids.length || plan.ids.length>topics.length ||
      new Set(plan.ids).size!==plan.ids.length || !plan.ids.every(id=>topics.includes(id)))return null;

@@ -33,3 +33,26 @@ export function weeklyPlan(raw:string) {
     return {ids:p.ids,period:p.period}
   } catch {return null}
 }
+
+import {validSubjects,validComposition} from './composition.js'
+export const compositionRules = [
+  'Write one clear weekly check-in explanation in plain British English.',
+  'Return a JSON array of strings. For each row choose one exact sentence option in that position.',
+  'Keep every placeholder unchanged. Use headings for changes of topic, avoid repeating openings.',
+  'Keep linked clauses together. No additional words, inferences or markdown.'
+].join(' ')
+
+export function compositionRequest(body: unknown, version:number):string[]|null {
+  if(!body || typeof body!=='object')return null
+  const b=body as Record<string,unknown>
+  return Object.keys(b).sort().join(',')==='mode,subjects,surface,v' &&
+    b.mode==='weekly-compose' && b.surface==='coach' && b.v===version &&
+    validSubjects(b.subjects) ? b.subjects as string[] : null
+}
+
+export function checkedComposition(ids:string[],raw:string):string[]|null {
+  try {
+    const lines=JSON.parse(raw)
+    return validComposition(ids,lines)?lines:null
+  } catch {return null}
+}
