@@ -37,6 +37,8 @@ import { intakePatternReason } from '../lib/bestCoach/weekdayPatterns';
 import { frequencyLine } from '../lib/bestCoach/trainedFrequency';
 import { recoveryLinkLine } from '../lib/bestCoach/sixCheckins';
 import { isCompletedCoachDecision } from '../lib/coachDecision';
+import {reviewing} from '../lib/review/flags';
+import {allocations, snapshot, targets as reviewTargets} from '../lib/review/evidence';
 import CoachWords from '../components/CoachWords';
 import useCoachText from '../hooks/useCoachText';
 import { COACH_CHANGE_ENABLED, COACH_REVIEW_ENABLED } from '../lib/askCoach/config';
@@ -1460,6 +1462,8 @@ export default function CoachOutputScreen({ navigation, route }) {
       // leaves behind, written only here - on the user's deliberate tap - so
       // Volyume can never score a change it proposed and they declined.
       const updated = markApplied(output, 'calories', {
+        before:reviewTargets(current), after:reviewTargets(computed.targets),
+        decisionNote:output.adjustments?.calories?.note,
         newKcal: computed.newKcal,
         ...(check.kind === 'floor_clamp' ? { clampedToFloor: true } : {}),
         intervention: buildInterventionRecord({
@@ -1574,7 +1578,9 @@ export default function CoachOutputScreen({ navigation, route }) {
         }
         const appliedAdjustments = { ...(latest.appliedAdjustments || {}) };
         delete appliedAdjustments[key];
-        const restored = { ...latest, appliedAdjustments };
+        const restored = { ...latest, appliedAdjustments, reviewUndo: {
+          ...latest.reviewUndo, [key]: {at: Date.now(), prior:latest.appliedAdjustments[key], restored:reviewTargets(previousTargets)}
+        } };
         if (previousAdjustment) restored.adjustments = { ...restored.adjustments, [key]: previousAdjustment };
         await applyCoachCalorieAdjustmentAtomically({
           userId: user.id,
@@ -1725,6 +1731,7 @@ export default function CoachOutputScreen({ navigation, route }) {
         toast.show('Your plan changed since this card was shown, so nothing was applied. Open your coaching decision again to see the latest.', { variant: 'warning' });
         return;
       }
+      const reviewRows = reviewing ? await getPlannedMuscleVolume(nextTrainingWeekId).catch(()=>null) : null;
       let changes;
       if (v2) {
         await writeCheckinPlan(v2);
@@ -1741,6 +1748,8 @@ export default function CoachOutputScreen({ navigation, route }) {
         exercisesAdded: v2.plan.opened.length,
       } : null;
       const updated = markApplied(output, 'training', {
+        planWeek:nextTrainingWeekId, allocation:allocations(reviewRows, changes, holdMuscles),
+        decisionNote:output.adjustments?.training?.note,
         volumeDelta: delta, musclesChanged: v2 ? new Set(v2.changes.map((c) => c.muscle)).size : changes.length,
         ...v2Details,
         // Campaign 18: same record, training side. Judged on recovery and
@@ -2105,7 +2114,8 @@ export default function CoachOutputScreen({ navigation, route }) {
       } catch (_) { /* forward line falls back to "the next check-in" */ }
       const sessionStats = await getWeeklySessionStats(user.id, weekStart);
       setSessionsFinished(sessionStats.finished ?? sessionStats.completed ?? null);
-      const prs = await getWeeklyPRCount(user.id, weekStart);
+      const records = [];
+      const prs = await getWeeklyPRCount(user.id, weekStart, reviewing ? records : null);
       const nutrition = await readCoachTargets(user.id);
 
       // Food intake (trailing 7 days) + body composition feed the calorie
@@ -2117,7 +2127,7 @@ export default function CoachOutputScreen({ navigation, route }) {
       // RED-S FFM floor gate and a calorie cut could proceed on a user
       // already at or below their floor. The engine holds any cut when
       // readFailed is set.
-      const intake = await getRecentIntakeSummary(user.id, viewingCurrentWeek ? null : localDayKey(analysisNowMs)).catch(() => ({ avgKcal: null, daysLogged: 0, readFailed: true }));
+      const intake = await getRecentIntakeSummary(user.id, viewingCurrentWeek ? null : localDayKey(analysisNowMs), reviewing).catch(() => ({ avgKcal: null, daysLogged: 0, readFailed: true }));
       // LOC-866: a PAST week is judged twice (see runEngine below). The week's own pass reads the food average as of
       // the end of that week; the live safety pass reads exactly what this screen read before: the trailing seven
       // days as of today. For the live week the two are one read.
@@ -2876,6 +2886,13 @@ export default function CoachOutputScreen({ navigation, route }) {
       // LOC-866: what is SAVED is only ever the week's own pass (pass1). On the live week that is the result shown;
       // on a past week the live safety pass (livePass) may be the one shown, and it is never saved.
       const persistedResult = withCarriedCounters(pass1);
+      if (reviewing && weekWasCheckedIn && viewingCurrentWeek && !showLive) {
+        persistedResult.weekStart = weekStart;
+        persistedResult.reviewEvidence = snapshot({userId:user.id, weekStart, at:analysisNowMs,
+          checkin, stats:sessionStats, intake, nutrition, answer:coachAnswer(intake), records,
+          result:persistedResult, previous:storedThisWeek});
+      }
+      if (storedThisWeek?.reviewUndo) persistedResult.reviewUndo = storedThisWeek.reviewUndo;
       // PM-01(a) / PM-03: persist only a week the user actually checked in
       // for. This save used to run on EVERY load, so merely opening the
       // screen (the Monday push, the volyume://coach deep link) manufactured
@@ -3212,7 +3229,7 @@ export default function CoachOutputScreen({ navigation, route }) {
           before += sets;
           next += after.has(row.muscle) ? after.get(row.muscle) : sets;
         }
-        if (!cancelled && before > 0) setSetsPreview({ before, after: next });
+        if (!cancelled && before > 0) setSetsPreview({ before, after: next, allocation:allocations(rows, changes) });
       } catch (e) {
         logError('CoachOutputScreen.setsPreview', e, { userId: user?.id });
       }

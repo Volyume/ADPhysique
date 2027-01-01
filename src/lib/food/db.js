@@ -1844,7 +1844,7 @@ export async function getRollupsForRange(userId, startDate, endDate) {
  * the safety system reads. `full` is what the coach judges by (fullDays.js): the same three figures
  * over the last seven days that are over, from full days only.
  */
-export async function getRecentIntakeSummary(userId, asOfDate = null) {
+export async function getRecentIntakeSummary(userId, asOfDate = null, capture = false) {
   const d = await db();
   const asOf = asOfDate ?? todayLocalKey();
   // Build the 7-day window on the LOCAL calendar. new Date('YYYY-MM-DD') parses
@@ -1856,7 +1856,7 @@ export async function getRecentIntakeSummary(userId, asOfDate = null) {
   const startStr = localDayKey(startDate.getTime());
   const { todayKey, fullStart, fullEnd } = daysThatAreOver(asOf);
   const allRows = await d.getAllAsync(
-    `SELECT r.entry_date, r.kcal_total, ${MEALS_LOGGED_SQL}, ${SYNCED_ENTRIES_SQL}
+    `SELECT r.entry_date, r.kcal_total, r.protein_g, r.carbs_g, r.fat_g, ${CALORIES_ONLY_SQL}, ${MEALS_LOGGED_SQL}, ${SYNCED_ENTRIES_SQL}
      FROM daily_intake_rollups r
      WHERE r.user_id = ? AND r.entry_date BETWEEN ? AND ? AND r.entries_count > 0
      ORDER BY r.entry_date`,
@@ -1867,7 +1867,27 @@ export async function getRecentIntakeSummary(userId, asOfDate = null) {
     [userId]
   );
   const inFullWindow = allRows.filter((r) => r.entry_date >= fullStart && r.entry_date <= fullEnd);
+  let reviewWindow = null;
+  if (capture) {
+    const {shift} = require('../review/evidence');
+    const timeline = await d.getAllAsync(
+      'SELECT effective_day, values_json FROM weekly_target_history WHERE user_id=? AND effective_day<=? ORDER BY effective_day DESC LIMIT 10',
+      [userId, fullEnd]).catch(() => []);
+    const accepted = fullDaysOf(inFullWindow, {targetKcal:target?.target_kcal, todayKey});
+    const days = Array.from({length:7}, (_,i) => {
+      const date=shift(fullStart,i);
+      const r=inFullWindow.find(x=>x.entry_date===date);
+      const stamp=timeline.find(x=>x.effective_day<=date);
+      let applicable=null;
+      try { if(stamp) applicable=JSON.parse(stamp.values_json); } catch { /* unverified */ }
+      return {date, full:accepted.includes(r), target:applicable, targetSince:stamp?.effective_day,
+        targetKcal:r?.kcal_total, meals:r?.meals_logged,
+        ...(r && !r.calories_only_ref ? {proteinG:r.protein_g,carbsG:r.carbs_g,fatG:r.fat_g} : {})};
+    });
+    reviewWindow={days,fullStart,fullEnd,start:startStr,end:asOf};
+  }
   return {
+    ...(capture ? {reviewWindow} : {}),
     ...intakeFigures(allRows.filter((r) => r.entry_date >= startStr)),
     full: {
       ...intakeFigures(fullDaysOf(inFullWindow, { targetKcal: target?.target_kcal ?? null, todayKey })),

@@ -426,6 +426,10 @@ async function _doInit() {
 
   // Nutrition & body data tables (idempotent)
   await opened.execAsync(`
+    CREATE TABLE IF NOT EXISTS weekly_target_history (
+      user_id TEXT NOT NULL, effective_day TEXT NOT NULL, values_json TEXT NOT NULL,
+      PRIMARY KEY(user_id, effective_day)
+    );
     CREATE TABLE IF NOT EXISTS nutrition_targets (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL,
@@ -8107,6 +8111,10 @@ export async function saveNutritionTargets(userId, targets) {
 // The local write alone, on a caller's handle, so it can share one
 // transaction with the coach receipt (applyCoachCalorieAdjustmentAtomically).
 async function saveNutritionTargetsInTx(d, userId, targets) {
+  // Retain only daily target values, in the same transaction as edits and undo.
+  const { day, targets: pickTargets } = require('./review/evidence');
+  await d.runAsync('INSERT OR REPLACE INTO weekly_target_history(user_id,effective_day,values_json) VALUES(?,?,?)',
+    [userId, day(Date.now()), JSON.stringify(pickTargets(targets))]);
   const now = Date.now();
   const existing = await d.getFirstAsync(
     'SELECT id FROM nutrition_targets WHERE user_id = ? LIMIT 1',
@@ -8855,7 +8863,7 @@ export const WIPE_DIRECT_TABLES = [
   'workout_sets', 'workouts',
   'routines', 'programmes', 'mesocycles',
   'morning_weights', 'weekly_checkins', 'coach_outputs',
-  'nutrition_targets', 'effective_maintenance_memos', 'peak_week_plans',
+  'weekly_target_history', 'nutrition_targets', 'effective_maintenance_memos', 'peak_week_plans',
   'body_metric_log', 'user_insights', 'user_body_profile',
   'exercise_user_notes', 'exercise_goals', 'workout_notes',
   'custom_exercises',
@@ -10681,7 +10689,7 @@ export async function getFirstWorkoutDateOnOrAfter(userId, sinceMs) {
 // getWeeklyPRCount reduced to computing a week's bounds and delegating.
 // Behaviour is byte-identical to the pre-172 getWeeklyPRCount: same query,
 // same calculate1RM reduction, same 0.1% margin.
-export async function getPRCountInWindow(userId, sinceMs, untilMs) {
+export async function getPRCountInWindow(userId, sinceMs, untilMs, names = null) {
   const d = await db();
   // No record is claimed for an exercise whose past sets are not all here (a new phone's restore).
   // eslint-disable-next-line global-require
@@ -10699,7 +10707,7 @@ export async function getPRCountInWindow(userId, sinceMs, untilMs) {
   // looked like a record. An assisted exercise is judged by detectPR's own
   // rule instead (less assistance at no fewer reps), _assistedRecordCount.
   const windowRows = (await d.getAllAsync(
-    `SELECT ws.exercise_id AS exerciseId, ws.weight AS weight, ws.actual_reps AS reps,
+    `SELECT ws.exercise_id AS exerciseId, COALESCE(ce.name,e.name) AS recordName, ws.weight AS weight, ws.actual_reps AS reps,
             ws.set_type AS setType, ws.evidence_class AS evidenceClass,
             COALESCE(ce.exercise_type, e.exercise_type, 'weight_reps') AS exerciseType,
             COALESCE(ce.load_semantics, e.load_semantics, 'total') AS loadSemantics
@@ -10759,16 +10767,19 @@ export async function getPRCountInWindow(userId, sinceMs, untilMs) {
     // requires a genuine prior best (priorE1rm > 0), matching detectPR's
     // own `best1RM > 0` guard -- a first-ever lift is a starting point, not
     // a PR against nothing.
-    if (priorE1rm > 0 && wkE1rm > priorE1rm * 1.001) prCount += 1;
+    if (priorE1rm > 0 && wkE1rm > priorE1rm * 1.001) {
+      prCount += 1;
+      names?.push(windowRows.find(r=>r.exerciseId===exerciseId)?.recordName);
+    }
   }
-  return prCount + _assistedRecordCount(windowRows, priorRows ?? []);
+  return prCount + _assistedRecordCount(windowRows, priorRows ?? [], names);
 }
 
 // D218 (audit F-9, F-12): an assistance machine's record, by detectPR's own
 // rule (D107-2): less assistance than the lowest before the window, at no
 // fewer reps than were done at that lowest assistance. One record per
 // exercise; a first-ever assisted exercise has no bar and claims nothing.
-function _assistedRecordCount(windowRows, priorRows) {
+function _assistedRecordCount(windowRows, priorRows, names) {
   const eligible = (r) => (r?.loadSemantics ?? r?.load_semantics) === 'assisted'
     // A logged 0 is no help at all, the best there is (detectPR); an empty weight stays unknown.
     && isE1rmEligibleRow(r) && r.weight != null && r.weight !== '' && Number(r.weight) >= 0 && Number(r.reps ?? r.actual_reps) > 0;
@@ -10791,18 +10802,19 @@ function _assistedRecordCount(windowRows, priorRows) {
     if (Number(r.weight) < lowest.get(r.exerciseId) - 0.001
       && Number(r.reps ?? r.actual_reps) >= (repsAtLowest.get(r.exerciseId) ?? 0)) beaten.add(r.exerciseId);
   }
+  for (const id of beaten) names?.push(windowRows.find(r=>r.exerciseId===id)?.recordName);
   return beaten.size;
 }
 
 // The calendar-week tally the weekly recap/check-in cards show. Delegates to
 // getPRCountInWindow (migrate_172) for the actual query/reduction, so the
 // two windows can never diverge in method -- only in the bounds passed.
-export async function getWeeklyPRCount(userId, weekStart) {
+export async function getWeeklyPRCount(userId, weekStart, names = null) {
   // Same data-window guard as getWeeklySessionStats: coerce a Date to
   // epoch-ms and reject a non-finite window rather than silently miscount PRs.
   const weekStartMs = coerceWeekStartMs(weekStart, 'getWeeklyPRCount');
   const weekEnd = localWeekEndMs(weekStartMs); // LS-06: DST-correct week end, not fixed 168h
-  return getPRCountInWindow(userId, weekStartMs, weekEnd);
+  return getPRCountInWindow(userId, weekStartMs, weekEnd, names);
 }
 
 // The standout lift of a given week, for the "Great Week" recap share card.
@@ -12264,6 +12276,8 @@ export async function insertNutritionTargetsFromCloud(userId, t) {
   if (existing) {
     if (!Number.isFinite(cloudStampMs)) return; // unprovable: keep local (RC6-9)
     if ((existing.updated_at ?? 0) >= updatedAt) return;
+    // A restore gives no evidence of intermediate effective dates.
+    await d.runAsync('DELETE FROM weekly_target_history WHERE user_id=?', [userId]);
     await d.runAsync(
       `UPDATE nutrition_targets SET
         bmr=?, tdee=?, target_kcal=?, protein_g=?, carbs_g=?, fat_g=?,
