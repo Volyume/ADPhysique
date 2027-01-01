@@ -189,3 +189,83 @@ test('compound conversation retains the last topic, dates and clarification',()=
  assert.ok(ambiguous.choices.includes('protein'));
  assert.match(answer(v,'Protein.',ambiguous.context).text,/cannot show/);
 });
+
+// The actual sentences in the proposal, tested as free text rather than button identifiers.
+function proposalModels() {
+  const split=fixture({split:true,intake:[2600,2600,2600,2600,2475,2475,2475]});
+  const held=fixture({check:{stressScore:4}});
+  const then=fixture({weeks:2,patch:cut}), now=fixture({patch:cut});
+  now.reviewEvidence.current.rate=-0.30;
+  for(const row of now.reviewEvidence.current.food.days)row.targetSince='2026-12-14';
+  const mixed=fixture();
+  mixed.context.recovery.systemic.signal='poor';
+  const change={kind:'calorie_target',weekStart:then.weekStart};
+  return [
+    view(split,{history:[fixture({weeks:1,protein:174})]}),
+    view(fixture({patch:cut,intake:[2600,2600,2600,2600,400,400]})),
+    view(fixture({patch:cut}),{offered:['calories'],preview}),
+    view(held,{history:[fixture({weeks:1})]}),
+    view(fixture({patch:{consecutivePoorRecoveryWeeks:2},check:{energyScore:2,sorenessScore:4}}),{offered:['deload']}),
+    view(markApplied(fixture(),'training',{allocation})),
+    view(held,{offered:['training'],sets:{before:42,after:40,allocation:[{muscle:'back',before:42,after:40}]}}),
+    view(now,{history:[then],outcome:'Closer to goal.',assessment:{outcome:'improved'},intervention:change}),
+    view(mixed,{outcome:'Unchanged.',assessment:{outcome:'unchanged'},intervention:{kind:'volume_start'}}),
+    view(fixture({patch:cut,check:{calsAdherence:'untracked'},intake:[2600,2600]})),
+    view(fixture({patch:{weeksInPhase:1}})),
+    view(fixture({protein:null,intake:Array(7).fill(2590)}),{history:[fixture({weeks:1,protein:null,intake:Array(7).fill(2580)})]}),
+    view(fixture({patch:cut,check:{energyScore:3,sorenessScore:2}}),{offered:['calories','training'],preview,sets:{allocation}}),
+  ];
+}
+const reviews=proposalModels();
+const examples=[
+  [1, "How did the two targets add up?", "17825"],
+  [1, "Has the lower target worked yet?", "too soon"],
+  [1, "Was my protein better than last week?", "7 g higher"],
+  [2, "Why did my calories stay the same?", "1867"],
+  [2, "What did I actually average?", "2600"],
+  [2, "Which entries were incomplete?", "partial"],
+  [3, "Would my protein change?", "268 g"],
+  [3, "Why change calories if I met my target?", "2475"],
+  [3, "What if I keep my current plan?", "2600"],
+  [4, "What changed since last week?", "Stress went from 2 to 4"],
+  [4, "Did eating on target make a difference?", "stress"],
+  [4, "Which personal bests did I set?", "doesn’t identify"],
+  [5, "Was this already in my plan?", "suggested"],
+  [5, "Was one sore week enough?", "2 check-ins"],
+  [5, "Is next week different yet?", "waiting"],
+  [6, "Why did chest only get one?", "weekly limit"],
+  [6, "What happened to my quads?", "held"],
+  [6, "Did every muscle get more work?", "30 → 33"],
+  [7, "What happens if I do nothing?", "42"],
+  [7, "What would accepting do?", "40"],
+  [7, "Would the pause cancel future increases?", "one week"],
+  [8, "How much closer am I?", "0.075"],
+  [8, "Did the calorie change cause that?", "cannot prove"],
+  [8, "How many days were at the new target?", "14 days"],
+  [9, "Have the extra sets helped?", "Unchanged"],
+  [9, "Why look at recovery as well?", "Both count"],
+  [9, "What if I changed my plan myself?", "manual change"],
+  [10, "Why wasn’t two days enough?", "four full"],
+  [10, "Does that mean I missed my target?", "2 full"],
+  [10, "Would four days guarantee a change?", "No change is guaranteed"],
+  [11, "Can you tell if I’m improving?", "previous verified"],
+  [11, "When will my targets change?", "No change is guaranteed"],
+  [12, "How did my food compare with last week?", "10 kcal higher"],
+  [12, "Has my protein intake changed?", "can’t verify"],
+  [13, "Did I do something wrong with my food?", "2600"],
+  [13, "What if I only accept the calories?", "separate"],
+  [13, "Why only three more sets?", "30 → 33"],
+ ];
+for (const [index,question,required] of examples) {
+  test('Proposal '+index+' • '+question,()=>{
+    const reply=answer(reviews[index-1],question);
+    assert.ok(reply.text.includes(required),reply.text);
+    assert.doesNotMatch(reply.text,/NaN|undefined|couldn’t match/);
+  });
+}
+test('split week distinguishes actual intake from the dated plan',()=>{
+  const v=view(fixture({split:true}));
+  assert.match(v.opening.text,/averaged 2600/);
+  assert.doesNotMatch(v.opening.text,/met the average/);
+  assert.match(words(v,'How did my targets add up?'),/18200 kcal against 17825 kcal/);
+});

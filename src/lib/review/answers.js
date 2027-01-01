@@ -40,9 +40,21 @@ export function interpret(text,context={}) {
     if(/calorie|food/.test(t))ids=['choice'];
     else if(/sets?|pause|increase/.test(t))ids=['sets'];
   }
-  if (/target.*add up|really over|two targets/.test(t))ids=['food'];
+  if (/hit my calories/.test(t)&&!/why.*calori|change.*calori|lower.*calori/.test(t)) ids=ids.filter(id=>id!=='calories');
+  if (/targets?.*add up|really over|two targets/.test(t))ids=['food'];
   if (/^what (about|if) (last|the previous)/.test(t)&&context.focus)ids=[context.focus];
   if (!ids.length && count===4)ids=['sessions','food'];
+  // Resolve plans and hypothetical choices separately from requests to make edits.
+  if (/already (in|on)|already scheduled|next week different|do nothing|would accepting|keep my (current )?plan|leave .*alone/.test(t)) ids=['plan'];
+  if (/how (much )?closer|did .*cause|impact of|since the change|look at recovery/.test(t)) ids=['result'];
+  if (/chang.*(myself|manually)|edited .*myself/.test(t)) ids=['override'];
+  if (/when.*targets?.*chang|guarantee.*chang/.test(t)) ids=['criteria'];
+  if (/missed my target|met my target|hit my target|wrong with my food/.test(t)) ids=['food','calories'];
+  if (/eat.*target.*difference/.test(t)) ids=['food','sets'];
+  if (/personal bests?.*i set/.test(t)) ids=ids.filter(id=>id!=='sets');
+  if (/protein intake|fat intake|carb.* intake/.test(t)&&!/calori|food/.test(t)) ids=ids.filter(id=>id!=='food');
+  if (/improving/.test(t)&&!context.focus)ids=['compare','sessions'];
+  if (/since last week|since.*check.in/.test(t)&&ids.includes('compare'))ids=['compare'];
   ids.sort((x,y)=>t.lastIndexOf(x)-t.lastIndexOf(y));
   const compare=/better|compar|than last|changed|improv|up or down/.test(t);
   const offset=/week before|one before|earlier again/.test(t)?(context.cursor||0)+1:
@@ -79,6 +91,21 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
     const macro=t=>['proteinG','carbsG','fatG'].map(k=>Number.isFinite(t?.[k])?t[k]+' g '+k.slice(0,-1):null).filter(Boolean).join(', ');
     const foodDetails=f?[f.fullStart+' to '+f.fullEnd+' • complete days',...f.days.map(d=>d.date+' • '+(d.targetKcal==null?'no entry':energy(d.targetKcal)+(d.full?'':' (partial)'))),
       f.start+' to '+f.end+' • all logged days',f.daysLogged+' days'+(f.avgKcal!=null?' • '+energy(f.avgKcal)+' daily':'')]:[];
+    if(id==='plan') {
+      if(r.deloadSuggested || (!i && scheduled)) {
+        if(!i && scheduled)return result('The plan already includes a recovery week. This is separate from any change proposed here.');
+        const decision=status('deload');
+        return result('This review suggested recovery. '+(decision==='pending'?'It is still waiting for you. The existing plan remains in place.':
+          decision==='accepted'?'You accepted the recovery week.':decision==='declined'?'You kept the existing plan.':'There is no confirmed change in this record.'));
+      }
+      if(training==='pending'&&proposed&&!/keep|nothing/.test(q.text||''))return result('There are separate decisions about food and sets. You can choose each independently.');
+      const choices=[];
+      if(proposed&&old?.targetKcal)choices.push('Keeping your plan leaves the target at '+energy(live?.targetKcal??old.targetKcal)+' per day. '+energy(proposed)+' is only a proposal.');
+      if(training==='pending'&&Number.isInteger(sets?.before)&&Number.isInteger(sets?.after))choices.push('Without acceptance the scheduled '+sets.before+' sets remain. Accepting would give you '+sets.after+' sets next week.');
+      return choices.length?result(choices.join(' '),[cal,training]):read('status',i,q);
+    }
+    if(id==='override')return result('A manual change to the same plan during the comparison would make it impossible to isolate the coach’s original change. This question has not edited your plan.');
+    if(id==='criteria')return result((f&&f.full.daysLogged<4?'Four full days can make the diary usable. ':'')+'No change is guaranteed. The coach also checks your goal, trend and the evidence available at the next check-in.');
     if (id==='coverage') {
       if (!f) return null;
       const n=f.full.daysLogged;
@@ -107,7 +134,7 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
       const details=id==='food'?foodDetails:[f.fullStart+' to '+f.fullEnd,...days.map(d=>d.date+' • '+fmt(d[key]))];
       return result('Your '+(id==='food'?'intake':id)+' averaged '+fmt(average)+' across '+days.length+' '+coverage+' days. '+
         (parts.length?(split?'The target changed. '+proof.join('. ')+'. ':'Your daily target was '+fmt(parts[0].target)+'. ')+
-          (exact?'You matched the average for each period.':'You logged '+fmt(sum(days,key))+' against '+fmt(total)+' planned.') :
+          (exact?(split?'Across the week you logged '+fmt(total)+' against '+fmt(total)+' planned. ':'')+'You matched the average for each period.':'You logged '+fmt(sum(days,key))+' against '+fmt(total)+' planned.') :
           'I can’t verify a full week against dated targets.')+
         (id!=='food'?' This comparison didn’t decide your check-in.':''),
         [...proof,...(parts.length?['Total • '+fmt(sum(days,key))+' / '+fmt(total)]:[]),...details],
@@ -176,7 +203,11 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
         training==='pending'?(r.volumeSignal===0?'The pause is optional. Until you accept it the scheduled plan continues.':'The proposal is waiting for your decision.'):'No extra set change is confirmed.';
       const explanation = parts && training==='pending' && r.volumeSignal===0 ?
         'The scheduled '+before+' sets stay in place unless you accept. Accepting would hold the week at '+after+' sets.' : description;
-      return result([explanation,parts?'Across the areas shown, '+before+' → '+after+' sets. '+facts.join(', ')+'.':'',reason].filter(Boolean).join(' '),facts||[],description.split(' on ')[0]);
+      const detail=parts?.find(p=>q.text?.includes(String(p.muscle).toLowerCase()));
+      const whyArea=detail?.held?'This area was held out of the increase.':detail&&detail.after===detail.limit&&detail.after>detail.before?
+        'There was room for '+(detail.after-detail.before)+' more before the weekly limit of '+detail.limit+'.':'';
+      const later=r.volumeSignal===0&&training==='pending'&&/future|cancel/.test(q.text||'')?'This pause is for one week. A later total cannot be confirmed from this review.':'';
+      return result([whyArea,explanation,later,parts?'Across the areas shown, '+before+' → '+after+' sets. '+facts.join(', ')+'.':'',reason].filter(Boolean).join(' '),facts||[],description.split(' on ')[0]);
     }
     if(id==='status')return result(['calories','training','deload','dietBreak','dietBreakReturn'].map(k=>[k,status(k)]).filter(([,s])=>s!=='no confirmed change').map(([k,s])=>({calories:'Food target',training:'Sets',deload:'Recovery week',dietBreak:'Diet break',dietBreakReturn:'Return from break'})[k]+' • '+s).join('. ')||'There’s no confirmed choice in this record.');
     if(id==='recovery')return result((r.deloadSuggested?'Recovery week suggested • '+status('deload')+'. ':!i&&scheduled?'The plan already included recovery. ':'')+
@@ -185,13 +216,20 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
     if(id==='break' && (r.dietBreakSuggested||r.dietBreakReturn))return result(r.dietBreakReturn?'Return from diet break • '+status('dietBreakReturn'):'Diet break • '+status('dietBreak'));
     if(id==='trend'&&[a.rate,a.goal].every(Number.isFinite))return result('The coach used '+round(a.rate)+'% per week against your goal of '+round(a.goal)+'%. The gap was '+round(Math.abs(a.goal-a.rate))+' percentage points.');
     if(id==='result'&&q.text?.includes('protein')&&!i)return result('Your intake can be compared with the target. These figures cannot show whether protein caused a change in recovery.');
+    if(id==='result'&&!i&&/lower target|higher target|new target/.test(q.text||'')) {
+      const parts=periods(f);
+      if(parts.length>1) {
+        const latest=parts[parts.length-1];
+        return result('The latest target applied for '+latest.count+' days in this review. That is too soon to judge its effect. The coach needs at least two weeks to assess a calorie change.',[latest.from+' to '+latest.to]);
+      }
+    }
     if(id==='result'&&!i&&outcome&&assessment&&intervention) {
       if(intervention.weekStart>output.weekStart || intervention.appliedAt>a.at)return null;
       if(assessment.outcome==='confounded')return result('The coach couldn’t isolate the effect of the original change. '+outcome);
       if(assessment.because==='still_within_observation_window')return result('It is too soon to judge this change. '+outcome);
       let extra='';
       if(intervention.kind==='calorie_target'){
-        const then=rows.find(row=>row.weekStart===intervention.weekStart)?.reviewEvidence;
+        const then=rows.find(row=>valid(row,owner)&&row.weekStart===intervention.weekStart)?.reviewEvidence;
         const base=then?.owner===owner ? then.original : null;
         if(base&&base.goal===a.goal&&[a.rate,base.rate,a.goal].every(Number.isFinite) &&
           ['improved','unchanged','worsened'].includes(assessment.outcome)){
@@ -209,7 +247,9 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
     if(id==='compare'&&available(i+1)) {
       const b=rows[i+1].reviewEvidence.current;
       const gap=Math.round((Date.parse(day(a.at))-Date.parse(day(b.at)))/86400000);
-      return result(gap+' days between reviews. '+(a.stressScore&&b.stressScore?'Stress went from '+b.stressScore+' to '+a.stressScore+' out of 5. ':'')+
+      return result(gap+' days between reviews. '+
+        (Number.isInteger(b.attendance?.finished)&&Number.isInteger(att.finished)?'Sessions finished • '+b.attendance.finished+' then '+att.finished+'. ':'')+
+        (r.reviewReasons?.stress?'The coach held back because of reported stress. ':'')+(a.stressScore&&b.stressScore?'Stress went from '+b.stressScore+' to '+a.stressScore+' out of 5. ':'')+
         (a.goal!==b.goal?'The goal changed, so these trends aren’t directly comparable.':''),[label(i+1)]);
     }
     return null;
@@ -218,8 +258,36 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
     if(q.stop)return {text:q.stop,details:[]};
     if(q.clarify)return {text:'Which part of the review do you mean?',choices:q.clarify,context:{...q,clarifying:true},details:[]};
     const ids=q.ids||[],start=q.offset||0, claims=[];
+    if(!hidden && start===0 && q.count===1 && q.compare && ids.length===1 && measures[ids[0]] && available(1)) {
+      const key=measures[ids[0]], nutrient=ids[0]!=='food';
+      const current=rows[0].reviewEvidence.current.food, prior=rows[1].reviewEvidence.current.food;
+      const comparable=(!q.calendar||day(rows[1].weekStart)===shift(day(output.weekStart),-7)) &&
+        current?.fullStart && prior?.fullEnd && shift(prior.fullEnd,1)===current.fullStart &&
+        [current,prior].every(f=>f.days.length===7&&f.days.every(d=>Number.isFinite(d[key])&&(nutrient||d.full)));
+      if(comparable) {
+        const now=sum(current.days,key)/7, was=sum(prior.days,key)/7;
+        const fmt=nutrient?n=>round(n)+' g':energy;
+        const goal=current.days[0].target?.[key];
+        const stable=Number.isFinite(goal)&&[...current.days,...prior.days].every(d=>d.target?.[key]===goal);
+        const diff=now-was;
+        const delta=diff===0?'unchanged':fmt(Math.abs(diff))+(diff>0?' higher':' lower');
+        const name=nutrient?ids[0]:'intake';
+        return {text:'Your '+name+' averaged '+fmt(now)+' a day, '+delta+' compared with '+fmt(was)+' the previous week. '+
+          (stable?'Your target was '+fmt(goal)+' in both weeks. ':'')+'Both averages cover 7 days.',
+          details:[current,prior].flatMap((f,i)=>[f.fullStart+' to '+f.fullEnd+' • '+fmt(i?was:now),...read(ids[0],i,q).details]),
+          context:{ids,focus:ids[0],cursor:1}};
+      }
+    }
+    // Compare each requested nutrient once. Keep unrelated decisions in the selected week.
+    const compareNutrients=q.compare&&ids.length>1&&ids.some(k=>['protein','carbs','fat'].includes(k));
     let cursor=start;
     for(const id of ids) {
+      if(compareNutrients && ['protein','carbs','fat'].includes(id) && !hidden && !start && q.count===1) {
+        const pair=answer({...q,ids:[id]});
+        claims.push({id,text:pair.text,details:pair.details});
+        cursor=Math.max(cursor,pair.context.cursor);
+        continue;
+      }
       const count=q.count>1?q.count:q.compare&&measures[id]&&
         (id!=='food'||!ids.some(k=>['protein','carbs','fat'].includes(k)))?2:1;
       for(let i=start;i<start+count;i++) {
@@ -230,7 +298,7 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
         claims.push(claim?{...claim,text:prefix+claim.text}:{text:prefix+'I can’t verify '+id+' for '+(i?'that earlier period':'this review')+'.',details:[]});
       }
     }
-    if(q.compare && !hidden && available(start+1) && available(start)) {
+    if(q.compare && !compareNutrients && !hidden && available(start+1) && available(start)) {
       const id=ids.find(k=>['protein','carbs','fat'].includes(k))||ids.find(k=>k==='food');
       if(id) {
         const key=measures[id];
@@ -279,7 +347,8 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
   if(output.hasEnoughData&&!hidden) {
     if(split) {
       const parts=periods(f);
-      const average=sum(f.days,'targetKcal')/7;
+      // Diary rows store logged intake at row.targetKcal and the plan at row.target.targetKcal.
+      const average=sum(parts,'total')/7;
       const last=parts[parts.length-1];
       opening='You averaged '+energy(average)+'. The latest target of '+energy(last.target)+' started on '+last.from+
         ', so comparing the whole week against it would be misleading.'+
