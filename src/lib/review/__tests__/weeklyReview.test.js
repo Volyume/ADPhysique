@@ -178,3 +178,14 @@ test('period change, live target supersession, and local answers do not mutate a
  assert.match(words(view(o,{preview:{kind:'floor_hold'}}),'Why lower calories?'),/blocked/);
  assert.ok(!view(o,{preview:{kind:'floor_hold'}}).suggestions.some(q=>q.ids.includes('targets')));
 });
+test('compound conversation retains the last topic, dates and clarification',()=>{
+ const v=view(fixture({check:{stressScore:4}}),{history:[fixture({weeks:1,protein:174}),fixture({weeks:2,protein:177})]});
+ const first=answer(v,'I hit my calories. Why no more sets, and was my protein better?');
+ for(const text of ['2600','stress','181 g','174 g','180 g'])assert.ok(first.text.includes(text));
+ const next=answer(v,'And the week before?',first.context);
+ assert.match(next.text,/177 g/);
+ assert.doesNotMatch(next.text,/stress/);
+ const ambiguous=answer(v,'Did that change help?',next.context);
+ assert.ok(ambiguous.choices.includes('protein'));
+ assert.match(answer(v,'Protein.',ambiguous.context).text,/cannot show/);
+});

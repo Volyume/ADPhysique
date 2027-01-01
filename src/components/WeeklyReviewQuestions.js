@@ -41,28 +41,35 @@ function Conversation({model,owner,hidden,navigation}) {
 
   const context=useRef({});
   const version=useRef(0);
+  const mounted=useRef(false);
   const t=useTheme();
   useEffect(()=>{
+    mounted.current=true;
     const ticket=++version.current;
     eligible(owner).then(ok=>{if(ticket===version.current)setAllowed(ok);}).catch(()=>{});
     const unsubscribe=subscribeCoachWords(()=>{version.current++;setBusy(false);});
-    return ()=>{version.current++;unsubscribe();};
+    return ()=>{mounted.current=false;version.current++;unsubscribe();};
   },[owner]);
   if(!allowed)return null;
   async function ask(question,plan,ai=false) {
-    if(!question || busy)return;
+    if(!question || busy || !mounted.current)return;
     const ticket=++version.current;
     setBusy(true);
     try {
       if(!await eligible(owner)){setAllowed(false);return;}
       let query=plan||interpret(question,context.current);
-      if(!plan && screenTopic(question,{question:true,weekly:true})){
+      if(!plan && screenTopic(question.replace(/\bbody weight trend\b/gi,'trend'),{question:true,weekly:true})){
         query={stop:'I can explain food, recovery and training decisions from your check-in. I can’t assess that request.'};
       }
       if(ai && !hidden && !query.stop && !query.clarify && ticket===version.current) {
 
         const interpreted=await understand(owner,question).catch(()=>null);
-        if(interpreted)query=interpreted;
+        if(interpreted) {
+          // A model may add a missing subject but must never displace an explicit date or a local follow-up.
+          const relative=/before|previous|last|ago|this week|that|did it/i.test(question);
+          const ids=[...new Set([...(query.ids||[]),...interpreted.ids])];
+          query={...interpreted,...(relative?query:{}),text:question.toLowerCase(),ids};
+        }
         else if(!query.ids?.length)query={stop:'AI is unavailable for this question. Your saved review and direct answers are still available.'};
       }
       const reply=model.answer(query);
@@ -76,12 +83,13 @@ function Conversation({model,owner,hidden,navigation}) {
   }
   async function chooseAi(){
     const text=value.trim();
-    const current=version.current;
+    if(!await eligible(owner)||!mounted.current)return;
     if (!await askForCoachWords()) {
       Alert.alert('AI is off','You can still ask on this phone.');
       return;
     }
-    if(!await eligible(owner)||current!==version.current)return;
+    if(!await eligible(owner)||!mounted.current)return;
+    const current=version.current;
     confirmInterpret(text,()=>{if(current===version.current)ask(text,null,true);});
   }
   return <View style={{gap:8}}>
@@ -113,8 +121,10 @@ export default function WeeklyReviewQuestions(props) {
     const model=buildReview({...props,energy:n=>formatEnergy(n,props.energyUnit,{withUnit:true})});
     if(!model)return null;
     const key=JSON.stringify([props.owner,props.hidden,props.output.reviewEvidence.revision,
-      props.output.reviewEvidence.current.at,props.output.appliedAdjustments,props.output.declinedAdjustments,
-      props.output.reviewUndo,props.energyUnit,props.offered,props.sets,props.preview,props.live?.targetKcal]);
+      props.output.reviewEvidence.current.at,Object.values(props.output.appliedAdjustments||{}).map(x=>x?.appliedAt),
+      Object.values(props.output.declinedAdjustments||{}).map(x=>x?.declinedAt),
+      Object.values(props.output.reviewUndo||{}).map(x=>x?.at),props.energyUnit,props.offered,
+      props.sets?.before,props.sets?.after,props.preview?.newKcal,props.live?.targetKcal]);
     return <Conversation key={key} navigation={props.navigation} model={model} owner={props.owner} hidden={props.hidden}/>;
   } catch {return null;}
 }

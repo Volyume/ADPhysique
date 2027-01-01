@@ -19,6 +19,8 @@ const testTopics = [
 ];
 export function interpret(text,context={}) {
   const t=text.toLowerCase().trim();
+  if(/\b(tomorrow|next month|last year)\b|\bsince (monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/.test(t))
+    return {stop:'I can check saved reviews and their diary dates. I can’t verify that separate period.'};
   if (!t || t.length>300 || /diagnos|medicin|medicat|drug|pain|injur|disorder|illness|symptom|steroid|unwell|purge|starv|self.harm/.test(t)) return {stop:'I can explain this check-in, but I can’t assess health concerns.'};
   if (/^(please )?(accept|apply|undo|decline|change|reduce|increase|lower|raise|set)\b/.test(t)) return {stop:'Use the controls on your coaching decision to make a change. Asking here leaves your plan alone.'};
   let ids=testTopics.filter(([,re])=>re.test(t)).map(([id])=>id);
@@ -29,6 +31,9 @@ export function interpret(text,context={}) {
   if (ids.length===0 || (context.focus && ids.length===1 && ids[0]==='result' && /that|did it/.test(t))) {
     if (/before|last|previous|earlier|that|did it|this week|instead|ago/.test(t)) ids=context.focus?[context.focus]:[];
   }
+  if(/(and the|what about|show me the) week before/.test(t)&&context.focus)ids=[context.focus];
+  if (/^(no[, ]+)?(i meant |i mean )?(protein|carbs|fat)[.?!]*$/.test(t)&&context.clarifying)
+    return {ids:[ids[0],'result'],text:t};
   const count=/last (four|4) (reviews|check.ins|weeks)/.test(t)?4:1;
   if (/days.*(new|lower|higher) target|since (i )?accepted/.test(t))ids=['duration'];
   if (/what if|would|what happens/.test(t)&&/accept|decline|keep/.test(t)) {
@@ -42,7 +47,7 @@ export function interpret(text,context={}) {
   const compare=/better|compar|than last|changed|improv|up or down/.test(t);
   const offset=/week before|one before|earlier again/.test(t)?(context.cursor||0)+1:
     /two weeks ago|2 weeks ago/.test(t)?2:/last week|last time|previous/.test(t)&&!compare?1:0;
-  return {ids:[...new Set(ids)],count,offset,compare,calendar:/week/.test(t),text:t};
+  return {ids:[...new Set(ids)],count,offset,compare,calendar:/week/.test(t),text:t,priorSubjects:context.ids};
 }
 const valid=(row,owner)=>!row?.rapidWeightLossFlag && !row?.rapidLossCorrectionApplied &&
   !row?.edPatternFired && !row?.safetyHold &&
@@ -134,7 +139,7 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
       let text=old?'At review your target was '+energy(old.targetKcal)+'. ':'';
       if(receipt?.newKcal) text+='You accepted '+energy(receipt.newKcal)+dated(receipt.appliedAt)+'. ';
       else if(cal==='declined')text+='You kept your plan'+dated(r.declinedAdjustments.calories.declinedAt)+'. ';
-      else if(cal==='undone') text+='You reversed the change'+dated(undo.at)+'. ';
+      else if(cal==='undone') text+='You reversed the change'+dated(undo.at)+'. '+(undo.restored?.targetKcal?'The restored target was '+energy(undo.restored.targetKcal)+'. ':'');
       else if(proposed)text+='The suggested '+energy(proposed)+' is still waiting for your choice. ';
       else if(!i&&/hold/.test(preview?.kind))text+='The proposed change is blocked by the current limit. ';
       else if(!r.adjustments?.calories?.change)text+='This review made no calorie change. ';
@@ -152,7 +157,7 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
       const {finished:n,planned:p,plannedIsEstimate,finishedWorkouts:all,completed:c,constraintExcusedSessions:x}=att;
       if(!Number.isInteger(n))return null;
       return result((!plannedIsEstimate&&p>=n&&p>0?'You finished '+n+' of '+p+' planned sessions.':'You finished '+n+' sessions.'+(plannedIsEstimate?' The plan count was an estimate.':''))+
-        (all>n?' You finished '+(all-n)+' extra.':'')+(c!==all?' The coach assessed '+c+'.':'')+(x?' Excused sessions • '+x+'.':''),['Training week • '+label(i)]);
+        (all>n?' You finished '+(all-n)+' extra.':'')+(Number.isInteger(c)&&c!==all?' The coach assessed '+c+'.':'')+(x?' Excused sessions • '+x+'.':''),['Training week • '+label(i)]);
     }
     if(id==='records') {
       if(!Number.isInteger(r.prsThisWeek))return null;
@@ -200,6 +205,7 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
       }
       return result(outcome+extra+' The timing alone cannot prove cause.', ['Accepted'+dated(intervention.appliedAt)]);
     }
+    if(id==='compare'&&!available(i+1))return result('I don’t have a previous verified review for comparison.');
     if(id==='compare'&&available(i+1)) {
       const b=rows[i+1].reviewEvidence.current;
       const gap=Math.round((Date.parse(day(a.at))-Date.parse(day(b.at)))/86400000);
@@ -210,7 +216,7 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
   }
   function answer(q) {
     if(q.stop)return {text:q.stop,details:[]};
-    if(q.clarify)return {text:'Which part of the review do you mean?',choices:q.clarify,details:[]};
+    if(q.clarify)return {text:'Which part of the review do you mean?',choices:q.clarify,context:{...q,clarifying:true},details:[]};
     const ids=q.ids||[],start=q.offset||0, claims=[];
     let cursor=start;
     for(const id of ids) {
@@ -236,12 +242,18 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
         }else claims.unshift({text:'These records don’t give two comparable full weeks.',details:[]});
       }
     }
+    const subjects=(/week before|earlier again|one before/.test(q.text||'') && q.priorSubjects?.length) ? q.priorSubjects : ids;
     return {text:claims.map(c=>c.text).join('\n\n')||'I couldn’t match that to this check-in. Try asking about food, sessions, recovery or decisions.',
-      details:[...new Set(claims.flatMap(c=>c.details))],context:{ids,focus:ids[ids.length-1],cursor}};
+      details:[...new Set(claims.flatMap(c=>c.details))],context:{ids:subjects,focus:ids[ids.length-1],cursor}};
   }
   const a=output.reviewEvidence.current,f=a.food;
   const suggestions=[];
-  const add=(title,ids,ok)=>{if(ok && suggestions.length<3 && ids.every(id=>read(id,0)?.text))suggestions.push({title,ids});};
+  const add=(title,ids,ok)=>{
+    if(!ok || suggestions.length>=3)return;
+    const parts=ids.map(id=>read(id,0)?.text?.trim());
+    if(parts.every(t=>t&&!t.includes('can’t verify a more specific reason')) &&
+       !parts.every(t=>visible.some(line=>typeof line==='string'&&line.includes(t))))suggestions.push({title,ids});
+  };
   const split=periods(f).length>1;
   const mismatch=f&&f.full.daysLogged!==f.daysLogged;
   const setState=state(output,'training',0);
@@ -255,11 +267,12 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
     add('Which changes still need a decision?',['status'],mixed);
     add('Was this recovery week already scheduled?',['recovery'],scheduled&&!output.deloadSuggested);
     add('Why recovery now?',['recovery'],reason);
-    add('How would my macros change?',['targets'],offered.includes('calories')&&preview?.macros&&a.target?.proteinG);
+    add('How would my macros change?',['targets'],offered.includes('calories')&&preview?.newKcal&&
+      ['proteinG','fatG','carbsG'].every(k=>Number.isFinite(a.target?.[k])&&Number.isFinite(preview?.macros?.[k])));
     add(setState==='accepted'?'Where did the sets go?':setState==='declined'?'What stayed in my plan?':output.volumeSignal===0?'What would pausing the increase do?':'What would change in my plan?',['sets'],
       setState==='accepted'?output.appliedAdjustments.training.allocation?.length:setState==='declined'||(setState==='pending'&&sets?.allocation?.length));
     add('Why did the coach hold sets after a full week?',['sessions','sets'],stress&&output.volumeSignal===0&&a.attendance.finished===a.attendance.planned&&!a.attendance.plannedIsEstimate);
-    add('Which sessions counted?',['sessions'],a.attendance.finishedWorkouts!==a.attendance.completed);
+    add('How did the number assessed differ from the sessions I finished?',['sessions'],a.attendance.finishedWorkouts!==a.attendance.completed);
     add('Which personal bests did I set?',['records'],a.records?.length&&a.records.length===output.prsThisWeek);
   }
   let opening=null;

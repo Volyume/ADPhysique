@@ -1733,13 +1733,14 @@ export default function CoachOutputScreen({ navigation, route }) {
         toast.show('Your plan changed since this card was shown, so nothing was applied. Open your coaching decision again to see the latest.', { variant: 'warning' });
         return;
       }
-      const reviewRows = reviewing ? await getPlannedMuscleVolume(nextTrainingWeekId).catch(()=>null) : null;
+      let reviewRows = reviewing && v2 ? await getPlannedMuscleVolume(nextTrainingWeekId).catch(()=>null) : null;
       let changes;
       if (v2) {
         await writeCheckinPlan(v2);
         changes = v2.nextWeekChanges;
       } else {
         const rows = await getPlannedMuscleVolume(nextTrainingWeekId);
+        reviewRows = reviewing ? rows : null;
         changes = computeVolumeApply(rows, delta, holdMuscles);
       }
       // D219 lane A3: what the receipt keeps of a check-in on a new-planner plan.
@@ -2894,7 +2895,7 @@ export default function CoachOutputScreen({ navigation, route }) {
       const persistedResult = withCarriedCounters(pass1);
       if (reviewing && weekWasCheckedIn && viewingCurrentWeek && !showLive) {
         persistedResult.weekStart = weekStart;
-        persistedResult.reviewManualVolume = manualVolumeMuscles.length>0;
+        persistedResult.reviewManualVolume = (manualVolumeMuscles?.size ?? manualVolumeMuscles?.length ?? 0)>0;
         persistedResult.reviewEvidence = snapshot({userId:user.id, weekStart, at:analysisNowMs,
           checkin, stats:sessionStats, intake, nutrition, answer:coachAnswer(intake), records,
           result:persistedResult, previous:storedThisWeek});
@@ -3208,6 +3209,7 @@ export default function CoachOutputScreen({ navigation, route }) {
       try {
         const rows = await getPlannedMuscleVolume(nextTrainingWeekId);
         let changes;
+        let reviewHolds = [];
         if (deload) {
           // eslint-disable-next-line global-require
           const { resolveAuthoredReductionApply } = require('../lib/library/authoredCoachIO');
@@ -3223,6 +3225,7 @@ export default function CoachOutputScreen({ navigation, route }) {
         } else {
           const holds = delta > 0 ? await loadVolumeIncreaseHolds(user.id) : new Set();
           if (holds === null) return;
+          reviewHolds = holds;
           const v2 = await resolveCheckinPlan({
             userId: user.id, profile: userProfile, signal: delta, withheld: checkinWithheld(output), holdMuscles: holds,
           });
@@ -3236,7 +3239,7 @@ export default function CoachOutputScreen({ navigation, route }) {
           before += sets;
           next += after.has(row.muscle) ? after.get(row.muscle) : sets;
         }
-        if (!cancelled && before > 0) setSetsPreview({ before, after: next, allocation:allocations(rows, changes) });
+        if (!cancelled && before > 0) setSetsPreview({ before, after: next, allocation:allocations(rows, changes, reviewHolds) });
       } catch (e) {
         logError('CoachOutputScreen.setsPreview', e, { userId: user?.id });
       }
