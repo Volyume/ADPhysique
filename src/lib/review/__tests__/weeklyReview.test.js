@@ -274,22 +274,13 @@ test('split week distinguishes actual intake from the dated plan',()=>{
   assert.match(words(v,'How did my targets add up?'),/18200 kcal against 17825 kcal/);
 });
 
-import {optionsFor,renderComposition,validSubjects} from '../../../../supabase/functions/coach-question/composition.js';
+import {validReview} from '../../../../supabase/functions/coach-question/composition.js';
 
 test('all eleven material openings support checked wording and both quiet cases stay quiet',()=>{
   for(const [i,review] of reviews.entries()){
     if(i===10||i===11){assert.equal(review.opening,null);continue;}
-    const {parts}=review.opening;
-    const subjects=parts.map(p=>p.id);
-    assert.ok(validSubjects(subjects),String(i+1));
-    const options=optionsFor(subjects);
-    for(let mask=0;mask<2**parts.length;mask++){
-      const lines=options.map((row,j)=>row[(mask>>j)&1]);
-      const text=renderComposition(parts,lines);
-      assert.ok(text);
-      assert.doesNotMatch(text,/undefined|NaN|\{\w+\}/);
-      for(const part of parts)for(const value of Object.values(part.values))assert.ok(text.includes(value),text);
-    }
+    assert.ok(validReview({task:'opening',question:'Explain my review',facts:review.opening.evidence}),String(i+1));
+    assert.doesNotMatch(review.opening.evidence.join(' '),/NaN|undefined|fixture/);
   }
   assert.match(reviews[7].opening.text,/0.375 to 0.075.*cannot prove/);
   assert.match(reviews[12].opening.text,/2600.*pending.*2475.*pending.*30 → 33/);
@@ -309,4 +300,36 @@ test('answers include the substantive evidence, not just a matching number',()=>
   assert.match(words(reviews[7],'How much closer am I?'),/80% of that gap/);
   assert.match(words(reviews[12],'Did I do something wrong with my food?'),/7 full days.*matched.*trend/s);
   assert.match(words(reviews[11],'Has my protein intake changed?'),/Neither week/);
+});
+
+test('paired decisions and alternate wording remain conditional and use the scheduled totals',()=>{
+  const v=reviews[12];
+  assert.match(words(v,'What if I accept both?'),/2600.*2475.*30.*33.*separately/);
+  assert.match(words(v,'What if I just accept the sets?'),/30.*33.*2600/);
+  assert.match(words(v,'What happens if I do nothing?'),/2600.*30/);
+  assert.match(words(reviews[6],'What if I say no?'),/42.*40/);
+  assert.match(words(reviews[2],'How much less will I eat each day?'),/125 kcal less/);
+  assert.match(words(reviews[0],'How far over was I?'),/matched.*17825/);
+  const saved=markApplied(fixture({patch:cut}),'calories',{newKcal:2475});
+  const partial=view(saved,{offered:['training'],sets:{allocation}});
+  assert.match(words(partial,'What if I accept both?'),/can’t verify two pending.*accepted.*pending/);
+});
+test('a retrospective question never gets a fresh set proposal as its explanation',()=>{
+  const q=answer(reviews[8],'Have the extra sets helped?');
+  assert.match(q.text,/Unchanged.*good.*poor/);
+  assert.doesNotMatch(q.evidence.join(' '),/bigger step|proposal|No extra/);
+});
+test('the writer sees no record names, hidden review, unrelated user input or unverified earlier facts',()=>{
+  const v=view(fixture({records:['Name A','Name B']}));
+  assert.equal(answer(v,'Which personal bests did I set?').evidence,null);
+  assert.equal(answer(view(fixture(),{hidden:true}),'What did I eat?').evidence,null);
+  assert.equal(answer(v,'Medical diagnosis?').evidence,null);
+  assert.doesNotMatch(answer(v,'Protein last week?').evidence.join(' '),/181 g|Name A/);
+});
+test('all typed proposal examples have scoped evidence for the model',()=>{
+  for(const [i,question] of examples){
+    const facts=answer(reviews[i-1],question).evidence;
+    assert.ok(validReview({task:'answer',question,facts}),question);
+    assert.doesNotMatch(facts.join(' '),/fixture|NaN|undefined/);
+  }
 });

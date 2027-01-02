@@ -66,8 +66,8 @@
 // carries `reason` (service_<status>, service_timeout, service_unreached or service_failed); an answer carries `ms`, the time since the
 // request arrived, and `tokens` for the write and judge calls when the adapter reports them. Never any words or prompt.
 
-import { optionsFor } from './composition.js'
-import { compositionRules, compositionRequest, checkedComposition, weeklyQuestion, weeklyPlan, weeklyRules } from './weekly.ts'
+import { writerMessage, judgeMessage, checkReview } from './composition.js'
+import { assessmentRequest, weeklyQuestion, weeklyPlan, weeklyRules } from './weekly.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.43.4'
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { readBoundedJson } from '../_shared/boundedJson.ts'
@@ -346,7 +346,7 @@ function readQuestion(body: unknown): CoachQuestion | null {
 serve(async (req) => {
   const arrived = Date.now()
   const claimBy = arrived + CLAIM_BY_MS
-  const answerBy = arrived + SERVICE_TIMEOUT_MS
+  let answerBy = arrived + SERVICE_TIMEOUT_MS
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (req.method !== 'POST') return done('method', 405, { error: 'bad_request' })
 
@@ -374,22 +374,28 @@ serve(async (req) => {
     // 2. Body and shape. Too large, not JSON and the wrong shape all read the same to the app.
     const body = await before(claimBy, readBoundedJson<unknown>(req, MAX_BODY_BYTES).catch(() => null))
     const weekly = (Deno.env.get('COACH_WEEKLY_INTERPRET') ?? '1') === '1' ? weeklyQuestion(body, WIRE_VERSION) : null
-    const subjects = (Deno.env.get('COACH_WEEKLY_COMPOSE') ?? '1') === '1' ? compositionRequest(body,WIRE_VERSION) : null
-    const asked = subjects ? {surface:'coach',units:'kg',question:'Explain my weekly check-in',kind:null,voice:'straight',facts:[]} :
+    const assessment = (Deno.env.get('COACH_WEEKLY_COMPOSE') ?? '1') === '1' ? assessmentRequest(body,WIRE_VERSION) : null
+    const asked = assessment ? {surface:'coach',units:'kg',question:assessment.question,kind:null,voice:'straight',facts:[]} :
       weekly ?? (body && typeof body==='object' && 'mode' in body ? null : readQuestion(body))
     if (!asked) return done('bad_request', 400, { error: 'bad_request' })
 
     // 3. Topic screen, over the question (which must also be in English) and every fact. Any topic it names is refused, and
     // so is an email address, a phone number or a link: none of them may reach the service.
+    if(assessment) {
+      // Preserve the existing auth and quota deadlines. Leave room for a semantic audit.
+      answerBy=arrived+16000
+      if(assessment.facts.some(f=>holdsContact(f.replace(/\b\d{4}-\d{2}-\d{2}\b/g,'')) || screenTopic(f,{weekly:true})))
+        return done('refused_topic',400,{error:'refused_topic'})
+    }
     const factTexts = asked.facts.flatMap((f) => [f.label, f.value])
-    if ((!asked.kind && screenTopic(asked.question, { question: true, weekly: !!weekly }) !== null) || factTexts.some((t) => screenTopic(t) !== null)
+    if ((!asked.kind && screenTopic(asked.question, { question: true, weekly: !!weekly || !!assessment }) !== null) || factTexts.some((t) => screenTopic(t) !== null)
       || [asked.question, ...factTexts].some(holdsContact)) {
       return done('refused_topic', 400, { error: 'refused_topic' })
     }
 
     // 4. A service is set up.
     const word = chosenService()
-    if (!word) return done('no_service', 503, { error: 'unavailable' })
+    if (!word || (assessment && word!==cloudflare)) return done('no_service', 503, { error: 'unavailable' })
 
     // 5. Closed states, from the person's own rows.
     if (await before(claimBy, figuresWithheld(userClient, user.id))) return done('withheld', 403, { error: 'withheld' })
@@ -434,9 +440,10 @@ serve(async (req) => {
     const { tokens } = counts
     let words: string
     try {
-      const system = subjects ? compositionRules : weekly ? weeklyRules : asked.kind ? textRules(asked.kind, asked.voice) : answerRules(asked.voice)
-      words = await within(Math.max(0, answerBy - JUDGE_MIN_MS - Date.now()), word, {
-        system, user: subjects ? JSON.stringify(optionsFor(subjects)) : weekly ? JSON.stringify({question:weekly.question}) : buildUserMessage(asked), model: writer, onUsage: (u) => { tokens.write = u },
+      const prompt=assessment ? writerMessage(assessment) : null
+      const system = prompt ? prompt.system : weekly ? weeklyRules : asked.kind ? textRules(asked.kind, asked.voice) : answerRules(asked.voice)
+      words = await within(Math.max(0, answerBy - (assessment?4000:JUDGE_MIN_MS) - Date.now()), word, {
+        system, user: prompt ? prompt.user : weekly ? JSON.stringify({question:weekly.question}) : buildUserMessage(asked), model: writer, onUsage: (u) => { tokens.write = u },
       })
     } catch (e) {
       counts.outcome = 'service_failed'
@@ -449,11 +456,18 @@ serve(async (req) => {
     if (!words.trim()) return fallback(claim.remaining, 'empty')
     if (words === REFUSED) return fallback(claim.remaining, 'model_refused')
 
-    if (subjects) {
-      const composition = checkedComposition(subjects,words)
-      if (!composition) return fallback(claim.remaining, 'unreadable')
-      counts.outcome = 'shown'
-      return done('answered', 200, {v:WIRE_VERSION,composition,remaining:claim.remaining})
+    if (assessment) {
+      const paragraphs=checkReview(assessment,words)
+      if(!paragraphs||paragraphs.some(({text}:{text:string})=>screenTopic(text,{weekly:true})||
+          holdsContact(text.replace(/\b\d{4}-\d{2}-\d{2}\b/g,''))))return fallback(claim.remaining,'unreadable')
+      try {
+        const verdict=await within(Math.max(0,answerBy-Date.now()),word,{
+          ...judgeMessage(assessment,words),model:judge,maxTokens:JUDGE_OUTPUT_TOKENS,onUsage:u=>{tokens.judge=u}
+        })
+        if(!/^pass\.?$/i.test(verdict.trim()))return fallback(claim.remaining,'judge_fail')
+      } catch {return fallback(claim.remaining,'judge_error')}
+      counts.outcome='shown'
+      return done('answered',200,{v:WIRE_VERSION,assessment:words,remaining:claim.remaining})
     }
     if (weekly) {
       const plan = weeklyPlan(words)

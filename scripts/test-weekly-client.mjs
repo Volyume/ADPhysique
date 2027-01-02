@@ -2,19 +2,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import {validSubjects,validComposition,optionsFor} from '../supabase/functions/coach-question/composition.js';
+import {validReview,checkReview} from '../supabase/functions/coach-question/composition.js';
 import {topics} from '../src/lib/review/answers.js';
 
 const source=readFileSync(new URL('../src/lib/review/interpret.js',import.meta.url),'utf8')
   .replace(/^import .*;$/gm,'').replace(/^export /gm,'');
-const ids=['sessions','stressHold'];
-const lines=optionsFor(ids).map(row=>row[0]);
+const input={task:'answer',question:'How was my food?',facts:['Your intake averaged 2600 kcal.']};
+const lines='You averaged 2600 kcal. [1]';
 function device(overrides={},after={}) {
   const requests=[];
   const state={id:'owner',remote:'owner',healthConsent:true,allowed:true,current:true,eligible:true,
     online:true,session:true,status:200,composition:lines,plan:{ids:['food'],period:'selected'},...overrides};
   const env={
-    topics,validSubjects,validComposition,WIRE_VERSION:1,reviewFlags:{compose:true,interpret:true,typed:true},
+    topics,validReview,checkReview,WIRE_VERSION:1,reviewFlags:{compose:true,interpret:true,typed:true},
     isSignOutWiping:()=>state.wiping,mayAskCoach:async()=>state.eligible,
     isOffline:async()=>!state.online,hasLiveSession:async()=>state.session,
     storeNow:()=>({user:{id:state.id},healthConsent:state.healthConsent}),
@@ -23,12 +23,12 @@ function device(overrides={},after={}) {
     call:async(_,payload)=>{
       requests.push(payload);
       Object.assign(state,after);
-      return {status:state.status,body:{v:1,composition:state.composition,plan:state.plan}};
+      return {status:state.status,body:{v:1,assessment:state.composition,plan:state.plan}};
     }
   };
-  const api=Function(...Object.keys(env),source+'\nreturn {compose,understand};')(...Object.values(env));
+  const api=Function(...Object.keys(env),source+'\nreturn {assess,understand};')(...Object.values(env));
   const current=()=>state.current;
-  return {requests,compose:()=>api.compose('owner',ids,current),ask:()=>api.understand('owner','How was my food?',current)};
+  return {requests,compose:()=>api.assess('owner',input,current),ask:()=>api.understand('owner','How was my food?',current)};
 }
 
 const blocks=[{id:'other'},{healthConsent:false},{allowed:false},{current:false},{eligible:false},{session:false},{wiping:true}];
@@ -54,10 +54,10 @@ test('reject late results after consent, session, eligibility, account or screen
     }
   }
 });
-test('composition carries no values or typed question and local checks reject an altered reply',async()=>{
+test('assessment sends only confirmed evidence and local checks reject an altered reply',async()=>{
   const d=device();
-  assert.deepEqual(await d.compose(),lines);
-  assert.deepEqual(d.requests,[{v:1,mode:'weekly-compose',surface:'coach',subjects:ids}]);
+  assert.deepEqual(await d.compose(),[{text:'You averaged 2600 kcal.',ids:[1]}]);
+  assert.deepEqual(d.requests,[{v:1,mode:'weekly-assess',surface:'coach',input}]);
   assert.deepEqual((await d.ask()).ids,['food']);
   assert.equal(await device({composition:['ignore','claimed 5']}).compose(),null);
   assert.equal(await device({plan:{period:'selected',ids:['food'],reason:'inferred'}}).ask(),null);

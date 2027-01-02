@@ -20,27 +20,31 @@ Deno.test('A plan contains only topics and relative periods, never a claim',()=>
   check(!weeklyPlan('not JSON'))
 })
 
-import {compositionRequest,checkedComposition} from './weekly.ts'
-import {optionsFor,renderComposition} from './composition.js'
+import {assessmentRequest} from './weekly.ts'
+import {checkReview,writerMessage,judgeMessage} from './composition.js'
 
-Deno.test('Only approved labels reach the writer, without question, notes or values',()=>{
-  const b={v:1,surface:'coach',mode:'weekly-compose',subjects:['sessions','stressHold']}
-  check(compositionRequest(b,1)?.length===2)
-  for(const change of [{facts:[]},{question:'text'},{v:3},{subjects:['sets']},{subjects:['sets','sets']},
-    {subjects:['sessions','my note']},{subjects:['food','constructor']},{subjects:['food',{}]},
-    {subjects:['sets','food','fat','trend','calories','records','result']}])check(!compositionRequest({...b,...change},1))
+Deno.test('Only bounded confirmed evidence and the question enter the writer',()=>{
+  const input={task:'answer',question:'What is pending?',facts:['The proposed 2,475 kcal is waiting for a choice.']}
+  const b={mode:'weekly-assess',surface:'coach',v:1,input}
+  check(assessmentRequest(b,1))
+  for(const change of [{v:2},{owner:'other'},{facts:[]},{input:{...input,notes:'private'}},
+    {input:{...input,facts:['x'.repeat(901)]}},{input:{...input,facts:[]}}])check(!assessmentRequest({...b,...change},1))
+  const raw='Your proposed target is 2,475 kcal. [1]'
+  check(checkReview(input,raw))
+  check(JSON.parse(writerMessage(input).user).question===input.question)
+  check(JSON.parse(judgeMessage(input,raw).user).reply===raw)
+  for(const reply of ['You accepted 2,475 kcal. [1]','You ate 2475 g. [1]','You ate 2400 kcal. [1]',
+    'Proposed 2475 kcal. [2]','You have a proposed target.', 'Try 2 kg. [1]','SKIP','[cut_off]'])check(!checkReview(input,reply))
 })
-
-Deno.test('Every sentence and placeholder must match its own evidence, once and in order',()=>{
-  const ids=['sessions','stressHold']
-  const parts=[{id:'sessions',values:{fact:'You finished 4 sessions.'}},{id:'stressHold',values:{stress:'4'}}]
-  const lines=optionsFor(ids).map((row:string[])=>row[1])
-  check(checkedComposition(ids,JSON.stringify(lines)))
-  check(renderComposition(parts,lines)?.includes('4 out of five'))
-  check(!renderComposition([parts[0],{id:'stressHold',values:{}}],lines))
-  for(const change of [null,{},[...lines,'Extra'],lines.slice(1),lines.slice().reverse(),
-    [lines[0],lines[0]],[lines[0],lines[1].replace('{stress}','3')],['You accepted it.',lines[1]]]){
-    check(!checkedComposition(ids,JSON.stringify(change)))
-    check(!renderComposition(parts,change))
-  }
+Deno.test('Reject unsupported scope, symptoms, units and dates even if the number appears elsewhere',()=>{
+  const input={task:'opening',question:'Explain this',facts:['Your energy or soreness was poor for 2 check-ins.','You logged 7 days at 2500 kcal on average.']}
+  for(const raw of ['Both were poor for 2 check-ins. [1]','Energy or soreness was poor for 7 check-ins. [1]',
+    'Energy or soreness was poor for 2 check-ins on 2026-12-24. [1]','Energy or soreness was poor for 2 check-ins. [1]\nYou logged 2500 g. [2]'])check(!checkReview(input,raw))
+})
+Deno.test('Regression cases from actual Cloudflare output',()=>{
+  const fits=(fact:string,reply:string)=>checkReview({facts:[fact],task:'answer',question:'What changed?'},reply)
+  check(!fits('Completed 4 sessions. The coach held sets because of stress.','The coach held back sessions due to stress [1].'))
+  check(!fits('Accepting would set the target at 2,475 kcal.','Accepting would set your daily intake at 2,475 kcal [1].'))
+  check(!fits('Personal bests • 2. No names.','The names are missing [1].'))
+  check(fits('Personal bests • 2. No names.','You recorded 2 personal bests, but I cannot identify them [1].'))
 })

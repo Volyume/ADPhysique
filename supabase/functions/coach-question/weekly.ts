@@ -1,3 +1,14 @@
+import {validReview} from './composition.js'
+type WeeklyInput = {task:'opening'|'answer',question:string,facts:string[]}
+
+export function assessmentRequest(body:unknown, version:number):WeeklyInput|null {
+  if(!body||typeof body!=='object')return null
+  const b=body as Record<string,unknown>
+  if(Object.keys(b).sort().join(',')!=='input,mode,surface,v'||b.v!==version||
+    b.mode!=='weekly-assess'||b.surface!=='coach'||!validReview(b.input))return null
+  return b.input as WeeklyInput
+}
+
 // The model interprets the question. It cannot supply an answer, figures,
 // identifiers, SQL, actions or a reason. Only the phone reads the selected review.
 const topics = ['food','protein','carbs','fat','coverage','calories','targets','sets','sessions',
@@ -31,28 +42,5 @@ export function weeklyPlan(raw:string) {
       !Array.isArray(p.ids) || !p.ids.length || p.ids.length>topics.length ||
       new Set(p.ids).size!==p.ids.length || !p.ids.every((x:unknown)=>typeof x==='string' && topics.includes(x))) return null
     return {ids:p.ids,period:p.period}
-  } catch {return null}
-}
-
-import {validSubjects,validComposition} from './composition.js'
-export const compositionRules = [
-  'Write one clear weekly check-in explanation in plain British English.',
-  'Return a JSON array of strings. For each row choose one exact sentence option in that position.',
-  'Keep every placeholder unchanged. Use headings for changes of topic, avoid repeating openings.',
-  'Keep linked clauses together. No additional words, inferences or markdown.'
-].join(' ')
-
-export function compositionRequest(body: unknown, version:number):string[]|null {
-  if(!body || typeof body!=='object')return null
-  const b=body as Record<string,unknown>
-  return Object.keys(b).sort().join(',')==='mode,subjects,surface,v' &&
-    b.mode==='weekly-compose' && b.surface==='coach' && b.v===version &&
-    validSubjects(b.subjects) ? b.subjects as string[] : null
-}
-
-export function checkedComposition(ids:string[],raw:string):string[]|null {
-  try {
-    const lines=JSON.parse(raw)
-    return validComposition(ids,lines)?lines:null
   } catch {return null}
 }

@@ -1,4 +1,4 @@
-import { validSubjects, validComposition } from '../../../supabase/functions/coach-question/composition.js';
+import { validReview, checkReview } from '../../../supabase/functions/coach-question/composition.js';
 import { call, isOffline, mayAskCoach, storeNow } from '../askCoach/client';
 import { coachWordsAllowed } from '../askCoach/consent';
 import { holdsContact } from '../askCoach/facts';
@@ -25,10 +25,18 @@ async function request(owner,payload,current) {
   return body;
 }
 
-export async function compose(owner,subjects,current) {
-  if(!reviewFlags.compose || !validSubjects(subjects))return null;
-  const lines=(await request(owner,{mode:'weekly-compose',subjects},current))?.composition;
-  return validComposition(subjects,lines)?lines:null;
+export function canAssess(input){
+  return reviewFlags.compose && validReview(input) && !holdsContact(input.question) &&
+    !screenTopic(input.question,{question:true,weekly:true}) &&
+    !input.facts.some(f=>screenTopic(f,{weekly:true})||holdsContact(f.replace(/\b\d{4}-\d{2}-\d{2}\b/g,'')));
+}
+
+export async function assess(owner,input,current) {
+  if(!canAssess(input))return null;
+  const body=await request(owner,{mode:'weekly-assess',input},current);
+  const paragraphs=checkReview(input,body?.assessment);
+  return paragraphs&&!paragraphs.some(p=>screenTopic(p.text,{weekly:true})||
+    holdsContact(p.text.replace(/\b\d{4}-\d{2}-\d{2}\b/g,'')))?paragraphs:null;
 }
 
 export async function understand(owner, question, current) {
