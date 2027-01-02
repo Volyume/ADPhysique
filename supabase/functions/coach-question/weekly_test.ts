@@ -48,3 +48,49 @@ Deno.test('Regression cases from actual Cloudflare output',()=>{
   check(!fits('Personal bests • 2. No names.','The names are missing [1].'))
   check(fits('Personal bests • 2. No names.','You recorded 2 personal bests, but I cannot identify them [1].'))
 })
+
+Deno.test('Each decision must cite the evidence for that decision and preserve status',()=>{
+  const input={task:'answer',question:'What have I agreed to?',facts:['Food target • accepted. You accepted 2475 kcal.','Sets • pending. Proposal for 33 sets.']}
+  check(checkReview(input,'You accepted 2475 kcal [1].\nThe 33 sets are pending [2].'))
+  check(!checkReview(input,'You accepted 2475 kcal [1].'))
+  check(!checkReview(input,'Your calories are pending [2].\nYour sets are accepted [1].'))
+  check(!checkReview(input,'You accepted 2475 kcal [1].\nYou accepted 33 sets [1,2].'))
+})
+Deno.test('A review date cannot become a forecast, and intake is not a prediction',()=>{
+  const input={task:'answer',question:'When will it change?',facts:['Review dates: 2026-12-21 to 2026-12-27. Proposed target: 2475 kcal.']}
+  check(!checkReview(input,'The next review dates are 2026-12-21 to 2026-12-27 [1].'))
+  check(!checkReview(input,'You will eat 2475 kcal [1].'))
+  const partial={task:'answer',question:'Which days were incomplete?',facts:['2026-12-21 partial, 2026-12-22 missing.']}
+  check(!checkReview(partial,'2026-12-21 was partial [1].'))
+  check(checkReview(partial,'2026-12-21 was partial and 2026-12-22 was missing [1].'))
+})
+
+Deno.test('Inline citations keep each number with its own source',()=>{
+  const input={task:'answer',question:'How did I do?',facts:['You averaged 2300 kcal.','Your target is 2400 kcal.']}
+  const p=checkReview(input,'You averaged 2300 kcal [1], below your target of 2400 kcal [2].')
+  check(p?.[0].ids.join(',')==='1,2')
+  check(!checkReview(input,'You averaged 2300 kcal [2], below your target of 2400 kcal [1].'))
+  check(!checkReview(input,'You averaged 2300 kcal [1], below your target of 2400 kcal.'))
+  check(!checkReview(input,'You averaged 2300 kcal [1], below your target of 2400 kcal [99].'))
+})
+Deno.test('The proposed and accepted food targets cannot swap places',()=>{
+  const input={task:'answer',question:'What did I accept?',facts:['Food target • accepted. At review 2600 kcal. You accepted 2475 kcal.','Sets • pending. Proposed 33 sets.']}
+  check(!checkReview(input,'Your accepted target is 2600 kcal [1].\n33 sets are pending [2].'))
+  check(checkReview(input,'Your accepted target is 2475 kcal [1].\n33 sets are pending [2].'))
+})
+
+Deno.test('A correct amount alone cannot answer why or imply a proposal is applied',()=>{
+  const input={task:'answer',question:'Why more sets?',facts:['Neither your training nor your recovery points to holding back. Proposed sets: 30 → 33.']}
+  check(!checkReview(input,'The proposal is 30 → 33 sets [1].'))
+  check(checkReview(input,'Your training and recovery support the proposed 30 → 33 sets [1].'))
+  const target={...input,question:'How much less?',facts:['The proposed target is 2475 kcal. It hasn’t been applied.']}
+  check(!checkReview(target,'Your target is 2475 kcal [1].'))
+  check(checkReview(target,'The proposed target is 2475 kcal [1].'))
+})
+Deno.test('A limited observation cannot become a blanket conclusion',()=>{
+  const input={task:'answer',question:'Did eating on target matter?',facts:['Stress held sets. Matching the food target did not override it.']}
+  check(!checkReview(input,'Eating on target did not make a difference [1].'))
+  check(checkReview(input,'Stress held sets despite matching the food target [1].'))
+  const pause={...input,question:'Would it cancel future increases?',facts:['A later total cannot be confirmed.']}
+  check(!checkReview(pause,'It would not cancel future increases [1]. Later totals cannot be confirmed [1].'))
+})

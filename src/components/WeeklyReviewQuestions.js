@@ -24,6 +24,7 @@ function Action({label,onPress,disabled=false,kind='link'}) {
 function Reply({entry,ask,owner,hidden}) {
   const [alternative,setAlternative]=useState(null);
   const [show,setShow]=useState(false);
+  const [preview,setPreview]=useState(Boolean(entry.previewAI));
   const [working,setWorking]=useState(false);
   const [failed,setFailed]=useState(false);
   const version=useRef(0);
@@ -36,6 +37,7 @@ function Reply({entry,ask,owner,hidden}) {
       if(next.off||!next.answered) {
         version.current++;
         setWorking(false);
+        setPreview(false);
         setAlternative(null);
         setShow(false);
       }
@@ -50,11 +52,13 @@ function Reply({entry,ask,owner,hidden}) {
     setWorking(true);
     setFailed(false);
     try {
-      if(!await eligible(owner)||!current()||!await askForCoachWords()||!current())return;
-      const ok=await new Promise(resolve=>Alert.alert('Ask Cloudflare AI?',
-        'This sends the question and the check-in facts below for an explanation. Nothing in your plan will change. You can turn AI off in Coach’s words.\n\n'+input.question+'\n\n'+input.facts.map((f,i)=>(i+1)+'. '+f).join('\n\n'),
-        [{text:'Cancel',style:'cancel',onPress:()=>resolve(false)},{text:'Send for assessment',onPress:()=>resolve(true)}]));
-      if(!ok||!current())return;
+      if(!await eligible(owner)||!current())return;
+      if(!await askForCoachWords()){
+        if(current())Alert.alert('AI is off','The saved check-in is still available.');
+        return;
+      }
+      if(!current())return;
+      setPreview(false);
       const paragraphs=await assess(owner,input,current);
       if(!current())return;
       if(!paragraphs||paragraphs.map(p=>p.text).join(' ')===entry.text.replace(/\s+/g,' '))setFailed(true);
@@ -66,22 +70,35 @@ function Reply({entry,ask,owner,hidden}) {
   const [open,setOpen]=useState(false);
   const ready=enabled&&alternative?.signature===signature;
   const active=ready&&show;
-  const proof=active?input.facts.map((f,i)=>'['+(i+1)+'] '+f):entry.details;
+  const proof=active?alternative.paragraphs.flatMap(p=>p.ids).filter((id,i,all)=>all.indexOf(id)===i)
+    .map(id=>'['+id+'] '+input.facts[id-1]):entry.details;
   return <View style={{gap:9,padding:16,borderRadius:18,backgroundColor:c.surface}}>
     <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
       <View style={{height:14,width:4,borderRadius:2,backgroundColor:c.marker}}/>
-      <Type role="labelStrong" style={{flexShrink:1}}>{active?'AI assessment':entry.question||'Your week in context'}</Type>
+      <Type role="labelStrong" style={{flexShrink:1}}>{active?'AI assessment':entry.question||entry.headline||'Your week in context'}</Type>
     </View>
+    {!active&&entry.highlights?.map(([title,value])=><View key={title} style={{padding:12,borderRadius:12,backgroundColor:c.surface2,gap:3}}>
+      <Type role="sub" tone="muted">{title}</Type>
+      <Type role="labelStrong">{value}</Type>
+    </View>)}
     {active&&entry.question?<Type role="sub" tone="muted">{entry.question}</Type>:null}
-    {active?alternative.paragraphs.map((p,i)=><Type key={i} role="body">{p.text+(/[.!?]$/.test(p.text)?' ':'. ')+p.ids.map(id=>'['+id+']').join(' ')}</Type>):
+    {active?alternative.paragraphs.map((p,i)=><Type key={i} role="body">{p.text+(/[.!?]$/.test(p.text)?'':'.')+(open?' '+p.ids.map(id=>'['+id+']').join(' '):'')}</Type>):
       (entry.sections||[entry.text]).map((line,i)=><Type key={i} role="body">{line}</Type>)}
     <View style={{flexDirection:'row',flexWrap:'wrap',columnGap:18}}>
       {proof?.length?<Action label={open?'Hide details':active?'Show sources':'Show the figures'} onPress={()=>setOpen(!open)}/>:null}
       {enabled ? ready ?
         <Action label={active?'Show original':'Show AI assessment'} onPress={()=>{setOpen(false);setShow(!show);}}/> :
-        <Action label={working?'Checking…':entry.question?'Ask AI to explain':'Get AI assessment'} disabled={working} onPress={explain}/> : null}
+        <Action label={working?'Checking…':entry.question?'Ask AI to explain':'Get AI assessment'} disabled={working||preview} onPress={()=>{setOpen(false);setPreview(true);}}/> : null}
     </View>
-    {enabled&&failed ? <Type role="sub" tone="muted">No verified AI response is available. Your saved answer is still here.</Type>:null}
+    {enabled&&preview&&!ready?<View style={{gap:8}}>
+      <Type role="labelStrong">Share these facts with Cloudflare AI?</Type>
+      <Type role="sub" tone="muted">Your plan stays as it is. You can turn AI off in Coach’s words.</Type>
+      <Type role="body">{input.question}</Type>
+      {input.facts.map((fact,i)=><Type key={i} role="sub">{fact}</Type>)}
+      <Action kind="primary" label="Send for assessment" onPress={explain} disabled={working}/>
+      <Action label="Cancel" onPress={()=>{version.current++;setPreview(false);setWorking(false);}}/>
+    </View>:null}
+    {enabled&&failed&&!preview ? <Type role="sub" tone="muted">No verified AI response is available. Your saved answer is still here.</Type>:null}
     {entry.choices?.map(id=><Action kind="row" key={id} label={id} onPress={()=>ask(id)}/>)}
     {open ? proof?.map((line,i)=><Type key={i} role="sub">{line}</Type>) : null}
   </View>;
@@ -119,7 +136,7 @@ function Conversation({model,owner,hidden,navigation}) {
     return ()=>{mounted.current=false;version.current++;unsubscribe();};
   },[owner]);
   if(!allowed)return null;
-  async function ask(question,plan,ai=false) {
+  async function ask(question,plan,ai=false,previewAI=false) {
     if(!question || busy || !mounted.current)return;
     const ticket=++version.current;
     setBusy(true);
@@ -144,7 +161,8 @@ function Conversation({model,owner,hidden,navigation}) {
       if(!await eligible(owner)){setAllowed(false);return;}
       if(ticket!==version.current)return;
       context.current=reply.context||context.current;
-      setThread(items=>[...items,{...reply,question:hidden?'':question}]);
+      const canPreview=!hidden&&canAssess({question,task:'answer',facts:reply.evidence});
+      setThread(items=>[...items,{...reply,previewAI:canPreview&&(previewAI||ai),question:hidden?'':question}]);
       setValue('');
     }catch {
       if(ticket===version.current&&await eligible(owner).catch(()=>false))setThread(items=>[...items,{text:'I couldn’t verify that answer. Your review is still available.',details:[]}]);
@@ -154,6 +172,8 @@ function Conversation({model,owner,hidden,navigation}) {
   async function chooseAi(){
     const text=value.trim();
     if(!await eligible(owner)||!mounted.current)return;
+    const local=interpret(text,context.current);
+    if(local.stop||local.clarify||local.ids?.length||!flags.interpret)return ask(text,null,false,true);
     if (!await askForCoachWords()) {
       Alert.alert('AI is off','You can still ask on this phone.');
       return;
@@ -175,7 +195,7 @@ function Conversation({model,owner,hidden,navigation}) {
           style={{color:t.colors.textPrimary,fontSize:16,borderColor:t.colors.border,borderWidth:1,borderRadius:10,padding:12,minHeight:48}}
           value={value} onChangeText={setValue} editable={!busy}/>
         <Action kind="primary" label={busy?'Checking…':'Ask on this phone'} disabled={busy||!value.trim()} onPress={()=>ask(value.trim())}/>
-        {flags.interpret&&!hidden&&value.trim() ? <Action label="Ask AI to interpret the question" disabled={busy} onPress={chooseAi}/> : null}
+        {flags.compose&&!hidden&&value.trim() ? <Action label="Ask AI about my check-in" disabled={busy} onPress={chooseAi}/> : null}
       </> : null}
       {thread.length>0 && navigation && !hidden && thread[thread.length-1].context?.ids?.some(id=>['food','calories','protein','fat','carbs','coverage','targets'].includes(id)) ? <View>
         <Action label="Open food diary" onPress={()=>navigation.navigate('DiaryTab',{screen:'Diary'})}/>

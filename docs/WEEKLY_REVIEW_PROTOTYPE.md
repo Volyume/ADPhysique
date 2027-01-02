@@ -53,3 +53,11 @@ Score correct only when the person can identify the decision, its actual reason,
 Use node scripts/score-weekly-review.mjs results.json with a JSON array of rows. Each row has integer participant, case and screens, arm (existing, local or ai), seconds, booleans correct, critical and evidence (found the figures), and preferred (local, ai or tie). No identifiers or raw text are accepted. A synthetic scorer test is not a user study.
 
 Keep AI only with no critical errors, no accuracy regression, a majority preference and either a 20 percentage point comprehension improvement on difficult cases or a 30 percent reduction in median time to a correct answer. Report each case separately as well as combined results. Passing the pilot alone does not authorise rollout.
+
+## Personalised Gemma follow-up
+
+The local review selects comparisons, targets and decision status. A person can inspect the facts before sending them for an optional explanation. Writing and auditing both use @cf/google/gemma-4-26b-a4b-it. Prompt selection follows the evidence available for the specific question. Inline source markers are checked against the preceding clause before the app groups them for display.
+
+Two isolated rounds covered the original 48 fictional requests and 12 additional questions. At the time of each round, 45 and 43 of 60 cleared automated checks. We then requested 13 more generations and submitted 11 earlier replies for further evaluation. With the latest attempt per case and the final local checks, 34 of 37 original questions, 11 of 11 openings and 10 of 12 additional questions remained eligible. The other five retain the saved explanation. The added checks cover broad claims about food or future sets, missing training reasons and proposed targets stated as current.
+
+These are development cases used during tuning. A pass is neither a measure of comprehension nor an independent assessment. The temporary function was replaced with a closed handler. Production deployment, authenticated end-to-end testing, native-device checks and the comparison protocol remain separate.

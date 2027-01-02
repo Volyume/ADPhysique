@@ -333,3 +333,45 @@ test('all typed proposal examples have scoped evidence for the model',()=>{
     assert.doesNotMatch(facts.join(' '),/fixture|NaN|undefined/);
   }
 });
+
+test('stable nutrient targets give a signed comparison, moving and missing targets do not',()=>{
+ const question='How did my protein compare with the previous week?';
+ const v=reviews[0];
+ assert.match(answer(v,question).evidence.join(' '),/6 g below.*1 g above/);
+ const prior=fixture({weeks:1,protein:174});
+ prior.reviewEvidence.current.food.days[0].target={...nutrition,proteinG:170};
+ const changed=view(fixture(),{history:[prior]});
+ assert.doesNotMatch(answer(changed,question).evidence.join(' '),/6 g below|both weeks.*target/);
+ assert.ok(!answer(view(fixture(),{hidden:true}),question).evidence);
+});
+test('weekly totals, actual dates and status are kept separate',()=>{
+ const split=reviews[0].opening;
+ assert.match(split.evidence.join(' '),/4 days at 2600 kcal.*3 days at 2475 kcal.*17825 kcal/);
+ assert.doesNotMatch(split.evidence.join(' '),/Review dates:/);
+ assert.equal(reviews[1].opening.highlights.length,2);
+ assert.match(reviews[6].opening.highlights.flat().join(' '),/scheduled 42 sets.*accept 40 sets/);
+ assert.match(reviews[12].opening.highlights.flat().join(' '),/pending 2600 kcal → 2475 kcal.*pending 30 → 33/);
+});
+test('each paired decision carries its own evidence after partial acceptance',()=>{
+ const saved=markApplied(fixture({patch:cut}),'calories',{appliedAt:nowMs,before:nutrition,newKcal:2475,decisionNote:'Your trend was behind your goal.',after:proposed});
+ const model=view(saved,{offered:['training'],sets:{allocation}});
+ const {evidence}=answer(model,'I stuck to the food plan. Why less food and more sets? And what have I actually agreed to?');
+ assert.equal(evidence.length,2);
+ assert.match(evidence[0],/Food target • accepted.*2475.*trend/);
+ assert.doesNotMatch(evidence[0],/Sets • pending/);
+ assert.match(evidence[1],/Sets • pending.*30 → 33/);
+ assert.doesNotMatch(evidence[1],/accepted/);
+ assert.match(model.opening.headline,/sets still need/);
+});
+test('suggestions answer their actual wording and the choice remains hypothetical',()=>{
+ for(const review of reviews){
+   assert.ok(review.suggestions.length<=3);
+   for(const suggestion of review.suggestions){
+     assert.equal(suggestion.text,suggestion.title.toLowerCase());
+     assert.doesNotMatch(review.answer(suggestion).text,/undefined|NaN|couldn’t match/);
+   }
+ }
+ assert.match(words(reviews[12],'What happens if I just accept the sets?'),/30.*33.*2600/);
+ assert.match(words(reviews[12],'What if I leave both alone?'),/2600.*30/);
+ assert.match(words(reviews[3],'I finished every session. Why did my sets stay the same?'),/4 of 4.*stress/s);
+});
