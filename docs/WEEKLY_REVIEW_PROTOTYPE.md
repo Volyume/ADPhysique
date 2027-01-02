@@ -10,9 +10,9 @@ This branch is for private evaluation. The existing coach decides. No review que
 4. The review can show a single extra explanation. First and routine reviews can stay quiet. The detail view is optional. Numeric comparisons use dated records where available. Older reviews without a verified snapshot retain their existing review and cannot support all new questions.
 5. Release is pending the following checks. No live provider, store submission, cohort recruitment or analytics upload is part of these tests.
 
-## Private build switches
+## Weekly review switches
 
-Set the corresponding value to 1 in a private build. Leave all unset in release builds.
+All seven switches default to on. Set a switch to 0 to disable it. The app and the coach-question function are deployed separately. AI requests still require consent.
 
 | Setting | Capability |
 | --- | --- |
@@ -20,11 +20,11 @@ Set the corresponding value to 1 in a private build. Leave all unset in release 
 | EXPO_PUBLIC_WEEKLY_SUGGESTIONS | Up to three supported questions |
 | EXPO_PUBLIC_WEEKLY_EXPLANATION | Optional opening below the decision |
 | EXPO_PUBLIC_WEEKLY_INTERPRET | Allow a consenting user to request language interpretation with typed questions |
-| COACH_WEEKLY_INTERPRET | Separate server opt-in for the new request type |
+| COACH_WEEKLY_INTERPRET | Separate server control for the new request type |
 | EXPO_PUBLIC_WEEKLY_COMPOSE | Show Try AI wording on eligible explanations and answers |
 | COACH_WEEKLY_COMPOSE | Enable controlled wording on the server |
 
-Run with fictional profiles first. Enable questions before the opening. Check controls separately and together. Confirm normal review and Apply still work with all switches off. For a rollback, disable both AI settings server-side and remove the corresponding build switches. Existing model quotas and safety checks apply. No personal diary rows, notes or saved answers are added to the interpretation request. The question itself can contain personal information, so preview it before sending.
+Run with fictional profiles first. Check controls separately and together. Confirm normal review and Apply still work with all switches off. For a rollback, disable both AI settings server-side and set the corresponding app switches to 0. Existing model quotas and safety checks apply. No personal diary rows, notes or saved answers are added to the interpretation request. The question itself can contain personal information, so preview it before sending.
 
 ## Repeatable checks
 

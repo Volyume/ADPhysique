@@ -373,8 +373,8 @@ serve(async (req) => {
 
     // 2. Body and shape. Too large, not JSON and the wrong shape all read the same to the app.
     const body = await before(claimBy, readBoundedJson<unknown>(req, MAX_BODY_BYTES).catch(() => null))
-    const weekly = Deno.env.get('COACH_WEEKLY_INTERPRET') === '1' ? weeklyQuestion(body, WIRE_VERSION) : null
-    const subjects = Deno.env.get('COACH_WEEKLY_COMPOSE') === '1' ? compositionRequest(body,WIRE_VERSION) : null
+    const weekly = (Deno.env.get('COACH_WEEKLY_INTERPRET') ?? '1') === '1' ? weeklyQuestion(body, WIRE_VERSION) : null
+    const subjects = (Deno.env.get('COACH_WEEKLY_COMPOSE') ?? '1') === '1' ? compositionRequest(body,WIRE_VERSION) : null
     const asked = subjects ? {surface:'coach',units:'kg',question:'Explain my weekly check-in',kind:null,voice:'straight',facts:[]} :
       weekly ?? (body && typeof body==='object' && 'mode' in body ? null : readQuestion(body))
     if (!asked) return done('bad_request', 400, { error: 'bad_request' })
