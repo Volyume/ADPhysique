@@ -421,3 +421,44 @@ test('a missed food target cannot be presented as matched when discussing stress
   const v=view(fixture({check:{stressScore:4},intake:Array(7).fill(2200)}));
   assert.doesNotMatch(answer(v,'Did eating on target make a difference?').evidence.join(' '),/matching the food target/i);
 });
+
+test('the saved coaching decision selects the reason even when its wording changes',()=>{
+  const row=fixture({patch:cut,check:{energyScore:3,sorenessScore:2}});
+  row.reviewEvidence.current.trainingNote='Your recovery and training support this proposal.';
+  const plan=()=>view(row,{offered:['training'],sets:{allocation}});
+  const facts=()=>answer(plan(),'Why only three more sets?').evidence;
+  assert.match(facts()[0],/30 → 33.*Training and recovery support the increase/);
+  assert.match(facts()[1],/back 12 → 14.*chest 10 → 11.*weekly limit.*quads 8 → 8/);
+  assert.doesNotMatch(facts().join(' '),/sessions/i);
+  row.exceededEscalationApplied=true;
+  assert.doesNotMatch(facts().join(' '),/Training and recovery support the increase/);
+});
+test('stress is scoped to the set decision and cannot displace a pending pause',()=>{
+  const question='I matched my food target. Why no more sets?';
+  const a=answer(reviews[3],question);
+  assert.match(a.evidence.join(' '),/2600.*stress of 4 out of 5.*did not override/);
+  const b=answer(reviews[6],question);
+  assert.match(b.evidence.join(' '),/scheduled 42 sets.*40 sets/);
+  assert.doesNotMatch(b.evidence.join(' '),/held your sets steady/);
+});
+test('a decision question includes the whole pending change and an allocation question keeps the detail',()=>{
+  const saved=markApplied(fixture({patch:cut,check:{energyScore:3,sorenessScore:2}}),'calories',
+    {appliedAt:nowMs,before:nutrition,newKcal:2475,decisionNote:'Your trend was behind your goal.',after:proposed});
+  const v=view(saved,{offered:['training'],sets:{allocation}});
+  const facts=answer(v,'I stuck to the food plan. Why less food and more sets? And what have I actually agreed to?').evidence;
+  assert.match(facts[0],/accepted.*2600.*2475/);
+  assert.match(facts[1],/pending.*30 → 33.*whole set change/);
+  assert.doesNotMatch(facts[1],/quads/);
+  assert.match(answer(v,'How many extra sets for my chest?').evidence.join(' '),/chest 10 → 11/);
+});
+
+test('the saved answer shows both choices if an AI explanation cannot be shown',()=>{
+  const saved=markApplied(fixture({patch:cut,check:{energyScore:3,sorenessScore:2}}),'calories',
+    {appliedAt:nowMs,before:nutrition,newKcal:2475,decisionNote:'Your trend was behind your goal.',after:proposed});
+  const opts={offered:['training'],sets:{allocation}};
+  const ask=extra=>answer(view(saved,{...opts,...extra}),'What have I agreed to and what is still pending?');
+  assert.deepEqual(ask({}).highlights,[['Daily target · accepted','2600 kcal → 2475 kcal'],['Weekly sets · pending','30 → 33']]);
+  assert.match(ask({}).sections.join(' '),/still need to decide/);
+  assert.equal(ask({hidden:true}).highlights,undefined);
+  assert.equal(ask({live:{targetKcal:2700}}).highlights,undefined);
+});

@@ -12,7 +12,11 @@ export function validReview(input){
 // The brief is selected from verified evidence. Question text stays in the user message.
 function focus(input){
   const f=input.facts.join(' ');
-  if(/matching the food target did not override/i.test(f))return 'Limit the answer to the set decision. Name the factor and its rating that held sets despite hitting the food target. Avoid general claims about food.';
+  if(/matching the food target did not override/i.test(f))return 'Start with “Your sets stayed the same because”. Give the recorded stress rating, then acknowledge the food average against target. No yes/no opening or general claims about food.';
+  if(/Training and recovery support the increase/i.test(f)&&/Proposed set allocation/i.test(f))
+    return 'Two lines. Start with "Your training and recovery support the proposed increase from" and complete it with both set totals [1]. Then explain the split with the exact changes, weekly limit and held areas [2].';
+  if(/Food target • accepted/i.test(f)&&/Sets • pending/i.test(f)&&/whole set change/i.test(f))
+    return 'Write two lines. Begin the first "You accepted" with the new calorie figure, previous figure and recorded reason for the suggestion [1]. Begin the second "Your training and recovery support" with both set totals and state the proposal is pending [2]. Do not infer motivation.';
   if(/changes (differ|are equal)/i.test(f))return 'Compare only the named muscle groups. Give each recorded difference and any weekly limit. Preserve whether accepted or proposed.';
   if(/Food target • accepted/.test(f)&&/Sets • pending/.test(f))
     return 'Two sentences. Mention the accepted calorie target, the previous target and why the coach suggested the change [1]. Then explain why training and recovery allow more sets, including both totals and pending status [2]. Do not speak for the user or propose changes yourself.';
@@ -166,6 +170,21 @@ export function checkReview(input,raw){
      /(?:made|make) no difference|did(?: not|n.t) make (?:any|a) difference/i.test(answer))return null;
   if(/later total cannot/i.test(facts)&&/will not|would not|won.t|wouldn.t/i.test(answer)&&
      /cancel future|future increases/i.test(answer))return null;
+  if(/training and recovery support the increase/i.test(facts)){
+    const source=input.facts.findIndex(f=>/training and recovery support the increase/i.test(f));
+    const totals=input.facts[source].match(/areas shown: (\d+) → (\d+)/);
+    const linked=paragraphs.filter(p=>p.ids.includes(source+1)).map(p=>p.text).join(' ');
+    // Recovery informed the proposal. The record cannot predict recovery from extra sets.
+    if(/\b(?:to|will|would|could|should) (?:help |improve |support |boost )(?:your )?(?:training and )?recovery\b|\bfor (?:training and )?recovery support\b/i.test(linked))return null;
+    if(!/training/i.test(linked)||!/recover/i.test(linked)||!/pending|propos|decision|waiting|choice/i.test(linked))return null;
+    if(totals){
+      const numbers=tokens(linked);
+      const start=numbers.indexOf(totals[1]);
+      if(start<0||numbers.indexOf(totals[2],start+1)<0)return null;
+    }
+    if(/proposed set allocation/i.test(facts)&&/weekly limit/i.test(facts)&&!/limit|cap/i.test(answer))return null;
+  }
+  if(/matching the food target did not override/i.test(facts)&&(!/stress/i.test(answer)||!/sets/i.test(answer)))return null;
   if(/why/i.test(input.question)&&/neither your training nor your recovery/i.test(facts)){
     const trainingSource=input.facts.findIndex(f=>/neither your training nor your recovery/i.test(f));
     if(!paragraphs.some(p=>p.ids.includes(trainingSource+1)&&/training|recovery|recovering/i.test(p.text)))return null;

@@ -110,9 +110,9 @@ export async function isOffline() {
 }
 
 /** The server's reply as { status, body }. status 0: nothing came back in time, or it could not be reached. */
-export async function call(client, body) {
+export async function call(client, body, current = () => true) {
   // The last gate, for every caller: nothing leaves before the notice is answered, or after it is turned off.
-  if (!(await coachWordsAllowed())) return { status: 0 };
+  if (!(await coachWordsAllowed()) || !current()) return { status: 0 };
   let timer;
   const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve({ timedOut: true }), APP_TIMEOUT_MS); });
   try {

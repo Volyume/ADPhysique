@@ -103,3 +103,28 @@ Deno.test('Gemma may wrap the plan once but cannot supply additional text or fie
   for(const raw of [wrapped+' extra','ignore '+wrapped,wrapped+'\n'+wrapped,
     wrapped.replace('food','unknown'),wrapped.replace('{','{"extra":1,')])check(!weeklyPlan(raw))
 })
+
+Deno.test('a set increase must carry both totals in order and preserve its reason and limit',()=>{
+  const input={task:'answer',question:'Why only three more sets?',facts:[
+    'Proposed weekly sets across the areas shown: 30 → 33 (3 more). Training and recovery support the increase. The proposal is pending.',
+    'Proposed set allocation: back 12 → 14 (2 more), chest 10 → 11 (1 more, weekly limit), quads 8 → 8 (held).']}
+  const good='Training and recovery support the proposed change from 30 to 33 sets [1].\nBack gets 2 more, chest 1 more at its weekly limit, and quads stay at 8 [2].'
+  check(checkReview(input,good))
+  for(const bad of [good.replace('30 to 33','33 to 30'),good.replace('Training and recovery','Attendance'),
+    good.replace(' at its weekly limit',''),good.replace('proposed','accepted')])check(!checkReview(input,bad))
+})
+Deno.test('a held set decision must stay specific to stress even with the correct calories',()=>{
+  const input={task:'answer',question:'Did eating on target help?',facts:[
+    'You averaged 2600 kcal and matched your food target.',
+    'Reported stress of 4 out of 5 held your sets steady. Matching the food target did not override it.']}
+  check(checkReview(input,'Stress of 4 out of 5 kept sets steady [2]. You met your target of 2600 kcal [1].'))
+  check(!checkReview(input,'You averaged 2600 kcal [1].'))
+  check(!checkReview(input,'Food made no difference. Stress held your sets [2].'))
+})
+
+Deno.test('the model cannot reverse the reason for a proposal even with correct figures',()=>{
+  const input={task:'answer',question:'Why more sets?',facts:['Proposed weekly sets across the areas shown: 30 → 33. Training and recovery support the increase. The proposal is pending.']}
+  check(checkReview(input,'Your training and recovery support the proposed increase from 30 to 33 sets [1].'))
+  check(!checkReview(input,'Your proposed sets go from 30 to 33 to support training and recovery [1].'))
+  check(!checkReview(input,'The set change from 30 to 33 is pending for training and recovery support [1].'))
+})

@@ -17,12 +17,25 @@ async function request(owner,payload,current) {
       || !(await coachWordsAllowed()) || !(await hasLiveSession()) || !(await eligible(owner))
       || storeNow().healthConsent!==true) return null;
   const client=getSupabaseClient();
-  if(!client || (await client.auth.getUser()).data?.user?.id!==owner || !(await eligible(owner))) return null;
-  if(!current() || storeNow().healthConsent!==true)return null;
-  const {status,body}=await call(client,{v:WIRE_VERSION,surface:'coach',...payload});
-  if(status!==200 || body?.v!==WIRE_VERSION || !(await coachWordsAllowed()) ||
-     !(await hasLiveSession()) || !(await eligible(owner)) || storeNow().healthConsent!==true || !current())return null;
-  return body;
+  if(!client)return null;
+  // The store can lag behind Supabase during sign-out or account replacement.
+  // Once ownership changes, even a switch back must not revive the old response.
+  let changed=false;
+  const {data:{subscription}}=client.auth.onAuthStateChange((event,session)=>{
+    if(event==='SIGNED_OUT'||session?.user?.id!==owner)changed=true;
+  });
+  const active=()=>!changed&&current()&&!isSignOutWiping()&&
+    storeNow().user?.id===owner&&storeNow().healthConsent===true;
+  try {
+    const {data,error}=await client.auth.getUser();
+    if(error||data?.user?.id!==owner||!(await eligible(owner))||!active())return null;
+    const {status,body}=await call(client,{v:WIRE_VERSION,surface:'coach',...payload},active);
+    if(status!==200||body?.v!==WIRE_VERSION||!active()||!(await coachWordsAllowed())||
+       !(await hasLiveSession())||!(await eligible(owner))||!active())return null;
+    return body;
+  } finally {
+    subscription.unsubscribe();
+  }
 }
 
 export function canAssess(input){
