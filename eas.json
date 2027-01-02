@@ -28,6 +28,18 @@
         "buildType": "apk"
       }
     },
+    "weekly-review": {
+      "extends": "preview",
+      "distribution": "internal",
+      "env": {
+        "APP_VARIANT": "preview",
+        "EXPO_PUBLIC_WEEKLY_EXPLANATION": "1",
+        "EXPO_PUBLIC_WEEKLY_SUGGESTIONS": "1",
+        "EXPO_PUBLIC_WEEKLY_QUESTIONS": "1",
+        "EXPO_PUBLIC_WEEKLY_COMPOSE": "1",
+        "EXPO_PUBLIC_WEEKLY_INTERPRET": "1"
+      }
+    },
     "production": {
       "channel": "production",
       "node": "20.19.4",
