@@ -21,6 +21,8 @@ LOC-873 (LOC-855 piece 16), register rows F-389 and F-390. Created 5 Dec 2026.
 | 4.7.0 | Android | pending | `1a4862a5f65d3edffda33084e0f129fa1bad772b` | not yet cut; row to be filled from the workflow summary |
 | 4.7.1 | iOS (Apple build 19) | `5423e237d6d91a29b2ff10338e361d1d49eb9f77` | `71a4eb8a617b5d820a12ec5ed5102711b6cd7efe` | GitHub Actions run 51537047915 (Build iOS (EAS), 24 Dec 2026), submitted to TestFlight |
 | 4.7.1 | Android | pending | `71a4eb8a617b5d820a12ec5ed5102711b6cd7efe` | not yet cut; row to be filled from the workflow summary |
+| 4.7.6 | iOS | pending | `bbb7f8ac37e9e012f6481acb04e2bbb4e8a69e68` | Awaiting build workflow summary |
+| 4.7.6 | Android | pending | `bbb7f8ac37e9e012f6481acb04e2bbb4e8a69e68` | Awaiting build workflow summary |
 | 4.7.5 | iOS | pending | `879846fe97fbd59f82d85e52601b28a860a150ce` | Awaiting build workflow summary |
 | 4.7.5 | Android | pending | `879846fe97fbd59f82d85e52601b28a860a150ce` | Awaiting build workflow summary |
 | 4.7.4 | iOS | pending | `d59debc4dd2607f78715e04ec4a44044a8bf3669` | Awaiting build workflow summary |
