@@ -513,3 +513,16 @@ test('saved figures remain distinct from AI evidence for a partially accepted ch
   o.reviewEvidence.current.food.days[0].full=false;
   assert.doesNotMatch(ask({}).reviewFacts.flat().join(' '),/on target/);
 });
+
+test('paired check-in explains the actual net increase without changing the saved facts',()=>{
+  const o=fixture({patch:cut,check:{energyScore:3,sorenessScore:2}});
+  const saved=JSON.stringify(o);
+  const opts={offered:['calories','training'],preview,sets:{allocation}};
+  const v=view(o,opts);
+  assert.match(v.opening.sections.join(' '),/adding 3 sets next week.*separately/);
+  assert.match(v.opening.evidence.join(' '),/30 → 33/);
+  assert.equal(JSON.stringify(o),saved);
+  const single=view(o,{...opts,sets:{allocation:[allocation[1]]}});
+  assert.match(single.opening.sections.join(' '),/adding 1 set next week/);
+  assert.equal(view(o,{...opts,hidden:true}).opening,null);
+});

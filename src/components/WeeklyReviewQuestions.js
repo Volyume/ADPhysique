@@ -24,7 +24,7 @@ function Action({label,onPress,disabled=false,kind='link'}) {
 function Reply({entry,ask,owner,hidden}) {
   const [alternative,setAlternative]=useState(null);
   const [show,setShow]=useState(false);
-  const [preview,setPreview]=useState(Boolean(entry.previewAI));
+  const [preview,setPreview]=useState(Boolean(entry.previewExplanation));
   const [working,setWorking]=useState(false);
   const [failed,setFailed]=useState(false);
   const version=useRef(0);
@@ -54,7 +54,7 @@ function Reply({entry,ask,owner,hidden}) {
     try {
       if(!await eligible(owner)||!current())return;
       if(!await askForCoachWords()){
-        if(current())Alert.alert('AI is off','The saved check-in is still available.');
+        if(current())Alert.alert('Coach’s words are off','You can still read your check-in and ask questions on this phone.');
         return;
       }
       if(!current())return;
@@ -75,39 +75,36 @@ function Reply({entry,ask,owner,hidden}) {
   return <View style={{gap:9,padding:16,borderRadius:18,backgroundColor:c.surface}}>
     <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
       <View style={{height:14,width:4,borderRadius:2,backgroundColor:c.marker}}/>
-      <Type role="labelStrong" style={{flexShrink:1}}>{active?'AI assessment':entry.question||entry.headline||'Your week in context'}</Type>
+      <Type role="labelStrong" style={{flexShrink:1}}>{entry.question||entry.headline||'Your week in context'}</Type>
     </View>
-    {active&&entry.question?<Type role="sub" tone="muted">{entry.question}</Type>:null}
-    {active&&entry.reviewFacts?<Type role="labelStrong">Saved check-in figures</Type>:null}
     {(active?entry.reviewFacts:entry.highlights)?.map(([title,value])=><View key={title} style={{padding:12,borderRadius:12,backgroundColor:c.surface2,gap:3}}>
       <Type role="sub" tone="muted">{title}</Type>
       <Type role="labelStrong">{value}</Type>
     </View>)}
-    {active&&entry.reviewFacts?<Type role="labelStrong">AI explanation</Type>:null}
     {active?alternative.paragraphs.map((p,i)=><Type key={i} role="body">{p.text+(/[.!?]$/.test(p.text)?'':'.')+(open?' '+p.ids.map(id=>'['+id+']').join(' '):'')}</Type>):
       (entry.sections||[entry.text]).map((line,i)=><Type key={i} role="body">{line}</Type>)}
     <View style={{flexDirection:'row',flexWrap:'wrap',columnGap:18}}>
-      {proof?.length?<Action label={open?'Hide details':active?'Show sources':'Show the figures'} onPress={()=>setOpen(!open)}/>:null}
+      {proof?.length?<Action label={open?'Hide details':active?'What this is based on':'Show the figures'} onPress={()=>setOpen(!open)}/>:null}
       {enabled ? ready ?
-        <Action label={active?'Show original':'Show AI assessment'} onPress={()=>{setOpen(false);setShow(!show);}}/> :
-        <Action label={working?'Checking…':entry.question?'Ask AI to explain':'Get AI assessment'} disabled={working||preview} onPress={()=>{setOpen(false);setPreview(true);}}/> : null}
+        <Action label={active?'Hide explanation':'Show explanation'} onPress={()=>{setOpen(false);setShow(!show);}}/> :
+        <Action label={working?'Checking…':entry.question?'Explain this answer':'Explain my week'} disabled={working||preview} onPress={()=>{setOpen(false);setPreview(true);}}/> : null}
     </View>
     {enabled&&preview&&!ready?<View style={{gap:8}}>
-      <Type role="labelStrong">Share these facts with Cloudflare AI?</Type>
-      <Type role="sub" tone="muted">Your plan stays as it is. You can turn AI off in Coach’s words.</Type>
+      <Type role="labelStrong">Share these details for an explanation?</Type>
+      <Type role="sub" tone="muted">Only the question and details below go to Cloudflare’s language model. Your plan stays as it is.</Type>
       <Type role="body">{input.question}</Type>
       {input.facts.map((fact,i)=><Type key={i} role="sub">{fact}</Type>)}
-      <Action kind="primary" label="Send for assessment" onPress={explain} disabled={working}/>
+      <Action kind="primary" label="Send and explain" onPress={explain} disabled={working}/>
       <Action label="Cancel" onPress={()=>{version.current++;setPreview(false);setWorking(false);}}/>
     </View>:null}
-    {enabled&&failed&&!preview ? <Type role="sub" tone="muted">No verified AI response is available. Your saved answer is still here.</Type>:null}
+    {enabled&&failed&&!preview ? <Type role="sub" tone="muted">I couldn’t verify any more detail from this check-in.</Type>:null}
     {entry.choices?.map(id=><Action kind="row" key={id} label={id} onPress={()=>ask(id)}/>)}
     {open ? proof?.map((line,i)=><Type key={i} role="sub">{line}</Type>) : null}
   </View>;
 }
 
 function confirmInterpret(question,send) {
-  Alert.alert('Use AI for this question?', 'Only the text below goes to the language service to identify what you mean. Keep names and private details out. Diary entries, saved notes and your plan stay here. You can turn this off in Coach’s words.\n\n'+question,[
+  Alert.alert('Send this question for help?', 'Only the text below goes to Cloudflare’s language model to identify what you mean. Keep names and private details out. Diary entries, saved notes and your plan stay here. You can turn this off in Coach’s words.\n\n'+question,[
     {text:'Cancel',style:'cancel'}, {text:'Send this question',onPress:send}
   ]);
 }
@@ -127,6 +124,7 @@ function Conversation({model,owner,hidden,navigation}) {
   const [busy,setBusy]=useState(false);
 
   const context=useRef({});
+  const draft=useRef(0);
   const version=useRef(0);
   const mounted=useRef(false);
   const t=useTheme();
@@ -138,8 +136,9 @@ function Conversation({model,owner,hidden,navigation}) {
     return ()=>{mounted.current=false;version.current++;unsubscribe();};
   },[owner]);
   if(!allowed)return null;
-  async function ask(question,plan,ai=false,previewAI=false) {
+  async function ask(question,plan,interpretOnline=false) {
     if(!question || busy || !mounted.current)return;
+    draft.current++;
     const ticket=++version.current;
     setBusy(true);
     try {
@@ -148,8 +147,7 @@ function Conversation({model,owner,hidden,navigation}) {
       if(!plan && screenTopic(question.replace(/\bbody weight trend\b/gi,'trend'),{question:true,weekly:true})){
         query={stop:'I can explain food, recovery and training decisions from your check-in. I can’t assess that request.'};
       }
-      if(ai && !hidden && !query.stop && !query.clarify && ticket===version.current) {
-
+      if(interpretOnline && !hidden && !query.stop && !query.clarify && ticket===version.current) {
         const interpreted=await understand(owner,question,()=>ticket===version.current&&mounted.current).catch(()=>null);
         if(interpreted) {
           // A model may add a missing subject but must never displace an explicit date or a local follow-up.
@@ -157,32 +155,41 @@ function Conversation({model,owner,hidden,navigation}) {
           const ids=[...new Set([...(query.ids||[]),...interpreted.ids])];
           query={...interpreted,...(relative?query:{}),text:question.toLowerCase(),ids};
         }
-        else if(!query.ids?.length)query={stop:'AI is unavailable for this question. Your saved review and direct answers are still available.'};
+        else if(!query.ids?.length)query={stop:'I couldn’t match that to your check-in. Try asking about your food, training or recovery.'};
       }
       const reply=model.answer(query);
       if(!await eligible(owner)){setAllowed(false);return;}
       if(ticket!==version.current)return;
       context.current=reply.context||context.current;
       const canPreview=!hidden&&canAssess({question,task:'answer',facts:reply.evidence});
-      setThread(items=>[...items,{...reply,previewAI:canPreview&&(previewAI||ai),question:hidden?'':question}]);
+      setThread(items=>[...items,{...reply,previewExplanation:canPreview&&interpretOnline,question:hidden?'':question}]);
       setValue('');
     }catch {
       if(ticket===version.current&&await eligible(owner).catch(()=>false))setThread(items=>[...items,{text:'I couldn’t verify that answer. Your review is still available.',details:[]}]);
     }
     finally { if(ticket===version.current)setBusy(false); }
   }
-  async function chooseAi(){
+  async function submitQuestion(){
     const text=value.trim();
-    if(!await eligible(owner)||!mounted.current)return;
+    if(!text||busy||!mounted.current)return;
     const local=interpret(text,context.current);
-    if(local.stop||local.clarify||local.ids?.length||!flags.interpret)return ask(text,null,false,true);
-    if (!await askForCoachWords()) {
-      Alert.alert('AI is off','You can still ask on this phone.');
-      return;
+    // Keep recognised and sensitive questions on the phone. Ask before sending
+    // unfamiliar wording for interpretation, then preview any facts separately.
+    if(hidden||!flags.compose||!flags.interpret||local.stop||local.clarify||local.ids?.length||
+       screenTopic(text,{question:true,weekly:true}))return ask(text);
+    const revision=++draft.current;
+    const current=()=>revision===draft.current&&mounted.current;
+    try {
+      if(!await eligible(owner)||!current())return;
+      const allowed=await askForCoachWords();
+      if(!current())return;
+      if(!allowed)return ask(text);
+      if(!await eligible(owner)||!current())return;
+      const ticket=version.current;
+      confirmInterpret(text,()=>{if(current()&&ticket===version.current)ask(text,null,true);});
+    }catch {
+      if(current())return ask(text);
     }
-    if(!await eligible(owner)||!mounted.current)return;
-    const current=version.current;
-    confirmInterpret(text,()=>{if(current===version.current)ask(text,null,true);});
   }
   return <View style={{gap:10}}>
     {flags.summary && model.opening ? <Reply entry={model.opening} ask={ask} owner={owner} hidden={hidden}/> : null}
@@ -197,15 +204,14 @@ function Conversation({model,owner,hidden,navigation}) {
         <TextInput accessibilityLabel="Your check-in question" multiline maxLength={300}
           placeholder="Ask about this review" placeholderTextColor={t.colors.textMuted}
           style={{color:t.colors.textPrimary,fontSize:16,borderColor:t.colors.border,borderWidth:1,borderRadius:10,padding:12,minHeight:48}}
-          value={value} onChangeText={setValue} editable={!busy}/>
-        <Action kind="primary" label={busy?'Checking…':'Ask on this phone'} disabled={busy||!value.trim()} onPress={()=>ask(value.trim())}/>
-        {flags.compose&&!hidden&&value.trim() ? <Action label="Ask AI about my check-in" disabled={busy} onPress={chooseAi}/> : null}
+          value={value} onChangeText={text=>{draft.current++;setValue(text);}} editable={!busy}/>
+        <Action kind="primary" label={busy?'Checking…':'Ask'} disabled={busy||!value.trim()} onPress={submitQuestion}/>
       </> : null}
       {thread.length>0 && navigation && !hidden && thread[thread.length-1].context?.ids?.some(id=>['food','calories','protein','fat','carbs','coverage','targets'].includes(id)) ? <View>
         <Action label="Open food diary" onPress={()=>navigation.navigate('DiaryTab',{screen:'Diary'})}/>
         <Action label="View current nutrition targets" onPress={()=>navigation.navigate('NutritionTargets')}/>
       </View> : null}
-      {thread.length ? <Action label="Clear conversation" onPress={()=>{version.current++;setBusy(false);setThread([]);setValue('');context.current={};}}/> : null}
+      {thread.length ? <Action label="Clear conversation" onPress={()=>{draft.current++;version.current++;setBusy(false);setThread([]);setValue('');context.current={};}}/> : null}
     </> : null}
   </View>;
 }

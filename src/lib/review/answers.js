@@ -775,6 +775,12 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
     // Give the exact figures once, keeping the status and its explanation side by side.
     if(opening.sections&&highlights.length===2)
       opening.sections=opening.sections.map(t=>t.replace(/^(Food target|Sets) • [a-z]+ \([^)]+\)\.\s*/,'')).filter(Boolean);
+    if(pendingIncrease&&opening.sections&&sources.includes('status')&&sources.includes('sets')){
+      // Retain the saved evidence. Give the proposed split in plain language on screen.
+      const extra=sum(sets.allocation,'after')-sum(sets.allocation,'before');
+      opening.sections=opening.sections.map(t=>t===a.trainingNote&&/^Neither your training nor your recovery points to holding back/.test(t)
+        ?'Your training and recovery support adding '+extra+(extra===1?' set':' sets')+' next week. You can decide on this separately.':t);
+    }
     if(sources[0]==='coverage'&&sources.includes('calories')&&Number.isFinite(output.ffmFloorContext?.floorKcal)){
       opening.sections=['The coach included partial logs in its safety check. That brought the average to or below '+energy(output.ffmFloorContext.floorKcal)+', so it kept your target unchanged.'];
     }
