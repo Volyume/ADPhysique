@@ -375,3 +375,49 @@ test('suggestions answer their actual wording and the choice remains hypothetica
  assert.match(words(reviews[12],'What if I leave both alone?'),/2600.*30/);
  assert.match(words(reviews[3],'I finished every session. Why did my sets stay the same?'),/4 of 4.*stress/s);
 });
+
+test('mixed choices bind each verb to the right decision in either order',()=>{
+  const v=reviews[12];
+  for(const q of ['What happens if I take the calories but leave my sets alone?',
+    'What if I keep my sets and accept the calories?']){
+    assert.match(words(v,q),/2475.*30.*33/);
+  }
+  assert.match(words(v,'What happens if I keep my calories and take the sets?'),/30.*33.*2600/);
+  for(const q of ['If I leave both as they are, what happens?', 'What if I don’t accept either?'])
+    assert.match(words(v,q),/2600.*30/);
+});
+test('a protein goal stays separate from body mass and includes both gaps',()=>{
+  const a=answer(reviews[0],'How far away from my protein goal was I this week compared to last week?');
+  assert.match(a.text,/181 g.*174 g.*180 g.*6 g below.*1 g above/);
+  assert.doesNotMatch(a.evidence.join(' '),/per week|percentage points/);
+});
+test('midweek calorie budget uses the dated plan and the two means keep their denominators',()=>{
+  const a=answer(reviews[0],'Did I go over my calorie budget when it changed midweek?');
+  assert.match(a.text,/17825 kcal against 17825 kcal/);
+  assert.doesNotMatch(a.text,/previous week/);
+  assert.match(words(reviews[1],'Why do the two calorie averages differ?'),/6 days.*1867.*4 full days.*2600/s);
+});
+test('set comparison gives named differences and does not infer a reason from attendance',()=>{
+  assert.match(words(reviews[5],'Did my back and chest get the same number of extra sets?'),/differ.*back.*2 more.*chest.*1 more.*limit/);
+  const a=answer(reviews[12],'Why only three more sets?');
+  assert.match(a.text,/30 → 33.*training.*recovery.*back 2 more.*chest 1 more.*quads unchanged/);
+  assert.doesNotMatch(a.evidence.join(' '),/planned sessions/);
+});
+test('follow-up choices are grounded and disappear for hidden or historical questions',()=>{
+  const v=reviews[12],a=answer(v,'What if I accept both?');
+  assert.equal(a.followUps.length,1);
+  assert.match(v.answer(a.followUps[0]).text,/30.*33.*2600/);
+  assert.ok(answer(reviews[0],'How did my food add up?').followUps.some(q=>q.ids[0]==='protein'));
+  assert.deepEqual(answer(reviews[0],'What did I eat last week?').followUps,[]);
+  assert.deepEqual(answer(view(fixture(),{hidden:true}),'Why my calories?').followUps,[]);
+});
+test('meals and attendance compare both reviews even when one has fewer sessions',()=>{
+  const v=view(fixture(),{history:[fixture({weeks:1,patch:{sessionsCompleted:2},stats:{finished:2,finishedWorkouts:2,completed:2}})]});
+  const a=answer(v,'How did I get on with my meals and gym attendance compared with the previous review?');
+  assert.match(a.text,/intake/);
+  assert.match(a.text,/4 of 4.*2 of 4/s);
+});
+test('a missed food target cannot be presented as matched when discussing stress',()=>{
+  const v=view(fixture({check:{stressScore:4},intake:Array(7).fill(2200)}));
+  assert.doesNotMatch(answer(v,'Did eating on target make a difference?').evidence.join(' '),/matching the food target/i);
+});

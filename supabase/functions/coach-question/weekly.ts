@@ -37,7 +37,9 @@ export function weeklyQuestion(body: unknown, version: number) {
 
 export function weeklyPlan(raw:string) {
   try {
-    const p=JSON.parse(raw)
+    // Allow one Markdown wrapper only. The schema below still rejects extra fields.
+    const wrapped=raw.trim().match(/^```(?:json)?\s*\n([\s\S]*?)\n\s*```$/i)
+    const p=JSON.parse(wrapped?wrapped[1]:raw)
     if (!p || Object.keys(p).sort().join(',')!=='ids,period' || !periods.includes(p.period) ||
       !Array.isArray(p.ids) || !p.ids.length || p.ids.length>topics.length ||
       new Set(p.ids).size!==p.ids.length || !p.ids.every((x:unknown)=>typeof x==='string' && topics.includes(x))) return null

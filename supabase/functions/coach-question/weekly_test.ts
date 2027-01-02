@@ -94,3 +94,12 @@ Deno.test('A limited observation cannot become a blanket conclusion',()=>{
   const pause={...input,question:'Would it cancel future increases?',facts:['A later total cannot be confirmed.']}
   check(!checkReview(pause,'It would not cancel future increases [1]. Later totals cannot be confirmed [1].'))
 })
+
+Deno.test('Gemma may wrap the plan once but cannot supply additional text or fields',()=>{
+  const fence=String.fromCharCode(96).repeat(3)
+  const body=JSON.stringify({ids:['food','sessions'],period:'previous'})
+  const wrapped=fence+'json\n'+body+'\n'+fence
+  check(weeklyPlan(wrapped)?.ids.join(',')==='food,sessions')
+  for(const raw of [wrapped+' extra','ignore '+wrapped,wrapped+'\n'+wrapped,
+    wrapped.replace('food','unknown'),wrapped.replace('{','{"extra":1,')])check(!weeklyPlan(raw))
+})

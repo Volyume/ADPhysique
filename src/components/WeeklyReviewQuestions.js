@@ -151,7 +151,7 @@ function Conversation({model,owner,hidden,navigation}) {
         const interpreted=await understand(owner,question,()=>ticket===version.current&&mounted.current).catch(()=>null);
         if(interpreted) {
           // A model may add a missing subject but must never displace an explicit date or a local follow-up.
-          const relative=/before|previous|last|ago|this week|that|did it/i.test(question);
+          const relative=/compar|before|previous|last|ago|this week|that|did it/i.test(question);
           const ids=[...new Set([...(query.ids||[]),...interpreted.ids])];
           query={...interpreted,...(relative?query:{}),text:question.toLowerCase(),ids};
         }
@@ -189,6 +189,8 @@ function Conversation({model,owner,hidden,navigation}) {
       <Type role="sub" tone="muted">{reviewDates(model.label)}</Type>
       {flags.suggestions ? model.suggestions.map(q=><Action kind="row" key={q.title} label={q.title} disabled={busy} onPress={()=>ask(q.title,q)}/>) : null}
       {thread.map((entry,i)=><Reply key={i} entry={entry} ask={ask} owner={owner} hidden={hidden}/>)}
+      {flags.suggestions&&!hidden&&thread.length>0 ? thread[thread.length-1].followUps?.map(q=>
+        <Action key={q.title} kind="row" label={q.title} disabled={busy} onPress={()=>ask(q.title,q)}/>) : null}
       {flags.typed ? <>
         <TextInput accessibilityLabel="Your check-in question" multiline maxLength={300}
           placeholder="Ask about this review" placeholderTextColor={t.colors.textMuted}

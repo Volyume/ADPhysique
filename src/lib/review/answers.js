@@ -3,7 +3,7 @@ import {day, shift, periods} from './evidence.js';
 const measures = {protein:'proteinG',carbs:'carbsG',fat:'fatG',food:'targetKcal'};
 export const topics = [...Object.keys(measures),'coverage','calories','targets','sets','sessions','records','recovery','trend','status','result','compare','break'];
 const testTopics = [
-  ['food',/\bate\b|eating|food|intake|averag|hit my|stuck to|over by|on target/],
+  ['food',/\bate\b|eating|food|meals?|intake|averag|hit my|stuck to|over by|on target/],
   ['coverage',/partial|incomplete|days|logg|counted|diary|tracking|entries/],
   ['calories',/calori|kcal|less food|more food|cut my|reduce my/],
   ['protein',/protein/],['carbs',/carb/],['fat',/\bfats?\b/],
@@ -24,7 +24,7 @@ export function interpret(text,context={}) {
   if (!t || t.length>300 || /diagnos|medicin|medicat|drug|pain|injur|disorder|illness|symptom|steroid|unwell|purge|starv|self.harm/.test(t)) return {stop:'I can explain this check-in, but I can’t assess health concerns.'};
   if (/^(please )?(accept|apply|undo|decline|change|reduce|increase|lower|raise|set)\b/.test(t)) return {stop:'Use the controls on your coaching decision to make a change. Asking here leaves your plan alone.'};
   let ids=testTopics.filter(([,re])=>re.test(t)).map(([id])=>id);
-  if (/what changed|compare.*review|since.*check.in/.test(t)) ids.push('compare');
+  if (/what changed|since.*check.in/.test(t)||(!ids.length&&/compare.*review/.test(t))) ids.push('compare');
   if (/would.*(protein|carbs?|fat)|proposed.*macro/.test(t)) ids=['targets'];
   if (/did that|did it|that change|which change/.test(t) && context.ids?.length>1)
     return {clarify:context.ids};
@@ -70,12 +70,28 @@ export function interpret(text,context={}) {
   if(/(why|how come).*sets/.test(t)&&/finished|made it|attended|completed/.test(t))ids=['sessions','sets'];
   if(/(both|two).*(different|separate).*average|why.*average.*different/.test(t))ids=['coverage','calories'];
   if(/(what|which).*still.*(pending|decide|decision)|have i agreed/.test(t)&&!/(food|sets|calori)/.test(t))ids=['status'];
+  // Resolve the object of each choice before interpreting generic words like "leave".
+  const hypothetical=/\bif\b|would|what happens/.test(t);
+  if(hypothetical){
+    const foodOnly=/\b(accept|take|choose|agree to) (only |just )?(the |my )?(food|calories?|kcal)\b/.test(t);
+    const setsOnly=/\b(accept|take|choose|agree to) (only |just )?(the |my )?(sets?|volume)\b/.test(t);
+    const keepFood=/(leave|keep|skip|decline) (the |my )?(food|calories?|kcal)/.test(t);
+    const keepSets=/(leave|keep|skip|decline) (the |my )?(sets?|volume)/.test(t);
+    if(/leave (both|everything) (as|unchanged)|don.t accept (either|anything)/.test(t))ids=['plan'];
+    if(foodOnly&&keepSets&&!setsOnly)ids=['foodOnly'];
+    if(setsOnly&&keepFood&&!foodOnly)ids=['setsOnly'];
+  }
+  if(/(protein|carbs?|fat|calorie) goal/.test(t)&&!/body (mass|weight)|trend|pace/.test(t))
+    ids=ids.filter(id=>id!=='trend');
+  if(/\b(over|under) (my |the )?(calorie |food |kcal )?(budget|target)\b/.test(t)&&
+     !/protein|carb|fat|sets|why.*(change|lower|raise)/.test(t))ids=['food'];
+  if(/averages? (differ|disagree|don.t match)/.test(t)&&/calorie|food|logged|full day/.test(t))ids=['coverage','calories'];
   const position=id=>{
     const pattern=testTopics.find(([name])=>name===id)?.[1];
     return pattern?t.search(pattern):-1;
   };
   if(ids.every(id=>position(id)>=0))ids.sort((x,y)=>position(x)-position(y));
-  const compare=/better|compar|than last|changed|improv|up or down/.test(t);
+  const compare=/better|compar|than last|changed|improv|up or down/.test(t)&&!(/mid.?week/.test(t)&&!/last week|previous|compar/.test(t));
   const offset=/week before|one before|earlier again/.test(t)?(context.cursor||0)+1:
     /two weeks ago|2 weeks ago/.test(t)?2:/last week|last time|previous/.test(t)&&!compare?1:0;
   return {ids:[...new Set(ids)],count,offset,compare,calendar:/week/.test(t),text:t,priorSubjects:context.ids};
@@ -129,7 +145,7 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
       const current=live?.targetKcal??old?.targetKcal;
       const both=proposed&&known;
       const wantsBoth=/both|everything|calories and (the )?sets/.test(q.text||'');
-      const keep=/keep|nothing|neither|decline|say no|leave .*alone|turn .*down/.test(q.text||'');
+      const keep=/keep|nothing|neither|decline|say no|leave .*alone|leave (both|everything) (as|unchanged)|don.t accept (either|anything)|turn .*down/.test(q.text||'');
       if(wantsBoth&&!both)return result('I can’t verify two pending changes with figures. '+read('status',i).text);
       if(id==='setsOnly'&&both&&current)return result('Accepting only the set change would take you from '+before+' to '+after+' sets. Your target would stay at '+energy(current)+' a day. The food change would still need a decision.',[cal,training]);
       if(both&&current){
@@ -193,8 +209,9 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
         [...proof,...(parts.length?['Total • '+fmt(sum(days,key))+' / '+fmt(total)]:[]),...details],
         exact?'You met the average target for each period.':'I can show the diary comparison when figures are visible.');
     }
-    if(id==='choice'&&proposed) {
-      const keep=/decline|keep/.test(q.text||'');
+    if(id==='foodOnly'&&!proposed)return read('status',i);
+    if((id==='choice'||id==='foodOnly')&&proposed) {
+      const keep=id==='choice'&&/decline|keep/.test(q.text||'');
       const next=keep?live?.targetKcal||old?.targetKcal:proposed;
       if(!next)return null;
       const proposal=training==='pending'?sets?.allocation:null;
@@ -261,10 +278,26 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
         training==='pending'?(r.volumeSignal===0?'The pause is optional. Until you accept it the scheduled plan continues.':'The proposal is waiting for your decision.'):'No extra set change is confirmed.';
       const explanation = parts && training==='pending' && r.volumeSignal===0 ?
         'The scheduled '+before+' sets stay in place unless you accept. Accepting would hold the week at '+after+' sets.' : description;
-      const detail=parts?.find(p=>q.text?.includes(String(p.muscle).toLowerCase()));
+      const named=parts?.filter(p=>q.text?.split(/[^a-z]+/).includes(String(p.muscle).toLowerCase()))||[];
+      const detail=named[0]||parts?.find(p=>q.text?.includes(String(p.muscle).toLowerCase()));
+      if(named.length>1&&/same|extra|compare|difference|more/.test(q.text)&&['accepted','pending'].includes(training)){
+        const changes=named.map(p=>p.after-p.before);
+        const equal=changes.every(n=>n===changes[0]);
+        const summary=named.map((p,j)=>p.muscle+' '+p.before+' → '+p.after+' ('+
+          (!changes[j]?'unchanged':Math.abs(changes[j])+(changes[j]>0?' more':' fewer'))+
+          (p.after===p.limit&&changes[j]>0?', weekly limit':'')+')').join(', ');
+        return result(description+' '+(equal?'The changes are equal.':'The changes differ.')+' '+summary+'.',facts,description.split(' on ')[0]);
+      }
       const whyArea=detail?.held?'This area was held out of the increase.':detail&&detail.after===detail.limit&&detail.after>detail.before?
         'There was room for '+(detail.after-detail.before)+' more before the weekly limit of '+detail.limit+'.':'';
       const later=r.volumeSignal===0&&training==='pending'&&/future|cancel/.test(q.text||'')?'This pause is for one week. A later total cannot be confirmed from this review.':'';
+      if(training==='pending'&&parts?.length&&after>before&&/why|how come/.test(q.text||'')&&!detail&&reason){
+        const changes=parts.filter(p=>p.after!==p.before||p.held).map(p=>p.muscle+' '+
+          (p.after===p.before?'unchanged at '+p.before:Math.abs(p.after-p.before)+(p.after>p.before?' more':' fewer'))+
+          (p.after>p.before&&p.after===p.limit?' (weekly limit of '+p.limit+')':''));
+        return result('The proposed '+(after-before)+' extra sets would take you from '+before+' → '+after+'. '+reason+
+          ' The split is '+changes.join(', ')+'. You still decide whether to accept.',facts);
+      }
       const scope=parts?.length&&/every|all (my )?muscle/.test(q.text||'')?
         parts.some(p=>p.after<=p.before)?'No. Some areas stayed the same or decreased.':'All the areas shown increased.':'';
       return result([scope,whyArea,explanation,later,parts?'Across the areas shown, '+before+' → '+after+' sets. '+facts.join(', ')+'.':'',detail||scope?'':reason].filter(Boolean).join(' '),facts||[],description.split(' on ')[0]);
@@ -344,10 +377,11 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
         const diff=now-was;
         const distance=value=>Math.abs(value-goal)<0.00001?'on target':fmt(Math.abs(value-goal))+(value>goal?' above':' below');
         const comparison=stable?'Previous week: '+distance(was)+'. Selected week: '+distance(now)+'.':null;
+        const askedGap=/away|how far|closer|gap/.test(q.text||'');
         const delta=diff===0?'unchanged':fmt(Math.abs(diff))+(diff>0?' higher':' lower');
         const name=nutrient?ids[0]:'intake';
         return {text:'Your '+name+' averaged '+fmt(now)+' a day, '+delta+' compared with '+fmt(was)+' the previous week. '+
-          (stable?'Your target was '+fmt(goal)+' in both weeks. ':'')+'Both averages cover 7 days.',
+          (stable?'Your target was '+fmt(goal)+' in both weeks. ':'')+'Both averages cover 7 days.'+(askedGap&&comparison?' '+comparison:''),
           details:[current,prior].flatMap((f,i)=>[f.fullStart+' to '+f.fullEnd+' • '+fmt(i?was:now),...read(ids[0],i,q).details]),
           comparison,context:{ids,focus:ids[0],cursor:1}};
       }
@@ -362,7 +396,7 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
         cursor=Math.max(cursor,pair.context.cursor);
         continue;
       }
-      const count=q.count>1?q.count:q.compare&&measures[id]&&
+      const count=q.count>1?q.count:q.compare&&id==='sessions'&&/compar|last week|previous review/.test(q.text||'')?2:q.compare&&measures[id]&&
         (id!=='food'||!ids.some(k=>['protein','carbs','fat'].includes(k)))?2:1;
       for(let i=start;i<start+count;i++) {
         const sameWeek=available(i)&&(!q.calendar||day(rows[i].weekStart)===shift(day(output.weekStart),-7*i));
@@ -561,7 +595,7 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
     const previous=entry.comparison;
     const portions=periods(f);
     for(const value of entry.sections||entry.text.split('\n\n'))add(value);
-    if(previous)add(previous);
+    if(previous&&!entry.text.includes(previous))add(previous);
     if(!past&&ids.includes('coverage')&&/which.*(partial|missing|incomplete)/.test(q?.text||''))return facts;
     if(!past){
       if(ids.includes('food')&&split&&portions.length<=4){
@@ -586,7 +620,7 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
       if(ids.includes('sets')&&setState==='pending'&&output.volumeSignal===0)add('One-week pause proposed. The scheduled plan remains in place unless accepted.');
       if(ids.includes('sets')&&setState==='accepted')add('Set change accepted. The new allocation is in the plan.');
       if(ids.includes('sets')&&stress)add('Recorded stress: '+a.stressScore+' out of 5.');
-      if(ids.includes('sets')&&mixed)add(read('sessions',0)?.text);
+      if(ids.includes('sets')&&mixed&&ids.includes('sessions'))add(read('sessions',0)?.text);
       if(ids.includes('sets')&&setState==='pending'&&sets?.allocation?.length){
         const rows=sets.allocation;
         const before=sum(rows,'before'),after=sum(rows,'after');
@@ -594,8 +628,10 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
         if(moves.length&&moves.length<=6)add('Proposed sets: '+before+' → '+after+' ('+Math.abs(after-before)+(after>=before?' more':' fewer')+'). '+
           moves.map(p=>p.muscle+' '+p.before+' → '+p.after+' ('+(p.held?'held':Math.abs(p.after-p.before)+(p.after>p.before?' more':' fewer'))+')').join(', '));
       }
-      if(ids.includes('sets')&&ids.includes('food')&&stress&&output.volumeSignal===0)
-        add('The recorded reason for holding sets was stress. Matching the food target did not override it.');
+      if(ids.includes('sets')&&ids.includes('food')&&stress&&output.volumeSignal===0){
+        const matched=portions.length>0&&portions.every(p=>p.total===p.target*p.count);
+        add('The recorded reason for holding sets was stress.'+(matched?' Matching the food target did not override it.':''));
+      }
       if(ids.includes('status')&&mixed){
         add(read('status',0)?.text);
         if(!openingTopics){
@@ -629,7 +665,26 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
   }
   function answer(q){
     const entry=localAnswer(q);
-    return {...entry,evidence:evidence(entry,q)};
+    // Offer a complementary question only when this review can actually answer it.
+    const followUps=[];
+    if(!hidden&&entry.context&&q.ids?.length&&!q.offset&&!(q.count>1)&&!q.compare&&output.hasEnoughData){
+      const offer=(title,id)=>{
+        const next={title,ids:[id],text:title.toLowerCase(),count:1,offset:0};
+        if(!q.ids.includes(id)&&read(id,0,next)&&!suggestions.some(s=>s.title===title))followUps.push(next);
+      };
+      if(calState==='pending'&&setState==='pending'&&preview?.newKcal&&sets?.allocation?.length&&!scheduled&&!output.deloadSuggested){
+        if(q.ids.some(id=>['choice','foodOnly','plan'].includes(id)))offer('What if I accept only the sets?','setsOnly');
+        if(q.ids.some(id=>['setsOnly','choice','foodOnly'].includes(id)))offer('What if I leave both alone?','plan');
+      }
+      if(q.ids.includes('calories')&&mismatch&&f?.days.some(d=>!d.full)&&!q.ids.includes('coverage'))
+        offer('Which days were missing or partial?','coverage');
+      if(q.ids.includes('food')&&available(1)&&f?.days?.length===7){
+        const title='How did my protein compare with last week?';
+        const query=interpret(title);
+        if(localAnswer(query).comparison)followUps.push({...query,title});
+      }
+    }
+    return {...entry,followUps,evidence:evidence(entry,q)};
   }
   if(opening){
     opening.evidence=evidence(opening,null,sources);

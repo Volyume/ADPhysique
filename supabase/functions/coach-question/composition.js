@@ -12,11 +12,13 @@ export function validReview(input){
 // The brief is selected from verified evidence. Question text stays in the user message.
 function focus(input){
   const f=input.facts.join(' ');
+  if(/matching the food target did not override/i.test(f))return 'Limit the answer to the set decision. Name the factor and its rating that held sets despite hitting the food target. Avoid general claims about food.';
+  if(/changes (differ|are equal)/i.test(f))return 'Compare only the named muscle groups. Give each recorded difference and any weekly limit. Preserve whether accepted or proposed.';
   if(/Food target • accepted/.test(f)&&/Sets • pending/.test(f))
-    return 'Two sentences. Mention the accepted calorie target, the previous target and why the coach suggested the change [1]. Then state both set totals, pending status and the reason in the same sentence [2]. Do not speak for the user or propose changes yourself.';
+    return 'Two sentences. Mention the accepted calorie target, the previous target and why the coach suggested the change [1]. Then explain why training and recovery allow more sets, including both totals and pending status [2]. Do not speak for the user or propose changes yourself.';
   if(/Food target •/.test(f)&&/Sets •/.test(f))return 'Treat each choice separately. State both target amounts and their recorded reason, then both set totals and the training reason. Keep the status of each choice explicit.';
-  if(/later total cannot/i.test(f))return 'Say what accepting the pause would do to the scheduled and proposed set counts for one week. Explicitly say that later totals cannot be confirmed.';
-  if(/less than the .* target at review/i.test(f))return 'The question assumes a change in eating. Correct the assumption. Begin with the proposed target and state how much lower it is than the old target. Only the person chooses what they eat.';
+  if(/later total cannot/i.test(f))return 'Do not answer yes or no. Future increases are unknown. Say what accepting the pause would do to the scheduled and proposed set counts for one week. Explicitly say that later totals cannot be confirmed.';
+  if(/less than the .* target at review/i.test(f))return 'The question assumes a change in eating. Correct the assumption. Start with "The proposed target" and say it is still awaiting acceptance and state how much lower it is than the old target. Only the person chooses what they eat.';
   if(/one-week pause proposed/i.test(f))return 'Give the scheduled sets first. Say how many sets accepting the optional pause would leave. Do not predict what follows this week.';
   if(/No extra set change is confirmed/i.test(f)&&/stress/i.test(f)&&/planned sessions/i.test(f))return 'Lead with reported stress as the recorded reason to hold sets, despite attendance. Do not assume reduced attendance.';
   if(/currently scheduled|review suggested recovery/i.test(f))return 'Explain whether a recovery week is scheduled, suggested, or accepted and what happens without acceptance.';
@@ -32,6 +34,7 @@ function focus(input){
   if(/Personal bests|personal bests/i.test(f))return 'Use the recorded count exactly as given and explain any missing detail.';
   if(/scheduled|scheduled plan/i.test(f))return 'Distinguish what happens by default from what happens if accepted. No predictions about subsequent weeks.';
   if(/stress/i.test(f))return 'Explain how reported stress affected the set decision. Keep attendance separate. A hold is not a reduction.';
+  if(/neither your training nor your recovery/i.test(f))return 'Start with why training and recovery support the proposed increase. Explain how the weekly limit and held areas affect the allocation, using the recorded figures. Keep the choice explicit.';
   if(/weekly limit|Proposed sets|set change/i.test(f))return 'Explain the allocation including the before and after figures and any limits. Preserve whether it is a proposal or accepted. A held area did not increase. Only give a reason for a limit when recorded.';
   if(/accept|propos|pending/i.test(f))return 'Distinguish the current plan from conditional targets. Give actual amounts and say what still needs a choice.';
   return 'Answer directly with the relevant evidence. If the record is incomplete say what is known and what cannot be established.';
