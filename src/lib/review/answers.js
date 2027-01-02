@@ -754,7 +754,17 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
         const cards=[['Daily target · accepted',energy(prior)+' → '+energy(next)],
           ['Weekly sets · pending',before+' → '+after]];
         if(!suggestions.some(s=>s.ids.includes('sets')))followUps.unshift({title:'Where would the extra sets go?',ids:['sets'],text:'where would the extra sets go?'});
-        return {...entry,sections,highlights:cards,followUps,evidence:proof,
+        // These rows belong to the saved decision. They stay on screen when
+        // the explanation changes and are not added to the provider request.
+        const reviewFacts=[...cards];
+        if(q.ids.includes('food')){
+          const targetPeriods=periods(f);
+          if(targetPeriods.length===1&&targetPeriods[0].target===prior&&targetPeriods[0].total===prior*7)
+            reviewFacts.unshift(['7 full days · on target',energy(prior)+' a day on average']);
+        }
+        if(/trend/i.test(accepted.decisionNote||'')&&[a.rate,a.goal].every(Number.isFinite))
+          reviewFacts.push(['Weekly body mass trend',round(a.rate)+'% against a goal of '+round(a.goal)+'%']);
+        return {...entry,sections,highlights:cards,reviewFacts,followUps,evidence:proof,
           details:[...new Set([...entry.details,...read('calories',0).details,...read('sets',0).details])]};
       }
     }

@@ -77,11 +77,13 @@ function Reply({entry,ask,owner,hidden}) {
       <View style={{height:14,width:4,borderRadius:2,backgroundColor:c.marker}}/>
       <Type role="labelStrong" style={{flexShrink:1}}>{active?'AI assessment':entry.question||entry.headline||'Your week in context'}</Type>
     </View>
-    {!active&&entry.highlights?.map(([title,value])=><View key={title} style={{padding:12,borderRadius:12,backgroundColor:c.surface2,gap:3}}>
+    {active&&entry.question?<Type role="sub" tone="muted">{entry.question}</Type>:null}
+    {active&&entry.reviewFacts?<Type role="labelStrong">Saved check-in figures</Type>:null}
+    {(active?entry.reviewFacts:entry.highlights)?.map(([title,value])=><View key={title} style={{padding:12,borderRadius:12,backgroundColor:c.surface2,gap:3}}>
       <Type role="sub" tone="muted">{title}</Type>
       <Type role="labelStrong">{value}</Type>
     </View>)}
-    {active&&entry.question?<Type role="sub" tone="muted">{entry.question}</Type>:null}
+    {active&&entry.reviewFacts?<Type role="labelStrong">AI explanation</Type>:null}
     {active?alternative.paragraphs.map((p,i)=><Type key={i} role="body">{p.text+(/[.!?]$/.test(p.text)?'':'.')+(open?' '+p.ids.map(id=>'['+id+']').join(' '):'')}</Type>):
       (entry.sections||[entry.text]).map((line,i)=><Type key={i} role="body">{line}</Type>)}
     <View style={{flexDirection:'row',flexWrap:'wrap',columnGap:18}}>

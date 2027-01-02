@@ -163,3 +163,35 @@ Deno.test('using both correct values cannot disguise the wrong accepted target',
   check(!checkReview(input,'You accepted 2600 kcal, previously 2475 kcal [1]. 33 sets are pending [2].'))
   check(checkReview(input,'You accepted 2475 kcal, previously 2600 kcal [1]. 33 sets are pending [2].'))
 })
+
+Deno.test('live regression: the prior calorie target cannot become a second acceptance',()=>{
+  const input={task:'answer',question:'What is still pending?',facts:[
+    'Food target • accepted. At review your target was 2,600 kcal. You accepted 2,475 kcal on 2026-12-27. Your trend was behind your goal.',
+    'Sets • pending. Proposed weekly sets across the areas shown: 30 → 33. Training and recovery support the increase. The whole set change is waiting for your decision.']}
+  const sets='\nYour training and recovery support the proposed increase from 30 sets to 33 sets but it still needs your decision [2].'
+  for(const first of ['You accepted 2,475 kcal and 2,600 kcal','You accepted both targets of 2475 kcal and 2600 kcal',
+    'You accepted the new daily target of 2600 kcal from 2475 kcal','You accepted the calories','You accepted 2475 kcal, 2600 kcal'])
+    check(!checkReview(input,first+' [1].'+sets))
+  check(checkReview(input,'You accepted the new daily target of 2,475 kcal [1].'+sets))
+  check(checkReview(input,'You accepted 2475 kcal, down from 2600 kcal [1].'+sets))
+})
+Deno.test('a request for distance to target cannot be satisfied by averages alone',()=>{
+  const input={task:'answer',question:'How close was my protein to target compared with last week?',facts:[
+    'Your protein averaged 177 g against 180 g, previously 168 g. Previous week: 12 g below. Selected week: 3 g below.']}
+  check(!checkReview(input,'You averaged 177 g against 180 g, previously 168 g [1].'))
+  check(!checkReview(input,'You were 12 g below last week and 3 g above this week [1].'))
+  check(!checkReview(input,'You were 3 g below last week and 12 g below this week [1].'))
+  check(checkReview(input,'You were 12 g below last week and 3 g below this week [1].'))
+})
+
+Deno.test('the coach’s past rationale stays separate from the reason a user accepted',()=>{
+  const input={task:'answer',question:'Why less food and more sets?',facts:[
+    'Food target • accepted. At review your target was 2,600 kcal. You accepted 2,475 kcal on 2026-12-27. Your trend was behind your goal.',
+    'Sets • pending. Proposed weekly sets across the areas shown: 30 → 33. Training and recovery support the increase. The whole set change is waiting for your decision.']}
+  const reply='You accepted the new daily target of 2,475 kcal [1]. The coach suggested this because the trend lagged behind the goal [1].\nYour training and recovery support the proposed increase from 30 to 33 sets but it still needs your decision [2].'
+  check(checkReview(input,reply))
+  check(!checkReview(input,reply.replace(' [1]. The coach suggested this','')))
+  check(!checkReview(input,reply.replace('The coach suggested this','The target is still pending')))
+  check(!checkReview(input,reply.replace('the trend lagged behind the goal','you were hungry')))
+  check(!checkReview({...input,facts:[input.facts[0].replace('Your trend was behind your goal.',''),input.facts[1]]},reply))
+})

@@ -499,3 +499,17 @@ test('missing diary data cannot suppress two decisions or validate the question 
   assert.match(a.evidence[1],/Sets • pending/);
   assert.doesNotMatch(a.evidence.join(' '),/matched your/);
 });
+
+test('saved figures remain distinct from AI evidence for a partially accepted check-in',()=>{
+  const o=markApplied(fixture({patch:cut,check:{energyScore:3,sorenessScore:2}}),'calories',
+    {before:nutrition,newKcal:2475,decisionNote:'Your trend was behind your goal.'});
+  const opts={offered:['training'],sets:{allocation}};
+  const ask=extra=>answer(view(o,{...opts,...extra}),'I stuck to the food plan. Why less food and more sets? And what have I actually agreed to?');
+  const a=ask({});
+  assert.match(a.reviewFacts.flat().join(' '),/7 full days.*2600.*accepted.*2475.*pending.*30 → 33.*0%.*-0.375%/);
+  assert.doesNotMatch(a.evidence.join(' '),/0.375%/);
+  assert.equal(ask({hidden:true}).reviewFacts,undefined);
+  assert.equal(ask({live:{targetKcal:3000}}).reviewFacts,undefined);
+  o.reviewEvidence.current.food.days[0].full=false;
+  assert.doesNotMatch(ask({}).reviewFacts.flat().join(' '),/on target/);
+});

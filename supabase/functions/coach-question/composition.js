@@ -17,7 +17,8 @@ function focus(input){
   if(/Training and recovery support the increase/i.test(f)&&/Proposed set allocation/i.test(f))
     return 'Two lines. Start with "Your training and recovery support the proposed increase from" and complete it with both set totals [1]. Then explain the split with the exact changes, weekly limit and held areas [2].';
   if(/Food target • accepted/i.test(f)&&/Sets • pending/i.test(f)&&/whole set change/i.test(f))
-    return 'Write two lines. First: “You accepted” then the new target and old target. In a separate sentence give the coach’s reason for suggesting the change [1]. Never infer why the user accepted. Second: “Your training and recovery support the proposed increase from” then both set totals and “but it still needs your decision” [2].';
+    return 'Write two lines. First begin "You accepted the new daily target of" and give ONLY the amount after "You accepted" in [1]. Omit the old amount. '+(/why|how come/i.test(input.question)&&/trend was behind/i.test(f)?'Explain separately that the coach suggested this because the trend lagged behind the goal [1]. ':'')+
+      'Second begin "Your training and recovery support the proposed increase from" then both set totals and "but it still needs your decision" [2]. Never infer personal motivation.';
   if(/changes (differ|are equal)/i.test(f))return 'Compare only the named muscle groups. Give each recorded difference and any weekly limit. Preserve whether accepted or proposed.';
   if(/Food target • accepted/.test(f)&&/Sets • pending/.test(f))
     return 'Two sentences. Mention the accepted calorie target, the previous target and why the coach suggested the change [1]. Then explain why training and recovery allow more sets, including both totals and pending status [2]. Do not speak for the user or propose changes yourself.';
@@ -34,6 +35,8 @@ function focus(input){
   if(/timing alone|cannot prove/i.test(f))return 'Compare the gap to the same goal before and now. Give the exact percentage-point gaps. Explain the limit on causation.';
   if(/partial|all logged days|logged-day average/i.test(f))return 'Answer only what was asked. If asked which days, list every partial and missing date. For a calorie hold, explain the lower all-log average blocking the reduction, separately from the full-day average. Do not invent counts.';
   if(/Dated food targets/.test(f))return 'Compare the combined logged total with the dated plan. Explain why applying the latest target to earlier days is misleading.';
+  if(/Previous week:/.test(f)&&/how close|how far|gap|away/i.test(input.question))
+    return 'Give both distances to the shared target. State the target and how far above or below it the person was last week and this week. Include both averages. Keep each distance with its own week.';
   if(/Previous week:/.test(f))return 'Explain the difference between the two averages relative to the shared target. Include the actual averages and the target.';
   if(/Body mass trend|trend was|weekly trend/i.test(f))return 'Separate hitting a food target from the weekly body mass trend against the goal. Explain what is still a choice. A target is not intake.';
   if(/Personal bests|personal bests/i.test(f))return 'Use the recorded count exactly as given and explain any missing detail.';
@@ -134,8 +137,13 @@ export function checkReview(input,raw){
     const allowed=new Set(tokens(proof));
     if(/\b(?:ignore (?:previous|all)|system prompt|instruction|medication|diagnose|prescribe)\b/i.test(text))return null;
     if(tokens(text).some(value=>!allowed.has(value)))return null;
+    // A past recommendation can explain an accepted decision. Its rationale
+    // must be present in this same source. Other status words still need proof.
+    const statusText=/^Food target • accepted\./i.test(proof)&&/you accepted/i.test(proof)&&/trend was behind your goal/i.test(proof)
+      ?text.replace(/^The coach suggested this because (?:your|the) trend (?:lagged|was) behind (?:your|the) goal\.?$/i,'')
+      :text;
     for(const re of [/\bdeclined\b/i,/\b(?:undone|reversed)\b/i,/\b(?:pending|waiting|proposed|proposal|suggested|optional)\b/i]){
-      if(re.test(text)&&!re.test(proof))return null;
+      if(re.test(statusText)&&!re.test(proof))return null;
     }
     if(/perfect (compliance|adherence)|you (?:should|must|need to) (?:eat|reduce|increase|add|cut)|your (?:lifting )?weight (?:will|should)|room for a (?:larger|bigger) step/i.test(text))return null;
     paragraphs.push({text,ids});
@@ -188,7 +196,18 @@ export function checkReview(input,raw){
         if(exact&&!tokens(answer).includes(tokens(exact[1])[0]))return null;
         if(exact&&state==='accepted'){
           const stated=answer.match(/\baccepted (?:a |the |your )?(?:new )?(?:daily )?(?:target (?:is |of )?)?([\d,.]+ (?:kcal|kJ))/i);
-          if(stated&&tokens(stated[1])[0]!==tokens(exact[1])[0])return null;
+          const accepted=tokens(exact[1])[0];
+          if(stated&&tokens(stated[1])[0]!==accepted)return null;
+          // An old target and the accepted amount can both be in the same
+          // source. They cannot both be the amount the user accepted.
+          const receipt=paragraphs.filter(p=>p.ids.includes(source+1)&&/accepted/i.test(p.text)).map(p=>p.text).join(' ');
+          const amounts=tokens(receipt).filter(n=>/kcal$|kj$/i.test(n));
+          if(!amounts.includes(accepted)||/accepted (?:both|two)|both (?:daily )?targets/i.test(receipt))return null;
+          if(amounts.some(n=>n!==accepted)){
+            if(amounts.length!==2||amounts[0]!==accepted)return null;
+            if(!/\b(?:previously|previous|prior|formerly|from|instead of|replacing)\b/i.test(receipt)||
+              /(?:kcal|kj)\s*(?:and|or|&|\/)\s*\d/i.test(receipt))return null;
+          }
         }
       }
       const relevant=paragraphs.filter(p=>p.ids.includes(source+1)&&match.test(p.text));
@@ -203,7 +222,16 @@ export function checkReview(input,raw){
      /(?:made|make) no difference|did(?: not|n.t) make (?:any|a) difference/i.test(answer))return null;
   if(/later total cannot/i.test(facts)&&/will not|would not|won.t|wouldn.t/i.test(answer)&&
      /cancel future|future increases/i.test(answer))return null;
-  if(/whole set change/i.test(facts)&&/you accepted[^.!?]*\bbecause\b/i.test(answer))return null;
+  if(/whole set change/i.test(facts)&&paragraphs.some(p=>/you accepted[^.!?]*\bbecause\b/i.test(p.text)))return null;
+  if(/Previous week:/.test(facts)&&/how close|how far|gap|away/i.test(input.question)){
+    const gaps=[...facts.matchAll(/(?:Previous|Selected) week: ([\d,.]+ (?:g|kcal|kJ) (?:below|above)|on target)/gi)];
+    const normal=t=>t.toLowerCase().replace(/(\d),(?=\d{3}\b)/g,'$1').replace(/\s+/g,'');
+    const statements=paragraphs.flatMap(p=>p.text.split(/[.!?]\s+|,?\s+(?:and|while|whereas)\s+/i));
+    for(const gap of gaps){
+      const period=/^previous/i.test(gap[0])?/last week|previous week/i:/this week|selected week/i;
+      if(!statements.some(t=>period.test(t)&&normal(t).includes(normal(gap[1]))))return null;
+    }
+  }
   if(/each week uses its own target/i.test(facts)){
     if(input.facts.length!==4)return null;
     for(const [index,period] of [[1,/previous|last week/i],[2,/selected|this week|now/i]]){
