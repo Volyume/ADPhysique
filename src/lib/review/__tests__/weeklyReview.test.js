@@ -462,3 +462,40 @@ test('the saved answer shows both choices if an AI explanation cannot be shown',
   assert.equal(ask({hidden:true}).highlights,undefined);
   assert.equal(ask({live:{targetKcal:2700}}).highlights,undefined);
 });
+
+test('a higher protein average can be further from the target in force that week',()=>{
+  const prior=fixture({weeks:1,protein:174});
+  for(const d of prior.reviewEvidence.current.food.days)d.target={...nutrition,proteinG:175};
+  const current=fixture({protein:177});
+  const q='How close was my protein to target compared with last week?';
+  const compare=()=>answer(view(current,{history:[prior]}),q);
+  const a=compare();
+  assert.match(a.text,/3 g higher.*174 g.*175 g.*1 g below.*177 g.*180 g.*3 g below.*2 g further/);
+  assert.equal(a.evidence.length,4);
+  assert.equal(answer(view(current,{history:[prior],hidden:true}),q).evidence,null);
+  prior.reviewEvidence.current.food.days[0].full=false;
+  assert.doesNotMatch(compare().text,/further|closer|each week uses/);
+  prior.reviewEvidence.current.food.days[0].full=true;
+  prior.reviewEvidence.current.food.days[0].target=null;
+  assert.doesNotMatch(compare().text,/further|closer|each week uses/);
+});
+test('an intake comparison uses both calorie targets and does not pull in a calorie decision',()=>{
+  const prior=fixture({weeks:1,intake:Array(7).fill(2450)});
+  for(const d of prior.reviewEvidence.current.food.days)d.target={...nutrition,targetKcal:2400};
+  const a=answer(view(fixture(),{history:[prior]}),'Was my calorie intake closer to my target than last week?');
+  assert.match(a.text,/2450 kcal.*2400 kcal.*50 kcal above.*2600 kcal.*on target.*50 kcal closer/);
+  assert.doesNotMatch(a.text,/calorie change/);
+  assert.ok(a.evidence.every(line=>!line.includes('decision')));
+});
+
+test('missing diary data cannot suppress two decisions or validate the question premise',()=>{
+  const o=markApplied(fixture({patch:cut,check:{energyScore:3,sorenessScore:2}}),'calories',
+    {before:nutrition,newKcal:2475,decisionNote:'Your trend was behind your goal.'});
+  o.reviewEvidence.current.food=null;
+  const model=view(o,{offered:['training'],sets:{allocation}});
+  const a=answer(model,'I stuck to the food plan. Why less food and more sets? And what have I actually agreed to?');
+  assert.match(a.sections.join(' '),/does not establish/);
+  assert.match(a.evidence[0],/does not establish/);
+  assert.match(a.evidence[1],/Sets • pending/);
+  assert.doesNotMatch(a.evidence.join(' '),/matched your/);
+});

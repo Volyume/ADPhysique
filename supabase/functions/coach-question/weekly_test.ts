@@ -128,3 +128,38 @@ Deno.test('the model cannot reverse the reason for a proposal even with correct 
   check(!checkReview(input,'Your proposed sets go from 30 to 33 to support training and recovery [1].'))
   check(!checkReview(input,'The set change from 30 to 33 is pending for training and recovery support [1].'))
 })
+
+Deno.test('the two weeks keep their own targets, direction and distance',()=>{
+  const input={task:'answer',question:'Was I closer?',facts:[
+    'Your average was 3 g higher. The target changed, so each week uses its own target.',
+    'Previous week • 174 g against 175 g (1 g below).','Selected week • 177 g against 180 g (3 g below).',
+    'You were 2 g further from the target.']}
+  const good='Last week you averaged 174 g against 175 g [2]. This week you averaged 177 g against 180 g [3]. You were 2 g further from target [4].'
+  check(checkReview(input,good))
+  for(const bad of [good.replace('further','closer'),good.replace('2 g','3 g'),good.replace('174 g against 175 g','175 g against 174 g'),good.replace('180 g','175 g')])check(!checkReview(input,bad))
+})
+Deno.test('a recommendation does not establish the reason for accepting it',()=>{
+  const input={task:'answer',question:'What did I agree to?',facts:[
+    'Food target • accepted. You accepted 2475 kcal. Your trend was behind your goal.',
+    'Sets • pending. The whole set change is waiting for your decision. Proposed 33 sets.']}
+  check(!checkReview(input,'You accepted 2475 kcal because your trend was behind your goal [1]. 33 sets are pending [2].'))
+  check(checkReview(input,'You accepted 2475 kcal [1]. The recorded trend was behind your goal [1]. 33 sets are pending [2].'))
+})
+
+Deno.test('the allocation cannot swap muscle deltas, limits or held areas under one citation',()=>{
+  const input={task:'answer',question:'Why only three more sets?',facts:[
+    'Proposed weekly sets across the areas shown: 30 → 33 (3 more). Training and recovery support the increase. The proposal is pending.',
+    'Proposed set allocation: back 12 → 14 (2 more), chest 10 → 11 (1 more, weekly limit), quads 8 → 8 (held).']}
+  const live='Your training and recovery support the proposed increase from 30 → 33 [1].\nThe split adds 2 sets to back (12 → 14), 1 set to chest (10 → 11, weekly limit), and quads are held at 8 [2].'
+  check(checkReview(input,live))
+  for(const bad of [live.replace('2 sets','1 set'),live.replace('12 → 14','14 → 12'),
+    live.replace('quads are held at 8','quads get 2 more'),
+    live.replace('11, weekly limit','11').replace('14)','14, weekly limit)'),
+    live.replace('back','chest'),live.replace('and quads are held at 8','')])check(!checkReview(input,bad))
+})
+
+Deno.test('using both correct values cannot disguise the wrong accepted target',()=>{
+  const input={task:'answer',question:'What did I accept?',facts:['Food target • accepted. At review 2600 kcal. You accepted 2475 kcal.','Sets • pending. Proposed 33 sets.']}
+  check(!checkReview(input,'You accepted 2600 kcal, previously 2475 kcal [1]. 33 sets are pending [2].'))
+  check(checkReview(input,'You accepted 2475 kcal, previously 2600 kcal [1]. 33 sets are pending [2].'))
+})

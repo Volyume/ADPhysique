@@ -3229,6 +3229,9 @@ export default function CoachOutputScreen({ navigation, route }) {
           const v2 = await resolveCheckinPlan({
             userId: user.id, profile: userProfile, signal: delta, withheld: checkinWithheld(output), holdMuscles: holds,
           });
+          // The preview must describe the same offer and week that Apply accepts.
+          if ((v2 && (v2.nextWeekId !== nextTrainingWeekId || !v2.card.showApply)) ||
+              (!v2 && (!delta || checkinV2?.showApply))) return;
           changes = v2 ? v2.nextWeekChanges : computeVolumeApply(rows, delta, holds);
         }
         const after = new Map((changes ?? []).map((c) => [c.muscle, c.plannedSets]));

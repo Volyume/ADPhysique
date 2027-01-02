@@ -87,6 +87,9 @@ export function interpret(text,context={}) {
   if(/\b(over|under) (my |the )?(calorie |food |kcal )?(budget|target)\b/.test(t)&&
      !/protein|carb|fat|sets|why.*(change|lower|raise)/.test(t))ids=['food'];
   if(/averages? (differ|disagree|don.t match)/.test(t)&&/calorie|food|logged|full day/.test(t))ids=['coverage','calories'];
+  if(/calorie intake|average calories|calories (?:i )?(?:ate|logged|consumed)/.test(t)&&
+      /compare|than last|closer|how close|previous week/.test(t)&&!/why|decision|suggest|accept|propos/.test(t))
+    ids=[...ids.filter(id=>id!=='calories'),'food'];
   const position=id=>{
     const pattern=testTopics.find(([name])=>name===id)?.[1];
     return pattern?t.search(pattern):-1;
@@ -374,13 +377,31 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
         const now=sum(current.days,key)/7, was=sum(prior.days,key)/7;
         const fmt=nutrient?n=>round(n)+' g':energy;
         const goal=current.days[0].target?.[key];
-        const stable=Number.isFinite(goal)&&[...current.days,...prior.days].every(d=>d.target?.[key]===goal);
+        const stable=Number.isFinite(goal)&&goal>0&&[...current.days,...prior.days].every(d=>d.full&&d.target?.[key]===goal);
         const diff=now-was;
         const distance=value=>Math.abs(value-goal)<0.00001?'on target':fmt(Math.abs(value-goal))+(value>goal?' above':' below');
         const comparison=stable?'Previous week: '+distance(was)+'. Selected week: '+distance(now)+'.':null;
-        const askedGap=/away|how far|closer|gap/.test(q.text||'');
+        const askedGap=/away|how far|closer|how close|gap/.test(q.text||'');
         const delta=diff===0?'unchanged':fmt(Math.abs(diff))+(diff>0?' higher':' lower');
         const name=nutrient?ids[0]:'intake';
+        // Two complete weeks may each have a different target. Never score the
+        // previous week against today's figure or treat a partial day as a miss.
+        const oldGoal=prior.days[0].target?.[key];
+        if(!stable&&[goal,oldGoal].every(g=>Number.isFinite(g)&&g>0)&&
+           [current,prior].every((week,i)=>week.days.every(d=>d.full&&d.target?.[key]===(i?oldGoal:goal)))){
+          const gaps=[now-goal,was-oldGoal].map(round);
+          const diffInGap=round(Math.abs(gaps[0])-Math.abs(gaps[1]));
+          const explain=(avg,target,gap)=>fmt(avg)+' a day against '+fmt(target)+
+            (gap===0?' (on target)':' ('+fmt(Math.abs(gap))+(gap>0?' above)':' below)'));
+          const summary='Your '+name+' average was '+delta+'. The target changed, so each week uses its own target.';
+          const lines=['Previous week • '+explain(was,oldGoal,gaps[1])+'.',
+            'Selected week • '+explain(now,goal,gaps[0])+'.'];
+          const result=diffInGap===0?'The gap stayed the same.':
+            'You were '+fmt(Math.abs(diffInGap))+(diffInGap<0?' closer to':' further from')+' the target.';
+          return {text:[summary,...lines,result].join(' '),sections:[summary,...lines,result],separateTargets:true,
+            details:[prior,current].flatMap((week,i)=>[week.fullStart+' to '+week.fullEnd+' • '+lines[i],...read(ids[0],i?0:1,q).details]),
+            context:{ids,focus:ids[0],cursor:1}};
+        }
         return {text:'Your '+name+' averaged '+fmt(now)+' a day, '+delta+' compared with '+fmt(was)+' the previous week. '+
           (stable?'Your target was '+fmt(goal)+' in both weeks. ':'')+'Both averages cover 7 days.'+(askedGap&&comparison?' '+comparison:''),
           details:[current,prior].flatMap((f,i)=>[f.fullStart+' to '+f.fullEnd+' • '+fmt(i?was:now),...read(ids[0],i,q).details]),
@@ -617,6 +638,7 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
     const portions=periods(f);
     for(const value of entry.sections||entry.text.split('\n\n'))add(value);
     if(previous&&!entry.text.includes(previous))add(previous);
+    if(entry.separateTargets)return facts;
     if(!past&&ids.includes('coverage')&&/which.*(partial|missing|incomplete)/.test(q?.text||''))return facts;
     if(!past){
       if(ids.includes('food')&&split&&portions.length<=4){
@@ -674,7 +696,7 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
       const cal=read('calories',0)?.text;
       const training=read('sets',0)?.text;
       if(cal&&training){
-        const intake=ids.includes('food')?read('food',0)?.text:null;
+        const intake=ids.includes('food')?read('food',0)?.text||'The diary does not establish whether you met your target.':null;
         const kcalDelta=facts.find(f=>f.startsWith('Pending daily calorie target:'));
         const moved=facts.find(f=>f.startsWith('Proposed sets:'));
         // A question about the two decisions needs the totals and the two reasons.
@@ -726,7 +748,7 @@ export function buildReview({owner,output,history=[],offered=[],preview,sets,liv
       if(prior&&next&&(!live?.targetKcal||next===live.targetKcal)){
         const before=sum(sets.allocation,'before'),after=sum(sets.allocation,'after');
         const sections=[];
-        if(q.ids.includes('food'))sections.push(read('food',0).text);
+        if(q.ids.includes('food'))sections.push(read('food',0)?.text||'The diary does not establish whether you met your target.');
         if(/why|how come/.test(q.text||'')&&line(accepted.decisionNote))sections.push('Reason for the calorie change • '+line(accepted.decisionNote));
         sections.push('Your training and recovery support the extra sets. You still need to decide whether to accept them.');
         const cards=[['Daily target · accepted',energy(prior)+' → '+energy(next)],

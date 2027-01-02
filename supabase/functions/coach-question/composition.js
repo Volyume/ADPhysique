@@ -12,11 +12,12 @@ export function validReview(input){
 // The brief is selected from verified evidence. Question text stays in the user message.
 function focus(input){
   const f=input.facts.join(' ');
+  if(/each week uses its own target/i.test(f))return 'Distinguish change in daily average from distance to target. Use the exact previous average and target together [2], then the selected figures [3]. Include the recorded gap comparison [4]. Never assume a larger intake was closer.';
   if(/matching the food target did not override/i.test(f))return 'Start with “Your sets stayed the same because”. Give the recorded stress rating, then acknowledge the food average against target. No yes/no opening or general claims about food.';
   if(/Training and recovery support the increase/i.test(f)&&/Proposed set allocation/i.test(f))
     return 'Two lines. Start with "Your training and recovery support the proposed increase from" and complete it with both set totals [1]. Then explain the split with the exact changes, weekly limit and held areas [2].';
   if(/Food target • accepted/i.test(f)&&/Sets • pending/i.test(f)&&/whole set change/i.test(f))
-    return 'Write two lines. Begin the first "You accepted" with the new calorie figure, previous figure and recorded reason for the suggestion [1]. Begin the second "Your training and recovery support" with both set totals and state the proposal is pending [2]. Do not infer motivation.';
+    return 'Write two lines. First: “You accepted” then the new target and old target. In a separate sentence give the coach’s reason for suggesting the change [1]. Never infer why the user accepted. Second: “Your training and recovery support the proposed increase from” then both set totals and “but it still needs your decision” [2].';
   if(/changes (differ|are equal)/i.test(f))return 'Compare only the named muscle groups. Give each recorded difference and any weekly limit. Preserve whether accepted or proposed.';
   if(/Food target • accepted/.test(f)&&/Sets • pending/.test(f))
     return 'Two sentences. Mention the accepted calorie target, the previous target and why the coach suggested the change [1]. Then explain why training and recovery allow more sets, including both totals and pending status [2]. Do not speak for the user or propose changes yourself.';
@@ -69,6 +70,34 @@ export function judgeMessage(input,reply){
 }
 const tokens=text=>text.replace(/(\d),(?=\d{3}\b)/g,'$1').replace(/−/g,'-')
   .match(/\d{4}-\d\d-\d\d|[+-]?\d+(?:\.\d+)?(?:\s*(?:kcal\b|kj\b|g\b|%))?/gi)?.map(t=>t.toLowerCase().replace(/\s/g,''))||[];
+// A citation for the whole allocation does not prove a number belongs to
+// the named muscle. Check each reported change against its own row.
+function allocationMatches(fact, text){
+  const items=fact.slice('Proposed set allocation: '.length).replace(/\.$/,'').split(/(?<=\)), /);
+  const parts=text.toLowerCase().split(/,(?!\s*weekly limit)\s*|\band\b|[.;]/).filter(Boolean);
+  for(const item of items){
+    const match=item.match(/^(.+?) (\d+) → (\d+) \((.+)\)$/);
+    if(!match)return false;
+    const [,name,start,end,note]=match;
+    const lines=parts.filter(part=>(' '+part.replace(/[^a-z0-9 ]/g,' ')+' ').includes(' '+name.toLowerCase()+' '));
+    if(lines.length!==1)return false;
+    const line=lines[0];
+    const diff=Number(end)-Number(start);
+    const values=tokens(line);
+    if(!values.every(n=>[start,end,String(Math.abs(diff))].includes(n)))return false;
+    const pair=line.match(/(\d+)\s*(?:→|to)\s*(\d+)/);
+    if(pair&&(pair[1]!==start||pair[2]!==end))return false;
+    if(diff===0){
+      if(!/held|unchanged|stay|same|remain|kept/.test(line)||/more|extra|fewer|increase/.test(line))return false;
+    }else{
+      if(diff>0?/fewer|decrease|held|unchanged|reduce/.test(line):/more|increase|extra/.test(line))return false;
+      if(!pair&&!values.includes(String(Math.abs(diff))))return false;
+    }
+    if(/weekly limit/.test(note)!==/limit|cap/.test(line))return false;
+  }
+  return true;
+}
+
 export function checkReview(input,raw){
   if(!validReview(input)||typeof raw!=='string'||raw.length>1100||raw.trim().split(/\s+/).length>110)return null;
   // A citation list may be bracketed together or individually. Never infer missing IDs.
@@ -76,7 +105,7 @@ export function checkReview(input,raw){
   const paragraphs=[];
   // Gemma may cite individual clauses. Check each clause against its own
   // references before collecting the line's sources for the disclosure view.
-  for(const line of canonical.trim().split(/\n+|(?<=\])\.\s+(?=[A-Za-z])/)){
+  for(const line of canonical.trim().split(/\n+|(?<=\])\.\s+(?=[A-Za-z0-9])/)){
     if(paragraphs.length>=3)return null;
     const clauses=[],used=new Set();
     let offset=0;
@@ -157,6 +186,10 @@ export function checkReview(input,raw){
       if(label==='Food target'){
         const exact=input.facts[source].match(/(?:accepted |suggested |proposed target (?:is )?)([\d,.]+ (?:kcal|kJ))/i);
         if(exact&&!tokens(answer).includes(tokens(exact[1])[0]))return null;
+        if(exact&&state==='accepted'){
+          const stated=answer.match(/\baccepted (?:a |the |your )?(?:new )?(?:daily )?(?:target (?:is |of )?)?([\d,.]+ (?:kcal|kJ))/i);
+          if(stated&&tokens(stated[1])[0]!==tokens(exact[1])[0])return null;
+        }
       }
       const relevant=paragraphs.filter(p=>p.ids.includes(source+1)&&match.test(p.text));
       if(!relevant.some(p=>expected.test(p.text)))return null;
@@ -170,6 +203,21 @@ export function checkReview(input,raw){
      /(?:made|make) no difference|did(?: not|n.t) make (?:any|a) difference/i.test(answer))return null;
   if(/later total cannot/i.test(facts)&&/will not|would not|won.t|wouldn.t/i.test(answer)&&
      /cancel future|future increases/i.test(answer))return null;
+  if(/whole set change/i.test(facts)&&/you accepted[^.!?]*\bbecause\b/i.test(answer))return null;
+  if(/each week uses its own target/i.test(facts)){
+    if(input.facts.length!==4)return null;
+    for(const [index,period] of [[1,/previous|last week/i],[2,/selected|this week|now/i]]){
+      const source=input.facts[index];
+      if(!source)return null;
+      const linked=paragraphs.filter(p=>p.ids.includes(index+1)).map(p=>p.text).join(' ');
+      const numbers=tokens(linked),[avg,target]=tokens(source);
+      if(!period.test(linked)||!avg||!target||numbers.indexOf(avg)<0||numbers.indexOf(target,numbers.indexOf(avg)+1)<0)return null;
+    }
+    const direction=/closer/i.test(facts)?/closer/i:/further/i.test(facts)?/further|farther/i:/same|unchanged/i;
+    const gap=tokens(input.facts[3])[0];
+    if(!paragraphs.some(p=>p.ids.includes(4)&&direction.test(p.text)&&(!gap||tokens(p.text).includes(gap))))return null;
+    if(/closer/i.test(answer)&&/further|farther/i.test(answer))return null;
+  }
   if(/training and recovery support the increase/i.test(facts)){
     const source=input.facts.findIndex(f=>/training and recovery support the increase/i.test(f));
     const totals=input.facts[source].match(/areas shown: (\d+) → (\d+)/);
@@ -182,7 +230,8 @@ export function checkReview(input,raw){
       const start=numbers.indexOf(totals[1]);
       if(start<0||numbers.indexOf(totals[2],start+1)<0)return null;
     }
-    if(/proposed set allocation/i.test(facts)&&/weekly limit/i.test(facts)&&!/limit|cap/i.test(answer))return null;
+    const allocation=input.facts.findIndex(f=>f.startsWith('Proposed set allocation: '));
+    if(allocation>=0&&!allocationMatches(input.facts[allocation],paragraphs.filter(p=>p.ids.includes(allocation+1)).map(p=>p.text).join('. ')))return null;
   }
   if(/matching the food target did not override/i.test(facts)&&(!/stress/i.test(answer)||!/sets/i.test(answer)))return null;
   if(/why/i.test(input.question)&&/neither your training nor your recovery/i.test(facts)){
